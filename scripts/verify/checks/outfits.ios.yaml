@@ -204,7 +204,9 @@ appId: au.org.sow.theshed
 - assertVisible:
     id: world-editor-shirt-hex
     text: "#3A9AD9"
-- hideKeyboard
+# Return closes the keyboard: hideKeyboard can't on this screen ("Couldn't
+# hide the keyboard"), and a single-line box blurs on Return.
+- pressKey: Enter
 - takeScreenshot: "${OUT}/check-outfits-colour-picker"
 - tapOn:
     id: world-editor-close
