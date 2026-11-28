@@ -32,6 +32,7 @@ import {
 } from "./ui";
 import { CommentsSheet } from "./CommentsSheet";
 import { daysSince, shortDate, timeAgo, waitingLabel } from "@shared/datetime";
+import { splitEmail } from "@/lib/emailParts";
 import { keyed } from "@/lib/listKeys";
 import { sydneyDateTime } from "@/lib/sydneyTime";
 import { useMinuteTick } from "@/hooks/useMinuteTick";
@@ -111,7 +112,9 @@ const StepInfoModal = ({
                 <Txt style={{ fontWeight: "700" }}>{info.name}</Txt>
               ) : null}
               {info.email ? (
-                <Muted>{info.email}</Muted>
+                <Text selectable style={[typography.caption, { color: t.muted }]}>
+                  {info.email}
+                </Text>
               ) : (
                 <Muted>No one assigned to this step yet.</Muted>
               )}
@@ -200,6 +203,7 @@ const StepLine = ({ request, listActors }: { request: Doc<"requests">; listActor
           const displayName = actor?.autoApproved
             ? "Auto-approved"
             : actor?.name ?? (actor?.email ? actor.email : null);
+          const emailParts = displayName && !actor?.autoApproved && !actor?.name ? splitEmail(displayName) : null;
 
           return (
             <React.Fragment key={step}>
@@ -268,7 +272,20 @@ const StepLine = ({ request, listActors }: { request: Doc<"requests">; listActor
                   ) : null
                 ) : (
                   <>
-                    {displayName ? (
+                    {displayName && emailParts ? (
+                      // An approver with no name shows their email. It was
+                      // broken mid-word to fit the column ("so / w.org.au"),
+                      // so it breaks at the @, each part cut with an ellipsis
+                      // if it's still too long. Tapping the step shows it whole.
+                      <View accessible accessibilityLabel={displayName} style={styles.stepEmail}>
+                        <Text numberOfLines={1} style={[styles.stepName, { color: t.muted }]}>
+                          {emailParts.local}
+                        </Text>
+                        <Text numberOfLines={1} style={[styles.stepName, { color: t.muted }]}>
+                          {emailParts.domain}
+                        </Text>
+                      </View>
+                    ) : displayName ? (
                       <Text numberOfLines={2} style={[styles.stepName, { color: t.muted }]}>
                         {displayName}
                       </Text>
@@ -640,6 +657,7 @@ const styles = StyleSheet.create({
   }),
   stepLabel: { fontSize: 10.5, letterSpacing: -0.1, textAlign: "center" },
   stepName: { fontSize: 10.5, lineHeight: 14, letterSpacing: -0.05, textAlign: "center" },
+  stepEmail: { alignSelf: "stretch", alignItems: "center" },
   stepTime: { fontSize: 10, lineHeight: 13, textAlign: "center" },
   declineBox: {
     flexDirection: "row",

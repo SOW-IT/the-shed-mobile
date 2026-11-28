@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1027,21 +1028,19 @@ export default function EventAttendanceScreen() {
               accessibilityRole="button"
               accessibilityLabel="Add a guest for this event only"
               testID="add-guest"
-              hitSlop={8}
+              hitSlop={GUEST_HIT_SLOP}
               onPress={() => {
                 hapticSelect();
                 setGuestFormOpen(true);
               }}
-              style={({ pressed }) => [
-                styles.guestLink,
-                { backgroundColor: t.card, borderColor: t.separator },
-                pressed && { opacity: 0.6 },
-              ]}
+              style={({ pressed }) => [styles.guestTarget, pressed && { opacity: 0.6 }]}
             >
-              <Ionicons name="add" size={12} color={t.muted} />
-              <Text style={[typography.caption, styles.guestLinkText, { color: t.muted }]}>
-                Guest
-              </Text>
+              <View style={[styles.guestLink, { backgroundColor: t.card, borderColor: t.separator }]}>
+                <Ionicons name="add" size={12} color={t.muted} />
+                <Text style={[typography.caption, styles.guestLinkText, { color: t.muted }]}>
+                  Guest
+                </Text>
+              </View>
             </Pressable>
           ) : null}
         </View>
@@ -1505,6 +1504,9 @@ export default function EventAttendanceScreen() {
   );
 }
 
+// Native only (react-native-web ignores hitSlop): the 24pt guest chip reaches 44pt.
+const GUEST_HIT_SLOP = { top: 10, bottom: 10, left: 8, right: 8 };
+
 const styles = StyleSheet.create({
   headerMeta: {
     alignItems: "flex-end",
@@ -1570,6 +1572,12 @@ const styles = StyleSheet.create({
   },
   search: { marginBottom: spacing.sm },
   sectionTitle: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 1 },
+  // The chip is 24pt tall. On web (no hitSlop) a transparent box around it
+  // makes the target 44pt without moving it; native uses hitSlop.
+  guestTarget: Platform.select({
+    web: { minHeight: 44, marginVertical: -10, justifyContent: "center" },
+    default: {},
+  }),
   guestLink: {
     flexDirection: "row",
     alignItems: "center",

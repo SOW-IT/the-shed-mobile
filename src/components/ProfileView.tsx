@@ -11,7 +11,7 @@ import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { ReactNode, useRef, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Switch, type SwitchProps, Text, View } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { timeAgo } from "../../shared/datetime";
 import {
@@ -257,6 +257,27 @@ const AppUpdateButton = () => {
  * with the top bar; anyone else's opens on top of the screen you came from,
  * with a back button.
  */
+/**
+ * iOS draws the native switch. On web it's a 40×20 box, so a transparent
+ * 44pt box around it takes the click instead (the switch ignores the pointer,
+ * so a click toggles once); Tab and Space still reach the switch itself.
+ */
+const ToggleSwitch = (props: SwitchProps) => {
+  if (Platform.OS !== "web") return <Switch {...props} />;
+  const { value, onValueChange, disabled } = props;
+  return (
+    <Pressable
+      accessible={false}
+      focusable={false}
+      disabled={disabled}
+      onPress={() => onValueChange?.(!value)}
+      style={styles.switchTarget}
+    >
+      <Switch {...props} style={styles.switchOnWeb} />
+    </Pressable>
+  );
+};
+
 export const ProfileView = ({
   email,
   asTab = false,
@@ -439,7 +460,7 @@ export const ProfileView = ({
                   One morning email listing what&apos;s waiting on you.
                 </Muted>
               </View>
-              <Switch
+              <ToggleSwitch
                 accessibilityLabel="Email me daily reminders"
                 value={profile.reminderEmails}
                 onValueChange={(enabled) => {
@@ -471,7 +492,7 @@ export const ProfileView = ({
                     8 pm reminder if you haven&apos;t done today&apos;s devotional in an active group.
                   </Muted>
                 </View>
-                <Switch
+                <ToggleSwitch
                   accessibilityLabel="Devotional reminders"
                   value={profile.devotionalReminders}
                   onValueChange={(enabled) => {
@@ -600,6 +621,8 @@ const styles = StyleSheet.create({
   versionText: { textAlign: "center", cursor: "auto" },
   updateApp: { alignItems: "center", gap: spacing.sm },
   toggleRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  switchTarget: { minWidth: 44, minHeight: 44, margin: -12, alignItems: "center", justifyContent: "center" },
+  switchOnWeb: { pointerEvents: "none" },
   syncChip: {
     flexDirection: "row",
     alignItems: "center",
