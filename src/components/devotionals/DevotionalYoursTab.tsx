@@ -112,6 +112,21 @@ export const DevotionalYoursTab = () => {
 
   const todayContent = pickDisplayDevotional(drafts[today], todayRemote);
   const todayEntry = hasDevotionalContent(todayContent) ? todayContent : undefined;
+  const todayDone = isDevotionalDone(todayEntry);
+
+  const visibleDays =
+    view === "month"
+      ? monthGrid(year, month).flatMap((week) => week.filter((day) => day.inMonth).map((day) => day.key))
+      : activeWeek;
+  const doneInPeriod = visibleDays.filter(
+    (key) => !isFutureDevotionalDate(key, today) && isDevotionalDone(byDate.get(key))
+  ).length;
+  const periodSummary =
+    doneInPeriod === 0
+      ? view === "month"
+        ? "No days logged this month yet"
+        : "No days logged this week yet"
+      : `${doneInPeriod} ${doneInPeriod === 1 ? "day" : "days"} logged this ${view}`;
 
   return (
     <View style={styles.stack} testID="devotional-yours-tab">
@@ -123,12 +138,30 @@ export const DevotionalYoursTab = () => {
         style={({ pressed }) => [pressed && { opacity: 0.75 }]}
       >
         <Card style={styles.todayCard}>
+          <View
+            style={[
+              styles.todayIcon,
+              { backgroundColor: todayDone ? full.bg : t.primarySoft },
+            ]}
+          >
+            <Ionicons
+              name={todayDone ? "checkmark" : "book-outline"}
+              size={22}
+              color={todayDone ? full.text : t.dark ? t.text : t.primary}
+            />
+          </View>
           <View style={styles.todayInfo}>
             <Text style={[typography.caption, { color: t.muted, fontWeight: "700" }]}>
               Today · {dayLabel(today)}
             </Text>
             <Text style={[typography.headline, { color: t.text }]} numberOfLines={1}>
               {todayEntry?.passage || (todayEntry ? "Saved devotional" : "Start today's devotional")}
+            </Text>
+            <Text
+              style={[typography.caption, { color: todayDone ? t.success : t.muted }]}
+              numberOfLines={1}
+            >
+              {todayDone ? "Done for today" : todayEntry ? "Add a passage to mark it done" : "Pick a passage to begin"}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={t.faint} />
@@ -155,9 +188,18 @@ export const DevotionalYoursTab = () => {
           accessibilityLabel={view === "month" ? "Previous month" : "Previous week"}
           onPress={() => stepPeriod(-1)}
         />
-        <Text style={[typography.headline, styles.periodText, { color: t.text }]} numberOfLines={1}>
-          {view === "month" ? monthLabel(year, month) : weekHeading(activeWeek)}
-        </Text>
+        <View style={styles.periodText}>
+          <Text style={[typography.headline, styles.periodTitle, { color: t.text }]} numberOfLines={1}>
+            {view === "month" ? monthLabel(year, month) : weekHeading(activeWeek)}
+          </Text>
+          <Text
+            style={[typography.caption, styles.periodTitle, { color: doneInPeriod > 0 ? t.success : t.faint }]}
+            numberOfLines={1}
+            testID="devotional-period-summary"
+          >
+            {periodSummary}
+          </Text>
+        </View>
         <IconButton
           name="chevron-forward"
           size={38}
@@ -260,6 +302,7 @@ export const DevotionalYoursTab = () => {
                 style={({ pressed }) => [
                   styles.weekItem,
                   { borderBottomColor: t.separator },
+                  isToday && { backgroundColor: t.primarySoft, borderRadius: radius.md, borderBottomColor: "transparent" },
                   pressed && !future && { opacity: 0.65 },
                 ]}
               >
@@ -312,14 +355,16 @@ export const DevotionalYoursTab = () => {
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   todayCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  todayInfo: { flex: 1, gap: 2 },
+  todayIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  todayInfo: { flex: 1, gap: 1 },
   periodRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
   },
-  periodText: { flex: 1, textAlign: "center" },
+  periodText: { flex: 1, alignItems: "center" },
+  periodTitle: { textAlign: "center" },
   monthCard: { gap: spacing.xs },
   weekRow: { flexDirection: "row" },
   weekday: { flex: 1, textAlign: "center", fontWeight: "700", paddingBottom: spacing.xs },
@@ -345,6 +390,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    marginHorizontal: -spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   weekDayCol: { width: 108 },
