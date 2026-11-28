@@ -171,7 +171,7 @@ export const CORRIDOR_DEPTH = 380;
 const pointsAt = (altitude: number) => Math.max(0, altitude) / HOP.unitsPerPoint;
 
 type CurveRow = (typeof HOP_CURVE)[number];
-export type CurveKey = Exclude<keyof CurveRow, "at">;
+type CurveKey = Exclude<keyof CurveRow, "at">;
 const CURVE_KEYS = Object.keys(HOP_CURVE[0]).filter((key): key is CurveKey => key !== "at");
 
 /**

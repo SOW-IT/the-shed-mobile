@@ -183,6 +183,7 @@ const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; wei
 };
 
 const RIBBON_SEGMENTS = 14;
+const RIBBON_SLOTS = Array.from({ length: RIBBON_SEGMENTS }, (_, slot) => slot);
 
 /**
  * Two chalk ribbons across the tile, each a wave drawn stroke by stroke in
@@ -200,7 +201,7 @@ const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity
         const x = left + (span * i) / RIBBON_SEGMENTS;
         return { x, y: baseY + amplitude * Math.sin(phase + (i / RIBBON_SEGMENTS) * Math.PI * 2.4) };
       };
-      return Array.from({ length: RIBBON_SEGMENTS }, (_, i) => {
+      return RIBBON_SLOTS.map((i) => {
         const from = at(i);
         const to = at(i + 1);
         const dx = to.x - from.x;
@@ -208,7 +209,7 @@ const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity
         const length = Math.hypot(dx, dy) + 2;
         return (
           <View
-            key={`ribbon-${ribbon}-${i}`}
+            key={`ribbon-${colour}-${i}`}
             style={[
               styles.ribbon,
               {
@@ -307,7 +308,7 @@ const BestBadge = ({ state }: { state: HopState }) => {
 // Platforms and what sits on them.
 
 /** A moving platform's colour for its speed: slow blue, through violet, to a fast red-orange. */
-export const speedTone = (speed: number) => {
+const speedTone = (speed: number) => {
   const share = speedShare(speed);
   return share <= 0.5 ? blend(c.moving, c.movingMid, share * 2) : blend(c.movingMid, c.movingFast, share * 2 - 1);
 };
