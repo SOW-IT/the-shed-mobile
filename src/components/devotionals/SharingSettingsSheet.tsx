@@ -8,9 +8,15 @@ import {
   type DevotionalSharingLevel,
 } from "@shared/devotionalGroups";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
+
+const LEVEL_ICONS: Record<DevotionalSharingLevel, ComponentProps<typeof Ionicons>["name"]> = {
+  count: "checkmark-done-outline",
+  passage: "book-outline",
+  everything: "document-text-outline",
+};
 
 export const SharingSettingsSheet = ({
   visible,
@@ -33,10 +39,10 @@ export const SharingSettingsSheet = ({
   };
 
   return (
-    <Sheet visible={visible} title="Group settings" onClose={onClose}>
+    <Sheet visible={visible} title="Sharing and reminders" onClose={onClose}>
       <View style={styles.wrap}>
         <View style={styles.section}>
-          <Text style={[typography.label, { color: t.muted }]}>What you share</Text>
+          <Text style={[typography.headline, { color: t.text }]}>What you share</Text>
           <Muted>
             {personalLevel
               ? "Applies across all your groups. Others see the lower of this and the group's level."
@@ -61,6 +67,9 @@ export const SharingSettingsSheet = ({
                     pressed && { opacity: 0.75 },
                   ]}
                 >
+<View style={[styles.levelIcon, { backgroundColor: selected ? t.card : t.ghost }]}>
+                  <Ionicons name={LEVEL_ICONS[level]} size={17} color={selected ? (t.dark ? t.text : t.primary) : t.muted} />
+                </View>
                   <View style={styles.rowText}>
                     <Text
                       style={[
@@ -87,6 +96,9 @@ export const SharingSettingsSheet = ({
 
         {profile?.isMe && profile.devotionalReminders !== null ? (
           <View style={[styles.reminderRow, { borderTopColor: t.separator }]}>
+            <View style={[styles.levelIcon, { backgroundColor: t.accentSoft }]}>
+              <Ionicons name="alarm-outline" size={17} color={t.accent} />
+            </View>
             <View style={styles.rowText}>
               <Txt style={{ fontWeight: "600" }}>Devotional reminders</Txt>
               <Muted>8 pm reminder if you haven&apos;t done today&apos;s devotional.</Muted>
@@ -124,8 +136,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
+    minHeight: 56,
   },
   rowText: { flex: 1, gap: 2 },
+  levelIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   reminderRow: {
     flexDirection: "row",
     alignItems: "center",
