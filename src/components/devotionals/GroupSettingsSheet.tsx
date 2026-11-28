@@ -9,7 +9,8 @@ import {
   Sheet,
   errorMessage,
 } from "@/components/ui";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, typography, useAppTheme } from "@/theme";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   formatGroupDateRange,
   SHARING_LEVEL_LABELS,
@@ -84,11 +85,17 @@ export const GroupSettingsSheet = ({
     <>
       <Sheet visible={visible} title={group.isOwner ? "Group settings" : "Group info"} onClose={onClose}>
         <View style={styles.wrap}>
-          <View style={styles.summary}>
-            <Text style={[typography.headline, { color: t.text }]}>{group.name}</Text>
-            <Muted>
-              {formatGroupDateRange(group.startDate, group.endDate)} · {SHARING_LEVEL_LABELS[group.sharingLevel]}
-            </Muted>
+          <View style={[styles.summary, { backgroundColor: t.inputBackground }]}>
+            <View style={[styles.summaryIcon, { backgroundColor: t.primarySoft }]}>
+              <Ionicons name="people" size={20} color={t.dark ? t.text : t.primary} />
+            </View>
+            <View style={styles.summaryText}>
+              <Text style={[typography.headline, { color: t.text }]}>{group.name}</Text>
+              <Muted>
+                {formatGroupDateRange(group.startDate, group.endDate)} · {SHARING_LEVEL_LABELS[group.sharingLevel]}
+              </Muted>
+              {group.isOwner ? null : <Muted>Run by {group.ownerName}</Muted>}
+            </View>
           </View>
 
           {group.isOwner ? (
@@ -117,8 +124,8 @@ export const GroupSettingsSheet = ({
           <ErrorBanner message={error} />
 
           <View style={styles.section}>
-            <Text style={[typography.label, { color: t.muted }]}>
-              Members ({group.members.length})
+            <Text style={[typography.headline, { color: t.text }]}>
+              Members · {group.members.length}
             </Text>
             {group.members.map((member) => (
               <View
@@ -151,8 +158,8 @@ export const GroupSettingsSheet = ({
 
           {group.isOwner && group.pendingInvites.length > 0 ? (
             <View style={styles.section}>
-              <Text style={[typography.label, { color: t.muted }]}>
-                Pending invites ({group.pendingInvites.length})
+              <Text style={[typography.headline, { color: t.text }]}>
+                Waiting to join · {group.pendingInvites.length}
               </Text>
               {group.pendingInvites.map((invite) => (
                 <View
@@ -244,13 +251,22 @@ export const GroupSettingsSheet = ({
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.md },
-  summary: { gap: 2 },
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  summaryIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  summaryText: { flex: 1, gap: 1 },
   section: { gap: spacing.xs },
   personRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     paddingVertical: spacing.sm,
+    minHeight: 52,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   personInfo: { flex: 1, minWidth: 0, gap: 1 },
