@@ -1,10 +1,51 @@
 import { FURNITURE, type FurnitureId, type WallpaperId } from "@shared/home";
+import type { Place } from "@shared/world";
 import { memo, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { closeCamera } from "./camera";
+import { closeCamera, makeCamera } from "./camera";
 import { drawFurniture, WALLPAPER_LOOKS } from "./furniture";
-import { Builder } from "./gardenScene";
+import { Builder, type Prim } from "./gardenScene";
+import { buildScene } from "./placeScenes";
 import { Shape } from "./Shapes";
+
+/** The stage a place's thumbnail is drawn on before it's shrunk: a phone's World, a little cropped. */
+const STAGE = { width: 390, height: 300 };
+const STAGE_FOCUS = { x: 0, z: -3.4 };
+const placeArt = new Map<Place, { sky: string; prims: Prim[] }>();
+/** A place's ground and walls, built once: no props, so a menu of three stays light. */
+const artOf = (place: Place) => {
+  let art = placeArt.get(place);
+  if (!art) {
+    const scene = buildScene(place, makeCamera(STAGE.width, STAGE.height, STAGE_FOCUS));
+    art = { sky: scene.sky, prims: [...scene.ground, ...scene.backdrop] };
+    placeArt.set(place, art);
+  }
+  return art;
+};
+
+/** A little picture of a place, as you'd see it walking in. */
+export const PlaceThumb = memo(function PlaceThumb({ place, width, height }: { place: Place; width: number; height: number }) {
+  const art = artOf(place);
+  const scale = Math.max(width / STAGE.width, height / STAGE.height);
+  return (
+    <View pointerEvents="none" style={{ width, height, overflow: "hidden", backgroundColor: art.sky }}>
+      <View
+        style={{
+          position: "absolute",
+          width: STAGE.width,
+          height: STAGE.height,
+          left: (width - STAGE.width) / 2,
+          top: (height - STAGE.height) / 2,
+          transform: [{ scale }],
+        }}
+      >
+        {art.prims.map((prim) => (
+          <Shape key={prim.key} prim={prim} />
+        ))}
+      </View>
+    </View>
+  );
+});
 
 export const FurnitureThumb = memo(function FurnitureThumb({ item, size }: { item: FurnitureId; size: number }) {
   const prims = useMemo(() => {

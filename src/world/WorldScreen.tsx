@@ -51,7 +51,7 @@ import type { HudAction } from "./PersonHud";
 import { PersonSheet } from "./Sheets";
 import { NoticeBoardPanel } from "./NoticeBoard";
 import { PeoplePanel } from "./People";
-import { connectionLabel, DevotionalPromptDialog, LeaveDialog, WifiBars, WorldMenu, type MenuEntry } from "./Overlays";
+import { Bust, connectionLabel, DevotionalPromptDialog, LeaveDialog, WifiBars, WorldMenu, type MenuEntry } from "./Overlays";
 import { useWorld } from "./useWorld";
 import { useForeground } from "./useForeground";
 import { ChatBar, CHAT_BAR_HEIGHT } from "./ChatBar";
@@ -1627,6 +1627,8 @@ export const WorldScreen = ({
       id: "outfit",
       label: "Outfit",
       icon: "shirt-outline",
+      group: "you",
+      art: me ? <Bust look={me.look} size={38} /> : undefined,
       accessibilityLabel: "Outfit. Change your look",
       onPress: () => {
         setPlacesOpen(false);
@@ -1638,6 +1640,7 @@ export const WorldScreen = ({
       id: "bag",
       label: "Bag",
       icon: "bag-handle-outline",
+      group: "you",
       accessibilityLabel: "Bag. Your seeds and crops",
       onPress: () => {
         setPlacesOpen(false);
@@ -1647,43 +1650,18 @@ export const WorldScreen = ({
     },
     ...(myHome
       ? []
-      : [
-          {
-            id: "home",
-            label: "Home",
-            icon: "home" as const,
-            section: "Your home",
-            accessibilityLabel: "Go to your home",
-            onPress: goHome,
-          },
-        ]),
+      : [{ id: "home", label: "Home", icon: "home" as const, group: "place" as const, place: "home" as const, accessibilityLabel: "Go to your home", onPress: goHome }]),
     ...(myBackyard
       ? []
-      : [
-          {
-            id: "backyard",
-            label: "Backyard",
-            icon: "flower-outline" as const,
-            section: "Your home",
-            accessibilityLabel: "Go to your backyard",
-            onPress: goBackyard,
-          },
-        ]),
+      : [{ id: "backyard", label: "Backyard", icon: "flower-outline" as const, group: "place" as const, place: "backyard" as const, accessibilityLabel: "Go to your backyard", onPress: goBackyard }]),
     ...(world.place === WORLD_PLACE
       ? []
-      : [
-          {
-            id: "garden",
-            label: "Garden",
-            icon: "leaf" as const,
-            accessibilityLabel: "Go to the Garden",
-            onPress: () => go(WORLD_PLACE),
-          },
-        ]),
+      : [{ id: "garden", label: "Garden", icon: "leaf" as const, group: "place" as const, place: WORLD_PLACE as Place, accessibilityLabel: "Go to the Garden", onPress: () => go(WORLD_PLACE) }]),
     {
       id: "settings",
       label: "Settings",
       icon: "settings-outline",
+      group: "action",
       accessibilityLabel: "Settings",
       onPress: () => {
         setPlacesOpen(false);
@@ -1694,6 +1672,7 @@ export const WorldScreen = ({
       id: "leave",
       label: "Leave",
       icon: "exit-outline",
+      group: "action",
       tone: "leave",
       accessibilityLabel: "Leave the World",
       onPress: () => {
