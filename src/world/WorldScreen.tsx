@@ -156,14 +156,25 @@ const RoundButton = ({
   </Pressable>
 );
 
-/** The SHED's leaf mark, drawn small for the title pill. */
-const Mark = () => (
+/** Each place's mark in the title pill, so the pill shows where you are at a glance. */
+const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
+  garden: "leaf",
+  chapel: "musical-notes",
+  campfire: "bonfire",
+  cafe: "cafe",
+  beach: "umbrella",
+  library: "library",
+  home: "home",
+  backyard: "flower",
+};
+
+const Mark = ({ place }: { place: Place }) => (
   <View style={styles.mark}>
-    <Ionicons name="leaf" size={16} color={hud.cream} />
+    <Ionicons name={PLACE_MARKS[place]} size={16} color={hud.cream} />
   </View>
 );
 
-const TitlePill = ({ title, instance, open, onPress, bump, calm }: { title: string; instance: number; open: boolean; onPress: () => void; bump: number; calm: boolean }) => {
+const TitlePill = ({ title, place, instance, open, onPress, bump, calm }: { title: string; place: Place; instance: number; open: boolean; onPress: () => void; bump: number; calm: boolean }) => {
   const [turn] = useState(() => new Animated.Value(open ? 1 : 0));
   useEffect(() => {
     Animated.timing(turn, { toValue: open ? 1 : 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" }).start();
@@ -185,7 +196,7 @@ const TitlePill = ({ title, instance, open, onPress, bump, calm }: { title: stri
       testID="world-title"
       style={({ pressed }) => [styles.title, pressed && styles.pressed]}
     >
-      <Mark />
+      <Mark place={place} />
       <Text style={styles.titleText} numberOfLines={1}>
         {label}
       </Text>
@@ -1853,6 +1864,7 @@ export const WorldScreen = ({
         <View style={styles.left}>
           <TitlePill
             title={placeTitle}
+            place={world.place}
             instance={world.place === "home" ? 1 : world.instance}
             open={placesOpen}
             onPress={() => {
