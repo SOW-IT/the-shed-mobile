@@ -2,9 +2,65 @@
 
 All notable changes to **The SHED** mobile app. This project follows
 [semantic versioning](https://semver.org/); the marketing version lives in
-`app.json` and the build number auto-increments per EAS build.
+`app.json` and the build number auto-increments per EAS build. From 2.14.11
+on, `main` is numbered after each merge from the notes in `changelog.d/`
+(see `changelog.d/README.md`); don't edit this file in a pull request.
 
 ## [Unreleased]
+
+## [2.14.13] - 2026-11-29
+
+### Fixed
+- **Two of verify's iOS checks are steadier.** `backyard-chat` hides the
+  keyboard with the chat bar's ✕ instead of Maestro's slow `hideKeyboard`
+  (about 290 s → 250 s against the 300 s limit). `arcade-podium` waits for
+  the arcade panel to finish closing instead of asserting once
+  mid-animation.
+
+## [2.14.12] - 2026-11-29
+
+### Changed
+- **Web-only verify runs no longer wait for the iOS simulator.** Developer
+  tooling only, no change in the app. `node scripts/verify.mjs` now holds
+  the simulator lock just for each phase's iOS steps, and each run picks
+  and reserves free ports, so `--no-ios` and static runs from other
+  worktrees go at the same time instead of waiting 45 to 90 minutes behind
+  a full iOS run.
+- **Verify clears the XCTest attachments Maestro leaves on the simulator.**
+  Developer tooling only. They had filled 23 GB of disk.
+
+## [2.14.11] - 2026-11-29
+
+### Changed
+- **Pull requests no longer pick their own version number.** After each
+  merge, the Release version workflow gives `main` the next version and
+  writes that version's changelog section from the notes the merged pull
+  requests left in `changelog.d/`. Open pull requests stop conflicting with
+  each other over the version and the changelog, and no number is used
+  twice. A note can ask for a minor or major release with `bump:` front
+  matter.
+- **Each merge deploys once, from the numbered commit.** Dev and prod Convex,
+  the over-the-air update and the dev web app now follow the release commit,
+  so phones and the "merged" message in Google Chat show the new version.
+  Until the release credential is set up, merges deploy as they did.
+
+## [2.14.5] - 2026-11-29
+
+### Changed
+- **Reimbursement review lists read far less data.** Home's review queues,
+  the Reviewed list, the "waiting on me" counts and the daily reminders
+  only read requests that aren't paid yet, through a new index, instead of
+  every request of this staff year and last. In a late-November test set
+  that's about 86% fewer reads (213-235 documents down to 33-55). The lists
+  show the same requests as before.
+- **Unread comment badges on review lists cost less.** The approval chain
+  and Finance team are looked up once per list instead of once per unread
+  thread: 89 documents instead of 441 for a Head of Department with 40
+  unread threads, 81 instead of 121 for Finance.
+- **Suggested merges in Attendance read only this year's and next year's
+  staff.** A member already linked to a staff record from an earlier year is
+  still left out, checked only for members whose name matches. With five
+  past years of staff, 91 documents instead of 252.
 
 ## [2.14.3] - 2026-11-29
 
@@ -2146,6 +2202,7 @@ All notable changes to **The SHED** mobile app. This project follows
   blocked.
 - **Swimmers keep swimming when they stop,** treading water instead of
   freezing.
+
 ## [2.12.23] - 2026-11-24
 
 ### Changed
@@ -2492,6 +2549,7 @@ All notable changes to **The SHED** mobile app. This project follows
   who's here, who can hear you and what's been said, with the same chat and
   emotes. It opens by itself with VoiceOver on, and when you're offline the
   garden says so and offers the games instead.
+
 ## [2.12.5] - 2026-11-23
 
 ### Changed
@@ -3013,6 +3071,7 @@ All notable changes to **The SHED** mobile app. This project follows
   as a staff member who can't. They're now editable only when the role
   you're looking through is an admin or a campus leader, and read-only
   otherwise.
+
 ## [2.11.4] - 2026-11-10
 
 ### Changed
@@ -3478,6 +3537,7 @@ All notable changes to **The SHED** mobile app. This project follows
   up-and-down drag still scrolls the page or the hours, and the filter chips
   below keep scrolling sideways as before. With Reduce Motion on, the month
   changes without the slide.
+
 ## [2.10.18] - 2026-11-02
 
 ### Changed
@@ -4162,6 +4222,7 @@ that looks back now carries on into earlier years as you scroll.
   under each year's heading on Mine, Review and All.
 - **The year pickers are gone** from Reimbursements, Design Requests and Event
   Requests.
+
 ## [2.9.14] - 2026-10-19
 
 Fixes for regressions found reviewing 2.9.9 to 2.9.12: tabs that moved under
@@ -4194,6 +4255,7 @@ showed initials first.
 - **Photos show straight away on first launch.** A face downloading into the
   app's cache showed initials until it landed; it now shows the web copy
   meanwhile.
+
 ## [2.9.13] - 2026-10-19
 
 ### Changed
