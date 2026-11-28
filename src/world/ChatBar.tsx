@@ -23,9 +23,6 @@ const EmoteTray = ({ open, onEmote }: { open: boolean; onEmote: (id: string) => 
             style={({ pressed }) => [styles.trayItem, pressed && styles.pressed]}
           >
             <Text style={styles.trayEmoji}>{EMOTES[id].icon}</Text>
-            <Text style={styles.trayLabel} numberOfLines={1}>
-              {EMOTES[id].label}
-            </Text>
           </Pressable>
         </Animated.View>
       ))}
@@ -191,9 +188,8 @@ const styles = StyleSheet.create({
     ...pop,
   },
   trayCell: { flex: 1 },
-  trayItem: { height: 56, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accentSoft },
-  trayEmoji: { fontSize: 22 },
-  trayLabel: { fontSize: 10.5, fontWeight: "600", color: hud.forest, marginTop: 2 },
+  trayItem: { height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accentSoft },
+  trayEmoji: { fontSize: 28 },
   chat: {
     height: CHAT_BAR_HEIGHT,
     flexDirection: "row",
