@@ -18,6 +18,27 @@ import { SharingSettingsSheet } from "./SharingSettingsSheet";
 
 const PAST_PAGE = 10;
 
+const groupInitials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter((word) => /^[\p{L}\p{N}]/u.test(word))
+    .slice(0, 2)
+    .map((word) => [...word][0].toUpperCase())
+    .join("") || "?";
+
+const GroupTile = ({ name, muted }: { name: string; muted?: boolean }) => {
+  const t = useAppTheme();
+  return (
+    <View style={[styles.tile, { backgroundColor: muted ? t.ghost : t.primarySoft }]}>
+      <Text style={[typography.headline, { color: muted ? t.muted : t.dark ? t.text : t.primary }]}>
+        {groupInitials(name)}
+      </Text>
+    </View>
+  );
+};
+
+const memberLabel = (count: number) => `${count} ${count === 1 ? "member" : "members"}`;
+
 export const DevotionalGroupsTab = () => {
   const t = useAppTheme();
   const router = useRouter();
@@ -96,32 +117,50 @@ export const DevotionalGroupsTab = () => {
             <View style={styles.section}>
               <SectionTitle chip={summary.invites.length}>Invites</SectionTitle>
               {summary.invites.map((invite) => (
-                <Card key={invite.groupId} style={styles.inviteCard}>
+                <Card key={invite.groupId} style={[styles.inviteCard, { borderColor: t.accent }]}>
                   <Pressable
                     onPress={() => router.push(`/devotionals/groups/${invite.groupId}`)}
                     accessibilityRole="button"
-                    style={({ pressed }) => [styles.inviteInfo, pressed && { opacity: 0.75 }]}
+                    style={({ pressed }) => [styles.groupTop, pressed && { opacity: 0.75 }]}
                   >
-                    <Text style={[typography.headline, { color: t.text }]} numberOfLines={1}>
-                      {invite.groupName}
-                    </Text>
-                    <Muted>Invited by {invite.ownerName}</Muted>
+                    <View style={[styles.tile, { backgroundColor: t.accentSoft }]}>
+                      <Ionicons name="mail-unread-outline" size={20} color={t.accent} />
+                    </View>
+                    <View style={styles.groupTitleWrap}>
+                      <Text style={[typography.headline, { color: t.text }]} numberOfLines={2}>
+                        {invite.groupName}
+                      </Text>
+                      <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
+                        Invited by {invite.ownerName}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={t.faint} />
                   </Pressable>
-                  <Muted>{INVITE_SHARING_NOTE}</Muted>
+                  <View style={styles.noteRow}>
+                    <Ionicons name="eye-outline" size={14} color={t.faint} />
+                    <Text style={[typography.caption, styles.noteText, { color: t.muted }]}>
+                      {INVITE_SHARING_NOTE}
+                    </Text>
+                  </View>
                   <View style={styles.inviteActions}>
-                    <Btn
-                      title="Accept"
-                      variant="primary"
-                      loading={respondingId === invite.groupId}
-                      disabled={respondingId !== null}
-                      onPress={() => void handleInviteAction(invite.groupId, true)}
-                    />
-                    <Btn
-                      title="Decline"
-                      variant="ghost"
-                      disabled={respondingId !== null}
-                      onPress={() => void handleInviteAction(invite.groupId, false)}
-                    />
+                    <View style={styles.inviteBtn}>
+                      <Btn
+                        title="Accept"
+                        variant="primary"
+                        icon="checkmark"
+                        loading={respondingId === invite.groupId}
+                        disabled={respondingId !== null}
+                        onPress={() => void handleInviteAction(invite.groupId, true)}
+                      />
+                    </View>
+                    <View style={styles.inviteBtn}>
+                      <Btn
+                        title="Decline"
+                        variant="tonal"
+                        disabled={respondingId !== null}
+                        onPress={() => void handleInviteAction(invite.groupId, false)}
+                      />
+                    </View>
                   </View>
                 </Card>
               ))}
@@ -160,8 +199,9 @@ export const DevotionalGroupsTab = () => {
                   >
                     <Card style={styles.groupCard}>
                       <View style={styles.groupTop}>
+                        <GroupTile name={group.name} />
                         <View style={styles.groupTitleWrap}>
-                          <Text style={[typography.headline, { color: t.text }]} numberOfLines={1}>
+                          <Text style={[typography.headline, { color: t.text }]} numberOfLines={2}>
                             {group.name}
                           </Text>
                           <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
@@ -172,15 +212,16 @@ export const DevotionalGroupsTab = () => {
                       </View>
 
                       <View style={styles.metaRow}>
-                        <Chip>
-                          {`${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`}
-                        </Chip>
+                        <Chip>{memberLabel(group.memberCount)}</Chip>
                         <Chip>{SHARING_LEVEL_LABELS[group.sharingLevel]}</Chip>
                         {group.isOwner ? <Chip>Owner</Chip> : null}
+                        {group.todayDone === null && group.startDate > today ? (
+                          <Chip>Upcoming</Chip>
+                        ) : null}
                       </View>
 
                       {group.todayDone !== null && ratio !== null ? (
-                        <View style={styles.progressBlock}>
+                        <View style={[styles.progressBlock, { borderTopColor: t.separator }]}>
                           <View style={styles.progressTextRow}>
                             <Text
                               style={[
@@ -228,23 +269,18 @@ export const DevotionalGroupsTab = () => {
                   testID={`devotional-past-group-${group.id}`}
                   style={({ pressed }) => [pressed && { opacity: 0.78 }]}
                 >
-                  <Card style={styles.groupCard}>
+                  <Card style={styles.pastCard}>
                     <View style={styles.groupTop}>
+                      <GroupTile name={group.name} muted />
                       <View style={styles.groupTitleWrap}>
                         <Text style={[typography.headline, { color: t.text }]} numberOfLines={1}>
                           {group.name}
                         </Text>
                         <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
-                          {formatGroupDateRange(group.startDate, group.endDate)}
+                          {formatGroupDateRange(group.startDate, group.endDate)} · {memberLabel(group.memberCount)}
                         </Text>
                       </View>
                       <Ionicons name="chevron-forward" size={18} color={t.faint} />
-                    </View>
-                    <View style={styles.metaRow}>
-                      <Chip>
-                        {`${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`}
-                      </Chip>
-                      {group.isOwner ? <Chip>Owner</Chip> : null}
                     </View>
                   </Card>
                 </Pressable>
@@ -298,14 +334,18 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   section: { gap: spacing.sm },
-  inviteCard: { gap: spacing.sm },
-  inviteInfo: { gap: 2 },
+  inviteCard: { gap: spacing.md, borderWidth: 1.5 },
+  noteRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xs },
+  noteText: { flex: 1 },
   inviteActions: { flexDirection: "row", gap: spacing.sm },
-  groupCard: { gap: spacing.sm },
-  groupTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  inviteBtn: { flex: 1 },
+  groupCard: { gap: spacing.md },
+  pastCard: { paddingVertical: spacing.md },
+  tile: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  groupTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   groupTitleWrap: { flex: 1, gap: 2 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  progressBlock: { gap: spacing.xs },
+  progressBlock: { gap: spacing.xs, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   progressTextRow: {
     flexDirection: "row",
     alignItems: "center",

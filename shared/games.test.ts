@@ -10,6 +10,7 @@ import {
   isGameId,
   MAX_RUN_MS,
   MAX_SCORE_AGE_MS,
+  NEWEST_SCORED_VERSION,
   NO_BESTS,
   parseBestRuns,
   parseBests,
@@ -109,9 +110,11 @@ describe("versions", () => {
     expect(BOARD_VERSIONS.runner.map((v) => versionLabel("runner", v))).toEqual(["v2", "v1 (legacy)"]);
     expect(scoreProblem(entry({ game: "glider", version: 3 }), NOW)).toBeNull();
     expect(scoreProblem(entry({ game: "runner", version: 3 }), NOW)).toMatch(/isn't a version/);
+    // Only Hop takes scores ahead of the version phones play.
+    for (const game of GAME_IDS) if (game !== "hop") expect(NEWEST_SCORED_VERSION[game]).toBe(CURRENT_GAME_VERSION[game]);
   });
 
-  test("Hop is on v2 with no legacy board, and takes no v1 or v3 score", () => {
+  test("Hop plays v2 with no legacy board yet, takes no v1 score, and already takes the next version's", () => {
     expect(GAME_IDS).toContain("hop");
     expect(isGameId("hop")).toBe(true);
     expect(CURRENT_GAME_VERSION.hop).toBe(2);
@@ -119,9 +122,13 @@ describe("versions", () => {
     expect(versionLabel("hop", 2)).toBe("v2");
     expect(scoreProblem(entry({ game: "hop", version: 2, score: 900 }), NOW)).toBeNull();
     expect(scoreProblem(entry({ game: "hop", version: 1, score: 900 }), NOW)).toMatch(/over the game's limit/);
-    expect(scoreProblem(entry({ game: "hop", version: 3, score: 900 }), NOW)).toMatch(/isn't a version/);
     expect(SCORE_LIMITS[1].hop.max).toBe(0);
-    expect(SCORE_LIMITS[3].hop.max).toBe(0);
+    // The backend goes first: the next Hop's runs are taken before any phone plays it.
+    expect(NEWEST_SCORED_VERSION.hop).toBe(3);
+    expect(scoreProblem(entry({ game: "hop", version: 3, score: 900 }), NOW)).toBeNull();
+    expect(SCORE_LIMITS[3].hop).toEqual(SCORE_LIMITS[2].hop);
+    expect(scoreProblem(entry({ game: "hop", version: 3, score: SCORE_LIMITS[3].hop.max + 1, durationMs: MAX_RUN_MS }), NOW)).toMatch(/over the game's limit/);
+    expect(scoreProblem(entry({ game: "hop", version: 3, score: 8_000, durationMs: 10_000 }), NOW)).toMatch(/too high/);
     // Now the app has Hop, a phone's saved queue keeps a Hop run.
     expect(parseQueue(JSON.stringify([entry({ game: "hop", version: 2 })]))).toHaveLength(1);
   });

@@ -12,8 +12,14 @@ import {
   type DevotionalSharingLevel,
 } from "@shared/devotionalGroups";
 import { todayDevotionalDate } from "@shared/devotionals";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
+const LEVEL_ICONS: Record<DevotionalSharingLevel, ComponentProps<typeof Ionicons>["name"]> = {
+  count: "checkmark-done-outline",
+  passage: "book-outline",
+  everything: "document-text-outline",
+};
 
 export type GroupFormValues = {
   name: string;
@@ -94,7 +100,7 @@ const GroupFormBody = ({
       </View>
 
       <View style={styles.levelBlock}>
-        <Text style={[typography.label, { color: t.muted }]}>Group sharing level</Text>
+        <Text style={[typography.label, { color: t.muted }]}>What members share</Text>
         <Muted>Members can always choose to share less.</Muted>
         <View style={styles.levelList}>
           {DEVOTIONAL_SHARING_LEVELS.map((level) => {
@@ -115,6 +121,9 @@ const GroupFormBody = ({
                   pressed && { opacity: 0.75 },
                 ]}
               >
+<View style={[styles.levelIcon, { backgroundColor: selected ? t.card : t.ghost }]}>
+                  <Ionicons name={LEVEL_ICONS[level]} size={17} color={selected ? (t.dark ? t.text : t.primary) : t.muted} />
+                </View>
                 <View style={styles.levelText}>
                   <Text
                     style={[
@@ -192,7 +201,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
+    minHeight: 56,
   },
   levelText: { flex: 1, gap: 2 },
+  levelIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   submitWrap: { paddingTop: spacing.xs },
 });

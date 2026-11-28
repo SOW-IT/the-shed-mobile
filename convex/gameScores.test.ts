@@ -137,6 +137,33 @@ describe("versions", () => {
     expect(podium.map((row) => row.score)).toEqual([2_000, 1_200, 800]);
   });
 
+  test("the next Hop's scores are taken ahead of the app, on a board of their own", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    const v3 = (runId: string, score: number) => ({ ...run(runId, score, "hop"), version: 3 });
+    await anna.mutation(api.gameScores.submitScores, { scores: [v2("run-anna-hop-launch", 1_500, "hop")] });
+    // A phone on the new Hop may publish before the app's own backend is out: it must be taken, not dropped.
+    const sent = await anna.mutation(api.gameScores.submitScores, {
+      scores: [v3("run-anna-hop-next", 600), v3("run-anna-hop-fast", 50_000), { ...v3("run-anna-hop-v4", 600), version: 4 }],
+    });
+    expect(sent.accepted).toEqual(["run-anna-hop-next"]);
+    expect(sent.rejected).toEqual([
+      { runId: "run-anna-hop-fast", reason: "That score is too high for how long the run lasted." },
+      { runId: "run-anna-hop-v4", reason: "That isn't a version of the game." },
+    ]);
+    // Each board keeps its own best: a lower score on the new one doesn't touch the launch one.
+    expect((await bests(t)).sort()).toEqual(
+      [
+        [ANNA, "hop", 1_500, "run-anna-hop-launch"],
+        [ANNA, "hop", 600, "run-anna-hop-next"],
+      ].sort()
+    );
+    expect((await anna.query(api.gameScores.leaderboard, { game: "hop", version: 2 })).me).toEqual({ score: 1_500, rank: 1 });
+    expect((await anna.query(api.gameScores.leaderboard, { game: "hop", version: 3 })).me).toEqual({ score: 600, rank: 1 });
+    // The app still plays launch Hop, so its bests are the launch board's.
+    expect((await anna.query(api.gameScores.myBests, { current: true }))?.bests).toContainEqual({ game: "hop", score: 1_500 });
+  });
+
   test("a v2 board's payouts don't count what a v1 board paid", async () => {
     const t = newConvex();
     await asUser(t, ANNA).mutation(api.gameScores.submitScores, { scores: [run("run-anna-old", 30, "flappy")] });
