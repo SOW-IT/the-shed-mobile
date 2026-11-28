@@ -367,12 +367,26 @@ await run("propeller", { width: 390, height: 844 }, async (page) => {
   }
 });
 
+// How hard it gets: the climb at 1k, 5k (night), 10k (the aurora) and 15k.
+// Read these: narrower platforms higher up, moving ones blue when slow and
+// red-orange when fast, each readable on its page.
+await run("climb", { width: 390, height: 844 }, async (page) => {
+  for (const preview of ["climb1k", "climb5k", "climb10k", "climb15k", "aurora"]) {
+    await page.goto(`${BASE}/games/hop?preview=${preview}`);
+    await id(page, "hop-scene").waitFor();
+    await page.waitForTimeout(1200);
+    const platforms = await page.locator('[data-testid^="hop-platform-"]').count();
+    await expect(page, `${preview}: platforms on the page (${platforms})`, platforms >= 6);
+    await page.screenshot({ path: `${OUT}/hop-${preview}.png` });
+  }
+});
+
 await browser.close();
 
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character."
+    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -42,6 +42,31 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-hop-propeller-left-sij"
+# The climb at night (5k), into the aurora (10k) and really hard (15k).
+- openLink: "theshedmobile://games/hop?preview=climb5k"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-climb5k"
+- openLink: "theshedmobile://games/hop?preview=climb10k"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-climb10k"
+- openLink: "theshedmobile://games/hop?preview=climb15k"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-climb15k"
 - openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
     visible:

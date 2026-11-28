@@ -733,7 +733,7 @@ const stageMix = (points: number) => {
 /** How much of each stage's look shows at this many points; they add up to 1. */
 export const stageWeights = (points: number): Record<HopStage, number> => {
   const { from, to, t } = stageMix(points);
-  const weights: Record<HopStage, number> = { morning: 0, clouds: 0, dusk: 0, night: 0 };
+  const weights: Record<HopStage, number> = { morning: 0, clouds: 0, dusk: 0, night: 0, aurora: 0 };
   weights[from] += 1 - t;
   weights[to] += t;
   return weights;
@@ -752,7 +752,8 @@ export const hopPage = (points: number, palette: HopPalette): HopPage & { dark: 
     mark: blend(a.mark, b.mark, t),
     sketch: blend(a.sketch, b.sketch, t),
   };
-  return { ...mixed, dark: stageWeights(points).night > 0.5 };
+  const weights = stageWeights(points);
+  return { ...mixed, dark: weights.night + weights.aurora > 0.5 };
 };
 
 /** The points the page's colour follows: the middle of the board. */
@@ -765,6 +766,11 @@ export const HOP_PREVIEWS = [
   "clouds",
   "dusk",
   "night",
+  "aurora",
+  "climb1k",
+  "climb5k",
+  "climb10k",
+  "climb15k",
   "best",
   "crossed",
   "break",
@@ -783,9 +789,15 @@ export const isHopPreview = (value: string): value is HopPreview => (HOP_PREVIEW
 
 const PREVIEW_POINTS: Record<HopPreview, number> = {
   opening: 0,
-  clouds: 1300,
-  dusk: 2300,
-  night: 3500,
+  clouds: 2100,
+  dusk: 3650,
+  night: 6500,
+  aurora: 11_000,
+  // The climb's milestones, for the screenshots of how hard it gets.
+  climb1k: 1000,
+  climb5k: 5000,
+  climb10k: 10_000,
+  climb15k: 15_000,
   best: 1150,
   crossed: 1150,
   break: 700,
@@ -797,7 +809,7 @@ const PREVIEW_POINTS: Record<HopPreview, number> = {
   drop: 900,
   // High up: narrow, fast and sliding platforms, and their mixes.
   high: 7000,
-  summit: 12_000,
+  summit: 20_000,
 };
 
 /**

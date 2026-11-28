@@ -133,10 +133,14 @@ const hash = (tile: number, slot: number) => {
   return n - Math.floor(n);
 };
 
-/** Pencil clouds by day, chalk stars and constellations at night, scrolling with the page. */
+/**
+ * Pencil clouds by day, chalk stars and constellations at night, and past
+ * 10,000 the aurora's chalk ribbons under the stars, scrolling with the page.
+ */
 const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; weights: Record<string, number> }) => {
   const cloudy = Math.min(1, weights.clouds + weights.dusk * 0.6);
-  const night = weights.night;
+  const night = weights.night + weights.aurora;
+  const aurora = weights.aurora;
   if (cloudy < 0.02 && night < 0.02) return null;
   const tiles = [];
   for (let t = Math.floor(state.camera / TILE); t <= Math.floor((state.camera + state.height) / TILE); t++) tiles.push(t);
@@ -169,6 +173,7 @@ const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; wei
                   );
                 })
               : null}
+            {aurora >= 0.02 ? <Aurora tile={tile} width={state.width} opacity={aurora} /> : null}
             {night >= 0.02 ? <Constellation tile={tile} width={state.width} colour={page.sketch} opacity={night} /> : null}
           </View>
         );
@@ -176,6 +181,51 @@ const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; wei
     </View>
   );
 };
+
+const RIBBON_SEGMENTS = 14;
+
+/**
+ * Two chalk ribbons across the tile, each a wave drawn stroke by stroke in
+ * its own colour: soft, behind everything, and never where a platform's drawn.
+ */
+const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity: number }) => (
+  <>
+    {c.auroraRibbons.map((colour, ribbon) => {
+      const baseY = (0.25 + ribbon * 0.45 + hash(tile, ribbon + 80) * 0.15) * TILE;
+      const amplitude = 18 + hash(tile, ribbon + 90) * 16;
+      const phase = hash(tile, ribbon + 100) * Math.PI * 2;
+      const left = MARGIN_X + 6;
+      const span = width - left - 6;
+      const at = (i: number) => {
+        const x = left + (span * i) / RIBBON_SEGMENTS;
+        return { x, y: baseY + amplitude * Math.sin(phase + (i / RIBBON_SEGMENTS) * Math.PI * 2.4) };
+      };
+      return Array.from({ length: RIBBON_SEGMENTS }, (_, i) => {
+        const from = at(i);
+        const to = at(i + 1);
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const length = Math.hypot(dx, dy) + 2;
+        return (
+          <View
+            key={`ribbon-${ribbon}-${i}`}
+            style={[
+              styles.ribbon,
+              {
+                left: (from.x + to.x) / 2 - length / 2,
+                top: (from.y + to.y) / 2 - 3,
+                width: length,
+                backgroundColor: colour,
+                opacity: 0.22 * opacity,
+                transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
+              },
+            ]}
+          />
+        );
+      });
+    })}
+  </>
+);
 
 const STAR_SLOTS = [0, 1, 2, 3, 4, 5];
 
@@ -767,6 +817,7 @@ const styles = StyleSheet.create({
   puffMiddle: { left: "24%", top: 0, width: "50%", height: 32 },
   puffRight: { right: 0, top: 10, width: "44%", height: 24 },
   chalkLine: { position: "absolute", height: 1.5 },
+  ribbon: { position: "absolute", height: 6, borderRadius: 3 },
   star: { position: "absolute", width: 10, height: 10, alignItems: "center", justifyContent: "center" },
   starBar: { position: "absolute", width: 10, height: 2, borderRadius: 1 },
   starBarTurned: { transform: [{ rotate: "90deg" }] },

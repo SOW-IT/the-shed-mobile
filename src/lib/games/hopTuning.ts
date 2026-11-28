@@ -83,6 +83,8 @@ export const HOP_MIN_WIDTH = 34;
  *   the route, and how often it slides; `oneBounceDecoy` the same for a
  *   one-bounce decoy between two steps.
  * - `spring`: the chance of a spring on a plain platform.
+ *
+ * The page turns to night at 5,000 and to the aurora at 10,000 (HOP_STAGES).
  */
 export const HOP_CURVE = [
   { at: 0, width: 64, gapMin: 50, gapMax: 92, side: 0, speed: 45, range: 36, moving: 0, oneBounce: 0, oneBounceMoving: 0, breakable: 0, breakableMoving: 0, oneBounceDecoy: 0, spring: 0.1 },
@@ -108,16 +110,18 @@ export const HOP_EXTRAS = {
 
 /**
  * The page's wash as you climb, in points. Between two stops the colours
- * blend; past the last the night stays.
+ * blend; past the last the aurora stays.
  */
 export const HOP_STAGES = [
   { at: 0, stage: "morning" },
-  { at: 650, stage: "morning" },
-  { at: 1000, stage: "clouds" },
-  { at: 1650, stage: "clouds" },
-  { at: 2050, stage: "dusk" },
-  { at: 2550, stage: "dusk" },
-  { at: 3000, stage: "night" },
+  { at: 1100, stage: "morning" },
+  { at: 1700, stage: "clouds" },
+  { at: 2500, stage: "clouds" },
+  { at: 3200, stage: "dusk" },
+  { at: 4100, stage: "dusk" },
+  { at: 5000, stage: "night" },
+  { at: 8800, stage: "night" },
+  { at: 10_000, stage: "aurora" },
 ] as const;
 
 /** Moving platforms' colour runs from slow to fast over these speeds. */

@@ -909,15 +909,19 @@ describe("the page", () => {
   // Greys, each stage its own, written out without a colour literal.
   const grey = (level: number) => `#${level.toString(16).padStart(2, "0").repeat(3)}`;
   const swatch = (hex: string) => ({ paper: hex, grid: hex, margin: hex, ink: hex, mark: hex, sketch: hex });
-  const palette: HopPalette = { morning: swatch(grey(240)), clouds: swatch(grey(200)), dusk: swatch(grey(160)), night: swatch(grey(30)) };
+  const palette: HopPalette = { morning: swatch(grey(240)), clouds: swatch(grey(200)), dusk: swatch(grey(160)), night: swatch(grey(30)), aurora: swatch(grey(50)) };
 
-  test("washes from morning through clouds and dusk to a night that stays", () => {
+  test("washes from morning through clouds and dusk to night at 5,000, then the aurora from 10,000 on", () => {
     expect(stageWeights(0).morning).toBe(1);
-    expect(stageWeights(1300).clouds).toBe(1);
-    expect(stageWeights(2300).dusk).toBe(1);
-    expect(stageWeights(3000).night).toBe(1);
-    expect(stageWeights(250_000).night).toBe(1);
-    for (let points = 0; points < 3200; points += 37) {
+    expect(stageWeights(2100).clouds).toBe(1);
+    expect(stageWeights(3650).dusk).toBe(1);
+    expect(stageWeights(4999).night).toBeLessThan(1);
+    expect(stageWeights(5000).night).toBe(1);
+    expect(stageWeights(8000).night).toBe(1);
+    expect(stageWeights(9999).aurora).toBeLessThan(1);
+    expect(stageWeights(10_000).aurora).toBe(1);
+    expect(stageWeights(250_000).aurora).toBe(1);
+    for (let points = 0; points < 12_000; points += 37) {
       const weights = Object.values(stageWeights(points));
       expect(weights.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
     }
@@ -929,7 +933,9 @@ describe("the page", () => {
     expect(hopPage(5000, palette).paper).toBe(grey(30));
     expect(hopPage(5000, palette).dark).toBe(true);
     expect(hopPage(0, palette).dark).toBe(false);
-    const between = hopPage(825, palette).paper;
+    expect(hopPage(10_000, palette).paper).toBe(grey(50));
+    expect(hopPage(9400, palette).dark).toBe(true);
+    const between = hopPage(1400, palette).paper;
     expect(between).not.toBe(grey(240));
     expect(between).not.toBe(grey(200));
   });
