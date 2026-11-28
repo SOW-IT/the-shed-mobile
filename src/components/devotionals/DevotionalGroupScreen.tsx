@@ -75,6 +75,14 @@ const fullDateLabel = (key: string) => {
   }).format(new Date(Date.UTC(y, m - 1, d)));
 };
 
+const LEGEND = [
+  { tier: "full", label: "Everyone" },
+  { tier: "high", label: "Most" },
+  { tier: "mid", label: "Half" },
+  { tier: "low", label: "A few" },
+  { tier: "zero", label: "No one" },
+] as const;
+
 export const DevotionalGroupScreen = ({
   groupId,
   onBack,
@@ -237,7 +245,7 @@ export const DevotionalGroupScreen = ({
     };
 
     return (
-      <Screen title={group.name} onBack={onBack}>
+      <Screen title="Group invite" onBack={onBack}>
         <Card style={styles.inviteCard}>
           <View style={styles.inviteHeader}>
             <View style={[styles.inviteIcon, { backgroundColor: t.primarySoft }]}>
@@ -248,20 +256,32 @@ export const DevotionalGroupScreen = ({
               <Muted>Invited by {group.ownerName}</Muted>
             </View>
           </View>
-          <Muted>{INVITE_SHARING_NOTE}</Muted>
+          <View style={[styles.inviteFacts, { backgroundColor: t.inputBackground }]}>
+            <View style={styles.factRow}>
+              <Ionicons name="eye-outline" size={15} color={t.muted} />
+              <Text style={[typography.caption, styles.factText, { color: t.text }]}>
+                {INVITE_SHARING_NOTE}
+              </Text>
+            </View>
+          </View>
           <ErrorBanner message={error} />
           <View style={styles.inviteButtons}>
-            <Btn
-              title="Accept"
-              loading={responding}
-              onPress={() => void respond(true)}
-            />
-            <Btn
-              title="Decline"
-              variant="ghost"
-              disabled={responding}
-              onPress={() => void respond(false)}
-            />
+            <View style={styles.inviteBtn}>
+              <Btn
+                title="Accept"
+                icon="checkmark"
+                loading={responding}
+                onPress={() => void respond(true)}
+              />
+            </View>
+            <View style={styles.inviteBtn}>
+              <Btn
+                title="Decline"
+                variant="tonal"
+                disabled={responding}
+                onPress={() => void respond(false)}
+              />
+            </View>
           </View>
         </Card>
       </Screen>
@@ -375,7 +395,7 @@ export const DevotionalGroupScreen = ({
         <View style={styles.todayActions}>
           {todayInRange ? (
             group.meDoneToday ? (
-              <View style={styles.meDoneRow}>
+              <View style={[styles.meDoneRow, { backgroundColor: t.successSoft }]}>
                 <Ionicons name="checkmark-circle" size={16} color={t.success} />
                 <Text style={[typography.caption, { color: t.success, fontWeight: "700" }]}>
                   You&apos;re done today
@@ -537,6 +557,19 @@ export const DevotionalGroupScreen = ({
             </View>
           ))}
         </View>
+        <View style={styles.legend} testID="group-calendar-legend">
+          {LEGEND.map(({ tier, label }) => (
+            <View key={tier} style={styles.legendItem}>
+              <View
+                style={[
+                  styles.legendSwatch,
+                  { backgroundColor: t.devoCalendar[tier].bg, borderColor: t.devoCalendar[tier].border },
+                ]}
+              />
+              <Text style={[typography.caption, { color: t.muted }]}>{label}</Text>
+            </View>
+          ))}
+        </View>
       </Card>
 
       {selectedDay ? (
@@ -558,7 +591,7 @@ export const DevotionalGroupScreen = ({
             <Muted>Select a day in the group range.</Muted>
           ) : (
             <View style={styles.memberDetailList}>
-              {day.members.map((member) => (
+              {day.members.filter((member) => member.done).map((member) => (
                 <View
                   key={member.email}
                   testID={`day-member-${member.email}`}
@@ -615,6 +648,33 @@ export const DevotionalGroupScreen = ({
                   ) : null}
                 </View>
               ))}
+              {day.members.some((member) => !member.done) ? (
+                <View
+                  style={[
+                    styles.notDoneBlock,
+                    day.members.some((member) => member.done) && [styles.notDoneDivider, { borderTopColor: t.separator }],
+                  ]}
+                >
+                  <Text style={[typography.caption, styles.notDoneTitle, { color: t.muted }]}>
+                    Not done yet
+                  </Text>
+                  {day.members
+                    .filter((member) => !member.done)
+                    .map((member) => (
+                      <View key={member.email} testID={`day-member-${member.email}`} style={styles.notDoneRow}>
+                        <Avatar photo={member.photo} name={member.name} size={28} />
+                        <Text
+                          style={[typography.body, styles.notDoneName, { color: t.muted }]}
+                          numberOfLines={1}
+                        >
+                          {member.name}
+                          {member.isMe ? " (You)" : ""}
+                        </Text>
+                        <Ionicons name="ellipse-outline" size={18} color={t.faint} />
+                      </View>
+                    ))}
+                </View>
+              ) : null}
             </View>
           )}
         </Card>
@@ -687,6 +747,25 @@ const styles = StyleSheet.create({
   },
   inviteText: { flex: 1, gap: 2 },
   inviteButtons: { flexDirection: "row", gap: spacing.sm },
+  inviteBtn: { flex: 1 },
+  inviteFacts: { gap: spacing.sm, borderRadius: radius.md, padding: spacing.md },
+  factRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  factText: { flex: 1 },
+  legend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    columnGap: spacing.md,
+    rowGap: spacing.xs,
+    paddingTop: spacing.xs,
+  },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
+  legendSwatch: { width: 12, height: 12, borderRadius: 4, borderWidth: 1 },
+  notDoneBlock: { paddingTop: spacing.sm, gap: spacing.sm },
+  notDoneDivider: { paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  notDoneTitle: { fontWeight: "700" },
+  notDoneRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  notDoneName: { flex: 1 },
   todayCard: { gap: spacing.sm },
   todayTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   todayNumbers: { flex: 1, gap: 2 },
@@ -706,7 +785,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  meDoneRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  meDoneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    minHeight: 40,
+  },
   calendarCard: { gap: spacing.sm },
   monthHeader: {
     flexDirection: "row",
