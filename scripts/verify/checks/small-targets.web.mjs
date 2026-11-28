@@ -103,11 +103,11 @@ try {
     await page.goto(`${BASE}/calendar`);
     const today = page.getByRole("button", { name: "Today", exact: true });
     await today.waitFor();
-    await page.getByText("What", { exact: true }).first().waitFor();
+    await page.locator('[aria-label="What"]').first().waitFor({ state: "attached" });
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/calendar-phone.png` });
     const overlap = await page.evaluate(() => {
-      const label = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === "What");
+      const label = document.querySelector('[aria-label="What"]');
       let scroller = label?.parentElement ?? null;
       while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
       const todayButton = [...document.querySelectorAll('[role="button"]')].find((el) => el.textContent === "Today");
