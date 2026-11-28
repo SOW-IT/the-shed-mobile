@@ -1,0 +1,6 @@
+### Fixed
+- **The iOS `outfits` verify check picks the shirt's "any colour" swatch
+  again.** The swatch counted as visible while it sat under the Randomise and
+  Save buttons, so the tap landed on the footer and the check ran out of time.
+  The check now swipes the row into the list before each tap, and does the
+  same for the hex box.
