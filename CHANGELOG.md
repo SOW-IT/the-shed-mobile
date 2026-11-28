@@ -8,6 +8,13 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.16] - 2026-11-29
+
+### Changed
+- **The leaderboard is ready for the next Hop.** Scores from the coming
+  version of Hop are taken on a board of their own as soon as phones start
+  sending them, and the launch Hop board stays as it is.
+
 ## [2.14.15] - 2026-11-29
 
 ### Fixed
