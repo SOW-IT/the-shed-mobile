@@ -19,7 +19,7 @@ import {
 import type { RoleTitles } from "@shared/flow";
 import { useMutation, useQuery } from "convex/react";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 
 type ActingAs = { persona: Persona | null; label: string | null };
@@ -297,47 +297,52 @@ export const ActingAsControl = () => {
           onPress={() => setOpen(true)}
           accessibilityRole="button"
           accessibilityLabel={`Acting as ${label}. Change who you're acting as`}
-          style={({ pressed }) => [
-            styles.control,
-            { backgroundColor: acting ? t.accentSoft : t.ghost },
-            pressed && { opacity: 0.7 },
-          ]}
+          hitSlop={CONTROL_HIT_SLOP}
+          style={({ pressed }) => [styles.controlTarget, pressed && { opacity: 0.7 }]}
         >
-          <Ionicons
-            name={acting ? "eye" : "eye-outline"}
-            size={15}
-            color={acting ? t.accent : t.ghostText}
-          />
-          <Text
-            numberOfLines={2}
+          <View
             style={[
-              styles.controlText,
-              { color: acting ? t.accent : t.ghostText },
+              styles.control,
+              { backgroundColor: acting ? t.accentSoft : t.ghost },
             ]}
           >
-            {label}
-          </Text>
-          <Ionicons
-            name="chevron-down"
-            size={14}
-            color={acting ? t.accent : t.muted}
-          />
+            <Ionicons
+              name={acting ? "eye" : "eye-outline"}
+              size={15}
+              color={acting ? t.accent : t.ghostText}
+            />
+            <Text
+              numberOfLines={2}
+              style={[
+                styles.controlText,
+                { color: acting ? t.accent : t.ghostText },
+              ]}
+            >
+              {label}
+            </Text>
+            <Ionicons
+              name="chevron-down"
+              size={14}
+              color={acting ? t.accent : t.muted}
+            />
+          </View>
         </Pressable>
         {acting ? (
           <Pressable
             onPress={() => void choose(null)}
             disabled={busy}
-            hitSlop={6}
+            hitSlop={7}
             accessibilityRole="button"
             accessibilityLabel={`Stop acting as ${label} and go back to ${ALL_VIEWS_LABEL}`}
             style={({ pressed }) => [
-              styles.reset,
-              { backgroundColor: t.accentSoft },
+              styles.resetTarget,
               pressed && { opacity: 0.7 },
               busy && styles.disabled,
             ]}
           >
-            <Ionicons name="close" size={15} color={t.accent} />
+            <View style={[styles.reset, { backgroundColor: t.accentSoft }]}>
+              <Ionicons name="close" size={15} color={t.accent} />
+            </View>
           </Pressable>
         ) : null}
       </View>
@@ -400,6 +405,9 @@ export const ActingAsChip = () => {
   );
 };
 
+// Native only (react-native-web ignores hitSlop): the 28pt pill reaches 44pt.
+const CONTROL_HIT_SLOP = { top: 8, bottom: 8 };
+
 const styles = StyleSheet.create({
   intro: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
   disabled: { opacity: 0.5 },
@@ -415,6 +423,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.xs,
   },
+  // The pill is 28pt tall and the reset 30pt. On web (no hitSlop) a
+  // transparent box around each makes the target 44pt without moving
+  // anything; native uses hitSlop.
+  controlTarget: Platform.select({
+    web: { minHeight: 44, marginVertical: -8, justifyContent: "center", flexShrink: 1 },
+    default: { flexShrink: 1 },
+  }),
+  resetTarget: Platform.select({
+    web: { width: 44, height: 44, margin: -7, alignItems: "center", justifyContent: "center" },
+    default: {},
+  }),
   control: {
     flexDirection: "row",
     alignItems: "center",
