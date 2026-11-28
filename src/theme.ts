@@ -521,7 +521,14 @@ export const fixedColours = {
       outside: "#000000",
       outsideShare: 0.12,
       normal: "#8DBF8B",
+      /**
+       * Moving platforms, and their tracks, by speed: slow blue, then violet,
+       * then a fast red-orange. Mid tones with the inked edge, so each reads
+       * on every page, night and aurora too.
+       */
       moving: "#7D9CC4",
+      movingMid: "#A47FCB",
+      movingFast: "#E0674A",
       track: "#7D9CC4",
       breakable: "#B98A5E",
       crack: "#5B3B22",

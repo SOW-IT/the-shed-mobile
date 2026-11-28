@@ -7,6 +7,7 @@ import {
   newHop,
   pagePoints,
   previewHop,
+  speedShare,
   stageWeights,
   stepHop,
   withSteer,
@@ -255,14 +256,26 @@ const BestBadge = ({ state }: { state: HopState }) => {
 
 // Platforms and what sits on them.
 
-const fillOf = (kind: HopPlatform["kind"]) =>
-  kind === "moving" ? c.moving : kind === "breakable" ? c.breakable : kind === "oneBounce" ? c.oneBounce : c.normal;
+/** A moving platform's colour for its speed: slow blue, through violet, to a fast red-orange. */
+export const speedTone = (speed: number) => {
+  const share = speedShare(speed);
+  return share <= 0.5 ? blend(c.moving, c.movingMid, share * 2) : blend(c.movingMid, c.movingFast, share * 2 - 1);
+};
 
-const PlatformShape = ({ kind, width, outline }: { kind: HopPlatform["kind"]; width: number; outline: string }) => (
+const fillOf = (kind: HopPlatform["kind"], speed: number | undefined) =>
+  kind === "moving"
+    ? speedTone(speed ?? 0)
+    : kind === "breakable"
+      ? c.breakable
+      : kind === "oneBounce"
+        ? c.oneBounce
+        : c.normal;
+
+const PlatformShape = ({ kind, width, outline, speed }: { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number }) => (
   <View
     style={[
       styles.platform,
-      { width, backgroundColor: fillOf(kind), borderColor: outline },
+      { width, backgroundColor: fillOf(kind, speed), borderColor: outline },
       kind === "oneBounce" && styles.platformDashed,
     ]}
   >
@@ -337,10 +350,10 @@ const Item = ({ kind }: { kind: BoostKind }) =>
  * A moving platform's pencil track, drawn dash by dash: a dashed border on
  * one side only comes out solid on iOS.
  */
-const Track = ({ left, top, width }: { left: number; top: number; width: number }) => (
+const Track = ({ left, top, width, colour }: { left: number; top: number; width: number; colour: string }) => (
   <View style={[styles.track, { left, top, width }]}>
     {Array.from({ length: Math.ceil(width / 10) }, (_, i) => (
-      <View key={`dash-${i * 10}`} style={[styles.trackDash, { left: i * 10, backgroundColor: c.track }]} />
+      <View key={`dash-${i * 10}`} style={[styles.trackDash, { left: i * 10, backgroundColor: colour }]} />
     ))}
   </View>
 );
@@ -356,14 +369,16 @@ const Platforms = ({ state, outline }: { state: HopState; outline: string }) => 
       const w = platform.width;
       return (
         <View key={platform.id} pointerEvents="none">
-          {track ? <Track left={track.centre - track.range - w / 2} top={y + PH / 2 - 1} width={track.range * 2 + w} /> : null}
+          {track ? (
+            <Track left={track.centre - track.range - w / 2} top={y + PH / 2 - 1} width={track.range * 2 + w} colour={speedTone(track.speed)} />
+          ) : null}
           {seamCopies(platform.x, w / 2, state.width).map((x) => (
             <View
               key={`p-${x > platform.x ? "r" : x < platform.x ? "l" : "m"}`}
               testID={`hop-platform-${platform.kind}`}
               style={[styles.platformAt, { width: w, transform: [{ translateX: x - w / 2 }, { translateY: y }, { scaleY: squash }] }]}
             >
-              <PlatformShape kind={platform.kind} width={w} outline={outline} />
+              <PlatformShape kind={platform.kind} width={w} outline={outline} speed={track?.speed} />
               {platform.spring ? (
                 <View style={[styles.onTop, { left: w / 2 + platform.spring.offset - HOP.spring.width / 2 }]}>
                   <Spring time={state.time} firedAt={platform.spring.firedAt} outline={outline} />
