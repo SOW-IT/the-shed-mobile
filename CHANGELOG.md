@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.15] - 2026-11-29
+
+### Fixed
+- **The dev backend deploy says plainly when its key is incomplete.** A
+  `CONVEX_DEPLOY_KEY_DEV` that starts `dev:` but is missing the
+  `successful-lynx-56|` part was refused with a generic "not a dev deploy
+  key" error. Now it says the key isn't complete and that the whole value
+  starts with `dev:successful-lynx-56|`. Prod, preview and project keys, and
+  dev keys for other deployments, are still refused.
+
 ## [2.14.14] - 2026-11-29
 
 ### Fixed
