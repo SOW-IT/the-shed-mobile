@@ -83,14 +83,15 @@
         "src/app/{review,all,finance-settings}.tsx",
         "src/components/{AllRequestsList,MyRequests,PastRequests,RequestCard,RequestTimeline,ReviewList,StepTrack,ReceiptFilesNote,ReceiptRecipientList,ExportRequestsCard}.tsx",
         "src/components/finance/**",
-        "src/lib/requestsCsv.ts",
+        "src/lib/{requestsCsv,emailParts}.ts",
         "src/hooks/useReimbursementsBadge.ts",
         "src/hooks/useRequestUnreadCounts.ts",
         "src/hooks/useRequestStepActors.ts",
         "convex/{requests,categoryPeople,stepTiming,reminders}.ts",
         "shared/{flow,money,reminders}.ts"
       ],
-      "routes": ["/review", "/all", "/finance-settings"]
+      "routes": ["/review", "/all", "/finance-settings"],
+      "checks": ["small-targets"]
     },
     "design-requests": {
       "files": [
@@ -158,7 +159,8 @@
         "/attendance/member/member%3A{memberId}",
         "/attendance/merges",
         "/checkin/{checkInToken}"
-      ]
+      ],
+      "checks": ["small-targets"]
     },
     "insights": {
       "files": [
@@ -178,7 +180,8 @@
         "convex/{calendar,calendarAudit,calendarData,googleCalendar}.ts",
         "shared/{calendar,calendarAudit}.ts"
       ],
-      "routes": ["/calendar", "/calendar?view=week", "/calendar-history"]
+      "routes": ["/calendar", "/calendar?view=week", "/calendar-history"],
+      "checks": ["small-targets"]
     },
     "announcements": {
       "files": [
@@ -227,7 +230,8 @@
         "src/hooks/useDeleteAccount.ts",
         "convex/{account,bankAccounts,avatars,photo}.ts"
       ],
-      "routes": ["/profile"]
+      "routes": ["/profile"],
+      "checks": ["small-targets"]
     },
     "admin": {
       "files": [

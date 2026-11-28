@@ -399,9 +399,19 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
       wide={wide}
     />
   );
-  // Today on the left, Month/Week in the middle and add on the right, over the bottom of the screen.
+  // Today on the left, Month/Week in the middle and add on the right. On a
+  // big screen it floats over the bottom of the page. On a phone it covered
+  // the filters until you scrolled, so there it's docked below the page,
+  // which ends above it.
   const floating = (
-    <View style={[styles.bottomBarWrap, { bottom: spacing.md + bottomLift }]} pointerEvents="box-none">
+    <View
+      style={
+        wide
+          ? [styles.bottomBarWrap, { bottom: spacing.md + bottomLift }]
+          : [styles.bottomBarDock, { backgroundColor: t.background, paddingBottom: spacing.sm + bottomLift }]
+      }
+      pointerEvents="box-none"
+    >
       <View style={styles.bottomBar} pointerEvents="box-none">
         <View style={styles.side} pointerEvents="box-none">
           <Pressable
@@ -583,7 +593,7 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
     <>
       <ChromeScreen floating={floating} title={title} onBack={onBack}>
         <ReadableColumn>
-          <View style={{ gap: spacing.md, paddingBottom: 72 + bottomLift }}>
+          <View style={{ gap: spacing.md, paddingBottom: wide ? 72 + bottomLift : 0 }}>
             {wide ? title : null}
             <SwipePeriod
               key={view}
@@ -697,6 +707,11 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     alignItems: "center",
     zIndex: 20,
+  },
+  bottomBarDock: {
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    alignItems: "center",
   },
   bottomBar: {
     width: "100%",

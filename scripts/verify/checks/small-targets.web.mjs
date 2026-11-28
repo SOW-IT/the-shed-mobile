@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// The small controls the night UI sweep found, on the web, signed in as admin:
+// - the profile's notification switches toggle from a click just outside the
+//   40×20 switch, inside its 44pt box, and only once per click;
+// - the menu's "Acting as" picker (1280 wide) and the event's Guest chip
+//   (390 wide) are at least 44pt tall;
+// - a request step whose approver has no name breaks their email at the @
+//   instead of mid-word (390 wide);
+// - on a phone the calendar's Today/Month/Week bar sits below the page, so
+//   the filter chips aren't under it before you scroll.
+import { mkdirSync, readFileSync } from "node:fs";
+import { chromium } from "playwright";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-small-targets";
+const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 800 };
+
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: DESKTOP });
+page.setDefaultTimeout(TIMEOUT_MS);
+const failures = [];
+const passed = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    passed.push(name);
+  } catch (error) {
+    failures.push(`${name}: ${String(error).split("\n")[0]}`);
+    await page.screenshot({ path: `${OUT}/failed-${name.replace(/\W+/g, "-")}.png` }).catch(() => {});
+  }
+};
+const height = async (locator) => {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("not on screen");
+  return box.height;
+};
+
+try {
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+
+  await step("profile switches", async () => {
+    await page.goto(`${BASE}/profile`);
+    const toggle = page.locator('input[role="switch"]').first();
+    await toggle.waitFor({ state: "attached" });
+    await page.waitForTimeout(500);
+    const box = await toggle.boundingBox();
+    if (!box) throw new Error("no switch on screen");
+    const before = await toggle.isChecked();
+    // 10px above the switch's top edge: outside the old 40×20 target.
+    await page.mouse.click(box.x + box.width / 2, box.y - 10);
+    await page.waitForFunction((was) => document.querySelector('input[role="switch"]')?.checked !== was, before, { timeout: 10_000 });
+    await page.screenshot({ path: `${OUT}/profile-switch-toggled.png` });
+    await page.waitForTimeout(800);
+    if ((await toggle.isChecked()) === before) throw new Error("a click toggled it twice");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction((was) => document.querySelector('input[role="switch"]')?.checked === was, before, { timeout: 10_000 });
+  });
+
+  await step("acting as picker", async () => {
+    await page.goto(`${BASE}/home`);
+    const control = page.getByRole("button", { name: /^Acting as .*Change who you're acting as$/ });
+    await control.waitFor();
+    await page.screenshot({ path: `${OUT}/acting-as-sidebar.png` });
+    const h = await height(control);
+    if (h < 44) throw new Error(`${Math.round(h)}pt tall`);
+  });
+
+  await page.setViewportSize(PHONE);
+
+  await step("guest chip", async () => {
+    await page.goto(`${BASE}/attendance/event/${seed.eventId}`);
+    const chip = page.getByTestId("add-guest");
+    await chip.waitFor();
+    await page.screenshot({ path: `${OUT}/event-guest-chip.png` });
+    const h = await height(chip);
+    if (h < 44) throw new Error(`${Math.round(h)}pt tall`);
+  });
+
+  await step("step email", async () => {
+    await page.goto(`${BASE}/all`);
+    const domain = page.getByText(/^@sow\.org\.au$/).first();
+    await domain.waitFor();
+    await page.screenshot({ path: `${OUT}/request-step-email.png` });
+    const broken = await page.evaluate(() =>
+      [...document.querySelectorAll("div")].some(
+        (el) => el.childElementCount === 0 && /@\S/.test(el.textContent ?? "") && el.getClientRects().length > 1
+      )
+    );
+    if (broken) throw new Error("an email still wraps onto two lines");
+  });
+
+  await step("calendar bar", async () => {
+    await page.goto(`${BASE}/calendar`);
+    const today = page.getByRole("button", { name: "Today", exact: true });
+    await today.waitFor();
+    await page.locator('[aria-label="What"]').first().waitFor({ state: "attached" });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}/calendar-phone.png` });
+    const overlap = await page.evaluate(() => {
+      const label = document.querySelector('[aria-label="What"]');
+      let scroller = label?.parentElement ?? null;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      const todayButton = [...document.querySelectorAll('[role="button"]')].find((el) => el.textContent === "Today");
+      if (!scroller || !todayButton) return "couldn't find the page or the Today button";
+      const pageBottom = scroller.getBoundingClientRect().bottom;
+      const barTop = todayButton.getBoundingClientRect().top;
+      return pageBottom <= barTop + 0.5 ? null : `the page runs ${Math.round(pageBottom - barTop)}px under the bar`;
+    });
+    if (overlap) throw new Error(overlap);
+  });
+} catch (error) {
+  failures.push(String(error).split("\n")[0]);
+  await page.screenshot({ path: `${OUT}/failed.png` }).catch(() => {});
+} finally {
+  await browser.close();
+}
+
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(
+  failures.length === 0
+    ? `Small targets: ${passed.join(", ")} pass.`
+    : `${failures.length} check(s) failed.`
+);
+process.exit(failures.length === 0 ? 0 : 1);
