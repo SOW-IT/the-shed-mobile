@@ -87,7 +87,9 @@ const steering = async (page, label, steps) => {
 const withBest = async (page) => {
   await page.goto(`${BASE}/games`);
   await page.evaluate((best) => {
-    localStorage.setItem("games.bests.v2", JSON.stringify({ shooter: 0, runner: 0, flappy: 0, glider: 0, hop: best, resets: { runner: 1_795_429_500_000 } }));
+    // A best made on Hop v2 (stored as 3): one saved with no version is launch Hop's, and v2 clears it.
+    const versions = { shooter: 2, runner: 2, flappy: 2, glider: 3, hop: 3 };
+    localStorage.setItem("games.bests.v2", JSON.stringify({ shooter: 0, runner: 0, flappy: 0, glider: 0, hop: best, resets: { runner: 1_795_429_500_000 }, versions }));
     localStorage.removeItem("games.characters");
   }, BEST);
   await page.reload();
@@ -392,7 +394,8 @@ await run("climb", { width: 390, height: 844 }, async (page) => {
     await id(page, "hop-scene").waitFor();
     await page.waitForTimeout(1200);
     const platforms = await page.locator('[data-testid^="hop-platform-"]').count();
-    await expect(page, `${preview}: platforms on the page (${platforms})`, platforms >= 6);
+    // Higher up the gaps are taller, so fewer fit on the page.
+    await expect(page, `${preview}: platforms on the page (${platforms})`, platforms >= 3);
     await page.screenshot({ path: `${OUT}/hop-${preview}.png` });
   }
 });

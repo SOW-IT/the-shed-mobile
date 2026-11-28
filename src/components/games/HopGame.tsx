@@ -193,7 +193,7 @@ const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity
   <>
     {c.auroraRibbons.map((colour, ribbon) => {
       const baseY = (0.25 + ribbon * 0.45 + hash(tile, ribbon + 80) * 0.15) * TILE;
-      const amplitude = 18 + hash(tile, ribbon + 90) * 16;
+      const amplitude = 12 + hash(tile, ribbon + 90) * 10;
       const phase = hash(tile, ribbon + 100) * Math.PI * 2;
       const left = MARGIN_X + 6;
       const span = width - left - 6;
@@ -214,10 +214,10 @@ const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity
               styles.ribbon,
               {
                 left: (from.x + to.x) / 2 - length / 2,
-                top: (from.y + to.y) / 2 - 3,
+                top: (from.y + to.y) / 2 - 5,
                 width: length,
                 backgroundColor: colour,
-                opacity: 0.22 * opacity,
+                opacity: 0.12 * opacity,
                 transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
               },
             ]}
@@ -818,7 +818,7 @@ const styles = StyleSheet.create({
   puffMiddle: { left: "24%", top: 0, width: "50%", height: 32 },
   puffRight: { right: 0, top: 10, width: "44%", height: 24 },
   chalkLine: { position: "absolute", height: 1.5 },
-  ribbon: { position: "absolute", height: 6, borderRadius: 3 },
+  ribbon: { position: "absolute", height: 10, borderRadius: 5 },
   star: { position: "absolute", width: 10, height: 10, alignItems: "center", justifyContent: "center" },
   starBar: { position: "absolute", width: 10, height: 2, borderRadius: 1 },
   starBarTurned: { transform: [{ rotate: "90deg" }] },
