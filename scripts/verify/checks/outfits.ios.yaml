@@ -204,9 +204,13 @@ appId: au.org.sow.theshed
 - assertVisible:
     id: world-editor-shirt-hex
     text: "#3A9AD9"
-# Return closes the keyboard: hideKeyboard can't on this screen ("Couldn't
-# hide the keyboard"), and a single-line box blurs on Return.
-- pressKey: Enter
+# A tap on the "Bottoms" heading, just above the keyboard, closes it: the
+# list lets a tap on plain text dismiss the keyboard (keyboardShouldPersistTaps
+# "handled"). hideKeyboard can't on this screen ("Couldn't hide the
+# keyboard"), and pressKey Enter lost Maestro's driver connection.
+- tapOn:
+    text: "Bottoms"
+    waitToSettleTimeoutMs: 2000
 - takeScreenshot: "${OUT}/check-outfits-colour-picker"
 - tapOn:
     id: world-editor-close

@@ -3,5 +3,5 @@
   again.** The swatch counted as visible while it sat under the Randomise and
   Save buttons, so the tap landed on the footer and the check ran out of time.
   The check now swipes the row into the list before each tap, and does the
-  same for the hex box, and closes the keyboard with Return, which
-  `hideKeyboard` couldn't do on this screen.
+  same for the hex box, and closes the keyboard with a tap on the
+  Bottoms heading, since `hideKeyboard` can't on this screen.
