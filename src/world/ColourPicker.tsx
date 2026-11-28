@@ -1,11 +1,13 @@
 import { typography, useAppTheme } from "@/theme";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Platform, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { hslToRgb, parseHex, rgbToHsl, sliderColour, type Hsl } from "./colourPick";
 import { hud, rgbHex } from "./palette";
+import { isSideways, SIDEWAYS_SLOP } from "./sideways";
 
 const SEGMENTS = 24;
-const noBrowserGestures = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as unknown as ViewStyle;
+// The browser may still scroll the page up and down from a slider; sideways is the slider's.
+const noBrowserGestures = (Platform.OS === "web" ? { touchAction: "pan-y", userSelect: "none" } : {}) as unknown as ViewStyle;
 const THUMB = 26;
 const ROWS = [
   { key: "h", name: "Hue" },
@@ -15,8 +17,8 @@ const ROWS = [
 
 /**
  * One of the picker's sliders: its track shows the colours along it, and a
- * drag or tap anywhere on it picks. It takes the touch, so a drag here
- * doesn't scroll the editor.
+ * drag or tap anywhere on it picks. A drag keeps the touch once it goes
+ * sideways; one that goes up or down is let go, so the editor scrolls.
  */
 const ColourSlider = ({
   value,
@@ -32,6 +34,12 @@ const ColourSlider = ({
   testID: string;
 }) => {
   const [width, setWidth] = useState(0);
+  // Where the touch began, and whether it has gone sideways since.
+  const start = useRef({ x: 0, y: 0, sideways: false });
+  const sideways = (e: { nativeEvent: { pageX: number; pageY: number } }) => {
+    if (!start.current.sideways) start.current.sideways = isSideways(e.nativeEvent.pageX - start.current.x, e.nativeEvent.pageY - start.current.y);
+    return start.current.sideways;
+  };
   const pickAt = (x: number) => {
     if (width > 0) onPick(Math.max(0, Math.min(1, x / width)));
   };
@@ -60,11 +68,22 @@ const ColourSlider = ({
       onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? 0.05 : -0.05)}
       {...keys}
       testID={testID}
-      onStartShouldSetResponder={() => true}
-      onMoveShouldSetResponderCapture={() => true}
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={(e) => pickAt(e.nativeEvent.locationX)}
-      onResponderMove={(e) => pickAt(e.nativeEvent.locationX)}
+      onStartShouldSetResponder={(e) => {
+        start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, sideways: false };
+        return true;
+      }}
+      onMoveShouldSetResponderCapture={sideways}
+      // A scroll that starts while the finger is still going up or down takes the touch.
+      onResponderTerminationRequest={() => !start.current.sideways}
+      // Nothing moves where the finger lands, so a scroll that starts here leaves the colour be:
+      // a tap picks when it lifts, a drag once it goes sideways.
+      onResponderMove={(e) => {
+        if (sideways(e)) pickAt(e.nativeEvent.locationX);
+      }}
+      onResponderRelease={(e) => {
+        const still = Math.hypot(e.nativeEvent.pageX - start.current.x, e.nativeEvent.pageY - start.current.y) <= SIDEWAYS_SLOP;
+        if (still || start.current.sideways) pickAt(e.nativeEvent.locationX);
+      }}
     >
       <View style={styles.bar} pointerEvents="none">
         {Array.from({ length: SEGMENTS }, (_, i) => (
