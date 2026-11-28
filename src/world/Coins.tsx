@@ -1,4 +1,4 @@
-import { fonts } from "@/theme";
+import { fixedColours, fonts } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { ordinal, PLACE_COINS } from "@shared/coins";
@@ -11,12 +11,28 @@ import { GoldCoin } from "@/components/games/GoldCoin";
 import { Bust } from "./Overlays";
 import { GoodThumb } from "./Animals";
 import { CropThumb } from "./Farm";
+import { FurnitureThumb } from "./Thumb";
 import { gold, hud } from "./palette";
 import { popShadow } from "./popShadow";
 import { useBatterySaver } from "./settings";
 
 const NATIVE = Platform.OS !== "web";
 const JOSH = FARMER.name.split(" ")[0];
+const SIJIN = NPC.name.split(" ")[0];
+const podium = fixedColours.games.podium;
+/** 2nd, 1st, 3rd, left to right, as on a podium. */
+const PODIUM_ORDER = [1, 0, 2] as const;
+const STEP_HEIGHTS = [44, 32, 22];
+
+const Arrow = () => <Ionicons name="arrow-forward" size={16} color={hud.primary} />;
+
+/** A coin and how many: "+50", or just the coin when it depends. */
+const Earn = ({ coins }: { coins: number | null }) => (
+  <View style={styles.earn}>
+    <GoldCoin size={18} />
+    {coins !== null ? <Text style={styles.earnText}>+{coins}</Text> : null}
+  </View>
+);
 
 export const useCoins = () => useQuery(api.coins.mine, {});
 
@@ -104,40 +120,53 @@ export const CoinsPanel = ({
             <GoldCoin size={64} />
           </Animated.View>
         </View>
-        <Text style={styles.balance} accessibilityRole="header">
+        <Text style={styles.balance} accessibilityRole="header" accessibilityLabel={balance === undefined ? "SOW coins" : `${balance.toLocaleString()} SOW coins`}>
           {balance === undefined ? "…" : balance.toLocaleString()}
         </Text>
-        <Text style={styles.unit}>SOW coins</Text>
-        <Text style={styles.heading}>How to get coins</Text>
-        <Text style={styles.lead}>Make the top 3 of an arcade game&apos;s leaderboard:</Text>
-        {PLACE_COINS.map((coins, i) => (
-          <View key={coins} style={styles.row} testID={`world-coins-place-${i + 1}`}>
-            <Text style={styles.game}>{ordinal(i + 1)} place</Text>
-            <Text style={styles.tiers}>{coins} coins</Text>
+        {/* How coins come and go, as pictures: the words are for screen readers. */}
+        <View
+          style={styles.podium}
+          accessible
+          accessibilityLabel={`Make the top 3 of an arcade game's leaderboard: ${PLACE_COINS.map((coins, i) => `${ordinal(i + 1)} place ${coins} coins`).join(", ")}. Each place pays once per game. Climb higher and you get the difference.`}
+          testID="world-coins-podium"
+        >
+          <View style={styles.podiumIcon}>
+            <Ionicons name="game-controller" size={18} color={hud.forest} />
           </View>
-        ))}
-        <Text style={styles.note}>
-          Each place pays once per game. Climb higher and you get the difference.
-        </Text>
-        <Text style={[styles.lead, styles.farmLead]}>Farm in your backyard:</Text>
-        <View accessible accessibilityLabel={`Grow crops in your backyard and sell them to ${JOSH}`} testID="world-coins-crops" style={[styles.row, styles.farmRow]}>
-          <View style={styles.goods}>
-            <CropThumb crop="tomato" size={30} />
-          </View>
-          <Text style={styles.farmText}>Grow crops · sell to {JOSH}</Text>
+          {PODIUM_ORDER.map((i) => (
+            <View key={i} style={styles.podiumColumn} testID={`world-coins-place-${i + 1}`}>
+              <Earn coins={PLACE_COINS[i]} />
+              <View style={[styles.step, { height: STEP_HEIGHTS[i], backgroundColor: podium.steps[i], borderColor: podium.edges[i] }]}>
+                <Text style={styles.stepNumber}>{i + 1}</Text>
+              </View>
+            </View>
+          ))}
         </View>
-        <View accessible accessibilityLabel={`Keep hens and cows and sell their eggs and milk to ${JOSH}`} testID="world-coins-animals" style={[styles.row, styles.farmRow]}>
+        <View accessible accessibilityLabel={`Grow crops in your backyard and sell them to ${JOSH}`} testID="world-coins-crops" style={styles.trade}>
+          <CropThumb crop="tomato" size={32} />
+          <Arrow />
+          <Bust look={FARMER.look} size={34} />
+          <Arrow />
+          <Earn coins={null} />
+        </View>
+        <View accessible accessibilityLabel={`Keep hens and cows and sell their eggs and milk to ${JOSH}`} testID="world-coins-animals" style={styles.trade}>
           <View style={styles.goods}>
             <GoodThumb good="egg" size={30} />
             <View style={styles.second}>
               <GoodThumb good="milk" size={30} />
             </View>
           </View>
-          <Text style={styles.farmText}>Hens and cows · sell eggs and milk</Text>
+          <Arrow />
+          <Bust look={FARMER.look} size={34} />
+          <Arrow />
+          <Earn coins={null} />
         </View>
-        <View style={styles.shop}>
-          <Bust look={NPC.look} size={36} />
-          <Text style={styles.shopText}>{NPC.name.split(" ")[0]} in the Café sells furniture for your home.</Text>
+        <View accessible accessibilityLabel={`${SIJIN} in the Café sells furniture for your home`} testID="world-coins-furniture" style={[styles.trade, styles.spend]}>
+          <GoldCoin size={26} />
+          <Arrow />
+          <Bust look={NPC.look} size={34} />
+          <Arrow />
+          <FurnitureThumb item="sofa" size={40} />
         </View>
         </SharpScrollView>
         <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" testID="world-coins-close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
@@ -170,18 +199,15 @@ const styles = StyleSheet.create({
   hero: { width: 120, height: 76, alignItems: "center", justifyContent: "center" },
   spark: { position: "absolute", color: gold.text },
   balance: { fontFamily: fonts.display, fontSize: 30, color: hud.forest, marginTop: 2 },
-  unit: { fontSize: 13, fontWeight: "700", color: gold.text, marginBottom: 12 },
-  heading: { alignSelf: "stretch", fontFamily: fonts.display, fontSize: 16, color: hud.forest, marginBottom: 6 },
-  lead: { alignSelf: "stretch", fontSize: 13, lineHeight: 18, color: hud.primary, marginBottom: 6 },
-  row: { alignSelf: "stretch", flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8, paddingVertical: 7, paddingHorizontal: 12, marginBottom: 6, borderRadius: 14, backgroundColor: hud.primarySoft },
-  game: { fontWeight: "800", fontSize: 14, color: hud.forest },
-  tiers: { fontWeight: "700", fontSize: 13, color: gold.text },
-  note: { alignSelf: "stretch", fontSize: 13, lineHeight: 18, color: hud.primary, marginTop: 4 },
-  farmLead: { marginTop: 10 },
-  farmRow: { justifyContent: "flex-start", paddingVertical: 5 },
-  farmText: { flex: 1, fontWeight: "800", fontSize: 13.5, color: hud.forest },
-  goods: { flexDirection: "row", width: 30 },
+  podium: { alignSelf: "stretch", flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 6, marginTop: 12, marginBottom: 8, paddingTop: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: hud.primarySoft, overflow: "hidden" },
+  podiumIcon: { position: "absolute", left: 10, top: 10, width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: hud.card },
+  podiumColumn: { width: 58, alignItems: "center", gap: 4 },
+  step: { alignSelf: "stretch", borderTopLeftRadius: 8, borderTopRightRadius: 8, borderWidth: 2, borderBottomWidth: 0, alignItems: "center", justifyContent: "center" },
+  stepNumber: { fontFamily: fonts.display, fontSize: 16, color: podium.number },
+  earn: { flexDirection: "row", alignItems: "center", gap: 3 },
+  earnText: { fontFamily: fonts.display, fontSize: 14, color: gold.text },
+  trade: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "space-evenly", minHeight: 52, paddingHorizontal: 10, marginBottom: 8, borderRadius: 16, backgroundColor: hud.primarySoft },
+  spend: { backgroundColor: hud.accentSoft, marginBottom: 0 },
+  goods: { flexDirection: "row", width: 44 },
   second: { marginLeft: -16 },
-  shop: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, padding: 8, borderRadius: 16, backgroundColor: hud.accentSoft },
-  shopText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: "600", color: hud.forest },
 });
