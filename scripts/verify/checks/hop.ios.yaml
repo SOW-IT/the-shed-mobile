@@ -152,8 +152,8 @@ appId: au.org.sow.theshed
 # off within a second, so the steps are short: a hold is a press in one
 # spot, about 43 units of steering, inside the 52 the start platform
 # catches you over, and the taps go one each way, netting out, so neither
-# can carry you off it. Before each screenshot, the run must still be
-# going: no game-over card. Read these: the character on the board, nudged
+# can carry you off it. Before each screenshot, the run must have
+# started (no start card) and still be going (no game-over card). Read these: the character on the board, nudged
 # toward the side touched.
 - openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
@@ -164,6 +164,9 @@ appId: au.org.sow.theshed
     start: "20%, 75%"
     end: "21%, 75%"
     duration: 120
+# The touch started the run: the start card (and its picker) is gone.
+- assertNotVisible:
+    id: character-picker-hop
 - assertNotVisible:
     id: game-over-back
 - takeScreenshot: "${OUT}/check-hop-held-left"
@@ -186,6 +189,9 @@ appId: au.org.sow.theshed
     start: "80%, 75%"
     end: "79%, 75%"
     duration: 120
+# The touch started the run: the start card (and its picker) is gone.
+- assertNotVisible:
+    id: character-picker-hop
 - assertNotVisible:
     id: game-over-back
 - takeScreenshot: "${OUT}/check-hop-held-right"
@@ -210,6 +216,9 @@ appId: au.org.sow.theshed
 - tapOn:
     point: "80%, 75%"
     retryTapIfNoChange: false
+# The touch started the run: the start card (and its picker) is gone.
+- assertNotVisible:
+    id: character-picker-hop
 - assertNotVisible:
     id: game-over-back
 - takeScreenshot: "${OUT}/check-hop-quick-taps"
