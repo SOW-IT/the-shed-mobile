@@ -54,6 +54,19 @@ export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
   hop: [2],
 };
 
+/**
+ * The newest version the server takes scores for. It runs ahead of
+ * CURRENT_GAME_VERSION while a new version of a game ships: a merge updates
+ * phones a few minutes before the production backend, so the backend learns
+ * the new version first, and a phone's first new-version runs aren't turned
+ * away (and dropped from its queue).
+ */
+export const NEWEST_SCORED_VERSION: Record<GameId, GameVersion> = {
+  ...CURRENT_GAME_VERSION,
+  // Hop v2 (stored as 3): new steering and a harder climb, on a fresh board.
+  hop: 3,
+};
+
 export const isGameVersion = (value: unknown): value is GameVersion =>
   (GAME_VERSIONS as readonly unknown[]).includes(value);
 
@@ -96,8 +109,10 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     flappy: { perSecond: 3, max: 100_000 },
     // Covers Double Fever (×3 bonuses, top speed 1600) and Cloudtouch; glider.test.ts derives the bound.
     glider: { perSecond: 3000, max: 2_000_000 },
-    // Hop is on v2: a v3 Hop score can't be real.
-    hop: { perSecond: 0, max: 0 },
+    // Hop v2 (stored as 3) climbs with the same bounce, springs and boosts
+    // as launch Hop, so the same pace bounds it (src/lib/games/hop.ts,
+    // checked by its tests).
+    hop: { perSecond: 700, max: 15_000_000 },
   },
 };
 
@@ -146,7 +161,7 @@ export const submittableFor = (queue: readonly QueuedScore[], account: string): 
 export const scoreProblem = (entry: ScoreEntry, now: number): string | null => {
   if (!RUN_ID_PATTERN.test(entry.runId)) return "That run has no usable id.";
   if (!isGameId(entry.game)) return "That isn't one of the games.";
-  if (entry.version !== undefined && (!isGameVersion(entry.version) || entry.version > CURRENT_GAME_VERSION[entry.game])) {
+  if (entry.version !== undefined && (!isGameVersion(entry.version) || entry.version > NEWEST_SCORED_VERSION[entry.game])) {
     return "That isn't a version of the game.";
   }
   if (!Number.isInteger(entry.score) || entry.score < 1) return "A score is a whole number above zero.";
