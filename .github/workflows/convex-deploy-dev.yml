@@ -89,6 +89,12 @@ jobs:
           # so the deployment's name is in the key. The key is never echoed.
           case "$CONVEX_DEPLOY_KEY_DEV" in
             dev:successful-lynx-56\|?*) ;;
+            dev:successful-lynx-56\|)
+              # The right deployment with nothing after the |: incomplete,
+              # not another deployment's key.
+              echo "::error::CONVEX_DEPLOY_KEY_DEV is not a complete deploy key: copy the whole value from the dev deployment's Deploy keys, it starts with dev:successful-lynx-56|. Refusing to deploy."
+              exit 1
+              ;;
             dev:*\|*)
               echo "::error::CONVEX_DEPLOY_KEY_DEV is a dev deploy key for another deployment, not successful-lynx-56. Refusing to deploy."
               exit 1
