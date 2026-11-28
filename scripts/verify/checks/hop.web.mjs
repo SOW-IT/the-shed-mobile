@@ -367,6 +367,22 @@ await run("propeller", { width: 390, height: 844 }, async (page) => {
   }
 });
 
+// Hop v2's leaderboard: two tabs, named as players know them, the new board first.
+await run("leaderboard-tabs", { width: 390, height: 844 }, async (page) => {
+  await page.goto(`${BASE}/games/leaderboard?game=hop`);
+  const current = page.getByLabel("Hop v2 leaderboard", { exact: true }).first();
+  const legacy = page.getByLabel("Hop v1 (legacy) leaderboard", { exact: true }).first();
+  await current.waitFor();
+  await expect(page, "leaderboard: Hop shows its v1 (legacy) tab", legacy.isVisible());
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${OUT}/hop-leaderboard-v2.png` });
+  await legacy.click();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/hop-leaderboard-v1-legacy.png` });
+  await current.click();
+  await page.waitForTimeout(400);
+});
+
 // How hard it gets: the climb at 1k, 5k (night), 10k (the aurora) and 15k.
 // Read these: narrower platforms higher up, moving ones blue when slow and
 // red-orange when fast, each readable on its page.
@@ -386,7 +402,7 @@ await browser.close();
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora."
+    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora; Hop's leaderboard has v2 and v1 (legacy) tabs."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

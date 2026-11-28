@@ -103,34 +103,45 @@ describe("versions", () => {
   });
 
   test("Swoop uses v3 and v2 (legacy), while the other games stay on v2 and v1 (legacy)", () => {
-    expect(CURRENT_GAME_VERSION).toEqual({ shooter: 2, runner: 2, flappy: 2, glider: 3, hop: 2 });
+    expect(CURRENT_GAME_VERSION).toEqual({ shooter: 2, runner: 2, flappy: 2, glider: 3, hop: 3 });
     expect(BOARD_VERSIONS.glider).toEqual([3, 2]);
     expect(BOARD_VERSIONS.runner).toEqual([2, 1]);
     expect(BOARD_VERSIONS.glider.map((v) => versionLabel("glider", v))).toEqual(["v3", "v2 (legacy)"]);
     expect(BOARD_VERSIONS.runner.map((v) => versionLabel("runner", v))).toEqual(["v2", "v1 (legacy)"]);
     expect(scoreProblem(entry({ game: "glider", version: 3 }), NOW)).toBeNull();
     expect(scoreProblem(entry({ game: "runner", version: 3 }), NOW)).toMatch(/isn't a version/);
-    // Only Hop takes scores ahead of the version phones play.
-    for (const game of GAME_IDS) if (game !== "hop") expect(NEWEST_SCORED_VERSION[game]).toBe(CURRENT_GAME_VERSION[game]);
+    // Hop v2 is out, so no game takes scores ahead of the version phones play.
+    expect(NEWEST_SCORED_VERSION).toEqual(CURRENT_GAME_VERSION);
   });
 
-  test("Hop plays v2 with no legacy board yet, takes no v1 score, and already takes the next version's", () => {
+  test("Hop v2 (stored as 3) is the board players climb, with launch Hop kept as v1 (legacy)", () => {
     expect(GAME_IDS).toContain("hop");
     expect(isGameId("hop")).toBe(true);
-    expect(CURRENT_GAME_VERSION.hop).toBe(2);
-    expect(BOARD_VERSIONS.hop).toEqual([2]);
-    expect(versionLabel("hop", 2)).toBe("v2");
+    expect(CURRENT_GAME_VERSION.hop).toBe(3);
+    // Two boards now, so the leaderboard shows Hop's version switch, named as players know them.
+    expect(BOARD_VERSIONS.hop).toEqual([3, 2]);
+    expect(BOARD_VERSIONS.hop.map((v) => versionLabel("hop", v))).toEqual(["v2", "v1 (legacy)"]);
+    // Every other game's tabs read their stored numbers, as before.
+    expect(versionLabel("glider", 3)).toBe("v3");
+    expect(versionLabel("shooter", 1)).toBe("v1 (legacy)");
+    expect(scoreProblem(entry({ game: "hop", version: 3, score: 900 }), NOW)).toBeNull();
+    // Launch Hop runs still waiting on a phone go on the legacy board.
     expect(scoreProblem(entry({ game: "hop", version: 2, score: 900 }), NOW)).toBeNull();
     expect(scoreProblem(entry({ game: "hop", version: 1, score: 900 }), NOW)).toMatch(/over the game's limit/);
     expect(SCORE_LIMITS[1].hop.max).toBe(0);
-    // The backend goes first: the next Hop's runs are taken before any phone plays it.
-    expect(NEWEST_SCORED_VERSION.hop).toBe(3);
-    expect(scoreProblem(entry({ game: "hop", version: 3, score: 900 }), NOW)).toBeNull();
+    // Hop v2 bounces, springs and boosts the same, so the same pace bounds it (src/lib/games/hop.test.ts).
     expect(SCORE_LIMITS[3].hop).toEqual(SCORE_LIMITS[2].hop);
     expect(scoreProblem(entry({ game: "hop", version: 3, score: SCORE_LIMITS[3].hop.max + 1, durationMs: MAX_RUN_MS }), NOW)).toMatch(/over the game's limit/);
     expect(scoreProblem(entry({ game: "hop", version: 3, score: 8_000, durationMs: 10_000 }), NOW)).toMatch(/too high/);
-    // Now the app has Hop, a phone's saved queue keeps a Hop run.
-    expect(parseQueue(JSON.stringify([entry({ game: "hop", version: 2 })]))).toHaveLength(1);
+    expect(scoreProblem(entry({ game: "hop", version: 3, score: 653 * 60, durationMs: 60_000 }), NOW)).toBeNull();
+    expect(parseQueue(JSON.stringify([entry({ game: "hop", version: 3 }), entry({ runId: "run-hop-launch", game: "hop", version: 2 })]))).toHaveLength(2);
+  });
+
+  test("moving to Hop v2: a launch Hop run in the queue keeps its place, and a v2 run queues beside it", () => {
+    const launch = entry({ runId: "run-hop-launch", game: "hop", version: 2, score: 5_000 });
+    const next = entry({ runId: "run-hop-next", game: "hop", version: 3, score: 900 });
+    // Different boards: a lower v2 score doesn't push out the launch one.
+    expect(enqueueScore([launch], next, NOW)).toEqual([launch, next]);
   });
 
   test("a saved queue keeps a run's version and drops one with a version that isn't", () => {
@@ -240,6 +251,25 @@ describe("local bests", () => {
     expect(parseBests(stringifyBests(saved))).toEqual(saved);
     const beforeLastReset = JSON.stringify({ ...saved, resets: { runner: SCORES_RESET_AT.runner! - 1 }, versions: CURRENT_GAME_VERSION });
     expect(parseBests(beforeLastReset)).toEqual({ ...saved, runner: 0 });
+  });
+
+  test("moving to Hop v2: a launch Hop best stays on its legacy board, and Hop v2 starts from nothing", () => {
+    // Saved by the app before Hop v2: Hop at stored version 2.
+    const beforeV2 = JSON.stringify({ shooter: 50, runner: 40, flappy: 30, glider: 20, hop: 7_500, resets: SCORES_RESET_AT, versions: { ...CURRENT_GAME_VERSION, hop: 2 } });
+    expect(parseBests(beforeV2)).toEqual({ shooter: 50, runner: 40, flappy: 30, glider: 20, hop: 0 });
+    // Saved before per-game versions were kept, too.
+    expect(parseBests(JSON.stringify({ shooter: 50, hop: 7_500 })).hop).toBe(0);
+    // A best made on Hop v2 is kept.
+    const saved = { ...NO_BESTS, hop: 1_200 };
+    expect(parseBests(stringifyBests(saved))).toEqual(saved);
+    // The launch best run stops counting as this account's best on the device,
+    // so it isn't sent again as a Hop v2 best; it's on the legacy board already.
+    const launchRun = { ...entry({ runId: "run-hop-launch", game: "hop", version: 2, score: 7_500 }), account: "anna@sow.org.au" };
+    const nextRun = { ...entry({ runId: "run-hop-next", game: "hop", version: 3, score: 900 }), account: "anna@sow.org.au" };
+    expect(parseBestRuns(JSON.stringify({ "anna@sow.org.au": { hop: launchRun } }), NOW)).toEqual({});
+    expect(parseBestRuns(JSON.stringify({ "anna@sow.org.au": { hop: nextRun } }), NOW)).toEqual({ "anna@sow.org.au": { hop: nextRun } });
+    expect(withBestRun({ "anna@sow.org.au": { hop: launchRun } }, "anna@sow.org.au", nextRun, NOW)["anna@sow.org.au"].hop).toEqual(nextRun);
+    expect(bestsToSync({ hop: launchRun }, [], [], NOW)).toEqual([]);
   });
 
   test("only a higher score replaces a best", () => {
