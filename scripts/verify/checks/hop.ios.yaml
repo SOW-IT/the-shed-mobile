@@ -122,15 +122,15 @@ appId: au.org.sow.theshed
       id: games-open-hop
     timeout: 20000
 # Holding each side, and quick taps either side, each on a fresh run of
-# its own (as the web check does): steering off the start platform falls
-# off within a second, so one shared run would end partway. The first touch
-# starts the run. A hold is a short press in one spot, about 43 units of
-# steering, inside the 52 the start platform catches you over, so the
-# screenshot comes while you're still on it. The taps alternate, so they
-# net out. Read these: the character on the board, nudged toward the side
-# held, and no game-over card.
-- tapOn:
-    id: games-open-hop
+# its own (as the web check does), opened by a link with no autoplay so
+# nothing plays it but these touches. Steering off the start platform falls
+# off within a second, so the steps are short: a hold is a press in one
+# spot, about 43 units of steering, inside the 52 the start platform
+# catches you over, and the taps go one each way, netting out, so neither
+# can carry you off it. Before each screenshot, the run must still be
+# going: no game-over card. Read these: the character on the board, nudged
+# toward the side touched.
+- openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
     visible:
       id: character-picker-hop
@@ -139,6 +139,8 @@ appId: au.org.sow.theshed
     start: "20%, 75%"
     end: "21%, 75%"
     duration: 120
+- assertNotVisible:
+    id: game-over-back
 - takeScreenshot: "${OUT}/check-hop-held-left"
 - tapOn: "Back to the games"
 - runFlow:
@@ -150,8 +152,7 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-hop
     timeout: 20000
-- tapOn:
-    id: games-open-hop
+- openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
     visible:
       id: character-picker-hop
@@ -160,6 +161,8 @@ appId: au.org.sow.theshed
     start: "80%, 75%"
     end: "79%, 75%"
     duration: 120
+- assertNotVisible:
+    id: game-over-back
 - takeScreenshot: "${OUT}/check-hop-held-right"
 - tapOn: "Back to the games"
 - runFlow:
@@ -171,8 +174,7 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-hop
     timeout: 20000
-- tapOn:
-    id: games-open-hop
+- openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
     visible:
       id: character-picker-hop
@@ -183,12 +185,8 @@ appId: au.org.sow.theshed
 - tapOn:
     point: "80%, 75%"
     retryTapIfNoChange: false
-- tapOn:
-    point: "20%, 75%"
-    retryTapIfNoChange: false
-- tapOn:
-    point: "80%, 75%"
-    retryTapIfNoChange: false
+- assertNotVisible:
+    id: game-over-back
 - takeScreenshot: "${OUT}/check-hop-quick-taps"
 - tapOn: "Back to the games"
 - runFlow:
