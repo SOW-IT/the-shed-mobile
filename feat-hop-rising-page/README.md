@@ -5,16 +5,16 @@
 | Step | Result | Time | Detail |
 | --- | --- | --- | --- |
 | base tree | ✔ pass | 0s |  |
-| native fingerprint | ✔ pass | 3s | unchanged on iOS and Android: over-the-air updates reach current builds |
-| lint | ✔ pass | 92s |  |
-| unused code (knip) | ✔ pass | 5s |  |
-| typecheck | ✔ pass | 20s |  |
+| native fingerprint | ✔ pass | 9s | unchanged on iOS and Android: over-the-air updates reach current builds |
+| lint | ✔ pass | 145s |  |
+| unused code (knip) | ✔ pass | 6s |  |
+| typecheck | ✔ pass | 22s |  |
 | verify lock | ✔ pass | 0s | free, taken at once |
 | Playwright Chromium | ✔ pass | 1s |  |
-| after: local backend | ✔ pass | 20s | after functions on :3270 |
-| after: web | ✔ pass | 478s | 78 screens, 0 broken, still moving: out-games_leaderboard, out-games_leaderboard_game_runner, admin-games_leaderboard, admin-games_leaderboard_game_runner. Checks passed: arcade-podium, game-over-back, cafe-back-confirm, swoop-letterbox, leaderboard-link-tab, hop. |
-| after: iOS reset | ✔ pass | 3s |  |
-| after: iOS | ✔ pass | 887s | 41 screenshots; still moving after 10 frames: admin-games_leaderboard, admin-games_leaderboard_game_runner, admin-games_leaderboard_game_hop; checks passed: arcade-podium, game-over-back, cafe-back-confirm, status-bar-after-game, hop |
+| after: local backend | ✔ pass | 23s | after functions on :3270 |
+| after: web | ✔ pass | 634s | 88 screens, 0 broken, still moving: out-games_leaderboard, out-games_leaderboard_game_runner, admin-games_leaderboard, admin-games_leaderboard_game_runner. Checks passed: arcade-podium, game-over-back, cafe-back-confirm, swoop-letterbox, leaderboard-link-tab, hop. |
+| after: iOS reset | ✔ pass | 2s |  |
+| after: iOS | ✔ pass | 873s | 46 screenshots, every one settled; checks passed: arcade-podium, game-over-back, cafe-back-confirm, status-bar-after-game, hop |
 
 ## Screenshots
 
@@ -32,8 +32,13 @@
 | web `admin-games_glider_preview_world3` | (none) | <img src="after/web/admin-games_glider_preview_world3.png" width="260"> |
 | web `admin-games_glider_preview_world6` | (none) | <img src="after/web/admin-games_glider_preview_world6.png" width="260"> |
 | web `admin-games_hop` | (none) | <img src="after/web/admin-games_hop.png" width="260"> |
+| web `admin-games_hop_preview_aurora` | (none) | <img src="after/web/admin-games_hop_preview_aurora.png" width="260"> |
 | web `admin-games_hop_preview_best` | (none) | <img src="after/web/admin-games_hop_preview_best.png" width="260"> |
 | web `admin-games_hop_preview_break` | (none) | <img src="after/web/admin-games_hop_preview_break.png" width="260"> |
+| web `admin-games_hop_preview_climb10k` | (none) | <img src="after/web/admin-games_hop_preview_climb10k.png" width="260"> |
+| web `admin-games_hop_preview_climb15k` | (none) | <img src="after/web/admin-games_hop_preview_climb15k.png" width="260"> |
+| web `admin-games_hop_preview_climb1k` | (none) | <img src="after/web/admin-games_hop_preview_climb1k.png" width="260"> |
+| web `admin-games_hop_preview_climb5k` | (none) | <img src="after/web/admin-games_hop_preview_climb5k.png" width="260"> |
 | web `admin-games_hop_preview_clouds` | (none) | <img src="after/web/admin-games_hop_preview_clouds.png" width="260"> |
 | web `admin-games_hop_preview_crossed` | (none) | <img src="after/web/admin-games_hop_preview_crossed.png" width="260"> |
 | web `admin-games_hop_preview_drop` | (none) | <img src="after/web/admin-games_hop_preview_drop.png" width="260"> |
@@ -71,8 +76,13 @@
 | web `out-games_glider_preview_world3` | (none) | <img src="after/web/out-games_glider_preview_world3.png" width="260"> |
 | web `out-games_glider_preview_world6` | (none) | <img src="after/web/out-games_glider_preview_world6.png" width="260"> |
 | web `out-games_hop` | (none) | <img src="after/web/out-games_hop.png" width="260"> |
+| web `out-games_hop_preview_aurora` | (none) | <img src="after/web/out-games_hop_preview_aurora.png" width="260"> |
 | web `out-games_hop_preview_best` | (none) | <img src="after/web/out-games_hop_preview_best.png" width="260"> |
 | web `out-games_hop_preview_break` | (none) | <img src="after/web/out-games_hop_preview_break.png" width="260"> |
+| web `out-games_hop_preview_climb10k` | (none) | <img src="after/web/out-games_hop_preview_climb10k.png" width="260"> |
+| web `out-games_hop_preview_climb15k` | (none) | <img src="after/web/out-games_hop_preview_climb15k.png" width="260"> |
+| web `out-games_hop_preview_climb1k` | (none) | <img src="after/web/out-games_hop_preview_climb1k.png" width="260"> |
+| web `out-games_hop_preview_climb5k` | (none) | <img src="after/web/out-games_hop_preview_climb5k.png" width="260"> |
 | web `out-games_hop_preview_clouds` | (none) | <img src="after/web/out-games_hop_preview_clouds.png" width="260"> |
 | web `out-games_hop_preview_crossed` | (none) | <img src="after/web/out-games_hop_preview_crossed.png" width="260"> |
 | web `out-games_hop_preview_drop` | (none) | <img src="after/web/out-games_hop_preview_drop.png" width="260"> |
@@ -110,8 +120,13 @@
 | ios `admin-games_glider_preview_world3` | (none) | <img src="after/ios/admin-games_glider_preview_world3.png" width="260"> |
 | ios `admin-games_glider_preview_world6` | (none) | <img src="after/ios/admin-games_glider_preview_world6.png" width="260"> |
 | ios `admin-games_hop` | (none) | <img src="after/ios/admin-games_hop.png" width="260"> |
+| ios `admin-games_hop_preview_aurora` | (none) | <img src="after/ios/admin-games_hop_preview_aurora.png" width="260"> |
 | ios `admin-games_hop_preview_best` | (none) | <img src="after/ios/admin-games_hop_preview_best.png" width="260"> |
 | ios `admin-games_hop_preview_break` | (none) | <img src="after/ios/admin-games_hop_preview_break.png" width="260"> |
+| ios `admin-games_hop_preview_climb10k` | (none) | <img src="after/ios/admin-games_hop_preview_climb10k.png" width="260"> |
+| ios `admin-games_hop_preview_climb15k` | (none) | <img src="after/ios/admin-games_hop_preview_climb15k.png" width="260"> |
+| ios `admin-games_hop_preview_climb1k` | (none) | <img src="after/ios/admin-games_hop_preview_climb1k.png" width="260"> |
+| ios `admin-games_hop_preview_climb5k` | (none) | <img src="after/ios/admin-games_hop_preview_climb5k.png" width="260"> |
 | ios `admin-games_hop_preview_clouds` | (none) | <img src="after/ios/admin-games_hop_preview_clouds.png" width="260"> |
 | ios `admin-games_hop_preview_crossed` | (none) | <img src="after/ios/admin-games_hop_preview_crossed.png" width="260"> |
 | ios `admin-games_hop_preview_drop` | (none) | <img src="after/ios/admin-games_hop_preview_drop.png" width="260"> |
