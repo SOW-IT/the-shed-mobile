@@ -139,7 +139,7 @@ export const SettingsPanel = ({
             </View>
             <Toggle on={ping === "on"} label="Show ping in milliseconds" onChange={(on) => setPing(on ? "on" : "off")} testID="world-setting-pingMs" />
           </Row>
-          <Row icon="🔋" title="Battery saver" note={motion === "auto" && systemReduce ? "On with Reduce Motion" : "Fewer animations"} style={itemStyle(overlay, 3)}>
+          <Row icon="🔋" title="Battery saver" note={motion === "auto" && systemReduce ? "On with Reduce Motion" : undefined} style={itemStyle(overlay, 3)}>
             <Toggle on={saver} label="Battery saver" onChange={(on) => setMotion(on ? "saver" : "full")} testID="world-setting-motion" />
           </Row>
           <Row icon="🏷️" title="Name tags" style={itemStyle(overlay, 4)}>
