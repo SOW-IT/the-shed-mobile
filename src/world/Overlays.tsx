@@ -269,7 +269,6 @@ export const LeaveDialog = ({ open, onStay, onLeave }: { open: boolean; onStay: 
           <Text style={styles.dialogTitle} accessibilityRole="header">
             Leave the World?
           </Text>
-          <Text style={styles.dialogText}>Everyone here will see you go. You can come back any time.</Text>
         </Animated.View>
         <Animated.View style={[styles.dialogButtons, itemStyle(overlay, 2)]}>
           <Pressable onPress={onStay} accessibilityRole="button" testID="world-leave-stay" style={({ pressed }) => [styles.dialogButton, pressed && styles.rowPressed]}>
