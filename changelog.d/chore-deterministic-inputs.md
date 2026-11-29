@@ -5,4 +5,8 @@
 
 ### Added
 
-- A unit test holds the web checks' fixed waits (`waitForTimeout`) to a budget per check that can only go down; new checks start at zero.
+- A unit test holds the web checks' fixed waits (`waitForTimeout`) to a budget per check that can only go down; a new check gets none unless its entry in `scripts/verify/sleep-budget.json` says how many.
+
+### Fixed
+
+- A full verify run no longer fails small-targets in its after phase: the seeded event ended an hour after the run's seed time, so by the after-phase checks the roll call counted it as over and hid "Add guest". It now runs six hours past it.

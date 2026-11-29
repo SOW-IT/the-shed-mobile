@@ -67,9 +67,12 @@ const importRows = (table, rows) => {
 importRows("staffProfiles", POKE_LIST.map((first, i) => ({ email: `sweep.person${i}@sow.org.au`, name: `${first} Sweep`, year })));
 
 const now = Number(process.env.SWEEP_NOW) || Date.now();
+// The event is on for the whole of a verify run, and checks run against the
+// real clock: ending an hour after `now` (the top of the next hour) ended it
+// before a full run's after-phase checks, and the roll call hid "Add guest".
 const eventId = run(
   "events:create",
-  { name: "Sweep weekly", dateStart: now - 60 * 60 * 1000, dateEnd: now + 60 * 60 * 1000, subgroups: [UNSW] },
+  { name: "Sweep weekly", dateStart: now - 60 * 60 * 1000, dateEnd: now + 6 * 60 * 60 * 1000, subgroups: [UNSW] },
   SWEEP_PEOPLE.leader
 );
 const memberId = run("attendanceMembers:create", { name: "Sweep Member", metadata: { Campus: UNSW } }, SWEEP_PEOPLE.leader);
