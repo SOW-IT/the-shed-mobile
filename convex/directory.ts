@@ -235,7 +235,8 @@ const campusRoleRank = (roles: string[]) => {
   return idx === -1 ? CAMPUS_ROLE_ORDER.length : idx;
 };
 
-const MAX_DIVISION_YEARS = 100;
+// The same bound as the take(1000) of every division this replaced.
+const MAX_DIVISION_YEARS = 1000;
 
 // The years that have divisions, one index read per year rather than every division of every year.
 async function divisionYears(ctx: QueryCtx): Promise<number[]> {
