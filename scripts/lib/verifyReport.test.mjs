@@ -47,6 +47,19 @@ describe("summaryMarkdown", () => {
     expect(text).toContain("- mahjong: broke");
   });
 
+  test("lists the screens that weren't the same before and after", () => {
+    const text = summaryMarkdown(report({
+      screens: [
+        { platform: "web", name: "admin-world", verdict: "same", ratio: 0 },
+        { platform: "web", name: "admin-calendar", verdict: "unexpected", ratio: 0.0512, diff: "diff/web/admin-calendar.png" },
+        { platform: "ios", name: "admin-org", verdict: "noisy", reason: "the time", ratio: 0.002, diff: null },
+      ],
+    }));
+    expect(text).toContain("Before and after compared pixel by pixel: 1 of 3 screens the same.");
+    expect(text).toContain("| web `admin-calendar` | ✘ changed (the diff doesn't reach it) | 5.12% | `diff/web/admin-calendar.png` |");
+    expect(text).toContain("| ios `admin-org` | noisy (the time) | 0.20% | - |");
+  });
+
   test("says when the tree had uncommitted changes", () => {
     expect(summaryMarkdown(report({ dirty: true }))).toContain("plus uncommitted changes");
   });

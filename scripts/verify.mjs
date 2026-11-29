@@ -13,6 +13,8 @@ import { clearTestAttachments } from "./lib/simAttachments.mjs";
 import { strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks } from "./lib/verifyChecks.mjs";
+import { compareImages } from "./lib/imageDiff.mjs";
+import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
@@ -342,6 +344,43 @@ class StepFailed extends Error {}
 
 // Every check result of the run, for report.json and the summary.
 const checkResults = [];
+// Every before and after pair's verdict, for report.json and the summary.
+let screenResults = [];
+
+// Compares each before screenshot with its after (imageDiff.mjs) and judges
+// the pairs (visualVerdict.mjs). A changed pixel shows red in
+// diff/<platform>/<screen>.png. Fails on a screen that changed where the
+// diff can't reach.
+const visualDiff = (artifacts, changed) => {
+  const noise = parseNoise(readFileSync(join(ROOT, "scripts/verify/visual-noise.json"), "utf8"), MAP);
+  const pngs = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".png") && !f.endsWith(".frame.png")) : []);
+  const pairs = [];
+  for (const platform of ["web", "ios"]) {
+    const [beforeDir, afterDir] = ["before", "after"].map((label) => join(artifacts, label, platform));
+    const before = pngs(beforeDir);
+    const after = pngs(afterDir);
+    for (const file of [...new Set([...before, ...after])].sort()) {
+      const name = file.replace(/\.png$/, "");
+      if (!before.includes(file) || !after.includes(file)) {
+        pairs.push({ platform, name, ratio: null, side: before.includes(file) ? "before" : "after" });
+        continue;
+      }
+      const result = compareImages(readFileSync(join(beforeDir, file)), readFileSync(join(afterDir, file)));
+      let diff = null;
+      if (result.diff) {
+        diff = join("diff", platform, file);
+        mkdirSync(join(artifacts, "diff", platform), { recursive: true });
+        writeFileSync(join(artifacts, diff), result.diff);
+      }
+      pairs.push({ platform, name, ratio: result.ratio, box: result.box, diff });
+    }
+  }
+  const judged = judgeScreens(pairs, { map: MAP, changed, noise });
+  screenResults = judged.map((result, i) => ({ ...result, box: pairs[i].box ?? null, diff: pairs[i].diff ?? null }));
+  const detail = describeScreens(screenResults);
+  if (screenResults.some((r) => r.verdict === "unexpected")) throw new Error(detail);
+  return detail;
+};
 const loadQuarantine = () =>
   parseQuarantine(readFileSync(join(ROOT, "scripts/verify/quarantine.json"), "utf8"), (name, platform) =>
     existsSync(join(CHECKS_DIR, `${name}.${platform === "web" ? "web.mjs" : "ios.yaml"}`))
@@ -764,10 +803,11 @@ const publish = (artifacts, slug) => {
       if (!existsSync(afterDir)) continue;
       for (const file of readdirSync(afterDir).filter((f) => f.endsWith(".png")).sort()) {
         const before = existsSync(join(artifacts, "before", platform, file)) ? `<img src="${url(`before/${platform}/${file}`)}" width="260">` : "(none)";
-        rows.push(`| ${platform} \`${file.replace(/\.png$/, "")}\` | ${before} | <img src="${url(`after/${platform}/${file}`)}" width="260"> |`);
+        const diff = existsSync(join(artifacts, "diff", platform, file)) ? `<img src="${url(`diff/${platform}/${file}`)}" width="260">` : "";
+        rows.push(`| ${platform} \`${file.replace(/\.png$/, "")}\` | ${before} | <img src="${url(`after/${platform}/${file}`)}" width="260"> | ${diff} |`);
       }
     }
-    return ["| Screen | Before | After |", "| --- | --- | --- |", ...rows].join("\n");
+    return ["| Screen | Before | After | Changed pixels |", "| --- | --- | --- | --- |", ...rows].join("\n");
   };
   // The branch keeps the whole table with relative links, since a PR body
   // can't hold every screen.
@@ -914,6 +954,7 @@ const main = async () => {
         }
       }
     }
+    if (args.before && plan.routes.length > 0 && (args.web || args.ios)) await step("visual diff", () => visualDiff(artifacts, files), { keepGoing: true });
   } catch (error) {
     if (!(error instanceof StepFailed)) {
       steps.push({ name: "verify", status: "fail", detail: String(error?.stack ?? error).slice(0, 400) });
@@ -934,7 +975,7 @@ const main = async () => {
     schema: REPORT_SCHEMA,
     commit, dirty, branch: git("rev-parse", "--abbrev-ref", "HEAD"), base: args.base, mergeBase,
     startedAt: startedAt.toISOString(), finishedAt: finishedAt.toISOString(), seconds: Math.round((finishedAt - startedAt) / 1000),
-    repeat: args.repeat, changed: files, plan, coverage, steps, checks: checkResults,
+    repeat: args.repeat, changed: files, plan, coverage, steps, checks: checkResults, screens: screenResults,
   };
   report.verdict = failed ? "fail" : runVerdict(report);
   writeFileSync(join(artifacts, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
