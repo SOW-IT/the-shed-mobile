@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Posts each pull request merged to main to Google Chat, named by the version
-# it shipped in. Run by release-version.yml after it numbered main:
+# Posts each release to Google Chat: one card naming the version and the pull
+# requests merged into it, which starts the release's thread
+# (scripts/chat-notify.mjs release). Run by release-version.yml after it
+# numbered main:
 #   RELEASED=true, RELEASE_VERSION, RELEASED_COMMITS: the merges it numbered.
 #   TRIGGER_SHA: the push's commit. Posted with its own version when it raised
 #     the version itself (a manual bump) or when main isn't being numbered
@@ -9,17 +11,25 @@
 #     commit, are skipped.
 set -euo pipefail
 
-webhook_url=$(printf '%s' "${GOOGLE_CHAT_WEBHOOK_URL:-}" | tr -d '[:space:]')
-if [ -z "$webhook_url" ]; then
+# --dry-run prints the release card instead of posting it, and needs no webhook.
+dry_run=()
+if [ "${1:-}" = "--dry-run" ]; then
+  dry_run=(--dry-run)
+fi
+
+if [ ${#dry_run[@]} -eq 0 ] && [ -z "$(printf '%s' "${GOOGLE_CHAT_WEBHOOK_URL:-}" | tr -d '[:space:]')" ]; then
   echo "GOOGLE_CHAT_WEBHOOK_URL is not set, so no Google Chat message was sent."
   exit 0
 fi
 
 bot_email="41898282+github-actions[bot]@users.noreply.github.com"
 server_url="${GITHUB_SERVER_URL:-https://github.com}"
+export CHANGELOG_URL="${server_url}/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md"
 
-post() {
-  local sha=$1 version=$2 pr number
+# Adds the pull request a merge came from to the release's list ($1: sha,
+# $2: the list file).
+collect() {
+  local sha=$1 list=$2 pr number
   pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" \
     --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].number // empty' 2>/dev/null || true)
   if [ -z "$pr" ]; then
@@ -31,57 +41,27 @@ post() {
     echo "::warning::Couldn't look up #${number}, so its merge wasn't posted to Google Chat."
     return 0
   fi
+  jq --argjson pr "$pr" --arg sha "$sha" --arg commitUrl "${server_url}/${GITHUB_REPOSITORY}/commit/${sha}" \
+    '. + [{ pr: $pr, sha: $sha, commitUrl: $commitUrl }]' "$list" > "$list.next"
+  mv "$list.next" "$list"
+}
 
-  local message_file="${RUNNER_TEMP:-/tmp}/pr-merged-chat-${number}.json"
-  jq -n \
-    --argjson pr "$pr" \
-    --arg version "$version" \
-    --arg sha "${sha:0:7}" \
-    --arg commitUrl "${server_url}/${GITHUB_REPOSITORY}/commit/${sha}" \
-    --arg actionsUrl "${ACTIONS_URL:-}" '
-    def html: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-    ($pr.number | tostring) as $number |
-    $pr.title as $title |
-    $pr.html_url as $prUrl |
-    $pr.user.login as $author |
-    ($pr.merged_by.login // "?") as $mergedBy |
-    {
-      text: "The SHED \($version) merged: #\($number) \($title)",
-      cardsV2: [{
-        cardId: "pr-merged",
-        card: {
-          header: {
-            title: "The SHED \($version) merged",
-            subtitle: "#\($number) by \($author)"
-          },
-          sections: [{
-            widgets: [
-              { decoratedText: { topLabel: "Pull request", text: "<a href=\"\($prUrl)\">#\($number)</a> \($title | html)", wrapText: true } },
-              { decoratedText: { topLabel: "Merged by", text: ($mergedBy | html) } },
-              { decoratedText: { topLabel: "Commit", text: "<a href=\"\($commitUrl)\">\($sha)</a>" } },
-              { textParagraph: { text: "Web and the backend deploy now. Phones get JavaScript changes over the air once EAS Update finishes; native changes wait for a store build." } },
-              { buttonList: { buttons: [
-                { text: "Pull request", onClick: { openLink: { url: $prUrl } } },
-                { text: "Deploys", onClick: { openLink: { url: $actionsUrl } } }
-              ] } }
-            ]
-          }]
-        }
-      }]
-    }' > "$message_file"
-
-  if ! curl --fail-with-body -sS --connect-timeout 10 --max-time 20 -X POST \
-    -H "Content-Type: application/json; charset=UTF-8" \
-    --data @"$message_file" \
-    "$webhook_url" > /dev/null; then
-    echo "::warning::Couldn't post the merge of #${number} to Google Chat."
-  fi
+# One card per release ($1: version), listing every pull request it took in
+# ($2...: their merge commits). The deploys reply in its thread.
+post() {
+  local version=$1 list
+  shift
+  list="${RUNNER_TEMP:-/tmp}/release-${version}-prs.json"
+  echo '[]' > "$list"
+  for sha in "$@"; do
+    collect "$sha" "$list"
+  done
+  node scripts/chat-notify.mjs release "$version" "$list" "${dry_run[@]}"
 }
 
 if [ "${RELEASED:-}" = "true" ]; then
-  for sha in ${RELEASED_COMMITS:-}; do
-    post "$sha" "$RELEASE_VERSION"
-  done
+  # shellcheck disable=SC2086 # RELEASED_COMMITS is a space-separated list.
+  post "$RELEASE_VERSION" ${RELEASED_COMMITS:-}
 fi
 
 trigger=${TRIGGER_SHA:-}
@@ -95,5 +75,5 @@ fi
 if [ "${RELEASE_CONFIGURED:-}" != "true" ] \
   || { [ "$(node scripts/release-version.mjs pending "$trigger")" = "false" ] \
     && [ "$(node scripts/release-version.mjs folded "$trigger")" = "false" ]; }; then
-  post "$trigger" "$(node scripts/release-version.mjs version "$trigger")"
+  post "$(node scripts/release-version.mjs version "$trigger")" "$trigger"
 fi
