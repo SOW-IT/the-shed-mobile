@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.31] - 2026-11-29
+
+### Added
+- Garden Dash, a new arcade game: an endless run down the World's garden paths, past the Garden and the Cafe, with Josh K., Wilfred T. and Josh Q. chasing you. Swipe left or right to change lanes and take the corners, up to jump the streams and fences, down to slide under low branches; it gets faster as you go, and the sky turns to sunset and then night on a long run. Trip once and they're right behind you for seven seconds; trip again in that time, or crash, and they catch you for a group hug. Run as yourself, Sij or the Original runner (remembered between runs). It has its own leaderboard, and pays coins for the top 3 once 10 people have a score.
+
 ## [2.14.30] - 2026-11-29
 
 ### Added
