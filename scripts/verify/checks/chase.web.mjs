@@ -120,7 +120,7 @@ await run("play", async (page) => {
 await run("lanes", async (page) => {
   // A practice run in slow motion (test builds only, never saved), so the
   // lane changes all happen on the first stretch's clear run-up, whatever the seed.
-  await page.goto(`${BASE}/games/chase?slow=0.2`);
+  await page.goto(`${BASE}/games/chase?drill=lanes&slow=0.2`);
   await id(page, "game-play-area").waitFor();
   await ready(page);
   await page.evaluate(() => document.activeElement?.blur());

@@ -478,6 +478,12 @@ export const turnCue = (state: ChaseState): { exits: readonly Exit[]; clean: boo
     ? null
     : { exits: state.segments[0].exits, clean: inCleanWindow(state), queued: state.turnQueued };
 
+/** A test build's lane drill: the run's first stretch with nothing on it, so lane changes can be checked at any pace. */
+export const clearFirstStretch = (state: ChaseState): ChaseState => ({
+  ...state,
+  segments: [{ ...state.segments[0], rows: [], coins: [] }, ...state.segments.slice(1)],
+});
+
 /** The pit you fell in, once you have. */
 export const pitFallenIn = (state: ChaseState): Row | null =>
   state.end?.kind === "pit" ? (state.segments[0].rows.find((row) => row.kind === "pit" && state.s >= row.s && state.s <= row.s + row.length) ?? null) : null;

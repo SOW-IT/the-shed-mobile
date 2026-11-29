@@ -81,8 +81,9 @@ appId: au.org.sow.theshed
     timeout: 20000
 - assertNotVisible:
     id: game-over
-# One swipe, one lane, in slow motion on the first stretch's clear run-up.
-- openLink: "theshedmobile://games/chase?slow=0.08"
+# One swipe, one lane, in slow motion on a first stretch with nothing on it
+# (?drill=lanes, test builds only), however long the driver takes.
+- openLink: "theshedmobile://games/chase?drill=lanes&slow=0.08"
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000

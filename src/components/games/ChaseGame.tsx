@@ -1,6 +1,7 @@
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import {
   autoStepTo,
+  clearFirstStretch,
   newChase,
   ORIGINAL_RUNNER,
   previewChase,
@@ -221,7 +222,7 @@ export const ChaseGame = ({
   /** Test builds only: a practice run that plays itself to this score, then misses a corner. */
   autoplay?: number;
   /** Test builds only: a practice run with the corners left to you, or in slow motion. */
-  chaseDrill?: { corners: boolean; slow: number };
+  chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
 }) => {
   const session = useGameSession<ChaseState>("chase");
   const picked = useGameLook("chase");
@@ -233,7 +234,7 @@ export const ChaseGame = ({
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => (chaseScene ? previewChase(chaseScene) : newChase(1)), [chaseScene]);
   const practice = !!autoplay || !!chaseDrill;
-  const latest = useLatest({ session, still: !!chaseScene, practice, stage, stageFailed, retryStage });
+  const latest = useLatest({ session, still: !!chaseScene, practice, lanes: !!chaseDrill?.lanes, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
 
@@ -242,7 +243,7 @@ export const ChaseGame = ({
   useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt * pace, step)));
 
   const start = () => {
-    const { session: current, still, practice: unsaved, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
+    const { session: current, still, practice: unsaved, lanes, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
     if (current.phase !== "ready" || still) return;
     // Not before the course can be drawn: a tap after a failed load tries it again.
     if (!ready) {
@@ -250,7 +251,7 @@ export const ChaseGame = ({
       return;
     }
     // A run that plays itself, or a drill, is never saved.
-    current.begin(newChase(newSeed()), unsaved);
+    current.begin(lanes ? clearFirstStretch(newChase(newSeed())) : newChase(newSeed()), unsaved);
   };
 
   const move = (way: Swipe) => {

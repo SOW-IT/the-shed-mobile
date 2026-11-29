@@ -35,7 +35,7 @@ type GameScreenProps = {
    * dodges everything for you and leaves the corners to you; `slow` runs the
    * clock at that fraction of its speed, for a driver slower than a thumb.
    */
-  chaseDrill?: { corners: boolean; slow: number };
+  chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
 };
 
 export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {

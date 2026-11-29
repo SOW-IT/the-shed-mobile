@@ -8,6 +8,7 @@ import {
   autoStep,
   autoStepEarly,
   autoStepTo,
+  clearFirstStretch,
   CHASE_PREVIEWS,
   hitAt,
   inCleanWindow,
@@ -342,6 +343,15 @@ describe("the track", () => {
     expect(corners).toBeGreaterThan(100);
     // Each way of each kind of split was taken: left and right at a T, all three at a three-way, both at each side fork.
     expect([...splits].sort()).toEqual(["-1,0,1>-1", "-1,0,1>0", "-1,0,1>1", "-1,0>-1", "-1,0>0", "-1,1>-1", "-1,1>1", "0,1>0", "0,1>1"]);
+  });
+
+  test("a test build's lane drill clears the first stretch, and only that", () => {
+    const start = newChase(3);
+    const drill = clearFirstStretch(start);
+    expect(drill.segments[0].rows).toEqual([]);
+    expect(drill.segments[0].coins).toEqual([]);
+    expect(drill.segments.slice(1)).toEqual(start.segments.slice(1));
+    expect(start.segments[0].rows.length).toBeGreaterThan(0);
   });
 
   test("the same seed and the same choices give the same run", () => {
