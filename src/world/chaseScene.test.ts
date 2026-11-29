@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { autoStep, CHASE_PREVIEWS, newChase, outsOf, previewChase, stepChase, swipe, turnsOf, type ChaseState, type Row } from "../lib/games/chase";
+import { autoStep, CHASE_PREVIEWS, newChase, outsOf, previewChase, stepChase, swipe, waysOf, type ChaseState, type Row } from "../lib/games/chase";
 import { areaOf, buildChaseScene, segmentsInView, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
 import { CHASE } from "../lib/games/chaseTuning";
 
@@ -204,6 +204,8 @@ describe("the scene", () => {
 
   test("the chasers are slotted in too: in front of you on your heels, behind what's ahead", () => {
     const scene = buildChaseScene(beforeRow("wall", 6, { chaserGap: CHASE.chasers.close }), W, H);
+    expect(drawnAt(scene, "figure-player")).toBeGreaterThanOrEqual(0);
+    expect(drawnAt(scene, "row-7")).toBeGreaterThanOrEqual(0);
     for (const id of ["joshk", "wilfred", "joshq"]) {
       expect(drawnAt(scene, `figure-${id}`)).toBeGreaterThan(drawnAt(scene, "figure-player"));
       expect(drawnAt(scene, `figure-${id}`)).toBeGreaterThan(drawnAt(scene, "row-7"));
@@ -223,16 +225,19 @@ describe("the scene", () => {
     }
   });
 
-  test("a late turn, a missed corner, a fall in a pit and every way out of a split all draw sanely", () => {
+  test("every way out of a split, straight on too, and a fall in a pit draw sanely", () => {
     for (const kind of ["fork", "threeway"] as const) {
       const at = previewChase(kind);
-      for (const way of turnsOf(at.segments[0])) {
-        let state = swipe(at, way < 0 ? "left" : "right");
+      for (const way of waysOf(at.segments[0])) {
+        // Straight on is no swipe at all.
+        let state = way === 0 ? at : swipe(at, way < 0 ? "left" : "right");
         for (let i = 0; i < 90 && state.end === null; i++) {
           state = stepChase(state, 1 / 60);
           sane(buildChaseScene(state, W, H));
         }
+        expect(state.end).toBeNull();
         expect(state.segments[0].heading).toBe(at.segments[0].heading + way);
+        expect(state.segments[0].entry).toBe(way);
       }
     }
     const fell = previewChase("fell");

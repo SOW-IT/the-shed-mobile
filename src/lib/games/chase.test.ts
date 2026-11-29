@@ -163,16 +163,14 @@ describe("the track", () => {
 
   test("a coins branch has more coins on it than a rough one, and a rough one more in the way", () => {
     const totals = { coins: { coins: 0, rows: 0, length: 0 }, rough: { coins: 0, rows: 0, length: 0 }, plain: { coins: 0, rows: 0, length: 0 } };
+    // Every way out of each junction along the path as laid, twelve junctions a seed.
     for (let seed = 1; seed <= 60; seed++) {
-      let state = newChase(seed);
-      for (let i = 0; i < 12; i++) {
-        for (const seg of outsOf(state.segments[0])) {
+      for (const parent of segmentsOf(seed, 12)) {
+        for (const seg of outsOf(parent)) {
           totals[seg.flavour].coins += seg.coins.length;
           totals[seg.flavour].rows += seg.rows.length;
           totals[seg.flavour].length += seg.length;
         }
-        // Onto the next segment.
-        while (state.segments[0].id === (state = autoStep(state, DT)).passed?.others[0]?.id || state.s > 1) state = autoStep(state, DT);
       }
     }
     const per = (f: keyof typeof totals, what: "coins" | "rows") => totals[f][what] / totals[f].length;
@@ -445,13 +443,14 @@ describe("hits", () => {
   test("a jump from the autopilot's lead clears a pit across the path at every speed", () => {
     for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top * (1 + CLEAN_TURN.boost)]) {
       const at = 30;
-      let jumper = swipe(onRows([row("pit", at)], { s: at - jumpLead(speed) }), "up");
-      for (let i = 0; i < 90 && jumper.end === null; i++) {
-        const stepped = stepChase({ ...jumper, s: jumper.s }, DT);
-        // Hold the speed: the step's own speed is the start's.
-        jumper = { ...stepped, s: jumper.s + speed * DT };
-      }
+      // The run's own speed: far enough along for it, and in a clean turn's burst for the fastest case.
+      const boosted = speed > CHASE.speed.top;
+      const base = boosted ? CHASE.speed.top : speed;
+      const distance = base >= CHASE.speed.top ? 1e6 : -CHASE.speed.rise * Math.log(1 - (base - CHASE.speed.start) / (CHASE.speed.top - CHASE.speed.start));
+      let jumper = swipe(onRows([row("pit", at)], { s: at - jumpLead(speed), distance, boostUntil: boosted ? 1e9 : 0 }), "up");
+      for (let i = 0; i < 90 && jumper.end === null && jumper.s < at + CHASE.obstacles.pit.length + 1; i++) jumper = stepChase(jumper, DT);
       expect({ speed, end: jumper.end }).toEqual({ speed, end: null });
+      expect(jumper.s).toBeGreaterThan(at + CHASE.obstacles.pit.length);
     }
   });
 
@@ -498,7 +497,9 @@ describe("stumble, then caught", () => {
   test("a stumble long after the last is forgiven: they'd dropped back", () => {
     const far = (CHASE.chasers.recover + 2) * speedAt(400) + 30;
     let state = onRows([row("fence", 4), row("fence", far)]);
-    while (state.s < far - 1) state = stepChase(state, DT);
+    for (let i = 0; i < 60 * 60 && state.s < far - 1 && state.end === null; i++) state = stepChase(state, DT);
+    expect(state.end).toBeNull();
+    expect(state.s).toBeGreaterThanOrEqual(far - 1);
     const first = state.stumbledAt;
     expect(first).not.toBeNull();
     expect(warned(state)).toBe(false);
@@ -671,8 +672,9 @@ describe("corners", () => {
 
   test("at a three-way or a side fork, no swipe goes straight on, in your lane", () => {
     let straight = swipe(nearJunction(30, [0, -1, 1]), "left");
-    while (straight.segments[0].id !== idOf(0)) straight = stepChase(straight, DT);
+    for (let i = 0; i < 60 * 10 && straight.segments[0].id !== idOf(0) && straight.end === null; i++) straight = stepChase(straight, DT);
     expect(straight.end).toBeNull();
+    expect(straight.segments[0].id).toBe(idOf(0));
     expect(straight.segments[0].heading).toBe(0);
     expect(straight.lane).toBe(-1);
     expect(straight.cleanTurns).toBe(0);
