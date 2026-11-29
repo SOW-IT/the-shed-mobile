@@ -126,7 +126,7 @@ const GamePage = ({ game, onPlay }: { game: GameId; onPlay: (game: GameId) => vo
       contentContainerStyle={[shared.scroll, styles.page]}
       testID={`leaderboard-page-${game}`}
     >
-      <Btn title={`Play ${GAME_INFO[game].title}`} icon="play" onPress={() => onPlay(game)} />
+      <Btn title={`Start ${GAME_INFO[game].title}`} icon="play" onPress={() => onPlay(game)} />
       {BOARD_VERSIONS[game].length > 1 ? (
         <Segmented
           pill
