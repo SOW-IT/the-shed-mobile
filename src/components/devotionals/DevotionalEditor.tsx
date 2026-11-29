@@ -44,7 +44,7 @@ import {
 } from "@shared/devotionals";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
@@ -52,16 +52,32 @@ import { PassagePicker } from "./PassagePicker";
 
 const PASSAGE_CONTAINER_HEIGHT = 128;
 
-const formatHeadingDate = (key: string, today: string) => {
+const formatHeadingDate = (key: string) => {
   const [y, m, d] = key.split("-").map(Number);
-  const label = new Intl.DateTimeFormat("en-AU", {
-    weekday: "short",
+  return new Intl.DateTimeFormat("en-AU", {
+    weekday: "long",
     day: "numeric",
-    month: "short",
-    year: "numeric",
+    month: "long",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
-  return key === today ? `Today · ${label}` : label;
+};
+
+const headingEyebrow = (key: string, today: string) => {
+  if (key === today) return "Today's devotional";
+  const year = key.slice(0, 4);
+  return year === today.slice(0, 4) ? "Devotional" : `Devotional · ${year}`;
+};
+
+const SectionHeading = ({ icon, title }: { icon: ComponentProps<typeof Ionicons>["name"]; title: string }) => {
+  const t = useAppTheme();
+  return (
+    <View style={styles.sectionHeading}>
+      <View style={[styles.sectionIcon, { backgroundColor: t.primarySoft }]}>
+        <Ionicons name={icon} size={15} color={t.dark ? t.text : t.primary} />
+      </View>
+      <Text style={[typography.headline, styles.sectionTitle, { color: t.text }]}>{title}</Text>
+    </View>
+  );
 };
 
 export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () => void }) => {
@@ -336,13 +352,13 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
         </Pressable>
         <View style={styles.titleWrap}>
           <View style={styles.titleRow}>
-            <Ionicons name="book-outline" size={22} color={t.primary} />
-            <Text style={[typography.title, { color: t.text }]} numberOfLines={1}>
-              Devotionals
+            <Ionicons name="book-outline" size={13} color={t.accent} />
+            <Text style={[typography.caption, styles.eyebrow, { color: t.accent }]} numberOfLines={1}>
+              {headingEyebrow(validDate, today)}
             </Text>
           </View>
-          <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
-            {formatHeadingDate(validDate, today)}
+          <Text style={[typography.title, { color: t.text }]} numberOfLines={1}>
+            {formatHeadingDate(validDate)}
           </Text>
         </View>
       </View>
@@ -452,7 +468,7 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
         ) : null}
 
         <Card style={styles.sectionCard}>
-          <Text style={[typography.label, { color: t.muted }]}>Passage</Text>
+          <SectionHeading icon="book-outline" title="Passage" />
           <PassagePicker
             passage={passage}
             onChange={(value) => updateContent({ passage: value, notes, prayerPoints })}
@@ -484,18 +500,23 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
                   {formattedPassage.split("; ").join("\n")}
                 </Text>
               ) : (
-                <Text style={[typography.body, { color: t.faint }]}>Passage</Text>
+                <View style={styles.passageEmpty}>
+                  <Ionicons name="bookmark-outline" size={20} color={t.faint} />
+                  <Text style={[typography.caption, styles.passageEmptyText, { color: t.faint }]}>
+                    Choose a book and chapters above, and the passage shows here.
+                  </Text>
+                </View>
               )}
             </ScrollView>
           </View>
         </Card>
 
         <Card style={styles.sectionCard}>
-          <Text style={[typography.section, { color: t.text }]}>Notes</Text>
+          <SectionHeading icon="create-outline" title="Notes" />
           <TextInput
             value={notes}
             onChangeText={(value) => updateContent({ passage, notes: value, prayerPoints })}
-            placeholder="Notes"
+            placeholder="What stood out to you?"
             placeholderTextColor={t.faint}
             multiline
             maxLength={MAX_NOTES_LENGTH}
@@ -513,11 +534,11 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
         </Card>
 
         <Card style={styles.sectionCard}>
-          <Text style={[typography.section, { color: t.text }]}>Prayer</Text>
+          <SectionHeading icon="heart-outline" title="Prayer" />
           <TextInput
             value={prayerPoints}
             onChangeText={(value) => updateContent({ passage, notes, prayerPoints: value })}
-            placeholder="Prayer"
+            placeholder="What will you pray about?"
             placeholderTextColor={t.faint}
             multiline
             maxLength={MAX_PRAYER_LENGTH}
@@ -553,6 +574,12 @@ const styles = StyleSheet.create({
   backBtn: { width: 38, height: 38, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   titleWrap: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  eyebrow: { fontWeight: "700", letterSpacing: 0.2 },
+  sectionHeading: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  sectionIcon: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  sectionTitle: { flex: 1 },
+  passageEmpty: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.xs },
+  passageEmptyText: { textAlign: "center", maxWidth: 240 },
   scroll: { flex: 1 },
   content: {
     padding: spacing.lg,

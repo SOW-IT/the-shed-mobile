@@ -1,5 +1,6 @@
-import { Btn, ErrorBanner, Field, Muted, Sheet, errorMessage } from "@/components/ui";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { Btn, ErrorBanner, Field, Sheet, errorMessage } from "@/components/ui";
+import { radius, spacing, typography, useAppTheme } from "@/theme";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   cleanPokeMessage,
   DEFAULT_POKE_MESSAGE,
@@ -57,13 +58,18 @@ const PokeGroupBody = ({
 
   return (
     <View style={styles.form}>
-      <Muted>
+      <View style={[styles.intro, { backgroundColor: t.accentSoft }]}>
+        <View style={[styles.introIcon, { backgroundColor: t.card }]}>
+          <Ionicons name="notifications-outline" size={20} color={t.accent} />
+        </View>
+        <Text style={[typography.body, styles.introText, { color: t.text }]}>
         {unfinishedCount <= 0
           ? "Everyone has already done today's devotional."
           : unfinishedCount === 1
             ? `Send a notification to the 1 member of ${groupName} who hasn't done today's devotional yet.`
             : `Send a notification to the ${unfinishedCount} members of ${groupName} who haven't done today's devotional yet.`}
-      </Muted>
+        </Text>
+      </View>
 
       <Field
         label="Message (optional)"
@@ -137,5 +143,8 @@ const styles = StyleSheet.create({
     marginTop: -spacing.xs,
   },
   hintText: { flex: 1 },
+  intro: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderRadius: radius.md, padding: spacing.md },
+  introIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  introText: { flex: 1 },
   submitWrap: { paddingTop: spacing.xs },
 });
