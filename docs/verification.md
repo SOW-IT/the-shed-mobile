@@ -134,6 +134,25 @@ is a broken check. Verify treats it as one:
   clean tree count towards that, since the same commit with different
   results is flakiness, not a change.
 
+The inputs are pinned too, so a rerun sees the same screens:
+
+- Every page the sweep and the web checks open reads the clock in
+  `Australia/Sydney`, in `en-AU` (`scripts/lib/pinnedBrowser.mjs`), whatever
+  the machine is set to. CI runs in UTC and this Mac in Sydney, so the same
+  screen used to show different times and dates on each. A lint rule fails
+  a `newPage` or `newContext` without `...PINNED`.
+- Verify's and the CI sweep's local backends set `VERIFY_RANDOM_SEED`, and
+  mahjong deals from it (`dealRandom` in `convex/mahjong.ts`): the same
+  table's hand has the same dice, wall and tiles every run, so the mahjong
+  check meets the same claims every time. Nothing else sets it, and without
+  it the deal is random as before.
+- Fixed waits (`page.waitForTimeout`) in the web checks may only go down.
+  `scripts/verify/sleep-budget.json` holds each check's count, and
+  `scripts/lib/checkSleeps.test.mjs` fails a check that has more, or fewer
+  without its budget lowered. A new check starts at 0: wait for a state (a
+  test id showing, `waitForFunction`, a response) instead. Maestro checks
+  already wait on state (`extendedWaitUntil`, `waitForAnimationToEnd`).
+
 ## Visual verdicts
 
 When a run takes before screenshots (`--before`, full runs, `main`), a
