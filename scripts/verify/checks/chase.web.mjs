@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Garden Dash, driven on the web: the start card's character picker, how to
 // play and the three chasers, starting with a key, changing lanes with the
-// arrow keys and with a mouse swipe across the board (one swipe is one lane,
+// arrow keys and with a mouse swipe across the board in a slow-motion practice
+// run (?slow=, so it all happens on the clear run-up; one swipe is one lane,
 // however far it drags), jumping and sliding, the leave dialog pausing a
 // run, a run left alone ending in the group hug with Go back to the Games
 // list, a corner taken in its zone (clean) and the next one missed
@@ -55,6 +56,23 @@ const expect = async (page, what, ok) => {
 const id = (page, testId) => page.getByTestId(testId).first();
 /** The start card once the course has loaded and a key can start the run. */
 const ready = (page) => page.getByText(/press an arrow, to start/).first().waitFor({ timeout: 120_000 });
+/** Until the runner stops moving across the board: two looks a tenth of a second apart, the same. */
+const settled = async (page) => {
+  await page.evaluate(() => delete window.__chaseLastX);
+  await page.waitForFunction(
+    () => {
+      const el = document.querySelector('[data-testid="chase-player"]');
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const x = r.x + r.width / 2;
+      const last = window.__chaseLastX;
+      window.__chaseLastX = x;
+      return last !== undefined && Math.abs(last - x) < 0.5;
+    },
+    null,
+    { polling: 100, timeout: 5000 }
+  );
+};
 const playerX = async (page) => {
   const box = await id(page, "chase-player").boundingBox();
   return box ? box.x + box.width / 2 : NaN;
@@ -79,14 +97,39 @@ await run("play", async (page) => {
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ArrowUp");
   await expect(page, "a key starts the run", id(page, "character-picker-chase").waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false));
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="game-score"]')?.textContent?.replace(/,/g, "") ?? 0) > 0, null, { timeout: 5000 }).catch(() => {});
   const score = Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
   await expect(page, `the score counts up as you run (${score})`, score > 0);
 
+  // The back button pauses and asks.
+  await page.getByRole("button", { name: "Back to the games" }).click();
+  await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().isVisible());
+  await page.getByText("Continue", { exact: true }).first().click();
+
+  // Left alone, the run ends: the hug, then Go back to the Games list.
+  await id(page, "game-over").waitFor({ timeout: RUN_MS });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/chase-game-over.png` });
+  const detail = await id(page, "game-over-detail").textContent();
+  await expect(page, `the game-over card says how the run ended (${detail})`, /group hug/.test(detail ?? ""));
+  await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
+  await expect(page, "Go back comes back to the Games list", id(page, "games-open-chase").waitFor({ timeout: 20_000 }).then(() => true, () => false));
+});
+
+await run("lanes", async (page) => {
+  // A practice run in slow motion (test builds only, never saved), so the
+  // lane changes all happen on the first stretch's clear run-up, whatever the seed.
+  await page.goto(`${BASE}/games/chase?slow=0.2`);
+  await id(page, "game-play-area").waitFor();
+  await ready(page);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("ArrowUp");
+  await id(page, "character-picker-chase").waitFor({ state: "hidden", timeout: 5000 });
+  await id(page, "chase-lane-middle").waitFor({ state: "attached" });
   // Lanes: left with a key moves the runner left on screen; right comes back.
   const middle = await playerX(page);
   await page.keyboard.press("ArrowLeft");
-  await page.waitForTimeout(400);
+  await settled(page);
   const left = await playerX(page);
   await expect(page, `ArrowLeft moves you a lane left (${middle} → ${left})`, left < middle - 10);
   await page.screenshot({ path: `${OUT}/chase-left-lane.png` });
@@ -103,13 +146,13 @@ await run("play", async (page) => {
     await page.mouse.up();
   };
   await drag(0.1, 0.9, 350);
-  await page.waitForTimeout(300);
+  await settled(page);
   const back = await playerX(page);
   await expect(page, `a long drag right moves you one lane, to the middle (${left} → ${back}, the middle is ${middle})`, back > left + 10 && Math.abs(back - middle) < 12);
   await expect(page, "and no further: you're heading for the middle lane, not the right", id(page, "chase-lane-middle").count().then((n) => n === 1));
   // Lifting and swiping again moves you again.
   await drag(0.4, 0.6, 0);
-  await page.waitForTimeout(300);
+  await settled(page);
   const right = await playerX(page);
   await expect(page, `a second swipe right moves you to the right lane (${back} → ${right})`, right > back + 10);
   await page.keyboard.press("ArrowLeft");
@@ -121,19 +164,6 @@ await run("play", async (page) => {
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT}/chase-slide.png` });
 
-  // The back button pauses and asks.
-  await page.getByRole("button", { name: "Back to the games" }).click();
-  await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().isVisible());
-  await page.getByText("Continue", { exact: true }).first().click();
-
-  // Left alone, the run ends: the hug, then Go back to the Games list.
-  await id(page, "game-over").waitFor({ timeout: RUN_MS });
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `${OUT}/chase-game-over.png` });
-  const detail = await id(page, "game-over-detail").textContent();
-  await expect(page, `the game-over card says how the run ended (${detail})`, /group hug/.test(detail ?? ""));
-  await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
-  await expect(page, "Go back comes back to the Games list", id(page, "games-open-chase").waitFor({ timeout: 20_000 }).then(() => true, () => false));
 });
 
 await run("corners", async (page) => {
