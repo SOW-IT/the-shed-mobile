@@ -103,7 +103,7 @@ export const Field = ({
           style={[
             styles.inputInner,
             { color: t.text },
-            multiline && styles.inputMultiline,
+            multiline ? styles.inputMultiline : styles.inputSingleLine,
           ]}
           ref={inputRef}
           value={value}

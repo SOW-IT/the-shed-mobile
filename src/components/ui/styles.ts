@@ -11,7 +11,10 @@ export const styles = StyleSheet.create({
   tab: {
     flex: 1,
     alignItems: "center",
-    paddingTop: spacing.sm + 2,
+    // 44pt to tap: the tab reaches 6pt up into the space above the bar, and
+    // the margin takes it back so the bar stays where it was.
+    paddingTop: spacing.sm + 8,
+    marginTop: -6,
     gap: spacing.sm,
   },
   tabLabelRow: {
@@ -86,7 +89,12 @@ export const styles = StyleSheet.create({
   },
   chipText: { fontSize: 12.5, fontWeight: "700", fontVariant: ["tabular-nums"] },
   facts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.md, rowGap: 2 },
-  fact: { flexShrink: 1 },
+  // On the web a long unbroken value (a URL, an email) won't shrink below its
+  // width or break without these, and runs past its card.
+  fact: Platform.select({
+    web: { flexShrink: 1, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "break-word" } as object,
+    default: { flexShrink: 1 },
+  }),
   row: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap", alignItems: "center" },
   rowLoading: { minHeight: 42, alignItems: "center", justifyContent: "center" },
   answer: { gap: 4 },
@@ -150,7 +158,10 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     paddingVertical: 11,
+    // 44pt to tap, reaching 1.5pt into the row's border so the row stays 46.
+    minHeight: 44,
   },
+  inputSingleLine: { marginVertical: -1.5 },
   inputMultiline: { minHeight: 88, textAlignVertical: "top" },
   search: {
     flexDirection: "row",
@@ -251,7 +262,10 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     borderRadius: radius.sm + 1,
-    paddingVertical: 9,
+    // 44pt to tap: 5pt more padding each side, taken back by the margins, so
+    // the segment reaches past the track's edge and the track stays 40pt.
+    paddingVertical: 14,
+    marginVertical: -5,
     paddingHorizontal: 6,
   },
   segmentText: { fontSize: 13.5, fontWeight: "600", letterSpacing: -0.1 },
