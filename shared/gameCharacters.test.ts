@@ -13,24 +13,25 @@ const MINE: Look = { skin: 2, hair: 3, hairColour: 1, shirt: 4, hat: 2 };
 
 describe("saved character choices", () => {
   test("default to your own character in every game", () => {
-    expect(DEFAULT_CHARACTERS).toEqual({ runner: "mine", flappy: "mine", glider: "mine", hop: "mine" });
+    expect(DEFAULT_CHARACTERS).toEqual({ runner: "mine", flappy: "mine", glider: "mine", hop: "mine", chase: "mine" });
     expect(parseCharacters("")).toEqual(DEFAULT_CHARACTERS);
   });
 
   test("read back what was saved for each game", () => {
-    const saved = JSON.stringify({ runner: "sij", flappy: "original", glider: "sij", hop: "original" } satisfies CharacterChoices);
-    expect(parseCharacters(saved)).toEqual({ runner: "sij", flappy: "original", glider: "sij", hop: "original" });
+    const saved = JSON.stringify({ runner: "sij", flappy: "original", glider: "sij", hop: "original", chase: "sij" } satisfies CharacterChoices);
+    expect(parseCharacters(saved)).toEqual({ runner: "sij", flappy: "original", glider: "sij", hop: "original", chase: "sij" });
   });
 
   test("keep the default for a game with nothing usable saved", () => {
     expect(parseCharacters(JSON.stringify({ runner: "wizard", flappy: 3 }))).toEqual(DEFAULT_CHARACTERS);
-    expect(parseCharacters(JSON.stringify({ flappy: "sij" }))).toEqual({ runner: "mine", flappy: "sij", glider: "mine", hop: "mine" });
+    expect(parseCharacters(JSON.stringify({ flappy: "sij" }))).toEqual({ runner: "mine", flappy: "sij", glider: "mine", hop: "mine", chase: "mine" });
     // Saved before Swoop had a character: it starts on your own.
     expect(parseCharacters(JSON.stringify({ runner: "sij", flappy: "original" }))).toEqual({
       runner: "sij",
       flappy: "original",
       glider: "mine",
       hop: "mine",
+      chase: "mine",
     });
     // Saved before Hop came: Hop starts on your own, and the rest are kept.
     expect(parseCharacters(JSON.stringify({ runner: "original", flappy: "sij", glider: "original" }))).toEqual({
@@ -38,7 +39,10 @@ describe("saved character choices", () => {
       flappy: "sij",
       glider: "original",
       hop: "mine",
+      chase: "mine",
     });
+    // Saved before Garden Dash came: it starts on your own.
+    expect(parseCharacters(JSON.stringify({ runner: "sij", flappy: "sij", glider: "sij", hop: "sij" })).chase).toBe("mine");
     expect(parseCharacters("null")).toEqual(DEFAULT_CHARACTERS);
     expect(parseCharacters("[1,2]")).toEqual(DEFAULT_CHARACTERS);
     expect(parseCharacters("{not json")).toEqual(DEFAULT_CHARACTERS);
@@ -46,7 +50,7 @@ describe("saved character choices", () => {
 
   test("a choice for one game leaves the others alone and survives a save and load", () => {
     const next = withCharacter(DEFAULT_CHARACTERS, "flappy", "sij");
-    expect(next).toEqual({ runner: "mine", flappy: "sij", glider: "mine", hop: "mine" });
+    expect(next).toEqual({ runner: "mine", flappy: "sij", glider: "mine", hop: "mine", chase: "mine" });
     expect(parseCharacters(JSON.stringify(next))).toEqual(next);
   });
 

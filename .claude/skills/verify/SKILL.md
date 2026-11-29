@@ -29,6 +29,21 @@ the plan says which. A `full` run (a core change, `--full`, or on `main`) is
 before and after, web and iOS. A core change prints "core change: use
 --full" and runs everything by itself.
 
+**CI runs the web half.** On every PR, the check "Verify web (area checks,
+before and after)" runs the touched areas' web checks and renders their
+routes before and after on GitHub's runners (`docs/verification.md`, "Verify
+web in CI"). So:
+
+- plan says **web only**: don't run it here. Push, wait for Verify web to
+  pass on the head (`node scripts/pr-status.mjs <number>` names the run),
+  download its screenshots (`gh run download <run id> -D .verify/ci`), look
+  at them (step 4), and cite the run in the PR.
+- plan says **web and iOS**: run the simulator half here with
+  `node scripts/verify.mjs --no-web`; the web half is CI's.
+- Run the web half here only to debug a failing check, or when you want
+  before and after screenshots published for the PR body (`--before
+  --publish`).
+
 ## 2. If it says `blocked`, fix the map
 
 `blocked` means a changed file matches no rule in
@@ -89,6 +104,11 @@ doesn't mean the screen is right. Open every after screenshot for the areas
 the diff touches and compare it with its before. Say in the PR what you
 looked at.
 
+For a web half that ran in CI, the after, before and diff images are in the
+run's `verify-web-screens-*` artifacts and the checks' own screenshots in
+`verify-web-checks-*` (`after/web/checks/`). The check's summary lists the
+screens that weren't the same: open those first.
+
 ## 5. Report
 
 The PR description needs:
@@ -97,6 +117,8 @@ The PR description needs:
 - the `summary.md` step table (tier, reasons, each step and its result);
 - the `screenshots.md` table for every screen the change affects;
 - feature-map additions, if any;
+- when the web half ran in CI: the link to the Verify web run and its head
+  commit, in place of a local web table;
 - what wasn't verified (interactions the route flows don't drive, such as
   submitting a form), and how you checked them instead.
 

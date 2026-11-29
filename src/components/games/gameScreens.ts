@@ -4,6 +4,8 @@ import type { LeaveGuard } from "./GameFrame";
 import type { PatternKind } from "@/lib/games/runner";
 import type { GliderPreview } from "@/lib/games/glider";
 import type { HopPreview } from "@/lib/games/hop";
+import type { ChasePreview } from "@/lib/games/chase";
+import { ChaseGame } from "./ChaseGame";
 import { FlappyGame } from "./FlappyGame";
 import { GliderGame } from "./GliderGame";
 import { HopGame } from "./HopGame";
@@ -24,7 +26,9 @@ type GameScreenProps = {
   scene?: GliderPreview;
   /** Test builds only: a still moment of a Hop run. */
   hopScene?: HopPreview;
-  /** Test builds only: a Hop practice run that plays itself to this score, then falls off. */
+  /** Test builds only: a still moment of a Garden Dash run. */
+  chaseScene?: ChasePreview;
+  /** Test builds only: a practice run that plays itself to this score, then ends (Hop and Garden Dash). */
   autoplay?: number;
 };
 
@@ -34,4 +38,5 @@ export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {
   flappy: FlappyGame,
   glider: GliderGame,
   hop: HopGame,
+  chase: ChaseGame,
 };

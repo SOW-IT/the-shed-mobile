@@ -22,8 +22,8 @@ Expo (RN) + Convex; the same TS serves iOS/Android/web. Node 22, npm only.
 Commands are in `README.md` / `package.json`. Checks need no backend
 (`convex-test` is in-memory): `npx eslint . --max-warnings 0`, `npx knip`,
 `npm run typecheck`, `npm run test:coverage`. CI runs the same four with
-coverage thresholds, plus `EXPO_OFFLINE=1 npx expo install --check` and the
-web sweep. `npm run lint` (`expo lint`) only covers `src/`, and changing that
+coverage thresholds, plus `EXPO_OFFLINE=1 npx expo install --check`, the
+web sweep, and on PRs the web half of `verify` (not required to merge yet). `npm run lint` (`expo lint`) only covers `src/`, and changing that
 script changes the native fingerprint; it moves to the full command with the
 next release that needs a store build.
 
@@ -51,7 +51,10 @@ Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only
    area has iOS checks or the diff touches native or touch code. It takes no
    before screenshots unless you pass `--before` (do, for a visible change).
    A core change runs everything by itself; `--full` asks for it. Drive new
-   interactions by hand with baguette and Playwright.
+   interactions by hand with baguette and Playwright. CI runs the web half
+   for every PR (the "Verify web" check), so a web-only plan needs no run on
+   this Mac: cite the CI run and look at its screenshots. `--no-web` runs
+   the iOS half alone.
 3. **Open the PR** per `.claude/skills/create-pr/SKILL.md`, and add a link to a
    Netlify HTML explainer (with before/after screenshots when visible) to the
    PR description.

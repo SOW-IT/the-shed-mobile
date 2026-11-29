@@ -137,6 +137,74 @@ export const easProductionMessage = ({
   });
 };
 
+// From eas-staging-auto.yml, when the nightly check found main's iOS native
+// code changed since the last staging build. result: what
+// eas-staging-auto.mjs decided (outcome, message, count, cap, dryRun).
+// builds: eas build --json output, when it built.
+export const easStagingAutoMessage = ({ version, jobStatus, result, builds = [], sha, commitUrl, runUrl, buildsUrl }) => {
+  const outcome = result?.outcome;
+  // eas build can exit 0 for a build cancelled on expo.dev, so a job that
+  // succeeded only counts as built when every build it returned FINISHED.
+  const buildStatuses = builds.map((build) => String(build?.status ?? "").toUpperCase());
+  const cancelled = buildStatuses.some((status) => status === "CANCELED" || status === "PENDING_CANCEL");
+  const built = buildStatuses.length > 0 && buildStatuses.every((status) => status === "FINISHED");
+  const ok = jobStatus === "success" && (outcome !== "build" || built);
+  const status = !ok
+    ? jobStatus === "cancelled" || cancelled
+      ? "info"
+      : "failure"
+    : outcome === "build"
+      ? "success"
+      : outcome === "dry-run"
+        ? "info"
+        : "warning";
+  const label = !ok
+    ? status === "info"
+      ? "Staging build cancelled"
+      : "Staging build failed"
+    : {
+        build: "Staging iOS built and sent to TestFlight",
+        "dry-run": "Dry run: staging iOS would build",
+        "over-cap": "Staging iOS needs a build, held back",
+        "count-incomplete": "Staging iOS needs a build, held back",
+      }[outcome] ?? "Staging iOS not built";
+  const count = result?.count;
+  return chatCard({
+    id: "eas-staging-auto",
+    version,
+    subtitle: "Nightly staging build (EAS Staging, iOS)",
+    status,
+    label,
+    detail: !ok
+      ? status === "info"
+        ? undefined
+        : outcome === "build"
+          ? jobStatus !== "success"
+            ? "eas build or its submission failed, so the staging app still can't take main over the air"
+            : buildStatuses.length > 0
+              ? `the build ended ${buildStatuses.join(", ").toLowerCase().replace(/_/g, " ")}, so the staging app still can't take main over the air`
+              : "eas build returned no build record, so whether it reached TestFlight is unknown: check expo.dev"
+          : "the fingerprint check or the build count failed before anything was built"
+      : outcome === "build"
+        ? "native code changed, so over-the-air updates couldn't reach the old build"
+        : result?.message,
+    facts: [
+      ...builds.map((build) => ({
+        label: platformName(build.platform),
+        value: text(`${build.appVersion ?? version} (build ${build.appBuildVersion ?? "?"}), ${(build.status ?? "unknown").toLowerCase()}`),
+        url: build.id ? `${buildsUrl}/${build.id}` : undefined,
+      })),
+      count ? { label: "iOS builds this month", value: text(`${count.ios} of the nightly cap ${result.cap}`), bottom: `since ${count.since}, ${count.total} in all` } : null,
+      commitFact(sha, commitUrl),
+    ],
+    buttons: [
+      { text: "Open run", url: runUrl },
+      ...builds.filter((build) => build.id).map((build) => ({ text: `${platformName(build.platform)} build`, url: `${buildsUrl}/${build.id}` })),
+    ],
+    thread: version ? releaseThreadKey(version) : undefined,
+  });
+};
+
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(2);
 
 // From convex-usage-alert.mjs: bandwidth by deployment, prod file storage.

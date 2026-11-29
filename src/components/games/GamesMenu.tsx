@@ -31,6 +31,7 @@ const GAME_ICONS: Record<GameId, keyof typeof Ionicons.glyphMap> = {
   flappy: "egg",
   glider: "partly-sunny",
   hop: "arrow-up-circle",
+  chase: "leaf",
 };
 
 // One plain line under each game's name. The how-to-play text
@@ -41,6 +42,7 @@ const GAME_LINES: Record<GameId, string> = {
   flappy: "Tap through the gaps.",
   glider: "Swoop over the hills before dark.",
   hop: "Bounce up the page as high as you can.",
+  chase: "Run the garden paths. Josh K., Wilfred T. and Josh Q. are after you.",
 };
 
 /** The World's panels let the garden show through, blurred, on the web. */

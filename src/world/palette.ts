@@ -376,6 +376,26 @@ export const people = {
   cheek: "#F4A0A0",
 } as const;
 
+/**
+ * Garden Dash: the garden's own colours, plus a sunset and a night for long
+ * runs, the stream you jump, the picket fences and the coins.
+ */
+export const chase = {
+  duskSky: "#F1B98A",
+  nightSky: "#232B4A",
+  /** Over the whole scene: a warm wash at sunset, then the night's blue. */
+  duskWash: "rgba(240, 138, 108, 0.14)",
+  nightWash: "rgba(16, 24, 56, 0.5)",
+  stream: "#7FC6DA",
+  streamDeep: "#5FAFC8",
+  streamFoam: "rgba(255, 255, 255, 0.6)",
+  picket: "#FFFEF8",
+  coin: "#F6C744",
+  coinShine: "#FFE9A8",
+  /** A chaser's name, over their head. */
+  tagText: "#1F3A33",
+} as const;
+
 /** The heads-up display over the garden: cream, forest and terracotta. */
 export const hud = worldColours.hud;
 

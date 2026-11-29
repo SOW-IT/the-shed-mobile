@@ -8,6 +8,58 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.34] - 2026-11-30
+
+### Changed
+- **Convex AI guidelines and agent skills refreshed.** `npx convex ai-files install` updated `convex/_generated/ai/guidelines.md` to target Convex `^1.44` and replaced the Convex agent skills with the current upstream set of 34 (now also in `.agents/skills`, the cross-agent location). Upstream dropped `convex-migration-helper`, `convex-performance-audit` and `convex-setup-auth`; `convex-migrate`, `convex-advisor` and `convex-auth` cover the same work. No app or Convex function code changed.
+
+## [2.14.33] - 2026-11-30
+
+### Added
+- **CI runs the web half of `verify` for every PR.** A new "Verify web (area checks, before and after)" check runs the touched areas' web checks (`scripts/verify/checks/*.web.mjs`) and renders their routes before and after with the visual verdict, split across jobs that run side by side on GitHub's runners. Its summary lists every check and every screen that changed, and the screenshots, diff images and `report.json` are in the run's artifacts. A PR that changes a check runs it three times in a row; one that changes verify itself runs every web check. `main`'s ruleset doesn't require the check yet.
+- **`verify.mjs --skip <static,fingerprint,routes,checks>` and `--route-shard <i/n>`**, which the CI jobs use to split one run.
+
+### Changed
+- **A web-only verify no longer has to run on the Mac.** When CI's Verify web check passed on the PR's head, cite that run and look at its screenshots. Local runs stay for iOS (`--no-web`) and for debugging a failing check. `node scripts/pr-status.mjs` says where the check stands.
+- **The leaderboard's podium is listed as visual noise.** Its characters cheer in a loop, so two renders of the same code differ; `scripts/verify/visual-noise.json` now names `/games/leaderboard` and its Mystic Man tab, and a before and after pass no longer fails an unrelated PR on them.
+
+## [2.14.32] - 2026-11-30
+
+### Fixed
+- **A deadline in the calendar's week view is easier to tap.** A deadline, or
+  any event under an hour, was a 22pt block, too small to tap reliably. It now
+  takes a 44pt tap around it and looks the same.
+- **The web sweep's calendar screens no longer change with the day of the
+  week.** The sweep seeded one deadline a day ahead, which on a Sunday is next
+  week, so the week view showed it on six days and not on the seventh. The
+  tap-target audit came in on a Sunday and passed. Main's 2.14.31 run seeded
+  late on Sunday and opened the screens after midnight, so it saw the block and
+  failed. The sweep now also seeds a deadline three hours before the seed time, so whichever
+  week the calendar opens on has one, and the audit always measures it.
+
+## [2.14.31] - 2026-11-29
+
+### Added
+- Garden Dash, a new arcade game: an endless run down the World's garden paths, past the Garden and the Cafe, with Josh K., Wilfred T. and Josh Q. chasing you. Swipe left or right to change lanes and take the corners, up to jump the streams and fences, down to slide under low branches; it gets faster as you go, and the sky turns to sunset and then night on a long run. Trip once and they're right behind you for seven seconds; trip again in that time, or crash, and they catch you for a group hug. Run as yourself, Sij or the Original runner (remembered between runs). It has its own leaderboard, and pays coins for the top 3 once 10 people have a score.
+
+## [2.14.30] - 2026-11-29
+
+### Added
+- A nightly workflow (EAS Staging (nightly), 04:00 AEDT) builds and submits the staging iOS app by itself when `main`'s native code no longer matches the last staging build, so the staging app keeps taking over-the-air updates instead of sitting on an old build for weeks. It does nothing when they match, never builds production, logs this month's EAS build count and stops at 12 iOS builds a month, and posts to Google Chat when it builds. Run by hand, it's a dry run by default, and **pretend_changed** walks the build path without building.
+
+## [2.14.29] - 2026-11-29
+
+### Added
+- **The web sweep fails on tap targets under 44×44.** On every screen it opens, CI's web sweep and `verify` measure everything you can tap at phone size (390×844), and a target under 44×44 fails the screen unless `scripts/verify/tap-targets-allow.json` lists it with a reason. The controls that are small today are listed there with a TODO, by component, so only new ones fail.
+
+### Changed
+- Searching Members, the roll call list, the org chart and staff profiles read less from the database: a search reads last night's Insights only for the people on the page, a roll call reads only its attendees' Insights, the org chart looks up only this year's staff in the Google directory, and role titles come from an index. Results are the same.
+
+### Fixed
+- **The profile photo's camera button is a 44pt target with a label.** It was a 28pt circle with no name for screen readers. It looks the same.
+- **The games' back button is a 44pt target on web** for the games that aren't scaled down to fit (Flap, Hop). It looks the same.
+- **Admin's staff cards: the edit and delete buttons have labels** ("Edit Ana", "Delete Ana") for screen readers.
+
 ## [2.14.28] - 2026-11-29
 
 ### Added

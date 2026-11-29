@@ -1,6 +1,6 @@
 // One of each Google Chat post, for `node scripts/chat-notify.mjs samples`
 // and the snapshot tests (chatSamples.test.mjs).
-import { convexDeployMessage, easProductionMessage, releaseMessage, usageMessage, warehouseMessage } from "./chatMessages.mjs";
+import { convexDeployMessage, easProductionMessage, easStagingAutoMessage, releaseMessage, usageMessage, warehouseMessage } from "./chatMessages.mjs";
 import { chatMessage, checkUpdate } from "./easUpdateReport.mjs";
 
 const REPO = "https://github.com/SOW-IT/the-shed-mobile";
@@ -119,6 +119,34 @@ export const SAMPLES = {
     easProductionMessage({ ...storeBuild, jobStatus: "success", built: "none", updated: "all" }),
   "EAS Production, failed": () =>
     easProductionMessage({ ...storeBuild, jobStatus: "failure", built: "ios", updated: "none", failedStep: "build" }),
+  "nightly staging build, built": () =>
+    easStagingAutoMessage({
+      ...storeBuild,
+      jobStatus: "success",
+      result: { outcome: "build", message: "", cap: 12, count: { since: "2026-11-01", ios: 6, android: 4, total: 10 } },
+      builds: [{ id: "8c9d0e1f", platform: "IOS", appVersion: "2.14.20", appBuildVersion: "44", status: "FINISHED" }],
+    }),
+  "nightly staging build, held back": () =>
+    easStagingAutoMessage({
+      ...storeBuild,
+      jobStatus: "success",
+      result: {
+        outcome: "over-cap",
+        message:
+          "main's iOS fingerprint 2385bd5 differs from 2.13.72 (build 43), 9f1c2e4, but 12 iOS builds have run since 2026-11-01, at the nightly cap of 12. Run EAS Staging by hand if it can't wait.",
+        cap: 12,
+        count: { since: "2026-11-01", ios: 12, android: 5, total: 17 },
+      },
+    }),
+  "nightly staging build, cancelled on expo.dev": () =>
+    easStagingAutoMessage({
+      ...storeBuild,
+      jobStatus: "success",
+      result: { outcome: "build", message: "", cap: 12, count: { since: "2026-11-01", ios: 7, android: 4, total: 11 } },
+      builds: [{ id: "8c9d0e1f", platform: "IOS", appVersion: "2.14.20", appBuildVersion: "44", status: "CANCELED" }],
+    }),
+  "nightly staging build, failed": () =>
+    easStagingAutoMessage({ ...storeBuild, jobStatus: "failure", result: { outcome: "build", message: "", cap: 12, count: null } }),
   "Convex usage, warning": () =>
     usageMessage({ ...usage, warnings: ["database bandwidth projected over the plan"], projectedBandwidth: 1.2 * 1024 ** 3 }),
   "Convex usage, weekly": () => usageMessage({ ...usage, warnings: [] }),

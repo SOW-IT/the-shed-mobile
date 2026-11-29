@@ -5,10 +5,11 @@
 //   chat-notify.mjs release <version> <prs.json>   pr-merged-chat.sh
 //   chat-notify.mjs convex-deploy                  convex-deploy.yml
 //   chat-notify.mjs eas-production                 eas-production.yml
+//   chat-notify.mjs eas-staging-auto               eas-staging-auto.yml
 //   chat-notify.mjs samples                        print one of each post
 import { existsSync, readFileSync } from "node:fs";
 import { postToChat } from "./lib/chatCards.mjs";
-import { convexDeployMessage, easProductionMessage, releaseMessage } from "./lib/chatMessages.mjs";
+import { convexDeployMessage, easProductionMessage, easStagingAutoMessage, releaseMessage } from "./lib/chatMessages.mjs";
 import { SAMPLES } from "./lib/chatSamples.mjs";
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--dry-run");
@@ -87,6 +88,24 @@ const easProduction = () => {
   };
 };
 
+const easStagingAuto = () => {
+  const { version, owner, slug } = expo();
+  const builds = readJson(env.BUILDS_FILE, []);
+  return {
+    post: easStagingAutoMessage({
+      version,
+      jobStatus: env.JOB_STATUS || "failure",
+      result: readJson(env.RESULT_FILE, null),
+      builds: Array.isArray(builds) ? builds : [],
+      sha: env.GITHUB_SHA,
+      commitUrl: env.COMMIT_URL,
+      runUrl: env.RUN_URL,
+      buildsUrl: `https://expo.dev/accounts/${owner}/projects/${slug}/builds`,
+    }),
+    what: "the nightly staging build",
+  };
+};
+
 const run = async () => {
   const [kind, ...rest] = args;
   if (kind === "samples") {
@@ -96,7 +115,7 @@ const run = async () => {
     }
     return;
   }
-  const kinds = { release, "convex-deploy": convexDeploy, "eas-production": easProduction };
+  const kinds = { release, "convex-deploy": convexDeploy, "eas-production": easProduction, "eas-staging-auto": easStagingAuto };
   if (!kinds[kind]) throw new Error(`Usage: chat-notify.mjs ${Object.keys(kinds).join("|")}|samples [--dry-run]`);
   const job = kinds[kind](rest);
   if (!job) {

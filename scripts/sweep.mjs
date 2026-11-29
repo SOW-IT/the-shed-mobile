@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { frameJudge } from "./lib/stableFrames.mjs";
 import { parseShard, shardScreens } from "./lib/sweepShards.mjs";
+import { AUDIT_VIEWPORT, checkAllowList, describeTarget, findSmallTargets, judgeTargets, MIN_TARGET } from "./lib/tapTargets.mjs";
 import { allRoutes, resolveRoutes, routeSlug } from "./lib/verifyPlan.mjs";
 
 const arg = (name, fallback) => {
@@ -33,6 +34,12 @@ if (missingRoles.length > 0) {
 }
 
 const map = JSON.parse(readFileSync(new URL("./verify/feature-map.json", import.meta.url), "utf8"));
+const tapAllowList = JSON.parse(readFileSync(new URL("./verify/tap-targets-allow.json", import.meta.url), "utf8"));
+const allowListProblems = checkAllowList(tapAllowList);
+if (allowListProblems.length > 0) {
+  for (const problem of allowListProblems) console.error(problem);
+  process.exit(2);
+}
 const routeArg = arg("routes", null);
 const routes = resolveRoutes(routeArg ? routeArg.split(",") : allRoutes(map), seed);
 // CI splits a sweep across jobs: "--shard 2/4" opens every 4th screen of the
@@ -108,7 +115,8 @@ const waitUntilSettled = async () => {
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const context = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
+const VIEWPORT = { width: 430, height: 900 };
+const context = await browser.newContext({ ...PINNED, viewport: VIEWPORT });
 const page = await context.newPage();
 watchBundles(page);
 const results = [];
@@ -124,6 +132,26 @@ const screenshot = async (name) => {
     const frame = await page.screenshot();
     if (frames.judge(name, frame).settled) return writeFileSync(`${OUT}/${name}.png`, frame);
     await page.waitForTimeout(FRAME_GAP_MS);
+  }
+};
+
+// Every tap target on the screen under 44×44, measured at phone size
+// (scripts/lib/tapTargets.mjs). The layout reflows after the resize, so it
+// takes the first of two readings in a row that agree.
+const TAP_AUDIT_MS = 3_000;
+const auditTapTargets = async () => {
+  await page.setViewportSize(AUDIT_VIEWPORT);
+  try {
+    const deadline = Date.now() + TAP_AUDIT_MS;
+    let last = null;
+    for (;;) {
+      await page.waitForTimeout(200);
+      const next = await page.evaluate(findSmallTargets, MIN_TARGET);
+      if ((last && JSON.stringify(next) === JSON.stringify(last)) || Date.now() > deadline) return next;
+      last = next;
+    }
+  } finally {
+    await page.setViewportSize(VIEWPORT);
   }
 };
 
@@ -205,15 +233,26 @@ for (const { role: [role, email], routes: passRoutes } of passes) {
     if (lostSession) errors.push("landed signed out");
     if (email === null && (await hasSession())) errors.push("signed in on the signed-out pass");
     await screenshot(`${role}-${routeSlug(template)}`).catch(() => {});
+    let tapTargets = { failing: [], allowed: [] };
+    if (!expectedMissing && !lostSession) {
+      try {
+        tapTargets = judgeTargets(await auditTapTargets(), template, tapAllowList);
+      } catch (error) {
+        errors.push(`tap-target audit: ${String(error).slice(0, 200)}`);
+      }
+    }
     // After the screenshot, so an error during the frame wait still counts.
     const unexpectedConsole = expectedMissing
       ? []
       : consoleErrors.filter((message) => !HARMLESS_CONSOLE.some((pattern) => pattern.test(message)));
     const bad =
-      (BROKEN.test(text) && !expectedMissing) || errors.length > 0 || unexpectedConsole.length > 0;
+      (BROKEN.test(text) && !expectedMissing) ||
+      errors.length > 0 ||
+      unexpectedConsole.length > 0 ||
+      tapTargets.failing.length > 0;
     page.off("pageerror", onError);
     page.off("console", onConsole);
-    results.push({ role, route, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, text });
+    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, tapTargets, text });
   }
 }
 
@@ -222,13 +261,24 @@ await browser.close();
 writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
 const broken = results.filter((r) => r.bad);
 for (const r of results) {
-  const flags = [r.bad ? "BROKEN" : "ok", r.consoleErrors.length ? `${r.consoleErrors.length} console error(s)` : ""]
+  const small = r.tapTargets?.failing ?? [];
+  const flags = [
+    r.bad ? "BROKEN" : "ok",
+    r.consoleErrors.length ? `${r.consoleErrors.length} console error(s)` : "",
+    small.length ? `${small.length} tap target(s) under ${MIN_TARGET}×${MIN_TARGET}` : "",
+  ]
     .filter(Boolean)
     .join(", ");
   console.log(`${r.role.padEnd(7)} ${r.route.padEnd(52)} ${flags}`);
   for (const e of r.errors) console.log(`        page error: ${e}`);
+  for (const target of small) console.log(`        small tap target: ${describeTarget(target)}`);
   for (const e of r.consoleErrors.slice(0, 2)) console.log(`        console: ${e}`);
 }
 const moving = frames.moving.length > 0 ? `, still moving: ${frames.moving.join(", ")}` : "";
-console.log(`\n${results.length} screens, ${broken.length} broken${moving}.`);
+const smallCount = results.reduce((sum, r) => sum + (r.tapTargets?.failing.length ?? 0), 0);
+const smallNote =
+  smallCount > 0
+    ? `, ${smallCount} tap target(s) under ${MIN_TARGET}×${MIN_TARGET} (fix them, or list them with a reason in scripts/verify/tap-targets-allow.json)`
+    : "";
+console.log(`\n${results.length} screens, ${broken.length} broken${smallNote}${moving}.`);
 if (broken.length > 0) process.exit(1);

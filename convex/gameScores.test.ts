@@ -37,6 +37,23 @@ const paidRows = (t: T) =>
       .map((row) => [row.email, row.delta, row.place, row.board])
   );
 
+describe("Garden Dash", () => {
+  test("its v2 board takes scores, reads signed out, and pays nothing until 10 people have a score", async () => {
+    const t = newConvex();
+    expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "chase", version: 2 })).toBeNull();
+    expect((await t.query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top).toEqual([]);
+    const anna = asUser(t, ANNA);
+    const result = await anna.mutation(api.gameScores.submitScores, {
+      scores: [v2("run-anna-dash", 900, "chase"), { ...run("run-anna-dash1", 900, "chase"), version: 1 }],
+    });
+    expect(result.accepted).toEqual(["run-anna-dash"]);
+    expect(result.rejected.map((r) => r.runId)).toEqual(["run-anna-dash1"]);
+    expect(result.coins).toEqual([]);
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "chase", version: 2 })).toEqual({ score: 900, rank: 1 });
+    expect((await t.query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top.map((row) => row.score)).toEqual([900]);
+  });
+});
+
 describe("versions", () => {
   test("a run with no version lands on the v1 board, as older apps send it, and a v2 run on the v2 board", async () => {
     const t = newConvex();

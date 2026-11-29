@@ -79,13 +79,19 @@ const memberId = run("attendanceMembers:create", { name: "Sweep Member", metadat
 run("attendance:signIn", { eventId, memberId }, SWEEP_PEOPLE.leader);
 run("requests:submit", { description: "Sweep reimbursement", amount: 42 }, SWEEP_PEOPLE.staff);
 const checkInToken = run("checkIn:enable", { eventId }, SWEEP_PEOPLE.leader);
-// The calendar shows a deadline and an entry running over several days.
+// The calendar shows deadlines and an entry running over several days.
+// The week view only draws the week it's on, so there are two deadlines, three
+// hours before `now` and a day after it: screens opened within a day of the
+// seed always have one in the week they show, even when the seed is late on a
+// Sunday and the screens open on the Monday. The later one alone fell in next
+// week whenever the seed was on a Sunday, so the tap-target audit only met its
+// block on the other six days. Three hours back keeps the earlier one clear of
+// "Sweep weekly", so neither is squeezed into half a day's column.
 const DAY = 24 * 60 * 60 * 1000;
-run(
-  "calendar:addEntry",
-  { name: "Sweep deadline", dateStart: now + DAY, dateEnd: now + DAY, due: "time" },
-  SWEEP_PEOPLE.staff
-);
+const HOUR = 60 * 60 * 1000;
+for (const [name, at] of [["Sweep deadline", now + DAY], ["Sweep deadline today", now - 3 * HOUR]]) {
+  run("calendar:addEntry", { name, dateStart: at, dateEnd: at, due: "time" }, SWEEP_PEOPLE.staff);
+}
 run(
   "calendar:addEntry",
   { name: "Sweep camp", dateStart: now, dateEnd: now + 2 * DAY },
