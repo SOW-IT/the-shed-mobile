@@ -4,7 +4,9 @@ appId: au.org.sow.theshed
 # and the three chasers; a swipe up starting the run; then the run left alone
 # until the chasers catch you (the group hug), and Go back to the Games list.
 # Then two practice runs in slow motion (test builds only, never saved), so
-# the driver can keep up:
+# the driver can keep up. A running game never settles, so each tap and
+# swipe waits at most 300 ms for the screen to (Maestro waits about 20 s
+# otherwise, long enough for a run to end under the next swipe):
 # - one swipe is one lane: a swipe left, then one long swipe right across the
 #   whole board, held at its end, leaves you in the middle lane, not the right;
 #   a new swipe then takes you to the right.
@@ -44,6 +46,7 @@ appId: au.org.sow.theshed
     start: "50%, 80%"
     end: "50%, 60%"
     duration: 300
+    waitToSettleTimeoutMs: 300
 - assertNotVisible:
     id: character-picker-chase
 # A slide. A real run can end within seconds (a pit, a missed corner), so the
@@ -58,6 +61,7 @@ appId: au.org.sow.theshed
           start: "50%, 60%"
           end: "50%, 82%"
           duration: 250
+          waitToSettleTimeoutMs: 300
       - takeScreenshot: "${OUT}/check-chase-swiped-down"
 # (The leave dialog is checked on the web, on a run that can't end under it.)
 # Left alone now, the run ends at the next thing in your way.
@@ -78,7 +82,7 @@ appId: au.org.sow.theshed
 - assertNotVisible:
     id: game-over
 # One swipe, one lane, in slow motion on the first stretch's clear run-up.
-- openLink: "theshedmobile://games/chase?slow=0.12"
+- openLink: "theshedmobile://games/chase?slow=0.08"
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
@@ -86,6 +90,7 @@ appId: au.org.sow.theshed
 - tapOn:
     point: "50%, 94%"
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible:
       id: chase-lane-middle
@@ -94,6 +99,7 @@ appId: au.org.sow.theshed
     start: "60%, 75%"
     end: "35%, 75%"
     duration: 250
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible:
       id: chase-lane-left
@@ -104,6 +110,7 @@ appId: au.org.sow.theshed
     start: "8%, 75%"
     end: "92%, 75%"
     duration: 1200
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible:
       id: chase-lane-middle
@@ -116,11 +123,14 @@ appId: au.org.sow.theshed
     start: "35%, 75%"
     end: "60%, 75%"
     duration: 250
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible:
       id: chase-lane-right
     timeout: 5000
-- tapOn: "Back to the games"
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible: "Leave this game?"
     timeout: 10000
@@ -139,6 +149,7 @@ appId: au.org.sow.theshed
 - tapOn:
     point: "50%, 94%"
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible:
       id: chase-turn-cue
@@ -154,6 +165,7 @@ appId: au.org.sow.theshed
           start: "65%, 70%"
           end: "30%, 70%"
           duration: 200
+          waitToSettleTimeoutMs: 300
 - runFlow:
     when:
       visible:
@@ -163,6 +175,7 @@ appId: au.org.sow.theshed
           start: "35%, 70%"
           end: "70%, 70%"
           duration: 200
+          waitToSettleTimeoutMs: 300
 # Round the corner and on: the zone's cue goes, and the run isn't over.
 - extendedWaitUntil:
     notVisible:
@@ -201,6 +214,7 @@ appId: au.org.sow.theshed
 - tapOn:
     point: "50%, 94%"
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
 - takeScreenshot: "${OUT}/check-chase-autoplay"
 - extendedWaitUntil:
     visible:
