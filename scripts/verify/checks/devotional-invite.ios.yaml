@@ -8,9 +8,21 @@ appId: au.org.sow.theshed
 # either can run first.
 - openLink: "theshedmobile://devotionals/groups/${DEVOTIONAL_GROUP_ID}"
 - extendedWaitUntil:
+    visible: "Sweep morning devotions"
+    timeout: 30000
+# A run that stopped with the sheet open leaves it over the group: close it,
+# so every run starts from the group itself.
+- runFlow:
+    when:
+      visible:
+        id: sheet-close
+    commands:
+      - tapOn:
+          id: sheet-close
+- extendedWaitUntil:
     visible:
       id: group-calendar-grid
-    timeout: 30000
+    timeout: 15000
 - assertVisible:
     id: group-today-progress
 - assertVisible: "Sweep morning devotions"
@@ -25,7 +37,8 @@ appId: au.org.sow.theshed
     timeout: 15000
 - assertVisible: "Search people"
 - assertVisible: "Add to the group.*"
-- assertVisible: "Dara Sweep"
+# A row reads as its label on iOS ("Invite Dara Sweep"), not as the name inside it.
+- assertVisible: "Invite Dara Sweep"
 - assertNotVisible:
     id: "invite-person-sweep.person0@sow.org.au"
 - waitForAnimationToEnd
