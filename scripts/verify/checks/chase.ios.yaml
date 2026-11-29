@@ -82,8 +82,9 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# Below the start card: its middle is the character picker.
 - tapOn:
-    id: game-play-area
+    point: "50%, 94%"
     retryTapIfNoChange: false
 - extendedWaitUntil:
     visible:
@@ -134,8 +135,9 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# Below the start card: its middle is the character picker.
 - tapOn:
-    id: game-play-area
+    point: "50%, 94%"
     retryTapIfNoChange: false
 - extendedWaitUntil:
     visible:
@@ -195,8 +197,9 @@ appId: au.org.sow.theshed
     visible:
       id: game-play-area
     timeout: 30000
+# Below the start card: its middle is the character picker.
 - tapOn:
-    id: game-play-area
+    point: "50%, 94%"
     retryTapIfNoChange: false
 - takeScreenshot: "${OUT}/check-chase-autoplay"
 - extendedWaitUntil:
