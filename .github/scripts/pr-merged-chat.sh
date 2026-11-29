@@ -11,7 +11,13 @@
 #     commit, are skipped.
 set -euo pipefail
 
-if [ -z "$(printf '%s' "${GOOGLE_CHAT_WEBHOOK_URL:-}" | tr -d '[:space:]')" ]; then
+# --dry-run prints the release card instead of posting it, and needs no webhook.
+dry_run=()
+if [ "${1:-}" = "--dry-run" ]; then
+  dry_run=(--dry-run)
+fi
+
+if [ ${#dry_run[@]} -eq 0 ] && [ -z "$(printf '%s' "${GOOGLE_CHAT_WEBHOOK_URL:-}" | tr -d '[:space:]')" ]; then
   echo "GOOGLE_CHAT_WEBHOOK_URL is not set, so no Google Chat message was sent."
   exit 0
 fi
@@ -50,7 +56,7 @@ post() {
   for sha in "$@"; do
     collect "$sha" "$list"
   done
-  node scripts/chat-notify.mjs release "$version" "$list"
+  node scripts/chat-notify.mjs release "$version" "$list" "${dry_run[@]}"
 }
 
 if [ "${RELEASED:-}" = "true" ]; then

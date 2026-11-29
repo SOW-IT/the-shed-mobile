@@ -76,6 +76,8 @@ const recommendationText = (version, outcome) => {
       return `stays ${outcome.latestOta}, already at or past ${version}`;
     case "stranded":
       return "not changed, because this update reaches no store build";
+    case "dry-run":
+      return `would be raised to ${version} (dry run, not changed)`;
     case "no-key":
       return "not changed, because the workflow has no production Convex deploy key";
     default:
@@ -154,10 +156,10 @@ export const chatMessage = ({ version, channel, commit, commitUrl, runUrl, proje
   const [status, label, detail] =
     checks.length === 0
       ? ["failure", "Over-the-air update failed", `nothing was published to the ${channel} channel`]
-      : missing.length > 0
-        ? ["warning", `Reaches no ${names} store build`, `${names} phones won't get this update`]
-        : unraised.length > 0
-          ? ["failure", "Published, latest over-the-air version not raised", "phones on older versions won't restart into it"]
+      : unraised.length > 0
+        ? ["failure", "Published, latest over-the-air version not raised", "phones on older versions won't restart into it"]
+        : missing.length > 0
+          ? ["warning", `Reaches no ${names} store build`, `${names} phones won't get this update`]
           : ["success", "Published to phones", `${channel} channel`];
   return chatCard({
     id: "eas-update",

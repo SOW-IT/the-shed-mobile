@@ -179,6 +179,22 @@ describe("chatMessage", () => {
     expect(widgets(message)[1].decoratedText.text).toBe("No finished store build to compare with");
   });
 
+  test("a failed raise outranks a stranded platform, keeping its note", () => {
+    const { message, threadKey } = chatMessage({
+      ...details,
+      ...extra,
+      checks: strandedIos,
+      recommendations: [
+        { platform: "ios", action: "stranded" },
+        { platform: "android", action: "failed", error: "boom" },
+      ],
+    });
+    expect(threadKey).toBeUndefined();
+    expect(widgets(message)[0].decoratedText.text).toContain("#d93025");
+    expect(widgets(message)[0].decoratedText.text).toContain("latest over-the-air version not raised");
+    expect(widgets(message).find((widget) => widget.textParagraph).textParagraph.text).toContain("Start EAS Production");
+  });
+
   test("flags a latest over-the-air version it couldn't raise", () => {
     const { message, threadKey } = chatMessage({
       ...details,
@@ -289,6 +305,9 @@ describe("latest over-the-air version in the report", () => {
     expect(
       summaryMarkdown({ ...details, checks: matching, recommendations: [{ platform: "ios", action: "failed" }] })
     ).toContain("- iOS not changed: appInstalls:raiseLatestOta failed");
+    expect(
+      summaryMarkdown({ ...details, checks: matching, recommendations: [{ platform: "ios", action: "dry-run" }] })
+    ).toContain("- iOS would be raised to 2.12.7 (dry run, not changed)");
   });
 
   test("leaves the section out when nothing was planned", () => {

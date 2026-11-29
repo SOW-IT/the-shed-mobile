@@ -60,12 +60,18 @@ const raiseLatestOta = (platform, version) => {
   }
 };
 
+// A dry run plans the raise but doesn't change the production policy.
+const dryRun = process.argv.includes("--dry-run");
+
 const recommend = (checks, version) =>
   recommendationPlan({
     checks,
     published: process.env.PUBLISH_OUTCOME === "success",
     deployKey: process.env.CONVEX_DEPLOY_KEY,
-  }).map((step) => (step.action === "raise" ? raiseLatestOta(step.platform, version) : step));
+  }).map((step) => {
+    if (step.action !== "raise") return step;
+    return dryRun ? { platform: step.platform, action: "dry-run" } : raiseLatestOta(step.platform, version);
+  });
 
 const run = async () => {
   const updatesFile = process.env.UPDATES_FILE;
@@ -87,7 +93,7 @@ const run = async () => {
 
   await postToChat({
     post: chatMessage({ ...details, commitUrl: process.env.COMMIT_URL ?? "", runUrl: process.env.RUN_URL ?? "" }),
-    dryRun: process.argv.includes("--dry-run"),
+    dryRun,
     what: "the EAS Update result",
   });
 
