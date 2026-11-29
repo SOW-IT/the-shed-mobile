@@ -25,7 +25,6 @@ import {
   type GameId,
   type GameVersion,
 } from "../../../shared/games";
-import { fullName } from "../../../shared/names";
 
 /** Rows per page; "Load more" fetches the next page until every score is shown. */
 const PAGE_SIZE = 25;
@@ -189,7 +188,8 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
         {GAME_IDS.map((game, index) => {
           const row = hub?.find((entry) => entry.game === game);
           const leader = row?.leader
-            ? `${fullName(row.leader.name)} · ${row.leader.score.toLocaleString()}`
+            ? // Named as on the board's own rows: in full, whatever the World's Names setting (leaderboardName). Only the podium's figures follow that setting.
+              `${leaderboardName({ name: row.leader.name, isMe: false })} · ${row.leader.score.toLocaleString()}`
             : row
               ? "No scores yet"
               : !offline
