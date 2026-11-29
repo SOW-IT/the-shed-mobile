@@ -31,7 +31,7 @@ export const CHASE = {
   afterCornerSeconds: 0.75,
   afterCornerExtra: 3,
   /** Between corners: the first stretch's length, then this many seconds' run at the speed there. */
-  segment: { first: 84, minSeconds: 3.4, maxSeconds: 7.5 },
+  segment: { first: 84, minSeconds: 3.0, maxSeconds: 6.5 },
   /**
    * Splits, where the path goes more than one way: the first segment that
    * may end in one, and how many junctions are a T (left or right), a

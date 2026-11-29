@@ -407,6 +407,11 @@ export const chase = {
   post: "#E7DCC4",
   /** The stone garden wall and the terrace's fence at the path's sides, darker than the paving between them. */
   stoneWall: "#C6C0B0",
+  /** A low box hedge between the tall ones, and the white rose arches over the path, with their leaves and roses. */
+  boxHedge: "#4E8E57",
+  arch: "#FFFDF4",
+  archLeaf: "#5B9E5F",
+  archRose: "#E8829B",
   terraceFence: "#B7845E",
   cloud: "rgba(255, 255, 255, 0.85)",
   shedWall: "#F3E9D2",

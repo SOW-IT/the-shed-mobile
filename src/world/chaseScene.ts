@@ -41,7 +41,7 @@ const TILE = 3;
  * inside one.
  */
 export const CHASE_CAMERA = {
-  tight: { back: 3.8, up: 2.9 },
+  tight: { back: 3.3, up: 2.75 },
   close: { back: 6.0, up: 4.3 },
   /** The chasers are in the picture when they're nearer than this. */
   closeWithin: 7.5,
@@ -53,7 +53,7 @@ const HALF_FOV = (30.5 * Math.PI) / 180;
 /** Nothing nearer the camera than this is drawn. */
 const NEAR = 1.0;
 const BEHIND = CHASE_CAMERA.close.back + 2;
-const TREE_EVERY = 9;
+const TREE_EVERY = 11;
 /** Nothing taller than the camera stands this near a junction, where the camera swings. */
 const SWING_CLEAR = 8;
 /** The first segment's path reaches back behind the start, under the camera. */
@@ -104,7 +104,8 @@ const lapOver = (a: Pt2, c: Pt2, away: Pt2): [Pt2, Pt2] => {
   const nx = c.y - a.y;
   const ny = a.x - c.x;
   const l = Math.hypot(nx, ny) || 1;
-  const side = Math.sign((away.x - a.x) * nx + (away.y - a.y) * ny) || 1;
+  // Away from `away`: across the line into the neighbour's side.
+  const side = -(Math.sign((away.x - a.x) * nx + (away.y - a.y) * ny) || 1);
   const dx = (nx / l) * side;
   const dy = (ny / l) * side;
   return [{ x: a.x + dx, y: a.y + dy }, { x: c.x + dx, y: c.y + dy }];
@@ -193,9 +194,10 @@ const prism = (
   y1: number,
   fill: string,
   ink = 0,
-  /** Its ends: off where it runs on into the next piece, so no end face's edge shows as a line across it. */
-  caps = true
+  /** Its ends (near, far): off where it runs on into the next piece, so no end face's edge shows as a line across it. */
+  caps: boolean | readonly [boolean, boolean] = true
 ) => {
+  const [capLo, capHi] = typeof caps === "boolean" ? [caps, caps] : caps;
   const lo = s0;
   const hi = s1;
   const p = (s: number, lat: number, y: number) => at(frame, s, lat, y);
@@ -210,7 +212,7 @@ const prism = (
     { n: [-rx, 0, -rz], c: p((lo + hi) / 2, lat0, (y0 + y1) / 2), pts: [p(hi, lat0, y1), p(lo, lat0, y1), p(lo, lat0, y0), p(hi, lat0, y0)], tone: -0.14 },
   ];
   faces.forEach((face, i) => {
-    if (!caps && i < 2) return;
+    if ((i === 0 && !capLo) || (i === 1 && !capHi)) return;
     if (dot(face.n, sub(cam.eye, face.c)) <= 0) return;
     clippedFace(b, cam, face.pts, shade(fill, face.tone));
   });
@@ -366,6 +368,35 @@ const sceneryOf = (seg: Segment) => {
   return out;
 };
 
+/** Where a segment's rose arches stand over the path: one every so often, never in a turn zone or near a junction. */
+const archesOf = (seg: Segment) => {
+  const out: number[] = [];
+  const from = seg.id === 0 ? 16 : SWING_CLEAR + 4;
+  for (let i = 0; ; i++) {
+    const s = from + i * ARCH_EVERY + hash(seg.id + 5, i) * 10;
+    if (s > seg.length - seg.zone - 3) break;
+    if (hash(seg.id + 9, i) < 0.7) out.push(s);
+  }
+  return out;
+};
+
+/** A white wooden arch over the path, leafy along its top with roses in it. */
+const archPrims = (b: Builder, cam: ChaseCamera, seg: Segment, s: number) => {
+  const half = PATH_HALF + 0.1;
+  for (const side of [-1, 1] as const) {
+    prism(b, cam, seg, s - 0.11, s + 0.11, side * half - 0.11, side * half + 0.11, 0, ARCH_HEIGHT, cc.arch);
+  }
+  prism(b, cam, seg, s - 0.14, s + 0.14, -half - 0.3, half + 0.3, ARCH_HEIGHT, ARCH_HEIGHT + 0.16, cc.arch);
+  // Leaves over the beam and down the posts, and a rose here and there: flat shapes, cheap to draw.
+  const blob = (lat: number, y: number, r: number, fill: string) => {
+    const c = cam.project(at(seg, s, lat, y));
+    if (c.depth > NEAR + r) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-a`, cx: c.x, cy: c.y, rx: r * c.scale, ry: r * 0.8 * c.scale, fill });
+  };
+  for (let k = 0; k <= 4; k++) blob(-half + (k * 2 * half) / 4, ARCH_HEIGHT + 0.2, 0.42, cc.archLeaf);
+  for (const side of [-1, 1] as const) for (const y of [1.3, 2.4]) blob(side * (half + 0.05), y, 0.3, cc.archLeaf);
+  for (const [lat, y] of [[-1.2, 3.45], [0.6, 3.45], [-half - 0.05, 2.2], [half + 0.05, 1.5]] as const) blob(lat, y, 0.15, cc.archRose);
+};
+
 const coinPrims = (b: Builder, cam: ChaseCamera, centre: Vec3, phase: number, r = 0.28) => {
   const c = cam.project(centre);
   if (c.depth < NEAR) return;
@@ -488,7 +519,8 @@ const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: ReturnTy
     const size = 0.95 + hash(seg.id, item.n + 50) * 0.5;
     b.cylinder(x, z, 0, 1.9 * size, 0.2 * size, 0.15 * size, garden.trunk, { ink: false });
     b.ball([x, 2.6 * size, z], 1.25 * size, garden.canopy, { ink: 0.06 });
-    b.ball([x + 0.5 * size, 3.3 * size, z], 0.75 * size, garden.canopyLight, { ink: 0.05 });
+    // Far off, one ball reads as a tree; the second is only worth its cost up close.
+    if (cam.project([x, 0, z]).depth < FAR_DETAIL) b.ball([x + 0.5 * size, 3.3 * size, z], 0.75 * size, garden.canopyLight, { ink: 0.05 });
   } else {
     // The Cafe's terrace: a table under an umbrella.
     const cafe = places.cafe;
@@ -498,13 +530,25 @@ const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: ReturnTy
 };
 
 /** A piece of what stands at a side of the path: hedge, stone wall or the Cafe's wall, with its flowers, pots or bunting. */
-const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0: number, s1: number, piece: number) => {
+/**
+ * Whether a piece of a path's side is low: a box hedge or a low wall you see
+ * the garden over, between the tall stretches. Never next to a junction,
+ * where the tall sides close in round the corner.
+ */
+const lowPiece = (seg: Segment, side: -1 | 1, piece: number, pieces: number) =>
+  areaOf(seg) !== "cafe" && piece > 0 && piece < pieces - 1 && hash(seg.id * 3 + side, piece * 7 + 1) < LOW_SHARE;
+
+const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0: number, s1: number, piece: number, pieces: number) => {
   const inner = side * PATH_HALF;
   const outer = side * (PATH_HALF + HEDGE_WIDTH);
   const area = areaOf(seg);
-  const { fill, height } = SIDES[area];
-  // Each piece runs into the next and into the gate posts, so it has no ends of its own to draw.
-  prism(b, cam, seg, s0, s1, Math.min(inner, outer), Math.max(inner, outer), 0, height, fill, 0, false);
+  const low = lowPiece(seg, side, piece, pieces);
+  const fill = low && area === "garden" ? cc.boxHedge : SIDES[area].fill;
+  const height = low ? LOW_SIDE : SIDES[area].height;
+  // Each piece runs into the next and into the gate posts, so it has no ends of its own to draw,
+  // except a tall piece's end where a low one starts.
+  const caps = low ? false : ([lowPiece(seg, side, piece - 1, pieces), lowPiece(seg, side, piece + 1, pieces)] as const);
+  prism(b, cam, seg, s0, s1, Math.min(inner, outer), Math.max(inner, outer), 0, height, fill, 0, caps);
   // Its top edge inked as a thin band on the face, not a stroke: it narrows with distance the way the
   // hedge does and runs on unbroken from piece to piece, where strokes of different widths would step.
   patch(b, cam, [at(seg, s0, inner, height), at(seg, s1, inner, height), at(seg, s1, inner, height - INK_BAND), at(seg, s0, inner, height - INK_BAND)], garden.ink);
@@ -513,7 +557,12 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
   for (let s = base + 2; s < s1; s += 4) {
     if (s < s0) continue;
     const n = Math.round(s / 4) + piece;
-    if (area === "garden") {
+    if (low) {
+      // Along a low side's top, a row of flowers.
+      const p = at(seg, s, (inner + outer) / 2, height + 0.12);
+      const c = cam.project(p);
+      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.26 * c.scale, ry: 0.17 * c.scale, fill: garden.blooms[n % 4] });
+    } else if (area === "garden") {
       // Flowers in the hedge: flat dots, no ink, so a long hedge costs little to draw.
       const p = at(seg, s, inner - side * 0.02, 0.55 + hash(seg.id + side, n) * 0.9);
       const c = cam.project(p);
@@ -533,6 +582,18 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
     }
   }
 };
+
+/** A rose arch's height under its beam (above the camera's, so it passes over), and the usual distance between arches. */
+const ARCH_HEIGHT = 3.15;
+const ARCH_EVERY = 22;
+/** Chasers nearer the camera than this aren't drawn. */
+const CHASER_NEAR = 2.4;
+/** Beyond this far from the camera, trees are drawn plainer. */
+const FAR_DETAIL = 26;
+
+/** How tall a low side is, and how many of a stretch's middle pieces are low. */
+const LOW_SIDE = 0.65;
+const LOW_SHARE = 0.45;
 
 /** How deep the ink along a hedge's top edge is, in units. */
 const INK_BAND = 0.035;
@@ -766,13 +827,19 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
         if (end <= s) continue;
         const b = new Builder(cam, `h${tag}.${side}.${k}`);
         // Each piece laps the next, and the gate posts at the ends.
-        sidePrims(b, cam, seg, side, s, end + LAP, k);
+        sidePrims(b, cam, seg, side, s, end + LAP, k, Math.ceil((last - first) / HEDGE_PIECE));
         // Ordered by its far end: from inside the path a hedge's inner face never hides anything on the
         // path beside it, so it goes before all of that. Across a junction, where a hedge runs across
         // your way, both ends are about as far, and it hides what's past it as it should.
         const edge = side * PATH_HALF;
         push(`side-${tag}-${side}-${k}`, at(seg, s, edge, 0), b, Math.max(orderOf(cam, at(seg, s, edge, 0)), orderOf(cam, at(seg, end, edge, 0))));
       }
+    }
+    for (const s of archesOf(seg)) {
+      if (s < lo - 1 || s > hi) continue;
+      const b = new Builder(cam, `a${tag}.${Math.round(s)}`);
+      archPrims(b, cam, seg, s);
+      push(`arch-${tag}-${Math.round(s)}`, at(seg, s, 0, 0), b);
     }
     for (const item of sceneryOf(seg)) {
       if (item.s < lo - 4 || item.s > hi + 4) continue;
@@ -847,7 +914,8 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
 
   const figure = (id: FigureId, p: Vec3) => {
     const spot = cam.project(p);
-    if (spot.depth < NEAR + 0.4) return;
+    // A chaser the camera is passing over as it closes in on you isn't drawn: up that close they'd fill the board.
+    if (spot.depth < (id === "player" ? NEAR + 0.4 : CHASER_NEAR)) return;
     items.push({ key: `figure-${id}`, depth: orderOf(cam, p, 0), figure: id, spot: { x: spot.x, y: spot.y, scale: spot.scale, depth: spot.depth } });
   };
   // In a pit you sink where you stand: the board shrinks you into it.

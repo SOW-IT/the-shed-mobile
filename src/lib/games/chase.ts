@@ -316,7 +316,7 @@ export const makeSegment = (seed: number, prev: Segment | null = null, way: Way 
   const turn = exits[Math.floor(random(rng) * exits.length)].way;
   const hard = (distance: number) => clamp(hardness(distance) + (flavour === "rough" ? 0.4 : 0), 0, 1);
   const coinChance = flavour === "coins" ? 0.95 : flavour === "rough" ? 0.35 : 0.65;
-  const roomy = flavour === "coins" ? 1.25 : 1;
+  const roomy = flavour === "coins" ? 1.4 : 1;
   const rows: Row[] = [];
   const coins: Coin[] = [];
   const endSpeed = speedAt(from + length);
