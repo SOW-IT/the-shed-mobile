@@ -79,7 +79,14 @@ export const HistoryTimeline = ({
         <>
           <View style={styles.row}>
             <View style={styles.railColumn}>
-              <View style={[styles.circle, styles.pendingCircle, { borderColor: t.warning }]}>
+              <View
+                style={[
+                  styles.circle,
+                  styles.pendingCircle,
+                  // A hollow ring was hard to see on a dark card; fill it there.
+                  { borderColor: t.warning, backgroundColor: t.dark ? t.warningSoft : "transparent" },
+                ]}
+              >
                 <View style={[styles.pendingDot, { backgroundColor: t.warning }]} />
               </View>
               {entries.length > 0 ? <View style={[styles.rail, { backgroundColor: t.faint }]} /> : null}

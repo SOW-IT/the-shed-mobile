@@ -83,15 +83,19 @@ export const TopBar = ({
               onPress={drawer.open}
               onPressIn={menu.onPressIn}
               onPressOut={menu.onPressOut}
+              hitSlop={NATIVE_HIT_SLOP}
               accessibilityRole="button"
               accessibilityLabel={badge > 0 ? `Open menu, ${badge} to action` : "Open menu"}
+              style={styles.menuBtn}
             >
-              <Avatar photo={photo} name={name} size={40} />
-              {badge > 0 ? (
-                <View style={[styles.badge, { backgroundColor: t.warning }]}>
-                  <Text style={styles.badgeText}>{badgeText(badge)}</Text>
-                </View>
-              ) : null}
+              <View>
+                <Avatar photo={photo} name={name} size={40} />
+                {badge > 0 ? (
+                  <View style={[styles.badge, { backgroundColor: t.warning }]}>
+                    <Text style={styles.badgeText}>{badgeText(badge)}</Text>
+                  </View>
+                ) : null}
+              </View>
             </Pressable>
           </Animated.View>
         ) : (
@@ -99,18 +103,25 @@ export const TopBar = ({
             {(openSignIn) => (
               <Pressable
                 onPress={openSignIn}
+                hitSlop={NATIVE_HIT_SLOP}
                 accessibilityRole="button"
                 accessibilityLabel="Sign in"
-                style={({ pressed }) => [
-                  styles.signInButton,
-                  { backgroundColor: t.primary },
-                  pressed && { opacity: 0.85 },
-                ]}
+                style={styles.signInHit}
               >
-                <Ionicons name="log-in-outline" size={16} color={t.onPrimary} />
-                <Text style={[typography.caption, { color: t.onPrimary, fontWeight: "800" }]}>
-                  Sign in
-                </Text>
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.signInButton,
+                      { backgroundColor: t.primary },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons name="log-in-outline" size={16} color={t.onPrimary} />
+                    <Text style={[typography.caption, { color: t.onPrimary, fontWeight: "800" }]}>
+                      Sign in
+                    </Text>
+                  </View>
+                )}
               </Pressable>
             )}
           </SignInMenu>
@@ -171,6 +182,16 @@ const styles = StyleSheet.create({
   }),
   bellBtn: Platform.select({
     web: { width: 44, height: 44, alignItems: "center", justifyContent: "center", margin: -10 },
+    default: {},
+  }),
+  // The 40pt avatar in a 44pt box; the margins keep it where it was.
+  menuBtn: Platform.select({
+    web: { width: 44, height: 44, alignItems: "center", justifyContent: "center", margin: -2 },
+    default: {},
+  }),
+  // The 36pt pill in a 44pt-tall box, the same way.
+  signInHit: Platform.select({
+    web: { minHeight: 44, justifyContent: "center", marginVertical: -4 },
     default: {},
   }),
   center: {
