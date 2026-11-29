@@ -443,9 +443,12 @@ export const afloat = (row: PlankRow | LilyRow, x: number, time: number, care = 
   });
 };
 
+export const scoreOf = (maxRow: number, coins: number) => maxRow + coins * C.coinPoints;
+
 const finish = (state: CrossingState, kind: EndKind): CrossingState => {
   const at = whereAt(state);
-  return { ...state, x: at.x, row: at.row, hop: null, queued: null, end: { kind, at: state.time, x: at.x, row: at.row } };
+  // The row and coin of a landing that ends the run still count.
+  return { ...state, x: at.x, row: at.row, hop: null, queued: null, score: scoreOf(state.maxRow, state.coins), end: { kind, at: state.time, x: at.x, row: at.row } };
 };
 
 const startHop = (state: CrossingState, move: Move): CrossingState => {
@@ -472,8 +475,6 @@ export const press = (state: CrossingState, move: Move): CrossingState => {
   return startHop(state, move);
 };
 
-export const scoreOf = (maxRow: number, coins: number) => maxRow + coins * C.coinPoints;
-
 const land = (state: CrossingState, hop: Hop, care: number): CrossingState => {
   const row = rowAt(state, hop.toRow);
   let next: CrossingState = { ...state, x: hop.toX, row: hop.toRow, hop: null, maxRow: Math.max(state.maxRow, hop.toRow) };
@@ -484,11 +485,15 @@ const land = (state: CrossingState, hop: Hop, care: number): CrossingState => {
   return next.queued ? startHop(next, next.queued) : next;
 };
 
-/** Standing on a plank: it carries you, and off the side of the board if you let it. */
+/**
+ * Standing on a plank: it carries you, and off the side of the board if you
+ * let it. Whether it's under you is asked of where it was before this step,
+ * when you were where `x` says: you and it then move on together.
+ */
 const carry = (state: CrossingState, dt: number, care: number): CrossingState => {
   const row = rowAt(state, state.row);
   if (row?.kind !== "planks") return state;
-  if (!afloat(row, state.x, state.time, care)) return finish(state, "splash");
+  if (!afloat(row, state.x, state.time - dt, care)) return finish(state, "splash");
   const x = state.x + row.dir * row.speed * dt;
   const edge = care > 0 ? 0.3 : 0;
   const next = { ...state, x };

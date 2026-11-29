@@ -164,8 +164,9 @@ describe("rows ahead", () => {
   const garden = (seed: number, upTo: number) => {
     let state = newCrossing(seed);
     const rows = new Map<number, Row>();
-    while (state.gen.next < upTo) {
-      for (const row of state.rows) rows.set(row.index, row);
+    for (;;) {
+      for (const row of state.rows) if (row.index < upTo) rows.set(row.index, row);
+      if (state.gen.next >= upTo) break;
       // Standing past the last row made (so on nothing), with the camera just behind.
       const row = state.gen.next + 2;
       state = stepCrossing({ ...state, row, maxRow: row, camRow: row - C.camera.back, movedAt: state.time }, DT);
@@ -399,6 +400,15 @@ describe("water", () => {
     expect(hopped(on, "left").end?.kind).toBe("splash");
   });
 
+  test("a plank's very end holds you as it moves on: you and it move together", () => {
+    // Its left end is just right of your middle when you land, within the grace, and moving away.
+    const on = hopped(onRows([grass(0), planks(1, C.startCol + 0.08 - 1.5 * (C.hopSeconds + DT), 2, 1.5)]), "up");
+    expect(on.end).toBeNull();
+    const rode = run(on, 1);
+    expect(rode.end).toBeNull();
+    expect(rode.x).toBeGreaterThan(C.startCol + 1.3);
+  });
+
   test("ride a plank off the side of the board and the run ends", () => {
     const swept = run(hopped(onRows([grass(0), planks(1, C.startCol - 1, 3, 2)]), "up"), 4);
     expect(swept.end?.kind).toBe("swept");
@@ -549,6 +559,19 @@ describe("score", () => {
     state = hopped(state, "up");
     expect(state).toMatchObject({ coins: 3, row: 3, score: scoreOf(3, 3) });
     expect(scoreOf(10, 2)).toBe(10 + 2 * C.coinPoints);
+  });
+
+  test("a landing that ends the run still counts its row, and the score always matches the rows and coins", () => {
+    // Into the water: you got to the row.
+    const wet = hopped(onRows([grass(0), lilies(1, [0])]), "up");
+    expect(wet.end?.kind).toBe("splash");
+    expect(wet).toMatchObject({ maxRow: 1, score: 1 });
+    // A ute arriving on your square, and its coin, as you land there: however the frames fall, the three agree.
+    for (let lead = 0; lead < 1.2; lead += 0.05) {
+      const hit = run(press(onRows([grass(0), road(1, C.startCol - 3.4 - lead, 8, 10, 1, C.startCol)]), "up"), 0.5);
+      expect(hit.end?.kind).toBe("hit");
+      expect(hit.score).toBe(scoreOf(hit.maxRow, hit.coins));
+    }
   });
 
   test("no run can score faster than the server's limit, or past its cap", () => {
