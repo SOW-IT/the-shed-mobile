@@ -119,12 +119,11 @@ appId: au.org.sow.theshed
     visible:
       id: chase-lane-right
     timeout: 5000
-- tapOn:
-    id: game-back
+- tapOn: "Back to the games"
 - extendedWaitUntil:
     visible: "Leave this game?"
     timeout: 10000
-- tapOn: "Leave"
+- tapOn: "Leave game"
 - extendedWaitUntil:
     visible:
       id: games-open-chase
