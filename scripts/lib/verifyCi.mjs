@@ -1,0 +1,254 @@
+// CI's "Verify web" check: the web half of scripts/verify.mjs, run on
+// GitHub's runners for every PR. One job would run a PR's area checks one
+// after another (the World's twelve take about 11 min), so the plan splits
+// the work into shards that run side by side, and a last job merges their
+// report.json files into one report (docs/verification.md, "Verify web in
+// CI"). Node built-ins only: the plan job runs before `npm ci`.
+import { matchesGlob } from "node:path";
+import { blocking, describeChecks } from "./verifyChecks.mjs";
+import { planVerification } from "./verifyPlan.mjs";
+
+/**
+ * Verify's own code. A PR that changes any of it runs every web check, and
+ * the before and after pass on one small area, so a broken verify shows on
+ * the PR that broke it. scripts/verify/feature-map.json isn't here, for the
+ * reason it isn't in SWEEP_TOOLING: feature PRs add to it all the time.
+ */
+export const VERIFY_TOOLING = [
+  ".github/workflows/ci.yml",
+  "scripts/verify.mjs",
+  "scripts/verify-ci.mjs",
+  "scripts/sweep.mjs",
+  "scripts/sweep-seed.mjs",
+  "scripts/lib/diffFiles.mjs",
+  "scripts/lib/imageDiff.mjs",
+  "scripts/lib/stableFrames.mjs",
+  "scripts/lib/sweepShards.mjs",
+  "scripts/lib/verifyChecks.mjs",
+  "scripts/lib/verifyCi.mjs",
+  "scripts/lib/verifyPhase.mjs",
+  "scripts/lib/verifyPlan.mjs",
+  "scripts/lib/verifyPorts.mjs",
+  "scripts/lib/verifyReport.mjs",
+  "scripts/lib/visualVerdict.mjs",
+];
+
+/** The area whose screens a tooling-only PR renders before and after. */
+const CANARY_AREA = "home";
+
+/**
+ * Seconds a check takes on a quiet Mac (verify --history, 29 Nov 2026), for
+ * the ones well over the usual. Only the split uses them: a wrong number
+ * makes one shard slower, never skips a check.
+ */
+const CHECK_SECONDS = { mahjong: 180, hop: 170, "game-over-back": 70, "coins-rewin": 70, "backyard-chat": 60 };
+const USUAL_CHECK_SECONDS = 40;
+/** What one shard's checks should add up to, in those seconds. A runner is about half as fast. */
+const SHARD_SECONDS = 150;
+const MAX_CHECK_SHARDS = 6;
+/** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
+const CHANGED_CHECK_REPEAT = 3;
+
+/** Screens one shard opens per phase; it opens them twice, before and after. */
+const SCREENS_PER_SHARD = 24;
+const MAX_SCREEN_SHARDS = 4;
+
+const unique = (items) => [...new Set(items)];
+const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;
+
+/**
+ * Deals checks into shards of about `target` seconds each: the longest check
+ * first, each into the shard with the least so far. Names keep their given
+ * order inside a shard.
+ */
+export const packChecks = (names, { repeat = 1, target = SHARD_SECONDS, max = MAX_CHECK_SHARDS } = {}) => {
+  if (names.length === 0) return [];
+  const cost = (name) => secondsOf(name) * repeat;
+  const total = names.reduce((sum, name) => sum + cost(name), 0);
+  const bins = Array.from({ length: Math.min(max, names.length, Math.ceil(total / target)) }, () => ({ names: [], seconds: 0 }));
+  for (const name of [...names].sort((a, b) => cost(b) - cost(a) || names.indexOf(a) - names.indexOf(b))) {
+    const bin = bins.reduce((least, next) => (next.seconds < least.seconds ? next : least));
+    bin.names.push(name);
+    bin.seconds += cost(name);
+  }
+  return bins.map((bin) => bin.names.sort((a, b) => names.indexOf(a) - names.indexOf(b)));
+};
+
+const CHECK_FILE = /^scripts\/verify\/checks\/([^/]+)\.web\.mjs$/;
+const SAFE_NAME = /^[\w-]+$/;
+
+/**
+ * What CI's Verify web check runs for a diff.
+ *
+ * - Checks: the web checks of the areas the diff touches (every area for a
+ *   core change or a change to verify's own code), a few per shard. A check
+ *   whose own file changed runs three times in a row in shards of its own.
+ * - Screens: each route of those areas, before (the base) and after, as
+ *   signed out and admin (four roles for a core change), with the visual
+ *   verdict. A change to verify's code alone renders one small area.
+ *
+ * Each shard is one `node scripts/verify.mjs` with `args`. The CI job has
+ * already run lint, typecheck and the unit tests, so every shard skips them.
+ * @param {{ changed: string[], map: import("./verifyPlan.mjs").FeatureMap, webChecks: string[] }} input webChecks: the names that have a checks/<name>.web.mjs
+ */
+export const planCiVerify = ({ changed, map, webChecks }) => {
+  const plan = planVerification({ changed, map, unattended: true });
+  const tooling = changed.filter((file) => VERIFY_TOOLING.some((glob) => matchesGlob(file, glob)));
+  const everything = plan.tier === "full" || tooling.length > 0;
+  const inMap = (name) => Object.values(map.areas).some((area) => (area.checks ?? []).includes(name));
+  const runnable = (name) => webChecks.includes(name) && inMap(name);
+
+  const changedChecks = unique(changed.map((file) => CHECK_FILE.exec(file)?.[1]).filter(Boolean)).filter(runnable);
+  const areas = everything ? Object.keys(map.areas) : plan.areas;
+  const planned = unique(areas.flatMap((name) => map.areas[name].checks ?? [])).filter(runnable);
+  const once = planned.filter((name) => !changedChecks.includes(name));
+  for (const name of [...once, ...changedChecks]) {
+    if (!SAFE_NAME.test(name)) throw new Error(`check "${name}": a check's name is letters, digits, - and _ only`);
+  }
+
+  const reasons = [
+    ...tooling.map((file) => `verify tooling: ${file}`),
+    ...plan.reasons,
+    ...changedChecks.map((name) => `changed check: ${name} (runs ${CHANGED_CHECK_REPEAT} times in a row)`),
+  ];
+  const shards = [];
+  const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", ...args].join(" ") });
+
+  // Screens. The first shard also compares the native fingerprint.
+  const roles = plan.tier === "full" ? 4 : 2;
+  const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil((plan.routes.length * roles) / SCREENS_PER_SHARD)) : 0;
+  for (let i = 1; i <= screenShards; i++) {
+    const skip = i === 1 ? "static,checks" : "static,checks,fingerprint";
+    add(`screens-${i}`, screenShards === 1 ? "screens" : `screens ${i} of ${screenShards}`, [
+      "--before", "--skip", skip, ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
+    ]);
+  }
+  const canary = screenShards === 0 && tooling.length > 0 && map.areas[CANARY_AREA] ? CANARY_AREA : null;
+  if (canary) {
+    reasons.push(`no screens in the diff: rendering ${canary} before and after to exercise verify`);
+    add("screens-1", `screens, ${canary}`, ["--only", canary, "--before", "--skip", "static,checks"]);
+  }
+
+  // Checks. `--full` only makes every area's checks nameable by --check;
+  // the routes are skipped and --no-before keeps it to one pass.
+  const checkArgs = (names, extra = []) => ["--full", "--no-before", "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
+  packChecks(once).forEach((names, i) => add(`checks-${i + 1}`, `checks: ${names.join(", ")}`, checkArgs(names)));
+  packChecks(changedChecks, { repeat: CHANGED_CHECK_REPEAT }).forEach((names, i) =>
+    add(`checks-x${CHANGED_CHECK_REPEAT}-${i + 1}`, `checks ×${CHANGED_CHECK_REPEAT}: ${names.join(", ")}`, checkArgs(names, ["--repeat", String(CHANGED_CHECK_REPEAT)]))
+  );
+
+  return {
+    run: shards.length > 0,
+    tier: plan.tier,
+    reasons,
+    unmapped: plan.unmapped,
+    areas: plan.areas,
+    routes: canary ? unique([...map.smoke, ...map.areas[canary].routes]) : plan.routes,
+    checks: [...once.map((name) => ({ name, repeat: 1 })), ...changedChecks.map((name) => ({ name, repeat: CHANGED_CHECK_REPEAT }))],
+    shards,
+  };
+};
+
+/** Markdown for the plan job's summary and log. */
+export const formatCiPlan = (plan, { bumped = [], base = null } = {}) => {
+  const lines = [`### Verify web plan: \`${plan.tier}\`${base ? ` (against \`${base}\`)` : ""}`, ""];
+  if (!plan.run) {
+    lines.push("Nothing to verify on the web: the diff opens no screens and changes no check.");
+  } else {
+    const checks = plan.checks.map((check) => `\`${check.name}\`${check.repeat > 1 ? ` ×${check.repeat}` : ""}`);
+    lines.push(
+      `${plan.shards.length} job${plan.shards.length === 1 ? "" : "s"} side by side: ${plan.routes.length} route(s) before and after, ${checks.length} check(s)${checks.length > 0 ? ` (${checks.join(", ")})` : ""}.`,
+      "",
+      "| Job | `node scripts/verify.mjs --base <the base>` plus |",
+      "| --- | --- |",
+      ...plan.shards.map((shard) => `| ${shard.name} | \`${shard.args}\` |`),
+    );
+  }
+  if (plan.reasons.length > 0) lines.push("", "**Reasons:**", ...plan.reasons.map((reason) => `- ${reason}`));
+  if (bumped.length > 0) lines.push("", `Ignored version-only bump(s): ${bumped.map((file) => `\`${file}\``).join(", ")}`);
+  if (plan.unmapped.length > 0) {
+    lines.push("", "**Unmapped files (add to `scripts/verify/feature-map.json`):**", ...plan.unmapped.map((file) => `- \`${file}\``));
+  }
+  return lines.join("\n");
+};
+
+/**
+ * One report for the whole check, from each shard's report.json. A shard
+ * with no report (it crashed, was cancelled, or its upload failed) fails it,
+ * and so does a shard job that didn't end as "success" after writing a
+ * passing report (a failed upload step, say): `jobs` is GitHub's result for
+ * the shard jobs together.
+ * @param {{ shards: { id: string, name: string }[], reports: Record<string, object | null>, jobs?: string, head?: string | null, runUrl?: string | null }} input reports: by shard id
+ */
+export const mergeReports = ({ shards, reports, jobs = "success", head = null, runUrl = null }) => {
+  const merged = shards.map((shard) => {
+    const report = reports[shard.id] ?? null;
+    return {
+      id: shard.id,
+      name: shard.name,
+      verdict: report ? report.verdict : "missing",
+      seconds: report?.seconds ?? null,
+      commit: report?.commit ?? null,
+      steps: report?.steps ?? [],
+      checks: (report?.checks ?? []).map((check) => ({ ...check, shard: shard.id })),
+      screens: (report?.screens ?? []).map((screen) => ({ ...screen, shard: shard.id })),
+    };
+  });
+  return {
+    schema: 1,
+    head,
+    runUrl,
+    commit: merged.find((shard) => shard.commit)?.commit ?? null,
+    jobs,
+    verdict: jobs === "success" && merged.length > 0 && merged.every((shard) => shard.verdict === "pass") ? "pass" : "fail",
+    shards: merged.map(({ checks: _checks, screens: _screens, ...shard }) => shard),
+    checks: merged.flatMap((shard) => shard.checks),
+    screens: merged.flatMap((shard) => shard.screens),
+  };
+};
+
+const cell = (text) => String(text ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+const MARK = { pass: "✔ pass", fail: "✘ fail", flaky: "✘ flaky", missing: "✘ no report" };
+const VISUAL = { changed: "changed (the diff reaches it)", unexpected: "✘ changed (the diff doesn't reach it)", noisy: "noisy", new: "new", gone: "gone" };
+const minutes = (seconds) => (seconds === null ? "-" : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`);
+
+/** The check's job summary: every shard, every check, the screens that changed. */
+export const ciSummaryMarkdown = (report) => {
+  const lines = [
+    `# Verify web: ${report.verdict === "pass" ? "passed" : "failed"}`,
+    "",
+    `${report.head ? `PR head \`${report.head.slice(0, 10)}\`` : "This commit"}${report.commit ? ` (merged with its base as \`${report.commit.slice(0, 10)}\`)` : ""}. ` +
+      "Screenshots, diff images, logs and each job's `report.json` are in this run's `verify-web-*` artifacts; `verify-web-report` has this report as data.",
+    ...((report.jobs ?? "success") === "success" ? [] : ["", `The shard jobs ended as \`${report.jobs}\`, which fails the check whatever their reports say: open the job that isn't green.`]),
+    "",
+    "| Job | Result | Time | Steps that failed |",
+    "| --- | --- | --- | --- |",
+    ...report.shards.map((shard) => {
+      const failed = shard.steps.filter((step) => step.status === "fail").map((step) => `${step.name}: ${step.detail}`);
+      return `| ${cell(shard.name)} | ${MARK[shard.verdict] ?? shard.verdict} | ${minutes(shard.seconds)} | ${cell(failed.join("; ").slice(0, 600)) || "-"} |`;
+    }),
+  ];
+  if (report.checks.length > 0) {
+    lines.push(
+      "",
+      "| Check | Verdict | Runs | Slowest |",
+      "| --- | --- | --- | --- |",
+      ...report.checks.map((check) => `| ${check.name} | ${check.quarantine ? `${check.verdict}, quarantined (${cell(check.quarantine.owner)})` : (MARK[check.verdict] ?? check.verdict)} | ${check.runs.map((run) => (run.ok ? "✔" : "✘")).join("")} | ${check.slowestSeconds}s${check.nearLimit ? " ⚠ near limit" : ""} |`),
+    );
+    const why = describeChecks(report.checks).split("\n").slice(1);
+    if (blocking(report.checks).length > 0 || why.length > 0) lines.push("", "Why checks failed:", "", ...why.map((line) => `- ${line}`));
+  }
+  if (report.screens.length > 0) {
+    const notSame = report.screens.filter((screen) => screen.verdict !== "same");
+    lines.push("", `Before and after compared pixel by pixel: ${report.screens.length - notSame.length} of ${report.screens.length} screens the same.`);
+    if (notSame.length > 0) {
+      lines.push(
+        "",
+        "| Screen | Verdict | Pixels changed | Diff image (in the job's artifact) |",
+        "| --- | --- | --- | --- |",
+        ...notSame.map((screen) => `| ${screen.platform} \`${screen.name}\` | ${VISUAL[screen.verdict] ?? screen.verdict}${screen.reason ? ` (${cell(screen.reason)})` : ""} | ${screen.ratio === null ? "-" : `${(screen.ratio * 100).toFixed(2)}%`} | ${screen.diff ? `\`verify-web-${screen.shard}/${screen.diff}\`` : "-"} |`),
+      );
+    }
+  }
+  return `${lines.join("\n")}\n`;
+};

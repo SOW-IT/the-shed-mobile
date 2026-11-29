@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "route": "/games/leaderboard",
+    "reason": "The podium's three characters cheer in a loop, so two renders of the same code differ (0.55% and 0.83% of pixels on CI run 46261439172, where the only change was a comment)."
+  },
+  {
+    "route": "/games/leaderboard?game=runner",
+    "reason": "The same cheering podium (0.34% of pixels on CI run 46261439172, where the only change was a comment)."
+  }
+]
