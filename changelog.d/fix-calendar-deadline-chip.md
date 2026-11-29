@@ -8,5 +8,5 @@
   week, so the week view showed it on six days and not on the seventh. The
   tap-target audit came in on a Sunday and passed. Main's 2.14.31 run seeded
   late on Sunday and opened the screens after midnight, so it saw the block and
-  failed. The sweep now also seeds a deadline at the seed time, so whichever
+  failed. The sweep now also seeds a deadline three hours before the seed time, so whichever
   week the calendar opens on has one, and the audit always measures it.
