@@ -328,12 +328,16 @@ export const GameFrame = ({
       <View style={styles.bar}>
         <Pressable
           onPress={back}
-          hitSlop={10}
+          hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel="Back to the games"
-          style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}
+          style={styles.backTarget}
         >
-          <Ionicons name="chevron-back" size={24} color={g.text} />
+          {({ pressed }) => (
+            <View style={[styles.back, pressed && { opacity: 0.6 }]}>
+              <Ionicons name="chevron-back" size={24} color={g.text} />
+            </View>
+          )}
         </Pressable>
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: ink }]} numberOfLines={1}>
@@ -442,6 +446,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  // react-native-web ignores hitSlop, so the 36pt circle sits in a
+  // transparent 44pt box; the margins keep the bar's layout as it was.
+  // Native's reach is unchanged: 44 + 2 × 6 = 36 + 2 × 10.
+  backTarget: { width: 44, height: 44, margin: -4, alignItems: "center", justifyContent: "center" },
   back: {
     width: 36,
     height: 36,

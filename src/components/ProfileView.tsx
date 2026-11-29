@@ -359,16 +359,24 @@ export const ProfileView = ({
             <Avatar photo={profile.photo} name={profile.name} size={92} />
             {profile.isMe && (
               <Pressable
-                hitSlop={6}
                 disabled={uploading}
                 onPress={() => void pickPhoto()}
-                style={({ pressed }) => [
-                  styles.cameraBadge,
-                  { backgroundColor: t.primary, borderColor: t.card },
-                  (pressed || uploading) && { opacity: 0.7 },
-                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Change your photo"
+                testID="profile-change-photo"
+                style={styles.cameraTarget}
               >
-                <Ionicons name="camera" size={14} color={t.onPrimary} />
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.cameraBadge,
+                      { backgroundColor: t.primary, borderColor: t.card },
+                      (pressed || uploading) && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Ionicons name="camera" size={14} color={t.onPrimary} />
+                  </View>
+                )}
               </Pressable>
             )}
           </View>
@@ -638,10 +646,18 @@ const styles = StyleSheet.create({
     alignSelf: "flex-end",
   },
   hero: { alignItems: "center", paddingVertical: spacing.xxl },
-  cameraBadge: {
+  // A transparent 44pt target centred where the 28pt badge sits (its old
+  // right and bottom were -2), so the badge doesn't move.
+  cameraTarget: {
     position: "absolute",
-    right: -2,
-    bottom: -2,
+    right: -10,
+    bottom: -10,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cameraBadge: {
     width: 28,
     height: 28,
     borderRadius: 14,

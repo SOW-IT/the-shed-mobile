@@ -934,12 +934,14 @@ export default function AdminScreen() {
                 <IconButton
                   name="create-outline"
                   size={40}
+                  accessibilityLabel={`Edit ${profile.name ?? profile.email}`}
                   onPress={() => startEditUser(profile.email)}
                 />
                 <IconButton
                   name="trash-outline"
                   size={40}
                   color={t.danger}
+                  accessibilityLabel={`Delete ${profile.name ?? profile.email}`}
                   onPress={() => setRemoveProfileTarget(profile)}
                 />
               </>
