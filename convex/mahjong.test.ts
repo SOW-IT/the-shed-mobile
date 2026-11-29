@@ -396,7 +396,7 @@ describe("a hand", () => {
     await t.run((ctx) => ctx.db.patch("mahjongHands", row._id, { state, beat: row.beat + 1 }));
     await cara.who.mutation(api.world.sit, { seat: "mahjong-a-2" });
     const [table] = await tableRows(t);
-    expect(await cara.who.mutation(api.mahjong.replaceBot, { tableId: table._id, seat: 2 })).toEqual({ ok: false, reason: "Wait for the claim on the bot's discard to settle." });
+    expect(await cara.who.mutation(api.mahjong.replaceBot, { tableId: table._id, seat: 2 })).toEqual({ ok: false, reason: "Wait for the claim on the bot's discard to settle.", settling: true });
   });
 
   test("someone walking away doesn't give the player whose turn it is more time", async () => {

@@ -171,6 +171,11 @@ export const MahjongLayer = ({
   const [dismissed, setDismissed] = useState<string | null>(null);
   const botKey = bot ? `${bot.tableId}:${bot.seat}` : null;
   if (botKey === null && dismissed !== null) setDismissed(null);
+  // Which bot's seat the take-over card is offering right now, so a held "Take over" stops asking once it closes.
+  const offered = useRef<string | null>(null);
+  useEffect(() => {
+    offered.current = bot !== null && dismissed !== botKey ? botKey : null;
+  });
   const move = (m: Move) => {
     if (busy) return;
     setBusy(true);
@@ -206,7 +211,16 @@ export const MahjongLayer = ({
         note="You'll play its hand from here: its tiles, melds and score."
         testID="mahjong-replace"
         buttons={[
-          { label: "Take over", primary: true, testID: "mahjong-replace-take", onPress: () => bot && void mahjong.replaceBot(bot.tableId, bot.seat).then(say) },
+          {
+            label: "Take over",
+            primary: true,
+            testID: "mahjong-replace-take",
+            onPress: () => {
+              if (!bot) return;
+              const key = botKey;
+              void mahjong.replaceBot(bot.tableId, bot.seat, () => offered.current === key, () => onNote("You'll take over once the claim on its discard settles.")).then(say);
+            },
+          },
           {
             label: "Watch",
             testID: "mahjong-replace-watch",
