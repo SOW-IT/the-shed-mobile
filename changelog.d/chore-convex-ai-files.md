@@ -1,0 +1,2 @@
+### Changed
+- **Convex AI guidelines and agent skills refreshed.** `npx convex ai-files install` updated `convex/_generated/ai/guidelines.md` to target Convex `^1.44` and replaced the Convex agent skills with the current upstream set of 34 (now also in `.agents/skills`, the cross-agent location). Upstream dropped `convex-migration-helper`, `convex-performance-audit` and `convex-setup-auth`; `convex-migrate`, `convex-advisor` and `convex-auth` cover the same work. No app or Convex function code changed.
