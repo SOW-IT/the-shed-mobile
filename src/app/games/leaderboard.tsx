@@ -3,6 +3,7 @@ import { routesToPlay } from "@/lib/games/gameStack";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
+import { isGameId } from "../../../shared/games";
 
 export default function LeaderboardScreen() {
   const router = useRouter();
@@ -17,8 +18,16 @@ export default function LeaderboardScreen() {
     const routes = routesToPlay(state.routes, next);
     navigation.dispatch(CommonActions.reset({ ...state, routes, index: routes.length - 1 }));
   };
-  // A link to this screen while it's open (a "just beat you" push, or the
-  // same link with another game) keeps the screen and changes only its
-  // params. The tab is picked once, on mount, so a new game starts it again.
-  return <Leaderboard key={game ?? ""} initialGame={game} onBack={() => backOr(router, "/games")} onPlay={play} />;
+  // The game is the route's: no game is the hub, and `?game=hop` (a "just
+  // beat you" push, or a row tapped on the hub) is that game's board. A link
+  // while the screen is open changes only the param, and the board follows.
+  const open = game && isGameId(game) ? game : null;
+  return (
+    <Leaderboard
+      game={open}
+      onGame={(next) => router.setParams({ game: next ?? undefined })}
+      onBack={() => backOr(router, "/games")}
+      onPlay={play}
+    />
+  );
 }

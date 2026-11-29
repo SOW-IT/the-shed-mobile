@@ -15,7 +15,7 @@ import {
 } from "../shared/games";
 import { lookFor, withHeight } from "../shared/world";
 import { worldLookValidator } from "./worldData";
-import { payoutMinEntries, PLACE_COINS } from "../shared/coins";
+import { PAYOUT_MIN_ENTRIES, payoutMinEntries, PLACE_COINS } from "../shared/coins";
 import { awardPlace, awardRewin, paidForRun, type RunPayout } from "./coins";
 import { gameIdValidator } from "./gameScoreData";
 import { beatenInTop, beatenPush } from "../shared/leaderboard";
@@ -28,6 +28,8 @@ export const MAX_PAGE_SIZE = 50;
 /** Past this many people ahead of you, the board says "500+" for your place. */
 export const RANK_LIMIT = 500;
 const PODIUM_LIMIT = 200;
+/** Past this many people ahead of you, the hub's list gives no place: it counts places for every game at once. */
+export const HUB_RANK_LIMIT = 100;
 
 const queuedScoreValidator = v.object({
   runId: v.string(),
@@ -224,14 +226,14 @@ export const leaderboard = query({
 });
 
 /** Someone's best at a game and their place, or null before they've a score. */
-const placeOf = async (ctx: Ctx, email: string, game: GameId, version: GameVersion) => {
+const placeOf = async (ctx: Ctx, email: string, game: GameId, version: GameVersion, limit = RANK_LIMIT) => {
   const mine = await bestOf(ctx, email, game, version);
   if (!mine) return null;
   const ahead = await ctx.db
     .query("gameScores")
     .withIndex("by_game_and_version_and_score", (q) => q.eq("game", game).eq("version", storedVersion(version)).gt("score", mine.score))
-    .take(RANK_LIMIT);
-  return { score: mine.score, rank: ahead.length < RANK_LIMIT ? ahead.length + 1 : null };
+    .take(limit);
+  return { score: mine.score, rank: ahead.length < limit ? ahead.length + 1 : null };
 };
 
 /**
@@ -295,6 +297,62 @@ export const myLeaderboardPlace = query({
   handler: async (ctx, { game, version }) => {
     const email = await optionalEmail(ctx);
     return email ? await placeOf(ctx, email, game, boardVersion(version)) : null;
+  },
+});
+
+/**
+ * The hub's list: for every game's current board, who leads it and how many
+ * people are on it, counted up to the number its coins wait for. It reads
+ * nothing about the caller, so everyone shares one cached answer, and at most
+ * the leader and that many rows per game.
+ */
+export const hub = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      game: gameIdValidator,
+      leader: v.union(v.null(), v.object({ name: v.string(), score: v.number() })),
+      /** People on the board, counted up to `needed`. */
+      entries: v.number(),
+      /** How many people the board's coins wait for; 0 when they pay from the first score. */
+      needed: v.number(),
+    })
+  ),
+  handler: async (ctx) => {
+    const rows = [];
+    for (const game of GAME_IDS) {
+      const version = CURRENT_GAME_VERSION[game];
+      const needed = payoutMinEntries(version);
+      const top = await board(ctx, game, version).order("desc").take(Math.max(1, needed));
+      const first = top.at(0);
+      rows.push({
+        game,
+        leader: first ? { name: await nameFor(ctx, first.email), score: first.score } : null,
+        entries: Math.min(top.length, PAYOUT_MIN_ENTRIES),
+        needed,
+      });
+    }
+    return rows;
+  },
+});
+
+/**
+ * The caller's best and place on every game's current board, for the hub's
+ * list and the Games list. Null signed out. A place past HUB_RANK_LIMIT is
+ * null, which bounds the count for each game.
+ */
+export const myPlaces = query({
+  args: {},
+  returns: v.union(v.null(), v.array(v.object({ game: gameIdValidator, score: v.number(), rank: v.union(v.number(), v.null()) }))),
+  handler: async (ctx) => {
+    const email = await optionalEmail(ctx);
+    if (!email) return null;
+    const places = [];
+    for (const game of GAME_IDS) {
+      const mine = await placeOf(ctx, email, game, CURRENT_GAME_VERSION[game], HUB_RANK_LIMIT);
+      if (mine) places.push({ game, ...mine });
+    }
+    return places;
   },
 });
 

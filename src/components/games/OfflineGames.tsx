@@ -48,16 +48,16 @@ export const OfflineGames = ({
   canClose?: boolean;
 }) => {
   const [view, setView] = useState<GameId | "leaderboard" | "cafe" | "menu">("menu");
-  // The game a leaderboard was opened from, so it opens on that game's tab.
-  const [boardGame, setBoardGame] = useState<GameId | undefined>(undefined);
+  // The leaderboard's board: the game it was opened from, or none for the hub of them all.
+  const [boardGame, setBoardGame] = useState<GameId | null>(null);
   const toMenu = () => setView("menu");
   const open = (target: GameId | "leaderboard" | "cafe") => {
-    if (target === "leaderboard") setBoardGame(undefined);
+    if (target === "leaderboard") setBoardGame(null);
     setView(target);
   };
   // Back online in a game, you show on the Games list as playing it.
   useMarkPlaying(view === "leaderboard" || view === "menu" || view === "cafe" ? null : view, true);
-  if (view === "leaderboard") return <Leaderboard onBack={toMenu} onPlay={setView} initialGame={boardGame} />;
+  if (view === "leaderboard") return <Leaderboard game={boardGame} onGame={setBoardGame} onBack={toMenu} onPlay={setView} />;
   if (view === "cafe") return <CafeTableGames onExit={toMenu} />;
   if (view !== "menu") {
     const game = view;
