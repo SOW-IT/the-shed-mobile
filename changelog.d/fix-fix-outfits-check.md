@@ -9,3 +9,8 @@
   platform now runs, and the step names each one that failed, where before
   the first failure skipped the checks after it. A failing web step no longer
   stops the iOS steps either.
+- **The iOS character editor checks open the editor after one another.** The
+  editor leaves `?sheet=character` on the World when it closes, so the next
+  check's identical link did nothing and eye-shapes and character-camera
+  failed whenever outfits passed before them. Each now opens the plain World
+  first.

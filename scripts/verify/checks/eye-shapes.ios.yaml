@@ -5,6 +5,14 @@ appId: au.org.sow.theshed
 # look the other checks and the screen sweep see doesn't change; the web
 # check covers saving. The base's run stops at the first tile it doesn't
 # have, so its "before" warns.
+# The editor doesn't clear ?sheet=character when it closes, so after another
+# editor check the World is still on that link and opening it again does
+# nothing. The plain World link first makes the editor link a change.
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
 - openLink: "theshedmobile://world?sheet=character"
 - extendedWaitUntil:
     visible:

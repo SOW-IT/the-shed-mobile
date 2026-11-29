@@ -3,6 +3,14 @@ appId: au.org.sow.theshed
 # The character editor's outfits: sleeves (short and long), the new tops,
 # and the "any colour" picker under the top's colour row. Nothing is saved,
 # so the look the other checks see doesn't change.
+# The editor doesn't clear ?sheet=character when it closes, so after another
+# editor check the World is still on that link and opening it again does
+# nothing. The plain World link first makes the editor link a change.
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
 - openLink: "theshedmobile://world?sheet=character"
 - extendedWaitUntil:
     visible:
