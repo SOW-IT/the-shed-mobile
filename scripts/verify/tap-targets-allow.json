@@ -1,7 +1,7 @@
 [
   {
     "role": "tab",
-    "pattern": "^(Mine|Review|Bank|Marketing|All|To review|Approved|Managers|General|Attendance|Yours|Groups|Pairings|External mentors|Events|Members|Tags|Metadata|Audit|Users|Structure|Teams|System|Shooter|Mystic|Flap|Swoop|Hop|Dash|Cross)$",
+    "pattern": "^(Mine|Review|Bank|Marketing|All|To review|Approved|Managers|General|Attendance|Yours|Groups|Pairings|External mentors|Events|Members|Tags|Metadata|Audit|Users|Structure|Teams|System|Shooter|Sky|Mystic|Flap|Swoop|Hop|Dash|Cross)$",
     "reason": "TODO: TabBar (src/components/ui/screen.tsx) tabs are 38pt tall on web. Fix in TabBar, a core change."
   },
   {
