@@ -244,6 +244,36 @@ describe("the track", () => {
     }
   });
 
+  test("each kind of chain can be passed at every speed, tight as the generator lays it: over then under, round then over, under then round", () => {
+    /** The distance run at which the run's speed is `speed`. */
+    const distanceFor = (speed: number) =>
+      speed >= CHASE.speed.top ? 1e6 : -CHASE.speed.rise * Math.log(1 - (speed - CHASE.speed.start) / (CHASE.speed.top - CHASE.speed.start));
+    const at = 30;
+    const patterns: { name: string; first: Row; next: (end: number, speed: number) => Row }[] = [
+      { name: "jump then slide", first: row("fence", at), next: (end, v) => ({ ...row("branch", end + chainGap(v, "slide")), id: 900, chain: true }) },
+      { name: "stream then slide", first: row("gap", at), next: (end, v) => ({ ...row("branch", end + chainGap(v, "slide")), id: 900, chain: true }) },
+      { name: "lane change then jump", first: row("wall", at, [false, true, true]), next: (end, v) => ({ ...row("fence", end + chainGap(v, "jump")), id: 900, chain: true }) },
+      { name: "slide then lane change", first: row("branch", at), next: (end, v) => ({ ...row("wall", end + chainGap(v, "dodge"), [false, true, false]), id: 900, chain: true }) },
+    ];
+    for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top - 0.01]) {
+      for (const { name, first, next } of patterns) {
+        const second = next(first.s + first.length, speed);
+        // Starting in the middle lane, a reaction's run before the first row.
+        let state = onRows([first, second], { s: at - rowSpacing(speed), distance: distanceFor(speed), lane: 0, laneX: 0 });
+        for (let i = 0; i < 60 * 6 && state.end === null && state.s < second.s + second.length + 2; i++) state = autoStep(state, DT);
+        expect({ speed, name, end: state.end?.kind ?? null, stumbled: state.stumbledAt }).toEqual({ speed, name, end: null, stumbled: null });
+      }
+    }
+  });
+
+  test("a chain never runs into a turn zone: its last link ends before the clear run-up to the corner", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const seg of segmentsOf(seed, 40)) {
+        for (const r of seg.rows.filter((x) => x.chain)) expect(r.s + r.length).toBeLessThan(seg.length - seg.zone);
+      }
+    }
+  });
+
   test("coins sit on the path's lanes, never inside a row", () => {
     for (let seed = 1; seed <= 20; seed++) {
       for (const seg of segmentsOf(seed, 10)) {
