@@ -42,6 +42,8 @@ export const SWEEP_TOOLING = [
   "scripts/sweep-seed.mjs",
   "scripts/sweep-plan.mjs",
   "scripts/lib/diffFiles.mjs",
+  "scripts/lib/seedTarget.mjs",
+  "scripts/lib/sweepSeedData.mjs",
   "scripts/lib/verifyPlan.mjs",
   "scripts/lib/stableFrames.mjs",
   "scripts/lib/sweepShards.mjs",

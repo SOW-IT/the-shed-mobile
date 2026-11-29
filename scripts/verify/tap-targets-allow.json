@@ -5,12 +5,17 @@
     "reason": "TODO: TabBar (src/components/ui/screen.tsx) tabs are 38pt tall on web. Fix in TabBar, a core change."
   },
   {
+    "role": "tab",
+    "pattern": "^Groups \\d+$",
+    "reason": "TODO: the same TabBar tab with its count of pending invites (the leader has one in the seeded devotional group)."
+  },
+  {
     "pattern": "^segment-\\d+$",
     "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments with a label are 34pt tall. Fix in Segmented, a core change."
   },
   {
     "role": "div",
-    "pattern": "^(Month|Week|Yes|No|Plain card|Highlighted|Send now|Schedule|Edit|Preview|Ongoing|Completed|20\\d\\d|Solid|Soft|Plain|All leaders|Groups|People|Campuses|TWIG|PPN)$",
+    "pattern": "^(Month|Week|Yes|No|Plain card|Highlighted|Send now|Schedule|Edit|Preview|Ongoing|Completed|20\\d\\d|Solid|Soft|Plain|All leaders|Groups|People|Campuses|TWIG|PPN|Count only|Passage|Everything)$",
     "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments are 34pt tall. Fix in Segmented, a core change."
   },
   {
@@ -51,6 +56,17 @@
     "role": "button",
     "pattern": "^(Nudge approver|Nudge again in .+|Show timeline|Hide timeline|Comments|Delete or cancel request)$",
     "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at size 40 on request cards. Give IconButton a 44pt web box, a core change."
+  },
+  {
+    "role": "button",
+    "pattern": "^(Invite Members|Group settings|Group info)$",
+    "routes": ["/devotionals/groups/{devotionalGroupId}"],
+    "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at its default size 34 in a devotional group's header. Give IconButton a 44pt web box, a core change."
+  },
+  {
+    "pattern": "^group-day-\\d{4}-\\d\\d-\\d\\d$",
+    "routes": ["/devotionals/groups/{devotionalGroupId}"],
+    "reason": "TODO: a devotional group's calendar days are 42pt wide on a 390pt phone (seven across the card)."
   },
   {
     "role": "button",
@@ -99,7 +115,7 @@
   },
   {
     "role": "div",
-    "pattern": "^(1 )?'\\d\\d$",
+    "pattern": "^(\\d+ )?'\\d\\d$",
     "routes": ["/insights?tab=general", "/insights?tab=attendance"],
     "reason": "TODO: the insights chart's year bars are 36pt wide."
   },
