@@ -10,9 +10,8 @@ appId: au.org.sow.theshed
 # - one swipe is one lane: a swipe left, then one long swipe right across the
 #   whole board, held at its end, leaves you in the middle lane, not the right;
 #   a new swipe then takes you to the right.
-# - corners: with obstacles dodged for you, a swipe the way the first corner's
-#   turn zone shows takes it, and the second corner, with no swipe, ends the
-#   run in the hedge.
+# - corners: with obstacles dodged for you, and slow motion only in the turn
+#   zones, a swipe the way the first corner's zone shows takes it.
 # And a run that plays itself to its end.
 # Read the screenshots: the garden path, the runner, the chasers and the cards.
 - openLink: "theshedmobile://games"
@@ -186,26 +185,8 @@ appId: au.org.sow.theshed
 - assertNotVisible:
     id: game-over
 - takeScreenshot: "${OUT}/check-chase-corner-taken"
-# The next corner, with no swipe: the hedge, and the hug.
-- extendedWaitUntil:
-    visible:
-      id: chase-turn-cue
-    timeout: 240000
-- extendedWaitUntil:
-    visible:
-      id: game-over-back
-    timeout: 90000
-- extendedWaitUntil:
-    visible: ".*missed the turn.*"
-    timeout: 5000
-- assertVisible: "Practice run. Not saved."
-- takeScreenshot: "${OUT}/check-chase-corner-missed"
-- tapOn:
-    id: game-over-back
-- extendedWaitUntil:
-    visible:
-      id: games-open-chase
-    timeout: 20000
+# (A corner missed, and how that run ends, is checked on the web, where the
+# driver keeps pace with the run.)
 # A run that plays itself to 300, then misses a corner (test builds only).
 - openLink: "theshedmobile://games/chase?autoplay=300"
 - extendedWaitUntil:
