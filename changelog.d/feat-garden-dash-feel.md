@@ -6,8 +6,9 @@
   turn: 10 points and a short burst of speed. A swipe just past the corner
   still turns you, with a stumble. No swipe runs you into the hedge.
 - Garden Dash: the path splits. T-junctions (left or right), three-ways
-  (left, straight on or right) and side forks. You pick with your swipe, no
-  swipe goes straight on, and you keep your lane. One way has more coins on
+  (left, straight on or right) and side forks. You pick with your swipe (where the
+  path also goes straight on, no swipe goes straight on), and you keep your
+  lane. One way has more coins on
   it (a coin sits over its gate posts) and another has more in your way.
 - Garden Dash: pits. One across the whole path is short, to jump. One in a
   lane or two is long and roped off, so you change lanes. Fall in and the
