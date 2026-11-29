@@ -432,10 +432,12 @@ export const PeoplePanel = ({
               />
             </Animated.View>
           ))}
-          <Animated.View style={itemStyle(overlay, next())}>
-            <Section>Elsewhere</Section>
-          </Animated.View>
-          {elsewhere && others.length === 0 ? <Text style={styles.note}>Nobody is anywhere else right now.</Text> : null}
+          {/* Nobody anywhere else: no heading saying so, the list just ends. */}
+          {others.length > 0 ? (
+            <Animated.View style={itemStyle(overlay, next())}>
+              <Section>Elsewhere</Section>
+            </Animated.View>
+          ) : null}
           {others.map((row) => (
             <Animated.View key={row.key} style={itemStyle(overlay, next())} testID={row.at ? `world-elsewhere-${row.at}` : undefined}>
               {"more" in row ? (

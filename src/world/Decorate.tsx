@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { FURNITURE_IDS, ownedLeft, WALLPAPER_IDS, WALLPAPERS, type FurnitureId, type Placed, type WallpaperId } from "@shared/home";
+import { NPC } from "@shared/world";
 import { useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import { blurBehind, usePresence } from "./Overlays";
+import { blurBehind, Bust, usePresence } from "./Overlays";
 import { glass, gold, hud } from "./palette";
 import { FurnitureThumb, WallpaperSwatch } from "./Thumb";
 
@@ -60,9 +61,11 @@ export const DecorateTray = ({
       </View>
       <SharpScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {tab === "furniture" && items.length === 0 ? (
-          <View style={styles.empty}>
+          <View style={styles.empty} accessible accessibilityLabel={`${NPC.name.split(" ")[0]} sells furniture in the Café.`} testID="world-decorate-empty">
             <Text style={styles.emptyIcon}>☕</Text>
-            <Text style={styles.emptyText}>Sijin sells furniture in the Café.</Text>
+            <Bust look={NPC.look} size={40} />
+            <Ionicons name="arrow-forward" size={16} color={glass.muted} />
+            <FurnitureThumb item="sofa" size={48} />
           </View>
         ) : null}
         {tab === "furniture"
@@ -121,5 +124,4 @@ const styles = StyleSheet.create({
   countText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },
   empty: { height: TILE, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 6 },
   emptyIcon: { fontSize: 22 },
-  emptyText: { color: glass.muted, fontSize: 13 },
 });

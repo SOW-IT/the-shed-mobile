@@ -61,6 +61,24 @@ const Count = ({ n }: { n: number }) => (
   </View>
 );
 
+const JOSH = FARMER.name.split(" ")[0];
+
+/** An empty bag, drawn: three empty slots, and where seeds come from. */
+const EmptyBag = ({ style }: { style: object | null }) => (
+  <Animated.View style={[styles.emptyBag, style]} accessible accessibilityLabel={`Your bag is empty. ${JOSH} in the Garden sells seeds.`} testID="world-bag-empty">
+    <View style={styles.slots}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.slot} />
+      ))}
+    </View>
+    <View style={styles.from}>
+      <Bust look={FARMER.look} size={36} />
+      <Ionicons name="arrow-forward" size={16} color={glass.muted} />
+      <SeedCluster crop="carrot" size={34} dish />
+    </View>
+  </Animated.View>
+);
+
 export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: number; bag: Bag | null | undefined; onClose: () => void }) => {
   const { width } = useWindowDimensions();
   const tile = Math.floor((Math.min(420, width - 28) - 24 - 16 - 6) / 3);
@@ -69,6 +87,7 @@ export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: numb
   const goods = goodsList(bag?.goods ?? {});
   const feed = feedList(bag?.feed ?? {});
   const tags = bag?.nameTags ?? 0;
+  const empty = bag !== undefined && seeds.length + crops.length + goods.length + feed.length + tags === 0;
   return (
     <Panel
       open={open}
@@ -91,86 +110,99 @@ export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: numb
     >
       {(overlay) => (
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body}>
-          <Animated.View style={itemStyle(overlay, 1)}>
-            <Text style={styles.section} accessibilityRole="header">
-              Seeds
-            </Text>
-          </Animated.View>
-          <View style={styles.grid}>
-            {seeds.length === 0 ? <Text style={styles.muted}>None</Text> : null}
-            {seeds.map(({ crop, count }) => (
-              <View key={crop} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${CROPS[crop].label} seeds, ${count}`} testID={`world-bag-seed-${crop}`}>
-                <SeedCluster crop={crop} size={tile - 30} dish />
-                <Text style={styles.name} numberOfLines={1}>
-                  {CROPS[crop].label}
+          {empty ? <EmptyBag style={itemStyle(overlay, 1)} /> : null}
+          {seeds.length > 0 ? (
+            <>
+              <Animated.View style={itemStyle(overlay, 1)}>
+                <Text style={styles.section} accessibilityRole="header">
+                  Seeds
                 </Text>
-                <Count n={count} />
+              </Animated.View>
+              <View style={styles.grid}>
+                {seeds.map(({ crop, count }) => (
+                  <View key={crop} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${CROPS[crop].label} seeds, ${count}`} testID={`world-bag-seed-${crop}`}>
+                    <SeedCluster crop={crop} size={tile - 30} dish />
+                    <Text style={styles.name} numberOfLines={1}>
+                      {CROPS[crop].label}
+                    </Text>
+                    <Count n={count} />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-          <Animated.View style={itemStyle(overlay, 2)}>
-            <Text style={styles.section} accessibilityRole="header">
-              Crops
-            </Text>
-          </Animated.View>
-          <View style={styles.grid}>
-            {crops.length === 0 ? <Text style={styles.muted}>None</Text> : null}
-            {crops.map((stack) => (
-              <View key={stack.key} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${stackLabel(stack.crop, stack.wilts)}, ${stack.count}`} testID={`world-bag-crop-${stack.key}`}>
-                <View style={stack.wilts > 0 && styles.wilted}>
-                  <CropThumb crop={stack.crop} size={tile - 24} />
-                </View>
-                <Text style={styles.name} numberOfLines={1}>
-                  {CROPS[stack.crop].label}
+            </>
+          ) : null}
+          {crops.length > 0 ? (
+            <>
+              <Animated.View style={itemStyle(overlay, 2)}>
+                <Text style={styles.section} accessibilityRole="header">
+                  Crops
                 </Text>
-                {stack.wilts > 0 ? <Wilts n={stack.wilts} /> : null}
-                <Count n={stack.count} />
+              </Animated.View>
+              <View style={styles.grid}>
+                {crops.map((stack) => (
+                  <View key={stack.key} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${stackLabel(stack.crop, stack.wilts)}, ${stack.count}`} testID={`world-bag-crop-${stack.key}`}>
+                    <View style={stack.wilts > 0 && styles.wilted}>
+                      <CropThumb crop={stack.crop} size={tile - 24} />
+                    </View>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {CROPS[stack.crop].label}
+                    </Text>
+                    {stack.wilts > 0 ? <Wilts n={stack.wilts} /> : null}
+                    <Count n={stack.count} />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-          <Animated.View style={itemStyle(overlay, 3)}>
-            <Text style={styles.section} accessibilityRole="header">
-              Eggs and milk
-            </Text>
-          </Animated.View>
-          <View style={styles.grid}>
-            {goods.length === 0 ? <Text style={styles.muted}>None</Text> : null}
-            {goods.map((good) => (
-              <View key={good.id} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${GOODS[good.id].label}, ${good.count}`} testID={`world-bag-good-${good.id}`}>
-                <GoodThumb good={good.id} size={tile - 30} />
-                <Text style={styles.name} numberOfLines={1}>
-                  {GOODS[good.id].label}
+            </>
+          ) : null}
+          {goods.length > 0 ? (
+            <>
+              <Animated.View style={itemStyle(overlay, 3)}>
+                <Text style={styles.section} accessibilityRole="header">
+                  Eggs and milk
                 </Text>
-                <Count n={good.count} />
+              </Animated.View>
+              <View style={styles.grid}>
+                {goods.map((good) => (
+                  <View key={good.id} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${GOODS[good.id].label}, ${good.count}`} testID={`world-bag-good-${good.id}`}>
+                    <GoodThumb good={good.id} size={tile - 30} />
+                    <Text style={styles.name} numberOfLines={1}>
+                      {GOODS[good.id].label}
+                    </Text>
+                    <Count n={good.count} />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-          <Animated.View style={itemStyle(overlay, 4)}>
-            <Text style={styles.section} accessibilityRole="header">
-              Feed and tags
-            </Text>
-          </Animated.View>
-          <View style={styles.grid}>
-            {feed.length === 0 && tags === 0 ? <Text style={styles.muted}>None</Text> : null}
-            {feed.map((item) => (
-              <View key={item.id} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${FEEDS[item.id].label}, ${item.count}`} testID={`world-bag-feed-${item.id}`}>
-                <FeedThumb feed={item.id} size={tile - 30} />
-                <Text style={styles.name} numberOfLines={1}>
-                  {FEEDS[item.id].label}
+            </>
+          ) : null}
+          {feed.length > 0 || tags > 0 ? (
+            <>
+              <Animated.View style={itemStyle(overlay, 4)}>
+                <Text style={styles.section} accessibilityRole="header">
+                  Feed and tags
                 </Text>
-                <Count n={item.count} />
+              </Animated.View>
+              <View style={styles.grid}>
+                {feed.map((item) => (
+                  <View key={item.id} style={[styles.card, { width: tile }]} accessible accessibilityLabel={`${FEEDS[item.id].label}, ${item.count}`} testID={`world-bag-feed-${item.id}`}>
+                    <FeedThumb feed={item.id} size={tile - 30} />
+                    <Text style={styles.name} numberOfLines={1}>
+                      {FEEDS[item.id].label}
+                    </Text>
+                    <Count n={item.count} />
+                  </View>
+                ))}
+                {tags > 0 ? (
+                  <View style={[styles.card, { width: tile }]} accessible accessibilityLabel={`Name tags, ${tags}`} testID="world-bag-nametags">
+                    <TagThumb size={tile - 30} />
+                    <Text style={styles.name} numberOfLines={1}>
+                      Name tag
+                    </Text>
+                    <Count n={tags} />
+                  </View>
+                ) : null}
               </View>
-            ))}
-            {tags > 0 ? (
-              <View style={[styles.card, { width: tile }]} accessible accessibilityLabel={`Name tags, ${tags}`} testID="world-bag-nametags">
-                <TagThumb size={tile - 30} />
-                <Text style={styles.name} numberOfLines={1}>
-                  Name tag
-                </Text>
-                <Count n={tags} />
-              </View>
-            ) : null}
-          </View>
+            </>
+          ) : null}
         </SharpScrollView>
       )}
     </Panel>
@@ -323,22 +355,22 @@ export const PlotOffer = ({
             <Text style={styles.offerTitle}>Every plot is yours</Text>
           ) : (
             <>
-              <View style={styles.plotPicture}>
-                <View style={styles.plotSoil} />
-                <Text style={styles.plotNumber}>{plot + 1}</Text>
-              </View>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-              <Pressable
-                onPress={() => void buy()}
-                disabled={busy || short}
-                accessibilityRole="button"
-                accessibilityLabel={`Buy plot ${plot + 1} for ${price} coins`}
-                testID="world-plot-buy"
-                style={({ pressed }) => [styles.buy, (busy || short) && styles.buyOff, pressed && styles.pressed]}
-              >
-                <GoldCoin size={18} />
-                <Text style={styles.buyText}>{short ? `${price}` : `Buy · ${price}`}</Text>
-              </Pressable>
+                <View style={styles.plotPicture}>
+                  <View style={styles.plotSoil} />
+                  <Text style={styles.plotNumber}>{plot + 1}</Text>
+                </View>
+                {error ? <Text style={styles.error}>{error}</Text> : null}
+                <Pressable
+                  onPress={() => void buy()}
+                  disabled={busy || short}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Buy plot ${plot + 1} for ${price} coins`}
+                  testID="world-plot-buy"
+                  style={({ pressed }) => [styles.buy, (busy || short) && styles.buyOff, pressed && styles.pressed]}
+                >
+                  <GoldCoin size={18} />
+                  <Text style={styles.buyText}>{short ? `${price}` : `Buy · ${price}`}</Text>
+                </Pressable>
             </>
           )}
         </Animated.View>
@@ -614,6 +646,10 @@ const styles = StyleSheet.create({
   card: { alignItems: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, backgroundColor: glass.row },
   name: { color: glass.text, fontWeight: "700", fontSize: 12.5 },
   muted: { color: glass.muted, fontSize: 13, fontWeight: "600" },
+  emptyBag: { alignItems: "center", gap: 12, paddingVertical: 6 },
+  slots: { flexDirection: "row", gap: 8 },
+  slot: { width: 56, height: 56, borderRadius: 14, borderWidth: 2, borderStyle: "dashed", borderColor: glass.edge },
+  from: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: glass.row },
   count: { position: "absolute", top: 4, right: 4, minWidth: 24, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: hud.accent, alignItems: "center", justifyContent: "center" },
   countText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },
   wilted: { opacity: 0.75 },

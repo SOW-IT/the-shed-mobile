@@ -126,7 +126,7 @@ export const ShopPanel = ({
     const built = pens?.buildings.includes(buildingFor(id)) ?? false;
     const here = (pens?.animals ?? []).filter((a) => a.kind === id && life(a, now).mood !== "gone").length;
     const note = pens === undefined ? "" : !built ? `Needs a ${building.short.toLowerCase()} in your backyard` : `${here} / ${building.capacity} in your ${building.short.toLowerCase()}`;
-    return { building, room: built && here < building.capacity, note };
+    return { building, built, here, room: built && here < building.capacity, note };
   };
   const pickAnimal = (id: AnimalId) => {
     setError(null);
@@ -258,7 +258,7 @@ export const ShopPanel = ({
         ) : tab === "animals" ? (
           <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>
             {ANIMAL_IDS.map((id, i) => {
-              const { room, note } = stock(id);
+              const { building, built, here, room, note } = stock(id);
               const price = ANIMALS[id].price;
               const off = busy || pens === undefined || !room || balance < price;
               return (
@@ -268,9 +268,14 @@ export const ShopPanel = ({
                     <Text style={styles.stackName} numberOfLines={1}>
                       {ANIMALS[id].label}
                     </Text>
-                    <Text style={styles.stockText} numberOfLines={1}>
-                      {note}
-                    </Text>
+                    {pens === undefined ? null : (
+                      <View style={styles.pips} accessible accessibilityLabel={note} testID={`world-shop-animal-${id}-room`}>
+                        {built ? null : <Ionicons name="lock-closed" size={12} color={glass.muted} />}
+                        {Array.from({ length: building.capacity }, (_, n) => (
+                          <View key={n} style={[styles.pip, !built && styles.pipLocked, n < here && styles.pipFull]} />
+                        ))}
+                      </View>
+                    )}
                   </View>
                   <Pressable
                     onPress={() => pickAnimal(id)}
@@ -562,7 +567,10 @@ const styles = StyleSheet.create({
   feedText: { flex: 1, gap: 2, alignItems: "flex-start" },
   plus: { minWidth: 40, height: 32, paddingHorizontal: 8, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   plusText: { color: hud.onAccent, fontWeight: "800", fontSize: 14 },
-  stockText: { color: glass.muted, fontSize: 12, fontWeight: "600" },
+  pips: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 14 },
+  pip: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: hud.primary },
+  pipFull: { backgroundColor: hud.primary },
+  pipLocked: { borderColor: glass.muted, borderStyle: "dashed" },
   animalBuy: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: hud.accent },
   cardRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   list: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },

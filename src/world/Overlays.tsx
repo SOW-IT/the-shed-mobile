@@ -9,6 +9,7 @@ import { Avatar } from "./Person";
 import { backdropOf, BUST_BORDER, bustFigure } from "./bust";
 import { ITEM_MS, LEAD_MS, overlayTiming, presenceTiming, STAGGER_MS, STAGGERED } from "./overlayTiming";
 import { useBatterySaver } from "./settings";
+import { PlaceThumb } from "./Thumb";
 
 const NATIVE = Platform.OS !== "web";
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -30,6 +31,8 @@ export const placeLabel = (place: Place) => `${PLACE_ICONS[place]} ${PLACE_TITLE
 export const elsewhereLabel = (place: Place) => `${PLACE_ICONS[place]} ${elsewhereTitle(place)}`;
 
 const EVERY_ITEM = STAGGERED + 1;
+/** A place tile's picture, wide enough to fill a tile whether two or three share the row; the tile crops it. */
+const THUMB_WIDTH = 130;
 
 type OverlayClock = { mounted: boolean; clock: Animated.Value; calm: boolean };
 
@@ -167,12 +170,23 @@ export type MenuEntry = {
   id: string;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
+  /**
+   * Where it sits: "you" (your outfit and bag, side by side), "place" (a
+   * picture of somewhere to go) or "action" (settings and leave, along the
+   * bottom).
+   */
+  group: "you" | "place" | "action";
   tone?: "leave";
-  /** A heading shown above the first entry of a run that shares it. */
-  section?: string;
+  /** A picture in place of the icon: your own bust for Outfit. */
+  art?: ReactNode;
+  /** The place a "place" entry goes to, drawn as its thumbnail. */
+  place?: Place;
   accessibilityLabel?: string;
   onPress: () => void;
 };
+
+const GROUPS = ["you", "place", "action"] as const;
+const THUMB_HEIGHT = 72;
 
 export const WorldMenu = ({
   open,
@@ -185,7 +199,8 @@ export const WorldMenu = ({
   entries: readonly MenuEntry[];
   onClose: () => void;
 }) => {
-  const overlay = useOverlayClock(open, entries.length);
+  const rows = GROUPS.map((group) => entries.filter((entry) => entry.group === group)).filter((row) => row.length > 0);
+  const overlay = useOverlayClock(open, rows.length);
   if (!overlay.mounted) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={open ? "box-none" : "none"}>
@@ -193,27 +208,44 @@ export const WorldMenu = ({
         <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle(overlay)]} />
       </Pressable>
       <Animated.View style={[styles.menu, blurBehind, { top }, popStyle(overlay)]} testID="world-menu">
-        {entries.map((entry, i) => (
-          <Animated.View key={entry.id} style={[itemStyle(overlay, i), entry.tone === "leave" && i > 0 && styles.leaveGap]}>
-            {entry.section && entry.section !== entries[i - 1]?.section ? (
-              <Text style={[styles.menuSection, i > 0 && styles.menuSectionGap]} accessibilityRole="header">
-                {entry.section}
-              </Text>
-            ) : null}
-            <Pressable
-              onPress={entry.onPress}
-              accessibilityRole="button"
-              accessibilityLabel={entry.accessibilityLabel ?? entry.label}
-              testID={`world-menu-${entry.id}`}
-              style={({ pressed }) => [styles.place, entry.tone === "leave" && styles.leave, pressed && styles.rowPressed]}
-            >
-              <View style={[styles.placeIcon, entry.tone === "leave" && styles.leaveIcon]}>
-                <Ionicons name={entry.icon} size={19} color={glass.text} />
-              </View>
-              <Text style={styles.placeTitle} numberOfLines={1}>
-                {entry.label}
-              </Text>
-            </Pressable>
+        {rows.map((row, i) => (
+          <Animated.View key={row[0].group} style={[styles.menuRow, itemStyle(overlay, i)]}>
+            {row.map((entry) => (
+              <Pressable
+                key={entry.id}
+                onPress={entry.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={entry.accessibilityLabel ?? entry.label}
+                testID={`world-menu-${entry.id}`}
+                style={({ pressed }) => [
+                  entry.group === "place" ? styles.placeTile : entry.group === "you" ? styles.youTile : styles.place,
+                  entry.tone === "leave" && styles.leave,
+                  pressed && styles.rowPressed,
+                ]}
+              >
+                {entry.group === "place" && entry.place ? (
+                  <>
+                    <PlaceThumb place={entry.place} width={THUMB_WIDTH} height={THUMB_HEIGHT} />
+                    <View style={styles.thumbTag}>
+                      <Text style={styles.thumbTagText} numberOfLines={1}>
+                        {entry.label}
+                      </Text>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {entry.art ?? (
+                      <View style={[styles.placeIcon, entry.tone === "leave" && styles.leaveIcon]}>
+                        <Ionicons name={entry.icon} size={19} color={glass.text} />
+                      </View>
+                    )}
+                    <Text style={styles.placeTitle} numberOfLines={1}>
+                      {entry.label}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            ))}
           </Animated.View>
         ))}
       </Animated.View>
@@ -237,7 +269,6 @@ export const LeaveDialog = ({ open, onStay, onLeave }: { open: boolean; onStay: 
           <Text style={styles.dialogTitle} accessibilityRole="header">
             Leave the World?
           </Text>
-          <Text style={styles.dialogText}>Everyone here will see you go. You can come back any time.</Text>
         </Animated.View>
         <Animated.View style={[styles.dialogButtons, itemStyle(overlay, 2)]}>
           <Pressable onPress={onStay} accessibilityRole="button" testID="world-leave-stay" style={({ pressed }) => [styles.dialogButton, pressed && styles.rowPressed]}>
@@ -488,7 +519,11 @@ const styles = StyleSheet.create({
     borderColor: glass.edge,
     transformOrigin: "top left",
   },
-  leaveGap: { marginTop: 6 },
+  menuRow: { flexDirection: "row", gap: 6 },
+  youTile: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, height: 56, paddingHorizontal: 8, borderRadius: 16, backgroundColor: glass.row },
+  placeTile: { flex: 1, height: THUMB_HEIGHT, borderRadius: 14, overflow: "hidden", borderWidth: 1.5, borderColor: glass.edge, alignItems: "center", justifyContent: "flex-end" },
+  thumbTag: { position: "absolute", bottom: 5, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.forest, maxWidth: "92%" },
+  thumbTagText: { color: hud.cream, fontSize: 11.5, fontWeight: "800" },
   leave: { backgroundColor: "transparent", borderWidth: 1, borderColor: glass.edge },
   leaveIcon: { backgroundColor: hud.accent },
   centre: { alignItems: "center", justifyContent: "center" },
@@ -513,11 +548,9 @@ const styles = StyleSheet.create({
   dialogLeave: { backgroundColor: hud.accent, borderColor: hud.accent },
   dialogPrimary: { backgroundColor: hud.primary, borderColor: hud.primary },
   dialogButtonText: { color: glass.text, fontFamily: fonts.display, fontSize: 16 },
-  place: { flexDirection: "row", alignItems: "center", gap: 10, height: 52, paddingHorizontal: 8, borderRadius: 16, backgroundColor: glass.row },
+  place: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, height: 52, paddingHorizontal: 8, borderRadius: 16, backgroundColor: glass.row },
   rowPressed: { opacity: 0.7 },
   topDialog: { alignItems: "center" },
-  menuSection: { color: glass.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", paddingHorizontal: 8, paddingBottom: 6 },
-  menuSectionGap: { paddingTop: 4 },
   dialogOff: { opacity: 0.45 },
   nameField: { alignSelf: "stretch", gap: 6 },
   nameInput: { height: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: glass.rowPressed, color: glass.text, fontSize: 17, fontWeight: "700", textAlign: "center" },
