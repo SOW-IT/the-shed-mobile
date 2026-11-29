@@ -26,15 +26,23 @@
   way to its new top speed of 25 (was 20) within 45 seconds. Corners come
   every 3 to 8 seconds at any speed.
 - Garden Dash: the path winds between tall hedges, a stone garden wall and
-  the Cafe's terrace fence, with stone gate posts at each junction and a
-  shed or a big tree past a corner's far wall. Scores stay on the same board.
+  the Cafe's terrace fence, with low box hedges between them where you see
+  out over the garden, white rose arches over the path, stone gate posts at
+  each junction and a shed or a big tree past a corner's far wall. Scores
+  stay on the same board.
 
 ### Fixed
 - Garden Dash: things are drawn in one order, far to near over the ground,
   with you and the chasers slotted in where you stand. A low branch is
   behind you until you slide under it and in front after, and a jump no
   longer changes what's drawn over what.
-- Garden Dash: no more hairlines between paving tiles and hedge pieces, and
-  outlines stay thin up close.
-- Garden Dash: the path past a corner, and down every way of a split, is
-  laid before you get there and is the same after you turn.
+- Garden Dash: no more lines across the picture: paving and hedges are laid
+  without seams, the ink along a hedge's top no longer steps where its
+  pieces meet, and shapes beside the camera are cut where it can see them
+  instead of vanishing (which showed bare lawn as it swung round a corner).
+- Garden Dash: a hedge no longer covers a wall standing beside it on the
+  path.
+- Garden Dash: the world ahead no longer changes when you turn a corner. The
+  lawn under the path ahead used to cover the path past the corner until you
+  turned; now the path past a corner, and down every way of a split, is the
+  same before and after you turn.

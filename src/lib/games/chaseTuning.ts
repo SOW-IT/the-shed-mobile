@@ -96,7 +96,7 @@ export const CHASE = {
    * is nine tenths done in about 0.3 seconds), and how far it looks into a
    * corner as you run up to it, in quarter turns.
    */
-  camera: { swing: 7, peek: 0.1 },
+  camera: { swing: 7, peek: 0.18 },
   /** How fast a corner's sideways step (you turn about the corner's middle, in your lane) is smoothed out. */
   slipEase: 12,
   /** Units a stride takes, for the running frames. */
