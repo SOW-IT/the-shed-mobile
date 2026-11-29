@@ -2,7 +2,9 @@
   "static": [
     "**/*.md",
     "docs/**",
+    ".agents/**",
     ".claude/**",
+    "convex/_generated/ai/**",
     ".cursor/**",
     ".github/**",
     ".vscode/**",
