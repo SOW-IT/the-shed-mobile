@@ -435,6 +435,10 @@ export const IconButton = ({
 }) => {
   const t = useAppTheme();
   const { scale, onPressIn, onPressOut } = usePressScale();
+  // react-native-web ignores hitSlop, so on the web the Pressable is a clear
+  // box of at least 44pt around the circle, with negative margins that keep
+  // the layout where it was.
+  const reach = Platform.OS === "web" ? Math.max(0, (MIN_WEB_TARGET - size) / 2) : 0;
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable
@@ -446,24 +450,33 @@ export const IconButton = ({
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         style={[
-          styles.iconButton,
-          { width: size, height: size, backgroundColor: bg ?? t.ghost },
-          label ? { width: "auto", minWidth: size, flexDirection: "row", gap: 6, paddingHorizontal: 14 } : null,
-          disabled && { opacity: 0.5 },
+          { alignItems: "center", justifyContent: "center" },
+          reach ? { padding: reach, margin: -reach } : null,
         ]}
       >
-        <Ionicons name={name} size={Math.round(size * 0.5)} color={color ?? t.ghostText} />
-        {label ? (
-          <Text style={[typography.caption, { color: color ?? t.ghostText, fontWeight: "700" }]}>{label}</Text>
-        ) : null}
-        {badge != null && badge > 0 ? (
-          <View style={[styles.iconBadge, { backgroundColor: badgeColor ?? t.accent }]}>
-            <Text style={[styles.iconBadgeText, badgeTextColor ? { color: badgeTextColor } : null]}>
-              {badge > 99 ? "99+" : badge}
-            </Text>
-          </View>
-        ) : null}
+        <View
+          style={[
+            styles.iconButton,
+            { width: size, height: size, backgroundColor: bg ?? t.ghost },
+            label ? { width: "auto", minWidth: size, flexDirection: "row", gap: 6, paddingHorizontal: 14 } : null,
+            disabled && { opacity: 0.5 },
+          ]}
+        >
+          <Ionicons name={name} size={Math.round(size * 0.5)} color={color ?? t.ghostText} />
+          {label ? (
+            <Text style={[typography.caption, { color: color ?? t.ghostText, fontWeight: "700" }]}>{label}</Text>
+          ) : null}
+          {badge != null && badge > 0 ? (
+            <View style={[styles.iconBadge, { backgroundColor: badgeColor ?? t.accent }]}>
+              <Text style={[styles.iconBadgeText, badgeTextColor ? { color: badgeTextColor } : null]}>
+                {badge > 99 ? "99+" : badge}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </Pressable>
     </Animated.View>
   );
 };
+
+const MIN_WEB_TARGET = 44;

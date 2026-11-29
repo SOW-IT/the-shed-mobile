@@ -1,29 +1,5 @@
 [
   {
-    "role": "tab",
-    "pattern": "^(Mine|Review|Bank|Marketing|All|To review|Approved|Managers|General|Attendance|Yours|Groups|Pairings|External mentors|Events|Members|Tags|Metadata|Audit|Users|Structure|Teams|System|Shooter|Sky|Mystic|Flap|Swoop|Hop|Dash|Cross)$",
-    "reason": "TODO: TabBar (src/components/ui/screen.tsx) tabs are 38pt tall on web. Fix in TabBar, a core change."
-  },
-  {
-    "role": "tab",
-    "pattern": "^Groups \\d+$",
-    "reason": "TODO: the same TabBar tab with its count of pending invites (the leader has one in the seeded devotional group)."
-  },
-  {
-    "pattern": "^segment-\\d+$",
-    "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments with a label are 34pt tall. Fix in Segmented, a core change."
-  },
-  {
-    "role": "div",
-    "pattern": "^(Month|Week|Yes|No|Plain card|Highlighted|Send now|Schedule|Edit|Preview|Ongoing|Completed|20\\d\\d|Solid|Soft|Plain|All leaders|Groups|People|Campuses|TWIG|PPN|Count only|Passage|Everything)$",
-    "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments are 34pt tall. Fix in Segmented, a core change."
-  },
-  {
-    "role": "input",
-    "pattern": "^(field-.+|checkin-name|announcement-title)$",
-    "reason": "TODO: Field (src/components/ui/forms.tsx) inputs are 40pt tall. Fix in Field, a core change."
-  },
-  {
     "role": "input",
     "pattern": "^(Search people, roles or teams in every year|Search members…|Search approved songs)$",
     "reason": "TODO: the search inputs are 18pt tall inside a taller search bar, and on web only the input takes the click. Make the whole bar focus the input."
@@ -49,30 +25,8 @@
   },
   {
     "role": "button",
-    "pattern": "^(Open menu|Open menu, \\d+ to action|Sign in)$",
-    "reason": "TODO: TopBar (src/components/nav/TopBar.tsx): the menu avatar is 40pt and the signed-out Sign in pill 36pt. Give them 44pt web boxes like the back and bell buttons; a core change."
-  },
-  {
-    "role": "button",
-    "pattern": "^(Nudge approver|Nudge again in .+|Show timeline|Hide timeline|Comments|Delete or cancel request)$",
-    "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at size 40 on request cards. Give IconButton a 44pt web box, a core change."
-  },
-  {
-    "role": "button",
-    "pattern": "^(Invite Members|Group settings|Group info)$",
-    "routes": ["/devotionals/groups/{devotionalGroupId}"],
-    "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at its default size 34 in a devotional group's header. Give IconButton a 44pt web box, a core change."
-  },
-  {
-    "pattern": "^group-day-\\d{4}-\\d\\d-\\d\\d$",
-    "routes": ["/devotionals/groups/{devotionalGroupId}"],
-    "reason": "TODO: a devotional group's calendar days are 42pt wide on a 390pt phone (seven across the card)."
-  },
-  {
-    "role": "button",
-    "pattern": "^(Connect an attendance record to .+|Leaving|Assign|Edit .+|Delete .+)$",
-    "routes": ["/admin", "/admin?tab=teams", "/admin?tab=system"],
-    "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at size 40 on the admin staff cards. Give IconButton a 44pt web box, a core change."
+    "pattern": "^(Nudge approver|Nudge again in .+)$",
+    "reason": "TODO: the request card's Nudge pill (src/components/MyRequests.tsx) is 40pt; it's its own Pressable, not an IconButton."
   },
   {
     "role": "switch",
@@ -109,11 +63,6 @@
     "reason": "TODO: the calendar month grid's event bars are 15pt tall; the day cell around them could take the tap."
   },
   {
-    "role": "button",
-    "pattern": "^Open today's devotional$",
-    "reason": "TODO: the devotionals' Today header action is 32pt (the screen header's action pill, a core change)."
-  },
-  {
     "role": "div",
     "pattern": "^(\\d+ )?'\\d\\d$",
     "routes": ["/insights?tab=general", "/insights?tab=attendance"],
@@ -130,7 +79,7 @@
   {
     "role": "div",
     "pattern": "^20\\d\\d$",
-    "routes": ["/mentoring", "/admin"],
+    "routes": ["/mentoring", "/admin", "/admin?tab=teams", "/admin?tab=system"],
     "reason": "TODO: the floating year picker is 41pt tall."
   }
 ]

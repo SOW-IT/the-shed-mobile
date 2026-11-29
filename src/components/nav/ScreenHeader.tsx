@@ -17,11 +17,15 @@ const HeaderAction = ({ header }: { header: ScreenHeader }) => {
       accessibilityRole="button"
       accessibilityLabel={action.accessibilityLabel ?? action.label}
       testID={action.testID ?? "screen-header-action"}
-      style={({ pressed }) => [styles.action, { backgroundColor: t.primary }, pressed && { opacity: 0.8 }]}
+      style={styles.actionHit}
     >
-      <Text style={[typography.caption, { color: t.onPrimary, fontWeight: "800" }]} numberOfLines={1}>
-        {action.label}
-      </Text>
+      {({ pressed }) => (
+        <View style={[styles.action, { backgroundColor: t.primary }, pressed && { opacity: 0.8 }]}>
+          <Text style={[typography.caption, { color: t.onPrimary, fontWeight: "800" }]} numberOfLines={1}>
+            {action.label}
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 };
@@ -60,6 +64,9 @@ export const useScreenHeader = (header: ScreenHeader | undefined) => {
 };
 
 const styles = StyleSheet.create({
+  // The 32pt pill in a 44pt-tall box (react-native-web ignores hitSlop); the
+  // margins keep the header the height it was.
+  actionHit: { minHeight: 44, justifyContent: "center", marginVertical: -6 },
   action: {
     paddingHorizontal: spacing.md,
     paddingVertical: 7,
