@@ -105,7 +105,6 @@ try {
   await id("leaderboard-podium").waitFor({ timeout: 30_000 }).catch(() => {});
   for (const step of [1, 2, 3]) await expect(`the podium has its step ${step}`, shown(`podium-step-${step}`));
   await expect("the podium is inside the arcade panel", page.getByTestId("world-arcade").getByTestId("leaderboard-podium").first().isVisible());
-  await page.waitForTimeout(1_000);
   await page.screenshot({ path: `${OUT}/podium.png` });
   await id("games-panel-back").click();
   await expect("back from the board is the hub", id("leaderboard-hub").waitFor({ timeout: 10_000 }).then(() => true, () => false));
@@ -171,8 +170,8 @@ try {
   // failed one run in three when this check ran three times in a row).
   const end = await id("world-me").boundingBox();
   await page.mouse.click(end.x + end.width / 2 + farStage.width * 0.35, end.y + end.height / 2 - 60);
+  // The server has where the walk ends as it starts, so there's nothing more to wait for.
   await id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).catch(() => {});
-  await page.waitForTimeout(2_500);
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
   await page.screenshot({ path: `${OUT}/failed-error.png` }).catch(() => {});

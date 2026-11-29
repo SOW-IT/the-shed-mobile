@@ -11,6 +11,7 @@
 // pictures of how they looked.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -36,8 +37,12 @@ const signIn = async (page) => {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 };
 
+// Ready for a screenshot: the fonts are in and what just changed has been drawn.
+const painted = (page) =>
+  page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
+
 for (const size of SIZES) {
-  const context = await browser.newContext({ viewport: size.viewport, hasTouch: true });
+  const context = await browser.newContext({ ...PINNED, viewport: size.viewport, hasTouch: true });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   // A Mac browser with touch looks like an iPad, so the page's first load tries to open the app and then
@@ -53,7 +58,7 @@ for (const size of SIZES) {
     }
   };
   const seen = (testId, timeout = 15_000) => id(testId).waitFor({ timeout }).then(() => true, () => false);
-  const settle = () => page.waitForTimeout(1_200);
+  const settle = () => painted(page);
 
   try {
     await signIn(page);
@@ -186,13 +191,13 @@ for (const size of SIZES) {
   }
 
   // Signed out: the hub still lists the games and their leaders, with no place of yours.
-  const guest = await browser.newContext({ viewport: size.viewport });
+  const guest = await browser.newContext({ ...PINNED, viewport: size.viewport });
   const page2 = await guest.newPage();
   page2.setDefaultTimeout(TIMEOUT_MS);
   try {
     await page2.goto(`${BASE}/games/leaderboard`);
     await page2.getByText("5,000").first().waitFor({ timeout: 30_000 }).catch(() => {});
-    await page2.waitForTimeout(1_200);
+    await painted(page2);
     await page2.screenshot({ path: `${OUT}/leaderboard-hub-${size.name}-7-signed-out.png` });
     const note = (what, ok) => {
       if (!ok) failures.push(`${size.name}, signed out: ${what}`);
