@@ -15,6 +15,7 @@ import { decoration, fitPlayArea, GAME_VIEWS, idealBoard } from "@/lib/games/pla
 import { BoardReach } from "./boardReach";
 import { savedNote } from "@/lib/games/savedNote";
 import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
+import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth } from "convex/react";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -40,6 +41,9 @@ const MIN_TEXT_COLUMN = 180;
 const CARD_EDGE = 1;
 const WIDE_MIN_WIDTH =
   Math.max(PICKER_WIDTH, ACTIONS_WIDTH) + MIN_TEXT_COLUMN + spacing.xl * 3 + CARD_EDGE * 2 + spacing.md * 2;
+
+/** Each game's Go back button. Garden Crossing's colours are the World's (src/worldColours.ts). */
+const goBackTint = (game: GameId) => (game === "crossing" ? worldColours.crossing.goBack : g[game].goBack);
 
 type Phase = "ready" | "playing" | "over";
 
@@ -302,7 +306,7 @@ export const GameFrame = ({
           <Btn title="Leaderboard" icon="trophy-outline" tint={g.buttonGhost} onPress={onLeaderboard} />
         ) : null}
         <View testID="game-over-back">
-          <Btn title="Go back" icon="arrow-back" tint={g[game].goBack} onPress={onExit} />
+          <Btn title="Go back" icon="arrow-back" tint={goBackTint(game)} onPress={onExit} />
         </View>
       </View>
     </View>

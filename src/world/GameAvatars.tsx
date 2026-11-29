@@ -187,6 +187,27 @@ export const ChaseFigure = memo(function ChaseFigure({
   );
 });
 
+/**
+ * Garden Crossing's hopper, or Josh on his mower: the whole figure standing,
+ * turned to a heading (π is from behind), arms up when asked. Its foot is at
+ * the bottom middle; whoever draws it moves it.
+ */
+export const CrossingFigure = memo(function CrossingFigure({
+  look,
+  width,
+  height,
+  heading,
+  cheering = false,
+}: {
+  look: Look;
+  width: number;
+  height: number;
+  heading: number;
+  cheering?: boolean;
+}) {
+  return <Figure look={look} width={width} height={height} heading={heading} doing={cheering ? CHEER : undefined} />;
+});
+
 export const CharacterHead = memo(function CharacterHead({ look, size }: { look: Look; size: number }) {
   const top = figureTop(look, UP);
   const centre = bodyScale(look).height * UP;
