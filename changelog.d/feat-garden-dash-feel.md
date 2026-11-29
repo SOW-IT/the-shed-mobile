@@ -1,10 +1,10 @@
 ### Added
-- Garden Dash: turn zones. The paving turns yellow before every corner, and
-  in the yellow a sideways swipe takes the corner instead of changing lanes.
-  Arrows on the paving, a board on the far wall and a cue on screen show the
-  way. Swipe in the brighter stretch right before the corner for a clean
-  turn: 10 points and a short burst of speed. A swipe just past the corner
-  still turns you, with a stumble. No swipe runs you into the hedge.
+- Garden Dash: turn zones. Before every corner the paving changes colour,
+  warmer and warmer as the corner nears, and in the colour a sideways swipe
+  takes the corner instead of changing lanes. The last stretch before the
+  corner is green (and darker): swipe there for a clean turn, "Nice!", 10
+  points and a short burst of speed. A swipe just past the corner still
+  turns you, with a stumble. No swipe runs you into the hedge.
 - Garden Dash: the path splits. T-junctions (left or right), three-ways
   (left, straight on or right) and side forks. You pick with your swipe (where the
   path also goes straight on, no swipe goes straight on), and you keep your
@@ -14,6 +14,18 @@
   lane or two is long and roped off, so you change lanes. Fall in and the
   chasers pull you out for the group hug.
 - Garden Dash: some coin lines cross to the next lane halfway.
+- Garden Dash: three worlds, 900 metres each and then round again: the
+  Garden (hedges, rose arches, hedge blocks, picket fences, streams), the
+  Forest (undergrowth and pines, log piles, fallen logs, low branches,
+  creeks) and the Farm (post-and-rail fences round paddocks of cows and
+  chickens, hay bales, troughs, gate bars, muddy ditches, a barn at the
+  corners). Its name comes up as you enter each one.
+- Garden Dash: obstacle chains. After the first 700 metres, obstacles start
+  coming hard on each other's heels (over one and straight under the next,
+  round one and straight over the next), more often and in longer chains
+  the further you get.
+- Garden Dash: woods and barns along the horizon. The animals stand still
+  when the World's motion saver (or the phone's Reduce Motion) is on.
 - Garden Dash: how to play, on the start card.
 
 ### Changed

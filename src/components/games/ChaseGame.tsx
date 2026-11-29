@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   laneMark: { position: "absolute", left: 0, top: 0, width: 2, height: 2 },
   cue: { position: "absolute", left: 0, top: 0, width: 2, height: 2 },
   worldRow: { position: "absolute", left: 0, right: 0, top: "22%", alignItems: "center" },
-  world: { fontFamily: fonts.display, fontSize: 24, color: c.cueInk, backgroundColor: c.pill, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.lg, overflow: "hidden" },
+  world: { fontFamily: fonts.display, fontSize: 24, color: c.pillText, backgroundColor: c.pill, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.lg, overflow: "hidden" },
   flash: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: c.flash },
   cleanRow: { position: "absolute", left: 0, right: 0, top: "30%", alignItems: "center" },
   clean: {
