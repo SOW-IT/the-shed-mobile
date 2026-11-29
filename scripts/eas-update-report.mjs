@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { postToChat } from "./lib/chatCards.mjs";
 import { platformName } from "./lib/easFingerprintGate.mjs";
 import {
   chatMessage,
@@ -66,27 +67,6 @@ const recommend = (checks, version) =>
     deployKey: process.env.CONVEX_DEPLOY_KEY,
   }).map((step) => (step.action === "raise" ? raiseLatestOta(step.platform, version) : step));
 
-const postToChat = async (message) => {
-  const webhookUrl = (process.env.GOOGLE_CHAT_WEBHOOK_URL ?? "").replace(/\s+/g, "");
-  if (!webhookUrl) {
-    console.log("GOOGLE_CHAT_WEBHOOK_URL is not set, so no Google Chat message was sent.");
-    return;
-  }
-  try {
-    const response = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=UTF-8" },
-      body: JSON.stringify(message),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  } catch (error) {
-    console.log(
-      `::warning::Couldn't post the EAS Update result to Google Chat: ${error instanceof Error ? error.message : String(error)}`
-    );
-  }
-};
-
 const run = async () => {
   const updatesFile = process.env.UPDATES_FILE;
   const channel = process.env.CHANNEL || "production";
@@ -105,14 +85,11 @@ const run = async () => {
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
 
-  await postToChat(
-    chatMessage({
-      ...details,
-      subject: git(["log", "-1", "--format=%s", commit]),
-      commitUrl: process.env.COMMIT_URL ?? "",
-      runUrl: process.env.RUN_URL ?? "",
-    })
-  );
+  await postToChat({
+    post: chatMessage({ ...details, commitUrl: process.env.COMMIT_URL ?? "", runUrl: process.env.RUN_URL ?? "" }),
+    dryRun: process.argv.includes("--dry-run"),
+    what: "the EAS Update result",
+  });
 
   const missing = stranded(checks);
   if (checks.length > 0 && missing.length > 0) {

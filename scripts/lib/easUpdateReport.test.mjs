@@ -133,44 +133,61 @@ describe("summaryMarkdown", () => {
 });
 
 describe("chatMessage", () => {
-  const extra = { subject: "Merge <b>#503</b> & more", commitUrl: "https://c", runUrl: "https://r" };
+  const extra = { commitUrl: "https://c", runUrl: "https://r" };
+  const card = (message) => message.cardsV2[0].card;
+  const widgets = (message) => card(message).sections[0].widgets;
 
-  test("builds a card with a row and a button per platform", () => {
-    const message = chatMessage({ ...details, ...extra, checks: matching });
-    expect(message.text).toBe("The SHED 2.12.7 is on its way to phones");
-    const widgets = message.cardsV2[0].card.sections[0].widgets;
-    expect(widgets[0].decoratedText.text).toBe('<a href="https://c">1fe5e74</a> Merge &lt;b&gt;#503&lt;/b&gt; &amp; more');
-    expect(widgets[1].decoratedText).toMatchObject({
+  test("replies in the release thread with a row and a button per platform", () => {
+    const { message, threadKey } = chatMessage({ ...details, ...extra, checks: matching });
+    expect(threadKey).toBe("release-2.12.7");
+    expect(card(message).header).toMatchObject({ title: "The SHED 2.12.7", subtitle: "Over the air (EAS Update)" });
+    expect(message.fallbackText).toBe("✅ The SHED 2.12.7 Published to phones: production channel");
+    expect(widgets(message)[1].decoratedText).toMatchObject({
       topLabel: "iOS",
-      text: "Reaches the store build: runtime d1da579, store build 2.11.10 (build 64) d1da579",
+      text: "Reaches store build 2.11.10 (build 64)",
+      bottomLabel: "runtime d1da579",
     });
-    expect(widgets.at(-1).buttonList.buttons.map((button) => button.text)).toEqual([
-      "Workflow run",
+    expect(widgets(message).some((widget) => widget.decoratedText?.topLabel === "Commit")).toBe(false);
+    expect(card(message).sections[1].widgets[0].buttonList.buttons.map((button) => button.text)).toEqual([
+      "Open run",
       "iOS update",
       "Android update",
     ]);
   });
 
-  test("explains a stranded update without markdown", () => {
-    const message = chatMessage({ ...details, ...extra, checks: strandedIos });
-    const paragraph = message.cardsV2[0].card.sections[0].widgets.find((widget) => widget.textParagraph);
-    expect(paragraph.textParagraph.text).toContain("iOS phones won't get this update");
+  test("warns about a stranded update on its own, without markdown", () => {
+    const { message, threadKey } = chatMessage({ ...details, ...extra, checks: strandedIos });
+    expect(threadKey).toBeUndefined();
+    expect(widgets(message).at(-2).decoratedText).toMatchObject({ topLabel: "Commit", text: '<a href="https://c">1fe5e74</a>' });
+    expect(widgets(message)[0].decoratedText.text).toContain("Reaches no iOS store build");
+    expect(widgets(message)[1].decoratedText.text).toBe("Reaches no store build (newest is 2.11.10 (build 64), runtime d1da579)");
+    const paragraph = widgets(message).find((widget) => widget.textParagraph);
+    expect(paragraph.textParagraph.text).toContain("Start EAS Production");
     expect(paragraph.textParagraph.text).not.toMatch(/[*`]/);
   });
 
   test("reports a failed publish", () => {
-    const message = chatMessage({ ...details, ...extra, checks: [] });
-    expect(message.text).toBe("The SHED 2.12.7 over-the-air update failed to publish");
-    const widgets = message.cardsV2[0].card.sections[0].widgets;
-    expect(widgets.find((widget) => widget.textParagraph).textParagraph.text).toContain("Nothing was published");
-    expect(widgets.at(-1).buttonList.buttons).toHaveLength(1);
+    const { message, threadKey } = chatMessage({ ...details, ...extra, checks: [] });
+    expect(threadKey).toBeUndefined();
+    expect(message.fallbackText).toBe("❌ The SHED 2.12.7 Over-the-air update failed: nothing was published to the production channel");
+    expect(widgets(message).find((widget) => widget.textParagraph).textParagraph.text).toContain("publish step's error");
+    expect(card(message).sections[1].widgets[0].buttonList.buttons).toHaveLength(1);
   });
 
   test("shows no store build", () => {
-    const message = chatMessage({ ...details, ...extra, checks: [checkUpdate(androidUpdate, null)] });
-    expect(message.cardsV2[0].card.sections[0].widgets[1].decoratedText.text).toBe(
-      "No finished store build to compare with: runtime ff959e9, store build none"
-    );
+    const { message } = chatMessage({ ...details, ...extra, checks: [checkUpdate(androidUpdate, null)] });
+    expect(widgets(message)[1].decoratedText.text).toBe("No finished store build to compare with");
+  });
+
+  test("flags a latest over-the-air version it couldn't raise", () => {
+    const { message, threadKey } = chatMessage({
+      ...details,
+      ...extra,
+      checks: matching,
+      recommendations: [{ platform: "ios", action: "failed", error: "boom" }],
+    });
+    expect(threadKey).toBeUndefined();
+    expect(widgets(message)[0].decoratedText.text).toContain("latest over-the-air version not raised");
   });
 });
 
@@ -278,19 +295,19 @@ describe("latest over-the-air version in the report", () => {
     expect(summaryMarkdown({ ...details, checks: matching })).not.toContain("Latest over-the-air version");
   });
 
-  test("adds a row to the Chat card", () => {
-    const message = chatMessage({
+  test("adds each platform's latest over-the-air version to its Chat row", () => {
+    const { message } = chatMessage({
       ...details,
-      subject: "Merge",
       commitUrl: "https://c",
       runUrl: "https://r",
       checks: matching,
       recommendations,
     });
-    const row = message.cardsV2[0].card.sections[0].widgets.find(
-      (widget) => widget.decoratedText?.topLabel === "Latest over-the-air version"
-    );
-    expect(row.decoratedText.text).toBe("iOS raised from 2.12.6 to 2.12.7; Android set to 2.12.7");
+    const rows = message.cardsV2[0].card.sections[0].widgets.slice(1).map((widget) => widget.decoratedText.bottomLabel);
+    expect(rows).toEqual([
+      "runtime d1da579 · latest over the air raised from 2.12.6 to 2.12.7",
+      "runtime ff959e9 · latest over the air set to 2.12.7",
+    ]);
   });
 
   test("picks out the failures", () => {
