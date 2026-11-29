@@ -254,9 +254,8 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
 };
 
 /**
- * On the web a sideways drag across the boards is the pager's, so the browser
- * mustn't take it for a gesture of its own (it then cancels the touch, and the
- * swipe is lost); up and down still scroll the board.
+ * On the web a sideways drag across the boards is the pager's, not a gesture
+ * of the browser's own; up and down still scroll the board.
  */
 const sidewaysIsOurs = (Platform.OS === "web" ? { touchAction: "pan-y" } : null) as ViewStyle | null;
 

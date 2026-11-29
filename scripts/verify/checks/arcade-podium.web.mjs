@@ -148,6 +148,13 @@ try {
   await page.waitForTimeout(1_500);
   await page.screenshot({ path: `${OUT}/arcade-walked-away.png` });
   await expect("back at the arcade, a tap opens its games again", tapArcade());
+  // Leave standing away from the arcade. The World remembers where you stood, and a run that starts
+  // beside the arcade has its panel close on the first walk ("the arcade stays open while you walk"
+  // failed one run in three when this check ran three times in a row).
+  const end = await id("world-me").boundingBox();
+  await page.mouse.click(end.x + end.width / 2 + farStage.width * 0.35, end.y + end.height / 2 - 60);
+  await id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(2_500);
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
   await page.screenshot({ path: `${OUT}/failed-error.png` }).catch(() => {});
