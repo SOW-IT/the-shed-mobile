@@ -3,14 +3,10 @@ appId: au.org.sow.theshed
 # The character editor's outfits: sleeves (short and long), the new tops,
 # and the "any colour" picker under the top's colour row. Nothing is saved,
 # so the look the other checks see doesn't change.
-# The editor doesn't clear ?sheet=character when it closes, so after another
-# editor check the World is still on that link and opening it again does
-# nothing. The plain World link first makes the editor link a change.
-- openLink: "theshedmobile://world"
-- extendedWaitUntil:
-    visible:
-      id: world-title
-    timeout: 60000
+# The first of the editor checks: the one before it (backyard-chat) leaves
+# the World on its plain link, so this link opens the editor. The editor
+# checks after it open the plain World first (the link stays on when the
+# editor closes); here that would cost about 25 s of a tight 5 minutes.
 - openLink: "theshedmobile://world?sheet=character"
 - extendedWaitUntil:
     visible:
@@ -220,5 +216,8 @@ appId: au.org.sow.theshed
     text: "Bottoms"
     waitToSettleTimeoutMs: 2000
 - takeScreenshot: "${OUT}/check-outfits-colour-picker"
+# Back on the World, which never stops moving: an uncapped wait to settle
+# took about 30 s.
 - tapOn:
     id: world-editor-close
+    waitToSettleTimeoutMs: 2000

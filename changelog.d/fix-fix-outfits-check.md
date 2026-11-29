@@ -12,5 +12,5 @@
 - **The iOS character editor checks open the editor after one another.** The
   editor leaves `?sheet=character` on the World when it closes, so the next
   check's identical link did nothing and eye-shapes and character-camera
-  failed whenever outfits passed before them. Each now opens the plain World
+  failed whenever outfits passed before them. Both now open the plain World
   first.
