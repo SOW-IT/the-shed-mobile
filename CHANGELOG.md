@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.28] - 2026-11-29
+
+### Added
+- Verify compares each before screenshot with its after, pixel by pixel, and judges each pair: the same, changed where the diff reaches (for a person to look at, with a diff image that marks each changed pixel in red), or changed where the diff can't reach, which fails the run. Routes that never render the same twice go in `scripts/verify/visual-noise.json` with a reason.
+
 ## [2.14.27] - 2026-11-29
 
 ### Changed
