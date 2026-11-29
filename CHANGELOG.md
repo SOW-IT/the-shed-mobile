@@ -8,6 +8,31 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.24] - 2026-11-29
+
+### Changed
+- CI is faster: lint, typecheck and knip, and four shards of the tests run side by side, and the `ci` check now waits for them and checks coverage over all the shards.
+- The web sweep splits its screens across up to four parallel jobs, and keeps Metro's cache and the local Convex backend between runs, so a full sweep no longer runs into its time limit.
+- CI and the Mac use one eas-cli version, 27.11.0, named in `eas.json` and in every EAS workflow.
+- Swoop's slowest tests (a perfect run of each world, and the long daylight runs) moved into files of their own, so CI's test shards run them side by side instead of one shard taking five minutes.
+
+### Fixed
+- **The iOS `outfits` verify check picks the shirt's "any colour" swatch
+  again.** The swatch counted as visible while it sat under the Randomise and
+  Save buttons, so the tap landed on the footer and the check ran out of time.
+  The check now swipes the row into the list before each tap, and does the
+  same for the hex box, and closes the keyboard with a tap on the
+  Bottoms heading, since `hideKeyboard` can't on this screen.
+- **One failing verify check no longer hides the rest.** Every check of a
+  platform now runs, and the step names each one that failed, where before
+  the first failure skipped the checks after it. A failing web step no longer
+  stops the iOS steps either.
+- **The iOS character editor checks open the editor after one another.** The
+  editor leaves `?sheet=character` on the World when it closes, so the next
+  check's identical link did nothing and eye-shapes and character-camera
+  failed whenever outfits passed before them. Both now open the plain World
+  first.
+
 ## [2.14.23] - 2026-11-29
 
 ### Changed
