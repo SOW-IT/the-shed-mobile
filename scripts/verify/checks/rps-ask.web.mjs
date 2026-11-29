@@ -11,6 +11,7 @@
 // both players walk to the Garden first.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -57,7 +58,7 @@ const toGarden = async (page) => {
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 const signedIn = async (email) => {
-  const page = await (await browser.newContext({ viewport: { width: 430, height: 900 } })).newPage();
+  const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));

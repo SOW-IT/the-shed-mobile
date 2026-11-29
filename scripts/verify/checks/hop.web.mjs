@@ -10,6 +10,7 @@
 // (?autoplay=, test builds only), a practice run that isn't saved.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -25,7 +26,7 @@ const browser = await chromium.launch();
 const failures = [];
 
 const run = async (label, viewport, steps, options = {}) => {
-  const page = await browser.newPage({ viewport, ...options });
+  const page = await browser.newPage({ ...PINNED, viewport, ...options });
   page.setDefaultTimeout(TIMEOUT_MS);
   try {
     await steps(page);

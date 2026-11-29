@@ -19,6 +19,7 @@
 // above them does), so a click lands at a target's middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -38,7 +39,7 @@ const failures = [];
 const notes = [];
 
 const person = async (email, name) => {
-  const context = await browser.newContext({ viewport: { width: 430, height: 900 } });
+  const context = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
