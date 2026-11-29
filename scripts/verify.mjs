@@ -12,6 +12,7 @@ import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stable
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
 import { strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
+import { runChecks } from "./lib/verifyChecks.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
 import { classify, isVersionOnlyDiff, planVerification, resolveRoutes, routeSlug, VERSION_FILES } from "./lib/verifyPlan.mjs";
@@ -397,15 +398,19 @@ const runWeb = async (label, tree, work, routes, roles, out, checks = []) => {
     writeFileSync(join(work, "logs/sweep.log"), `${result.stdout}\n${result.stderr}`);
     const summary = result.stdout.trim().split("\n").at(-1);
     if (result.status !== 0) throw new Error(`${summary}\n${result.stdout.split("\n").filter((line) => /BROKEN|error/.test(line)).slice(0, 6).join("\n")}`);
-    const passed = [];
-    for (const { name, file } of checks) {
-      const check = spawnSync("node", [
-        file, "--base", `http://localhost:${PORTS.web}`, "--out", join(out, "checks"),
-        "--seed", join(work, "convex/sweep-seed.json"),
-      ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8", timeout: 5 * 60_000 });
-      writeFileSync(join(work, `logs/check-${name}-web.log`), `${check.stdout}\n${check.stderr}`);
-      if (check.status !== 0) throw new Error(`${summary}; check ${name} failed:\n${check.stdout.split("\n").filter((line) => line.startsWith("✘")).slice(0, 6).join("\n") || check.stderr.slice(-400)}`);
-      passed.push(name);
+    let passed;
+    try {
+      passed = await runChecks(checks, async ({ name, file }) => {
+        const check = spawnSync("node", [
+          file, "--base", `http://localhost:${PORTS.web}`, "--out", join(out, "checks"),
+          "--seed", join(work, "convex/sweep-seed.json"),
+        ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8", timeout: 5 * 60_000 });
+        writeFileSync(join(work, `logs/check-${name}-web.log`), `${check.stdout}\n${check.stderr}`);
+        if (check.status === 0) return null;
+        return check.stdout.split("\n").filter((line) => line.startsWith("✘")).slice(0, 6).join(" ") || check.stderr.slice(-400);
+      });
+    } catch (error) {
+      throw new Error(`${summary}; ${error.message}`);
     }
     return passed.length > 0 ? `${summary} Checks passed: ${passed.join(", ")}.` : summary;
   } finally {
@@ -622,16 +627,16 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = []) 
     });
     writeFileSync(join(work, "logs/maestro.log"), `${result.stdout}\n${result.stderr}`);
     if (result.status !== 0) throw new Error(`maestro failed, see ${relative(ROOT, join(work, "logs/maestro.log"))}\n${result.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join("\n")}`);
-    const passed = [];
-    for (const { name, file } of checks) {
+    const passed = await runChecks(checks, async ({ name, file }) => {
       mkdirSync(join(out, "checks"), { recursive: true });
       const check = await runMaestro(["--device", udid, "test", file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
         cwd: work, env: ENV, timeout: 5 * 60_000,
       });
       writeFileSync(join(work, `logs/check-${name}-ios.log`), `${check.stdout}\n${check.stderr}`);
-      if (check.status !== 0) throw new Error(`check ${name} failed, see ${relative(ROOT, join(work, `logs/check-${name}-ios.log`))}\n${check.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join("\n")}`);
-      passed.push(name);
-    }
+      if (check.status === 0) return null;
+      const failedLines = check.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join(" ");
+      return `see ${relative(ROOT, join(work, `logs/check-${name}-ios.log`))}${failedLines ? ` (${failedLines})` : ""}`;
+    });
     const checked = passed.length > 0 ? `; checks passed: ${passed.join(", ")}` : "";
     const shots = readdirSync(out).filter((f) => f.endsWith(".png") && !f.endsWith(".frame.png")).length;
     return (frames.moving.length > 0 ? `${shots} screenshots; still moving after ${FRAME_TRIES} frames: ${frames.moving.join(", ")}` : `${shots} screenshots, every one settled`) + checked;

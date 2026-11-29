@@ -5,3 +5,7 @@
   The check now swipes the row into the list before each tap, and does the
   same for the hex box, and closes the keyboard with a tap on the
   Bottoms heading, since `hideKeyboard` can't on this screen.
+- **One failing verify check no longer hides the rest.** Every check of a
+  platform now runs, and the step names each one that failed, where before
+  the first failure skipped the checks after it. A failing web step no longer
+  stops the iOS steps either.

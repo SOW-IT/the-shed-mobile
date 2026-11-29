@@ -109,7 +109,11 @@ Everything a run starts lives under `.verify/`, which ignores itself
 6. Runs the routes: Playwright (`scripts/sweep.mjs --routes`) on web and, on
    iOS, a Maestro flow generated from the same routes
    (`.verify/run/<before|after>/ios-flow.yaml`). iOS signs in as the admin through
-   the `e2e-auth` deep link.
+   the `e2e-auth` deep link. Then the matched areas' checks run
+   (`scripts/verify/checks/<name>.web.mjs` and `<name>.ios.yaml`). A failing
+   check doesn't stop the rest: every check runs, and the step names each
+   one that failed (`scripts/lib/verifyChecks.mjs`). A failing web step
+   doesn't stop iOS either.
 
    A screenshot waits until the screen has stopped moving: it keeps taking
    frames until two in a row are identical, up to ten
