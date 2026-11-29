@@ -3,6 +3,14 @@ appId: au.org.sow.theshed
 # The character editor's preview frames the part each tab changes. A
 # screenshot on each tab; the web check compares them. The seeded character
 # has no brows, mouth or extra, so it picks one of each; Close doesn't save.
+# The editor doesn't clear ?sheet=character when it closes, so after another
+# editor check the World is still on that link and opening it again does
+# nothing. The plain World link first makes the editor link a change.
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
 - openLink: "theshedmobile://world?sheet=character"
 - extendedWaitUntil:
     visible:

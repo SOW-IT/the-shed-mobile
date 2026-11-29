@@ -3,6 +3,10 @@ appId: au.org.sow.theshed
 # The character editor's outfits: sleeves (short and long), the new tops,
 # and the "any colour" picker under the top's colour row. Nothing is saved,
 # so the look the other checks see doesn't change.
+# The first of the editor checks: the one before it (backyard-chat) leaves
+# the World on its plain link, so this link opens the editor. The editor
+# checks after it open the plain World first (the link stays on when the
+# editor closes); here that would cost about 25 s of a tight 5 minutes.
 - openLink: "theshedmobile://world?sheet=character"
 - extendedWaitUntil:
     visible:
@@ -167,33 +171,53 @@ appId: au.org.sow.theshed
     id: world-editor-outfit-17
 - takeScreenshot: "${OUT}/check-outfits-hawaiian-shirt"
 # Any colour: the picker opens under the row, and a typed hex colours the top.
+# Maestro counts an element the list clips as visible, so after the Hawaiian
+# shirt the "any colour" swatch passed for visible while it sat under the
+# Randomise and Save buttons, and the tap landed on the footer. Each try
+# swipes up first: that brings the row into the list, and can't push it under
+# the tabs, because at the end of the list the row is still below them.
+# Tapping the swatch again keeps it chosen, so trying again is safe.
 - repeat:
     while:
       notVisible:
-        id: world-editor-shirt-custom
-    times: 12
+        id: world-editor-shirt-picker
+    times: 3
     commands:
       - swipe:
           start: "50%, 80%"
           end: "50%, 58%"
           duration: 400
-- tapOn:
-    id: world-editor-shirt-custom
-- repeat:
-    while:
-      notVisible:
-        id: world-editor-shirt-hex
-    times: 12
-    commands:
-      - swipe:
-          start: "50%, 80%"
-          end: "50%, 58%"
-          duration: 400
+          waitToSettleTimeoutMs: 2000
+      - tapOn:
+          id: world-editor-shirt-custom
+          waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-editor-shirt-picker
+# The picker opens below the row, under the footer again; one swipe brings
+# its hex box up into the list (and, as above, never under the tabs).
+- swipe:
+    start: "50%, 80%"
+    end: "50%, 58%"
+    duration: 400
+    waitToSettleTimeoutMs: 2000
 - tapOn:
     id: world-editor-shirt-hex
+    waitToSettleTimeoutMs: 2000
 - eraseText: 10
 - inputText: "#3A9AD9"
-- hideKeyboard
+- assertVisible:
+    id: world-editor-shirt-hex
+    text: "#3A9AD9"
+# A tap on the "Bottoms" heading, just above the keyboard, closes it: the
+# list lets a tap on plain text dismiss the keyboard (keyboardShouldPersistTaps
+# "handled"). hideKeyboard can't on this screen ("Couldn't hide the
+# keyboard"), and pressKey Enter lost Maestro's driver connection.
+- tapOn:
+    text: "Bottoms"
+    waitToSettleTimeoutMs: 2000
 - takeScreenshot: "${OUT}/check-outfits-colour-picker"
+# Back on the World, which never stops moving: an uncapped wait to settle
+# took about 30 s.
 - tapOn:
     id: world-editor-close
+    waitToSettleTimeoutMs: 2000
