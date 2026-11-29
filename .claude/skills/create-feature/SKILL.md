@@ -69,9 +69,11 @@ npm run typecheck
 npm test                 # or npm run test:coverage before PR
 ```
 
-**UI (when the change is visible):** `node scripts/verify.mjs --only <area>`
-opens that area's screens on web and the simulator with screenshots (see the
-`verify` skill). For interactions, drive the simulator with baguette and web
+**UI (when the change is visible):** `node scripts/verify.mjs` opens the
+screens of the areas your diff touches, on web, plus the simulator when an
+area has iOS checks or the diff touches native or touch code (see the
+`verify` skill). `--only <area>` narrows it to one area; `--before` adds
+before screenshots; `--ios` adds the simulator. For interactions, drive the simulator with baguette and web
 with Playwright, against your own Metro from this worktree:
 `npx expo start --dev-client --port 8092` when no verify run is using that
 port. Port 8081 may be another session's Metro, so check it serves this

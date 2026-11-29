@@ -4,7 +4,7 @@ import { matchesGlob } from "node:path";
  * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[] }} Area
  * @typedef {{
  *   static: string[], core: string[], smoke: string[],
- *   areas: Record<string, Area>, fullOnlyRoutes: string[]
+ *   areas: Record<string, Area>, fullOnlyRoutes: string[], nativeFiles?: string[]
  * }} FeatureMap
  * @typedef {{ kind: "all" } | { kind: "related", files: string[] } | { kind: "none" }} UnitRun
  * @typedef {{
@@ -222,3 +222,58 @@ export const resolveRoutes = (templates, seed) =>
 /** A filename-safe name for a route, shared by the web and iOS screenshots. */
 export const routeSlug = (route) =>
   route.replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "root";
+
+/**
+ * Changed lines that only mean something on a phone: gestures, touch
+ * handlers, iOS-only branches, haptics. A diff with one of these runs iOS
+ * even when its area has no iOS check.
+ */
+const NATIVE_LINE = /react-native-gesture-handler|\bGesture\.|PanResponder|onTouch(Start|Move|End)|Platform\.OS\s*[!=]==?\s*["']ios["']|expo-haptics|\bHaptics\./;
+
+/** Whether a unified git diff adds or removes a native or touch line. */
+export const touchesNativeCode = (diff) =>
+  diff.split("\n").some((line) => /^[+-](?![+-])/.test(line) && NATIVE_LINE.test(line));
+
+/**
+ * Which passes and platforms a run covers, given the plan and the flags.
+ *
+ * On `main`, and for a full plan (`--full`, a core change, unmapped files run
+ * unattended), it's everything: a before pass on the base, web and iOS. On a
+ * PR branch a scoped run is the after pass only, on web, plus iOS when one of
+ * its areas has an iOS check or the diff touches native or touch code.
+ * `--before`/`--no-before`, `--web`/`--no-web` and `--ios`/`--no-ios`
+ * override the defaults either way.
+ * @param {{
+ *   plan: Plan, map: FeatureMap, changed: string[], onMain: boolean,
+ *   flags: { before: boolean | null, web: boolean | null, ios: boolean | null },
+ *   hasIosCheck: (name: string) => boolean, nativeFiles?: string[],
+ * }} input
+ * @returns {{ everything: boolean, before: boolean, web: boolean, ios: boolean, reasons: string[] }}
+ */
+export const planRun = ({ plan, map, changed, onMain, flags, hasIosCheck, nativeFiles = [] }) => {
+  const everything = onMain || plan.tier === "full";
+  const reasons = [];
+  if (onMain) reasons.push("on main: before and after, web and iOS");
+  else if (everything) reasons.push("full plan: before and after, web and iOS");
+  let ios = flags.ios;
+  if (ios === null && everything) ios = true;
+  if (ios === null) {
+    // `--only /route`: the areas that list that route decide.
+    const areas = plan.areas.length > 0
+      ? plan.areas
+      : Object.keys(map.areas).filter((name) => map.areas[name].routes.some((route) => plan.routes.includes(route) && !map.smoke.includes(route)));
+    const checked = areas.filter((name) => (map.areas[name].checks ?? []).some(hasIosCheck));
+    const native = unique([...changed.filter((file) => matchesAny(file, map.nativeFiles ?? [])), ...nativeFiles]);
+    for (const name of checked) reasons.push(`iOS: ${name} has iOS checks`);
+    for (const file of native) reasons.push(`iOS: native or touch code in ${file}`);
+    ios = checked.length > 0 || native.length > 0;
+    if (!ios) reasons.push("web only: no area here has an iOS check and the diff has no native or touch code (--ios to add it)");
+  }
+  return {
+    everything,
+    before: flags.before ?? everything,
+    web: flags.web ?? true,
+    ios,
+    reasons,
+  };
+};

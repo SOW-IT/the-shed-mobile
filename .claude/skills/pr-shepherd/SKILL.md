@@ -103,8 +103,9 @@ for a big PR, a CodeRabbit review covers the head.
      `gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=<thread id>`
 3. **Verification gate.** After a round of fixes, before pushing:
    `node scripts/verify.mjs --publish` (the `verify` skill), which also runs
-   lint, knip, typecheck and the unit tests. Refresh the screenshots in the
-   PR body if the screens changed.
+   lint, knip, typecheck and the unit tests. It's scoped to the diff and
+   takes no before pass; add `--before` when a fix changed what a screen
+   looks like. Refresh the screenshots in the PR body if the screens changed.
 4. **Push.** Run `pr-status` again. Comment `@coderabbitai review` only
    when it says a review is required and not covered. It stays covered
    after a clean merge of `main`.
