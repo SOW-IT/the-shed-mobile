@@ -54,9 +54,12 @@ behind.
 node scripts/verify.mjs --publish
 ```
 
-- It exits non-zero when any step fails. Read `summary.md` and the logs under
-  `.verify/artifacts/<branch>/logs/`, fix the cause and rerun. A failure in a
-  **before** step is a warning: the base is broken there, not this branch.
+- It exits non-zero when any step fails. Every step and every check runs
+  even after one fails, so one run lists everything that's wrong. Read
+  `summary.md` and the logs under `.verify/artifacts/<branch>/logs/`, fix the
+  cause and rerun. A failure in a **before** step is a warning: the base is
+  broken there, not this branch. `report.json` beside it is the same run as
+  data (commit, plan, each step, each check's runs and timings).
 - `--publish` pushes the screenshots to the `verification-artifacts` branch,
   with a `README.md` there showing every pair, and writes `screenshots.md`
   (the same rows, for a PR description) and `screenshots-url.txt` (the link to
@@ -64,9 +67,18 @@ node scripts/verify.mjs --publish
   the rest. A PR description can't hold all of them.
 - Add `--before` for a visible change, so the PR has before and after
   screenshots of the changed screens.
-- Other options: `--only <area|/route>`, `--full`, `--before` /
+- Other options: `--only <area|/route>`, `--check <a,b>`, `--repeat <n>`, `--full`, `--before` /
   `--no-before`, `--web` / `--no-web`, `--ios` / `--no-ios`,
   `--device <name>`, `--app <path.app>`. Android never runs.
+- A new or changed check must pass `--repeat 3` before you call it
+  verified: `node scripts/verify.mjs --only <area> --check <name> --repeat 3`.
+  A check that passes some runs and fails others is flaky, and fails the run.
+  A rerun that happens to pass proves nothing; don't rerun to get green.
+- A check that fails for a reason outside your PR goes in
+  `scripts/verify/quarantine.json` (check, platform, owner, reason, since)
+  in a PR of its own, with the owner told. It still runs and is reported,
+  but doesn't fail the run. `node scripts/verify.mjs --history` shows each
+  check's failure and flake rate over the runs on this Mac.
 - Never pass `--unattended` from an interactive session. It exists for CI and
   for runs nobody is watching.
 

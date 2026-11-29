@@ -12,7 +12,8 @@ import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stable
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
 import { strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
-import { runChecks } from "./lib/verifyChecks.mjs";
+import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks } from "./lib/verifyChecks.mjs";
+import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
 import { classify, isVersionOnlyDiff, planRun, planVerification, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
@@ -34,6 +35,8 @@ const MAP = JSON.parse(readFileSync(join(ROOT, "scripts/verify/feature-map.json"
 // reserved one by one next to it (verifyPorts.mjs).
 const LOCK_FILE = join(homedir(), ".cache/theshed-verify/verify.lock");
 const PORTS_DIR = join(homedir(), ".cache/theshed-verify/ports");
+// One file per run, so runs in different worktrees never write the same file.
+const HISTORY_DIR = join(homedir(), ".cache/theshed-verify/history");
 
 const HELP = `node scripts/verify.mjs [options]
 
@@ -47,6 +50,8 @@ any run on main.
   --full               run everything, whatever the diff: every area, before and after, web and iOS
   --only <area|/route> one area of scripts/verify/feature-map.json, or one route
   --before             also take before screenshots from the base
+  --repeat <n>         run each check n times in a row; one that passes only some of them fails the run (flaky)
+  --check <a,b>        run only these checks of the planned areas (with --repeat, to measure one check's flake rate)
   --base <ref>         compare against this ref (default origin/main)
   --unattended         unmapped files run everything instead of stopping (default when CI is set)
   --no-before          skip the before screenshots from the base
@@ -57,6 +62,7 @@ any run on main.
   --publish            push the screenshots to the verification-artifacts branch and print PR markdown
   --publish-only       publish the last run's screenshots without running anything
   --clean              stop anything a crashed run left behind, then exit
+  --history            print each check's pass and flake rate over the runs on this Mac, then exit
 
 iOS steps go one at a time on this Mac: a run waits while another worktree's
 run has the simulator, then carries on by itself. Start it and let it wait;
@@ -69,12 +75,19 @@ const choice = (flags, name) => {
   return flags.has(name) ? true : flags.has(`no-${name}`) ? false : null;
 };
 
+const repeatCount = (value) => {
+  if (value === undefined) return 1;
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 1 || count > 20) throw new Error("--repeat takes a whole number from 1 to 20");
+  return count;
+};
+
 const parseArgs = (argv) => {
   const flags = new Set();
   const values = {};
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i].replace(/^--/, "");
-    if (["only", "base", "device", "app"].includes(name)) {
+    if (["only", "base", "device", "app", "repeat", "check"].includes(name)) {
       const value = argv[++i];
       if (!value || value.startsWith("--")) throw new Error(`--${name} needs a value`);
       values[name] = value;
@@ -97,6 +110,9 @@ const parseArgs = (argv) => {
     app: values.app ?? null,
     publish: flags.has("publish"),
     publishOnly: flags.has("publish-only"),
+    history: flags.has("history"),
+    repeat: repeatCount(values.repeat),
+    checks: values.check?.split(",").filter(Boolean) ?? null,
   };
 };
 
@@ -299,24 +315,51 @@ process.on("exit", () => {
   releasePorts();
 });
 
+// Each step ends as pass, fail or warn (a soft step's failure). A failing
+// step stops the run only when later steps need what it makes (the base
+// tree, ports, a backend); lint, knip, typecheck and unit tests fail the run
+// but let the screens run too (`keepGoing`), so one run reports everything.
 const steps = [];
-const step = async (name, fn, { soft = false } = {}) => {
+const step = async (name, fn, { soft = false, keepGoing = false } = {}) => {
   const started = Date.now();
   log(`▶ ${name}`);
   try {
     const detail = await fn();
-    steps.push({ name, ok: true, seconds: Math.round((Date.now() - started) / 1000), detail: detail ?? "" });
+    steps.push({ name, status: "pass", seconds: Math.round((Date.now() - started) / 1000), detail: detail ?? "" });
     log(`✔ ${name}`);
     return true;
   } catch (error) {
-    const detail = String(error?.message ?? error).split("\n").slice(-8).join(" ").slice(0, 400);
-    steps.push({ name, ok: soft, warning: soft, seconds: Math.round((Date.now() - started) / 1000), detail });
+    const lines = String(error?.message ?? error).split("\n");
+    // A checks failure names every check on its later lines; keep them all.
+    const detail = (/checks? (failed|flaky)/.test(lines[0]) ? lines : lines.slice(-8)).join(" ").slice(0, 1200);
+    steps.push({ name, status: soft ? "warn" : "fail", seconds: Math.round((Date.now() - started) / 1000), detail });
     log(`${soft ? "⚠" : "✘"} ${name}: ${detail}`);
-    if (!soft) throw new StepFailed(name);
+    if (!soft && !keepGoing) throw new StepFailed(name);
     return false;
   }
 };
 class StepFailed extends Error {}
+
+// Every check result of the run, for report.json and the summary.
+const checkResults = [];
+const loadQuarantine = () =>
+  parseQuarantine(readFileSync(join(ROOT, "scripts/verify/quarantine.json"), "utf8"), (name, platform) =>
+    existsSync(join(CHECKS_DIR, `${name}.${platform === "web" ? "web.mjs" : "ios.yaml"}`))
+  );
+const timedOutWhy = `timed out after ${CHECK_LIMIT_SECONDS} s (verify's limit for one check)`;
+
+// Runs a platform's checks and records them. Resolves to the step's detail,
+// or throws naming every check that fell short, after all of them have run.
+// `screens` is what the route pass said, and whether it failed: the checks
+// run either way.
+const recordChecks = async ({ label, platform, checks, repeat, runOne, screens }) => {
+  const results = await runChecks(checks, runOne, { platform, repeat: label === "after" ? repeat : 1, quarantine: loadQuarantine() });
+  checkResults.push(...results.map((result) => ({ ...result, phase: label })));
+  const [first, ...why] = describeChecks(results).split("\n");
+  const detail = [[screens.text, first].filter(Boolean).join("; "), ...why].join("\n");
+  if (screens.failed || blocking(results).length > 0) throw new Error(detail);
+  return detail;
+};
 
 const run = (cmd, args, logFile) => () => {
   const result = spawnSync(cmd, args, { cwd: ROOT, env: ENV, encoding: "utf8" });
@@ -401,8 +444,9 @@ const appEnv = () => ({
 });
 
 const CHECKS_DIR = join(ROOT, "scripts/verify/checks");
-const planChecks = (areas, extension) =>
+const planChecks = (areas, extension, only = null) =>
   [...new Set(areas.flatMap((name) => MAP.areas[name]?.checks ?? []))]
+    .filter((name) => !only || only.includes(name))
     .map((name) => ({ name, file: join(CHECKS_DIR, `${name}.${extension}`) }))
     .filter(({ file }) => existsSync(file));
 const seedVariables = (seed) =>
@@ -410,7 +454,7 @@ const seedVariables = (seed) =>
     .filter(([, value]) => typeof value === "string" || typeof value === "number")
     .flatMap(([key, value]) => ["-e", `${key.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}=${value}`]);
 
-const runWeb = async (label, tree, work, routes, roles, out, checks = []) => {
+const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1) => {
   requireFreePort(PORTS.web);
   start("web", "npx", ["expo", "start", "--web", "--port", String(PORTS.web), "--clear"], {
     cwd: tree, env: appEnv(), marker: `--port ${PORTS.web}`, logFile: join(work, "logs/web.log"),
@@ -423,22 +467,22 @@ const runWeb = async (label, tree, work, routes, roles, out, checks = []) => {
     ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8" });
     writeFileSync(join(work, "logs/sweep.log"), `${result.stdout}\n${result.stderr}`);
     const summary = result.stdout.trim().split("\n").at(-1);
-    if (result.status !== 0) throw new Error(`${summary}\n${result.stdout.split("\n").filter((line) => /BROKEN|error/.test(line)).slice(0, 6).join("\n")}`);
-    let passed;
-    try {
-      passed = await runChecks(checks, async ({ name, file }) => {
+    const broken = result.stdout.split("\n").filter((line) => /BROKEN|error/.test(line)).slice(0, 6).join(" ");
+    return await recordChecks({
+      label, platform: "web", checks, repeat,
+      screens: { failed: result.status !== 0, text: result.status === 0 ? summary : `${summary} ${broken}`.trim() },
+      runOne: async ({ name, file }, attempt) => {
         const check = spawnSync("node", [
           file, "--base", `http://localhost:${PORTS.web}`, "--out", join(out, "checks"),
           "--seed", join(work, "convex/sweep-seed.json"),
-        ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8", timeout: 5 * 60_000 });
-        writeFileSync(join(work, `logs/check-${name}-web.log`), `${check.stdout}\n${check.stderr}`);
+        ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8", timeout: CHECK_LIMIT_SECONDS * 1000 });
+        const logFile = join(work, `logs/check-${name}-web${attempt > 1 ? `-${attempt}` : ""}.log`);
+        writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
         if (check.status === 0) return null;
-        return check.stdout.split("\n").filter((line) => line.startsWith("✘")).slice(0, 6).join(" ") || check.stderr.slice(-400);
-      });
-    } catch (error) {
-      throw new Error(`${summary}; ${error.message}`);
-    }
-    return passed.length > 0 ? `${summary} Checks passed: ${passed.join(", ")}.` : summary;
+        if (check.error?.code === "ETIMEDOUT") return timedOutWhy;
+        return check.stdout.split("\n").filter((line) => line.startsWith("✘")).slice(0, 6).join(" ") || check.stderr.slice(-400) || `exited ${check.status ?? check.signal}`;
+      },
+    });
   } finally {
     await stopRecorded("web");
   }
@@ -614,20 +658,24 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
   const child = spawn("maestro", args, { ...opts, stdio: ["ignore", "pipe", "pipe"] });
   let stdout = "";
   let stderr = "";
+  let timedOut = false;
   child.stdout.on("data", (chunk) => { stdout += chunk; });
   child.stderr.on("data", (chunk) => { stderr += chunk; });
-  const timer = setTimeout(() => child.kill("SIGTERM"), opts.timeout);
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill("SIGTERM");
+  }, opts.timeout);
   child.on("error", (error) => {
     clearTimeout(timer);
     reject(error);
   });
   child.on("close", (status) => {
     clearTimeout(timer);
-    resolve({ status, stdout, stderr });
+    resolve({ status, stdout, stderr, timedOut });
   });
 });
 
-const runIos = async (label, tree, work, routes, smoke, out, udid, checks = []) => {
+const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], repeat = 1) => {
   requireFreePort(PORTS.metro);
   const metroLog = join(work, "logs/metro.log");
   let frames;
@@ -652,20 +700,25 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = []) 
       cwd: work, env: ENV, timeout: 20 * 60_000,
     });
     writeFileSync(join(work, "logs/maestro.log"), `${result.stdout}\n${result.stderr}`);
-    if (result.status !== 0) throw new Error(`maestro failed, see ${relative(ROOT, join(work, "logs/maestro.log"))}\n${result.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join("\n")}`);
-    const passed = await runChecks(checks, async ({ name, file }) => {
-      mkdirSync(join(out, "checks"), { recursive: true });
-      const check = await runMaestro(["--device", udid, "test", file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
-        cwd: work, env: ENV, timeout: 5 * 60_000,
-      });
-      writeFileSync(join(work, `logs/check-${name}-ios.log`), `${check.stdout}\n${check.stderr}`);
-      if (check.status === 0) return null;
-      const failedLines = check.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join(" ");
-      return `see ${relative(ROOT, join(work, `logs/check-${name}-ios.log`))}${failedLines ? ` (${failedLines})` : ""}`;
-    });
-    const checked = passed.length > 0 ? `; checks passed: ${passed.join(", ")}` : "";
     const shots = readdirSync(out).filter((f) => f.endsWith(".png") && !f.endsWith(".frame.png")).length;
-    return (frames.moving.length > 0 ? `${shots} screenshots; still moving after ${FRAME_TRIES} frames: ${frames.moving.join(", ")}` : `${shots} screenshots, every one settled`) + checked;
+    const screens = result.status === 0
+      ? { failed: false, text: frames.moving.length > 0 ? `${shots} screenshots; still moving after ${FRAME_TRIES} frames: ${frames.moving.join(", ")}` : `${shots} screenshots, every one settled` }
+      : { failed: true, text: `maestro failed${result.timedOut ? " (timed out)" : ""}, see ${relative(ROOT, join(work, "logs/maestro.log"))} ${result.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join(" ")}`.trim() };
+    return await recordChecks({
+      label, platform: "ios", checks, repeat, screens,
+      runOne: async ({ name, file }, attempt) => {
+        mkdirSync(join(out, "checks"), { recursive: true });
+        const check = await runMaestro(["--device", udid, "test", file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
+          cwd: work, env: ENV, timeout: CHECK_LIMIT_SECONDS * 1000,
+        });
+        const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
+        writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
+        if (check.status === 0) return null;
+        if (check.timedOut) return `${timedOutWhy}, see ${relative(ROOT, logFile)}`;
+        const failedLines = check.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join(" ");
+        return `see ${relative(ROOT, logFile)}${failedLines ? ` (${failedLines})` : ""}`;
+      },
+    });
   } finally {
     frames?.close();
     spawnSync("xcrun", ["simctl", "status_bar", udid, "clear"]);
@@ -747,6 +800,15 @@ const main = async () => {
     return 0;
   }
 
+  if (args.history) {
+    const entries = existsSync(HISTORY_DIR)
+      ? readdirSync(HISTORY_DIR).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(HISTORY_DIR, f), "utf8")))
+      : [];
+    console.log(`${entries.length} run(s) recorded in ${HISTORY_DIR}\n`);
+    console.log(formatHistory(summarizeHistory(entries)));
+    return 0;
+  }
+
   if (args.publishOnly) {
     const artifacts = join(STATE, "artifacts", branchSlug());
     if (!existsSync(join(artifacts, "summary.md"))) throw new Error(`no finished run in ${relative(ROOT, artifacts)}`);
@@ -771,9 +833,22 @@ const main = async () => {
     log("Classify each file above in scripts/verify/feature-map.json (an area, a new area with its routes, core, or static), then rerun.");
     return 3;
   }
+  // A bad quarantine entry stops the run before anything starts.
+  const quarantine = loadQuarantine();
+  if (quarantine.length > 0) log(`quarantined (run and reported, not counted): ${quarantine.map((q) => `${q.check} on ${q.platform}, owner ${q.owner}`).join("; ")}`);
+  if (args.checks) {
+    const planned = new Set(plan.areas.flatMap((name) => MAP.areas[name]?.checks ?? []));
+    const unknown = args.checks.filter((name) => !planned.has(name));
+    if (unknown.length > 0) throw new Error(`--check ${unknown.join(", ")}: not a check of the planned areas (${[...planned].join(", ") || "none"})`);
+    log(`checks: only ${args.checks.join(", ")}`);
+  }
+  if (args.repeat > 1) log(`each check runs ${args.repeat} times in a row; one that passes only some of them fails the run`);
   if (args.dryRun) return 0;
 
   started = true;
+  const startedAt = new Date();
+  const commit = git("rev-parse", "HEAD");
+  const dirty = git("status", "--porcelain") !== "";
   await stopAll();
   rmSync(BASE_TREE, { recursive: true, force: true });
   const slug = branchSlug();
@@ -792,18 +867,18 @@ const main = async () => {
       if (changed.length === 0) return "unchanged on iOS and Android: over-the-air updates reach current builds";
       throw new Error(`changed on ${changed.join(" and ")}: phones there need a store build before they get this change`);
     }, { soft: true });
-    await step("lint", run("npx", ["eslint", ".", "--max-warnings", "0"], join(logs, "lint.log")));
-    await step("unused code (knip)", run("npx", ["knip"], join(logs, "knip.log")));
-    await step("typecheck", npm("typecheck", join(logs, "typecheck.log")));
+    await step("lint", run("npx", ["eslint", ".", "--max-warnings", "0"], join(logs, "lint.log")), { keepGoing: true });
+    await step("unused code (knip)", run("npx", ["knip"], join(logs, "knip.log")), { keepGoing: true });
+    await step("typecheck", npm("typecheck", join(logs, "typecheck.log")), { keepGoing: true });
     if (plan.unit.kind === "all") {
-      await step(plan.tier === "full" ? "unit tests with coverage" : "unit tests", npm(plan.tier === "full" ? "test:coverage" : "test", join(logs, "unit.log")));
+      await step(plan.tier === "full" ? "unit tests with coverage" : "unit tests", npm(plan.tier === "full" ? "test:coverage" : "test", join(logs, "unit.log")), { keepGoing: true });
     } else if (plan.unit.kind === "related" && plan.unit.files.length > 0) {
       await step("related unit tests", () => {
         const result = spawnSync("npx", ["vitest", "related", "--run", ...plan.unit.files], { cwd: ROOT, env: ENV, encoding: "utf8" });
         writeFileSync(join(logs, "unit.log"), `${result.stdout}\n${result.stderr}`);
         if (result.status !== 0) throw new Error(result.stdout.slice(-600));
         return result.stdout.match(/Tests\s+(.*)/)?.[1] ?? "";
-      });
+      }, { keepGoing: true });
     }
 
     if (plan.routes.length > 0 && (args.web || args.ios)) {
@@ -821,14 +896,14 @@ const main = async () => {
         const soft = label === "before";
         try {
           await step(`${label}: local backend`, () => startBackend(label, tree, work), { soft });
-          if (steps.at(-1).warning) continue;
+          if (steps.at(-1).status === "warn") continue;
           const seed = JSON.parse(readFileSync(join(work, "convex/sweep-seed.json"), "utf8"));
           const routes = resolveRoutes(plan.routes, seed);
           await runScreens({
-            web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, roles, join(artifacts, label, "web"), planChecks(plan.areas, "web.mjs")), { soft })),
+            web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, roles, join(artifacts, label, "web"), planChecks(plan.areas, "web.mjs", args.checks), args.repeat), { soft })),
             ios: args.ios && (async () => {
               await step(`${label}: iOS reset`, () => resetApp(udid, args.app), { soft });
-              await step(`${label}: iOS`, () => runIos(label, tree, work, routes, MAP.smoke, join(artifacts, label, "ios"), udid, planChecks(plan.areas, "ios.yaml")), { soft });
+              await step(`${label}: iOS`, () => runIos(label, tree, work, routes, MAP.smoke, join(artifacts, label, "ios"), udid, planChecks(plan.areas, "ios.yaml", args.checks), args.repeat), { soft });
             }),
             lockSimulator: () => step(`${label}: simulator lock`, takeLock),
             unlockSimulator: releaseLock,
@@ -841,9 +916,10 @@ const main = async () => {
     }
   } catch (error) {
     if (!(error instanceof StepFailed)) {
-      steps.push({ name: "verify", ok: false, detail: String(error?.stack ?? error).slice(0, 400) });
+      steps.push({ name: "verify", status: "fail", detail: String(error?.stack ?? error).slice(0, 400) });
       log(`✘ ${error?.message ?? error}`);
     }
+    steps.push({ name: "steps after it", status: "skip", detail: `not run: ${steps.at(-1).name} failed, and they need what it makes` });
     failed = true;
   } finally {
     await stopAll();
@@ -853,21 +929,26 @@ const main = async () => {
     rmSync(EXPO_TMP, { recursive: true, force: true });
   }
 
-  const summary = [
-    `# verify: ${plan.tier}`,
-    "",
-    ...plan.reasons.map((reason) => `- because ${reason}`),
-    ...(plan.unmapped.length ? ["", "Unmapped files (add them to scripts/verify/feature-map.json):", ...plan.unmapped.map((f) => `- \`${f}\``)] : []),
-    "",
-    "| Step | Result | Time | Detail |",
-    "| --- | --- | --- | --- |",
-    ...steps.map((s) => `| ${s.name} | ${s.warning ? "⚠ warning" : s.ok ? "✔ pass" : "✘ fail"} | ${s.seconds ?? "-"}s | ${String(s.detail).replace(/\|/g, "\\|").replace(/\n/g, " ")} |`),
-    "",
-  ].join("\n");
+  const finishedAt = new Date();
+  const report = {
+    schema: REPORT_SCHEMA,
+    commit, dirty, branch: git("rev-parse", "--abbrev-ref", "HEAD"), base: args.base, mergeBase,
+    startedAt: startedAt.toISOString(), finishedAt: finishedAt.toISOString(), seconds: Math.round((finishedAt - startedAt) / 1000),
+    repeat: args.repeat, changed: files, plan, coverage, steps, checks: checkResults,
+  };
+  report.verdict = failed ? "fail" : runVerdict(report);
+  writeFileSync(join(artifacts, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  try {
+    mkdirSync(HISTORY_DIR, { recursive: true });
+    writeFileSync(join(HISTORY_DIR, `${report.finishedAt.replace(/[:.]/g, "-")}-${process.pid}.json`), JSON.stringify(historyEntry(report)));
+  } catch (error) {
+    log(`couldn't record this run in ${HISTORY_DIR}: ${error?.message ?? error}`);
+  }
+  const summary = summaryMarkdown(report);
   writeFileSync(join(artifacts, "summary.md"), summary);
   console.log(`\n${summary}`);
-  log(`artifacts: ${artifacts}`);
-  const passed = !failed && steps.every((s) => s.ok);
+  log(`artifacts: ${artifacts} (report.json is the machine-readable record)`);
+  const passed = report.verdict === "pass";
   if (args.publish && passed) {
     try {
       log(`published ${publish(artifacts, slug)}`);
