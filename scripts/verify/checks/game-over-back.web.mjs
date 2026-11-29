@@ -27,8 +27,9 @@ const GAMES = [
   // Left alone, Hop bounces on its first platform for ever: this run plays
   // itself to 300 and falls off.
   { game: "hop", start: "?autoplay=300" },
-  // Left alone, Garden Dash runs into the first thing in your way.
-  { game: "chase", start: "" },
+  // Left alone, Garden Dash runs into the first thing in your way. Its
+  // course loads on first use, and a tap before then doesn't start it.
+  { game: "chase", start: "", ready: /to start/ },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -49,7 +50,7 @@ try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
-  for (const { game, start } of GAMES) {
+  for (const { game, start, ready } of GAMES) {
     try {
       if (start) {
         // A practice start is a route parameter: open the game straight on
@@ -63,6 +64,7 @@ try {
       const area = id("game-play-area");
       await area.waitFor();
       await page.waitForTimeout(1_000);
+      if (ready) await page.getByText(ready).first().waitFor({ timeout: 120_000 });
       const box = await area.boundingBox();
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await id("game-over").waitFor({ timeout: RUN_MS });

@@ -219,14 +219,13 @@ export const ChaseGame = ({
     active && !session.paused
   );
 
-  const faces = art
-    ? CHASERS.map((chaser) => (
-        <View key={chaser.name} style={styles.chaser}>
-          <art.CharacterHead look={chaser.look} size={30} />
-          <Text style={styles.chaserName}>{chaser.name}</Text>
-        </View>
-      ))
-    : null;
+  // Their names straight away; their faces once the art has loaded.
+  const faces = CHASERS.map((chaser) => (
+    <View key={chaser.name} style={styles.chaser}>
+      {art ? <art.CharacterHead look={chaser.look} size={30} /> : <View style={styles.loadingChaser} />}
+      <Text style={styles.chaserName}>{chaser.name}</Text>
+    </View>
+  ));
 
   return (
     <GameFrame
@@ -274,6 +273,7 @@ const styles = StyleSheet.create({
   chaser: { alignItems: "center", gap: 2 },
   chaserName: { ...typography.caption, color: fixedColours.games.text },
   loading: { width: 34, height: 34, borderRadius: 17, backgroundColor: fixedColours.games.loadingFace },
+  loadingChaser: { width: 30, height: 30, borderRadius: 15, backgroundColor: fixedColours.games.loadingFace },
   loadingBoard: { backgroundColor: c.sky },
   pills: { position: "absolute", left: spacing.sm, top: spacing.sm, right: spacing.sm, flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
   pill: {

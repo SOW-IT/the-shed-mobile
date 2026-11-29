@@ -46,6 +46,8 @@ const expect = async (page, what, ok) => {
 };
 
 const id = (page, testId) => page.getByTestId(testId).first();
+/** The start card once the course has loaded and a key can start the run. */
+const ready = (page) => page.getByText(/press an arrow, to start/).first().waitFor({ timeout: 120_000 });
 const playerX = async (page) => {
   const box = await id(page, "chase-player").boundingBox();
   return box ? box.x + box.width / 2 : NaN;
@@ -65,6 +67,7 @@ await run("play", async (page) => {
 
   // Start with a key; the run counts up. The picker keeps the arrow keys
   // while it has focus (they step through the characters), so focus leaves it first.
+  await ready(page);
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ArrowUp");
   await expect(page, "a key starts the run", id(page, "character-picker-chase").waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false));
@@ -115,7 +118,7 @@ await run("play", async (page) => {
 await run("autoplay", async (page) => {
   await page.goto(`${BASE}/games/chase?autoplay=300`);
   await id(page, "game-play-area").waitFor();
-  await page.waitForTimeout(1000);
+  await ready(page);
   await page.keyboard.press("ArrowUp");
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `${OUT}/chase-autoplay-running.png` });

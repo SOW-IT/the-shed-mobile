@@ -20,6 +20,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Wilfred T."
     timeout: 10000
+# The course and faces load on first use (a while on a dev build): the
+# card says so until a tap can start the run.
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-start"
