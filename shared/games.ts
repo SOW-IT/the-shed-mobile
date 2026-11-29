@@ -33,25 +33,25 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
 export const GAME_VERSIONS = [1, 2, 3] as const;
 export type GameVersion = (typeof GAME_VERSIONS)[number];
 
-/** Current playable version for each mini-game (Swoop moved to v3; others stay on v2). */
+/**
+ * Current playable version for each mini-game, as stored: Swoop moved to v3,
+ * and so did Hop (players call it Hop v2, VERSION_NAMES); others stay on v2.
+ */
 export const CURRENT_GAME_VERSION: Record<GameId, GameVersion> = {
   shooter: 2,
   runner: 2,
   flappy: 2,
   glider: 3,
-  hop: 2,
+  hop: 3,
 };
 
-/**
- * Leaderboard tabs shown for each game: current version first, previous
- * legacy board second. Hop came after v1, so it has no legacy board.
- */
+/** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
 export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
   shooter: [2, 1],
   runner: [2, 1],
   flappy: [2, 1],
   glider: [3, 2],
-  hop: [2],
+  hop: [3, 2],
 };
 
 /**
@@ -61,17 +61,24 @@ export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
  * the new version first, and a phone's first new-version runs aren't turned
  * away (and dropped from its queue).
  */
-export const NEWEST_SCORED_VERSION: Record<GameId, GameVersion> = {
-  ...CURRENT_GAME_VERSION,
-  // Hop v2 (stored as 3): new steering and a harder climb, on a fresh board.
-  hop: 3,
-};
+export const NEWEST_SCORED_VERSION: Record<GameId, GameVersion> = { ...CURRENT_GAME_VERSION };
 
 export const isGameVersion = (value: unknown): value is GameVersion =>
   (GAME_VERSIONS as readonly unknown[]).includes(value);
 
-export const versionLabel = (game: GameId, version: GameVersion): string =>
-  version === CURRENT_GAME_VERSION[game] ? `v${version}` : `v${version} (legacy)`;
+/**
+ * What players call a version, where it isn't the stored number. Hop launched
+ * on stored v2, so to players that's v1 and its stored v3 is v2. The stored
+ * numbers never change, so saved scores and boards keep their place.
+ */
+const VERSION_NAMES: Partial<Record<GameId, Partial<Record<GameVersion, string>>>> = {
+  hop: { 2: "v1", 3: "v2" },
+};
+
+export const versionLabel = (game: GameId, version: GameVersion): string => {
+  const name = VERSION_NAMES[game]?.[version] ?? `v${version}`;
+  return version === CURRENT_GAME_VERSION[game] ? name : `${name} (legacy)`;
+};
 
 export const versionOf = (version: GameVersion | undefined): GameVersion => version ?? 1;
 
@@ -97,10 +104,10 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     runner: { perSecond: 250, max: 2_000_000 },
     flappy: { perSecond: 3, max: 100_000 },
     glider: { perSecond: 2100, max: 2_000_000 },
-    // Hop scores a point per 2 units climbed, and nothing climbs faster than
-    // a spring's launch (1,305 units a second, so 653 points), so no run can
-    // average more. The cap is that pace for the longest run allowed
-    // (src/lib/games/hop.ts, checked by its tests).
+    // Launch Hop (players' v1). It scores a point per 2 units climbed, and
+    // nothing climbs faster than a spring's launch (1,305 units a second, so
+    // 653 points), so no run can average more. The cap is that pace for the
+    // longest run allowed (src/lib/games/hop.ts, checked by its tests).
     hop: { perSecond: 700, max: 15_000_000 },
   },
   3: {

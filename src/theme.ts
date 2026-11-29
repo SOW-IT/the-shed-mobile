@@ -516,12 +516,23 @@ export const fixedColours = {
         clouds: { paper: "#D7EAF2", grid: "#BDD8E4", margin: "#D9826A", ink: "#22313A", mark: "#5E7C8C", sketch: "#FFFFFF" },
         dusk: { paper: "#F2CBA4", grid: "#E3B38A", margin: "#B85A3E", ink: "#3A2418", mark: "#8E5A3A", sketch: "#FBE3C4" },
         night: { paper: "#1D2742", grid: "#33405F", margin: "#C9715A", ink: "#F3EFE0", mark: "#C8CCDD", sketch: "#F3EFE0" },
+        /** Past 10,000: a deep teal page with chalk aurora ribbons. */
+        aurora: { paper: "#0F2B33", grid: "#21454C", margin: "#D98A6E", ink: "#EAF6EE", mark: "#A8D5C6", sketch: "#E6F4EC" },
       },
+      /** The aurora's two chalk ribbons. */
+      auroraRibbons: ["#7FDDB5", "#B79BEA"],
       /** Outside the board: the same wash, darker, so it can't pass for page. */
       outside: "#000000",
       outsideShare: 0.12,
       normal: "#8DBF8B",
+      /**
+       * Moving platforms, and their tracks, by speed: slow blue, then violet,
+       * then a fast red-orange. Mid tones with the inked edge, so each reads
+       * on every page, night and aurora too.
+       */
       moving: "#7D9CC4",
+      movingMid: "#A47FCB",
+      movingFast: "#E0674A",
       track: "#7D9CC4",
       breakable: "#B98A5E",
       crack: "#5B3B22",

@@ -9,11 +9,13 @@ import {
   HOP_MAX_SCORE,
   HOP_PREVIEWS,
   hopAt,
+  curveAt,
   hopDifficulty,
   hopPage,
   hopScore,
   isHopPreview,
   JUMP_RISE,
+  landingSpread,
   landingTime,
   layRoute,
   MAX_ROUTE_GAP,
@@ -21,6 +23,7 @@ import {
   previewHop,
   routeReach,
   seamDistance,
+  speedShare,
   sideReach,
   SPRING_RISE,
   stageWeights,
@@ -33,7 +36,7 @@ import {
   type HopPlatform,
   type HopState,
 } from "./hop";
-import { HOP, HOP_LEVELS, HOP_STAGES } from "./hopTuning";
+import { HOP, HOP_CURVE, HOP_LEVELS, HOP_MIN_WIDTH, HOP_STAGES } from "./hopTuning";
 
 const W = 390;
 const H = 700;
@@ -41,11 +44,13 @@ const FRAME = 1 / 60;
 /** Board heights Hop is shown at: a short web window to a tall phone (GAME_VIEWS.hop). */
 const HEIGHTS = [640, 760, 900];
 const HALF_OVERLAP = HOP.platform.width / 2 + HOP.box.width / 2;
+/** Close enough to a platform's middle to let go and glide onto it. */
+const NEAR_ENOUGH = HOP.platform.width / 4;
 
 /** A run with only these platforms, and nothing more laid as it climbs. */
 const bare = (platforms: Partial<HopPlatform>[], over: Partial<HopState> = {}): HopState => ({
   ...newHop(W, H, 1),
-  platforms: platforms.map((p, i) => ({ id: 100 + i, kind: "normal", x: W / 2, y: 0, route: true, landedAt: null, ...p })),
+  platforms: platforms.map((p, i) => ({ id: 100 + i, kind: "normal", x: W / 2, y: 0, width: HOP.platform.width, route: true, landedAt: null, ...p })),
   gen: { y: 1e9, x: 0, spread: 0 },
   corridors: [],
   boostClearAt: 1e9,
@@ -328,21 +333,13 @@ describe("boosts", () => {
 });
 
 describe("steering", () => {
-  test("gets going quickly, turns round quicker, and glides a little when let go", () => {
-    let vx = 0;
-    let t = 0;
-    while (vx < HOP.maxSpeed) {
-      vx = steerSpeed(vx, 1, FRAME);
-      t += FRAME;
-    }
-    expect(t).toBeLessThan(0.16);
-    let turn = 0;
-    while (vx > 0) {
-      vx = steerSpeed(vx, -1, FRAME);
-      turn += FRAME;
-    }
-    expect(turn).toBeLessThan(t);
-    vx = HOP.maxSpeed;
+  test("full speed the very next step you hold a way, turning round included, and almost a dead stop when let go", () => {
+    expect(steerSpeed(0, 1, FRAME)).toBe(HOP.maxSpeed);
+    expect(steerSpeed(0, -1, FRAME)).toBe(-HOP.maxSpeed);
+    // Reversing: no slide the wrong way first.
+    expect(steerSpeed(HOP.maxSpeed, -1, FRAME)).toBe(-HOP.maxSpeed);
+    expect(steerSpeed(-HOP.maxSpeed, 1, FRAME)).toBe(HOP.maxSpeed);
+    let vx: number = HOP.maxSpeed;
     let glide = 0;
     let slid = 0;
     while (vx > 0) {
@@ -350,10 +347,20 @@ describe("steering", () => {
       slid += vx * FRAME;
       glide += FRAME;
     }
-    // Not icy: stopped within a third of a second, having slid about a platform's width.
-    expect(glide).toBeLessThan(0.35);
-    expect(slid).toBeGreaterThan(30);
-    expect(slid).toBeLessThan(HOP.platform.width * 1.2);
+    // Almost a dead stop: still within two frames, having slid a few units.
+    expect(glide).toBeLessThan(2.5 * FRAME);
+    expect(slid).toBeLessThan(8);
+  });
+
+  test("one tap moves you that way on the very next step, by a step at full speed", () => {
+    const still = bare([], { y: 500, vy: 0, camera: 0, x: W / 2, vx: 0 });
+    for (const steer of [-1, 1] as const) {
+      const next = stepHop(withSteer(still, steer), FRAME);
+      expect(next.x - still.x).toBeCloseTo(steer * HOP.maxSpeed * FRAME);
+      // And going the other way, it turns round in that same step.
+      const turned = stepHop(withSteer({ ...still, vx: -steer * HOP.maxSpeed }, steer), FRAME);
+      expect(turned.x - still.x).toBeCloseTo(steer * HOP.maxSpeed * FRAME);
+    }
   });
 
   test("keys and touch hold the same steering, which never changes how fast you can go", () => {
@@ -397,11 +404,51 @@ describe("every gap can be made", () => {
       vx: -HOP.maxSpeed,
       steer: 1,
     });
+    // Holding toward it, then letting go once over it: instant steering would carry you past a near one.
+    const target = state.platforms[1].x;
     let landed = false;
-    play(state, 1.2, FRAME, (s) => {
-      if (s.platforms[1].landedAt !== null) landed = true;
-    });
+    let current = state;
+    for (let t = 0; t < 1.2 && !landed; t += FRAME) {
+      const ahead = target - current.x;
+      current = stepHop(withSteer(current, ahead > NEAR_ENOUGH ? 1 : ahead < -NEAR_ENOUGH ? -1 : 0), FRAME);
+      if (current.platforms[1].landedAt !== null) landed = true;
+    }
     expect(landed).toBe(true);
+  });
+
+  test.each([
+    [80, 52],
+    [150, 44],
+    [MAX_ROUTE_GAP, 38],
+    [MAX_ROUTE_GAP, HOP_MIN_WIDTH],
+  ])("the furthest trip the route allows %d up onto a platform %d wide, from the worst start, lands", (dy, wide) => {
+    const reach = routeReach(dy) - (HOP.platform.width - wide) / 2;
+    expect(reach).toBeGreaterThan(0);
+    const from = 80;
+    const state = bare([{ y: 0, x: from }, { y: dy, x: from + Math.min(reach, W / 2), width: wide }], {
+      x: from - HALF_OVERLAP + 0.5,
+      y: 0,
+      vy: HOP.jumpSpeed,
+      vx: -HOP.maxSpeed,
+    });
+    const target = state.platforms[1].x;
+    let landed = false;
+    let current = state;
+    for (let t = 0; t < 1.2 && !landed; t += FRAME) {
+      const ahead = target - current.x;
+      current = stepHop(withSteer(current, ahead > wide / 4 ? 1 : ahead < -wide / 4 ? -1 : 0), FRAME);
+      if (current.platforms[1].landedAt !== null) landed = true;
+    }
+    expect(landed).toBe(true);
+  });
+
+  test("a narrow platform catches you only over its own width", () => {
+    const narrow = 40;
+    const edge = narrow / 2 + HOP.box.width / 2;
+    const on = stepHop(bare([{ y: 0, width: narrow }], { x: W / 2 + edge - 1, y: 4, vy: -300, landedAt: null }), FRAME);
+    expect(on.landedAt).not.toBeNull();
+    const off = stepHop(bare([{ y: 0, width: narrow }], { x: W / 2 + edge + 1, y: 4, vy: -300, landedAt: null }), FRAME);
+    expect(off.landedAt).toBeNull();
   });
 
   test("a gap taller than a bounce can reach is never part of the route", () => {
@@ -424,9 +471,9 @@ describe("every gap can be made", () => {
   const centre = (p: HopPlatform) => p.track?.centre ?? p.x;
   const spread = (p: HopPlatform) => p.track?.range ?? 0;
 
-  test.each(HEIGHTS)("on a board %d tall, from every route platform the next is in reach, in 40 climbs to 7,000 points", (height) => {
+  test.each(HEIGHTS)("on a board %d tall, from every route platform the next is in reach, narrow and sliding ones too, in 40 climbs to 30,000 points", (height) => {
     for (let seed = 1; seed <= 40; seed++) {
-      const state = layRoute(W, height, seed, 7000 * HOP.unitsPerPoint);
+      const state = layRoute(W, height, seed, 30_000 * HOP.unitsPerPoint);
       const route = steps(state);
       expect(route.length).toBeGreaterThan(50);
       for (let k = 1; k < route.length; k++) {
@@ -434,7 +481,7 @@ describe("every gap can be made", () => {
         expect(dy).toBeLessThanOrEqual(MAX_ROUTE_GAP);
         for (const from of route[k - 1]) {
           const reachable = route[k].some(
-            (to) => worstTrip(centre(from), spread(from), centre(to), spread(to), W) <= routeReach(dy) + 1e-9
+            (to) => worstTrip(centre(from), spread(from), centre(to), landingSpread(to), W) <= routeReach(dy) + 1e-9
           );
           expect(reachable, `seed ${seed}, step ${k}`).toBe(true);
         }
@@ -455,7 +502,7 @@ describe("every gap can be made", () => {
         if (!next) continue;
         checked++;
         const dy = next[0].y - decoy.y;
-        expect(next.some((to) => worstTrip(decoy.x, 0, centre(to), spread(to), W) <= routeReach(dy) + 1e-9)).toBe(true);
+        expect(next.some((to) => worstTrip(decoy.x, 0, centre(to), landingSpread(to), W) <= routeReach(dy) + 1e-9)).toBe(true);
       }
     }
     expect(checked).toBeGreaterThan(20);
@@ -496,24 +543,139 @@ describe("every gap can be made", () => {
 });
 
 describe("difficulty", () => {
-  test("climbs steadily, bringing each platform in at its height, and stops at its peak", () => {
-    const at = (points: number) => hopDifficulty(points);
-    expect(at(HOP_LEVELS.moving - 1).moving).toBe(0);
-    expect(at(HOP_LEVELS.moving).moving).toBeGreaterThan(0);
-    expect(at(HOP_LEVELS.breakable - 1).breakable).toBe(0);
-    expect(at(HOP_LEVELS.breakable).breakable).toBeGreaterThan(0);
-    expect(at(HOP_LEVELS.oneBounce - 1).oneBounce).toBe(0);
-    expect(at(HOP_LEVELS.oneBounce).oneBounce).toBeGreaterThan(0);
+  const at = (points: number) => hopDifficulty(points);
+  const harder = ["gapMin", "gapMax", "side", "speed", "range", "moving", "oneBounce", "oneBounceMoving", "breakable", "breakableMoving", "oneBounceDecoy"] as const;
+
+  test("one table, its rows climbing in points, every lever getting harder row by row", () => {
+    expect(HOP_CURVE.every((row, i) => i === 0 || row.at > HOP_CURVE[i - 1].at)).toBe(true);
+    for (let i = 1; i < HOP_CURVE.length; i++) {
+      const [a, b] = [HOP_CURVE[i - 1], HOP_CURVE[i]];
+      for (const key of harder) expect(b[key], `${key} at ${b.at}`).toBeGreaterThanOrEqual(a[key]);
+      expect(b.width).toBeLessThanOrEqual(a.width);
+      expect(b.spring).toBeLessThanOrEqual(a.spring);
+    }
+    // The table's own numbers come back at its rows.
+    for (const row of HOP_CURVE) {
+      expect(at(row.at).speed).toBeCloseTo(row.speed, 9);
+      expect(at(row.at).width).toBeCloseTo(row.width, 9);
+    }
+  });
+
+  test("rises smoothly, with no cliff or kink, from the opening to far past the last row", () => {
+    const keys = [...harder, "width", "spring"] as const;
+    for (const key of keys) {
+      const values = HOP_CURVE.map((row) => row[key]);
+      const span = Math.max(...values) - Math.min(...values);
+      let lastStep: number | null = null;
+      for (let points = 0; points < 40_000; points += 10) {
+        const step = curveAt(key, points + 10) - curveAt(key, points);
+        // Never back the easy way, and no jump bigger than a sliver of the whole climb.
+        if (key === "width" || key === "spring") expect(step, `${key} at ${points}`).toBeLessThanOrEqual(1e-9);
+        else expect(step, `${key} at ${points}`).toBeGreaterThanOrEqual(-1e-9);
+        expect(Math.abs(step), `${key} at ${points}`).toBeLessThan(span * 0.01 + 1e-9);
+        // The rate changes gently too: no kink at a row.
+        if (lastStep !== null) expect(Math.abs(step - lastStep), `${key} at ${points}`).toBeLessThan(span * 0.002 + 1e-9);
+        lastStep = step;
+      }
+    }
+  });
+
+  test("night at 5,000 is a real challenge, and by 15,000 it's really hard, still inside what a jump can do", () => {
+    const [start, night, hard] = [at(0), at(5000), at(15_000)];
+    expect(night.width).toBeLessThan(start.width * 0.8);
+    expect(hard.width).toBeLessThan(start.width * 0.6);
+    expect(hard.width).toBeGreaterThanOrEqual(HOP_MIN_WIDTH);
+    expect(HOP_MIN_WIDTH).toBeGreaterThan(HOP.box.width * 0.8);
+    expect(night.speed).toBeGreaterThan(start.speed * 2.5);
+    expect(hard.speed).toBeGreaterThan(start.speed * 5);
+    expect(hard.speed).toBeLessThan(HOP.maxSpeed);
+    expect(hard.side).toBeGreaterThan(0.6);
+    expect(hard.side).toBeLessThan(1);
+    // Fewer plain platforms the higher you go.
+    const plain = (d: ReturnType<typeof at>) => 1 - d.moving - d.oneBounce;
+    expect(plain(start)).toBe(1);
+    expect(plain(night)).toBeLessThan(0.55);
+    expect(plain(hard)).toBeLessThan(0.25);
+    expect(plain(at(1e7))).toBeGreaterThan(0.1);
+    expect(at(1e9).gapMax).toBeLessThanOrEqual(MAX_ROUTE_GAP);
+    expect(at(1e9).width).toBe(HOP_MIN_WIDTH);
+  });
+
+  test("brings each boost in at its height, and springs get rarer", () => {
+    expect(at(HOP_LEVELS.propeller - 1).propeller).toBe(0);
+    expect(at(HOP_LEVELS.propeller).propeller).toBeGreaterThan(0);
     expect(at(HOP_LEVELS.jetpack - 1).jetpack).toBe(0);
     expect(at(HOP_LEVELS.jetpack).jetpack).toBeGreaterThan(0);
-    expect(at(0).spring).toBeGreaterThan(at(HOP_LEVELS.peak).spring);
-    for (let points = 0; points < HOP_LEVELS.peak; points += 250) {
-      expect(at(points + 250).gapMax).toBeGreaterThanOrEqual(at(points).gapMax);
-      expect(at(points + 250).gapMin).toBeGreaterThanOrEqual(at(points).gapMin);
+    expect(at(0).spring).toBeGreaterThan(at(5000).spring);
+    expect(at(5000).spring).toBeGreaterThan(at(15_000).spring);
+  });
+
+  /** One route platform per step (a corridor's twin left out), lowest first. */
+  const stepsBetween = (state: HopState, from: number, to: number) =>
+    state.platforms
+      .filter((p) => p.route && p.y >= from * HOP.unitsPerPoint && p.y < to * HOP.unitsPerPoint)
+      .sort((a, b) => a.y - b.y || a.id - b.id)
+      .filter((p, i, all) => i === 0 || all[i - 1].y !== p.y);
+  const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / Math.max(1, values.length);
+
+  test("as you climb the platforms get narrower, faster and further across, in a real climb", () => {
+    // How far across a step is, for the player: the worst trip it can ask
+    // for (from anywhere on one, onto the other wherever it's slid to), as a
+    // share of what the jump can steer. A sliding platform's track counts.
+    const bands = [
+      [0, 1000],
+      [4500, 5500],
+      [9500, 10_500],
+      [14_500, 15_500],
+    ] as const;
+    const states = [1, 2, 3, 4, 5].map((seed) => layRoute(W, H, seed, 16_000 * HOP.unitsPerPoint));
+    const measure = ([from, to]: readonly [number, number]) => {
+      const steps = states.map((state) => stepsBetween(state, from, to));
+      const platforms = steps.flat();
+      const across = steps.flatMap((band) =>
+        band.slice(1).map((to, i) => {
+          const from = band[i];
+          const trip = worstTrip(from.track?.centre ?? from.x, from.track?.range ?? 0, to.track?.centre ?? to.x, landingSpread(to), W);
+          return trip / Math.min(routeReach(to.y - from.y), W / 2);
+        })
+      );
+      return {
+        width: mean(platforms.map((p) => p.width)),
+        across: mean(across),
+        speed: mean(platforms.filter((p) => p.track).map((p) => p.track!.speed)),
+        plain: platforms.filter((p) => p.kind === "normal").length / platforms.length,
+      };
+    };
+    const [opening, five, ten, fifteen] = bands.map(measure);
+    for (const [easier, tougher] of [
+      [opening, five],
+      [five, ten],
+      [ten, fifteen],
+    ] as const) {
+      expect(tougher.width).toBeLessThan(easier.width);
+      expect(tougher.across).toBeGreaterThan(easier.across);
+      expect(tougher.plain).toBeLessThan(easier.plain);
     }
-    expect(at(HOP_LEVELS.peak * 10)).toEqual(at(HOP_LEVELS.peak));
-    expect(HOP_LEVELS.peak).toBeGreaterThanOrEqual(4000);
-    expect(HOP_LEVELS.peak).toBeLessThanOrEqual(5000);
+    expect(ten.speed).toBeGreaterThan(five.speed);
+    expect(fifteen.speed).toBeGreaterThan(ten.speed);
+    // By 15,000 nearly every step asks for almost all the steering a jump has.
+    expect(fifteen.across).toBeGreaterThan(0.85);
+    expect(opening.across).toBeLessThan(0.6);
+  });
+
+  test("higher up, each harder platform turns up: narrow, fast, sliding decoys and their mixes", () => {
+    const state = layRoute(W, H, 5, 14_000 * HOP.unitsPerPoint);
+    const high = state.platforms.filter((p) => p.y > 6000 * HOP.unitsPerPoint);
+    const count = (test: (p: HopPlatform) => boolean) => high.filter(test).length;
+    const narrow = (p: HopPlatform) => p.width < 50;
+    expect(count((p) => p.route && p.kind === "normal" && narrow(p))).toBeGreaterThan(5);
+    expect(count((p) => p.route && p.kind === "moving" && narrow(p))).toBeGreaterThan(5);
+    expect(count((p) => p.route && p.kind === "oneBounce" && !!p.track)).toBeGreaterThan(5);
+    expect(count((p) => !p.route && p.kind === "breakable" && !!p.track)).toBeGreaterThan(5);
+    expect(count((p) => !p.route && p.kind === "breakable" && narrow(p))).toBeGreaterThan(5);
+    // None narrower than the narrowest, and every one in the opening nearly full width.
+    expect(state.platforms.every((p) => p.width >= HOP_MIN_WIDTH - 1e-9)).toBe(true);
+    expect(state.platforms.filter((p) => p.y < 600 * HOP.unitsPerPoint).every((p) => p.width >= 60)).toBe(true);
   });
 
   test("the opening is mostly normal platforms with generous gaps", () => {
@@ -524,12 +686,26 @@ describe("difficulty", () => {
     const gaps = ys.slice(1).map((y, i) => y - ys[i]);
     expect(Math.max(...gaps)).toBeLessThan(JUMP_RISE * 0.5);
   });
+
+  test("a moving platform's colour follows its speed, from slow to fast", () => {
+    expect(speedShare(at(0).speed)).toBe(0);
+    expect(speedShare(at(5000).speed)).toBeGreaterThan(0.3);
+    expect(speedShare(at(15_000).speed)).toBeGreaterThan(0.9);
+    for (let speed = 0; speed < 300; speed += 5) expect(speedShare(speed + 5)).toBeGreaterThanOrEqual(speedShare(speed));
+  });
 });
 
-const botRun = (height: number, seed: number, until: number, each?: (s: HopState, before: HopState) => void) => {
+const botRun = (
+  height: number,
+  seed: number,
+  until: number,
+  each?: (s: HopState, before: HopState) => void,
+  turned?: (from: -1 | 0 | 1, to: -1 | 0 | 1) => void
+) => {
   let state = newHop(W, height, seed);
   for (let i = 0; i < 60 * 600 && !state.over && state.score < until; i++) {
     const before = withSteer(state, autoSteer(state));
+    turned?.(state.steer, before.steer);
     state = stepHop(before, FRAME);
     each?.(state, before);
   }
@@ -537,11 +713,30 @@ const botRun = (height: number, seed: number, until: number, each?: (s: HopState
 };
 
 describe("a whole climb", () => {
-  test.each(HEIGHTS)("a careful player on a board %d tall gets past peak difficulty", (height) => {
+  test("the bot that plays test builds' runs steers cleanly: it never flips straight from one way to the other", () => {
+    let flips = 0;
+    let steered = 0;
+    botRun(H, 3, 1500, (_, before) => {
+      if (before.steer !== 0) steered++;
+    }, (from, to) => {
+      if (from !== 0 && to === -from) flips++;
+    });
+    expect(steered).toBeGreaterThan(100);
+    // Turning round for a new target now and then, not every frame.
+    expect(flips).toBeLessThan(steered / 20);
+  });
+
+
+  test.each(HEIGHTS)("a careful player on a board %d tall gets past night, at 5,000", (height) => {
     for (const seed of [11, 12, 13, 14]) {
-      const state = botRun(height, seed, HOP_LEVELS.peak + 500);
-      expect(state.score, `seed ${seed}`).toBeGreaterThanOrEqual(HOP_LEVELS.peak + 500);
+      const state = botRun(height, seed, 5500);
+      expect(state.score, `seed ${seed}`).toBeGreaterThanOrEqual(5500);
     }
+  });
+
+  test.each([11, 12, 13, 14, 15, 16])("a careful player climbs past 15,000 points, where it's really hard, through every harder platform (seed %d)", (seed) => {
+    const state = botRun(H, seed, 15_500);
+    expect(state.score).toBeGreaterThanOrEqual(15_500);
   });
 
   test("storage, effects and corridors stay bounded however long the climb", () => {
@@ -714,15 +909,19 @@ describe("the page", () => {
   // Greys, each stage its own, written out without a colour literal.
   const grey = (level: number) => `#${level.toString(16).padStart(2, "0").repeat(3)}`;
   const swatch = (hex: string) => ({ paper: hex, grid: hex, margin: hex, ink: hex, mark: hex, sketch: hex });
-  const palette: HopPalette = { morning: swatch(grey(240)), clouds: swatch(grey(200)), dusk: swatch(grey(160)), night: swatch(grey(30)) };
+  const palette: HopPalette = { morning: swatch(grey(240)), clouds: swatch(grey(200)), dusk: swatch(grey(160)), night: swatch(grey(30)), aurora: swatch(grey(50)) };
 
-  test("washes from morning through clouds and dusk to a night that stays", () => {
+  test("washes from morning through clouds and dusk to night at 5,000, then the aurora from 10,000 on", () => {
     expect(stageWeights(0).morning).toBe(1);
-    expect(stageWeights(1300).clouds).toBe(1);
-    expect(stageWeights(2300).dusk).toBe(1);
-    expect(stageWeights(3000).night).toBe(1);
-    expect(stageWeights(250_000).night).toBe(1);
-    for (let points = 0; points < 3200; points += 37) {
+    expect(stageWeights(2100).clouds).toBe(1);
+    expect(stageWeights(3650).dusk).toBe(1);
+    expect(stageWeights(4999).night).toBeLessThan(1);
+    expect(stageWeights(5000).night).toBe(1);
+    expect(stageWeights(8000).night).toBe(1);
+    expect(stageWeights(9999).aurora).toBeLessThan(1);
+    expect(stageWeights(10_000).aurora).toBe(1);
+    expect(stageWeights(250_000).aurora).toBe(1);
+    for (let points = 0; points < 12_000; points += 37) {
       const weights = Object.values(stageWeights(points));
       expect(weights.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
     }
@@ -734,7 +933,9 @@ describe("the page", () => {
     expect(hopPage(5000, palette).paper).toBe(grey(30));
     expect(hopPage(5000, palette).dark).toBe(true);
     expect(hopPage(0, palette).dark).toBe(false);
-    const between = hopPage(825, palette).paper;
+    expect(hopPage(10_000, palette).paper).toBe(grey(50));
+    expect(hopPage(9400, palette).dark).toBe(true);
+    const between = hopPage(1400, palette).paper;
     expect(between).not.toBe(grey(240));
     expect(between).not.toBe(grey(200));
   });

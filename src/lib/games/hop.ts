@@ -5,7 +5,7 @@
 // sides.
 import { CURRENT_GAME_VERSION, SCORE_LIMITS } from "../../../shared/games";
 import { blend } from "./glider";
-import { HOP, HOP_DIFFICULTY, HOP_LEVELS, HOP_STAGES } from "./hopTuning";
+import { HOP, HOP_CURVE, HOP_EXTRAS, HOP_LEVELS, HOP_MIN_WIDTH, HOP_SPEED_TONES, HOP_STAGES } from "./hopTuning";
 import { between, random } from "./random";
 
 export type PlatformKind = "normal" | "moving" | "breakable" | "oneBounce";
@@ -17,6 +17,8 @@ export type HopPlatform = {
   /** The middle of its top edge. */
   x: number;
   y: number;
+  /** Narrower higher up; HOP.platform.width at most. */
+  width: number;
   /** A moving platform's track: its middle, how far either side it goes, and how fast. */
   track?: { centre: number; range: number; speed: number; dir: 1 | -1 };
   spring?: { offset: number; firedAt: number | null };
@@ -28,7 +30,7 @@ export type HopPlatform = {
 
 type EffectAt = { x: number; y: number; at: number };
 type EffectBody =
-  | (EffectAt & { kind: "break" })
+  | (EffectAt & { kind: "break"; width: number })
   | (EffectAt & { kind: "chalk" })
   | (EffectAt & { kind: "pickup"; boost: BoostKind })
   | (EffectAt & { kind: "drop"; boost: BoostKind; vx: number; facing: -1 | 1 });
@@ -81,7 +83,6 @@ export const HOP_MAX_SCORE = SCORE_LIMITS[CURRENT_GAME_VERSION.hop].hop.max;
 
 const g = HOP.gravity;
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
-const lerp = ([from, to]: readonly [number, number], t: number) => from + (to - from) * t;
 
 export const wrapX = (x: number, width: number) => ((x % width) + width) % width;
 
@@ -105,17 +106,20 @@ export const landingTime = (dy: number, speed: number = HOP.jumpSpeed) => {
 };
 
 /**
- * How far sideways you can get in t seconds at worst: moving full speed the
- * wrong way to begin with, turning, then going flat out.
+ * How far sideways the route counts on you getting in t seconds: moving full
+ * speed the wrong way to begin with, turning, then going flat out, as if
+ * steering took a moment (HOP.routeSteer). Steering is instant, so you
+ * always get further than this.
  */
 export const sideReach = (t: number) => {
   const v = HOP.maxSpeed;
-  const turn = v / HOP.reverse;
-  const back = (v * v) / (2 * HOP.reverse);
-  if (t <= turn) return -(v * t - 0.5 * HOP.reverse * t * t);
+  const { accel, reverse } = HOP.routeSteer;
+  const turn = v / reverse;
+  const back = (v * v) / (2 * reverse);
+  if (t <= turn) return -(v * t - 0.5 * reverse * t * t);
   const u = t - turn;
-  const speedUp = v / HOP.accel;
-  const ahead = u <= speedUp ? 0.5 * HOP.accel * u * u : (v * v) / (2 * HOP.accel) + v * (u - speedUp);
+  const speedUp = v / accel;
+  const ahead = u <= speedUp ? 0.5 * accel * u * u : (v * v) / (2 * accel) + v * (u - speedUp);
   return ahead - back;
 };
 
@@ -130,12 +134,9 @@ export const routeReach = (dy: number) => {
 export const worstTrip = (a: number, aSpread: number, b: number, bSpread: number, width: number) =>
   Math.min(width / 2, seamDistance(a, b, width) + aSpread + bSpread);
 
-/** Steering for one step: quick to start, quicker to turn round, a short glide when let go. */
-export const steerSpeed = (vx: number, steer: -1 | 0 | 1, dt: number) => {
-  if (steer === 0) return Math.sign(vx) * Math.max(0, Math.abs(vx) - HOP.glide * dt);
-  const push = vx * steer < 0 ? HOP.reverse : HOP.accel;
-  return Math.max(-HOP.maxSpeed, Math.min(HOP.maxSpeed, vx + steer * push * dt));
-};
+/** Steering for one step: full speed the way you hold, straight away, and a short glide when let go. */
+export const steerSpeed = (vx: number, steer: -1 | 0 | 1, dt: number) =>
+  steer === 0 ? Math.sign(vx) * Math.max(0, Math.abs(vx) - HOP.glide * dt) : steer * HOP.maxSpeed;
 
 const flightOf = (kind: BoostKind) => HOP[kind];
 const fadeFrom = (kind: BoostKind) => flightOf(kind).seconds - HOP.boostFade.seconds;
@@ -168,32 +169,66 @@ export const flightRise = (kind: BoostKind) => flightClimb(kind, flightOf(kind).
 export const CORRIDOR_DEPTH = 380;
 
 const pointsAt = (altitude: number) => Math.max(0, altitude) / HOP.unitsPerPoint;
-const levelAt = (points: number) => clamp01(points / HOP_LEVELS.peak);
-const after = (points: number, from: number, range: readonly [number, number]) =>
-  points < from ? 0 : lerp(range, clamp01((points - from) / (HOP_LEVELS.peak - from)));
 
-/** How hard the climb is at this many points: the gap range and each platform's chance. */
+type CurveRow = (typeof HOP_CURVE)[number];
+type CurveKey = Exclude<keyof CurveRow, "at">;
+const CURVE_KEYS = Object.keys(HOP_CURVE[0]).filter((key): key is CurveKey => key !== "at");
+
+/**
+ * The slope a monotone curve through each row takes there (Fritsch and
+ * Carlson): flat where the numbers turn or level off, so between two rows the
+ * curve never goes past either, and smooth through every row.
+ */
+const slopesOf = (key: CurveKey) => {
+  const xs = HOP_CURVE.map((row) => row.at);
+  const ys = HOP_CURVE.map((row) => row[key] as number);
+  const secants = xs.slice(1).map((x, i) => (ys[i + 1] - ys[i]) / (x - xs[i]));
+  const slopes = ys.map((_, i) => {
+    if (i === 0) return secants[0];
+    // Flat at the last row, so it holds past it with no kink.
+    if (i === ys.length - 1) return 0;
+    const [a, b] = [secants[i - 1], secants[i]];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  return { xs, ys, slopes };
+};
+const CURVES = Object.fromEntries(CURVE_KEYS.map((key) => [key, slopesOf(key)])) as Record<CurveKey, ReturnType<typeof slopesOf>>;
+
+/** One number of the climb at this many points, along HOP_CURVE. */
+export const curveAt = (key: CurveKey, points: number) => {
+  const { xs, ys, slopes } = CURVES[key];
+  const p = Math.max(0, points);
+  if (p >= xs[xs.length - 1]) return ys[ys.length - 1];
+  const i = xs.findIndex((x, k) => p >= x && p < xs[k + 1]);
+  const h = xs[i + 1] - xs[i];
+  const t = (p - xs[i]) / h;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * slopes[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * slopes[i + 1]
+  );
+};
+
+/** How hard the climb is at this many points: HOP_CURVE's row for it, and the boosts. */
 export const hopDifficulty = (points: number) => {
-  const t = levelAt(points);
+  const p = Math.max(0, points);
+  const row = Object.fromEntries(CURVE_KEYS.map((key) => [key, Math.max(0, curveAt(key, p))])) as Record<CurveKey, number>;
   return {
-    gapMin: lerp(HOP_DIFFICULTY.gapMin, t),
-    gapMax: Math.min(MAX_ROUTE_GAP, lerp(HOP_DIFFICULTY.gapMax, t)),
-    moving: after(points, HOP_LEVELS.moving, HOP_DIFFICULTY.movingChance),
-    movingSpeed: lerp(HOP_DIFFICULTY.movingSpeed, t),
-    movingRange: lerp(HOP_DIFFICULTY.movingRange, t),
-    breakable: after(points, HOP_LEVELS.breakable, HOP_DIFFICULTY.breakableChance),
-    oneBounce: after(points, HOP_LEVELS.oneBounce, HOP_DIFFICULTY.oneBounceChance),
-    oneBounceDecoy: after(points, HOP_LEVELS.oneBounce, HOP_DIFFICULTY.oneBounceDecoyChance),
-    spring: lerp(HOP_DIFFICULTY.springChance, t),
-    propeller: points < HOP_LEVELS.propeller ? 0 : HOP_DIFFICULTY.propellerChance,
-    jetpack: points < HOP_LEVELS.jetpack ? 0 : HOP_DIFFICULTY.jetpackChance,
+    ...row,
+    width: Math.max(HOP_MIN_WIDTH, Math.min(HOP.platform.width, row.width)),
+    gapMax: Math.min(MAX_ROUTE_GAP, row.gapMax),
+    propeller: p < HOP_LEVELS.propeller ? 0 : HOP_EXTRAS.propellerChance,
+    jetpack: p < HOP_LEVELS.jetpack ? 0 : HOP_EXTRAS.jetpackChance,
   };
 };
 
+/** How far along the slow-to-fast colour a moving platform is: 0 slow, 1 fast. */
+export const speedShare = (speed: number) => clamp01((speed - HOP_SPEED_TONES.slow) / (HOP_SPEED_TONES.fast - HOP_SPEED_TONES.slow));
+
 const PW = HOP.platform.width;
 
-const addPlatform = (state: HopState, platform: Omit<HopPlatform, "id" | "landedAt">) => {
-  const made: HopPlatform = { ...platform, id: state.nextId++, landedAt: null };
+const addPlatform = (state: HopState, platform: Omit<HopPlatform, "id" | "landedAt" | "width"> & { width?: number }) => {
+  const made: HopPlatform = { width: PW, ...platform, id: state.nextId++, landedAt: null };
   state.platforms.push(made);
   return made;
 };
@@ -203,9 +238,24 @@ const inCorridor = (state: HopState, y: number) => state.corridors.some((c) => y
 /** Far enough from a platform (and its whole track) not to crowd it. */
 const clearOf = (state: HopState, x: number, platform: { x: number; track?: HopPlatform["track"] }) => {
   const centre = platform.track?.centre ?? platform.x;
-  const range = platform.track?.range ?? 0;
-  return seamDistance(x, centre, state.width) > PW + 8 + range;
+  return seamDistance(x, centre, state.width) > PW + 8 + (platform.track?.range ?? 0);
 };
+
+/**
+ * How far either side of a platform's middle the route treats a landing on
+ * it as being: anywhere along its track, and the width it's short of a full
+ * platform, since a narrow one needs you nearer its middle.
+ */
+export const landingSpread = (platform: Pick<HopPlatform, "width" | "track">) =>
+  (platform.track?.range ?? 0) + (PW - platform.width) / 2;
+
+/** A track for a platform at x, this far either side, at this level's speed. */
+const trackFor = (state: HopState, x: number, range: number, speed: number): NonNullable<HopPlatform["track"]> => ({
+  centre: x,
+  range,
+  speed: speed * between(state, 0.8, 1.1),
+  dir: random(state) < 0.5 ? -1 : 1,
+});
 
 const addCorridor = (state: HopState, corridor: Corridor) => {
   state.corridors.push(corridor);
@@ -217,7 +267,7 @@ const addExtras = (state: HopState, platform: HopPlatform, points: number) => {
   const level = hopDifficulty(points);
   if (platform.y < state.boostClearAt) return;
   const roll = random(state);
-  const offset = between(state, -PW / 2 + 14, PW / 2 - 14);
+  const offset = between(state, -platform.width / 2 + 14, platform.width / 2 - 14);
   if (roll < level.jetpack || roll < level.jetpack + level.propeller) {
     const kind: BoostKind = roll < level.jetpack ? "jetpack" : "propeller";
     platform.item = { kind, offset };
@@ -231,6 +281,10 @@ const addExtras = (state: HopState, platform: HopPlatform, points: number) => {
   }
 };
 
+/** A route platform's width: the climb's, give or take a little. */
+const widthAt = (state: HopState, level: ReturnType<typeof hopDifficulty>) =>
+  Math.max(HOP_MIN_WIDTH, Math.min(PW, level.width * between(state, 1 - HOP_EXTRAS.widthJitter, 1 + HOP_EXTRAS.widthJitter)));
+
 /** The next platform you can always reach, and the decoys and twins around it. */
 const addRouteStep = (state: HopState) => {
   const prev = state.gen;
@@ -239,22 +293,41 @@ const addRouteStep = (state: HopState) => {
   const level = hopDifficulty(points);
   let dy = between(state, level.gapMin, level.gapMax);
   const corridor = inCorridor(state, prev.y + dy) || inCorridor(state, prev.y + level.gapMin);
-  if (corridor) dy = between(state, HOP_DIFFICULTY.corridorGap[0], HOP_DIFFICULTY.corridorGap[1]);
+  if (corridor) dy = between(state, HOP_EXTRAS.corridorGap[0], HOP_EXTRAS.corridorGap[1]);
   const roll = random(state);
   let kind: PlatformKind = "normal";
   if (!corridor && roll < level.moving) kind = "moving";
   else if (!corridor && roll < level.moving + level.oneBounce) kind = "oneBounce";
+  // Higher up, one-bounce platforms slide too.
+  const slides = kind === "moving" || (kind === "oneBounce" && random(state) < level.oneBounceMoving);
+  let platformWidth = corridor ? PW : widthAt(state, level);
 
   let placed: { x: number; range: number } | null = null;
   for (let attempt = 0; attempt < 12 && placed === null; attempt++) {
-    const range = kind === "moving" ? between(state, level.movingRange * 0.6, level.movingRange) : 0;
-    const x = corridor ? between(state, 0, width) : between(state, PW / 2 + range, width - PW / 2 - range);
-    if (worstTrip(prev.x, prev.spread, x, range, width) <= routeReach(dy)) placed = { x, range };
-    else if (attempt % 2 === 1) dy = Math.max(level.gapMin * 0.5, dy * 0.88);
+    const range = slides ? between(state, level.range * 0.6, level.range) : 0;
+    if (corridor) {
+      placed = { x: between(state, 0, width), range };
+      break;
+    }
+    // The most it may sit across: whatever the jump can steer, less where on
+    // each platform (and its track) you might be. It sits at least `side` of
+    // that across, so higher up the route zigzags further.
+    const spread = landingSpread({ width: platformWidth, track: range > 0 ? { centre: 0, range, speed: 0, dir: 1 } : undefined });
+    const spare = Math.min(width / 2, routeReach(dy) - prev.spread - spread);
+    if (spare >= 0) {
+      const across = between(state, level.side * spare, spare);
+      const way = random(state) < 0.5 ? -1 : 1;
+      // A sliding platform's whole track stays on the board; try the other way first.
+      const fits = (x: number) => range === 0 || (x >= PW / 2 + range && x <= width - PW / 2 - range);
+      const x = [way, -way].map((w) => wrapX(prev.x + w * across, width)).find(fits);
+      if (x !== undefined && worstTrip(prev.x, prev.spread, x, spread, width) <= routeReach(dy)) placed = { x, range };
+    }
+    if (placed === null && attempt % 2 === 1) dy = Math.max(level.gapMin * 0.5, dy * 0.88);
   }
   if (placed === null) {
     // Straight above, low enough that any jump reaches it from anywhere.
     kind = "normal";
+    platformWidth = PW;
     dy = Math.min(dy, 60);
     placed = { x: prev.x, range: 0 };
   }
@@ -263,19 +336,12 @@ const addRouteStep = (state: HopState) => {
     kind,
     x: placed.x,
     y,
+    width: platformWidth,
     route: true,
-    ...(kind === "moving"
-      ? {
-          track: {
-            centre: placed.x,
-            range: placed.range,
-            speed: level.movingSpeed * between(state, 0.8, 1.1),
-            dir: random(state) < 0.5 ? -1 : 1,
-          },
-        }
-      : {}),
+    ...(placed.range > 0 ? { track: trackFor(state, placed.x, placed.range, level.speed) } : {}),
   });
   if (platform.track) platform.x = platform.track.centre + between(state, -platform.track.range, platform.track.range);
+  // Taking off, you're somewhere on it: anywhere along its track.
   let spread = placed.range;
 
   if (corridor) {
@@ -285,11 +351,22 @@ const addRouteStep = (state: HopState) => {
   } else {
     if (kind === "normal") addExtras(state, platform, points);
     if (random(state) < level.breakable) {
-      const decoyY = y + between(state, -24, 24);
+      // Higher up, decoys slide too. One that slides sits well above or
+      // below the route platform, so it passes it by.
+      const range = random(state) < level.breakableMoving ? between(state, level.range * 0.5, level.range) : 0;
+      const decoyWidth = widthAt(state, level);
+      const decoyY = range > 0 ? y + (random(state) < 0.5 ? -1 : 1) * between(state, 30, 40) : y + between(state, -24, 24);
       for (let attempt = 0; attempt < 6; attempt++) {
-        const x = between(state, PW / 2, width - PW / 2);
+        const x = between(state, PW / 2 + range, width - PW / 2 - range);
         if (clearOf(state, x, platform) && seamDistance(x, prev.x, width) > PW + 8 + prev.spread) {
-          addPlatform(state, { kind: "breakable", x, y: decoyY, route: false });
+          addPlatform(state, {
+            kind: "breakable",
+            x,
+            y: decoyY,
+            width: decoyWidth,
+            route: false,
+            ...(range > 0 ? { track: trackFor(state, x, range, level.speed) } : {}),
+          });
           break;
         }
       }
@@ -299,7 +376,7 @@ const addRouteStep = (state: HopState) => {
       for (let attempt = 0; attempt < 6; attempt++) {
         const x = between(state, PW / 2, width - PW / 2);
         // Bouncing off it by accident must still reach the route.
-        const reaches = worstTrip(x, 0, placed.x, placed.range, width) <= routeReach(y - decoyY);
+        const reaches = worstTrip(x, 0, placed.x, landingSpread(platform), width) <= routeReach(y - decoyY);
         if (reaches && clearOf(state, x, platform) && seamDistance(x, prev.x, width) > PW + 8 + prev.spread) {
           addPlatform(state, { kind: "oneBounce", x, y: decoyY, route: false });
           break;
@@ -441,7 +518,7 @@ const firstContact = (
       // Where it was at that moment: from where and which way it was going at
       // the start of the step, turning at the end of its track if it got there.
       const centre = trackAt(before.get(platform.id) ?? platform, at) + (spring && platform.spring ? platform.spring.offset : 0);
-      const reach = (spring ? HOP.spring.width : PW) / 2 + half;
+      const reach = (spring ? HOP.spring.width : platform.width) / 2 + half;
       if (seamDistance(feet, centre, state.width) > reach) continue;
       const better =
         best === null ||
@@ -481,7 +558,7 @@ const fall = (state: HopState, dt: number, x0: number, before: ReadonlyMap<numbe
     } else if (platform.kind === "breakable") {
       // Snaps under you: no bounce, and you keep falling.
       gone.add(platform.id);
-      addEffect(state, { kind: "break", x: platform.x, y: platform.y, at });
+      addEffect(state, { kind: "break", x: platform.x, y: platform.y, width: platform.width, at });
     } else {
       vy = HOP.jumpSpeed;
       state.landedAt = at;
@@ -592,11 +669,12 @@ export const stepHop = (previous: HopState, dt: number): HopState => {
 
 /**
  * Steering a careful player would hold now: for the highest route platform
- * it can still reach on the way down, matching the speed that gets there.
+ * it can still reach on the way down, holding toward where it will be until
+ * letting go would glide the rest of the way, then coasting. Steering is
+ * instant, so it never flips back and forth to match a speed.
  */
 export const autoSteer = (state: HopState): -1 | 0 | 1 => {
   if (state.flight || state.dying || state.over) return 0;
-  const half = PW / 2 + HOP.box.width / 2;
   let target: { x: number; y: number; t: number } | null = null;
   for (const platform of state.platforms) {
     if (!platform.route) continue;
@@ -605,14 +683,17 @@ export const autoSteer = (state: HopState): -1 | 0 | 1 => {
     const t = (state.vy + Math.sqrt(disc)) / g;
     if (t < 0.02) continue;
     const x = trackAt(platform, t);
+    const half = platform.width / 2 + HOP.box.width / 2;
     const reachable = seamDistance(state.x, x, state.width) - half + 8 <= sideReach(t) + Math.abs(state.vx) * 0.1;
     if (reachable && (target === null || platform.y > target.y)) target = { x, y: platform.y, t };
   }
   if (!target) return 0;
   let dx = wrapX(target.x - state.x, state.width);
   if (dx > state.width / 2) dx -= state.width;
-  const wanted = dx / target.t;
-  return wanted > state.vx + 25 ? 1 : wanted < state.vx - 25 ? -1 : 0;
+  // How far letting go now would still carry you, the way you're going.
+  const glide = (state.vx * state.vx) / (2 * HOP.glide);
+  const carried = Math.sign(dx) === Math.sign(state.vx) ? glide : 0;
+  return Math.abs(dx) - carried > 4 ? (dx > 0 ? 1 : -1) : 0;
 };
 
 /** Every platform taken away and nothing more laid: you fall off. */
@@ -652,7 +733,7 @@ const stageMix = (points: number) => {
 /** How much of each stage's look shows at this many points; they add up to 1. */
 export const stageWeights = (points: number): Record<HopStage, number> => {
   const { from, to, t } = stageMix(points);
-  const weights: Record<HopStage, number> = { morning: 0, clouds: 0, dusk: 0, night: 0 };
+  const weights: Record<HopStage, number> = { morning: 0, clouds: 0, dusk: 0, night: 0, aurora: 0 };
   weights[from] += 1 - t;
   weights[to] += t;
   return weights;
@@ -671,7 +752,8 @@ export const hopPage = (points: number, palette: HopPalette): HopPage & { dark: 
     mark: blend(a.mark, b.mark, t),
     sketch: blend(a.sketch, b.sketch, t),
   };
-  return { ...mixed, dark: stageWeights(points).night > 0.5 };
+  const weights = stageWeights(points);
+  return { ...mixed, dark: weights.night + weights.aurora > 0.5 };
 };
 
 /** The points the page's colour follows: the middle of the board. */
@@ -684,6 +766,11 @@ export const HOP_PREVIEWS = [
   "clouds",
   "dusk",
   "night",
+  "aurora",
+  "climb1k",
+  "climb5k",
+  "climb10k",
+  "climb15k",
   "best",
   "crossed",
   "break",
@@ -693,6 +780,8 @@ export const HOP_PREVIEWS = [
   "propellerleft",
   "jetpack",
   "drop",
+  "high",
+  "summit",
 ] as const;
 export type HopPreview = (typeof HOP_PREVIEWS)[number];
 
@@ -700,9 +789,15 @@ export const isHopPreview = (value: string): value is HopPreview => (HOP_PREVIEW
 
 const PREVIEW_POINTS: Record<HopPreview, number> = {
   opening: 0,
-  clouds: 1300,
-  dusk: 2300,
-  night: 3500,
+  clouds: 2100,
+  dusk: 3650,
+  night: 6500,
+  aurora: 11_000,
+  // The climb's milestones, for the screenshots of how hard it gets.
+  climb1k: 1000,
+  climb5k: 5000,
+  climb10k: 10_000,
+  climb15k: 15_000,
   best: 1150,
   crossed: 1150,
   break: 700,
@@ -712,6 +807,9 @@ const PREVIEW_POINTS: Record<HopPreview, number> = {
   propellerleft: 600,
   jetpack: 1800,
   drop: 900,
+  // High up: narrow, fast and sliding platforms, and their mixes.
+  high: 7000,
+  summit: 20_000,
 };
 
 /**
@@ -732,7 +830,7 @@ export const previewHop = (preview: HopPreview, width: number, height: number): 
   const mid = state.time - 0.22;
   const nearby = (y: number) => ({ x: width * 0.7, y });
   if (preview === "crossed") state.bestAt = state.time - 0.2;
-  if (preview === "break") addEffect(state, { kind: "break", ...nearby(state.y - 20), at: mid });
+  if (preview === "break") addEffect(state, { kind: "break", ...nearby(state.y - 20), width: PW, at: mid });
   if (preview === "onebounce") addEffect(state, { kind: "chalk", ...nearby(state.y - 10), at: mid });
   if (preview === "spring") {
     const under = { kind: "normal" as const, x: state.x, y: state.y - 60, route: true, spring: { offset: 0, firedAt: state.time - 0.08 } };

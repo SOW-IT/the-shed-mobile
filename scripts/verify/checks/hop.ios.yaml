@@ -3,7 +3,8 @@ appId: au.org.sow.theshed
 # Hop on a phone: the start card and its characters, the propeller hat on
 # Sij's and the Doodle Hopper's heads, the leave dialog and
 # Continue on a run, holding the left half to start and steer and sliding
-# across the middle to turn round, then a run that plays itself (test builds
+# across the middle to turn round, holding each side and quick taps either
+# side, then a run that plays itself (test builds
 # only) to the fall-off ending, Play again, and the Leaderboard.
 # Read the screenshots: the page, the character and the cards.
 - openLink: "theshedmobile://games"
@@ -41,6 +42,31 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-hop-propeller-left-sij"
+# The climb at night (5k), into the aurora (10k) and really hard (15k).
+- openLink: "theshedmobile://games/hop?preview=climb5k"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-climb5k"
+- openLink: "theshedmobile://games/hop?preview=climb10k"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-climb10k"
+- openLink: "theshedmobile://games/hop?preview=climb15k"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-climb15k"
 - openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
     visible:
@@ -110,6 +136,92 @@ appId: au.org.sow.theshed
 - assertNotVisible:
     id: character-picker-hop
 - takeScreenshot: "${OUT}/check-hop-steered"
+- tapOn: "Back to the games"
+- runFlow:
+    when:
+      visible: "Leave this game?"
+    commands:
+      - tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-hop
+    timeout: 20000
+# Holding each side, and quick taps either side, each on a fresh run of
+# its own (as the web check does), opened by a link with no autoplay so
+# nothing plays it but these touches. Steering off the start platform falls
+# off within a second, so the steps are short: a hold is a press in one
+# spot, about 43 units of steering, inside the 52 the start platform
+# catches you over, and the taps go one each way, netting out, so neither
+# can carry you off it. Before each screenshot, the run must have
+# started (no start card) and still be going (no game-over card). Read these: the character on the board, nudged
+# toward the side touched.
+- openLink: "theshedmobile://games/hop"
+- extendedWaitUntil:
+    visible:
+      id: character-picker-hop
+    timeout: 30000
+- swipe:
+    start: "20%, 75%"
+    end: "21%, 75%"
+    duration: 120
+# The touch started the run: the start card (and its picker) is gone.
+- assertNotVisible:
+    id: character-picker-hop
+- assertNotVisible:
+    id: game-over-back
+- takeScreenshot: "${OUT}/check-hop-held-left"
+- tapOn: "Back to the games"
+- runFlow:
+    when:
+      visible: "Leave this game?"
+    commands:
+      - tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-hop
+    timeout: 20000
+- openLink: "theshedmobile://games/hop"
+- extendedWaitUntil:
+    visible:
+      id: character-picker-hop
+    timeout: 30000
+- swipe:
+    start: "80%, 75%"
+    end: "79%, 75%"
+    duration: 120
+# The touch started the run: the start card (and its picker) is gone.
+- assertNotVisible:
+    id: character-picker-hop
+- assertNotVisible:
+    id: game-over-back
+- takeScreenshot: "${OUT}/check-hop-held-right"
+- tapOn: "Back to the games"
+- runFlow:
+    when:
+      visible: "Leave this game?"
+    commands:
+      - tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-hop
+    timeout: 20000
+- openLink: "theshedmobile://games/hop"
+- extendedWaitUntil:
+    visible:
+      id: character-picker-hop
+    timeout: 30000
+- tapOn:
+    point: "20%, 75%"
+    retryTapIfNoChange: false
+- tapOn:
+    point: "80%, 75%"
+    retryTapIfNoChange: false
+# The touch started the run: the start card (and its picker) is gone.
+- assertNotVisible:
+    id: character-picker-hop
+- assertNotVisible:
+    id: game-over-back
+- takeScreenshot: "${OUT}/check-hop-quick-taps"
 - tapOn: "Back to the games"
 - runFlow:
     when:
