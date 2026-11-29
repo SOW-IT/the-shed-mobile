@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { frameJudge } from "./lib/stableFrames.mjs";
 import { parseShard, shardScreens } from "./lib/sweepShards.mjs";
 import { AUDIT_VIEWPORT, checkAllowList, describeTarget, findSmallTargets, judgeTargets, MIN_TARGET } from "./lib/tapTargets.mjs";
@@ -115,7 +116,7 @@ const waitUntilSettled = async () => {
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const VIEWPORT = { width: 430, height: 900 };
-const context = await browser.newContext({ viewport: VIEWPORT });
+const context = await browser.newContext({ ...PINNED, viewport: VIEWPORT });
 const page = await context.newPage();
 watchBundles(page);
 const results = [];
@@ -172,7 +173,7 @@ const signInUrl = (email) => `${BASE}/e2e-auth?email=${encodeURIComponent(email)
 // failure here only leaves the World as it was.
 const WORLD_CHUNK = /\/WorldScreen\.bundle$/;
 const warmWorld = async (email) => {
-  const warm = await browser.newContext({ viewport: { width: 430, height: 900 } });
+  const warm = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
   const warmPage = await warm.newPage();
   const built = warmPage.waitForResponse((response) => WORLD_CHUNK.test(new URL(response.url()).pathname), {
     timeout: WARM_UP_TIMEOUT_MS,

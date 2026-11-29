@@ -25,6 +25,8 @@ npx convex env set -- JWKS "$(cat jwks.tmp)"
 npx convex env set SITE_URL http://127.0.0.1:3211
 npx convex env set E2E_AUTH_ENABLED true
 npx convex env set E2E_AUTH_SECRET "${SWEEP_E2E_SECRET:-sweep-only-secret}"
+# Mahjong deals the same hands every run (convex/mahjong.ts, dealRandom).
+npx convex env set VERIFY_RANDOM_SEED 1
 rm -f jwt_private_key.tmp jwks.tmp
 
 node scripts/sweep-seed.mjs

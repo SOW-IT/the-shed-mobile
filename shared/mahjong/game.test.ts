@@ -497,8 +497,10 @@ describe("bots", () => {
     expect(applyMove(hand, 0, { kind: "answer", answer: { kind: "pass" } }, NOW).ok).toBe(false);
   });
 
-  // 40 whole hands of four bots: ~3 s alone, but v8 coverage slows the bots' shanten loops about fivefold, so a busy machine ran past the 20 s default.
-  it("plays whole hands to the end without stalling, keeping every tile", { timeout: 60_000 }, () => {
+  // 40 seeded hands of fixed work: about 5 s alone, 27 s once while a web
+  // sweep shared the Mac, past the 20 s default. The limit is for a stall,
+  // not for how busy the machine is.
+  it("plays whole hands to the end without stalling, keeping every tile", { timeout: 90_000 }, () => {
     for (let seed = 1; seed <= 40; seed++) {
       const random = seeded(seed);
       let hand = ok(begin(newHand({ settings: { ...DEFAULT_SETTINGS, minFaan: seed % 3 === 0 ? 1 : 3 }, dealer: null, roundWind: 0, random, now: NOW }), NOW));

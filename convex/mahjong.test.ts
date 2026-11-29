@@ -302,6 +302,22 @@ describe("a hand", () => {
     expect(await anna.who.mutation(api.mahjong.start, {})).toEqual({ ok: false, reason: "The game's started." });
   });
 
+  test("with VERIFY_RANDOM_SEED set, as on verify's backends, the same table deals the same hand every time", async () => {
+    vi.stubEnv("VERIFY_RANDOM_SEED", "1");
+    try {
+      const dealt = async () => {
+        const { t } = await twoAndTwoBots();
+        const { state } = await handRow(t);
+        return { dice: state.dice, dealer: state.dealer, wall: state.wall, hands: state.seats.map((s) => s.hand) };
+      };
+      const first = await dealt();
+      vi.setSystemTime(PINNED_NOW);
+      expect(await dealt()).toEqual(first);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("the host can't start until every seat is filled", async () => {
     const { anna } = await cafe();
     await anna.who.mutation(api.world.sit, { seat: "mahjong-a-0" });

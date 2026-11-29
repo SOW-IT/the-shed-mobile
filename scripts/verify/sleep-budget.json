@@ -1,0 +1,22 @@
+{
+  "arcade-podium.web.mjs": 4,
+  "backyard-chat.web.mjs": 8,
+  "cafe-back-confirm.web.mjs": 4,
+  "chapel-pews.web.mjs": 5,
+  "character-camera.web.mjs": 5,
+  "chase.web.mjs": 10,
+  "coins-rewin.web.mjs": 2,
+  "eye-shapes.web.mjs": 2,
+  "farm-help-notices.web.mjs": 27,
+  "game-over-back.web.mjs": 2,
+  "home-furniture.web.mjs": 15,
+  "hop.web.mjs": 30,
+  "leaderboard-link-tab.web.mjs": 1,
+  "mahjong.web.mjs": 29,
+  "outfits.web.mjs": 2,
+  "rps-ask.web.mjs": 2,
+  "small-targets.web.mjs": 3,
+  "steps-drag.web.mjs": 1,
+  "swoop-letterbox.web.mjs": 1,
+  "world-fullscreen.web.mjs": 4
+}

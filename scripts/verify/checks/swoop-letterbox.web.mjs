@@ -6,6 +6,7 @@
 // window is inside the shapes, and the scene fills it to every edge.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { PNG } from "pngjs";
 
 const arg = (name) => {
@@ -46,7 +47,7 @@ const paintedRows = (png, from, to) => {
 
 try {
   for (const { name, width, height, bordered } of WINDOWS) {
-    const page = await browser.newPage({ viewport: { width, height } });
+    const page = await browser.newPage({ ...PINNED, viewport: { width, height } });
     page.setDefaultTimeout(TIMEOUT_MS);
     try {
       await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);

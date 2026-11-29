@@ -7,7 +7,9 @@ import { START_COINS } from "../shared/coins";
 import { coinsToSit, giveUpCoins, pointsOnly, settle, splitAmong } from "../shared/mahjong/coins";
 import { actors, begin, deadlineOf, newHand, nextDealer, timeOut, type Hand, type Result } from "../shared/mahjong/game";
 import { applyMove, playBots, type Move } from "../shared/mahjong/play";
+import { seeded } from "../shared/mahjong/tiles";
 import { viewHand } from "../shared/mahjong/view";
+import { env } from "./environment";
 import {
   allReady,
   botControlled,
@@ -221,6 +223,16 @@ const saveHand = async (ctx: MutationCtx, table: Table, row: HandRow, hand: Hand
   await ctx.scheduler.runAt(nextTickAt(table, hand, now), internal.mahjong.tick, { tableId: table._id, beat, handNo: row.handNo });
 };
 
+// Verify's local backends set VERIFY_RANDOM_SEED, so its checks are dealt
+// the same hands, from the same dice, every run. Never set anywhere else.
+const dealRandom = (table: Table, handNo: number) => {
+  const seed = env("VERIFY_RANDOM_SEED");
+  if (!seed) return Math.random;
+  let hash = 0;
+  for (const c of `${seed}:${table.table}:${handNo}`) hash = (Math.imul(hash, 31) + c.charCodeAt(0)) >>> 0;
+  return seeded(hash);
+};
+
 const startHand = async (ctx: MutationCtx, table: Table, now: number) => {
   for (const old of await ctx.db
     .query("mahjongHands")
@@ -228,8 +240,8 @@ const startHand = async (ctx: MutationCtx, table: Table, now: number) => {
     .take(4))
     await ctx.db.delete("mahjongHands", old._id);
   const first = table.handNo === 0 || table.dealer === undefined;
-  const hand = newHand({ settings: table.settings, dealer: first ? null : table.dealer!, roundWind: first ? 0 : table.roundWind, random: Math.random, now });
   const handNo = table.handNo + 1;
+  const hand = newHand({ settings: table.settings, dealer: first ? null : table.dealer!, roundWind: first ? 0 : table.roundWind, random: dealRandom(table, handNo), now });
   const seats = table.seats.map((s) => (s.kind === "human" ? { ...s, ready: undefined } : s));
   await ctx.db.patch("mahjongTables", table._id, {
     phase: "playing",
