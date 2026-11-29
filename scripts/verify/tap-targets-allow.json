@@ -93,18 +93,13 @@
   },
   {
     "role": "button",
-    "pattern": "^(Move up|Move down|Remove section|Remove button|Move button up|Move button down)$",
-    "reason": "TODO: Edit Home's reorder and remove buttons are 30pt."
-  },
-  {
-    "role": "button",
     "pattern": "^.+, (Event|Deadline|Campus event)$",
     "reason": "TODO: the calendar month grid's event bars are 15pt tall; the day cell around them could take the tap."
   },
   {
     "role": "button",
-    "pattern": "^(Previous month|Previous week|Next month|Next week|Go back|Open today's devotional|Group sharing settings)$",
-    "reason": "TODO: the devotionals' month arrows and back button are 38pt, Today 32pt and Group sharing 36pt."
+    "pattern": "^Open today's devotional$",
+    "reason": "TODO: the devotionals' Today header action is 32pt (the screen header's action pill, a core change)."
   },
   {
     "role": "div",
@@ -118,19 +113,8 @@
     "reason": "TODO: the insights selectors are 42pt tall."
   },
   {
-    "pattern": "^(events-edit|Export attendance)$",
-    "reason": "TODO: the attendance weekly's Edit (32pt) and Export (30pt) pills."
-  },
-  {
-    "role": "radio",
-    "pattern": "^([1-5]|6\\+)$",
-    "routes": ["/checkin/{checkInToken}"],
-    "reason": "TODO: the check-in page's group size choices are 32pt tall."
-  },
-  {
-    "role": "div",
-    "pattern": "^Connect$",
-    "reason": "TODO: the profile's Connect pill is 34pt tall."
+    "pattern": "^events-edit$",
+    "reason": "TODO: the attendance weekly's Edit pill is 32pt."
   },
   {
     "pattern": "^profile-version$",
