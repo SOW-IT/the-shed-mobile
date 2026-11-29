@@ -99,6 +99,35 @@ can use fewer shards and only some routes: to repeat one of its shards, pass
 the same `--routes` and shard total as the job's "Sweep screens" step
 (the "Plan web sweep" summary lists both).
 
+### Tap targets
+
+On every screen it opens, the sweep (CI's and verify's) also resizes to
+390×844 and measures everything you can tap: links, buttons, form controls,
+ARIA widget roles, anything in the tab order, and elements React gave a click
+or press handler (`scripts/lib/tapTargets.mjs`). A target under 44×44 fails
+the screen, listed as `small tap target: 24×26 button "Notifications"`.
+react-native-web ignores `hitSlop`, so on the web the element's own box is the
+whole target. Give it a 44pt box (a transparent wrapper with negative margins
+keeps the look, as the header's back and bell buttons do), and keep `hitSlop`
+for native.
+
+Elements that let clicks through (`pointerEvents: "none"`), hidden ones
+(`aria-hidden`, `visibility: hidden`) and a link that wraps a button of the
+same size (counted once) aren't measured. Only what is on the screen when it
+loads is measured: sheets, menus and panels that open on a tap are not.
+
+A target that has to stay small goes in `scripts/verify/tap-targets-allow.json`
+with the reason. Each entry has a `reason` and one of `label` (the exact
+accessible label, text or test id) or `pattern` (a regex), and can narrow it
+with `routes` (feature-map route templates) and `role`:
+
+```json
+[{ "label": "Terms", "routes": ["/"], "role": "a", "reason": "An inline link in a sentence (WCAG 2.5.8 exempts inline targets)." }]
+```
+
+A small target found on a screen fails the sweep, so a PR that adds one fails
+the Web sweep check.
+
 ## Setup and teardown
 
 Everything a run starts lives under `.verify/`, which ignores itself

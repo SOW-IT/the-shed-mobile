@@ -1,0 +1,145 @@
+[
+  {
+    "role": "tab",
+    "pattern": "^(Mine|Review|Bank|Marketing|All|To review|Approved|Managers|General|Attendance|Yours|Groups|Pairings|External mentors|Events|Members|Tags|Metadata|Audit|Users|Structure|Teams|System|Shooter|Mystic|Flap|Swoop|Hop)$",
+    "reason": "TODO: TabBar (src/components/ui/screen.tsx) tabs are 38pt tall on web. Fix in TabBar, a core change."
+  },
+  {
+    "pattern": "^segment-\\d+$",
+    "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments with a label are 34pt tall. Fix in Segmented, a core change."
+  },
+  {
+    "role": "div",
+    "pattern": "^(Month|Week|Yes|No|Plain card|Highlighted|Send now|Schedule|Edit|Preview|Ongoing|Completed|20\\d\\d|Solid|Soft|Plain|All leaders|Groups|People|Campuses|TWIG|PPN)$",
+    "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments are 34pt tall. Fix in Segmented, a core change."
+  },
+  {
+    "role": "input",
+    "pattern": "^(field-.+|checkin-name|announcement-title)$",
+    "reason": "TODO: Field (src/components/ui/forms.tsx) inputs are 40pt tall. Fix in Field, a core change."
+  },
+  {
+    "role": "input",
+    "pattern": "^(Search people, roles or teams in every year|Search members…|Search approved songs)$",
+    "reason": "TODO: the search inputs are 18pt tall inside a taller search bar, and on web only the input takes the click. Make the whole bar focus the input."
+  },
+  {
+    "role": "input",
+    "pattern": "^(Date|Time|Needed by)$",
+    "reason": "TODO: the web date and time inputs (src/components/DateInputs.web.tsx) are 42pt tall."
+  },
+  {
+    "role": "checkbox",
+    "pattern": "^.+, \\d+ (person|people|events?)$",
+    "reason": "TODO: the org and calendar filter chips are 36pt tall."
+  },
+  {
+    "role": "checkbox",
+    "pattern": "^(Email these \\d+ people|Also email everyone)$",
+    "reason": "TODO: the announcement email checkboxes are 26pt tall."
+  },
+  {
+    "reason": "TODO: the announcement's 'Show all' link is 16pt tall.",
+    "pattern": "^Show all \\d+$"
+  },
+  {
+    "role": "button",
+    "pattern": "^(Open menu|Open menu, \\d+ to action|Sign in)$",
+    "reason": "TODO: TopBar (src/components/nav/TopBar.tsx): the menu avatar is 40pt and the signed-out Sign in pill 36pt. Give them 44pt web boxes like the back and bell buttons; a core change."
+  },
+  {
+    "role": "button",
+    "pattern": "^(Nudge approver|Nudge again in .+|Show timeline|Hide timeline|Comments|Delete or cancel request)$",
+    "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at size 40 on request cards. Give IconButton a 44pt web box, a core change."
+  },
+  {
+    "role": "button",
+    "pattern": "^(Connect an attendance record to .+|Leaving|Assign|Edit .+|Delete .+)$",
+    "routes": ["/admin", "/admin?tab=teams", "/admin?tab=system"],
+    "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at size 40 on the admin staff cards. Give IconButton a 44pt web box, a core change."
+  },
+  {
+    "role": "switch",
+    "pattern": "^Only staff who haven't signed in: ",
+    "routes": ["/admin", "/admin?tab=teams", "/admin?tab=system"],
+    "reason": "TODO: the admin staff filter switch row is 36pt tall."
+  },
+  {
+    "pattern": "^org-person$",
+    "reason": "TODO: the org chart's person rows are 36pt tall."
+  },
+  {
+    "role": "button",
+    "label": "Back to the games",
+    "routes": ["/games/shooter", "/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night"],
+    "reason": "TODO: these games scale their whole frame, bar included, to fit the screen, so the back button's 44pt box shrinks with it on a phone. Lay the bar out outside the scaled frame."
+  },
+  {
+    "pattern": "^character-(mine|sij|original)$",
+    "reason": "TODO: the game character picker's choices are 37pt wide."
+  },
+  {
+    "pattern": "^(games-open-leaderboard|cafe-local-name-[ab])$",
+    "reason": "TODO: the games menu's Leaderboard button (36pt, 30pt in the World's arcade) and the Cafe's player names (18pt)."
+  },
+  {
+    "pattern": "^world-",
+    "reason": "TODO: the World's controls (ping, coins, emotes, chat, character editor, people, arcade) are 30-38pt. The World is a game canvas with its own layout; size them in a World pass."
+  },
+  {
+    "role": "button",
+    "pattern": "^(Poke .+|Show more)$",
+    "reason": "TODO: the World people list's Poke and Show more pills are 30pt tall."
+  },
+  {
+    "role": "button",
+    "pattern": "^(Move up|Move down|Remove section|Remove button|Move button up|Move button down)$",
+    "reason": "TODO: Edit Home's reorder and remove buttons are 30pt."
+  },
+  {
+    "role": "button",
+    "pattern": "^.+, (Event|Deadline|Campus event)$",
+    "reason": "TODO: the calendar month grid's event bars are 15pt tall; the day cell around them could take the tap."
+  },
+  {
+    "role": "button",
+    "pattern": "^(Previous month|Previous week|Next month|Next week|Go back|Open today's devotional|Group sharing settings)$",
+    "reason": "TODO: the devotionals' month arrows and back button are 38pt, Today 32pt and Group sharing 36pt."
+  },
+  {
+    "role": "div",
+    "pattern": "^(1 )?'\\d\\d$",
+    "routes": ["/insights?tab=general", "/insights?tab=attendance"],
+    "reason": "TODO: the insights chart's year bars are 36pt wide."
+  },
+  {
+    "role": "button",
+    "pattern": "^(Compare: .+|Time range: .+|Chart style: .+)$",
+    "reason": "TODO: the insights selectors are 42pt tall."
+  },
+  {
+    "pattern": "^(events-edit|Export attendance)$",
+    "reason": "TODO: the attendance weekly's Edit (32pt) and Export (30pt) pills."
+  },
+  {
+    "role": "radio",
+    "pattern": "^([1-5]|6\\+)$",
+    "routes": ["/checkin/{checkInToken}"],
+    "reason": "TODO: the check-in page's group size choices are 32pt tall."
+  },
+  {
+    "role": "div",
+    "pattern": "^Connect$",
+    "reason": "TODO: the profile's Connect pill is 34pt tall."
+  },
+  {
+    "pattern": "^profile-version$",
+    "reason": "The version line is a hidden easter egg, not a control: it looks like text and keeps a plain cursor on purpose."
+  },
+  {
+    "role": "div",
+    "pattern": "^20\\d\\d$",
+    "routes": ["/mentoring", "/admin"],
+    "reason": "TODO: the floating year picker is 41pt tall."
+  }
+]
