@@ -8,6 +8,7 @@ import {
   autoStep,
   autoStepEarly,
   autoStepTo,
+  chainGap,
   clearFirstStretch,
   CHASE_PREVIEWS,
   hitAt,
@@ -188,9 +189,11 @@ describe("the track", () => {
           if (r.kind === "wall") expect(r.lanes.filter(Boolean).length).toBeLessThan(3);
           const speed = speedAt(seg.from + r.s);
           const next = seg.rows[i + 1];
-          // A reaction's run from one row's start to the next, and from a long pit's end.
-          if (next) expect(next.s - r.s).toBeGreaterThanOrEqual(rowSpacing(speed) - 1e-9);
-          if (next) expect(next.s - (r.s + r.length)).toBeGreaterThanOrEqual(rowSpacing(speed) - CHASE.obstacles.gap.length - 1e-9);
+          // A reaction's run from one row's start to the next, and from a long pit's end. A chain's
+          // next link is closer: a beat to land, slide or change lanes after this one ends.
+          if (next && !next.chain) expect(next.s - r.s).toBeGreaterThanOrEqual(rowSpacing(speed) - 1e-9);
+          if (next && !next.chain) expect(next.s - (r.s + r.length)).toBeGreaterThanOrEqual(rowSpacing(speed) - CHASE.obstacles.gap.length - 1e-9);
+          if (next?.chain) expect(next.s - (r.s + r.length)).toBeGreaterThanOrEqual(chainGap(speed, "jump") - 1e-9);
           // Nothing in the turn zone, or the half second's run before it.
           expect(r.s + r.length).toBeLessThan(seg.length - seg.zone - speed * 0.4);
         });
@@ -208,6 +211,36 @@ describe("the track", () => {
           expect(pit.length - 2 * CHASE.obstacles.pit.forgive).toBeGreaterThan(speed * (1 + CLEAN_TURN.boost) * airTime());
         }
       }
+    }
+  });
+
+  test("chains: none until every kind of row has come on its own, then more and longer as the run goes on, and the autopilot gets through them", () => {
+    const early = { chained: 0, rows: 0 };
+    const late = { chained: 0, rows: 0, longest: 0 };
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const seg of segmentsOf(seed, 40)) {
+        let run = 0;
+        for (const r of seg.rows) {
+          const d = seg.from + r.s;
+          if (d < CHASE.chains.from) expect(r.chain).toBeUndefined();
+          const bucket = d < 1500 ? early : late;
+          bucket.rows++;
+          if (r.chain) bucket.chained++;
+          run = r.chain ? run + 1 : 0;
+          late.longest = Math.max(late.longest, run);
+          if (r.chain) kinds.add(r.kind);
+        }
+      }
+    }
+    expect(early.chained / early.rows).toBeLessThan(late.chained / late.rows);
+    expect(late.longest).toBeGreaterThanOrEqual(2);
+    expect([...kinds].sort()).toEqual(["branch", "fence", "wall"]);
+    // Through chains at every speed: far enough that they're long and fast.
+    for (let seed = 1; seed <= 12; seed++) {
+      let state = newChase(seed);
+      while (state.distance < 5000 && state.end === null) state = autoStep(state, DT);
+      expect({ seed, end: state.end, stumbled: state.stumbledAt }).toEqual({ seed, end: null, stumbled: null });
     }
   });
 

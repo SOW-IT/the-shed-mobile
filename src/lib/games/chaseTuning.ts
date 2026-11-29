@@ -39,6 +39,14 @@ export const CHASE = {
    * off to one side). The rest are corners. Two splits never come in a row.
    */
   fork: { from: 2, tee: 0.16, threeWay: 0.1, sideFork: 0.14 },
+  /**
+   * Chains: rows hard on each other's heels. None before `from` units run
+   * (by then you've met every kind of row on its own), then more and longer
+   * up to `full`: at most `most` rows after the first. Between links, this
+   * many seconds' run at the speed there (plus `extra`) to land and slide,
+   * change lanes and jump, or slide and change lanes.
+   */
+  chains: { from: 700, full: 2600, most: 3, seconds: { slide: 0.75, jump: 0.55, dodge: 0.6 }, extra: 1.5 },
   /** Rows of obstacles: at least this many seconds apart at the speed there, plus this much. */
   rowSeconds: 1.1,
   rowExtra: 4,

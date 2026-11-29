@@ -54,6 +54,8 @@ export type Row = {
   kind: RowKind;
   /** Which lanes (left, middle, right) it fills. A stream and a branch fill all three; a pit one, two or all. */
   lanes: readonly [boolean, boolean, boolean];
+  /** It follows the row before it hard on its heels, in a chain. */
+  chain?: true;
 };
 
 export type Coin = { id: number; s: number; lane: ChaseLane; /** Height of its middle. */ y: number };
@@ -284,6 +286,40 @@ const pickExits = (rng: { seed: number }, depth: number, prev: Segment | null): 
   return ways.map((way, i) => ({ way, flavour: i === rich ? "coins" : i === rough ? "rough" : "plain" }));
 };
 
+/**
+ * How many rows follow one hard on its heels, at a distance run: none until
+ * you've met every kind of row on its own, then more often, and longer.
+ */
+export const chainLinks = (rng: { seed: number }, distance: number): number => {
+  const { from, full, most } = CHASE.chains;
+  const into = (distance - from) / (full - from);
+  if (into <= 0 || random(rng) > Math.min(0.65, 0.2 + 0.45 * into)) return 0;
+  const longest = Math.min(most, 1 + Math.floor(into * most));
+  return 1 + Math.floor(random(rng) * longest);
+};
+
+/**
+ * The row that follows `prev` in a chain, as close as it can be and still be
+ * passed at `speed`: over something, then under a branch; round a wall, then
+ * over a fence across the path; under a branch, then round a wall.
+ */
+export const chainAfter = (rng: { seed: number }, prev: Row, speed: number): Omit<Row, "id"> => {
+  const end = prev.s + prev.length;
+  const over = prev.kind === "gap" || prev.kind === "fence" || (prev.kind === "pit" && prev.lanes.every(Boolean));
+  if (over) return { s: end + chainGap(speed, "slide"), length: CHASE.obstacles.branch.length, kind: "branch", lanes: ALL, chain: true };
+  if (prev.kind === "branch") {
+    const lane = Math.floor(random(rng) * 3);
+    const lanes: [boolean, boolean, boolean] = [lane === 0, lane === 1, lane === 2];
+    return { s: end + chainGap(speed, "dodge"), length: CHASE.obstacles.wall.length, kind: "wall", lanes, chain: true };
+  }
+  // After a wall, or a pit in some lanes: a fence across the path, to jump.
+  return { s: end + chainGap(speed, "jump"), length: CHASE.obstacles.fence.length, kind: "fence", lanes: ALL, chain: true };
+};
+
+/** The least room between a row's end and the next link of a chain, at a speed: a beat to land, slide or change lanes. */
+export const chainGap = (speed: number, then: "slide" | "jump" | "dodge") =>
+  speed * CHASE.chains.seconds[then] + CHASE.chains.extra;
+
 /** Mixes two whole numbers into a third that looks unrelated, the same every time. */
 const mixInts = (a: number, b: number) => {
   let h = Math.imul(a ^ 0x632be5ab, 0x9e3779b1) ^ Math.imul(b + 0x7f4a7c15, 0x85ebca77);
@@ -329,15 +365,25 @@ export const makeSegment = (seed: number, prev: Segment | null = null, way: Way 
     const speed = speedAt(from + cursor);
     const rowLength = kind === "pit" && lanes.includes(false) ? lanePitLength(speed) : CHASE.obstacles[kind].length;
     if (cursor + rowLength > endClear) break;
-    const row: Row = { id: id * 1000 + n++, s: cursor, length: rowLength, kind, lanes };
-    rows.push(row);
-    // The next row is a reaction's run past where this one starts, and past where a long one ends.
-    const next = cursor + Math.max(0, rowLength - CHASE.obstacles.gap.length) + rowSpacing(speed) * roomy + random(rng) * speed * CHASE.rowSpread;
+    const first: Row = { id: id * 1000 + n++, s: cursor, length: rowLength, kind, lanes };
+    rows.push(first);
+    // Later in a run, a row can have others hard on its heels: a chain.
+    let row = first;
+    const links = chainLinks(rng, from + cursor);
+    for (let i = 0; i < links; i++) {
+      const link = chainAfter(rng, row, speedAt(from + row.s));
+      if (link.s + link.length > endClear) break;
+      row = { id: id * 1000 + n++, ...link };
+      rows.push(row);
+    }
+    const rowLengthLast = row.length;
+    // The next row is a reaction's run past where the last of these starts, and past where a long one ends.
+    const next = row.s + Math.max(0, rowLengthLast - CHASE.obstacles.gap.length) + rowSpacing(speed) * roomy + random(rng) * speed * CHASE.rowSpread;
     // Coins: a line in one lane between this row and the next, or an arc over a gap.
     const coinRoll = random(rng);
-    if (kind === "gap" && coinRoll < 0.5) {
+    if (row.kind === "gap" && coinRoll < 0.5) {
       for (let i = 0; i < 3; i++) {
-        coins.push({ id: id * 1000 + n++, s: row.s + rowLength * (0.2 + 0.3 * i), lane: 0, y: 1.0 + (i === 1 ? 0.15 : 0) });
+        coins.push({ id: id * 1000 + n++, s: row.s + rowLengthLast * (0.2 + 0.3 * i), lane: 0, y: 1.0 + (i === 1 ? 0.15 : 0) });
       }
     } else if (coinRoll < coinChance) {
       let lane = LANES[Math.floor(random(rng) * 3)];
@@ -348,7 +394,7 @@ export const makeSegment = (seed: number, prev: Segment | null = null, way: Way 
       // Room to change lanes between the two halves.
       const crossing = Math.ceil((speed * 0.2) / CHASE.coins.spacing) * CHASE.coins.spacing;
       const last = Math.min(next - speedAt(from + next) * 0.7, endClear);
-      let s = row.s + rowLength + 3;
+      let s = row.s + rowLengthLast + 3;
       for (let i = 0; i < count; i++) {
         if (i === crossAt) {
           lane = crossTo;
