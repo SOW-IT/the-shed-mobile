@@ -461,6 +461,8 @@ const startBackend = async (label, tree, work) => {
     SITE_URL: `http://127.0.0.1:${PORTS.convexSite}`,
     E2E_AUTH_ENABLED: "true",
     E2E_AUTH_SECRET: E2E_SECRET,
+    // Mahjong deals the same hands every run (convex/mahjong.ts, dealRandom).
+    VERIFY_RANDOM_SEED: "1",
   };
   for (const [key, value] of Object.entries(settings)) {
     const valueFile = join(dir, `${key}.value`);

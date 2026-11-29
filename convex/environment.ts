@@ -24,6 +24,7 @@ export type EnvName =
   | "SPOTIFY_CLIENT_ID"
   | "SPOTIFY_CLIENT_SECRET"
   | "SPOTIFY_TOKEN_ENCRYPTION_KEY"
+  | "VERIFY_RANDOM_SEED"
   | "YOUTUBE_API_KEY";
 
 /** The variable's value, read at the call, so a test can set it first. */
