@@ -21,18 +21,21 @@ export const parseShard = (value) => {
 };
 
 /**
- * The (role, route) screens a shard opens: every n-th screen of the full
- * role-by-route list, so each shard gets a mix of roles and areas (slow
- * screens like the World cluster together in the map). Roles keep their
- * order; a role with no screens in this shard is dropped, so it's not signed
- * in for nothing.
+ * The (role, route) screens a shard opens. Route r as role i goes to shard
+ * (r + i) mod n: each role's routes are dealt round the shards, and the next
+ * role starts one shard on, so a route's roles land in different shards
+ * (slow screens like the World's sit together in the map, and every role
+ * opens them). Every n-th screen of the flat role-by-route list would put all
+ * of a route's roles in one shard whenever n divides the route count. Roles
+ * keep their order; a role with no screens in this shard is dropped, so it's
+ * not signed in for nothing.
  */
 export const shardScreens = (roles, routes, shard) =>
   roles
     .map((role, roleIndex) => ({
       role,
       routes: shard
-        ? routes.filter((_, routeIndex) => (roleIndex * routes.length + routeIndex) % shard.total === shard.index - 1)
+        ? routes.filter((_, routeIndex) => (roleIndex + routeIndex) % shard.total === shard.index - 1)
         : routes,
     }))
     .filter(({ routes: picked }) => picked.length > 0);

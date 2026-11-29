@@ -63,6 +63,16 @@ describe("shardScreens", () => {
     expect(new Set(first.flatMap(({ routes: picked }) => picked)).size).toBeGreaterThan(1);
   });
 
+  test("a route's roles go to different shards, even when the shards divide the routes", () => {
+    const eight = ["/a", "/b", "/c", "/d", "/e", "/f", "/g", "/h"];
+    const shards = [1, 2, 3, 4].map((index) => flatten(shardScreens(roles, eight, { index, total: 4 })));
+    for (const route of eight) {
+      const holding = shards.filter((shard) => shard.some((screen) => screen.endsWith(` ${route}`)));
+      expect(holding.length, route).toBe(4);
+    }
+    for (const shard of shards) expect(shard.length).toBe(8);
+  });
+
   test("drops a role with nothing to open", () => {
     expect(shardScreens(["out", "leader"], ["/a"], { index: 2, total: 2 })).toEqual([{ role: "leader", routes: ["/a"] }]);
   });
