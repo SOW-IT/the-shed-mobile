@@ -875,9 +875,9 @@ export const previewChase = (kind: ChasePreview): ChaseState => {
       return runUntil(start, (s) => s.s > s.segments[0].length - s.segments[0].zone * 0.75, straightOnStep);
     case "fork":
     case "threeway": {
-      // In a split's zone, no way swiped yet.
-      const count = kind === "fork" ? 2 : 3;
-      const before = runUntil(start, (s) => s.segments[0].exits.length === count && s.s < s.segments[0].length - s.segments[0].zone - 1);
+      // In a split's zone, no way swiped yet: a T-junction (left or right) for "fork", a three-way for "threeway".
+      const shape = kind === "fork" ? "-1,1" : "-1,0,1";
+      const before = runUntil(start, (s) => waysOf(s.segments[0]).join() === shape && s.s < s.segments[0].length - s.segments[0].zone - 1);
       return runUntil(before, (s) => s.s > s.segments[0].length - s.segments[0].zone * 0.7, straightOnStep);
     }
     case "clean": {
