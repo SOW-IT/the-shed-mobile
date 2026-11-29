@@ -1,0 +1,114 @@
+appId: au.org.sow.theshed
+---
+# Garden Dash on a phone: the start card with its characters and the three
+# chasers, a swipe up starting the run, swipes left, right and down while
+# it runs, then the run left alone
+# until the chasers catch you (the group hug), Go back to the Games list,
+# and a run that plays itself (test builds only) to its end.
+# Read the screenshots: the garden path, the runner, the chasers and the cards.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 30000
+- tapOn:
+    id: games-open-chase
+- extendedWaitUntil:
+    visible:
+      id: character-picker-chase
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Wilfred T."
+    timeout: 10000
+# The course and faces load on first use (a while on a dev build): the
+# card says so until a tap can start the run.
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-start"
+- tapOn:
+    id: character-original
+- takeScreenshot: "${OUT}/check-chase-original"
+# A swipe up starts the run (and is its first jump).
+- swipe:
+    start: "50%, 80%"
+    end: "50%, 60%"
+    duration: 300
+- assertNotVisible:
+    id: character-picker-chase
+# Lanes, then a slide. A real run can end within seconds (a wall, a missed
+# corner), so each swipe only happens while the run is still going: a swipe
+# on the game-over card could press its buttons.
+- runFlow:
+    when:
+      notVisible:
+        id: game-over
+    commands:
+      - swipe:
+          start: "60%, 75%"
+          end: "30%, 75%"
+          duration: 250
+      - takeScreenshot: "${OUT}/check-chase-swiped-left"
+- runFlow:
+    when:
+      notVisible:
+        id: game-over
+    commands:
+      - swipe:
+          start: "30%, 75%"
+          end: "60%, 75%"
+          duration: 250
+- runFlow:
+    when:
+      notVisible:
+        id: game-over
+    commands:
+      - swipe:
+          start: "50%, 60%"
+          end: "50%, 82%"
+          duration: 250
+      - takeScreenshot: "${OUT}/check-chase-swiped-down"
+# (The leave dialog is checked on the web, on a run that can't end under it.)
+# Left alone now, the run ends at the next thing in your way.
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- extendedWaitUntil:
+    visible: ".*group hug.*"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-chase-game-over"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000
+- assertNotVisible:
+    id: game-over
+# A run that plays itself to 300, then misses a corner (test builds only).
+- openLink: "theshedmobile://games/chase?autoplay=300"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- takeScreenshot: "${OUT}/check-chase-autoplay"
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- extendedWaitUntil:
+    visible: "Practice run. Not saved."
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-chase-autoplay-over"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000

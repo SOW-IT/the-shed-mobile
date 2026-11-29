@@ -49,6 +49,10 @@ const ONE_LINE_BELOW = 40;
 const SMALL_TEXT_BELOW = 60;
 // Opens scrolled to the start of the day most things happen in.
 const FIRST_HOUR_SHOWN = 7;
+// A block shorter than this (a deadline, or anything under an hour) gets a
+// transparent box this tall around it to take the tap, without changing how
+// it looks. The web ignores hitSlop, so the box is the target there too.
+const MIN_TAP = 44;
 
 const hourLabel = (hour: number) => (hour === 0 ? "" : `${hour % 12 || 12} ${hour < 12 ? "am" : "pm"}`);
 
@@ -221,6 +225,7 @@ export const WeekView = <E extends WeekEvent>({
                 const narrow = dayWidth / block.cols < ONE_LINE_BELOW;
                 const lines = narrow ? 1 : Math.max(1, Math.floor((blockHeight - 4) / lineHeight));
                 const start = sydneyTime(block.event.dateStart);
+                const reach = Math.max(0, (MIN_TAP - blockHeight) / 2);
                 return (
                   <Pressable
                     key={block.event.id}
@@ -232,8 +237,8 @@ export const WeekView = <E extends WeekEvent>({
                     style={[
                       styles.blockSlot,
                       {
-                        top: (block.from / 60) * HOUR_HEIGHT,
-                        height: blockHeight,
+                        top: (block.from / 60) * HOUR_HEIGHT - reach,
+                        height: blockHeight + 2 * reach,
                         left: `${(block.col / block.cols) * 100}%`,
                         width: `${100 / block.cols}%`,
                       },
@@ -243,7 +248,7 @@ export const WeekView = <E extends WeekEvent>({
                       style={[
                         styles.block,
                         small && styles.blockSmall,
-                        { backgroundColor: t.card, borderLeftColor: colour },
+                        { height: blockHeight - 2, backgroundColor: t.card, borderLeftColor: colour },
                       ]}
                     >
                       <View style={[StyleSheet.absoluteFill, { backgroundColor: `${colour}33` }]} />
@@ -286,10 +291,10 @@ const styles = StyleSheet.create({
   day: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   picked: { opacity: 0.5 },
   hour: { position: "absolute", left: 0, right: 0, height: HOUR_HEIGHT, borderTopWidth: StyleSheet.hairlineWidth },
-  blockSlot: { position: "absolute", padding: 1 },
+  blockSlot: { position: "absolute", paddingHorizontal: 1, justifyContent: "center" },
   // A phone's day column is about 43 points: enough for "Weekly" only without the usual padding.
   blockSmall: { borderLeftWidth: 2, paddingHorizontal: 1 },
-  block: { flex: 1, borderLeftWidth: 3, borderRadius: 4, paddingHorizontal: 2, paddingVertical: 2, overflow: "hidden" },
+  block: { borderLeftWidth: 3, borderRadius: 4, paddingHorizontal: 2, paddingVertical: 2, overflow: "hidden" },
   blockText: { fontSize: 10, lineHeight: 13 },
   blockTextSmall: { fontSize: 9, lineHeight: 12 },
   now: { position: "absolute", left: -3, right: 0, height: 2, flexDirection: "row", alignItems: "center" },

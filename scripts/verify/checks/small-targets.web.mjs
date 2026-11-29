@@ -7,7 +7,10 @@
 // - a request step whose approver has no name breaks their email at the @
 //   instead of mid-word (390 wide);
 // - on a phone the calendar's Today/Month/Week bar sits below the page, so
-//   the filter chips aren't under it before you scroll.
+//   the filter chips aren't under it before you scroll;
+// - the week view shows a seeded deadline (sweep-seed.mjs puts one in every
+//   week a run can open on), and its half-hour block takes a 44pt tap while
+//   it still draws 20pt tall.
 // Each screenshot waits for the screen to stop moving: the event's rows fade
 // in one after another, and a shot taken as the chip appeared caught them
 // half faded, which read as a dimmed screen.
@@ -156,6 +159,26 @@ try {
       return pageBottom <= barTop + 0.5 ? null : `the page runs ${Math.round(pageBottom - barTop)}px under the bar`;
     });
     if (overlap) throw new Error(overlap);
+  });
+
+  await step("week deadline", async () => {
+    await page.goto(`${BASE}/calendar?view=week`);
+    const blocks = page.getByRole("button", { name: /^Sweep deadline.*, Deadline, due / });
+    await blocks.first().waitFor({ state: "attached" });
+    await blocks.first().scrollIntoViewIfNeeded();
+    await settled();
+    await page.screenshot({ path: `${OUT}/calendar-week-deadline.png` });
+    const sizes = await blocks.evaluateAll((els) =>
+      els.map((el) => ({
+        label: el.getAttribute("aria-label"),
+        target: el.getBoundingClientRect().height,
+        drawn: el.firstElementChild?.getBoundingClientRect().height ?? 0,
+      }))
+    );
+    for (const { label, target, drawn } of sizes) {
+      if (target < 44) throw new Error(`"${label}" takes a ${Math.round(target)}pt tap`);
+      if (Math.abs(drawn - 20) > 1) throw new Error(`"${label}" draws ${Math.round(drawn)}pt tall, not 20pt`);
+    }
   });
 } catch (error) {
   failures.push(String(error).split("\n")[0]);

@@ -28,10 +28,11 @@ import {
 const PAGE_SIZE = 25;
 
 /**
- * The tabs share a phone's width five ways, where "Sky Shooter" and
- * "Mystic Man" don't fit; their pages' Play buttons still say the whole name.
+ * The tabs share a phone's width six ways, where "Sky Shooter", "Mystic
+ * Man" and "Garden Dash" don't fit; their pages' Play buttons still say the
+ * whole name.
  */
-const TAB_LABELS: Partial<Record<GameId, string>> = { shooter: "Shooter", runner: "Mystic" };
+const TAB_LABELS: Partial<Record<GameId, string>> = { shooter: "Shooter", runner: "Mystic", chase: "Dash" };
 
 const versionSegments = (game: GameId) =>
   BOARD_VERSIONS[game].map((version) => ({
