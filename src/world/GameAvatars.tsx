@@ -138,6 +138,55 @@ export const RunnerCharacter = memo(function RunnerCharacter({
   );
 });
 
+/** Garden Dash's figures: drawn at this many pixels a unit, then scaled to their depth. */
+export const CHASE_FIGURE_S = 44;
+const CHASE_FRAMES = ["stride-a", "stride-b", "hug"] as const;
+
+/** A figure's height in its own units (CHASE_FIGURE_S pixels each). */
+export const chaseFigureHeight = (look: Look) => figureTop(look, UP);
+
+/**
+ * Garden Dash's runner or a chaser: two running frames a half stride apart,
+ * and the hug (the Cheer emote), at a heading (π is from behind). Drawn once
+ * at CHASE_FIGURE_S; whoever places it scales it to its depth, so a frame
+ * only moves it. Its foot is at the bottom middle.
+ */
+export const ChaseFigure = memo(function ChaseFigure({
+  look,
+  heading,
+  stride,
+  hugging,
+  airborne,
+}: {
+  look: Look;
+  heading: number;
+  stride: number;
+  hugging: boolean;
+  airborne: boolean;
+}) {
+  const height = Math.ceil(chaseFigureHeight(look) * CHASE_FIGURE_S);
+  const width = Math.ceil(CHASE_FIGURE_S * 2.6);
+  const frames = useMemo(
+    () => [
+      ...STRIDE_PHASES.map((phase) => (
+        <Figure key={phase} look={look} width={width} height={height} heading={heading} stridePhase={phase} />
+      )),
+      <Figure key="hug" look={look} width={width} height={height} heading={heading} doing={CHEER} />,
+    ],
+    [look, width, height, heading]
+  );
+  const shown = hugging ? 2 : airborne ? 0 : stride % 1 < 0.5 ? 0 : 1;
+  return (
+    <View pointerEvents="none" style={{ width, height }}>
+      {frames.map((frame, i) => (
+        <View key={CHASE_FRAMES[i]} style={[StyleSheet.absoluteFill, { opacity: i === shown ? 1 : 0 }]}>
+          {frame}
+        </View>
+      ))}
+    </View>
+  );
+});
+
 export const CharacterHead = memo(function CharacterHead({ look, size }: { look: Look; size: number }) {
   const top = figureTop(look, UP);
   const centre = bodyScale(look).height * UP;

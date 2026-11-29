@@ -1187,3 +1187,59 @@ export const FARMER = {
     favourite: 0,
   } satisfies Look,
 } as const;
+
+// Garden Dash's two other chasers, made in the World editor's choices. Not
+// in the World itself (yet): only the game draws them.
+export const WILFRED = {
+  id: "npc:wilfred",
+  name: "Wilfred Teh",
+  // Side-swept black hair, square glasses and a royal blue flannel shirt,
+  // khaki trousers and orange shoes.
+  look: {
+    v: LOOK_VERSION,
+    skin: 3,
+    hair: 11,
+    hairColour: 2,
+    shirt: 18,
+    face: 0,
+    eyes: 1,
+    eyeColour: 1,
+    brows: 2,
+    nose: 2,
+    mouth: 2,
+    height: 3,
+    build: 3,
+    outfit: 10,
+    glasses: 2,
+    pants: 1,
+    pantsColour: 2,
+    favourite: 2,
+  } satisfies Look,
+} as const;
+
+export const JOSH_QUEK = {
+  id: "npc:joshq",
+  name: "Josh Quek",
+  // Spiky black hair, headphones and a teal hoodie, navy shorts and white
+  // shoes.
+  look: {
+    v: LOOK_VERSION,
+    skin: 9,
+    hair: 5,
+    hairColour: 5,
+    shirt: 15,
+    accessory: 6,
+    face: 1,
+    eyes: 7,
+    eyeColour: 0,
+    brows: 4,
+    nose: 1,
+    mouth: 1,
+    height: 2,
+    build: 2,
+    outfit: 5,
+    pants: 2,
+    pantsColour: 3,
+    favourite: 11,
+  } satisfies Look,
+} as const;
