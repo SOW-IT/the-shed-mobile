@@ -1,8 +1,8 @@
 appId: au.org.sow.theshed
 ---
 # Garden Dash on a phone: the start card with its characters and the three
-# chasers, a swipe up starting the run, swipes left, right, up and down
-# while it runs, the leave dialog and Continue, then the run left alone
+# chasers, a swipe up starting the run, swipes left, right and down while
+# it runs, then the run left alone
 # until the chasers catch you (the group hug), Go back to the Games list,
 # and a run that plays itself (test builds only) to its end.
 # Read the screenshots: the garden path, the runner, the chasers and the cards.
@@ -38,27 +38,39 @@ appId: au.org.sow.theshed
     duration: 300
 - assertNotVisible:
     id: character-picker-chase
-- swipe:
-    start: "60%, 75%"
-    end: "30%, 75%"
-    duration: 250
-- takeScreenshot: "${OUT}/check-chase-swiped-left"
-- swipe:
-    start: "30%, 75%"
-    end: "60%, 75%"
-    duration: 250
-- swipe:
-    start: "50%, 60%"
-    end: "50%, 82%"
-    duration: 250
-- takeScreenshot: "${OUT}/check-chase-swiped-down"
-- tapOn: "Back to the games"
+# Lanes, then a slide. A real run can end within seconds (a wall, a missed
+# corner), so each swipe only happens while the run is still going: a swipe
+# on the game-over card could press its buttons.
 - runFlow:
     when:
-      visible: "Leave this game?"
+      notVisible:
+        id: game-over
     commands:
-      - takeScreenshot: "${OUT}/check-chase-leave"
-      - tapOn: "Continue"
+      - swipe:
+          start: "60%, 75%"
+          end: "30%, 75%"
+          duration: 250
+      - takeScreenshot: "${OUT}/check-chase-swiped-left"
+- runFlow:
+    when:
+      notVisible:
+        id: game-over
+    commands:
+      - swipe:
+          start: "30%, 75%"
+          end: "60%, 75%"
+          duration: 250
+- runFlow:
+    when:
+      notVisible:
+        id: game-over
+    commands:
+      - swipe:
+          start: "50%, 60%"
+          end: "50%, 82%"
+          duration: 250
+      - takeScreenshot: "${OUT}/check-chase-swiped-down"
+# (The leave dialog is checked on the web, on a run that can't end under it.)
 # Left alone now, the run ends at the next thing in your way.
 - extendedWaitUntil:
     visible:
