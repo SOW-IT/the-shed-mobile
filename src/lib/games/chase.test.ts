@@ -17,6 +17,8 @@ import {
   lanePitLength,
   lateRoom,
   makeSegment,
+  outOf,
+  outsOf,
   maxPointsPerSecond,
   newChase,
   occupiedLanes,
@@ -98,9 +100,8 @@ describe("speed", () => {
 
 describe("the track", () => {
   const segmentsOf = (seed: number, count: number) => {
-    const rng = { seed };
-    const out: Segment[] = [];
-    for (let i = 0; i < count; i++) out.push(makeSegment(rng, i, out[i - 1] ?? null));
+    const out: Segment[] = [makeSegment(seed)];
+    while (out.length < count) out.push(outOf(out[out.length - 1], out[out.length - 1].turn));
     return out;
   };
 
@@ -164,7 +165,7 @@ describe("the track", () => {
     for (let seed = 1; seed <= 60; seed++) {
       let state = newChase(seed);
       for (let i = 0; i < 12; i++) {
-        for (const seg of [state.segments[1], ...(state.segments[0].alts ?? [])]) {
+        for (const seg of outsOf(state.segments[0])) {
           totals[seg.flavour].coins += seg.coins.length;
           totals[seg.flavour].rows += seg.rows.length;
           totals[seg.flavour].length += seg.length;
@@ -296,36 +297,44 @@ describe("the track", () => {
     expect(bursts).toBeGreaterThan(60);
   });
 
-  test("the world ahead never changes at a turn: what was laid past a corner, and down each way of a split, is what's there after it", () => {
-    // Everything about a segment but the ways out of its far end, which are only laid once it's on the path ahead.
-    const laid = ({ alts: _alts, ...seg }: Segment) => seg;
+  test("the world ahead never changes at a turn: what was laid past a corner, and down every way of a split, is what's there after it", () => {
+    /** Every segment within `reach` of a point `from` along a segment, down every way out, by id. */
+    const tree = (seg: Segment, from: number, reach: number, out = new Map<number, Segment>()) => {
+      out.set(seg.id, seg);
+      const left = reach - (seg.length - from);
+      if (left > 0) for (const next of outsOf(seg)) tree(next, 0, left, out);
+      return out;
+    };
     let corners = 0;
     const splits = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {
       for (const pick of [0, 1, 2]) {
         let state = newChase(seed);
         const step = choosing(pick, autoStep);
+        // The ways taken so far, to lay the path again from nothing but the seed.
+        const taken: Way[] = [];
         while (state.distance < 2500 && state.end === null) {
           const before = state;
           state = step(state, DT);
           if (state.segments[0].id === before.segments[0].id) continue;
-          // A junction was passed. Every way out was laid before it, as far as the camera sees and further.
           const junction = before.segments[0];
-          const ways = [before.segments[1], ...(junction.alts ?? [])];
-          expect(ways.map((seg) => seg.entry).sort()).toEqual([...waysOf(junction)].sort());
-          const taken = ways.find((seg) => seg.id === state.segments[0].id);
-          expect(taken).toBeDefined();
-          expect(laid(state.segments[0])).toEqual(laid(taken as Segment));
+          const way = state.segments[0].entry;
+          taken.push(way);
+          // Everything in sight down every way before the junction (and further), and after it.
+          const ahead = tree(junction, before.s, CHASE.drawAhead * 1.5);
+          const now = tree(state.segments[0], state.s, CHASE.drawAhead);
+          for (const [id, seg] of now) if (ahead.has(id)) expect(seg).toEqual(ahead.get(id));
+          // Down the way taken, nothing that was in sight is missing.
+          for (const [id, seg] of tree(state.segments[0], state.s, CHASE.drawAhead - (junction.length - before.s) - 1)) expect(ahead.get(id)).toEqual(seg);
+          // And laid again from the seed and the ways taken alone, the path is the same.
+          let fresh = makeSegment(seed);
+          for (const w of taken) fresh = makeSegment(seed, fresh, w);
+          expect(fresh).toEqual(state.segments[0]);
           expect(state.segments[0].entry).toBe(state.segments[0].heading - junction.heading);
-          // Along the way the path was already laid, what's further ahead is the same too: it only grows at the far end.
-          if (taken === before.segments[1]) {
-            before.segments.slice(1).forEach((seg, i) => expect(laid(state.segments[i])).toEqual(laid(seg)));
-            expect(state.segments.length).toBeGreaterThanOrEqual(before.segments.length);
-          }
-          // And the ways not taken are still what they were, for the look back.
-          expect(state.passed?.others.map(laid)).toEqual(ways.filter((seg) => seg !== taken).map(laid));
+          // The ways not taken are still what they were, for the look back.
+          expect(state.passed?.others).toEqual(outsOf(junction).filter((seg) => seg.entry !== way));
           if (junction.exits.length === 1) corners++;
-          else splits.add(`${waysOf(junction).join()}>${state.segments[0].entry}`);
+          else splits.add(`${waysOf(junction).join()}>${way}`);
         }
         expect(state.end).toBeNull();
       }
@@ -511,12 +520,11 @@ describe("corners", () => {
   /** A state `back` units before a junction with these ways out, the path ahead laid along the first. */
   const nearJunction = (back: number, ways: readonly Way[] = [1]): ChaseState => {
     const base = newChase(1);
-    const seg: Segment = { ...base.segments[0], length: 60, rows: [], coins: [], exits: exitsFor(ways), turn: ways[0], alts: null };
-    const rng = { seed: 5 };
-    const next = makeSegment(rng, 500, seg);
-    const alts = ways.slice(1).map((way, i) => makeSegment(rng, 600 + i, seg, way));
-    return { ...base, time: 10, chaserGap: CHASE.chasers.far, segments: [{ ...seg, alts }, { ...next, alts: [] }], s: seg.length - back };
+    const seg: Segment = { ...base.segments[0], length: 60, rows: [], coins: [], exits: exitsFor(ways), turn: ways[0] };
+    return { ...base, time: 10, chaserGap: CHASE.chasers.far, segments: [seg, outOf(seg, ways[0])], s: seg.length - back };
   };
+  /** The id of the first stretch of a way out of nearJunction's junction. */
+  const idOf = (way: Way) => makeSegment(1, newChase(1).segments[0], way).id;
 
   test("the rule: in the zone the first swipe a way the path goes is the turn, any other is a lane change; past the corner it's late", () => {
     const zone = { inZone: true, past: false, queued: false };
@@ -542,7 +550,7 @@ describe("corners", () => {
     expect(turnCue(queued)?.queued).toBe(1);
     const after = run(queued, 2);
     expect(after.end).toBeNull();
-    expect(after.segments[0].id).toBe(500);
+    expect(after.segments[0].id).toBe(idOf(1));
     expect(after.lane).toBe(-1);
     expect(after.laneX).toBe(-1);
     expect(after.stumbledAt).toBeNull();
@@ -554,7 +562,7 @@ describe("corners", () => {
   test("the turn steps you sideways on the ground, and that's eased out: no jump on screen", () => {
     const before = swipe(swipe(nearJunction(0.05), "left"), "right");
     const turned = stepChase(before, DT);
-    expect(turned.segments[0].id).toBe(500);
+    expect(turned.segments[0].id).toBe(idOf(1));
     // Where you are drawn (the ground point plus the slip) moved a step's run, not a lane's width.
     const drawn = (s: ChaseState): [number, number] => {
       const seg = s.segments[0];
@@ -573,7 +581,7 @@ describe("corners", () => {
     const early = nearJunction(nearJunction(0).segments[0].zone - 0.5);
     expect(inCleanWindow(early)).toBe(false);
     const plain = run(swipe(early, "right"), 2.5);
-    expect(plain.segments[0].id).toBe(500);
+    expect(plain.segments[0].id).toBe(idOf(1));
     expect(plain.cleanTurns).toBe(0);
     expect(plain.cleanAt).toBeNull();
     expect(plain.score).toBe(scoreOf(plain));
@@ -607,7 +615,7 @@ describe("corners", () => {
     // The wrong way does nothing there.
     expect(swipe(past, "left")).toBe(past);
     const turned = swipe(past, "right");
-    expect(turned.segments[0].id).toBe(500);
+    expect(turned.segments[0].id).toBe(idOf(1));
     expect(turned.stumbledAt).toBe(past.time);
     expect(warned(turned)).toBe(true);
     expect(turned.cleanTurns).toBe(0);
@@ -633,15 +641,14 @@ describe("corners", () => {
   });
 
   test("at a T-junction you pick with your swipe, and the path goes on that way", () => {
-    for (const [way, id, heading] of [["right", 500, 1], ["left", 600, -1]] as const) {
+    for (const [way, id, heading] of [["right", idOf(1), 1], ["left", idOf(-1), -1]] as const) {
       const after = run(swipe(nearJunction(3, [1, -1]), way), 1);
       expect(after.end).toBeNull();
       expect(after.segments[0].id).toBe(id);
       expect(after.segments[0].heading).toBe(heading);
       expect(after.segments.length).toBeGreaterThanOrEqual(3);
-      expect(after.segments.every((seg) => seg.alts !== null)).toBe(true);
       // The way not taken is still there to draw behind you.
-      expect(after.passed?.others.map((other) => other.id)).toEqual([way === "right" ? 600 : 500]);
+      expect(after.passed?.others.map((other) => other.id)).toEqual([way === "right" ? idOf(-1) : idOf(1)]);
       expect(after.passed?.exits.map((exit) => exit.way)).toEqual([1, -1]);
     }
     // No swipe there is the hedge.
@@ -650,7 +657,7 @@ describe("corners", () => {
 
   test("at a three-way or a side fork, no swipe goes straight on, in your lane", () => {
     let straight = swipe(nearJunction(30, [0, -1, 1]), "left");
-    while (straight.segments[0].id !== 500) straight = stepChase(straight, DT);
+    while (straight.segments[0].id !== idOf(0)) straight = stepChase(straight, DT);
     expect(straight.end).toBeNull();
     expect(straight.segments[0].heading).toBe(0);
     expect(straight.lane).toBe(-1);
@@ -658,7 +665,7 @@ describe("corners", () => {
     expect(straight.turnedAt).toBeNull();
     const left = run(swipe(nearJunction(3, [0, -1, 1]), "left"), 1);
     expect(left.segments[0].heading).toBe(-1);
-    expect(left.segments[0].id).toBe(600);
+    expect(left.segments[0].id).toBe(idOf(-1));
     // A side fork goes one way only: a swipe the other way is a lane change, and you run straight on.
     const fork = run(swipe(nearJunction(3, [0, 1]), "left"), 1);
     expect(fork.segments[0].heading).toBe(0);

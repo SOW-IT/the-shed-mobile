@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { autoStep, CHASE_PREVIEWS, newChase, previewChase, stepChase, swipe, turnsOf, type ChaseState, type Row } from "../lib/games/chase";
-import { areaOf, buildChaseScene, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
+import { autoStep, CHASE_PREVIEWS, newChase, outsOf, previewChase, stepChase, swipe, turnsOf, type ChaseState, type Row } from "../lib/games/chase";
+import { areaOf, buildChaseScene, segmentsInView, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
 import { CHASE } from "../lib/games/chaseTuning";
 
 const W = 390;
@@ -106,6 +106,29 @@ describe("the scene", () => {
       }
       expect(turns).toBeGreaterThan(4);
     }
+  });
+
+  test("what's drawn ahead before a turn is what's there after it: round corners and down every way of a split", () => {
+    let splitsSeen = 0;
+    for (const seed of [2, 5, 9, 14]) {
+      let state: ChaseState = newChase(seed);
+      while (state.distance < 1800 && state.end === null) {
+        const before = state;
+        state = autoStep(state, 1 / 60);
+        if (state.segments[0].id === before.segments[0].id) continue;
+        if (before.segments[0].exits.length > 1) splitsSeen++;
+        const seen = new Map(segmentsInView(before).map((seg) => [seg.id, seg]));
+        // A split shows every way out, a good way down each.
+        for (const out of outsOf(before.segments[0])) expect(seen.has(out.id)).toBe(true);
+        for (const seg of segmentsInView(state)) {
+          const was = seen.get(seg.id);
+          if (was) expect(seg).toEqual(was);
+        }
+        // The way taken was in sight, and is drawn the same now.
+        expect(seen.get(state.segments[0].id)).toEqual(state.segments[0]);
+      }
+    }
+    expect(splitsSeen).toBeGreaterThan(2);
   });
 
   /** A run on a long straight with one row on it, `back` units before the row. */
@@ -214,7 +237,7 @@ describe("the scene", () => {
   test("the path goes between the Garden's hedges, along a stone wall and past the Cafe's terrace", () => {
     const segs = newChase(2).segments;
     expect(segs.map(areaOf)).toEqual(["garden", "wall", "cafe"]);
-    expect(areaOf({ id: 3 })).toBe("garden");
+    expect(areaOf({ depth: 3 })).toBe("garden");
     expect(PATH_HALF).toBeGreaterThan(1.5 * CHASE.laneWidth);
   });
 });

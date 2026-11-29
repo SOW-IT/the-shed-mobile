@@ -11,6 +11,7 @@ import type { Camera, Vec3 } from "./camera";
 import { Builder, type Prim } from "./gardenScene";
 import { chase as cc, garden, mix, places, shade } from "./palette";
 import {
+  outsOf,
   headingDir,
   headingRight,
   pathHalf,
@@ -57,8 +58,6 @@ const SWING_CLEAR = 8;
 const START_BACK = 12;
 /** How much of the ways not taken, and of the path you came by, is still drawn behind a junction. */
 const STUB = 16;
-/** How far down each way out of a split is drawn, until you've picked one. */
-const SPLIT_AHEAD = 30;
 const POST_HEIGHT = 2.3;
 
 type ChaseCamera = Camera & { forward: Vec3; right: Vec3 };
@@ -166,7 +165,9 @@ const prism = (
   y0: number,
   y1: number,
   fill: string,
-  ink = 0
+  ink = 0,
+  /** Its ends: off where it runs on into the next piece, so no end face's edge shows as a line across it. */
+  caps = true
 ) => {
   const cut = clipAlong(cam, frame, s0, s1, [[lat0, y0], [lat1, y0], [lat0, y1], [lat1, y1]]);
   if (!cut) return;
@@ -180,10 +181,11 @@ const prism = (
     { n: [rx, 0, rz], c: p((lo + hi) / 2, lat1, (y0 + y1) / 2), pts: [p(lo, lat1, y1), p(hi, lat1, y1), p(hi, lat1, y0), p(lo, lat1, y0)], tone: -0.08 },
     { n: [-rx, 0, -rz], c: p((lo + hi) / 2, lat0, (y0 + y1) / 2), pts: [p(hi, lat0, y1), p(lo, lat0, y1), p(lo, lat0, y0), p(hi, lat0, y0)], tone: -0.14 },
   ];
-  for (const face of faces) {
-    if (dot(face.n, sub(cam.eye, face.c)) <= 0) continue;
+  faces.forEach((face, i) => {
+    if (!caps && i < 2) return;
+    if (dot(face.n, sub(cam.eye, face.c)) <= 0) return;
     b.face(face.pts, shade(fill, face.tone));
-  }
+  });
   if (cam.eye[1] > y1) {
     const top = [p(lo, lat0, y1), p(hi, lat0, y1), p(hi, lat1, y1), p(lo, lat1, y1)];
     b.face(top, shade(fill, 0.18));
@@ -203,7 +205,7 @@ const hash = (a: number, b: number) => {
 type ChaseArea = "garden" | "wall" | "cafe";
 
 /** The run goes between the Garden's tall hedges, along a stone garden wall, and past the Cafe's terrace. */
-export const areaOf = (seg: Pick<Segment, "id">): ChaseArea => (["garden", "wall", "cafe", "garden"] as const)[((seg.id % 4) + 4) % 4];
+export const areaOf = (seg: Pick<Segment, "depth">): ChaseArea => (["garden", "wall", "cafe", "garden"] as const)[seg.depth % 4];
 
 /** What stands at the path's sides in each area, and how tall. All lower than the camera. */
 const SIDES: Record<ChaseArea, { fill: string; height: number }> = {
@@ -279,43 +281,42 @@ const cameraFor = (state: ChaseState, width: number, height: number): ChaseCamer
 
 type Stretch = { seg: Segment; lo: number; hi: number; current: boolean };
 /** A junction to draw: its middle, the way the path comes into it, its ways out, and the segment that ends there. */
-type JunctionView = Frame & { id: number; exits: readonly Exit[]; ahead: boolean };
+type JunctionView = Frame & { id: number; depth: number; exits: readonly Exit[]; ahead: boolean };
 
-/** What to draw: the stretch you're on and the path ahead to the draw distance, every way it goes, and what's just behind. */
+/**
+ * What to draw: the stretch you're on and, to the draw distance, every way
+ * the path goes from there: round each corner, and down every way out of a
+ * split, however far. Each stretch is laid from the way to it alone
+ * (`outsOf`), so what you see down a way before you turn is what's there
+ * after. And what's just behind: the junction passed and the ways not taken.
+ */
 const layout = (state: ChaseState) => {
   const stretches: Stretch[] = [];
   const junctions: JunctionView[] = [];
   const seg0 = state.segments[0];
-  // Behind: the junction just passed, the path you came by and the ways not taken.
   const passed = state.passed;
   if (passed && state.s < STUB) {
-    junctions.push({ id: passed.id, x: passed.x, z: passed.z, heading: passed.heading, exits: passed.exits, ahead: false });
+    junctions.push({ id: passed.id, depth: passed.depth, x: passed.x, z: passed.z, heading: passed.heading, exits: passed.exits, ahead: false });
     for (const other of passed.others) stretches.push({ seg: other, lo: PATH_HALF, hi: Math.min(STUB, other.length - PATH_HALF), current: false });
   }
-  let budget = CHASE.drawAhead;
-  for (let index = 0; index < state.segments.length && budget > 0; index++) {
-    const seg = state.segments[index];
-    const from = index === 0 ? state.s : 0;
+  const walk = (seg: Segment, from: number, budget: number, current: boolean) => {
     const start = seg.id === 0 ? -START_BACK : PATH_HALF;
-    const lo = index === 0 ? Math.max(start, state.s - BEHIND) : start;
+    const lo = current ? Math.max(start, state.s - BEHIND) : start;
     const reach = from + budget;
-    stretches.push({ seg, lo, hi: Math.min(seg.length - PATH_HALF, reach), current: index === 0 });
-    budget -= seg.length - from;
-    if (reach < seg.length - PATH_HALF) break;
+    stretches.push({ seg, lo, hi: Math.min(seg.length - PATH_HALF, reach), current });
+    if (reach < seg.length - PATH_HALF) return;
     const end = segmentEnd(seg);
-    junctions.push({ id: seg.id, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, ahead: true });
-    // Every other way out, as far as the draw distance. Past a split, nothing further: which way is yours isn't known yet.
-    for (const alt of seg.alts ?? []) {
-      if (budget > PATH_HALF) stretches.push({ seg: alt, lo: PATH_HALF, hi: Math.min(alt.length - PATH_HALF, budget, SPLIT_AHEAD), current: false });
-    }
-    if (seg.exits.length > 1 && index + 1 < state.segments.length) {
-      const next = state.segments[index + 1];
-      if (budget > PATH_HALF) stretches.push({ seg: next, lo: PATH_HALF, hi: Math.min(next.length - PATH_HALF, budget, SPLIT_AHEAD), current: false });
-      break;
-    }
-  }
+    junctions.push({ id: seg.id, depth: seg.depth, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, ahead: true });
+    const left = budget - (seg.length - from);
+    if (left <= PATH_HALF) return;
+    for (const out of outsOf(seg)) walk(out, 0, left, false);
+  };
+  walk(seg0, state.s, CHASE.drawAhead, true);
   return { stretches, junctions, seg0 };
 };
+
+/** The ids of every segment in view ahead, and the segments: for the tests, which check the world ahead never changes. */
+export const segmentsInView = (state: ChaseState): Segment[] => layout(state).stretches.filter((st) => st.lo < st.hi).map((st) => st.seg);
 
 /** Trees, flower beds and the Cafe's tables behind the hedges, clear of the junctions at each end. */
 const sceneryOf = (seg: Segment) => {
@@ -450,7 +451,8 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
 
 const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: ReturnType<typeof sceneryOf>[number]) => {
   const [x, , z] = at(seg, item.s, item.lat, 0);
-  if (cam.project([x, 0, z]).depth < NEAR + 1.6) return;
+  // All of it, crown too: the camera tips down, so a crown is nearer it than the foot of its trunk.
+  if (!inFront(cam, [[x, 0, z], [x, 4.4, z]], 1.6)) return;
   if (item.kind === "tree") {
     const size = 0.95 + hash(seg.id, item.n + 50) * 0.5;
     b.cylinder(x, z, 0, 1.9 * size, 0.2 * size, 0.15 * size, garden.trunk, { ink: false });
@@ -470,7 +472,8 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
   const outer = side * (PATH_HALF + HEDGE_WIDTH);
   const area = areaOf(seg);
   const { fill, height } = SIDES[area];
-  prism(b, cam, seg, s0, s1, Math.min(inner, outer), Math.max(inner, outer), 0, height, fill);
+  // Each piece runs into the next and into the gate posts, so it has no ends of its own to draw.
+  prism(b, cam, seg, s0, s1, Math.min(inner, outer), Math.max(inner, outer), 0, height, fill, 0, false);
   const cut = clipAlong(cam, seg, s0, s1, [[inner, height]]);
   if (cut) line(b, cam, seg, cut.lo, cut.hi, inner, height, Math.min(MAX_INK, Math.max(1, cam.project(at(seg, cut.lo, inner, 1)).scale * 0.03)), garden.ink);
   // Along it, on the piece's own grid so nothing slides as you run.
@@ -479,9 +482,12 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
     if (s < s0) continue;
     const n = Math.round(s / 4) + piece;
     if (area === "garden") {
+      // Flowers in the hedge: flat dots, no ink, so a long hedge costs little to draw.
       const p = at(seg, s, inner - side * 0.02, 0.55 + hash(seg.id + side, n) * 0.9);
-      if (inFront(cam, [p], 0.3)) b.ball(p, 0.13, garden.blooms[n % 4], { ink: 0.02 });
+      const c = cam.project(p);
+      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.14 * c.scale, ry: 0.12 * c.scale, fill: garden.blooms[n % 4] });
     } else if (area === "wall") {
+      if (n % 2) continue;
       const p = at(seg, s, (inner + outer) / 2, height);
       if (!inFront(cam, [p], 0.5)) continue;
       b.ball([p[0], height + 0.16, p[2]], 0.24, places.cafe.pot, { ink: 0.03, squashY: 0.8 });
@@ -636,9 +642,9 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   }
   const items: ChaseItem[] = [];
   const { stretches, junctions, seg0 } = layout(state);
-  const push = (key: string, at3: Vec3, b: Builder) => {
+  const push = (key: string, at3: Vec3, b: Builder, depth = orderOf(cam, at3)) => {
     const prims = b.take();
-    if (prims.length) items.push({ key, depth: orderOf(cam, at3), prims });
+    if (prims.length) items.push({ key, depth, prims });
   };
 
   // A stone apron under each junction's gate posts and out past them, so the
@@ -715,14 +721,19 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
         const b = new Builder(cam, `h${tag}.${side}.${k}`);
         // Each piece laps the next, and the gate posts at the ends.
         sidePrims(b, cam, seg, side, s, end + LAP, k);
-        push(`side-${tag}-${side}-${k}`, at(seg, (s + end) / 2, side * (PATH_HALF + HEDGE_WIDTH), 0), b);
+        // Ordered by its far end: from inside the path a hedge's inner face never hides anything on the
+        // path beside it, so it goes before all of that. Across a junction, where a hedge runs across
+        // your way, both ends are about as far, and it hides what's past it as it should.
+        const edge = side * PATH_HALF;
+        push(`side-${tag}-${side}-${k}`, at(seg, s, edge, 0), b, Math.max(orderOf(cam, at(seg, s, edge, 0)), orderOf(cam, at(seg, end, edge, 0))));
       }
     }
     for (const item of sceneryOf(seg)) {
       if (item.s < lo - 4 || item.s > hi + 4) continue;
       const b = new Builder(cam, `t${tag}.${item.n}`);
       sceneryPrims(b, cam, seg, item);
-      push(`scenery-${tag}-${item.n}`, at(seg, item.s, item.lat, 0), b);
+      // Behind the hedge beside it, which hides the foot of its trunk.
+      push(`scenery-${tag}-${item.n}`, at(seg, item.s, item.lat, 0), b, orderOf(cam, at(seg, item.s, item.lat, 0)) + HEDGE_PIECE);
     }
     for (const row of seg.rows) {
       if (row.kind === "gap" || row.s + row.length < lo || row.s > hi) continue;

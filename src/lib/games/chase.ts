@@ -71,10 +71,12 @@ export type Segment = {
   length: number;
   /** The ways out of its junction, left to right. */
   exits: readonly Exit[];
-  /** The way out the path ahead is laid along. Any other way out has its first stretch in `alts`. */
+  /** The way out the path ahead is laid along (the autopilot's way). Every way out is laid the same, by `outsOf`. */
   turn: Way;
-  /** The first stretch of each other way out. Null until the segment is on the path ahead. */
-  alts: readonly Segment[] | null;
+  /** Junctions from the start to here: the first segment is 0. */
+  depth: number;
+  /** What it was laid from: the run's seed and every way taken to reach it. Its ways out are laid from this. */
+  seed: number;
   /** The way taken into it at the junction before: a turn (the side the path came in from), or 0 for straight on and for the first. */
   entry: Way;
   flavour: Flavour;
@@ -90,8 +92,9 @@ export type Segment = {
 
 /** The junction just passed, for the drawing: where it is, the way you came to it, its ways out and the ones not taken. */
 export type Junction = {
-  /** The segment that ended there. */
+  /** The segment that ended there, and its depth. */
   id: number;
+  depth: number;
   x: number;
   z: number;
   heading: number;
@@ -106,8 +109,6 @@ export type ChaseEnd = { kind: CrashKind | "stumble"; at: number; /** How far ba
 
 export type ChaseState = {
   seed: number;
-  /** The next new segment's id. */
-  nextId: number;
   /** The junction behind you. */
   passed: Junction | null;
   /** The segment you're on, then the ones ahead. */
@@ -264,12 +265,12 @@ const pointOn = (seg: Pick<Segment, "x" | "z" | "heading">, s: number, lat: numb
 export const waysOf = (seg: Pick<Segment, "exits">): readonly Way[] => seg.exits.map((exit) => exit.way);
 
 /** The junction at a segment's end: a corner, or (later in the run) a split. */
-const pickExits = (rng: { seed: number }, id: number, prev: Segment | null): Exit[] => {
+const pickExits = (rng: { seed: number }, depth: number, prev: Segment | null): Exit[] => {
   const side: Turn = random(rng) < 0.5 ? -1 : 1;
   const roll = random(rng);
   const mix = random(rng);
   const { from, tee, threeWay, sideFork } = CHASE.fork;
-  const split = id >= from && (prev === null || prev.exits.length === 1);
+  const split = depth >= from && (prev === null || prev.exits.length === 1);
   const ways: Way[] =
     split && roll < tee ? [-1, 1] : split && roll < tee + threeWay ? [-1, 0, 1] : split && roll < tee + threeWay + sideFork ? (side < 0 ? [-1, 0] : [0, 1]) : [];
   if (ways.length === 0) {
@@ -283,11 +284,27 @@ const pickExits = (rng: { seed: number }, id: number, prev: Segment | null): Exi
   return ways.map((way, i) => ({ way, flavour: i === rich ? "coins" : i === rough ? "rough" : "plain" }));
 };
 
+/** Mixes two whole numbers into a third that looks unrelated, the same every time. */
+const mixInts = (a: number, b: number) => {
+  let h = Math.imul(a ^ 0x632be5ab, 0x9e3779b1) ^ Math.imul(b + 0x7f4a7c15, 0x85ebca77);
+  h = Math.imul(h ^ (h >>> 16), 0x21f0aaad);
+  h = Math.imul(h ^ (h >>> 15), 0x735a2d97);
+  return (h ^ (h >>> 15)) >>> 0;
+};
+
 /**
- * Lays out one segment: its length, junction, rows and coins. It leaves the
- * junction before it by `way` (the way the path ahead is laid, unless told).
+ * Lays out one segment: its length, junction, rows and coins. The first
+ * comes from the run's seed; every other one from the segment before it and
+ * the way out of it, and nothing else. So the path down any way, however far
+ * ahead and whenever it's laid, is always the same: before you turn, after
+ * you turn, and down a way you never take.
  */
-export const makeSegment = (rng: { seed: number }, id: number, prev: Segment | null, way: Way = prev?.turn ?? 0): Segment => {
+export const makeSegment = (seed: number, prev: Segment | null = null, way: Way = prev?.turn ?? 0): Segment => {
+  const own = prev ? mixInts(prev.seed, way + 3) : seed >>> 0;
+  const rng = { seed: own };
+  const depth = prev ? prev.depth + 1 : 0;
+  // Ids are for drawing and for remembering what you've hit and picked up: unique enough among what's near.
+  const id = prev ? 1 + (mixInts(prev.id, way + 11) % 2_000_000_000) : 0;
   const start = prev ? segmentEnd(prev) : { x: 0, z: 0 };
   const heading = prev ? prev.heading + way : 0;
   const from = prev ? prev.from + prev.length : 0;
@@ -295,7 +312,7 @@ export const makeSegment = (rng: { seed: number }, id: number, prev: Segment | n
   const { first, minSeconds, maxSeconds } = CHASE.segment;
   // Corners come every few seconds at any speed, so a faster run's stretches are longer.
   const length = prev ? Math.round((between(rng, minSeconds, maxSeconds) * speedAt(from)) / 2) * 2 : first;
-  const exits = pickExits(rng, id, prev);
+  const exits = pickExits(rng, depth, prev);
   const turn = exits[Math.floor(random(rng) * exits.length)].way;
   const hard = (distance: number) => clamp(hardness(distance) + (flavour === "rough" ? 0.4 : 0), 0, 1);
   const coinChance = flavour === "coins" ? 0.95 : flavour === "rough" ? 0.35 : 0.65;
@@ -352,7 +369,8 @@ export const makeSegment = (rng: { seed: number }, id: number, prev: Segment | n
     length,
     exits,
     turn,
-    alts: null,
+    depth,
+    seed: own,
     entry: prev ? way : 0,
     flavour,
     zone: turnWindow(endSpeed),
@@ -363,30 +381,44 @@ export const makeSegment = (rng: { seed: number }, id: number, prev: Segment | n
   };
 };
 
-/** The path ahead, long enough, and each segment on it with the first stretch of its other ways out. */
-const withSegmentsAhead = (state: ChaseState): ChaseState => {
-  if (state.segments.length >= SEGMENTS_AHEAD && state.segments.every((seg) => seg.alts !== null)) return state;
-  const rng = { seed: state.seed };
-  let nextId = state.nextId;
-  const segments: Segment[] = [];
-  const add = (seg: Segment) =>
-    segments.push(
-      seg.alts !== null
-        ? seg
-        : { ...seg, alts: seg.exits.filter((exit) => exit.way !== seg.turn).map((exit) => makeSegment(rng, nextId++, seg, exit.way)) }
-    );
-  state.segments.forEach(add);
-  while (segments.length < SEGMENTS_AHEAD) {
-    const prev = segments[segments.length - 1] ?? null;
-    add(makeSegment(rng, nextId++, prev));
+const laidOuts = new WeakMap<Segment, readonly Segment[]>();
+
+/**
+ * The first stretch of each way out of a segment's junction, left to right.
+ * Each is a pure function of the segment and the way, so this only saves
+ * laying the same stretch twice.
+ */
+export const outsOf = (seg: Segment): readonly Segment[] => {
+  let outs = laidOuts.get(seg);
+  if (!outs) {
+    outs = seg.exits.map((exit) => makeSegment(0, seg, exit.way));
+    laidOuts.set(seg, outs);
   }
-  return { ...state, seed: rng.seed, nextId, segments };
+  return outs;
+};
+
+/** The first stretch of one way out of a segment's junction. */
+export const outOf = (seg: Segment, way: Way): Segment => {
+  const out = outsOf(seg).find((next) => next.entry === way);
+  if (!out) throw new Error(`segment ${seg.id} has no way ${way}`);
+  return out;
+};
+
+/** The path ahead, long enough: from the last segment on it, along the way it's laid. */
+const withSegmentsAhead = (state: ChaseState): ChaseState => {
+  if (state.segments.length >= SEGMENTS_AHEAD) return state;
+  const segments = [...state.segments];
+  if (segments.length === 0) segments.push(makeSegment(state.seed));
+  while (segments.length < SEGMENTS_AHEAD) {
+    const last = segments[segments.length - 1];
+    segments.push(outOf(last, last.turn));
+  }
+  return { ...state, segments };
 };
 
 export const newChase = (seed: number): ChaseState =>
   withSegmentsAhead({
     seed,
-    nextId: 0,
     passed: null,
     segments: [],
     s: 0,
@@ -511,8 +543,7 @@ const trip = (state: ChaseState, rowId?: number): ChaseState =>
 const takeCorner = (state: ChaseState, way: Way, quality: "clean" | "plain" | "late"): ChaseState => {
   const seg = state.segments[0];
   const ahead = state.segments.slice(1);
-  const alts = seg.alts ?? [];
-  const rest = way === seg.turn ? ahead : alts.filter((alt) => alt.entry === way);
+  const rest = way === seg.turn ? ahead : [outOf(seg, way)];
   const end = segmentEnd(seg);
   const lat = state.laneX * CHASE.laneWidth;
   const s = Math.max(0, state.s - seg.length);
@@ -524,7 +555,7 @@ const takeCorner = (state: ChaseState, way: Way, quality: "clean" | "plain" | "l
     ...state,
     s,
     segments: rest,
-    passed: { id: seg.id, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, others: [ahead[0], ...alts].filter((other) => other.id !== rest[0].id) },
+    passed: { id: seg.id, depth: seg.depth, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, others: outsOf(seg).filter((other) => other.entry !== way) },
     turnQueued: 0,
     turnClean: false,
     cleanTurns: state.cleanTurns + (clean ? 1 : 0),
