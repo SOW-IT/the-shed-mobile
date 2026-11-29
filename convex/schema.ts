@@ -140,7 +140,9 @@ export default defineSchema({
     year: v.number(),
     name: v.string(),
     standsFor: v.optional(v.string()),
-  }).index("by_year_and_name", ["year", "name"]),
+  })
+    .index("by_year_and_name", ["year", "name"])
+    .index("by_year_and_standsFor", ["year", "standsFor"]),
 
   appInstalls: defineTable({
     email: v.string(),
