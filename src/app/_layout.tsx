@@ -5,7 +5,8 @@ import { OtaAutoUpdate } from "@/components/OtaAutoUpdate";
 import { DevotionalSync } from "@/components/devotionals/DevotionalSync";
 import { GameScoreSync } from "@/components/games/GameScoreSync";
 import { AppPresence } from "@/hooks/useAppPresence";
-import { OfflineGames, OfflineScreen } from "@/components/games/OfflineGames";
+import { LazyOfflineGames, usePreloadOfflineGames } from "@/components/games/LazyOfflineGames";
+import { OfflineScreen } from "@/components/games/OfflineScreen";
 import { OfflinePill } from "@/components/games/OfflinePill";
 import { AppSidebar } from "@/components/nav/AppSidebar";
 import { useAppChromeHidden } from "@/components/nav/appChrome";
@@ -87,6 +88,8 @@ const AuthGate = () => {
     useWebAuthCodeExchange();
   const offline = useOffline();
   const [playingOffline, setPlayingOffline] = useState(false);
+  // Before anything can go offline: the games are loaded apart from the app.
+  usePreloadOfflineGames();
   useEffect(() => {
     if (error && typeof window !== "undefined") {
       notify("Sign-in didn't finish", error);
@@ -106,7 +109,7 @@ const AuthGate = () => {
 
   // Signed in but offline, the app would wait here for good. Offer the games.
   if (playingOffline) {
-    return <OfflineGames online={!isLoading && !busy && !offline} onLeave={() => setPlayingOffline(false)} />;
+    return <LazyOfflineGames online={!isLoading && !busy && !offline} onLeave={() => setPlayingOffline(false)} />;
   }
   if ((isLoading || busy) && offline) return <OfflineScreen onPlay={() => setPlayingOffline(true)} />;
   return isLoading || busy ? <LoadingState /> : <RootStack />;
@@ -191,7 +194,7 @@ const RootStack = () => {
       >
         {/* A modal is its own window on iOS: measure its safe area again. */}
         <SafeAreaProvider>
-          <OfflineGames online={!offline} onLeave={() => setPlayingOffline(false)} canClose />
+          <LazyOfflineGames online={!offline} onLeave={() => setPlayingOffline(false)} canClose />
         </SafeAreaProvider>
       </Modal>
     </NavDrawerProvider>
