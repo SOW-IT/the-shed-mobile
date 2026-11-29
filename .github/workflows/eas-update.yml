@@ -69,7 +69,7 @@ jobs:
         if: steps.current.outputs.publish == 'true'
         uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
         with:
-          eas-version: latest
+          eas-version: 27.11.0 # same as eas.json cli.version (scripts/lib/easCliPin.test.mjs)
           token: ${{ env.EXPO_TOKEN }}
 
       - name: Publish to the production channel

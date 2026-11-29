@@ -43,6 +43,7 @@ export const SWEEP_TOOLING = [
   "scripts/sweep-plan.mjs",
   "scripts/lib/verifyPlan.mjs",
   "scripts/lib/stableFrames.mjs",
+  "scripts/lib/sweepShards.mjs",
 ];
 
 /** Every route a full run opens, in map order. */
