@@ -16,6 +16,7 @@ import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChec
 import { compareImages } from "./lib/imageDiff.mjs";
 import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
+import { parseShard } from "./lib/sweepShards.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
 import { classify, isVersionOnlyDiff, planRun, planVerification, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
@@ -31,6 +32,10 @@ const BASE_TREE = join(tmpdir(), `theshed-verify-base-${TREE_HASH}`);
 // of it, so a run that shares $TMPDIR would wipe the bundle another worktree's
 // run is building. Each checkout's Expo servers get a $TMPDIR of their own.
 const EXPO_TMP = join(tmpdir(), `theshed-verify-tmp-${TREE_HASH}`);
+// CI restores Metro's cache before the run (ci.yml) and each job starts on a
+// fresh machine, so there the servers keep the default $TMPDIR and its cache.
+const KEEP_METRO_CACHE = process.env.VERIFY_KEEP_METRO_CACHE === "1";
+const CLEAR_METRO = KEEP_METRO_CACHE ? [] : ["--clear"];
 const MAP = JSON.parse(readFileSync(join(ROOT, "scripts/verify/feature-map.json"), "utf8"));
 // One for the whole Mac, outside every worktree and $TMPDIR (which a sandbox
 // may move): iOS steps share the simulator (verifyLock.mjs). Ports are
@@ -58,6 +63,9 @@ any run on main.
   --unattended         unmapped files run everything instead of stopping (default when CI is set)
   --no-before          skip the before screenshots from the base
   --no-web / --no-ios  skip a platform
+  --skip <a,b>         leave out parts of the run: static (lint, knip, typecheck, unit tests), fingerprint,
+                       routes (the route screens; the checks still run), checks. CI's Verify web jobs use it
+  --route-shard <i/n>  open only the i-th of n slices of the route screens (web only)
   --web / --ios        run a platform the plan left out
   --device <name>      simulator name (default "iPhone 17 Pro", or VERIFY_DEVICE)
   --app <path.app>     install this dev-client build first
@@ -84,12 +92,22 @@ const repeatCount = (value) => {
   return count;
 };
 
+// CI's Verify web check splits one run across jobs (scripts/lib/verifyCi.mjs):
+// each job leaves out what another job, or the `ci` check, already covers.
+const SKIPPABLE = ["static", "fingerprint", "routes", "checks"];
+const skipSet = (value) => {
+  const parts = value?.split(",").filter(Boolean) ?? [];
+  const unknown = parts.filter((part) => !SKIPPABLE.includes(part));
+  if (unknown.length > 0) throw new Error(`--skip ${unknown.join(", ")}: it takes ${SKIPPABLE.join(", ")}`);
+  return new Set(parts);
+};
+
 const parseArgs = (argv) => {
   const flags = new Set();
   const values = {};
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i].replace(/^--/, "");
-    if (["only", "base", "device", "app", "repeat", "check"].includes(name)) {
+    if (["only", "base", "device", "app", "repeat", "check", "skip", "route-shard"].includes(name)) {
       const value = argv[++i];
       if (!value || value.startsWith("--")) throw new Error(`--${name} needs a value`);
       values[name] = value;
@@ -115,6 +133,9 @@ const parseArgs = (argv) => {
     history: flags.has("history"),
     repeat: repeatCount(values.repeat),
     checks: values.check?.split(",").filter(Boolean) ?? null,
+    skip: skipSet(values.skip),
+    // Checked here, passed to scripts/sweep.mjs as it came.
+    routeShard: parseShard(values["route-shard"] ?? null) && values["route-shard"],
   };
 };
 
@@ -479,7 +500,7 @@ const appEnv = () => ({
   EXPO_PUBLIC_CONVEX_SITE_URL: `http://127.0.0.1:${PORTS.convexSite}`,
   EXPO_PUBLIC_E2E: "1",
   CI: "1",
-  TMPDIR: EXPO_TMP,
+  ...(KEEP_METRO_CACHE ? {} : { TMPDIR: EXPO_TMP }),
 });
 
 const CHECKS_DIR = join(ROOT, "scripts/verify/checks");
@@ -493,23 +514,35 @@ const seedVariables = (seed) =>
     .filter(([, value]) => typeof value === "string" || typeof value === "number")
     .flatMap(([key, value]) => ["-e", `${key.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}=${value}`]);
 
-const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1) => {
+const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1, { skipRoutes = false, shard = null } = {}) => {
   requireFreePort(PORTS.web);
-  start("web", "npx", ["expo", "start", "--web", "--port", String(PORTS.web), "--clear"], {
+  start("web", "npx", ["expo", "start", "--web", "--port", String(PORTS.web), ...CLEAR_METRO], {
     cwd: tree, env: appEnv(), marker: `--port ${PORTS.web}`, logFile: join(work, "logs/web.log"),
   });
   try {
     await waitFor("web server", () => httpOk(`http://localhost:${PORTS.web}/`), 180_000);
-    const result = spawnSync("node", [
-      join(ROOT, "scripts/sweep.mjs"), "--base", `http://localhost:${PORTS.web}`, "--out", out,
-      "--seed", join(work, "convex/sweep-seed.json"), "--routes", routes.join(","), "--roles", roles.join(","),
+    const sweep = (sweepRoutes, sweepRoles, sweepOut, slice = null) => spawnSync("node", [
+      join(ROOT, "scripts/sweep.mjs"), "--base", `http://localhost:${PORTS.web}`, "--out", sweepOut,
+      "--seed", join(work, "convex/sweep-seed.json"), "--routes", sweepRoutes.join(","), "--roles", sweepRoles.join(","),
+      ...(slice ? ["--shard", slice] : []),
     ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8" });
-    writeFileSync(join(work, "logs/sweep.log"), `${result.stdout}\n${result.stderr}`);
-    const summary = result.stdout.trim().split("\n").at(-1);
-    const broken = result.stdout.split("\n").filter((line) => /BROKEN|error/.test(line)).slice(0, 6).join(" ");
+    let screens;
+    if (skipRoutes) {
+      // The checks don't wait for Metro's first bundle the way the sweep
+      // does, so one signed-out screen is opened first and its result is
+      // dropped (another job opens the routes).
+      const warm = sweep([MAP.smoke[0]], ["out"], join(work, "warm-up"));
+      writeFileSync(join(work, "logs/warm-up.log"), `${warm.stdout}\n${warm.stderr}`);
+      screens = { failed: false, text: "route screens not opened (--skip routes)" };
+    } else {
+      const result = sweep(routes, roles, out, shard);
+      writeFileSync(join(work, "logs/sweep.log"), `${result.stdout}\n${result.stderr}`);
+      const summary = result.stdout.trim().split("\n").at(-1);
+      const broken = result.stdout.split("\n").filter((line) => /BROKEN|error/.test(line)).slice(0, 6).join(" ");
+      screens = { failed: result.status !== 0, text: result.status === 0 ? summary : `${summary} ${broken}`.trim() };
+    }
     return await recordChecks({
-      label, platform: "web", checks, repeat,
-      screens: { failed: result.status !== 0, text: result.status === 0 ? summary : `${summary} ${broken}`.trim() },
+      label, platform: "web", checks, repeat, screens,
       runOne: async ({ name, file }, attempt) => {
         const check = spawnSync("node", [
           file, "--base", `http://localhost:${PORTS.web}`, "--out", join(out, "checks"),
@@ -718,7 +751,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
   requireFreePort(PORTS.metro);
   const metroLog = join(work, "logs/metro.log");
   let frames;
-  start("metro", "npx", ["expo", "start", "--dev-client", "--port", String(PORTS.metro), "--clear"], {
+  start("metro", "npx", ["expo", "start", "--dev-client", "--port", String(PORTS.metro), ...CLEAR_METRO], {
     cwd: tree, env: appEnv(), marker: `--port ${PORTS.metro}`, logFile: metroLog,
   });
   try {
@@ -882,6 +915,11 @@ const main = async () => {
     if (unknown.length > 0) throw new Error(`--check ${unknown.join(", ")}: not a check of the planned areas (${[...planned].join(", ") || "none"})`);
     log(`checks: only ${args.checks.join(", ")}`);
   }
+  if (args.ios && plan.routes.length > 0 && (args.skip.has("routes") || args.routeShard)) {
+    throw new Error("--skip routes and --route-shard are for web runs: add --no-ios (the iOS checks start from the route flow's sign-in)");
+  }
+  if (args.skip.size > 0) log(`leaving out (--skip): ${[...args.skip].join(", ")}`);
+  if (args.routeShard) log(`route screens: slice ${args.routeShard} only`);
   if (args.repeat > 1) log(`each check runs ${args.repeat} times in a row; one that passes only some of them fails the run`);
   if (args.dryRun) return 0;
 
@@ -902,23 +940,25 @@ const main = async () => {
   let failed = false;
   try {
     await step("base tree", () => extractBase(mergeBase, baseTree));
-    await step("native fingerprint", () => {
+    if (!args.skip.has("fingerprint")) await step("native fingerprint", () => {
       const changed = ["ios", "android"].filter((platform) => fingerprint(baseTree, platform) !== fingerprint(ROOT, platform));
       if (changed.length === 0) return "unchanged on iOS and Android: over-the-air updates reach current builds";
       throw new Error(`changed on ${changed.join(" and ")}: phones there need a store build before they get this change`);
     }, { soft: true });
-    await step("lint", run("npx", ["eslint", ".", "--max-warnings", "0"], join(logs, "lint.log")), { keepGoing: true });
-    await step("unused code (knip)", run("npx", ["knip"], join(logs, "knip.log")), { keepGoing: true });
-    await step("typecheck", npm("typecheck", join(logs, "typecheck.log")), { keepGoing: true });
-    if (plan.unit.kind === "all") {
-      await step(plan.tier === "full" ? "unit tests with coverage" : "unit tests", npm(plan.tier === "full" ? "test:coverage" : "test", join(logs, "unit.log")), { keepGoing: true });
-    } else if (plan.unit.kind === "related" && plan.unit.files.length > 0) {
-      await step("related unit tests", () => {
-        const result = spawnSync("npx", ["vitest", "related", "--run", ...plan.unit.files], { cwd: ROOT, env: ENV, encoding: "utf8" });
-        writeFileSync(join(logs, "unit.log"), `${result.stdout}\n${result.stderr}`);
-        if (result.status !== 0) throw new Error(result.stdout.slice(-600));
-        return result.stdout.match(/Tests\s+(.*)/)?.[1] ?? "";
-      }, { keepGoing: true });
+    if (!args.skip.has("static")) {
+      await step("lint", run("npx", ["eslint", ".", "--max-warnings", "0"], join(logs, "lint.log")), { keepGoing: true });
+      await step("unused code (knip)", run("npx", ["knip"], join(logs, "knip.log")), { keepGoing: true });
+      await step("typecheck", npm("typecheck", join(logs, "typecheck.log")), { keepGoing: true });
+      if (plan.unit.kind === "all") {
+        await step(plan.tier === "full" ? "unit tests with coverage" : "unit tests", npm(plan.tier === "full" ? "test:coverage" : "test", join(logs, "unit.log")), { keepGoing: true });
+      } else if (plan.unit.kind === "related" && plan.unit.files.length > 0) {
+        await step("related unit tests", () => {
+          const result = spawnSync("npx", ["vitest", "related", "--run", ...plan.unit.files], { cwd: ROOT, env: ENV, encoding: "utf8" });
+          writeFileSync(join(logs, "unit.log"), `${result.stdout}\n${result.stderr}`);
+          if (result.status !== 0) throw new Error(result.stdout.slice(-600));
+          return result.stdout.match(/Tests\s+(.*)/)?.[1] ?? "";
+        }, { keepGoing: true });
+      }
     }
 
     if (plan.routes.length > 0 && (args.web || args.ios)) {
@@ -928,6 +968,7 @@ const main = async () => {
       if (args.web) await step("Playwright Chromium", () => void sh("npx", ["playwright", "install", "chromium"]));
       const udid = args.ios ? simulator(args.device) : null;
       const roles = plan.tier === "full" ? ["out", "leader", "staff", "admin"] : ["out", "admin"];
+      const checksOf = (extension) => (args.skip.has("checks") ? [] : planChecks(plan.areas, extension, args.checks));
       for (const label of args.before ? ["before", "after"] : ["after"]) {
         const tree = label === "before" ? baseTree : ROOT;
         const work = join(STATE, "run", label);
@@ -940,10 +981,10 @@ const main = async () => {
           const seed = JSON.parse(readFileSync(join(work, "convex/sweep-seed.json"), "utf8"));
           const routes = resolveRoutes(plan.routes, seed);
           await runScreens({
-            web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, roles, join(artifacts, label, "web"), planChecks(plan.areas, "web.mjs", args.checks), args.repeat), { soft })),
+            web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, roles, join(artifacts, label, "web"), checksOf("web.mjs"), args.repeat, { skipRoutes: args.skip.has("routes"), shard: args.routeShard }), { soft })),
             ios: args.ios && (async () => {
               await step(`${label}: iOS reset`, () => resetApp(udid, args.app), { soft });
-              await step(`${label}: iOS`, () => runIos(label, tree, work, routes, MAP.smoke, join(artifacts, label, "ios"), udid, planChecks(plan.areas, "ios.yaml", args.checks), args.repeat), { soft });
+              await step(`${label}: iOS`, () => runIos(label, tree, work, routes, MAP.smoke, join(artifacts, label, "ios"), udid, checksOf("ios.yaml"), args.repeat), { soft });
             }),
             lockSimulator: () => step(`${label}: simulator lock`, takeLock),
             unlockSimulator: releaseLock,
@@ -973,7 +1014,8 @@ const main = async () => {
   const finishedAt = new Date();
   const report = {
     schema: REPORT_SCHEMA,
-    commit, dirty, branch: git("rev-parse", "--abbrev-ref", "HEAD"), base: args.base, mergeBase,
+    // A CI checkout is detached; GitHub names the PR's branch.
+    commit, dirty, branch: process.env.GITHUB_HEAD_REF || git("rev-parse", "--abbrev-ref", "HEAD"), base: args.base, mergeBase,
     startedAt: startedAt.toISOString(), finishedAt: finishedAt.toISOString(), seconds: Math.round((finishedAt - startedAt) / 1000),
     repeat: args.repeat, changed: files, plan, coverage, steps, checks: checkResults, screens: screenResults,
   };
