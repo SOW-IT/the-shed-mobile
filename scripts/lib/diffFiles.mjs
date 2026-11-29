@@ -1,0 +1,49 @@
+// The files a commit changes against a base, for CI's plan scripts
+// (scripts/sweep-plan.mjs, scripts/verify-ci.mjs). Node built-ins only, so a
+// plan job runs before `npm ci`.
+import { execFileSync } from "node:child_process";
+import { classify, isVersionOnlyDiff, VERSION_FILES } from "./verifyPlan.mjs";
+
+const git = (...args) =>
+  execFileSync("git", ["-c", "core.quotepath=false", ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+
+const tryGit = (...args) => {
+  try {
+    return git(...args);
+  } catch {
+    return null;
+  }
+};
+
+/** The commit to diff against: the merge base with `ref`, or `ref` itself; null when neither resolves. */
+export const resolveDiffBase = (ref) => {
+  const merged = tryGit("merge-base", ref, "HEAD");
+  if (merged) return merged;
+  return tryGit("rev-parse", "--verify", `${ref}^{commit}`);
+};
+
+/**
+ * Same deleted-file rule as scripts/verify.mjs: a deleted file whose map
+ * rule went with it is omitted (its callers decide the tier). --no-renames
+ * keeps both the old and new paths so cross-area moves check both areas.
+ * `bumped` are the version files that changed in their `"version"` line only.
+ */
+export const changedAgainst = (diffBase, map) => {
+  const deleted = git("diff", "--name-only", "--no-renames", "--diff-filter=D", diffBase, "HEAD")
+    .split("\n")
+    .filter((file) => file && classify(file, map).kind === "unmapped");
+  const unique = [
+    ...new Set(
+      git("diff", "--name-only", "--no-renames", diffBase, "HEAD")
+        .split("\n")
+        .filter((file) => file && !deleted.includes(file)),
+    ),
+  ];
+  const bumped = unique.filter(
+    (file) => VERSION_FILES.includes(file) && isVersionOnlyDiff(git("diff", "-U0", diffBase, "HEAD", "--", file)),
+  );
+  return { files: unique.filter((file) => !bumped.includes(file)), bumped };
+};
