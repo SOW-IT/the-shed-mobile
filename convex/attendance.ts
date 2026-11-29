@@ -443,12 +443,24 @@ export const listByEvent = query({
       .query("attendance")
       .withIndex("by_event", (q) => q.eq("eventId", eventId))
       .collect();
-    const roleOf = await memberRoleResolver(ctx, metadataFields, eventCampuses(event.subgroups));
-
-    const withNames = await Promise.all(
+    const people = await Promise.all(
       rows.map(async (row) => {
         const member = await ctx.db.get("attendanceMembers", row.memberId);
         const profile = member ? await staffProfileOfMember(ctx, member._id, profileYear) : null;
+        return { row, member, profile };
+      })
+    );
+    // Only the attendees who aren't staff need an Insights role, so look up just theirs
+    // rather than the whole Insights of every campus the event is at.
+    const roleOf = await memberRolesFor(
+      ctx,
+      metadataFields,
+      people.flatMap(({ member, profile }) => (member && !profile ? [member] : [])),
+      eventCampuses(event.subgroups)
+    );
+
+    const withNames = await Promise.all(
+      people.map(async ({ row, member, profile }) => {
         if (profile) {
           const email = profile.email.toLowerCase();
           const assignments = assignmentsOf(profile);

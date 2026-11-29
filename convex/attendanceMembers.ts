@@ -16,7 +16,7 @@ import {
   yearMetadataSortKey,
   yearOptionIdForStoredValue,
 } from "../shared/attendanceMemberMeta";
-import { markedRoleOf, memberRole, withMarkedRole } from "../shared/memberRole";
+import { markedRoleOf, memberRole, ROLE_FILTER_LABELS, withMarkedRole } from "../shared/memberRole";
 import { capitalizeMemberName, personDisplayName } from "../shared/rollcall";
 import { canonicalEmailKey, isSowStaffAddress, staffEmailCandidates } from "../shared/rollcallImport";
 import {
@@ -285,6 +285,13 @@ async function pageByName(
   };
 }
 
+// A member row's subtitle is "<role>, <details>". When no role a member can have contains the
+// search and the search has no comma (so it can't run from the role into the details), the
+// role can't decide whether the row matches.
+const MEMBER_ROLE_LABELS = ROLE_FILTER_LABELS.map((label) => label.toLowerCase());
+const searchCouldMatchRole = (q: string) =>
+  q.includes(",") || MEMBER_ROLE_LABELS.some((label) => label.includes(q));
+
 const activeFilters = (filters: Record<string, string | string[]> | undefined) =>
   Object.entries(filters ?? {}).flatMap(([fieldId, raw]) => {
     const values = (Array.isArray(raw) ? raw : [raw]).filter((value) => value && value !== "all");
@@ -331,13 +338,21 @@ export const list = query({
 
     const yearField = metadataFields.find((f) => f.key === STUDENT_YEAR_FIELD_KEY);
     const roleField = metadataFields.find((f) => f.key === ROLE_FIELD_KEY);
-    const roleOf = await memberRoleResolver(ctx, metadataFields);
+    // Every member's role means reading every campus's Insights, so only work it out for
+    // everyone when the role decides which rows match or their order. Otherwise only the
+    // page's members need one.
+    const rolesDecideRows =
+      (roleField !== undefined &&
+        (sortKey === roleField._id || filters.some(([fieldId]) => fieldId === roleField._id))) ||
+      (q !== undefined && q !== "" && searchCouldMatchRole(q));
+    const roleOf = rolesDecideRows ? await memberRoleResolver(ctx, metadataFields) : null;
 
     const sources = await staffSourcesOf(ctx, args.year);
     const members = await ctx.db.query("attendanceMembers").collect();
     const staffMemberIds = new Set(sources.flatMap((s) => (s.profile.memberId ? [s.profile.memberId] : [])));
     const pureExtras = members.filter((m) => !staffMemberIds.has(m._id));
     const profileByKey = new Map<string, Doc<"staffProfiles">>();
+    const memberByKey = new Map<string, Doc<"attendanceMembers">>();
     const rows: MemberRow[] = [];
 
     for (const source of sources) {
@@ -346,7 +361,9 @@ export const list = query({
       rows.push(row);
     }
     for (const m of pureExtras) {
-      rows.push(memberRowOf(metadataFields, viewingYear, m, roleOf(m).role));
+      const row = memberRowOf(metadataFields, viewingYear, m, roleOf ? roleOf(m).role : "");
+      memberByKey.set(row.key, m);
+      rows.push(row);
     }
 
     let filtered = rows;
@@ -433,10 +450,22 @@ export const list = query({
 
     const offset = Number(cursor);
     const start = cursor && Number.isInteger(offset) && offset > 0 ? offset : 0;
+    const pageRows = filtered.slice(start, start + numItems);
+    const pageRoleOf =
+      roleOf ??
+      (await memberRolesFor(
+        ctx,
+        metadataFields,
+        pageRows.flatMap((row) => memberByKey.get(row.key) ?? [])
+      ));
     const page = await Promise.all(
-      filtered.slice(start, start + numItems).map((row) => {
+      pageRows.map((row) => {
         const profile = profileByKey.get(row.key);
-        return profile ? withPhoto(ctx, row, profile) : row;
+        if (profile) return withPhoto(ctx, row, profile);
+        const member = memberByKey.get(row.key);
+        return member && !roleOf
+          ? memberRowOf(metadataFields, viewingYear, member, pageRoleOf(member).role)
+          : row;
       })
     );
     const next = start + numItems;
