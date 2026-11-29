@@ -32,6 +32,7 @@ const GAME_ICONS: Record<GameId, keyof typeof Ionicons.glyphMap> = {
   glider: "partly-sunny",
   hop: "arrow-up-circle",
   chase: "leaf",
+  crossing: "trail-sign",
 };
 
 // One plain line under each game's name. The how-to-play text
@@ -43,6 +44,7 @@ const GAME_LINES: Record<GameId, string> = {
   glider: "Swoop over the hills before dark.",
   hop: "Bounce up the page as high as you can.",
   chase: "Run the garden paths. Josh K., Wilfred T. and Josh Q. are after you.",
+  crossing: "Hop across the garden, past tractors, mowers and the garden train.",
 };
 
 /** The World's panels let the garden show through, blurred, on the web. */
