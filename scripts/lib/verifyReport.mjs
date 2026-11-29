@@ -35,7 +35,28 @@ export const summaryMarkdown = (report) => {
     const detail = describeChecks(checks).split("\n").slice(1);
     if (detail.length > 0) lines.push("", "Why checks failed:", "", ...detail.map((line) => `- ${line}`));
   }
+  const screens = report.screens ?? [];
+  const notSame = screens.filter((r) => r.verdict !== "same");
+  if (screens.length > 0) {
+    lines.push("", `Before and after compared pixel by pixel: ${screens.length - notSame.length} of ${screens.length} screens the same.`);
+    if (notSame.length > 0) {
+      lines.push(
+        "",
+        "| Screen | Verdict | Pixels changed | Diff |",
+        "| --- | --- | --- | --- |",
+        ...notSame.map((r) => `| ${r.platform} \`${r.name}\` | ${VISUAL[r.verdict]}${r.reason ? ` (${cell(r.reason)})` : ""} | ${r.ratio === null ? "-" : `${(r.ratio * 100).toFixed(2)}%`} | ${r.diff ? `\`${r.diff}\`` : "-"} |`)
+      );
+    }
+  }
   return `${lines.join("\n")}\n`;
+};
+
+const VISUAL = {
+  changed: "changed (the diff reaches it)",
+  unexpected: "✘ changed (the diff doesn't reach it)",
+  noisy: "noisy",
+  new: "new",
+  gone: "gone",
 };
 
 /** What history keeps of a run: enough to tell a flaky check from a broken one. */
