@@ -721,7 +721,7 @@ describe("music request indexed duplicates", () => {
         artist: "Test Artist",
         link: "javascript:alert(1)",
       }),
-    ).rejects.toThrow("Enter a link that starts with http:// or https://.");
+    ).rejects.toThrow("Use a link that starts with http:// or https://, with no username or password in it.");
   });
 
   test("allows a Praise Manager to approve a pending request", async () => {

@@ -22,6 +22,7 @@ import { useRestartHold } from "@/hooks/useRestartHold";
 import { GuideSheet } from "@/components/ui/GuideSheet";
 import {
   getLocalFileSizeBytes,
+  UploadFailedError,
   uploadLocalFileToUrl,
 } from "@/lib/uploadLocalFile";
 import {
@@ -467,7 +468,7 @@ const ReceiptSheet = ({
         try {
           storageId = await uploadLocalFileToUrl(uploadUrl, asset);
         } catch (e) {
-          if (e instanceof Error && e.message === "Upload failed") {
+          if (e instanceof UploadFailedError) {
             throw new Error(`${asset.name} didn't upload. Check your connection and try again.`);
           }
           throw e;

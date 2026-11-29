@@ -331,7 +331,7 @@ function validateSong(song: {
     parsedUrl.username ||
     parsedUrl.password
   ) {
-    throw new ConvexError("Enter a link that starts with http:// or https://.");
+    throw new ConvexError("Use a link that starts with http:// or https://, with no username or password in it.");
   }
   const isrc = song.isrc?.trim().toUpperCase() || undefined;
   if (isrc && !/^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(isrc))

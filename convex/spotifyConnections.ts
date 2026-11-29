@@ -341,7 +341,7 @@ export const importPlaylist = action({
           .catch(() => null);
         if (failure?.error === "invalid_grant") throw await forgetConnection();
         throw new ConvexError(
-          `Couldn't refresh your Spotify connection (error ${refreshResponse.status}). Disconnect Spotify in Profile, then connect it again.`,
+          `Couldn't refresh your Spotify connection (error ${refreshResponse.status}). Try again in a moment. If it keeps happening, disconnect Spotify in Profile and connect it again.`,
         );
       }
 

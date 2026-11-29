@@ -1206,7 +1206,7 @@ async function authorizeStep(
     throw new ConvexError("This step is waiting on someone else, so you can't approve it.");
   }
   if (!check.ready) {
-    throw new ConvexError("This request has already moved past that step.");
+    throw new ConvexError("This request isn't waiting on that step.");
   }
   return { request, approvers, currentApprovers };
 }

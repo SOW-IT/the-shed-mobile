@@ -651,7 +651,7 @@ export const signOut = mutation({
   handler: async (ctx, { eventId, email, memberId: memberArg }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     if (!!email === !!memberArg) {
-      throw new ConvexError("Pick one person to sign in.");
+      throw new ConvexError("Pick one person to sign out.");
     }
     const event = await ctx.db.get("events", eventId);
     const year = event ? eventStaffYear(event.dateStart) : staffYearForDate(new Date());

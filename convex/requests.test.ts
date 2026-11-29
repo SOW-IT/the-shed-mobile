@@ -558,7 +558,7 @@ describe("approval chain order and authorization", () => {
 
     await expect(
       asUser(t, DAN).mutation(api.requests.approve, { requestId: request._id, step: "director" })
-    ).rejects.toThrow(/already moved past that step/);
+    ).rejects.toThrow(/isn't waiting on that step/);
 
     await asUser(t, HENRY).mutation(api.requests.approve, { requestId: request._id, step: "hod" });
     await asUser(t, BELLA).mutation(api.requests.approve, {
@@ -625,7 +625,7 @@ describe("approval chain order and authorization", () => {
         requestId: request._id,
         step: "budgetManager",
       })
-    ).rejects.toThrow(/already moved past that step/);
+    ).rejects.toThrow(/isn't waiting on that step/);
 
     await approveAll(t, request._id);
 
