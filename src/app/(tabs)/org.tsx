@@ -135,8 +135,6 @@ export default function OrgChartScreen() {
       }
     >
       <ReadableColumn>
-        {/* THROWAWAY (reverted in the next commit): a 20pt button the tap-target audit must catch. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Throwaway tiny button" onPress={() => {}} style={{ width: 20, height: 20 }} />
         <View style={styles.finder}>
           <SearchField
             value={search}
