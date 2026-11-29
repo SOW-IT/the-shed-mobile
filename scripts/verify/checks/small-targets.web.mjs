@@ -8,6 +8,9 @@
 //   instead of mid-word (390 wide);
 // - on a phone the calendar's Today/Month/Week bar sits below the page, so
 //   the filter chips aren't under it before you scroll.
+// Each screenshot waits for the screen to stop moving: the event's rows fade
+// in one after another, and a shot taken as the chip appeared caught them
+// half faded, which read as a dimmed screen.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -37,6 +40,21 @@ const step = async (name, run) => {
     failures.push(`${name}: ${String(error).split("\n")[0]}`);
     await page.screenshot({ path: `${OUT}/failed-${name.replace(/\W+/g, "-")}.png` }).catch(() => {});
   }
+};
+// Two screenshots in a row match: entrance fades and slides (JS-driven) have
+// finished. CSS animations are frozen for the comparison, so a step's
+// endless pulse doesn't count as moving.
+const settled = async (timeout = 10_000) => {
+  const deadline = Date.now() + timeout;
+  const shot = () => page.screenshot({ animations: "disabled" });
+  let last = await shot();
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(300);
+    const next = await shot();
+    if (next.equals(last)) return;
+    last = next;
+  }
+  throw new Error(`the screen was still moving after ${timeout / 1000}s`);
 };
 const height = async (locator) => {
   const box = await locator.boundingBox();
@@ -70,6 +88,7 @@ try {
     await page.goto(`${BASE}/home`);
     const control = page.getByRole("button", { name: /^Acting as .*Change who you're acting as$/ });
     await control.waitFor();
+    await settled();
     await page.screenshot({ path: `${OUT}/acting-as-sidebar.png` });
     const h = await height(control);
     if (h < 44) throw new Error(`${Math.round(h)}pt tall`);
@@ -81,15 +100,35 @@ try {
     await page.goto(`${BASE}/attendance/event/${seed.eventId}`);
     const chip = page.getByTestId("add-guest");
     await chip.waitFor();
+    await settled();
     await page.screenshot({ path: `${OUT}/event-guest-chip.png` });
     const h = await height(chip);
     if (h < 44) throw new Error(`${Math.round(h)}pt tall`);
+    // Nothing on the screen is left faded: the title, the Total pill, the
+    // chip and every member row show at full opacity.
+    const dimmed = await page.evaluate(() => {
+      const shown = (el) => {
+        let opacity = 1;
+        for (let node = el; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+        return opacity;
+      };
+      const leaves = [...document.querySelectorAll("div")].filter(
+        (el) => el.childElementCount === 0 && /^(Sweep .+|Total.*|Guest)$/.test(el.textContent ?? "")
+      );
+      if (leaves.length < 3) return "couldn't find the title and rows";
+      return leaves
+        .filter((el) => shown(el) < 0.99)
+        .map((el) => `"${el.textContent}" at ${shown(el).toFixed(2)}`)
+        .join(", ") || null;
+    });
+    if (dimmed) throw new Error(`faded: ${dimmed}`);
   });
 
   await step("step email", async () => {
     await page.goto(`${BASE}/all`);
     const domain = page.getByText(/^@sow\.org\.au$/).first();
     await domain.waitFor();
+    await settled();
     await page.screenshot({ path: `${OUT}/request-step-email.png` });
     const broken = await page.evaluate(() =>
       [...document.querySelectorAll("div")].some(
@@ -104,7 +143,7 @@ try {
     const today = page.getByRole("button", { name: "Today", exact: true });
     await today.waitFor();
     await page.locator('[aria-label="What"]').first().waitFor({ state: "attached" });
-    await page.waitForTimeout(800);
+    await settled();
     await page.screenshot({ path: `${OUT}/calendar-phone.png` });
     const overlap = await page.evaluate(() => {
       const label = document.querySelector('[aria-label="What"]');
