@@ -164,8 +164,8 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      and their libraries) runs every web check, and renders the `home` area
      before and after.
    - A core change runs every web check and every route.
-   - A diff that opens no screens and changes no check runs nothing, and the
-     check passes straight away.
+   - A diff that opens no screens, changes no check and doesn't touch
+     verify's own code runs nothing, and the check passes straight away.
 3. **Verify web (area checks, before and after)** merges each job's
    `report.json` (`node scripts/verify-ci.mjs summary`) and passes only when
    every planned job passed. Its job summary lists each job, each check with

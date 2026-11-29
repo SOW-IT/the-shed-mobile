@@ -60,16 +60,16 @@ const summary = () => {
       return [id, existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null];
     }),
   );
-  const report = mergeReports({ shards, reports, head: process.env.VERIFY_HEAD_SHA || null, runUrl: process.env.VERIFY_RUN_URL || null });
+  // GitHub's result for the shard jobs together: one that failed after
+  // writing a passing report (its upload, say) still fails the check.
+  const jobs = process.env.VERIFY_SHARD_RESULT ?? "success";
+  const report = mergeReports({ shards, reports, jobs, head: process.env.VERIFY_HEAD_SHA || null, runUrl: process.env.VERIFY_RUN_URL || null });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   const markdown = ciSummaryMarkdown(report);
   writeFileSync(join(out, "summary.md"), markdown);
   say(markdown);
-  // A shard job that failed after writing a passing report (its upload, say) still fails the check.
-  const jobs = process.env.VERIFY_SHARD_RESULT ?? "success";
-  if (jobs !== "success") console.log(`The shard jobs ended as "${jobs}".`);
-  return report.verdict === "pass" && jobs === "success" ? 0 : 1;
+  return report.verdict === "pass" ? 0 : 1;
 };
 
 const commands = { plan, summary };

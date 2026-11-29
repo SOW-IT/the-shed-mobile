@@ -174,10 +174,13 @@ export const formatCiPlan = (plan, { bumped = [], base = null } = {}) => {
 
 /**
  * One report for the whole check, from each shard's report.json. A shard
- * with no report (it crashed, was cancelled, or its upload failed) fails it.
- * @param {{ shards: { id: string, name: string }[], reports: Record<string, object | null>, head?: string | null, runUrl?: string | null }} input reports: by shard id
+ * with no report (it crashed, was cancelled, or its upload failed) fails it,
+ * and so does a shard job that didn't end as "success" after writing a
+ * passing report (a failed upload step, say): `jobs` is GitHub's result for
+ * the shard jobs together.
+ * @param {{ shards: { id: string, name: string }[], reports: Record<string, object | null>, jobs?: string, head?: string | null, runUrl?: string | null }} input reports: by shard id
  */
-export const mergeReports = ({ shards, reports, head = null, runUrl = null }) => {
+export const mergeReports = ({ shards, reports, jobs = "success", head = null, runUrl = null }) => {
   const merged = shards.map((shard) => {
     const report = reports[shard.id] ?? null;
     return {
@@ -196,7 +199,8 @@ export const mergeReports = ({ shards, reports, head = null, runUrl = null }) =>
     head,
     runUrl,
     commit: merged.find((shard) => shard.commit)?.commit ?? null,
-    verdict: merged.length > 0 && merged.every((shard) => shard.verdict === "pass") ? "pass" : "fail",
+    jobs,
+    verdict: jobs === "success" && merged.length > 0 && merged.every((shard) => shard.verdict === "pass") ? "pass" : "fail",
     shards: merged.map(({ checks: _checks, screens: _screens, ...shard }) => shard),
     checks: merged.flatMap((shard) => shard.checks),
     screens: merged.flatMap((shard) => shard.screens),
@@ -215,6 +219,7 @@ export const ciSummaryMarkdown = (report) => {
     "",
     `${report.head ? `PR head \`${report.head.slice(0, 10)}\`` : "This commit"}${report.commit ? ` (merged with its base as \`${report.commit.slice(0, 10)}\`)` : ""}. ` +
       "Screenshots, diff images, logs and each job's `report.json` are in this run's `verify-web-*` artifacts; `verify-web-report` has this report as data.",
+    ...((report.jobs ?? "success") === "success" ? [] : ["", `The shard jobs ended as \`${report.jobs}\`, which fails the check whatever their reports say: open the job that isn't green.`]),
     "",
     "| Job | Result | Time | Steps that failed |",
     "| --- | --- | --- | --- |",

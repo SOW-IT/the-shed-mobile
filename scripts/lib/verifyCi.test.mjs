@@ -173,6 +173,14 @@ describe("mergeReports", () => {
     expect(missing.shards[1]).toMatchObject({ verdict: "missing", seconds: null });
   });
 
+  test("shard jobs that didn't succeed fail it even when every report passed, and the summary says so", () => {
+    const report = mergeReports({ shards, reports: { "screens-1": screensReport, "checks-1": checksReport([run(true)]) }, jobs: "failure" });
+    expect(report.verdict).toBe("fail");
+    const text = ciSummaryMarkdown(report);
+    expect(text).toContain("# Verify web: failed");
+    expect(text).toContain("The shard jobs ended as `failure`");
+  });
+
   test("no shards is not a pass", () => {
     expect(mergeReports({ shards: [], reports: {} }).verdict).toBe("fail");
   });

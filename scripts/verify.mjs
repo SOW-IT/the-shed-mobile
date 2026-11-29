@@ -250,11 +250,13 @@ const changedFiles = (base) => {
   // A deleted file still counts when a map rule covers its path (a deleted
   // route or screen). One whose rule went with it is left out: the files that
   // imported it changed too, and they decide the tier.
-  const deleted = git("diff", "--name-only", "--diff-filter=D", mergeBase)
+  // --no-renames, as CI's plans do (scripts/lib/diffFiles.mjs): a file moved
+  // from one area to another counts under both paths, so both areas run.
+  const deleted = git("diff", "--name-only", "--no-renames", "--diff-filter=D", mergeBase)
     .split("\n")
     .filter((file) => file && classify(file, MAP).kind === "unmapped");
   const all = [
-    ...git("diff", "--name-only", mergeBase).split("\n").filter((file) => !deleted.includes(file)),
+    ...git("diff", "--name-only", "--no-renames", mergeBase).split("\n").filter((file) => !deleted.includes(file)),
     ...git("ls-files", "--others", "--exclude-standard").split("\n"),
   ];
   const unique = [...new Set(all.filter(Boolean))];
