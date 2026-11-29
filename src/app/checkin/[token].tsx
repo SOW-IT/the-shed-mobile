@@ -406,5 +406,5 @@ function CheckInBody({ token }: { token: string | undefined }) {
 const styles = StyleSheet.create({
   doneRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: { minHeight: 44, justifyContent: "center", borderWidth: 1.5, borderRadius: radius.full, paddingHorizontal: 14, paddingVertical: 7 },
+  chip: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderRadius: radius.full, paddingHorizontal: 14, paddingVertical: 7 },
 });
