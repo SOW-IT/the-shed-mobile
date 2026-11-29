@@ -7,6 +7,8 @@ export const CHASE = {
   /** The path's three lanes, left to right, and how far apart they are. */
   lanes: [-1, 0, 1] as const,
   laneWidth: 1.3,
+  /** The paving past the outside lanes, to the hedge. */
+  verge: 0.35,
   /** Lanes a second a lane change moves (about a seventh of a second a lane). */
   laneSpeed: 7,
   /** How close to a lane's middle you count as in it: past half, a change in progress is in both. */
@@ -22,25 +24,49 @@ export const CHASE = {
   fastFall: 9,
   slideSeconds: 0.6,
   /** Speed, units a second: from the start, rising with the distance run, to the top. */
-  speed: { start: 8, top: 20, /** Distance over which most of the rise happens. */ rise: 1800 },
-  /** The first segment's run-up with nothing on it, and the clear stretch after each corner. */
-  runUp: 34,
-  afterCorner: 10,
-  /** Segment lengths between corners. */
-  segment: { first: 120, min: 70, max: 150 },
+  speed: { start: 11, top: 25, /** Distance over which most of the rise happens: about half a minute's run. */ rise: 500 },
+  /** The first segment's run-up with nothing on it. */
+  runUp: 36,
+  /** The clear stretch after each corner: this many seconds at the speed there, plus this much. */
+  afterCornerSeconds: 0.75,
+  afterCornerExtra: 3,
+  /** Between corners: the first stretch's length, then this many seconds' run at the speed there. */
+  segment: { first: 84, minSeconds: 3.0, maxSeconds: 6.5 },
+  /**
+   * Splits, where the path goes more than one way: the first segment that
+   * may end in one, and how many junctions are a T (left or right), a
+   * three-way (left, straight on or right) and a side fork (straight on, or
+   * off to one side). The rest are corners. Two splits never come in a row.
+   */
+  fork: { from: 2, tee: 0.16, threeWay: 0.1, sideFork: 0.14 },
   /** Rows of obstacles: at least this many seconds apart at the speed there, plus this much. */
   rowSeconds: 1.1,
   rowExtra: 4,
   /** Up to this many more seconds between rows, at random. */
   rowSpread: 0.5,
-  /** Seconds before a corner it may be turned: the turn window is speed × this + turnExtra. */
+  /**
+   * The turn zone, marked on the path before each corner: speed × this +
+   * turnExtra long. A sideways swipe in it is the turn, not a lane change.
+   */
   turnSeconds: 0.9,
   turnExtra: 3,
+  /**
+   * A turn swiped this many seconds past the corner is still made, with a
+   * stumble. Never further than the corner's own paving reaches.
+   */
+  lateSeconds: 0.14,
+  lateRoom: 0.45,
   /** No rows in the last speed × this + this many units before a corner. */
   cornerClearSeconds: 1.4,
   cornerClearExtra: 6,
   obstacles: {
     gap: { length: 2.4, /** A foot this far over the edge still lands. */ forgive: 0.3 },
+    /**
+     * A pit. Across the whole path it's short, to jump. In one or two lanes
+     * it's speed × laneSeconds + laneExtra long, further than a jump carries
+     * you, so you change lanes.
+     */
+    pit: { length: 2.4, laneSeconds: 0.7, laneExtra: 1, forgive: 0.3, /** How far down you drop. */ depth: 1.3 },
     branch: { length: 0.4, bottom: 1.0, top: 1.35 },
     wall: { length: 1.0, height: 1.8 },
     fence: { length: 0.25, height: 0.55 },
@@ -64,7 +90,15 @@ export const CHASE = {
   /** Day until here, the sunset by duskAt, and night from nightAt (units run). */
   sky: { dayUntil: 1500, duskAt: 2500, nightAt: 3500 },
   /** Units of the run drawn ahead of you. */
-  drawAhead: 70,
+  drawAhead: 64,
+  /**
+   * The camera's heading: how fast it eases round after you (a quarter turn
+   * is nine tenths done in about 0.3 seconds), and how far it looks into a
+   * corner as you run up to it, in quarter turns.
+   */
+  camera: { swing: 7, peek: 0.18 },
+  /** How fast a corner's sideways step (you turn about the corner's middle, in your lane) is smoothed out. */
+  slipEase: 12,
   /** Units a stride takes, for the running frames. */
   stride: 1.7,
 } as const;

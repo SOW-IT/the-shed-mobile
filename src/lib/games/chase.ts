@@ -1,11 +1,15 @@
 // Garden Dash: an endless run down the World's garden paths with Josh Kim,
-// Wilfred Teh and Josh Quek on your heels. The path is a chain of straight
-// segments joined by corners; each segment has rows of obstacles across its
-// three lanes and lines of coins. Everything here is pure: a step takes a
-// state and returns the next, so the tests can replay a run.
+// Wilfred Teh and Josh Quek on your heels. The path winds: short straight
+// stretches joined by corners and by junctions where it splits, each stretch
+// with rows of obstacles across its three lanes and lines of coins. Before a
+// corner the path is marked as a turn zone, where a sideways swipe takes the
+// corner instead of changing lanes (chaseCorners.ts has the rule). Everything
+// here is pure: a step takes a state and returns the next, so the tests can
+// replay a run.
 
 import { LOOK_VERSION, type Look } from "../../../shared/world";
 import { between, random } from "./random";
+import { CLEAN_TURN, cleanWindow, readSideways, turnQuality } from "./chaseCorners";
 import { CHASE, type ChaseLane } from "./chaseTuning";
 
 /**
@@ -33,8 +37,13 @@ export const ORIGINAL_RUNNER: Look = {
   favourite: 6,
 };
 
-export type RowKind = "gap" | "branch" | "wall" | "fence";
+export type RowKind = "gap" | "pit" | "branch" | "wall" | "fence";
 export type Turn = -1 | 1;
+/** A way out of a junction: a turn, or straight on. */
+export type Way = Turn | 0;
+/** What a branch is like: one past a junction has more coins on it, another more in your way. */
+export type Flavour = "plain" | "coins" | "rough";
+export type Exit = { way: Way; flavour: Flavour };
 export type Swipe = "left" | "right" | "up" | "down";
 
 /** A row of obstacles across the path, from `s` to `s + length` along its segment. */
@@ -43,7 +52,7 @@ export type Row = {
   s: number;
   length: number;
   kind: RowKind;
-  /** Which lanes (left, middle, right) it fills. A gap and a branch fill all three. */
+  /** Which lanes (left, middle, right) it fills. A stream and a branch fill all three; a pit one, two or all. */
   lanes: readonly [boolean, boolean, boolean];
 };
 
@@ -52,7 +61,7 @@ export type Coin = { id: number; s: number; lane: ChaseLane; /** Height of its m
 /**
  * A straight stretch of path. It starts at (x, z) facing `heading` quarter
  * turns (0 is away from the camera, toward -z; 1 is a right turn from there)
- * and ends in a corner that turns `turn`.
+ * and ends in a junction: a corner with one way out, or a split with more.
  */
 export type Segment = {
   id: number;
@@ -60,22 +69,48 @@ export type Segment = {
   z: number;
   heading: number;
   length: number;
-  turn: Turn;
-  /** The way the corner into it turned: the side the path came in from. None for the first. */
-  entry: Turn | 0;
+  /** The ways out of its junction, left to right. */
+  exits: readonly Exit[];
+  /** The way out the path ahead is laid along (the autopilot's way). Every way out is laid the same, by `outsOf`. */
+  turn: Way;
+  /** Junctions from the start to here: the first segment is 0. */
+  depth: number;
+  /** What it was laid from: the run's seed and every way taken to reach it. Its ways out are laid from this. */
+  seed: number;
+  /** The way taken into it at the junction before: a turn (the side the path came in from), or 0 for straight on and for the first. */
+  entry: Way;
+  flavour: Flavour;
+  /** The turn zone's length: the last stretch before the junction, clear of rows and coins. */
+  zone: number;
+  /** The clean stretch's length, at the end of the zone. */
+  clean: number;
   /** Total distance run where it starts, so speed along it is known in advance. */
   from: number;
   rows: readonly Row[];
   coins: readonly Coin[];
 };
 
-export type CrashKind = "gap" | "branch" | "wall" | "corner";
+/** The junction just passed, for the drawing: where it is, the way you came to it, its ways out and the ones not taken. */
+export type Junction = {
+  /** The segment that ended there, and its depth. */
+  id: number;
+  depth: number;
+  x: number;
+  z: number;
+  heading: number;
+  exits: readonly Exit[];
+  others: readonly Segment[];
+};
+
+export type CrashKind = "gap" | "pit" | "branch" | "wall" | "corner";
 
 /** How a run ended: a crash, or a second stumble while they were on your heels. */
 export type ChaseEnd = { kind: CrashKind | "stumble"; at: number; /** How far back the chasers were. */ from: number };
 
 export type ChaseState = {
   seed: number;
+  /** The junction behind you. */
+  passed: Junction | null;
   /** The segment you're on, then the ones ahead. */
   segments: readonly Segment[];
   /** Distance along the first segment. */
@@ -90,13 +125,28 @@ export type ChaseState = {
   slideFor: number;
   speed: number;
   coins: number;
+  /** Corners turned in their zones, each worth the clean-turn points. */
+  cleanTurns: number;
   score: number;
   time: number;
   over: boolean;
   /** Set when you crash or are caught; the chasers close in, then the run is over. */
   end: ChaseEnd | null;
-  /** A turn swiped in the window before a corner, made when you reach it. */
+  /** A turn swiped in the zone before a corner, made when you reach it. */
   turnQueued: Turn | 0;
+  /** That turn was swiped in the clean stretch. */
+  turnClean: boolean;
+  /** When you last took a corner, and last took one clean, for the drawing. */
+  turnedAt: number | null;
+  cleanAt: number | null;
+  /** Until this time you run a little faster: a clean turn's burst. */
+  boostUntil: number;
+  /**
+   * You turn about the corner's middle and keep your lane, which steps you
+   * sideways on the ground. This is what's left of that step, eased out over
+   * the next moments so the runner and the camera don't jump: (x, z).
+   */
+  slip: readonly [number, number];
   /** Until this time, a stumble means they catch you. */
   warnedUntil: number;
   /** When you last stumbled, for the drawing. */
@@ -125,8 +175,17 @@ export const speedAt = (distance: number): number => {
 
 export const airTime = () => (2 * CHASE.jumpSpeed) / CHASE.gravity;
 
-/** How far before a corner it can be turned, at a speed. */
+/** The turn zone's length before a corner reached at a speed. */
 export const turnWindow = (speed: number) => speed * CHASE.turnSeconds + CHASE.turnExtra;
+
+/** Half the path's width: three lanes and the verge. */
+export const pathHalf = () => 1.5 * CHASE.laneWidth + CHASE.verge;
+
+/** How far past a corner's middle a late turn can still be made, at a speed: you're on the corner's paving, short of the hedge. */
+export const lateRoom = (speed: number) => Math.min(speed * CHASE.lateSeconds, pathHalf() - CHASE.lateRoom);
+
+/** The clear stretch after a corner taken at a speed. */
+export const afterCorner = (speed: number) => speed * CHASE.afterCornerSeconds + CHASE.afterCornerExtra;
 
 const cornerClear = (speed: number) => speed * CHASE.cornerClearSeconds + CHASE.cornerClearExtra;
 
@@ -136,18 +195,18 @@ export const rowSpacing = (speed: number) => speed * CHASE.rowSeconds + CHASE.ro
 /** How hard the mix of obstacles is, from 0 at the start to 1. */
 const hardness = (distance: number) => clamp(distance / 1200, 0, 1);
 
-const KIND_WEIGHTS = (distance: number): [RowKind, number][] => {
-  const h = hardness(distance);
+const KIND_WEIGHTS = (h: number): [RowKind, number][] => {
   return [
     ["fence", 0.45 - 0.25 * h],
     ["wall", 0.45 - 0.15 * h],
-    ["gap", 0.1 + 0.15 * h],
+    ["gap", 0.1 + 0.1 * h],
+    ["pit", 0.16 + 0.1 * h],
     ["branch", 0.25 * h],
   ];
 };
 
-const pickKind = (rng: { seed: number }, distance: number): RowKind => {
-  const weights = KIND_WEIGHTS(distance);
+const pickKind = (rng: { seed: number }, hard: number): RowKind => {
+  const weights = KIND_WEIGHTS(hard);
   const total = weights.reduce((sum, [, w]) => sum + w, 0);
   let roll = random(rng) * total;
   for (const [kind, w] of weights) {
@@ -159,11 +218,16 @@ const pickKind = (rng: { seed: number }, distance: number): RowKind => {
 
 const ALL: [boolean, boolean, boolean] = [true, true, true];
 
+/** How long a pit in some of the lanes is at a speed: more than a jump covers. */
+export const lanePitLength = (speed: number) => speed * CHASE.obstacles.pit.laneSeconds + CHASE.obstacles.pit.laneExtra;
+
 /** Lanes a wall fills: one or two, never all three. A fence fills one to three. */
-const pickLanes = (rng: { seed: number }, kind: RowKind, distance: number): [boolean, boolean, boolean] => {
+const pickLanes = (rng: { seed: number }, kind: RowKind, hard: number): [boolean, boolean, boolean] => {
   if (kind === "gap" || kind === "branch") return ALL;
-  const most = kind === "wall" ? 2 : 3;
-  const count = random(rng) < 0.35 + 0.35 * hardness(distance) ? Math.min(most, 2 + (random(rng) < 0.4 ? 1 : 0)) : 1;
+  // A third of pits cross the whole path, to jump. The rest leave a lane or two.
+  if (kind === "pit" && random(rng) < 0.34) return ALL;
+  const most = kind === "wall" || kind === "pit" ? 2 : 3;
+  const count = random(rng) < 0.35 + 0.35 * hard ? Math.min(most, 2 + (random(rng) < 0.4 ? 1 : 0)) : 1;
   const lanes: [boolean, boolean, boolean] = [false, false, false];
   const order = [0, 1, 2];
   for (let i = order.length - 1; i > 0; i--) {
@@ -190,63 +254,172 @@ export const headingRight = (heading: number): [number, number] => {
   return [Math.cos(a), Math.sin(a)];
 };
 
-/** Lays out one segment: its length, corner, rows and coins. */
-export const makeSegment = (rng: { seed: number }, id: number, prev: Segment | null): Segment => {
+/** A point on the ground: `s` along a segment and `lat` to its right. */
+const pointOn = (seg: Pick<Segment, "x" | "z" | "heading">, s: number, lat: number): [number, number] => {
+  const [dx, dz] = headingDir(seg.heading);
+  const [rx, rz] = headingRight(seg.heading);
+  return [seg.x + dx * s + rx * lat, seg.z + dz * s + rz * lat];
+};
+
+/** The ways out of a segment's junction. */
+export const waysOf = (seg: Pick<Segment, "exits">): readonly Way[] => seg.exits.map((exit) => exit.way);
+
+/** The junction at a segment's end: a corner, or (later in the run) a split. */
+const pickExits = (rng: { seed: number }, depth: number, prev: Segment | null): Exit[] => {
+  const side: Turn = random(rng) < 0.5 ? -1 : 1;
+  const roll = random(rng);
+  const mix = random(rng);
+  const { from, tee, threeWay, sideFork } = CHASE.fork;
+  const split = depth >= from && (prev === null || prev.exits.length === 1);
+  const ways: Way[] =
+    split && roll < tee ? [-1, 1] : split && roll < tee + threeWay ? [-1, 0, 1] : split && roll < tee + threeWay + sideFork ? (side < 0 ? [-1, 0] : [0, 1]) : [];
+  if (ways.length === 0) {
+    // A corner. The path winds: after two corners the same way, the next goes the other way.
+    const twice = prev !== null && prev.exits.length === 1 && prev.entry !== 0 && prev.entry === prev.turn;
+    return [{ way: twice ? (-prev.turn as Turn) : side, flavour: "plain" }];
+  }
+  // At a split, one way has more coins on it and another more in your way.
+  const rich = Math.floor(mix * ways.length);
+  const rough = (rich + 1 + (Math.floor(mix * 97) % (ways.length - 1))) % ways.length;
+  return ways.map((way, i) => ({ way, flavour: i === rich ? "coins" : i === rough ? "rough" : "plain" }));
+};
+
+/** Mixes two whole numbers into a third that looks unrelated, the same every time. */
+const mixInts = (a: number, b: number) => {
+  let h = Math.imul(a ^ 0x632be5ab, 0x9e3779b1) ^ Math.imul(b + 0x7f4a7c15, 0x85ebca77);
+  h = Math.imul(h ^ (h >>> 16), 0x21f0aaad);
+  h = Math.imul(h ^ (h >>> 15), 0x735a2d97);
+  return (h ^ (h >>> 15)) >>> 0;
+};
+
+/**
+ * Lays out one segment: its length, junction, rows and coins. The first
+ * comes from the run's seed; every other one from the segment before it and
+ * the way out of it, and nothing else. So the path down any way, however far
+ * ahead and whenever it's laid, is always the same: before you turn, after
+ * you turn, and down a way you never take.
+ */
+export const makeSegment = (seed: number, prev: Segment | null = null, way: Way = prev?.turn ?? 0): Segment => {
+  const own = prev ? mixInts(prev.seed, way + 3) : seed >>> 0;
+  const rng = { seed: own };
+  const depth = prev ? prev.depth + 1 : 0;
+  // Ids are for drawing and for remembering what you've hit and picked up: unique enough among what's near.
+  const id = prev ? 1 + (mixInts(prev.id, way + 11) % 2_000_000_000) : 0;
   const start = prev ? segmentEnd(prev) : { x: 0, z: 0 };
-  const heading = prev ? prev.heading + prev.turn : 0;
+  const heading = prev ? prev.heading + way : 0;
   const from = prev ? prev.from + prev.length : 0;
-  const { first, min, max } = CHASE.segment;
-  const length = prev ? Math.round(between(rng, min, max) / 2) * 2 : first;
-  const turn: Turn = random(rng) < 0.5 ? -1 : 1;
+  const flavour = prev?.exits.find((exit) => exit.way === way)?.flavour ?? "plain";
+  const { first, minSeconds, maxSeconds } = CHASE.segment;
+  // Corners come every few seconds at any speed, so a faster run's stretches are longer.
+  const length = prev ? Math.round((between(rng, minSeconds, maxSeconds) * speedAt(from)) / 2) * 2 : first;
+  const exits = pickExits(rng, depth, prev);
+  const turn = exits[Math.floor(random(rng) * exits.length)].way;
+  const hard = (distance: number) => clamp(hardness(distance) + (flavour === "rough" ? 0.4 : 0), 0, 1);
+  const coinChance = flavour === "coins" ? 0.95 : flavour === "rough" ? 0.35 : 0.65;
+  const roomy = flavour === "coins" ? 1.4 : 1;
   const rows: Row[] = [];
   const coins: Coin[] = [];
-  const endClear = length - cornerClear(speedAt(from + length));
-  let cursor: number = prev ? CHASE.afterCorner : CHASE.runUp;
+  const endSpeed = speedAt(from + length);
+  const endClear = length - cornerClear(endSpeed);
+  let cursor: number = prev ? afterCorner(speedAt(from)) : CHASE.runUp;
   let n = 0;
   while (true) {
-    const kind = pickKind(rng, from + cursor);
-    const rowLength = CHASE.obstacles[kind].length;
-    if (cursor + rowLength > endClear) break;
-    const row: Row = { id: id * 1000 + n++, s: cursor, length: rowLength, kind, lanes: pickLanes(rng, kind, from + cursor) };
-    rows.push(row);
+    const kind = pickKind(rng, hard(from + cursor));
+    const lanes = pickLanes(rng, kind, hard(from + cursor));
     const speed = speedAt(from + cursor);
-    const next = cursor + rowSpacing(speed) + random(rng) * speed * CHASE.rowSpread;
+    const rowLength = kind === "pit" && lanes.includes(false) ? lanePitLength(speed) : CHASE.obstacles[kind].length;
+    if (cursor + rowLength > endClear) break;
+    const row: Row = { id: id * 1000 + n++, s: cursor, length: rowLength, kind, lanes };
+    rows.push(row);
+    // The next row is a reaction's run past where this one starts, and past where a long one ends.
+    const next = cursor + Math.max(0, rowLength - CHASE.obstacles.gap.length) + rowSpacing(speed) * roomy + random(rng) * speed * CHASE.rowSpread;
     // Coins: a line in one lane between this row and the next, or an arc over a gap.
     const coinRoll = random(rng);
     if (kind === "gap" && coinRoll < 0.5) {
       for (let i = 0; i < 3; i++) {
         coins.push({ id: id * 1000 + n++, s: row.s + rowLength * (0.2 + 0.3 * i), lane: 0, y: 1.0 + (i === 1 ? 0.15 : 0) });
       }
-    } else if (coinRoll < 0.6) {
-      const lane = LANES[Math.floor(random(rng) * 3)];
-      const count = Math.floor(between(rng, CHASE.coins.min, CHASE.coins.max + 1));
-      const first = row.s + rowLength + 3;
+    } else if (coinRoll < coinChance) {
+      let lane = LANES[Math.floor(random(rng) * 3)];
+      const count = Math.floor(between(rng, CHASE.coins.min, CHASE.coins.max + 1)) + (flavour === "coins" ? 3 : 0);
+      // Some lines cross to the next lane halfway, to pull you across the path.
+      const crossAt = random(rng) < 0.45 ? Math.ceil(count / 2) : -1;
+      const crossTo: ChaseLane = lane === 0 ? (random(rng) < 0.5 ? -1 : 1) : 0;
+      // Room to change lanes between the two halves.
+      const crossing = Math.ceil((speed * 0.2) / CHASE.coins.spacing) * CHASE.coins.spacing;
       const last = Math.min(next - speedAt(from + next) * 0.7, endClear);
+      let s = row.s + rowLength + 3;
       for (let i = 0; i < count; i++) {
-        const s = first + i * CHASE.coins.spacing;
+        if (i === crossAt) {
+          lane = crossTo;
+          s += crossing;
+        }
         if (s > last) break;
         coins.push({ id: id * 1000 + n++, s, lane, y: CHASE.coins.lift });
+        s += CHASE.coins.spacing;
       }
     }
     cursor = next;
   }
-  return { id, x: start.x, z: start.z, heading, length, turn, entry: prev?.turn ?? 0, from, rows, coins };
+  return {
+    id,
+    x: start.x,
+    z: start.z,
+    heading,
+    length,
+    exits,
+    turn,
+    depth,
+    seed: own,
+    entry: prev ? way : 0,
+    flavour,
+    zone: turnWindow(endSpeed),
+    clean: cleanWindow(endSpeed),
+    from,
+    rows,
+    coins,
+  };
 };
 
+const laidOuts = new WeakMap<Segment, readonly Segment[]>();
+
+/**
+ * The first stretch of each way out of a segment's junction, left to right.
+ * Each is a pure function of the segment and the way, so this only saves
+ * laying the same stretch twice.
+ */
+export const outsOf = (seg: Segment): readonly Segment[] => {
+  let outs = laidOuts.get(seg);
+  if (!outs) {
+    outs = seg.exits.map((exit) => makeSegment(0, seg, exit.way));
+    laidOuts.set(seg, outs);
+  }
+  return outs;
+};
+
+/** The first stretch of one way out of a segment's junction. */
+export const outOf = (seg: Segment, way: Way): Segment => {
+  const out = outsOf(seg).find((next) => next.entry === way);
+  if (!out) throw new Error(`segment ${seg.id} has no way ${way}`);
+  return out;
+};
+
+/** The path ahead, long enough: from the last segment on it, along the way it's laid. */
 const withSegmentsAhead = (state: ChaseState): ChaseState => {
   if (state.segments.length >= SEGMENTS_AHEAD) return state;
-  const rng = { seed: state.seed };
   const segments = [...state.segments];
+  if (segments.length === 0) segments.push(makeSegment(state.seed));
   while (segments.length < SEGMENTS_AHEAD) {
-    const prev = segments[segments.length - 1] ?? null;
-    segments.push(makeSegment(rng, prev ? prev.id + 1 : 0, prev));
+    const last = segments[segments.length - 1];
+    segments.push(outOf(last, last.turn));
   }
-  return { ...state, seed: rng.seed, segments };
+  return { ...state, segments };
 };
 
 export const newChase = (seed: number): ChaseState =>
   withSegmentsAhead({
     seed,
+    passed: null,
     segments: [],
     s: 0,
     distance: 0,
@@ -257,11 +430,17 @@ export const newChase = (seed: number): ChaseState =>
     slideFor: 0,
     speed: speedAt(0),
     coins: 0,
+    cleanTurns: 0,
     score: 0,
     time: 0,
     over: false,
     end: null,
     turnQueued: 0,
+    turnClean: false,
+    turnedAt: null,
+    cleanAt: null,
+    boostUntil: 0,
+    slip: [0, 0],
     warnedUntil: 0,
     stumbledAt: null,
     chaserGap: CHASE.chasers.close,
@@ -278,10 +457,39 @@ const bodyHeight = (state: ChaseState) => (sliding(state) ? CHASE.slideHeight : 
 /** Lanes you're in: the one you're in, or both while changing between them. */
 export const occupiedLanes = (laneX: number): boolean[] => LANES.map((lane) => Math.abs(laneX - lane) < CHASE.occupy);
 
+/** In the marked zone before the corner (or on the corner itself): a sideways swipe is the turn. */
 export const inTurnWindow = (state: ChaseState) => {
   const seg = state.segments[0];
-  return state.s >= seg.length - turnWindow(state.speed);
+  return state.s >= seg.length - seg.zone;
 };
+
+/** The ways a segment's junction can be turned: not straight on, which needs no swipe. */
+export const turnsOf = (seg: Pick<Segment, "exits">): readonly Turn[] => waysOf(seg).filter((way): way is Turn => way !== 0);
+
+/** In the clean stretch at the end of the zone, where a turn swiped is a clean one. */
+export const inCleanWindow = (state: ChaseState) => {
+  const seg = state.segments[0];
+  return state.s < seg.length && turnQuality(seg.length - state.s, seg.clean) === "clean";
+};
+
+/** What to show while you're in a turn zone: the ways the path goes, whether now is the clean moment, and the turn you've swiped. */
+export const turnCue = (state: ChaseState): { exits: readonly Exit[]; clean: boolean; queued: Turn | 0 } | null =>
+  state.end || state.over || !inTurnWindow(state)
+    ? null
+    : { exits: state.segments[0].exits, clean: inCleanWindow(state), queued: state.turnQueued };
+
+/** A test build's lane drill: the run's first stretch with nothing on it, so lane changes can be checked at any pace. */
+export const clearFirstStretch = (state: ChaseState): ChaseState => ({
+  ...state,
+  segments: [{ ...state.segments[0], rows: [], coins: [] }, ...state.segments.slice(1)],
+});
+
+/** The pit you fell in, once you have. */
+export const pitFallenIn = (state: ChaseState): Row | null =>
+  state.end?.kind === "pit" ? (state.segments[0].rows.find((row) => row.kind === "pit" && state.s >= row.s && state.s <= row.s + row.length) ?? null) : null;
+
+/** They've reached you for the hug: round you on the path, or, if you're down a pit, at its edge looking in. */
+export const huggingOf = (state: ChaseState) => state.end !== null && state.chaserGap < 1.2 && pitFallenIn(state) === null;
 
 /** The chasers are close behind: a stumble now gets you caught. */
 export const warned = (state: ChaseState) => state.time < state.warnedUntil;
@@ -292,7 +500,17 @@ export const swipe = (state: ChaseState, way: Swipe): ChaseState => {
   if (way === "left" || way === "right") {
     const d: Turn = way === "left" ? -1 : 1;
     const seg = state.segments[0];
-    if (inTurnWindow(state) && d === seg.turn && state.turnQueued === 0) return { ...state, turnQueued: d };
+    // The corner rule says what this swipe is (chaseCorners.ts).
+    const read = readSideways({
+      inZone: inTurnWindow(state),
+      past: state.s >= seg.length,
+      open: turnsOf(seg).includes(d),
+      queued: state.turnQueued !== 0,
+    });
+    if (read === "none") return state;
+    if (read === "late") return takeCorner(state, d, "late");
+    if (read === "turn") return { ...state, turnQueued: d, turnClean: inCleanWindow(state) };
+    // One swipe is one lane.
     const lane = clamp(state.lane + d, -1, 1) as ChaseLane;
     return lane === state.lane ? state : { ...state, lane };
   }
@@ -305,8 +523,9 @@ export const swipe = (state: ChaseState, way: Swipe): ChaseState => {
   return { ...state, slideFor: CHASE.slideSeconds };
 };
 
-/** Points for a run so far: one a unit, and each coin's points. */
-const scoreOf = (distance: number, coins: number) => Math.floor(distance * CHASE.pointsPerUnit) + coins * CHASE.coins.points;
+/** Points for a run so far: one a unit, each coin's points, and each clean turn's. */
+export const scoreOf = (state: Pick<ChaseState, "distance" | "coins" | "cleanTurns">) =>
+  Math.floor(state.distance * CHASE.pointsPerUnit) + state.coins * CHASE.coins.points + state.cleanTurns * CLEAN_TURN.points;
 
 const crash = (state: ChaseState, kind: CrashKind | "stumble"): ChaseState => ({
   ...state,
@@ -315,8 +534,53 @@ const crash = (state: ChaseState, kind: CrashKind | "stumble"): ChaseState => ({
   y: state.y,
   speed: 0,
   // The score for where you stopped, which may be part of a step past the last scored one.
-  score: scoreOf(state.distance, state.coins),
+  score: scoreOf(state),
 });
+
+/** A trip: the chasers close in, or catch you if they already had. */
+const trip = (state: ChaseState, rowId?: number): ChaseState =>
+  warned(state)
+    ? crash({ ...state, stumbledAt: state.time }, "stumble")
+    : {
+        ...state,
+        warnedUntil: state.time + CHASE.chasers.recover,
+        stumbledAt: state.time,
+        hit: rowId === undefined ? state.hit : [...state.hit, rowId],
+      };
+
+/**
+ * Leaves the junction by `way`, onto that way's first stretch, in the same
+ * lane. A clean turn earns its points and a burst of speed; a late one is
+ * made with a stumble.
+ */
+const takeCorner = (state: ChaseState, way: Way, quality: "clean" | "plain" | "late"): ChaseState => {
+  const seg = state.segments[0];
+  const ahead = state.segments.slice(1);
+  const rest = way === seg.turn ? ahead : [outOf(seg, way)];
+  const end = segmentEnd(seg);
+  const lat = state.laneX * CHASE.laneWidth;
+  const s = Math.max(0, state.s - seg.length);
+  const before = pointOn(seg, state.s, lat);
+  const after = pointOn(rest[0], s, lat);
+  const keepIds = (ids: readonly number[]) => ids.filter((id) => Math.floor(id / 1000) !== seg.id);
+  const clean = quality === "clean";
+  const next = withSegmentsAhead({
+    ...state,
+    s,
+    segments: rest,
+    passed: { id: seg.id, depth: seg.depth, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, others: outsOf(seg).filter((other) => other.entry !== way) },
+    turnQueued: 0,
+    turnClean: false,
+    cleanTurns: state.cleanTurns + (clean ? 1 : 0),
+    turnedAt: way === 0 ? state.turnedAt : state.time,
+    cleanAt: clean ? state.time : state.cleanAt,
+    boostUntil: clean ? state.time + CLEAN_TURN.boostSeconds : state.boostUntil,
+    slip: [state.slip[0] + before[0] - after[0], state.slip[1] + before[1] - after[1]],
+    hit: keepIds(state.hit),
+    taken: keepIds(state.taken),
+  });
+  return quality === "late" ? trip(next) : next;
+};
 
 /**
  * What the runner hits between two distances along the segment. A fence
@@ -335,6 +599,13 @@ export const hitAt = (
     if (row.kind === "gap") {
       const { forgive } = CHASE.obstacles.gap;
       if (state.y <= 0 && to > row.s + forgive && to < end - forgive) return { row, kind: "crash" };
+      continue;
+    }
+    if (row.kind === "pit") {
+      // Where your feet are: the lane you're nearest.
+      const { forgive } = CHASE.obstacles.pit;
+      const lane = clamp(Math.round(state.laneX), -1, 1) + 1;
+      if (state.y <= 0 && row.lanes[lane] && to > row.s + forgive && to < end - forgive) return { row, kind: "crash" };
       continue;
     }
     // Swept: anything between where you were and where you are.
@@ -365,10 +636,12 @@ export const stepChase = (state: ChaseState, dt: number): ChaseState => {
     // At a pace that reaches you a little before the end, so the hug shows.
     const chaserGap = approach(state.chaserGap, 0, Math.max(chasers.closeIn, state.end.from / (chasers.catchSeconds * 0.75)), dt);
     const slideFor = Math.max(0, state.slideFor - dt);
-    const y = Math.max(0, state.y - CHASE.fastFall * dt);
+    // Into a pit you drop out of sight, and they gather at its edge.
+    const floor = state.end.kind === "pit" ? -CHASE.obstacles.pit.depth : 0;
+    const y = Math.max(floor, state.y - CHASE.fastFall * dt);
     return { ...state, time, chaserGap, slideFor, y, over: time - state.end.at >= chasers.catchSeconds };
   }
-  const speed = speedAt(state.distance);
+  const speed = speedAt(state.distance) * (state.time < state.boostUntil ? 1 + CLEAN_TURN.boost : 1);
   const ds = speed * dt;
   const seg = state.segments[0];
   const from = state.s;
@@ -385,6 +658,7 @@ export const stepChase = (state: ChaseState, dt: number): ChaseState => {
     }
   }
   const slideFor = Math.max(0, state.slideFor - dt);
+  const ease = Math.exp(-dt * CHASE.slipEase);
   let next: ChaseState = {
     ...state,
     time,
@@ -395,13 +669,14 @@ export const stepChase = (state: ChaseState, dt: number): ChaseState => {
     y,
     vy,
     slideFor,
+    slip: [state.slip[0] * ease, state.slip[1] * ease],
     stride: state.stride + ds / CHASE.stride,
   };
   const hit = hitAt(next, seg.rows, from, s);
   if (hit?.kind === "crash" && hit.row.kind !== "fence") return crash(next, hit.row.kind);
   if (hit?.kind === "stumble") {
-    if (warned(next)) return crash({ ...next, stumbledAt: time }, "stumble");
-    next = { ...next, warnedUntil: time + chasers.recover, stumbledAt: time, hit: [...next.hit, hit.row.id] };
+    next = trip(next, hit.row.id);
+    if (next.end) return next;
   }
   // Coins.
   const lanes = occupiedLanes(laneX);
@@ -416,24 +691,33 @@ export const stepChase = (state: ChaseState, dt: number): ChaseState => {
       coin.y < y + bodyHeight(next) + reach
   );
   if (got.length > 0) next = { ...next, coins: next.coins + got.length, taken: [...next.taken, ...got.map((coin) => coin.id)] };
-  // The corner.
+  // The junction: turned if you swiped in its zone, straight on if the path
+  // goes that way. If neither, you run on across its paving, where a late
+  // swipe can still turn you, and then into the hedge.
   if (s >= seg.length) {
-    if (next.turnQueued !== seg.turn) return crash({ ...next, s: seg.length, distance: next.distance - (s - seg.length) }, "corner");
-    s -= seg.length;
-    const keepIds = (ids: readonly number[]) => ids.filter((id) => Math.floor(id / 1000) !== seg.id);
-    next = withSegmentsAhead({
-      ...next,
-      s,
-      segments: next.segments.slice(1),
-      turnQueued: 0,
-      hit: keepIds(next.hit),
-      taken: keepIds(next.taken),
-    });
+    if (next.turnQueued !== 0) next = takeCorner(next, next.turnQueued, next.turnClean ? "clean" : "plain");
+    else if (waysOf(seg).includes(0)) next = takeCorner(next, 0, "plain");
+    else {
+      const stop = seg.length + lateRoom(speed);
+      if (s > stop) return crash({ ...next, s: stop, distance: next.distance - (s - stop) }, "corner");
+    }
   }
   const target = time < chasers.intro || warned(next) ? chasers.close : chasers.far;
   const chaserGap = approach(next.chaserGap, target, target < next.chaserGap ? chasers.closeIn : chasers.dropBack, dt);
-  const camHeading = approach(next.camHeading, next.segments[0].heading, 4, dt);
-  return { ...next, chaserGap, camHeading, score: scoreOf(next.distance, next.coins) };
+  const camTarget = next.segments[0].heading + cornerPeek(next);
+  const camHeading = camTarget + (next.camHeading - camTarget) * Math.exp(-dt * CHASE.camera.swing);
+  return { ...next, chaserGap, camHeading, score: scoreOf(next) };
+};
+
+/**
+ * How far the camera looks into the corner ahead, in quarter turns: more the
+ * nearer you are, the way it goes (at a split, the way you've picked).
+ */
+const cornerPeek = (state: ChaseState) => {
+  const seg = state.segments[0];
+  const way = seg.exits.length === 1 ? seg.exits[0].way : state.turnQueued;
+  const t = clamp((state.s - (seg.length - seg.zone)) / seg.zone, 0, 1);
+  return way * CHASE.camera.peek * t * t * (3 - 2 * t);
 };
 
 // The autopilot: plays like a careful player. The tests run it over many
@@ -445,7 +729,7 @@ const rowsAhead = (state: ChaseState) =>
   state.segments[0].rows.filter((row) => row.s + row.length + CHASE.half > state.s).sort((a, b) => a.s - b.s);
 
 const laneFor = (row: Row, current: ChaseLane): ChaseLane => {
-  const free = LANES.filter((lane) => !(row.kind === "wall" && row.lanes[lane + 1]));
+  const free = LANES.filter((lane) => !((row.kind === "wall" || row.kind === "pit") && row.lanes[lane + 1]));
   const clear = free.filter((lane) => !(row.kind === "fence" && row.lanes[lane + 1]));
   const pool = clear.length > 0 ? clear : free;
   return pool.reduce((best, lane) => (Math.abs(lane - current) < Math.abs(best - current) ? lane : best), pool[0]);
@@ -455,20 +739,29 @@ const laneFor = (row: Row, current: ChaseLane): ChaseLane => {
 export const jumpLead = (speed: number) => speed * 0.12 + CHASE.half;
 export const slideLead = (speed: number) => speed * 0.15 + 0.5;
 
-/** The swipe a careful player makes now, if any. */
-export const autopilot = (state: ChaseState): Swipe | null => {
+/**
+ * The swipe a careful player makes now, if any. It follows the path as laid
+ * at each junction, turning in the clean stretch (or, `early`, as soon as
+ * the zone starts).
+ */
+export const autopilot = (state: ChaseState, early = false): Swipe | null => {
   if (state.over || state.end) return null;
   const seg = state.segments[0];
-  if (state.turnQueued === 0 && state.s >= seg.length - turnWindow(state.speed) + 0.5) return seg.turn < 0 ? "left" : "right";
+  if (inTurnWindow(state)) {
+    // Nothing to dodge in a zone, and a sideways swipe there is a turn.
+    const from = early ? seg.length - seg.zone + 0.5 : seg.length - seg.clean * 0.7;
+    return seg.turn !== 0 && state.turnQueued === 0 && state.s >= from ? (seg.turn < 0 ? "left" : "right") : null;
+  }
   const row = rowsAhead(state)[0];
   if (!row) return state.lane === 0 ? null : state.lane < 0 ? "right" : "left";
   const dist = row.s - state.s;
-  if (row.kind === "wall" || row.kind === "fence") {
+  const across = row.lanes.every(Boolean);
+  if (row.kind === "wall" || row.kind === "fence" || (row.kind === "pit" && !across)) {
     const lane = laneFor(row, state.lane);
     if (lane !== state.lane) return lane < state.lane ? "left" : "right";
   }
   const lanes = occupiedLanes(state.laneX);
-  const mustJump = row.kind === "gap" || (row.kind === "fence" && row.lanes.some((filled, i) => filled && lanes[i]));
+  const mustJump = row.kind === "gap" || (row.kind === "pit" && across) || (row.kind === "fence" && row.lanes.some((filled, i) => filled && lanes[i]));
   if (mustJump && onGround(state) && dist <= jumpLead(state.speed) && dist > -CHASE.half) return "up";
   if (row.kind === "branch" && state.slideFor <= 0.05 && dist <= slideLead(state.speed)) return "down";
   return null;
@@ -480,13 +773,26 @@ export const autoStep = (state: ChaseState, dt: number): ChaseState => {
   return stepChase(way ? swipe(state, way) : state, dt);
 };
 
-/** A test build's run that plays itself to `target` points, then stops turning, so the next corner ends it. */
-export const autoStepTo = (target: number) => (state: ChaseState, dt: number): ChaseState => {
-  if (state.score < target) return autoStep(state, dt);
-  const way = autopilot(state);
-  const keep = way === "left" || way === "right" ? (inTurnWindow(state) ? null : way) : way;
-  return stepChase(keep ? swipe(state, keep) : state, dt);
+/** The same, turning as soon as each zone starts. */
+export const autoStepEarly = (state: ChaseState, dt: number): ChaseState => {
+  const way = autopilot(state, true);
+  return stepChase(way ? swipe(state, way) : state, dt);
 };
+
+/**
+ * An autopilot step that leaves the corners alone: it dodges what's in the
+ * way and makes no swipe in a turn zone. Left to itself it runs straight on
+ * where the path goes that way, and off the first corner. A test build's
+ * corner drill steps a run with it, and the player takes the corners.
+ */
+export const straightOnStep = (state: ChaseState, dt: number): ChaseState => {
+  const way = inTurnWindow(state) ? null : autopilot(state);
+  return stepChase(way ? swipe(state, way) : state, dt);
+};
+
+/** A test build's run that plays itself to `target` points, then stops turning, so the next corner ends it. */
+export const autoStepTo = (target: number) => (state: ChaseState, dt: number): ChaseState =>
+  state.score < target ? autoStep(state, dt) : straightOnStep(state, dt);
 
 // The sky: day, then the sunset, then night, as you run further.
 
@@ -500,7 +806,25 @@ export const skyAt = (distance: number) => {
 
 // Still moments, for screenshots in test builds (?preview=).
 
-export const CHASE_PREVIEWS = ["start", "stumble", "jump", "slide", "corner", "dusk", "night", "caught"] as const;
+export const CHASE_PREVIEWS = [
+  "start",
+  "stumble",
+  "jump",
+  "slide",
+  "pit",
+  "fell",
+  "corner",
+  "clean",
+  "fork",
+  "threeway",
+  "turning",
+  "late",
+  "missed",
+  "fast",
+  "dusk",
+  "night",
+  "caught",
+] as const;
 export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
 export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
 
@@ -531,10 +855,61 @@ export const previewChase = (kind: ChasePreview): ChaseState => {
       return runUntil(start, (s) => s.stumbledAt !== null && s.time - s.stumbledAt > 1.6, trippingStep);
     case "jump":
       return runUntil(start, (s) => s.y > 1.0 && rowsAhead(s)[0]?.kind === "gap");
+    case "pit": {
+      // Beside a pit that fills a lane or two.
+      const beside = (s: ChaseState) => {
+        const row = rowsAhead(s)[0];
+        return row?.kind === "pit" && row.lanes.includes(false) && s.s > row.s + 0.5;
+      };
+      return runUntil(start, beside);
+    }
+    case "fell": {
+      // Into a pit: a run that stops changing lanes for them.
+      const noDodge = (s: ChaseState, dt: number) => {
+        const way = autopilot(s);
+        const row = rowsAhead(s)[0];
+        const skip = row?.kind === "pit" && row.lanes.includes(false) && s.distance > 60 && !inTurnWindow(s);
+        return stepChase(way && !skip ? swipe(s, way) : s, dt);
+      };
+      const fallen = runUntil(start, (s) => s.end !== null, noDodge);
+      return runUntil(fallen, (s) => s.end !== null && s.time - s.end.at >= CHASE.chasers.catchSeconds * 0.8);
+    }
     case "slide":
       return runUntil(start, (s) => sliding(s) && rowsAhead(s)[0]?.kind === "branch" && rowsAhead(s)[0].s - s.s < 1);
     case "corner":
-      return runUntil(start, (s) => s.time > 4 && s.s > s.segments[0].length - 9);
+      // In a corner's turn zone, the turn not yet swiped.
+      return runUntil(start, (s) => s.s > s.segments[0].length - s.segments[0].zone * 0.75, straightOnStep);
+    case "fork":
+    case "threeway": {
+      // In a split's zone, no way swiped yet: a T-junction (left or right) for "fork", a three-way for "threeway".
+      const shape = kind === "fork" ? "-1,1" : "-1,0,1";
+      const before = runUntil(start, (s) => waysOf(s.segments[0]).join() === shape && s.s < s.segments[0].length - s.segments[0].zone - 1);
+      return runUntil(before, (s) => s.s > s.segments[0].length - s.segments[0].zone * 0.7, straightOnStep);
+    }
+    case "clean": {
+      // Just after a clean turn: the cue, and the burst of speed.
+      const turned = runUntil(start, (s) => s.cleanAt !== null && s.segments[0].id >= 2);
+      return runUntil(turned, (s) => s.cleanAt !== null && s.time - s.cleanAt >= 0.25);
+    }
+    case "turning": {
+      // Just round the second corner, the camera still swinging after you.
+      const second = runUntil(start, (s) => s.segments[0].id >= 2);
+      const at = second.turnedAt;
+      return runUntil(second, (s) => s.turnedAt !== at && s.turnedAt !== null && s.time - s.turnedAt >= 0.1);
+    }
+    case "late": {
+      // The turn swiped just past the corner: made, with a stumble.
+      const past = runUntil(start, (s) => s.s >= s.segments[0].length, straightOnStep);
+      const turned = swipe(past, turnsOf(past.segments[0])[0] < 0 ? "left" : "right");
+      return runUntil(turned, (s) => s.time - turned.time >= 0.35);
+    }
+    case "missed": {
+      // No turn at all: off the corner's paving into the hedge, before they reach you.
+      const crashed = runUntil(start, (s) => s.end !== null, straightOnStep);
+      return runUntil(crashed, (s) => s.end !== null && s.time - s.end.at >= 0.3);
+    }
+    case "fast":
+      return runUntil(start, (s) => s.speed > CHASE.speed.top - 2 && s.s > 12 && !inTurnWindow(s));
     case "dusk":
       return runUntil(start, (s) => s.distance >= CHASE.sky.duskAt);
     case "night":
@@ -546,6 +921,12 @@ export const previewChase = (kind: ChasePreview): ChaseState => {
   }
 };
 
-/** The longest a run can score per second: its top speed, and a coin every spacing. */
+/**
+ * The longest a run can score per second: its top speed in a clean turn's
+ * burst, a coin every spacing, and a clean turn at every corner, which come
+ * no closer than the shortest stretch (less a fifth, for rounding and the
+ * speed rising along it).
+ */
 export const maxPointsPerSecond = () =>
-  CHASE.speed.top * CHASE.pointsPerUnit + (CHASE.speed.top / CHASE.coins.spacing) * CHASE.coins.points;
+  CHASE.speed.top * (1 + CLEAN_TURN.boost) * (CHASE.pointsPerUnit + CHASE.coins.points / CHASE.coins.spacing) +
+  CLEAN_TURN.points / (CHASE.segment.minSeconds * 0.8);

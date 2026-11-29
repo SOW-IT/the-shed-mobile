@@ -1,10 +1,15 @@
 #!/usr/bin/env node
-// Garden Dash, driven on the web: the start card's character picker and the
-// three chasers, starting with a key, changing lanes with the arrow keys and
-// with a mouse swipe across the board, jumping and sliding, the leave dialog
-// pausing a run, a run left alone ending in the group hug with Go back to
-// the Games list, a run that plays itself (?autoplay=, test builds only,
-// never saved) to its end, and each still preview (?preview=).
+// Garden Dash, driven on the web: the start card's character picker, how to
+// play and the three chasers, starting with a key, changing lanes with the
+// arrow keys and with a mouse swipe across the board in a slow-motion practice
+// run (?slow=, so it all happens on the clear run-up; one swipe is one lane,
+// however far it drags), jumping and sliding, the leave dialog pausing a
+// run, a run left alone ending in the group hug with Go back to the Games
+// list, a corner taken in its zone (clean) and the next one missed
+// (?drill=corners, test builds only: obstacles are dodged for you and the
+// corners are yours), a run that plays itself (?autoplay=, never saved) to
+// its end, and each still preview (?preview=) at an iPhone SE's size and a
+// Pro Max's.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -18,7 +23,10 @@ const OUT = arg("out") ?? "check-chase";
 const TIMEOUT_MS = 60_000;
 // A run left alone runs into something within the first segment or two.
 const RUN_MS = 90_000;
-const PREVIEWS = ["start", "stumble", "jump", "slide", "corner", "dusk", "night", "caught"];
+const PREVIEWS = ["start", "stumble", "jump", "slide", "pit", "fell", "corner", "clean", "fork", "threeway", "turning", "late", "missed", "fast", "dusk", "night", "caught"];
+// The board at a small phone's size and a big one's, for the camera's framing.
+const PHONES = { se: { width: 375, height: 667 }, max: { width: 440, height: 956 } };
+const FRAMED = ["start", "corner", "fork", "pit", "fast"];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -49,6 +57,23 @@ const expect = async (page, what, ok) => {
 const id = (page, testId) => page.getByTestId(testId).first();
 /** The start card once the course has loaded and a key can start the run. */
 const ready = (page) => page.getByText(/press an arrow, to start/).first().waitFor({ timeout: 120_000 });
+/** Until the runner stops moving across the board: two looks a tenth of a second apart, the same. */
+const settled = async (page) => {
+  await page.evaluate(() => delete window.__chaseLastX);
+  await page.waitForFunction(
+    () => {
+      const el = document.querySelector('[data-testid="chase-player"]');
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const x = r.x + r.width / 2;
+      const last = window.__chaseLastX;
+      window.__chaseLastX = x;
+      return last !== undefined && Math.abs(last - x) < 0.5;
+    },
+    null,
+    { polling: 100, timeout: 5000 }
+  );
+};
 const playerX = async (page) => {
   const box = await id(page, "chase-player").boundingBox();
   return box ? box.x + box.width / 2 : NaN;
@@ -63,6 +88,7 @@ await run("play", async (page) => {
   await id(page, "character-sij").click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/chase-start-card.png` });
+  await expect(page, "the start card shows how to play: lanes, jump, slide and the turn on yellow", id(page, "chase-how-to").getByText("Turn on yellow").isVisible());
   const chasers = id(page, "chase-chasers");
   await expect(page, "the start card names all three chasers", Promise.all(["Josh K.", "Wilfred T.", "Josh Q."].map((name) => chasers.getByText(name, { exact: true }).isVisible())).then((seen) => seen.every(Boolean)));
 
@@ -72,34 +98,9 @@ await run("play", async (page) => {
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ArrowUp");
   await expect(page, "a key starts the run", id(page, "character-picker-chase").waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false));
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="game-score"]')?.textContent?.replace(/,/g, "") ?? 0) > 0, null, { timeout: 5000 }).catch(() => {});
   const score = Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
   await expect(page, `the score counts up as you run (${score})`, score > 0);
-
-  // Lanes: left with a key moves the runner left on screen; right comes back.
-  const middle = await playerX(page);
-  await page.keyboard.press("ArrowLeft");
-  await page.waitForTimeout(400);
-  const left = await playerX(page);
-  await expect(page, `ArrowLeft moves you a lane left (${middle} → ${left})`, left < middle - 10);
-  await page.screenshot({ path: `${OUT}/chase-left-lane.png` });
-  // A mouse swipe across the board, right.
-  const board = await id(page, "game-play-area").boundingBox();
-  const y = board.y + board.height * 0.7;
-  await page.mouse.move(board.x + board.width * 0.4, y);
-  await page.mouse.down();
-  await page.mouse.move(board.x + board.width * 0.6, y, { steps: 4 });
-  await page.mouse.up();
-  await page.waitForTimeout(400);
-  const back = await playerX(page);
-  await expect(page, `a swipe right moves you back a lane (${left} → ${back})`, back > left + 10);
-  // Jump and slide.
-  await page.keyboard.press(" ");
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: `${OUT}/chase-jump.png` });
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: `${OUT}/chase-slide.png` });
 
   // The back button pauses and asks.
   await page.getByRole("button", { name: "Back to the games" }).click();
@@ -114,6 +115,88 @@ await run("play", async (page) => {
   await expect(page, `the game-over card says how the run ended (${detail})`, /group hug/.test(detail ?? ""));
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await expect(page, "Go back comes back to the Games list", id(page, "games-open-chase").waitFor({ timeout: 20_000 }).then(() => true, () => false));
+});
+
+await run("lanes", async (page) => {
+  // A practice run in slow motion (test builds only, never saved), so the
+  // lane changes all happen on the first stretch's clear run-up, whatever the seed.
+  await page.goto(`${BASE}/games/chase?drill=lanes&slow=0.2`);
+  await id(page, "game-play-area").waitFor();
+  await ready(page);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("ArrowUp");
+  await id(page, "character-picker-chase").waitFor({ state: "hidden", timeout: 5000 });
+  await id(page, "chase-lane-middle").waitFor({ state: "attached" });
+  // Lanes: left with a key moves the runner left on screen; right comes back.
+  const middle = await playerX(page);
+  await page.keyboard.press("ArrowLeft");
+  await settled(page);
+  const left = await playerX(page);
+  await expect(page, `ArrowLeft moves you a lane left (${middle} → ${left})`, left < middle - 10);
+  await page.screenshot({ path: `${OUT}/chase-left-lane.png` });
+  await expect(page, "ArrowLeft heads you for the left lane", id(page, "chase-lane-left").count().then((n) => n === 1));
+  // One swipe is one lane: a mouse drag right across the whole board, well past
+  // a swipe's length and held at the end, moves you one lane, to the middle.
+  const board = await id(page, "game-play-area").boundingBox();
+  const y = board.y + board.height * 0.7;
+  const drag = async (from, to, hold) => {
+    await page.mouse.move(board.x + board.width * from, y);
+    await page.mouse.down();
+    await page.mouse.move(board.x + board.width * to, y, { steps: 12 });
+    await page.waitForTimeout(hold);
+    await page.mouse.up();
+  };
+  await drag(0.1, 0.9, 350);
+  await settled(page);
+  const back = await playerX(page);
+  await expect(page, `a long drag right moves you one lane, to the middle (${left} → ${back}, the middle is ${middle})`, back > left + 10 && Math.abs(back - middle) < 12);
+  await expect(page, "and no further: you're heading for the middle lane, not the right", id(page, "chase-lane-middle").count().then((n) => n === 1));
+  // Lifting and swiping again moves you again.
+  await drag(0.4, 0.6, 0);
+  await settled(page);
+  const right = await playerX(page);
+  await expect(page, `a second swipe right moves you to the right lane (${back} → ${right})`, right > back + 10);
+  await page.keyboard.press("ArrowLeft");
+  // Jump and slide.
+  await page.keyboard.press(" ");
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${OUT}/chase-jump.png` });
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/chase-slide.png` });
+
+});
+
+await run("corners", async (page) => {
+  // Obstacles are dodged for you; the corners are yours.
+  await page.goto(`${BASE}/games/chase?drill=corners`);
+  await id(page, "game-play-area").waitFor();
+  await ready(page);
+  await page.keyboard.press("ArrowUp");
+  // The first corner: its zone shows the way to swipe. Wait for the clean moment, then turn.
+  await id(page, "chase-turn-cue").waitFor({ timeout: 30_000 });
+  await page.screenshot({ path: `${OUT}/chase-turn-zone.png` });
+  const way = (await id(page, "chase-turn-left").count()) > 0 ? "Left" : "Right";
+  await expect(page, "the first corner goes one way", Promise.all([id(page, "chase-turn-left").count(), id(page, "chase-turn-right").count()]).then(([l, r]) => l + r === 1));
+  await id(page, "chase-turn-clean").waitFor({ state: "attached", timeout: 10_000 });
+  await page.keyboard.press(`Arrow${way}`);
+  await page.getByText(/Clean turn! \+10/).first().waitFor({ timeout: 5000 });
+  await page.screenshot({ path: `${OUT}/chase-clean-turn.png` });
+  await expect(page, "a turn swiped in the zone's clean stretch is a clean turn", id(page, "chase-clean").isVisible());
+  await id(page, "chase-turn-cue").waitFor({ state: "hidden", timeout: 5000 });
+  await expect(page, "the run carries on round the corner", id(page, "game-over").count().then((n) => n === 0));
+  // (Keeping your lane round a corner is a unit test: here the drill's dodging can move you off it straight after.)
+  const turned = Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
+  // The second corner, with no swipe at all: into the hedge, and the hug.
+  await id(page, "chase-turn-cue").waitFor({ timeout: 30_000 });
+  await id(page, "game-over").waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/chase-missed-corner.png` });
+  const detail = await id(page, "game-over-detail").textContent();
+  await expect(page, `a corner with no swipe ends the run (${detail})`, /missed the turn/.test(detail ?? "") && /group hug/.test(detail ?? ""));
+  const final = Number((await id(page, "game-final-score").textContent()).replace(/,/g, ""));
+  await expect(page, `the run went on between the corners (${turned} → ${final})`, final > turned + 20);
+  await expect(page, "a drill isn't saved", page.getByText("Practice run. Not saved.").first().isVisible());
 });
 
 await run("autoplay", async (page) => {
@@ -142,6 +225,23 @@ await run("previews", async (page) => {
   await page.goto(`${BASE}/games/chase?preview=start`);
   await id(page, "chase-joshk").waitFor();
   await expect(page, "the chasers are on your heels at the start", page.getByText("Wilfred T.").first().isVisible());
+  await page.goto(`${BASE}/games/chase?preview=fork`);
+  await id(page, "chase-turn-cue").waitFor();
+  await expect(page, "at a T-junction the cue shows both ways", Promise.all([id(page, "chase-turn-left").isVisible(), id(page, "chase-turn-right").isVisible()]).then((seen) => seen.every(Boolean)));
+  await page.goto(`${BASE}/games/chase?preview=threeway`);
+  await expect(page, "at a three-way it shows straight on too", id(page, "chase-turn-straight").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  // The chase camera's framing on a small phone and a big one: the runner big on the board.
+  for (const [phone, viewport] of Object.entries(PHONES)) {
+    await page.setViewportSize(viewport);
+    for (const preview of FRAMED) {
+      await page.goto(`${BASE}/games/chase?preview=${preview}`);
+      await id(page, "chase-player").waitFor();
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${OUT}/chase-${phone}-${preview}.png` });
+      const [runner, area] = await Promise.all([id(page, "chase-player").boundingBox(), id(page, "game-play-area").boundingBox()]);
+      await expect(page, `${preview} on ${phone}: the runner is on the board`, !!runner && !!area && runner.x + runner.width / 2 > area.x && runner.x + runner.width / 2 < area.x + area.width);
+    }
+  }
 });
 
 await browser.close();
@@ -149,7 +249,7 @@ for (const error of consoleErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Garden Dash: the start card and chasers, key and swipe lane changes, jump and slide, the leave dialog, a run's end in the group hug and Go back, a self-playing run, and every preview."
+    ? "Garden Dash: the start card, how to play and chasers, key and swipe lane changes (one swipe, one lane), jump and slide, the leave dialog, a run's end in the group hug and Go back, a corner turned clean and a corner missed, a self-playing run, and every preview at two phone sizes."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -1,10 +1,18 @@
 appId: au.org.sow.theshed
 ---
-# Garden Dash on a phone: the start card with its characters and the three
-# chasers, a swipe up starting the run, swipes left, right and down while
-# it runs, then the run left alone
-# until the chasers catch you (the group hug), Go back to the Games list,
-# and a run that plays itself (test builds only) to its end.
+# Garden Dash on a phone: the start card with its characters, how to play
+# and the three chasers; a swipe up starting the run; then the run left alone
+# until the chasers catch you (the group hug), and Go back to the Games list.
+# Then two practice runs in slow motion (test builds only, never saved), so
+# the driver can keep up. A running game never settles, so each tap and
+# swipe waits at most 300 ms for the screen to (Maestro waits about 20 s
+# otherwise, long enough for a run to end under the next swipe):
+# - one swipe is one lane: a swipe left, then one long swipe right across the
+#   whole board, held at its end, leaves you in the middle lane, not the right;
+#   a new swipe then takes you to the right.
+# - corners: with obstacles dodged for you, and slow motion only in the turn
+#   zones, a swipe the way the first corner's zone shows takes it.
+# And a run that plays itself to its end.
 # Read the screenshots: the garden path, the runner, the chasers and the cards.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
@@ -27,6 +35,7 @@ appId: au.org.sow.theshed
     timeout: 120000
 - waitForAnimationToEnd:
     timeout: 3000
+- assertVisible: "Turn on yellow"
 - takeScreenshot: "${OUT}/check-chase-start"
 - tapOn:
     id: character-original
@@ -36,30 +45,12 @@ appId: au.org.sow.theshed
     start: "50%, 80%"
     end: "50%, 60%"
     duration: 300
+    waitToSettleTimeoutMs: 300
 - assertNotVisible:
     id: character-picker-chase
-# Lanes, then a slide. A real run can end within seconds (a wall, a missed
-# corner), so each swipe only happens while the run is still going: a swipe
-# on the game-over card could press its buttons.
-- runFlow:
-    when:
-      notVisible:
-        id: game-over
-    commands:
-      - swipe:
-          start: "60%, 75%"
-          end: "30%, 75%"
-          duration: 250
-      - takeScreenshot: "${OUT}/check-chase-swiped-left"
-- runFlow:
-    when:
-      notVisible:
-        id: game-over
-    commands:
-      - swipe:
-          start: "30%, 75%"
-          end: "60%, 75%"
-          duration: 250
+# A slide. A real run can end within seconds (a pit, a missed corner), so the
+# swipe only happens while the run is still going: a swipe on the game-over
+# card could press its buttons.
 - runFlow:
     when:
       notVisible:
@@ -69,6 +60,7 @@ appId: au.org.sow.theshed
           start: "50%, 60%"
           end: "50%, 82%"
           duration: 250
+          waitToSettleTimeoutMs: 300
       - takeScreenshot: "${OUT}/check-chase-swiped-down"
 # (The leave dialog is checked on the web, on a run that can't end under it.)
 # Left alone now, the run ends at the next thing in your way.
@@ -88,15 +80,118 @@ appId: au.org.sow.theshed
     timeout: 20000
 - assertNotVisible:
     id: game-over
+# One swipe, one lane, in slow motion on a first stretch with nothing on it
+# (?drill=lanes, test builds only), however long the driver takes.
+- openLink: "theshedmobile://games/chase?drill=lanes&slow=0.08"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: chase-lane-middle
+    timeout: 10000
+- swipe:
+    start: "60%, 75%"
+    end: "35%, 75%"
+    duration: 250
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: chase-lane-left
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-chase-lane-left"
+# One long swipe right, the board's whole width, slowly: one lane, to the middle.
+- swipe:
+    start: "8%, 75%"
+    end: "92%, 75%"
+    duration: 1200
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: chase-lane-middle
+    timeout: 5000
+- assertNotVisible:
+    id: chase-lane-right
+- takeScreenshot: "${OUT}/check-chase-one-swipe-one-lane"
+# A new touch swipes again.
+- swipe:
+    start: "35%, 75%"
+    end: "60%, 75%"
+    duration: 250
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: chase-lane-right
+    timeout: 5000
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 10000
+- tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000
+# Corners, in slow motion, with the obstacles dodged for you. The first two
+# junctions of a run are plain corners.
+- openLink: "theshedmobile://games/chase?drill=corners&slow=0.03"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: chase-turn-cue
+    timeout: 240000
+# The drill's course is always the same, and its first corner turns right:
+# swipe right straight away (the driver is slow next to even a slowed run),
+# then the picture.
+- swipe:
+    start: "35%, 70%"
+    end: "70%, 70%"
+    duration: 200
+    waitToSettleTimeoutMs: 300
+- takeScreenshot: "${OUT}/check-chase-turn-zone"
+# Round the corner and on: the zone's cue goes, and the run isn't over.
+- extendedWaitUntil:
+    notVisible:
+      id: chase-turn-cue
+    timeout: 60000
+- assertNotVisible:
+    id: game-over
+# A few seconds on, still running: not a crash at the corner, whose card
+# comes up a moment after the cue goes.
+- waitForAnimationToEnd:
+    timeout: 4000
+- assertNotVisible:
+    id: game-over
+- assertNotVisible:
+    id: chase-warned
+- takeScreenshot: "${OUT}/check-chase-corner-taken"
+# (A corner missed, and how that run ends, is checked on the web, where the
+# driver keeps pace with the run.)
 # A run that plays itself to 300, then misses a corner (test builds only).
 - openLink: "theshedmobile://games/chase?autoplay=300"
 - extendedWaitUntil:
     visible:
       id: game-play-area
     timeout: 30000
+# Below the start card: its middle is the character picker.
 - tapOn:
-    id: game-play-area
+    point: "50%, 94%"
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
 - takeScreenshot: "${OUT}/check-chase-autoplay"
 - extendedWaitUntil:
     visible:
