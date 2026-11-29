@@ -573,8 +573,8 @@ const styles = StyleSheet.create({
   },
   backBtn: Platform.select({
     // hitSlop doesn't reach web, so there the box itself is the 44pt target;
-    // the negative margins keep the chevron and the header height where they were.
-    web: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -11, marginVertical: -3 },
+    // the negative margins keep the chevron, the title and the header height where they were.
+    web: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -11, marginRight: -3, marginVertical: -3 },
     default: { width: 38, height: 38, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   }),
   titleWrap: { flex: 1, minWidth: 0 },
