@@ -48,7 +48,7 @@ export default function NotFoundScreen() {
       <ReadableColumn>
         <EmptyState
           icon="compass-outline"
-          title={outOfDate ? "This page may need a newer THE SHED" : "There's nothing here"}
+          title={outOfDate ? "This page may need a newer version of The SHED" : "There's nothing here"}
           message={
             outOfDate
               ? "Open it on the web for now, or update the app."

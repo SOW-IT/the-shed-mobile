@@ -85,9 +85,9 @@ export const addAccount = mutation({
     const accountName = args.accountName.trim();
     const bsb = args.bsb.trim();
     const accountNumber = args.accountNumber.trim();
-    if (!accountName) throw new ConvexError("Account name is required.");
-    if (!bsb) throw new ConvexError("BSB is required.");
-    if (!accountNumber) throw new ConvexError("Account number is required.");
+    if (!accountName) throw new ConvexError("Enter the account name.");
+    if (!bsb) throw new ConvexError("Enter the BSB.");
+    if (!accountNumber) throw new ConvexError("Enter the account number.");
 
     const before = await ctx.db
       .query("savedBankAccounts")
@@ -150,9 +150,9 @@ export const updateAccount = mutation({
     const accountName = args.accountName.trim();
     const bsb = args.bsb.trim();
     const accountNumber = args.accountNumber.trim();
-    if (!accountName) throw new ConvexError("Account name is required.");
-    if (!bsb) throw new ConvexError("BSB is required.");
-    if (!accountNumber) throw new ConvexError("Account number is required.");
+    if (!accountName) throw new ConvexError("Enter the account name.");
+    if (!bsb) throw new ConvexError("Enter the BSB.");
+    if (!accountNumber) throw new ConvexError("Enter the account number.");
     const duplicate = await ctx.db
       .query("savedBankAccounts")
       .withIndex("by_email_bsb_accountNumber", (q) =>

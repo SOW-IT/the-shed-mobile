@@ -440,7 +440,7 @@ export const monthProgress = query({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     if (!validateDevotionalMonth(args.year, args.month)) {
-      throw new ConvexError("Invalid month.");
+      throw new ConvexError("Pick a valid month.");
     }
     const group = await ctx.db.get("devotionalGroups", args.groupId);
     if (!group) return null;
@@ -649,7 +649,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     const group = await ctx.db.get("devotionalGroups", args.groupId);
-    if (!group) throw new ConvexError("Group not found.");
+    if (!group) throw new ConvexError("We couldn't find that group. It may have been deleted.");
     if (group.ownerEmail !== email) {
       throw new ConvexError("Only the group owner can edit this group.");
     }
@@ -678,7 +678,7 @@ export const removeGroup = mutation({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     const group = await ctx.db.get("devotionalGroups", args.groupId);
-    if (!group) throw new ConvexError("Group not found.");
+    if (!group) throw new ConvexError("We couldn't find that group. It may have been deleted.");
     if (group.ownerEmail !== email) {
       throw new ConvexError("Only the group owner can delete this group.");
     }
@@ -696,7 +696,7 @@ export const invite = mutation({
   handler: async (ctx, args) => {
     const ownerEmail = await requireEmail(ctx);
     const group = await ctx.db.get("devotionalGroups", args.groupId);
-    if (!group) throw new ConvexError("Group not found.");
+    if (!group) throw new ConvexError("We couldn't find that group. It may have been deleted.");
     if (group.ownerEmail !== ownerEmail) {
       throw new ConvexError("Only the group owner can invite members.");
     }
@@ -706,11 +706,11 @@ export const invite = mutation({
     }
     const account = await userByEmail(ctx, targetEmail);
     if (!account) {
-      throw new ConvexError("That person doesn't have an account in THE SHED.");
+      throw new ConvexError("That person hasn't joined The SHED yet.");
     }
     const existing = await membershipOf(ctx, group._id, targetEmail);
     if (existing?.status === "member") {
-      throw new ConvexError("They are already in this group.");
+      throw new ConvexError("They're already in this group.");
     }
     if (existing?.status === "invited") {
       return { alreadyInvited: true };
@@ -765,10 +765,10 @@ export const respondInvite = mutation({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     const group = await ctx.db.get("devotionalGroups", args.groupId);
-    if (!group) throw new ConvexError("Group not found.");
+    if (!group) throw new ConvexError("We couldn't find that group. It may have been deleted.");
     const membership = await membershipOf(ctx, group._id, email);
     if (!membership || membership.status !== "invited") {
-      throw new ConvexError("Invite not found.");
+      throw new ConvexError("We couldn't find that invite. It may have been cancelled.");
     }
     if (args.accept) {
       const now = Date.now();
@@ -798,7 +798,7 @@ export const removeMember = mutation({
   handler: async (ctx, args) => {
     const ownerEmail = await requireEmail(ctx);
     const group = await ctx.db.get("devotionalGroups", args.groupId);
-    if (!group) throw new ConvexError("Group not found.");
+    if (!group) throw new ConvexError("We couldn't find that group. It may have been deleted.");
     if (group.ownerEmail !== ownerEmail) {
       throw new ConvexError("Only the group owner can remove members.");
     }
@@ -807,7 +807,7 @@ export const removeMember = mutation({
       throw new ConvexError("You can't remove yourself. Delete the group instead.");
     }
     const membership = await membershipOf(ctx, group._id, targetEmail);
-    if (!membership) throw new ConvexError("Member not found.");
+    if (!membership) throw new ConvexError("That person isn't in this group any more.");
     await ctx.db.delete("devotionalGroupMembers", membership._id);
     if (membership.status === "invited") {
       await markGroupNotificationsRead(ctx, targetEmail, group._id);
@@ -826,7 +826,7 @@ export const leave = mutation({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     const group = await ctx.db.get("devotionalGroups", args.groupId);
-    if (!group) throw new ConvexError("Group not found.");
+    if (!group) throw new ConvexError("We couldn't find that group. It may have been deleted.");
     if (group.ownerEmail === email) {
       throw new ConvexError("You own this group. Delete it instead of leaving.");
     }
@@ -881,7 +881,7 @@ export const poke = mutation({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     const group = await ctx.db.get("devotionalGroups", args.groupId);
-    if (!group) throw new ConvexError("Group not found.");
+    if (!group) throw new ConvexError("We couldn't find that group. It may have been deleted.");
     const membership = await membershipOf(ctx, group._id, email);
     if (!membership || membership.status !== "member") {
       throw new ConvexError("You aren't in this group.");

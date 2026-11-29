@@ -59,7 +59,7 @@ describe("setStaffProfile validation", () => {
         year: YEAR,
         roles: ["Wizard"],
       }),
-    ).rejects.toThrow(/Roles must be among/);
+    ).rejects.toThrow(/Pick roles from/);
   });
 
   test("head roles can't be assigned through staff profiles", async () => {
@@ -303,7 +303,7 @@ describe("upsertUniversity", () => {
     expect(second).toBe(first);
     await expect(
       admin.mutation(api.admin.upsertUniversity, { year: YEAR, name: "  " }),
-    ).rejects.toThrow(/name is required/);
+    ).rejects.toThrow(/Enter (a name|the guest's name)/);
   });
 });
 
@@ -386,7 +386,7 @@ describe("updateUniversity", () => {
         oldName: "Nonexistent",
         newName: "Whatever",
       }),
-    ).rejects.toThrow(/not found/);
+    ).rejects.toThrow(/couldn't find/);
   });
 });
 
@@ -758,14 +758,14 @@ describe("updateDivision", () => {
         oldName: "Governance",
         newName: "   ",
       }),
-    ).rejects.toThrow(/name is required/);
+    ).rejects.toThrow(/Enter (a name|the guest's name)/);
     await expect(
       admin.mutation(api.admin.updateDivision, {
         year: YEAR,
         oldName: "Ghost",
         newName: "Anything",
       }),
-    ).rejects.toThrow(/not found/);
+    ).rejects.toThrow(/couldn't find/);
   });
 
   test("changing the head vacates the old head's role and grants the new one", async () => {
@@ -887,7 +887,7 @@ describe("updateDepartment", () => {
         newName: "  ",
         division: "Engagement",
       }),
-    ).rejects.toThrow(/name is required/);
+    ).rejects.toThrow(/Enter (a name|the guest's name)/);
     await expect(
       admin.mutation(api.admin.updateDepartment, {
         year: YEAR,
@@ -895,7 +895,7 @@ describe("updateDepartment", () => {
         newName: "Comms",
         division: "Engagement",
       }),
-    ).rejects.toThrow(/not found/);
+    ).rejects.toThrow(/couldn't find/);
     await expect(
       admin.mutation(api.admin.updateDepartment, {
         year: YEAR,
@@ -1650,7 +1650,7 @@ describe("roles", () => {
     expect(structure.roles).toContain("Volunteer");
     await expect(
       admin.mutation(api.admin.upsertRole, { year: YEAR, name: "  " }),
-    ).rejects.toThrow(/name is required/);
+    ).rejects.toThrow(/Enter (a name|the guest's name)/);
   });
 
   test("updateRole renames and cascades to that year's staff assignments", async () => {
@@ -1692,7 +1692,7 @@ describe("roles", () => {
         oldName: "Nonexistent",
         newName: "Whatever",
       }),
-    ).rejects.toThrow(/not found/);
+    ).rejects.toThrow(/couldn't find/);
   });
 
   test("prevents renaming a role to an existing role name", async () => {
@@ -1793,7 +1793,7 @@ describe("setStaffProfile with assignments path", () => {
   test.each([
     [[], /at least one assignment/],
     [[{ role: "Head of Department", department: "Finance" }], /Structure section/],
-    [[{ role: "Wizard" }], /Roles must be among/],
+    [[{ role: "Wizard" }], /Pick roles from/],
     [[{ role: "Staff" }], /needs a department/],
     [[{ role: "Staff", department: "NonExistent" }], /doesn't exist/],
     [[{ role: "Student Leader", university: "Hogwarts" }], /university/i],
@@ -2017,7 +2017,7 @@ describe("setStaffProfile catalog validation", () => {
         year: YEAR,
         roles: ["Director"],
       }),
-    ).rejects.toThrow(/roles available for/);
+    ).rejects.toThrow(/Pick roles from/);
 
     await admin.mutation(api.admin.setStaffProfile, {
       email: "out2@sow.org.au",
@@ -2037,7 +2037,7 @@ describe("setStaffProfile catalog validation", () => {
         year: YEAR,
         assignments: [{ role: "Director" }],
       }),
-    ).rejects.toThrow(/roles available for/);
+    ).rejects.toThrow(/Pick roles from/);
   });
 
   test("falls back to the built-in ROLES when the year has no catalog", async () => {

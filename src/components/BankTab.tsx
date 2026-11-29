@@ -405,7 +405,7 @@ export const BankTab = () => {
         visible={deleteTarget !== null}
         title={deleteTarget?.title ?? ""}
         message={deleteTarget?.message}
-        confirmLabel="Delete"
+        confirmLabel="Delete bank account"
         onConfirm={() => {
           if (deleteTarget) {
             void removeAccount({ id: deleteTarget.id }).catch((e) =>

@@ -122,7 +122,7 @@ describe("event guests", () => {
     const { admin, eventId } = await setup();
     const guestId = await admin.mutation(api.eventGuests.add, { eventId, name: "Dad" });
     await expect(admin.mutation(api.eventGuests.rename, { guestId, name: "  " })).rejects.toThrow(
-      /name is required/
+      /Enter (a name|the guest's name)/
     );
     await expect(
       admin.mutation(api.eventGuests.rename, { guestId, name: "x".repeat(EVENT_GUEST_NAME_MAX + 1) })
@@ -159,7 +159,7 @@ describe("event guests", () => {
   test("a guest needs a name of a sensible length", async () => {
     const { admin, eventId } = await setup();
     await expect(admin.mutation(api.eventGuests.add, { eventId, name: "   " })).rejects.toThrow(
-      /name is required/
+      /Enter (a name|the guest's name)/
     );
     await expect(
       admin.mutation(api.eventGuests.add, { eventId, name: "x".repeat(EVENT_GUEST_NAME_MAX + 1) })
@@ -182,7 +182,7 @@ describe("event guests", () => {
     const { t, admin, eventId } = await setup();
     await t.run((ctx) => ctx.db.delete("events", eventId));
     await expect(admin.mutation(api.eventGuests.add, { eventId, name: "Dad" })).rejects.toThrow(
-      /Event not found/
+      /couldn't find that event/
     );
   });
 

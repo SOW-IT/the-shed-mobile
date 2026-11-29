@@ -80,10 +80,10 @@ describe("music request indexed duplicates", () => {
   test.each([
     ["approving an approved request", "approve", "approve", "This request has already been reviewed."],
     ["declining a declined request", "decline", "decline", "This request has already been reviewed."],
-    ["editing a declined request", "decline", "update", "This request cannot be edited."],
-    ["deleting a declined request", "decline", "remove", "This request cannot be deleted."],
-    ["approving a deleted request", "remove", "approve", "Request not found."],
-    ["declining a deleted request", "remove", "decline", "Request not found."],
+    ["editing a declined request", "decline", "update", "This request has been declined, so it can't be edited."],
+    ["deleting a declined request", "decline", "remove", "This request has been declined, so it can't be deleted."],
+    ["approving a deleted request", "remove", "approve", "We couldn't find that request. It may have been removed."],
+    ["declining a deleted request", "remove", "decline", "We couldn't find that request. It may have been removed."],
   ] as const)("refuses %s", async (_, first, then, error) => {
     const t = await setup();
     await assignPraiseManager(t);
@@ -210,11 +210,11 @@ describe("music request indexed duplicates", () => {
           link: "https://example.com/updated-temporary",
         }),
       }),
-    ).rejects.toThrow("Request not found.");
+    ).rejects.toThrow("We couldn't find that request. It may have been removed.");
 
     await expect(
       staff.mutation(api.musicRequests.remove, { requestId }),
-    ).rejects.toThrow("Request not found.");
+    ).rejects.toThrow("We couldn't find that request. It may have been removed.");
   });
 
   test("prevents staff from editing another person's request", async () => {
@@ -721,7 +721,7 @@ describe("music request indexed duplicates", () => {
         artist: "Test Artist",
         link: "javascript:alert(1)",
       }),
-    ).rejects.toThrow("Please enter a valid HTTP or HTTPS music link.");
+    ).rejects.toThrow("Enter a link that starts with http:// or https://.");
   });
 
   test("allows a Praise Manager to approve a pending request", async () => {
@@ -886,7 +886,7 @@ describe("music request indexed duplicates", () => {
       },
       {
         input: song({ link: "not-a-valid-url" }),
-        error: "Please enter a valid music link.",
+        error: "That doesn't look like a link. Paste the song's web address.",
       },
     ];
 
@@ -903,7 +903,7 @@ describe("music request indexed duplicates", () => {
     const invalidSongs = [
       {
         input: song({ isrc: "INVALID" }),
-        error: "Invalid ISRC format.",
+        error: "That recording code (ISRC) doesn't look right.",
       },
       {
         input: song({ title: "A".repeat(201) }),
@@ -1298,12 +1298,12 @@ describe("Praise List details", () => {
     const t = await setup();
     await expect(
       t.action(api.spotify.getTrack, { link: SPOTIFY }),
-    ).rejects.toThrow("You must be signed in.");
+    ).rejects.toThrow("Please sign in to do this.");
     await expect(
       t.action(api.youtube.importPlaylist, {
         link: "https://www.youtube.com/playlist?list=PL123",
       }),
-    ).rejects.toThrow("You must be signed in.");
+    ).rejects.toThrow("Please sign in to do this.");
   });
 
 });

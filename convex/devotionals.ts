@@ -48,7 +48,7 @@ export const byMonth = query({
   handler: async (ctx, { year, month }) => {
     const email = await requireEmail(ctx);
     if (!validateDevotionalMonth(year, month)) {
-      throw new ConvexError("Invalid month.");
+      throw new ConvexError("Pick a valid month.");
     }
     const { from, to } = monthBounds(year, month);
     const rows = await ctx.db

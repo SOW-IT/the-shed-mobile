@@ -558,7 +558,7 @@ describe("approval chain order and authorization", () => {
 
     await expect(
       asUser(t, DAN).mutation(api.requests.approve, { requestId: request._id, step: "director" })
-    ).rejects.toThrow(/not waiting on that step/);
+    ).rejects.toThrow(/already moved past that step/);
 
     await asUser(t, HENRY).mutation(api.requests.approve, { requestId: request._id, step: "hod" });
     await asUser(t, BELLA).mutation(api.requests.approve, {
@@ -625,7 +625,7 @@ describe("approval chain order and authorization", () => {
         requestId: request._id,
         step: "budgetManager",
       })
-    ).rejects.toThrow(/not waiting on that step/);
+    ).rejects.toThrow(/already moved past that step/);
 
     await approveAll(t, request._id);
 
@@ -666,7 +666,7 @@ describe("approval chain order and authorization", () => {
         requestId: request._id,
         step: "budgetManager",
       })
-    ).rejects.toThrow(/not the approver/);
+    ).rejects.toThrow(/waiting on someone else/);
   });
 
   test("a declined request is closed at every later step", async () => {
@@ -916,7 +916,7 @@ describe("admin and per-year rules", () => {
     expect(me?.profile).toBeNull();
     await expect(
       walter.mutation(api.requests.submit, { description: "x", amount: 10 })
-    ).rejects.toThrow(/No role\/department/);
+    ).rejects.toThrow(/doesn't have a role or department/);
 
     const admin = asUser(t, ADMIN);
     const before = (await admin.query(api.admin.listUnassignedUsers, { year: YEAR }))!;
@@ -1164,7 +1164,7 @@ describe("audit trail and reminders", () => {
     expect(await reads(DAN)).toEqual(none);
     await expect(
       asUser(t, "olly@sow.org.au").mutation(api.comments.add, { requestId: request._id, body: "hi" })
-    ).rejects.toThrow(/not found/);
+    ).rejects.toThrow(/couldn't find/);
 
     await asUser(t, HENRY).mutation(api.requests.approve, { requestId: request._id, step: "hod" });
     await asUser(t, ADMIN).mutation(api.admin.upsertDepartment, {
@@ -1572,7 +1572,7 @@ describe("deadlock prevention and validation fixes", () => {
     ).rejects.toThrow(/digits only/);
     await expect(
       attempt({ accountName: "R", bsb: "0", accountNumber: "1", amount: 0, attachments: [file] })
-    ).rejects.toThrow(/positive/);
+    ).rejects.toThrow(/above \$0/);
     await expect(
       attempt({ accountName: "R", bsb: "0", accountNumber: "1", amount: 95 })
     ).rejects.toThrow(/receipt file/);
@@ -1595,7 +1595,7 @@ describe("deadlock prevention and validation fixes", () => {
     });
     await expect(
       asUser(t, FIONA).mutation(api.requests.pay, { requestId: id, paidAmount: 0 })
-    ).rejects.toThrow(/positive/);
+    ).rejects.toThrow(/above \$0/);
   });
 
   test("receipt attachment limits reject oversized payloads", async () => {
@@ -2244,7 +2244,7 @@ describe("submit validation", () => {
     const t = await setup();
     await expect(
       asUser(t, RACHEL).mutation(api.requests.submit, { description: "x", amount: 0 })
-    ).rejects.toThrow(/positive number/);
+    ).rejects.toThrow(/above \$0/);
     await expect(
       asUser(t, RACHEL).mutation(api.requests.submit, { description: "   ", amount: 10 })
     ).rejects.toThrow(/describe what the request/);
@@ -2257,7 +2257,7 @@ describe("submit validation", () => {
         description: "x",
         amount: Infinity,
       })
-    ).rejects.toThrow(/positive number/);
+    ).rejects.toThrow(/above \$0/);
     await expect(
       asUser(t, RACHEL).mutation(api.requests.submit, {
         description: "x",
@@ -2435,7 +2435,7 @@ describe("authorizeStep guards", () => {
 
     await expect(
       asUser(t, HENRY).mutation(api.requests.approve, { requestId, step: "hod" })
-    ).rejects.toThrow(/Request not found/);
+    ).rejects.toThrow(/couldn't find that request/);
   });
 });
 
@@ -2950,11 +2950,11 @@ describe("pay validation", () => {
 
     await expect(
       asUser(t, FIONA).mutation(api.requests.pay, { requestId: id, paidAmount: 0 })
-    ).rejects.toThrow(/positive number/);
+    ).rejects.toThrow(/above \$0/);
 
     await expect(
       asUser(t, FIONA).mutation(api.requests.pay, { requestId: id, paidAmount: 90 })
-    ).rejects.toThrow(/not awaiting payment/);
+    ).rejects.toThrow(/isn't waiting to be paid/);
 
     await asUser(t, RACHEL).mutation(api.requests.submitReceipt, {
       requestId: id,
@@ -2974,7 +2974,7 @@ describe("pay validation", () => {
 
     await expect(
       asUser(t, FIONA).mutation(api.requests.pay, { requestId: foreignId, paidAmount: 90 })
-    ).rejects.toThrow(/Request not found/);
+    ).rejects.toThrow(/couldn't find that request/);
   });
 
   test("paying a differing amount notifies the Budget Manager", async () => {
@@ -3015,7 +3015,7 @@ describe("generateReceiptUploadUrl", () => {
     expect(typeof url).toBe("string");
     await expect(
       asUser(t, "ghost@sow.org.au").mutation(api.requests.generateReceiptUploadUrl, {})
-    ).rejects.toThrow(/No role\/department/);
+    ).rejects.toThrow(/doesn't have a role or department/);
   });
 });
 

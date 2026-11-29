@@ -425,7 +425,7 @@ export default function MentoringScreen() {
         visible={confirmingRemove !== null}
         title={`Remove ${confirmingRemove?.mentee.name ?? ""}'s pairing?`}
         message={`${confirmingRemove?.mentor.name ?? ""} will no longer be their mentor for ${selectedYear}.`}
-        confirmLabel="Remove"
+        confirmLabel="Remove pairing"
         onConfirm={() => {
           const target = confirmingRemove;
           if (!target) return;

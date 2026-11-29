@@ -322,7 +322,7 @@ function validateSong(song: {
   try {
     parsedUrl = new URL(link);
   } catch {
-    throw new ConvexError("Please enter a valid music link.");
+    throw new ConvexError("That doesn't look like a link. Paste the song's web address.");
   }
 
   if (
@@ -331,11 +331,11 @@ function validateSong(song: {
     parsedUrl.username ||
     parsedUrl.password
   ) {
-    throw new ConvexError("Please enter a valid HTTP or HTTPS music link.");
+    throw new ConvexError("Enter a link that starts with http:// or https://.");
   }
   const isrc = song.isrc?.trim().toUpperCase() || undefined;
   if (isrc && !/^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(isrc))
-    throw new ConvexError("Invalid ISRC format.");
+    throw new ConvexError("That recording code (ISRC) doesn't look right.");
   if (title.length > 200) {
     throw new ConvexError("Song title must be 200 characters or fewer.");
   }
@@ -825,7 +825,7 @@ export const approve = mutation({
       throw new ConvexError("Only Praise Managers can approve music requests.");
     }
     const request = await ctx.db.get("musicRequests", args.requestId);
-    if (!request) throw new ConvexError("Request not found.");
+    if (!request) throw new ConvexError("We couldn't find that request. It may have been removed.");
     if (request.status !== "PENDING") {
       throw new ConvexError("This request has already been reviewed.");
     }
@@ -862,7 +862,7 @@ export const decline = mutation({
       throw new ConvexError("Only Praise Managers can decline music requests.");
     }
     const request = await ctx.db.get("musicRequests", args.requestId);
-    if (!request) throw new ConvexError("Request not found.");
+    if (!request) throw new ConvexError("We couldn't find that request. It may have been removed.");
     if (request.status !== "PENDING") {
       throw new ConvexError("This request has already been reviewed.");
     }
@@ -905,7 +905,7 @@ export const update = mutation({
     const caller = await requireProfile(ctx);
     const request = await ctx.db.get("musicRequests", args.requestId);
     if (!request) {
-      throw new ConvexError("Request not found.");
+      throw new ConvexError("We couldn't find that request. It may have been removed.");
     }
     const isPraiseManager = await callerIsPraiseManager(ctx, caller);
     const isOwner = request.requesterEmail === caller.email;
@@ -913,7 +913,7 @@ export const update = mutation({
       throw new ConvexError("You can only edit your own pending requests.");
     }
     if (request.status !== "PENDING" && request.status !== "APPROVED") {
-      throw new ConvexError("This request cannot be edited.");
+      throw new ConvexError("This request has been declined, so it can't be edited.");
     }
     const song = validateSong(args);
     const { title, artist, link } = song;
@@ -951,7 +951,7 @@ export const remove = mutation({
     const caller = await requireProfile(ctx);
     const request = await ctx.db.get("musicRequests", args.requestId);
     if (!request) {
-      throw new ConvexError("Request not found.");
+      throw new ConvexError("We couldn't find that request. It may have been removed.");
     }
     const isPraiseManager = await callerIsPraiseManager(ctx, caller);
     const isOwner = request.requesterEmail === caller.email;
@@ -959,7 +959,7 @@ export const remove = mutation({
       throw new ConvexError("You can only delete your own pending requests.");
     }
     if (request.status !== "PENDING" && request.status !== "APPROVED") {
-      throw new ConvexError("This request cannot be deleted.");
+      throw new ConvexError("This request has been declined, so it can't be deleted.");
     }
     await ctx.db.delete("musicRequests", args.requestId);
   },

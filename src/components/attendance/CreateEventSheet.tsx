@@ -801,7 +801,7 @@ export function CreateEventSheet({
         visible={confirmCancel}
         title="Discard changes?"
         message="Your unsaved changes will be lost."
-        confirmLabel="Discard"
+        confirmLabel="Discard changes"
         onConfirm={() => {
           setTimeout(onClose, 0);
         }}

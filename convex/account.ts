@@ -412,7 +412,7 @@ export const deleteMine = action({
     const userId = await getAuthUserId(ctx);
     const account =
       userId === null ? null : await ctx.runQuery(internal.account.forDeletion, { userId });
-    if (userId === null || !account) throw new ConvexError("You must be signed in.");
+    if (userId === null || !account) throw new ConvexError("Please sign in to do this.");
     if (!sameName(args.confirmName, account.name)) {
       throw new ConvexError("That name doesn't match. Type your name exactly as shown.");
     }

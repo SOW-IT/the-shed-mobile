@@ -110,7 +110,7 @@ export const DevotionalGroupsTab = () => {
       <ErrorBanner message={error} />
 
       {summary === undefined ? (
-        <Muted>Loading...</Muted>
+        <Muted>Loading…</Muted>
       ) : (
         <>
           {summary.invites.length > 0 ? (

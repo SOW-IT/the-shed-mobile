@@ -211,7 +211,7 @@ describe("submitScores", () => {
   test("only a signed-in person can publish scores", async () => {
     const t = newConvex();
     await expect(t.mutation(api.gameScores.submitScores, { scores: [run("run-anna-1", 100)] })).rejects.toThrow(
-      /signed in/
+      /sign in/
     );
   });
 

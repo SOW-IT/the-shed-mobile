@@ -102,7 +102,7 @@ export async function accessTo(
 
 async function requireRequest(ctx: Ctx, id: Id<"designRequests">) {
   const request = await ctx.db.get("designRequests", id);
-  if (!request) throw new ConvexError("Design request not found.");
+  if (!request) throw new ConvexError("We couldn't find that design request. It may have been removed.");
   return request;
 }
 

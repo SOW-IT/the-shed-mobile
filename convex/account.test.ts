@@ -186,7 +186,7 @@ describe("account.deleteMine", () => {
   test("refuses signed out and a name that doesn't match", async () => {
     const t = newConvex();
     await expect(t.action(api.account.deleteMine, { confirmName: "x" })).rejects.toThrow(
-      "You must be signed in."
+      "Please sign in to do this."
     );
     const staff = await seedAccount(t, { email: STAFF, name: "Sam Smith", provider: "google", providerAccountId: "g-1" });
     await expect(

@@ -417,7 +417,7 @@ describe("attendanceMembers.update", () => {
     for (const name of ["   ", "leader@sow.org.au"]) {
       await expect(
         leader.mutation(api.attendanceMembers.update, { memberId, name, staffYear: YEAR })
-      ).rejects.toThrow("Name is required.");
+      ).rejects.toThrow("Enter a name.");
     }
     await leader.mutation(api.attendanceMembers.update, {
       memberId,
@@ -1014,7 +1014,7 @@ describe("attendance members on a campus", () => {
       leader.mutation(api.attendanceMembers.ensureForStaff, {
         staffEmail: OUTSIDER,
       })
-    ).rejects.toThrow(/not found/i);
+    ).rejects.toThrow(/couldn't find/i);
     const row = await t.run((ctx) => ctx.db.get("attendanceMembers", memberId));
     expect(row?.email).toBe(OUTSIDER);
   });
@@ -1356,15 +1356,15 @@ describe("attendance members on a campus", () => {
       leader.mutation(api.attendanceMembers.ensureForStaff, {
         staffEmail: "   ",
       })
-    ).rejects.toThrow(/email is required/i);
+    ).rejects.toThrow(/Enter (their staff|the person's) email/i);
     await expect(
       leader.mutation(api.attendanceMembers.ensureForStaff, {
         staffEmail: OUTSIDER,
       })
-    ).rejects.toThrow(/not found/i);
+    ).rejects.toThrow(/couldn't find/i);
     await expect(
       leader.mutation(api.attendanceMembers.create, { name: "  " })
-    ).rejects.toThrow(/Name is required/i);
+    ).rejects.toThrow(/Enter a name/i);
     const guest2 = await leader.mutation(api.attendanceMembers.create, {
       name: "Guest Two",
     });
@@ -1373,13 +1373,13 @@ describe("attendance members on a campus", () => {
         memberId: guest2,
         name: " ",
       })
-    ).rejects.toThrow(/Name is required/i);
+    ).rejects.toThrow(/Enter a name/i);
     await expect(
       leader.mutation(api.attendanceMembers.update, {
         memberId: guestId,
         name: "Ghost",
       })
-    ).rejects.toThrow(/Member not found/i);
+    ).rejects.toThrow(/couldn't find that member/i);
   });
 });
 

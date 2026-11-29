@@ -242,7 +242,7 @@ const AssignmentEditor = ({
             ? `Remove the ${formatAssignment(assignments[removeIndex])} assignment?`
             : ""
         }
-        confirmLabel="Remove"
+        confirmLabel="Remove assignment"
         onConfirm={() => {
           if (removeIndex !== null) {
             rowIds.remove(removeIndex);
@@ -1379,7 +1379,7 @@ export default function AdminScreen() {
       />
       <ConfirmDialog
         visible={deleteConfirm !== null}
-        title={`Delete "${deleteConfirm?.name}"`}
+        title={`Delete "${deleteConfirm?.name}"?`}
         message={deleteConfirm?.message}
         requireText={deleteConfirm?.name}
         onConfirm={() => deleteConfirm?.onConfirm()}
@@ -1387,7 +1387,7 @@ export default function AdminScreen() {
       />
       <ConfirmDialog
         visible={removeProfileTarget !== null}
-        title={`Delete "${removeProfileTarget?.name ?? removeProfileTarget?.email}"`}
+        title={`Delete "${removeProfileTarget?.name ?? removeProfileTarget?.email}"?`}
         message={`Their ${selectedYear} roles and assignments will be deleted and they'll move to "Leaving".`}
         requireText={removeProfileTarget?.name ?? removeProfileTarget?.email}
         onConfirm={() => {
@@ -1407,7 +1407,7 @@ export default function AdminScreen() {
         title="Sync directory now?"
         message="Pulls Google Workspace users and photos into the people picker. Also runs weekly."
         destructive={false}
-        confirmLabel="Sync"
+        confirmLabel="Sync now"
         onConfirm={() => {
           setSyncing(true);
           void run(() => requestSync({})).finally(() => setSyncing(false));

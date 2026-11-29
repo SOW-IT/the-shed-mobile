@@ -967,7 +967,7 @@ describe("attendance audit names the person by member", () => {
     });
     await expect(
       staff.mutation(api.attendance.updateRecord, { attendanceId, notes: "n" })
-    ).rejects.toThrow("Attendance record not found.");
+    ).rejects.toThrow("We couldn't find that sign-in. It may have been removed.");
   });
 });
 

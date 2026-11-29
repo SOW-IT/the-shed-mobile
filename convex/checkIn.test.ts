@@ -118,8 +118,8 @@ describe("turning check-in on and off", () => {
     const t = await setup();
     const eventId = await createEvent(t);
     await t.run((ctx) => ctx.db.delete("events", eventId));
-    await expect(asUser(t, ADMIN).mutation(api.checkIn.enable, { eventId })).rejects.toThrow(/not found/);
-    await expect(asUser(t, ADMIN).mutation(api.checkIn.disable, { eventId })).rejects.toThrow(/not found/);
+    await expect(asUser(t, ADMIN).mutation(api.checkIn.enable, { eventId })).rejects.toThrow(/couldn't find/);
+    await expect(asUser(t, ADMIN).mutation(api.checkIn.disable, { eventId })).rejects.toThrow(/couldn't find/);
     expect(await asUser(t, ADMIN).query(api.checkIn.status, { eventId })).toBeNull();
   });
 });
@@ -409,7 +409,7 @@ describe("a leader handling the waiting list", () => {
     await t.run((ctx) => ctx.db.delete("checkInRequests", first.id));
     await expect(asUser(t, ADMIN).mutation(api.checkIn.confirm, { requestId: first.id })).rejects.toThrow(/already/);
     await t.run((ctx) => ctx.db.delete("events", eventId));
-    await expect(asUser(t, ADMIN).mutation(api.checkIn.confirm, { requestId: second.id })).rejects.toThrow(/not found/);
+    await expect(asUser(t, ADMIN).mutation(api.checkIn.confirm, { requestId: second.id })).rejects.toThrow(/couldn't find/);
   });
 });
 
@@ -535,7 +535,7 @@ describe("confirming every match at once", () => {
     ).toEqual({ confirmed: 0 });
     await expect(
       asUser(t, ADMIN).mutation(api.checkIn.confirmMatched, { requestIds: Array(301).fill(ann.id) })
-    ).rejects.toThrow(/fewer/);
+    ).rejects.toThrow(/too many to confirm/);
   });
 });
 
@@ -559,7 +559,7 @@ describe("a leader opening the link", () => {
       signedIn: false,
     });
     await expect(visitor.mutation(api.checkIn.signInLeader, { token })).rejects.toThrow(/Only leaders/);
-    await expect(t.mutation(api.checkIn.signInLeader, { token })).rejects.toThrow(/signed in/);
+    await expect(t.mutation(api.checkIn.signInLeader, { token })).rejects.toThrow(/sign in/);
     expect(await visitor.mutation(api.checkIn.signOutLeader, { token })).toBe(false);
   });
 

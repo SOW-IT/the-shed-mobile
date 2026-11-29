@@ -7,6 +7,8 @@ type LocalUploadSource = {
   mimeType?: string | null;
 };
 
+const UPLOAD_FAILED = "The upload didn't finish. Check your connection and try again.";
+
 const mimeFromUri = (uri: string): string | null => {
   const path = uri.split("?")[0]?.toLowerCase() ?? "";
   if (path.endsWith(".png")) return "image/png";
@@ -48,7 +50,7 @@ export async function uploadLocalFileToUrl(
       headers: { "Content-Type": contentType },
       body: blob,
     });
-    if (!response.ok) throw new Error("Upload failed");
+    if (!response.ok) throw new Error(UPLOAD_FAILED);
     const { storageId } = (await response.json()) as { storageId: Id<"_storage"> };
     return storageId;
   }
@@ -64,14 +66,14 @@ export async function uploadLocalFileToUrl(
     headers: { "Content-Type": contentType },
   });
   if (result.status < 200 || result.status >= 300) {
-    throw new Error("Upload failed");
+    throw new Error(UPLOAD_FAILED);
   }
   let storageId: Id<"_storage"> | undefined;
   try {
     storageId = (JSON.parse(result.body) as { storageId?: Id<"_storage"> }).storageId;
   } catch {
-    throw new Error("Upload failed");
+    throw new Error(UPLOAD_FAILED);
   }
-  if (!storageId) throw new Error("Upload failed");
+  if (!storageId) throw new Error(UPLOAD_FAILED);
   return storageId;
 }

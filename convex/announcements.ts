@@ -318,7 +318,7 @@ export const cancel = mutation({
   handler: async (ctx, args) => {
     const caller = await requireAdmin(ctx);
     const announcement = await ctx.db.get("announcements", args.id);
-    if (!announcement) throw new ConvexError("Announcement not found.");
+    if (!announcement) throw new ConvexError("We couldn't find that announcement. It may have been removed.");
     if (announcement.status === "sent") throw new ConvexError("It has already gone out.");
     if (announcement.status === "cancelled") throw new ConvexError("It's already cancelled.");
     if (announcement.jobId) await ctx.scheduler.cancel(announcement.jobId);
