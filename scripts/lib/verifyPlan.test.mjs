@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   allRoutes,
@@ -7,10 +7,12 @@ import {
   formatSweepSummary,
   isVersionOnlyDiff,
   planSweep,
+  planRun,
   planVerification,
   resolveRoutes,
   routeSlug,
   SWEEP_TOOLING,
+  touchesNativeCode,
 } from "./verifyPlan.mjs";
 
 const realMap = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
@@ -228,5 +230,108 @@ describe("planSweep", () => {
     const full = formatSweepSummary(planSweep({ changed: ["convex/newThing.ts"], map }));
     expect(full).toContain("Running **full** web sweep");
     expect(full).toContain("`convex/newThing.ts`");
+  });
+});
+
+describe("planRun", () => {
+  const runMap = {
+    ...map,
+    nativeFiles: ["**/*.native.tsx"],
+    areas: {
+      ...map.areas,
+      calendar: { ...map.areas.calendar, checks: ["week-swipe"] },
+      home: { ...map.areas.home, checks: ["small-targets"] },
+    },
+  };
+  // week-swipe has an iOS flow, small-targets is web only.
+  const hasIosCheck = (name) => name === "week-swipe";
+  const unset = { before: null, web: null, ios: null };
+  const run = (changed, { flags = unset, onMain = false, nativeFiles = [], only = null, full = false } = {}) => {
+    const plan = planVerification({ changed, map: runMap, only, full });
+    return planRun({ plan, map: runMap, changed, onMain, flags, hasIosCheck, nativeFiles });
+  };
+
+  test("a PR touching an area with an iOS check: after only, web and iOS", () => {
+    const result = run(["convex/calendar.ts"]);
+    expect(result).toMatchObject({ everything: false, before: false, web: true, ios: true });
+    expect(result.reasons).toEqual(["iOS: calendar has iOS checks"]);
+  });
+
+  test("a PR touching an area with web checks only: web only, and says how to add iOS", () => {
+    const result = run(["src/app/(tabs)/home.tsx"]);
+    expect(result).toMatchObject({ before: false, web: true, ios: false });
+    expect(result.reasons[0]).toMatch(/^web only: .*--ios/);
+  });
+
+  test("a native file or a touch line adds iOS", () => {
+    expect(run(["src/app/(tabs)/home.tsx", "src/components/home/Pager.native.tsx"]).reasons).toEqual([
+      "iOS: native or touch code in src/components/home/Pager.native.tsx",
+    ]);
+    expect(run(["src/app/(tabs)/home.tsx"], { nativeFiles: ["src/app/(tabs)/home.tsx"] }).ios).toBe(true);
+  });
+
+  test("a core change runs everything", () => {
+    const result = run(["src/components/ui/buttons.tsx"]);
+    expect(result).toMatchObject({ everything: true, before: true, web: true, ios: true });
+  });
+
+  test("--full runs everything", () => {
+    expect(run(["src/app/(tabs)/home.tsx"], { full: true })).toMatchObject({ everything: true, before: true, ios: true });
+  });
+
+  test("on main, everything", () => {
+    expect(run(["src/app/(tabs)/home.tsx"], { onMain: true })).toMatchObject({ everything: true, before: true, web: true, ios: true });
+  });
+
+  test("flags override the defaults both ways", () => {
+    expect(run(["src/app/(tabs)/home.tsx"], { flags: { before: true, web: false, ios: true } })).toMatchObject({ before: true, web: false, ios: true });
+    expect(run(["src/components/ui/buttons.tsx"], { flags: { before: false, web: null, ios: false } })).toMatchObject({ before: false, web: true, ios: false });
+  });
+
+  test("--only <area> uses that area's checks", () => {
+    expect(run([], { only: "calendar" }).ios).toBe(true);
+    expect(run([], { only: "home" }).ios).toBe(false);
+  });
+
+  test("--only /route uses the checks of the areas that list it, not the smoke routes'", () => {
+    expect(run([], { only: "/calendar" }).ios).toBe(true);
+    expect(run([], { only: "/edit-home" }).ios).toBe(false);
+  });
+
+  test("the real map: a game, a devotionals screen and the theme", () => {
+    const real = (changed) => {
+      const plan = planVerification({ changed, map: realMap });
+      const checks = new Set(readdirSync(new URL("../verify/checks", import.meta.url)).filter((f) => f.endsWith(".ios.yaml")).map((f) => f.replace(/\.ios\.yaml$/, "")));
+      return { plan, run: planRun({ plan, map: realMap, changed, onMain: false, flags: unset, hasIosCheck: (name) => checks.has(name) }) };
+    };
+    const game = real(["src/components/games/HopGame.tsx"]);
+    expect(game.plan.areas).toEqual(["games"]);
+    expect(game.run).toMatchObject({ before: false, web: true, ios: true });
+    const devotionals = real(["src/components/devotionals/DevotionalEditor.tsx"]);
+    expect(devotionals.plan.areas).toEqual(["devotionals"]);
+    expect(devotionals.run).toMatchObject({ before: false, web: true, ios: true });
+    const calendar = real(["src/components/calendar/EventBar.tsx"]);
+    expect(calendar.run).toMatchObject({ before: false, web: true, ios: false });
+    const theme = real(["src/theme.ts"]);
+    expect(theme.plan.tier).toBe("full");
+    expect(theme.run).toMatchObject({ everything: true, before: true, web: true, ios: true });
+  });
+});
+
+describe("touchesNativeCode", () => {
+  test("finds gesture, touch, iOS-only and haptics lines among the changed lines", () => {
+    for (const line of [
+      '+import { Gesture } from "react-native-gesture-handler";',
+      "-  const pan = Gesture.Pan();",
+      "+  const responder = PanResponder.create({});",
+      "+  <View onTouchStart={start} />",
+      '+  if (Platform.OS === "ios") return;',
+      "+  void Haptics.selectionAsync();",
+    ]) expect(touchesNativeCode(`--- a/x.tsx\n+++ b/x.tsx\n@@ -1 +1 @@\n${line}`)).toBe(true);
+  });
+
+  test("ignores unchanged context and plain lines", () => {
+    expect(touchesNativeCode('--- a/x.tsx\n+++ b/x.tsx\n@@ -1,2 +1,2 @@\n import { Gesture } from "react-native-gesture-handler";\n-const a = 1;\n+const a = 2;')).toBe(false);
+    expect(touchesNativeCode("")).toBe(false);
   });
 });

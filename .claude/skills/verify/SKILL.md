@@ -23,6 +23,12 @@ node scripts/verify.mjs --dry-run
 It prints the tier (`static`, `scoped`, `full` or `blocked`), the files that
 chose it and every step it will run. Read it before running anything.
 
+On a PR branch a `scoped` run is the after pass only, on web, plus iOS when
+one of the areas has an iOS check or the diff touches native or touch code;
+the plan says which. A `full` run (a core change, `--full`, or on `main`) is
+before and after, web and iOS. A core change prints "core change: use
+--full" and runs everything by itself.
+
 ## 2. If it says `blocked`, fix the map
 
 `blocked` means a changed file matches no rule in
@@ -56,8 +62,11 @@ node scripts/verify.mjs --publish
   (the same rows, for a PR description) and `screenshots-url.txt` (the link to
   the README). Paste the rows for the screens the change touches and link
   the rest. A PR description can't hold all of them.
-- Other options: `--only <area|/route>`, `--full`, `--no-before`, `--no-web`,
-  `--no-ios`, `--device <name>`, `--app <path.app>`. Android never runs.
+- Add `--before` for a visible change, so the PR has before and after
+  screenshots of the changed screens.
+- Other options: `--only <area|/route>`, `--full`, `--before` /
+  `--no-before`, `--web` / `--no-web`, `--ios` / `--no-ios`,
+  `--device <name>`, `--app <path.app>`. Android never runs.
 - Never pass `--unattended` from an interactive session. It exists for CI and
   for runs nobody is watching.
 

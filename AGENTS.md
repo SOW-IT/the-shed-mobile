@@ -46,9 +46,12 @@ Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only
    cases, permissions, data) before implementing. Then follow
    `.claude/skills/create-feature/SKILL.md`.
 2. **Verify** — `node scripts/verify.mjs` (the `verify` skill,
-   `docs/verification.md`): lint, typecheck and unit tests, then each
-   affected screen on the iOS Simulator and web with before/after
-   screenshots. Drive new interactions by hand with baguette and Playwright.
+   `docs/verification.md`): lint, typecheck and unit tests, then the screens
+   of the areas the diff touches, on web, and on the iOS Simulator when an
+   area has iOS checks or the diff touches native or touch code. It takes no
+   before screenshots unless you pass `--before` (do, for a visible change).
+   A core change runs everything by itself; `--full` asks for it. Drive new
+   interactions by hand with baguette and Playwright.
 3. **Open the PR** per `.claude/skills/create-pr/SKILL.md`, and add a link to a
    Netlify HTML explainer (with before/after screenshots when visible) to the
    PR description.

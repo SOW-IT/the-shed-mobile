@@ -440,8 +440,13 @@ The **web sweep** in CI (`scripts/sweep-backend.sh`, `scripts/sweep.mjs`) opens
 every screen against a seeded local backend, signed out and as three roles.
 
 `node scripts/verify.mjs` runs the checks and opens the screens a branch
-affects on web and the iOS Simulator, with before and after screenshots
-([docs/verification.md](docs/verification.md)). Runs from several worktrees
+affects ([docs/verification.md](docs/verification.md)). On a PR branch that
+means only the areas the diff touches, after the change only, on web, plus
+the iOS Simulator when one of those areas has an iOS check or the diff touches
+native or touch code; `--before` adds before screenshots from the base. A core
+change (theme, navigation shell, shared UI, Convex schema or auth), `--full`
+and any run on `main` cover everything: every area, before and after, web and
+iOS. `--dry-run` prints the plan. Runs from several worktrees
 can go at once: each picks free ports, and only the iOS steps wait for the
 one simulator (`--no-ios` runs never wait).
 

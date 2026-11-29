@@ -74,7 +74,6 @@ jobs:
           echo "published=true" >> "$GITHUB_OUTPUT"
 
       - name: Build & submit to production
-        id: build
         if: steps.fingerprint.outputs.eas_platform != 'none'
         env:
           EAS_PLATFORM: ${{ steps.fingerprint.outputs.eas_platform }}
@@ -92,6 +91,4 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
-          BUILDS_FILE: ${{ runner.temp }}/eas-builds.json
-          STEPS: ${{ toJSON(steps) }}
-        run: node scripts/chat-notify.mjs eas-production
+        run: bash .github/scripts/eas-production-chat.sh

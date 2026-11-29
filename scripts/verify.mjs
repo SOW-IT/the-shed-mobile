@@ -14,7 +14,7 @@ import { strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
-import { classify, isVersionOnlyDiff, planVerification, resolveRoutes, routeSlug, VERSION_FILES } from "./lib/verifyPlan.mjs";
+import { classify, isVersionOnlyDiff, planRun, planVerification, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const STATE = join(ROOT, ".verify");
@@ -36,13 +36,21 @@ const PORTS_DIR = join(homedir(), ".cache/theshed-verify/ports");
 
 const HELP = `node scripts/verify.mjs [options]
 
+On a PR branch a run covers only the areas the diff touches, after the
+change only (no before pass), on web, plus iOS when one of those areas has an
+iOS check or the diff touches native or touch code. A core change (theme,
+navigation shell, shared UI, Convex schema or auth) runs everything, as does
+any run on main.
+
   --dry-run            print the plan and stop
-  --full               run everything, whatever the diff
+  --full               run everything, whatever the diff: every area, before and after, web and iOS
   --only <area|/route> one area of scripts/verify/feature-map.json, or one route
+  --before             also take before screenshots from the base
   --base <ref>         compare against this ref (default origin/main)
   --unattended         unmapped files run everything instead of stopping (default when CI is set)
   --no-before          skip the before screenshots from the base
   --no-web / --no-ios  skip a platform
+  --web / --ios        run a platform the plan left out
   --device <name>      simulator name (default "iPhone 17 Pro", or VERIFY_DEVICE)
   --app <path.app>     install this dev-client build first
   --publish            push the screenshots to the verification-artifacts branch and print PR markdown
@@ -54,6 +62,11 @@ run has the simulator, then carries on by itself. Start it and let it wait;
 don't poll for other runs. Web steps don't wait: each run picks free ports
 (VERIFY_CONVEX_PORT, VERIFY_CONVEX_SITE_PORT, VERIFY_METRO_PORT and
 VERIFY_WEB_PORT fix them).`;
+
+const choice = (flags, name) => {
+  if (flags.has(name) && flags.has(`no-${name}`)) throw new Error(`--${name} and --no-${name} both given`);
+  return flags.has(name) ? true : flags.has(`no-${name}`) ? false : null;
+};
 
 const parseArgs = (argv) => {
   const flags = new Set();
@@ -75,9 +88,10 @@ const parseArgs = (argv) => {
     only: values.only ?? null,
     base: values.base ?? "origin/main",
     unattended: flags.has("unattended") || Boolean(process.env.CI),
-    before: !flags.has("no-before"),
-    web: !flags.has("no-web"),
-    ios: !flags.has("no-ios"),
+    // null: not given, so the plan decides (planRun in verifyPlan.mjs).
+    before: choice(flags, "before"),
+    web: choice(flags, "web"),
+    ios: choice(flags, "ios"),
     device: values.device ?? process.env.VERIFY_DEVICE ?? "iPhone 17 Pro",
     app: values.app ?? null,
     publish: flags.has("publish"),
@@ -208,9 +222,20 @@ const changedFiles = (base) => {
   return { mergeBase, files: unique.filter((file) => !bumped.includes(file)), bumped, deleted };
 };
 
-const printPlan = (plan, mergeBase, args) => {
+// Changed code files whose changed lines look native or touch-only
+// (touchesNativeCode); an untracked file counts all of its lines.
+const nativeChanges = (mergeBase, files) =>
+  files.filter((file) => /\.(ts|tsx)$/.test(file) && !/\.test\.tsx?$/.test(file) && existsSync(join(ROOT, file))).filter((file) => {
+    const diff = git("diff", "-U0", mergeBase, "--", file) || readFileSync(join(ROOT, file), "utf8").replace(/^/gm, "+");
+    return touchesNativeCode(diff);
+  });
+
+const onMain = () => git("rev-parse", "--abbrev-ref", "HEAD") === "main" || process.env.GITHUB_REF === "refs/heads/main";
+
+const printPlan = (plan, mergeBase, args, coverage) => {
   log(`tier: ${plan.tier} (against ${args.base} at ${mergeBase.slice(0, 7)})`);
   for (const reason of plan.reasons) log(`  because ${reason}`);
+  if (plan.reasons.some((reason) => reason.startsWith("core: "))) log("core change: use --full (running everything)");
   if (plan.unmapped.length > 0) {
     log("files no rule in scripts/verify/feature-map.json covers:");
     for (const file of plan.unmapped) log(`  ${file}`);
@@ -221,8 +246,9 @@ const printPlan = (plan, mergeBase, args) => {
   const unit = plan.unit.kind === "all" ? (plan.tier === "full" ? "all unit tests with coverage" : "all unit tests") : plan.unit.kind === "related" ? `unit tests related to ${plan.unit.files.length} file(s)` : "no unit tests";
   log(`  ${unit}`);
   if (plan.routes.length > 0) {
-    const where = [args.web && `web (${plan.tier === "full" ? "four roles" : "signed out and admin"})`, args.ios && "iOS (signed out smoke, then admin)"].filter(Boolean).join(" and ");
-    log(`  ${plan.routes.length} route(s) on ${where}, ${args.before ? "before and after" : "after only"}:`);
+    for (const reason of coverage.reasons) log(`  ${reason}`);
+    const where = [coverage.web && `web (${plan.tier === "full" ? "four roles" : "signed out and admin"})`, coverage.ios && "iOS (signed out smoke, then admin)"].filter(Boolean).join(" and ") || "no platform";
+    log(`  ${plan.routes.length} route(s) on ${where}, ${coverage.before ? "before and after" : "after only (--before adds the base)"}:`);
     for (const route of plan.routes) log(`    ${route}`);
   }
 };
@@ -726,7 +752,14 @@ const main = async () => {
   if (bumped.length > 0) log(`version bump only, not counted: ${bumped.join(", ")}`);
   if (deleted.length > 0) log(`deleted with no map rule left, not counted (their importers are): ${deleted.join(", ")}`);
   const plan = planVerification({ changed: files, map: MAP, full: args.full, only: args.only, unattended: args.unattended });
-  printPlan(plan, mergeBase, args);
+  const coverage = planRun({
+    plan, map: MAP, changed: files, onMain: onMain(), flags: args,
+    hasIosCheck: (name) => existsSync(join(CHECKS_DIR, `${name}.ios.yaml`)),
+    nativeFiles: plan.tier === "scoped" && args.ios === null ? nativeChanges(mergeBase, files) : [],
+  });
+  // The rest of the run reads the platforms and the before pass from here.
+  Object.assign(args, { before: coverage.before, web: coverage.web, ios: coverage.ios });
+  printPlan(plan, mergeBase, args, coverage);
   const holder = currentHolder(LOCK_FILE);
   if (plan.routes.length > 0 && args.ios) log(holder ? `simulator lock: held by ${holderText(holder)}; the iOS steps will wait for it` : "simulator lock: free");
   if (plan.tier === "blocked") {
@@ -742,7 +775,7 @@ const main = async () => {
   const artifacts = join(STATE, "artifacts", slug);
   rmSync(artifacts, { recursive: true, force: true });
   mkdirSync(join(artifacts, "logs"), { recursive: true });
-  writeFileSync(join(artifacts, "plan.json"), JSON.stringify({ base: args.base, mergeBase, changed: files, ...plan }, null, 2));
+  writeFileSync(join(artifacts, "plan.json"), JSON.stringify({ base: args.base, mergeBase, changed: files, ...plan, coverage }, null, 2));
 
   const logs = join(artifacts, "logs");
   const baseTree = BASE_TREE;

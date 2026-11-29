@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { postToChat } from "./lib/chatCards.mjs";
-import { warehouseMessage } from "./lib/chatMessages.mjs";
 import { jsonPayload } from "./lib/convexExportToBigQuery.mjs";
 import { REPORT_VIEWS } from "./lib/convexWarehouseReports.mjs";
 
@@ -98,11 +96,15 @@ const run = async () => {
   }
   const text = `Warehouse checks found ${problems.length} problem(s):\n${problems.map((p) => `- ${p}`).join("\n")}`;
   console.log(text);
-  await postToChat({
-    post: warehouseMessage({ problems, dataset, runUrl: process.env.RUN_URL }),
-    dryRun: process.argv.includes("--dry-run"),
-    what: "the warehouse check problems",
-  });
+  const webhook = (process.env.GOOGLE_CHAT_WEBHOOK_URL ?? "").trim();
+  if (webhook) {
+    const response = await fetch(webhook, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!response.ok) console.error(`Google Chat post failed: HTTP ${response.status}`);
+  }
   process.exit(2);
 };
 

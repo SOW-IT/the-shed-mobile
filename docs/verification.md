@@ -4,15 +4,32 @@ Daniel confirmed the unmapped-file rule, the platforms and the billing rule
 on 2026-11-20. The runtimes below are measured where marked.
 
 One command checks a branch the way a reviewer would. It checks only what the
-diff can break, and takes before and after screenshots of every screen it
-opens:
+diff can break, and takes screenshots of every screen it opens (before and
+after for full runs or with `--before`):
 
 ```bash
 node scripts/verify.mjs            # scoped to git diff against origin/main
 node scripts/verify.mjs --dry-run  # print the plan and stop
+node scripts/verify.mjs --before   # add before screenshots from the base
 node scripts/verify.mjs --full     # everything, whatever the diff
 node scripts/verify.mjs --only calendar      # one area of the feature map
 ```
+
+### What a run covers by default
+
+| Where | Before pass | Web | iOS |
+| --- | --- | --- | --- |
+| a PR branch, `scoped` tier | no (`--before`) | yes | when an area in the plan has an iOS check (`scripts/verify/checks/<name>.ios.yaml`) or the diff touches native or touch code |
+| a PR branch, `full` tier (core change, `--full`, unmapped files unattended) | yes | yes | yes |
+| `main` (or CI on `main`) | yes | yes | yes |
+
+Native or touch code is a changed file matching the map's `nativeFiles`
+(`*.native.tsx`, `*.ios.tsx`, …), or a changed line that uses gesture
+handler, `PanResponder`, `onTouch*`, `Platform.OS === "ios"` or haptics
+(`touchesNativeCode` in `scripts/lib/verifyPlan.mjs`). `--only /route` takes
+its iOS default from the areas that list that route. `--before`/`--no-before`,
+`--web`/`--no-web` and `--ios`/`--no-ios` override any default. The plan
+prints why it picked each platform, and `plan.json` keeps it under `coverage`.
 
 It exits non-zero if any step fails. Two kinds of step only warn and never
 fail the run: the native fingerprint check (a changed fingerprint, or one
@@ -39,11 +56,11 @@ three tiers:
 | Tier | When | What runs |
 | --- | --- | --- |
 | **static** | every changed file matches `static` (docs, skills, lint config, CI workflows, tests only) | lint, typecheck, unit tests |
-| **scoped** | every code file belongs to an area | lint, typecheck, `vitest related` on the changed files, then each matched area's routes on web and iOS, plus the smoke routes |
-| **full** | any file matches `core` (navigation, auth, schema, design system, deps, native config), or `--full` | lint, typecheck, all unit tests with coverage, every route on web (four roles) and iOS |
+| **scoped** | every code file belongs to an area | lint, typecheck, `vitest related` on the changed files, then each matched area's routes plus the smoke routes, after only, on web (and iOS when an area has iOS checks or the diff touches native or touch code) |
+| **full** | any file matches `core` (navigation, auth, schema, design system, deps, native config), or `--full` | lint, typecheck, all unit tests with coverage, every route before and after, on web (four roles) and iOS |
 
-Scoped and full runs cover iOS and web. Android never runs unless someone
-asks for it.
+Full runs cover iOS and web; scoped runs cover web, and iOS when the plan
+says so. Android never runs unless someone asks for it.
 
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
@@ -195,7 +212,8 @@ queues iOS runs one at a time and web runs two at a time (memory is tight).
 
 For **before** screenshots it does the same against the merge base. That
 tree comes from `git archive` into a folder under `$TMPDIR` named after the
-checkout (`theshed-verify-base-<hash>`), with `node_modules` symlinked, and gets its own fresh backend. Pass `--no-before` to skip it.
+checkout (`theshed-verify-base-<hash>`), with `node_modules` symlinked, and gets its own fresh backend. Scoped runs on a PR branch skip it unless you
+pass `--before`; full runs take it unless you pass `--no-before`.
 
 ## Artifacts
 

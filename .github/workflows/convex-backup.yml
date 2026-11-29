@@ -142,7 +142,6 @@ jobs:
       - name: Check the warehouse against the last run
         env:
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           node scripts/warehouse-checks.mjs \
             --project "$GCP_PROJECT" \
