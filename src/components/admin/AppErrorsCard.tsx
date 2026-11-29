@@ -56,7 +56,7 @@ export function AppErrorsCard() {
                 </Pressable>
                 <IconButton
                   name="checkmark-done-outline"
-                  size={36}
+                  size={44}
                   accessibilityLabel="Clear this error"
                   onPress={() => void dismiss({ id: error.id }).catch(() => {})}
                 />
