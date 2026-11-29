@@ -1,3 +1,4 @@
+// THROWAWAY (dropped before review): a games-area change, to show the scoped Verify web run.
 import { useOffline } from "@/hooks/useOffline";
 import { PagerCarousel } from "@/components/PagerCarousel";
 import type { PagerTab } from "@/components/PagerScreen";
