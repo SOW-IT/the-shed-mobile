@@ -40,7 +40,7 @@ const TILE = 3;
  */
 export const CHASE_CAMERA = {
   tight: { back: 3.8, up: 2.9 },
-  close: { back: 5.0, up: 3.5 },
+  close: { back: 6.0, up: 4.3 },
   /** The chasers are in the picture when they're nearer than this. */
   closeWithin: 7.5,
   /** It looks at the paving this far ahead of the runner, which tips it down enough to keep the sky to the top third. */
@@ -95,45 +95,70 @@ const at = (frame: Frame, s: number, lat: number, y = 0): Vec3 => {
   return [frame.x + dx * s + rx * lat, y, frame.z + dz * s + rz * lat];
 };
 
+type Pt2 = { x: number; y: number };
+const mid2 = (a: Pt2, c: Pt2): Pt2 => ({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 });
+/** Pushes `a` (and `c`) 1px further from `from`'s side of the line a–c, so a quad laid over its neighbour hides their seam. */
+const lapOver = (a: Pt2, c: Pt2, away: Pt2): [Pt2, Pt2] => {
+  const nx = c.y - a.y;
+  const ny = a.x - c.x;
+  const l = Math.hypot(nx, ny) || 1;
+  const side = Math.sign((away.x - a.x) * nx + (away.y - a.y) * ny) || 1;
+  const dx = (nx / l) * side;
+  const dy = (ny / l) * side;
+  return [{ x: a.x + dx, y: a.y + dy }, { x: c.x + dx, y: c.y + dy }];
+};
+
 /**
- * Cuts the stretch [s0, s1] of a frame so every edge in `edges` (a lat and
- * a height, running along it) stays in front of the camera. Depth is linear
- * along a straight stretch, so the cut is exact.
+ * A flat four-cornered face, cut by the camera's near plane: whatever part
+ * of it is in front of the camera is drawn, whichever way the camera faces.
+ * What's left after the cut is a triangle, a four-sided or a five-sided
+ * shape; it goes on the board as quads (the only flat shape there is), the
+ * later one lapping a pixel over the first so no seam shows between them.
  */
-const clipAlong = (cam: ChaseCamera, frame: Frame, s0: number, s1: number, edges: readonly [number, number][]) => {
-  const [dx, dz] = headingDir(frame.heading);
-  const k = dx * cam.forward[0] + dz * cam.forward[2];
-  let lo = s0;
-  let hi = s1;
-  for (const [lat, y] of edges) {
-    const a = dot(sub(at(frame, 0, lat, y), cam.eye), cam.forward);
-    if (Math.abs(k) < 1e-6) {
-      if (a < NEAR) return null;
-    } else if (k > 0) lo = Math.max(lo, (NEAR - a) / k);
-    else hi = Math.min(hi, (NEAR - a) / k);
+const clippedFace = (b: Builder, cam: ChaseCamera, points: readonly Vec3[], fill: string) => {
+  const depth = (p: Vec3) => dot(sub(p, cam.eye), cam.forward);
+  const kept: Vec3[] = [];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    const dp = depth(p) - NEAR;
+    const dq = depth(q) - NEAR;
+    if (dp >= 0) kept.push(p);
+    if (dp >= 0 !== dq >= 0) {
+      const t = dp / (dp - dq);
+      kept.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]);
+    }
+  });
+  if (kept.length < 3) return;
+  if (kept.length === 4 && kept.every((p, i) => p === points[i])) {
+    b.face([...points], fill);
+    return;
   }
-  return hi - lo > 1e-3 ? { lo, hi } : null;
+  const v = kept.map((p) => cam.project(p));
+  const quad = (pts: Pt2[]) => b.prims.push({ kind: "quad", key: `${b.prims.length}-q`, pts, fill });
+  if (v.length === 4) quad(v);
+  else if (v.length === 5) {
+    const m = mid2(v[2], v[3]);
+    quad([v[0], m, v[3], v[4]]);
+    const [a, c] = lapOver(v[0], m, v[1]);
+    quad([v[0], v[1], v[2], m].map((p) => (p === v[0] ? a : p === m ? c : p)));
+  } else if (v.length === 3) {
+    // A triangle: three quads meeting at its middle.
+    const c = { x: (v[0].x + v[1].x + v[2].x) / 3, y: (v[0].y + v[1].y + v[2].y) / 3 };
+    const [m01, m12, m20] = [mid2(v[0], v[1]), mid2(v[1], v[2]), mid2(v[2], v[0])];
+    quad([v[0], m01, c, m20]);
+    quad([m01, v[1], m12, c]);
+    quad([c, m12, v[2], m20]);
+  }
 };
 
 /** A flat strip on the ground (or at height y) along a frame, cut to what's in front of the camera. */
-const strip = (b: Builder, cam: ChaseCamera, frame: Frame, s0: number, s1: number, lat0: number, lat1: number, fill: string, y = 0) => {
-  const cut = clipAlong(cam, frame, s0, s1, [[lat0, y], [lat1, y]]);
-  if (!cut) return;
-  b.face([at(frame, cut.lo, lat0, y), at(frame, cut.hi, lat0, y), at(frame, cut.hi, lat1, y), at(frame, cut.lo, lat1, y)], fill);
-};
-
-const line = (b: Builder, cam: ChaseCamera, frame: Frame, s0: number, s1: number, lat: number, y: number, width: number, colour: string) => {
-  const cut = clipAlong(cam, frame, s0, s1, [[lat, y]]);
-  if (!cut) return;
-  b.line(at(frame, cut.lo, lat, y), at(frame, cut.hi, lat, y), width, colour);
-};
+const strip = (b: Builder, cam: ChaseCamera, frame: Frame, s0: number, s1: number, lat0: number, lat1: number, fill: string, y = 0) =>
+  clippedFace(b, cam, [at(frame, s0, lat0, y), at(frame, s1, lat0, y), at(frame, s1, lat1, y), at(frame, s0, lat1, y)], fill);
 
 const inFront = (cam: ChaseCamera, points: readonly Vec3[], margin = 0) => points.every((p) => cam.project(p).depth > NEAR + margin);
 
-/** A flat shape of any four corners, drawn only when all of it is in front of the camera. */
-const patch = (b: Builder, cam: ChaseCamera, points: Vec3[], fill: string) => {
-  if (inFront(cam, points)) b.face(points, fill);
-};
+/** A flat shape of any four corners: what's in front of the camera. */
+const patch = (b: Builder, cam: ChaseCamera, points: Vec3[], fill: string) => clippedFace(b, cam, points, fill);
 
 /** A line between two points, drawn only when both are in front of the camera. */
 const stroke = (b: Builder, cam: ChaseCamera, a: Vec3, c: Vec3, units: number, colour: string) => {
@@ -169,10 +194,11 @@ const prism = (
   /** Its ends: off where it runs on into the next piece, so no end face's edge shows as a line across it. */
   caps = true
 ) => {
-  const cut = clipAlong(cam, frame, s0, s1, [[lat0, y0], [lat1, y0], [lat0, y1], [lat1, y1]]);
-  if (!cut) return;
-  const { lo, hi } = cut;
+  const lo = s0;
+  const hi = s1;
   const p = (s: number, lat: number, y: number) => at(frame, s, lat, y);
+  // Wholly behind the camera: nothing to draw.
+  if ([lo, hi].every((s) => [lat0, lat1].every((lat) => [y0, y1].every((y) => cam.project(p(s, lat, y)).depth < NEAR)))) return;
   const [dx, dz] = headingDir(frame.heading);
   const [rx, rz] = headingRight(frame.heading);
   const faces: { n: Vec3; c: Vec3; pts: Vec3[]; tone: number }[] = [
@@ -184,12 +210,12 @@ const prism = (
   faces.forEach((face, i) => {
     if (!caps && i < 2) return;
     if (dot(face.n, sub(cam.eye, face.c)) <= 0) return;
-    b.face(face.pts, shade(fill, face.tone));
+    clippedFace(b, cam, face.pts, shade(fill, face.tone));
   });
   if (cam.eye[1] > y1) {
     const top = [p(lo, lat0, y1), p(hi, lat0, y1), p(hi, lat1, y1), p(lo, lat1, y1)];
-    b.face(top, shade(fill, 0.18));
-    if (ink > 0) {
+    clippedFace(b, cam, top, shade(fill, 0.18));
+    if (ink > 0 && inFront(cam, top)) {
       const width = Math.min(MAX_INK, Math.max(1, ink * cam.project(p((lo + hi) / 2, (lat0 + lat1) / 2, y1)).scale));
       for (let i = 0; i < 4; i++) b.line(top[i], top[(i + 1) % 4], width, garden.ink);
     }
@@ -237,9 +263,9 @@ export type ChaseScene = {
 
 /** Where each chaser runs, behind you: across the path and how much further back. */
 const CHASER_SPOTS: Record<Exclude<FigureId, "player">, { lat: number; back: number }> = {
-  joshq: { lat: 0.1, back: 0.9 },
-  joshk: { lat: -1.3, back: 0 },
-  wilfred: { lat: 1.3, back: 0.15 },
+  joshq: { lat: 0.15, back: 1.5 },
+  joshk: { lat: -1.35, back: 0 },
+  wilfred: { lat: 1.35, back: 0.3 },
 };
 
 /** In the hug: round you, close, one either side and one just past you. */
@@ -474,8 +500,9 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
   const { fill, height } = SIDES[area];
   // Each piece runs into the next and into the gate posts, so it has no ends of its own to draw.
   prism(b, cam, seg, s0, s1, Math.min(inner, outer), Math.max(inner, outer), 0, height, fill, 0, false);
-  const cut = clipAlong(cam, seg, s0, s1, [[inner, height]]);
-  if (cut) line(b, cam, seg, cut.lo, cut.hi, inner, height, Math.min(MAX_INK, Math.max(1, cam.project(at(seg, cut.lo, inner, 1)).scale * 0.03)), garden.ink);
+  // Its top edge inked as a thin band on the face, not a stroke: it narrows with distance the way the
+  // hedge does and runs on unbroken from piece to piece, where strokes of different widths would step.
+  patch(b, cam, [at(seg, s0, inner, height), at(seg, s1, inner, height), at(seg, s1, inner, height - INK_BAND), at(seg, s0, inner, height - INK_BAND)], garden.ink);
   // Along it, on the piece's own grid so nothing slides as you run.
   const base = Math.floor(s0 / 4) * 4;
   for (let s = base + 2; s < s1; s += 4) {
@@ -502,6 +529,12 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
   }
 };
 
+/** How deep the ink along a hedge's top edge is, in units. */
+const INK_BAND = 0.035;
+
+/** Ground arrows nearer the camera than this aren't drawn. */
+const ARROW_NEAR = 6;
+
 /** An arrow painted on the paving, from a tail to a tip, as a shaft and a head. */
 const groundArrow = (b: Builder, cam: ChaseCamera, frame: Frame, tail: [number, number], tip: [number, number], width: number, fill: string) => {
   const y = 0.02;
@@ -514,6 +547,8 @@ const groundArrow = (b: Builder, cam: ChaseCamera, frame: Frame, tail: [number, 
   const p = (along: number, across: number) => at(frame, s0 + ds * along - dl * across, l0 + dl * along + ds * across, y);
   const head = Math.min(length * 0.5, width * 1.5);
   const w = width / 2;
+  // Read from afar, as you run up: one right under the camera would be a dark slab across the picture.
+  if (!inFront(cam, [p(0, 0), p(length, 0)], ARROW_NEAR)) return;
   patch(b, cam, [p(0, -w * 0.5), p(length - head, -w * 0.5), p(length - head, w * 0.5), p(0, w * 0.5)], fill);
   patch(b, cam, [p(length - head, -w), p(length, -w * 0.08), p(length, w * 0.08), p(length - head, w)], fill);
 };
@@ -540,7 +575,7 @@ const zonePrims = (b: Builder, cam: ChaseCamera, seg: Segment, lo: number, hi: n
     for (const way of turns) {
       // Across the path to the side it turns: from the far side, or from the middle where it goes more than one way.
       const from = turns.length > 1 || straight ? way * 0.35 : -way * 1.5;
-      groundArrow(b, cam, seg, [s + 1, from], [s + 1, way * (PATH_HALF - 0.2)], 1.1, cc.arrow);
+      groundArrow(b, cam, seg, [s + 1, from], [s + 1, way * (PATH_HALF - 0.3)], 0.8, cc.arrow);
     }
     if (straight) {
       const lat = turns.length === 1 ? -turns[0] * 1.1 : 0;
@@ -649,7 +684,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
 
   // A stone apron under each junction's gate posts and out past them, so the
   // camera, swinging round over a corner, looks down on stone and not lawn.
-  const apron = PATH_HALF + HEDGE_WIDTH + 1.7;
+  const apron = PATH_HALF + HEDGE_WIDTH + CHASE_CAMERA.close.back + 1;
   for (const j of junctions) strip(ground, cam, j, -apron, apron, -apron, apron, garden.stone, 0.003);
   // The ground, far stretches first: paving, the junctions' squares, zones, streams and pits.
   for (const { seg, lo, hi } of [...stretches].reverse()) {

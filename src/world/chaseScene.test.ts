@@ -140,6 +140,26 @@ describe("the scene", () => {
   };
   const drawnAt = (scene: ChaseScene, key: string) => scene.items.findIndex((item) => item.key === key);
 
+  test("a hedge never covers what's on the path beside it: a wall in the edge lane is drawn after every piece of hedge alongside it", () => {
+    for (const back of [30, 20, 12, 6, 2]) {
+      // Past the middle of the piece of hedge beside it (36 to 48), where ordering by a piece's middle went wrong.
+      const base = beforeRow("wall", back);
+      const seg = base.segments[0];
+      const state = { ...base, s: 46 - back, segments: [{ ...seg, rows: seg.rows.map((row) => ({ ...row, s: 46 })) }, ...base.segments.slice(1)] };
+      const scene = buildChaseScene(state, W, H);
+      const wall = drawnAt(scene, "row-7");
+      expect(wall).toBeGreaterThanOrEqual(0);
+      // The left hedge's pieces (12 units each from the start of the path) that reach the wall's stretch.
+      const pieces = scene.items.map((item, i) => [item.key, i] as const).filter(([key]) => key.startsWith("side-0--1-"));
+      expect(pieces.length).toBeGreaterThan(0);
+      for (const [key, i] of pieces) {
+        const k = Number(key.split("-").at(-1));
+        const from = -12 + k * 12;
+        if (from <= 46 + CHASE.obstacles.wall.length && from + 12 >= 46) expect(i).toBeLessThan(wall);
+      }
+    }
+  });
+
   test("one order for everything: far to near over the ground, the runner slotted in where they stand", () => {
     for (const kind of ["branch", "wall", "fence", "pit"] as const) {
       // Ahead of you it's drawn first, so you're in front of it. Once you're past, it's in front of you.
