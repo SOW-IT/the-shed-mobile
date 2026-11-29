@@ -558,6 +558,20 @@ export const fixedColours = {
       /** The game-over card's Go back button: a sage platform with an inked edge. */
       goBack: { bg: "#3F6B4A", text: "#F5F3E3", onDark: true },
     },
+    /** Garden Dash: the World's garden. Its scene's own colours are the World's (src/world/palette.ts). */
+    chase: {
+      /** The run's sky, behind the board on a wide screen. */
+      sky: "#CDE9EC",
+      /** The score bar's text, on that sky: the Garden's ink. */
+      ink: "#1F3A33",
+      /** The coins and warning pills over the board. */
+      pill: "rgba(15, 37, 35, 0.72)",
+      pillText: "#F5F3E3",
+      warn: "#C9603A",
+      coin: "#F6C744",
+      /** The game-over card's Go back button: a hedge with the Garden's cream. */
+      goBack: { bg: "#1D4A41", text: "#F5F3E3", onDark: true },
+    },
   },
 } as const;
 

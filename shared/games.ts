@@ -1,7 +1,7 @@
 // The offline mini-games' ids, score limits and the queue of scores waiting
 // to go on the leaderboard. The app and the backend both read these, so a
 // score the app saves is one the server accepts.
-export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop"] as const;
+export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export const isGameId = (value: string): value is GameId =>
@@ -28,6 +28,10 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
     title: "Hop",
     blurb: "You bounce on your own. Hold the left or right side to steer, and climb as high as you can.",
   },
+  chase: {
+    title: "Garden Dash",
+    blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes and take the corners, up to jump, down to slide. Trip twice and they catch you.",
+  },
 };
 
 export const GAME_VERSIONS = [1, 2, 3] as const;
@@ -43,6 +47,8 @@ export const CURRENT_GAME_VERSION: Record<GameId, GameVersion> = {
   flappy: 2,
   glider: 3,
   hop: 3,
+  // Garden Dash starts on a v2 board, so its coins wait for 10 players (PAYOUT_MIN_ENTRIES).
+  chase: 2,
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
@@ -52,6 +58,7 @@ export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
   flappy: [2, 1],
   glider: [3, 2],
   hop: [3, 2],
+  chase: [2],
 };
 
 /**
@@ -98,6 +105,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     glider: { perSecond: 1000, max: 500_000 },
     // Hop came after v1: a v1 Hop score can't be real.
     hop: { perSecond: 0, max: 0 },
+    // And so did Garden Dash.
+    chase: { perSecond: 0, max: 0 },
   },
   2: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -109,6 +118,10 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     // 653 points), so no run can average more. The cap is that pace for the
     // longest run allowed (src/lib/games/hop.ts, checked by its tests).
     hop: { perSecond: 700, max: 15_000_000 },
+    // Garden Dash: a point a unit run, at most its top speed, and a coin's
+    // points for each coin, laid no closer than one per coin spacing. Both
+    // bounded by its tuning (src/lib/games/chaseTuning.ts, checked by its tests).
+    chase: { perSecond: 120, max: 3_000_000 },
   },
   3: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -120,6 +133,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     // as launch Hop, so the same pace bounds it (src/lib/games/hop.ts,
     // checked by its tests).
     hop: { perSecond: 700, max: 15_000_000 },
+    // Garden Dash has no v3.
+    chase: { perSecond: 0, max: 0 },
   },
 };
 
@@ -241,7 +256,7 @@ export const parseQueue = (saved: string): QueuedScore[] => {
 
 export type LocalBests = Record<GameId, number>;
 
-export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0 };
+export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0 };
 
 /**
  * Saves bests with the reset and version each was made under, so a later reset
@@ -270,7 +285,7 @@ export const parseBests = (saved: string): LocalBests => {
       if (savedVersion !== CURRENT_GAME_VERSION[game]) return 0;
       return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
     };
-    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop") };
+    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase") };
   } catch {
     return { ...NO_BESTS };
   }

@@ -2,7 +2,8 @@
 // Every arcade game's game-over card, driven: open the game from the Games
 // list, start a run and don't touch it until it's over, then the card's
 // Go back button comes back to the Games list. A practice start (?start=)
-// makes Sky Shooter and Swoop end sooner; Hop plays itself (?autoplay=).
+// makes Sky Shooter and Swoop end sooner; Hop plays itself (?autoplay=);
+// Garden Dash left alone runs into something.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -26,6 +27,8 @@ const GAMES = [
   // Left alone, Hop bounces on its first platform for ever: this run plays
   // itself to 300 and falls off.
   { game: "hop", start: "?autoplay=300" },
+  // Left alone, Garden Dash runs into the first thing in your way.
+  { game: "chase", start: "" },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -90,7 +93,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop and Hop each end, show a Go back button on the card, and come back to the Games list."
+    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop and Garden Dash each end, show a Go back button on the card, and come back to the Games list."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
