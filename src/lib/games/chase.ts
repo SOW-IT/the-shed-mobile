@@ -305,12 +305,17 @@ export const swipe = (state: ChaseState, way: Swipe): ChaseState => {
   return { ...state, slideFor: CHASE.slideSeconds };
 };
 
+/** Points for a run so far: one a unit, and each coin's points. */
+const scoreOf = (distance: number, coins: number) => Math.floor(distance * CHASE.pointsPerUnit) + coins * CHASE.coins.points;
+
 const crash = (state: ChaseState, kind: CrashKind | "stumble"): ChaseState => ({
   ...state,
   end: { kind, at: state.time, from: state.chaserGap },
   vy: 0,
   y: state.y,
   speed: 0,
+  // The score for where you stopped, which may be part of a step past the last scored one.
+  score: scoreOf(state.distance, state.coins),
 });
 
 /**
@@ -349,8 +354,6 @@ export const hitAt = (
 
 const approach = (value: number, target: number, rate: number, dt: number) =>
   value < target ? Math.min(target, value + rate * dt) : Math.max(target, value - rate * dt);
-
-const scoreOf = (distance: number, coins: number) => Math.floor(distance * CHASE.pointsPerUnit) + coins * CHASE.coins.points;
 
 /** One step of the run. */
 export const stepChase = (state: ChaseState, dt: number): ChaseState => {

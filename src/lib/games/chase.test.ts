@@ -234,6 +234,8 @@ describe("stumble, then caught", () => {
   test("a crash is caught straight away, and nothing moves you after", () => {
     let state = run(onRows([row("wall", 4, [false, true, false])]), 1);
     expect(state.end?.kind).toBe("wall");
+    // The score is for where you stopped, not the step before.
+    expect(state.score).toBe(Math.floor(state.distance) + state.coins * CHASE.coins.points);
     const { distance, score } = state;
     expect(swipe(state, "left")).toBe(state);
     state = run(state, 0.5);
@@ -272,6 +274,8 @@ describe("corners", () => {
   test("not turning runs you into the hedge", () => {
     const after = run(nearCorner(4), 1);
     expect(after.end?.kind).toBe("corner");
+    expect(after.s).toBe(after.segments[0].length);
+    expect(after.score).toBe(Math.floor(after.distance) + after.coins * CHASE.coins.points);
   });
 
   test("before the window, or the other way, a swipe changes lanes", () => {

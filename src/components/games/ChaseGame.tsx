@@ -17,7 +17,7 @@ import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
@@ -76,22 +76,35 @@ const loadStage = () =>
 
 type StageProps = { state: ChaseState; width: number; height: number; look: Look };
 
-/** The scene's drawing, loaded on first use: the sky until then. */
-const StageSlot = (props: StageProps) => {
-  const [Stage, setStage] = useState<Stage | null>(() => loadedStage);
+/**
+ * The scene's drawing, loaded on first use. A failed load can be tried
+ * again (`retry`); one that worked is kept for every later visit.
+ */
+const useStageLoad = () => {
+  const [stage, setStage] = useState<Stage | null>(() => loadedStage);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (Stage) return;
+    if (stage) return;
     let live = true;
     loadStage().then(
       (loaded) => live && setStage(() => loaded),
-      () => undefined
+      () => live && setFailed(true)
     );
     return () => {
       live = false;
     };
-  }, [Stage]);
-  return Stage ? <Stage {...props} /> : <View style={[styles.loadingBoard, { width: props.width, height: props.height }]} />;
+  }, [stage, attempt]);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+  return { stage, failed, retry };
 };
+
+/** The stage once it's loaded: the sky until then. */
+const StageSlot = ({ stage: LoadedStage, ...props }: StageProps & { stage: Stage | null }) =>
+  LoadedStage ? <LoadedStage {...props} /> : <View style={[styles.loadingBoard, { width: props.width, height: props.height }]} />;
 
 const Pills = ({ state }: { state: ChaseState }) => (
   <View style={styles.pills} pointerEvents="none">
@@ -128,11 +141,12 @@ export const ChaseGame = ({
   const picked = useGameLook("chase");
   const look = picked ?? ORIGINAL_RUNNER;
   const art = useAvatarArt(true);
+  const { stage, failed: stageFailed, retry: retryStage } = useStageLoad();
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => (chaseScene ? previewChase(chaseScene) : newChase(1)), [chaseScene]);
-  const latest = useLatest({ session, still: !!chaseScene, autoplay });
+  const latest = useLatest({ session, still: !!chaseScene, autoplay, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
 
@@ -140,8 +154,13 @@ export const ChaseGame = ({
   useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt, step)));
 
   const start = () => {
-    const { session: current, still, autoplay: auto } = latest.current;
+    const { session: current, still, autoplay: auto, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
     if (current.phase !== "ready" || still) return;
+    // Not before the course can be drawn: a tap after a failed load tries it again.
+    if (!ready) {
+      if (failed) retry();
+      return;
+    }
     // A run that plays itself is never saved.
     current.begin(newChase(newSeed()), !!auto);
   };
@@ -220,7 +239,7 @@ export const ChaseGame = ({
       world={board}
       onBoard={setBoard}
       stageHandlers={responder.panHandlers}
-      startHint={startHintFor("Tap", "press an arrow")}
+      startHint={stage ? startHintFor("Tap", "press an arrow") : stageFailed ? "Couldn't load the garden. Tap to try again." : "Getting the garden ready…"}
       hideStartCard={!!chaseScene}
       overDetail={run?.over ? endLine(run.end) : null}
       startExtra={
@@ -242,7 +261,7 @@ export const ChaseGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <StageSlot state={scene} width={width} height={height} look={look} />
+      <StageSlot stage={stage} state={scene} width={width} height={height} look={look} />
       {phase === "playing" || chaseScene ? <Pills state={scene} /> : null}
     </GameFrame>
   );
