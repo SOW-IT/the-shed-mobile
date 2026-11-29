@@ -7,6 +7,7 @@ import { fonts } from "@/theme";
 import { memo, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { ChaseState } from "@/lib/games/chase";
+import { CHASE } from "@/lib/games/chaseTuning";
 import { buildChaseScene, type FigureId, type FigureSpot } from "./chaseScene";
 import { CHASE_FIGURE_S, ChaseFigure, chaseFigureHeight } from "./GameAvatars";
 import { chase as cc, hud } from "./palette";
@@ -30,6 +31,8 @@ const CHASER_TAGS: Record<Exclude<FigureId, "player">, string> = {
 /** Headings in the hug: you turn round to face the camera, and they lean in from the sides. */
 const HUG_HEADINGS: Record<FigureId, number> = { player: 0, joshk: 1.2, wilfred: -1.2, joshq: 0 };
 const BEHIND = Math.PI;
+/** The far trees along the horizon, in pixels. */
+const TREELINE = 10;
 /** A stumble's wobble lasts this long. */
 const WOBBLE_SECONDS = 0.45;
 
@@ -95,11 +98,14 @@ export const ChaseStage = memo(function ChaseStage({
   // Everyone keeps their own height, against the same unit.
   const unit = PERSON_UNITS / chaseFigureHeight(look);
   const hugging = state.end !== null && state.chaserGap < 1.2;
+  // Into a pit: you sink where you stand, down to your head.
+  const sink = state.y < 0 ? 1 + (state.y / CHASE.obstacles.pit.depth) * 0.72 : 1;
   const wobble = state.stumbledAt !== null && state.time - state.stumbledAt < WOBBLE_SECONDS ? Math.sin((state.time - state.stumbledAt) * 40) * 9 : 0;
   const looks: Record<FigureId, Look> = { player: look, ...CHASER_LOOKS };
   return (
     <View pointerEvents="none" style={[styles.board, { width, height }]} testID="chase-board">
       <View style={[styles.layer, { height: Math.max(0, scene.horizon), backgroundColor: scene.sky }]} />
+      <View style={[styles.layer, { top: Math.max(0, scene.horizon - TREELINE), height: TREELINE, backgroundColor: scene.treeline }]} />
       <View style={[styles.layer, { top: Math.max(0, scene.horizon), bottom: 0, backgroundColor: scene.lawn }]} />
       {scene.ground.map((prim) => (
         <Shape key={prim.key} prim={prim} />
@@ -122,7 +128,7 @@ export const ChaseStage = memo(function ChaseStage({
             stride={item.figure === "player" ? state.stride : state.stride + (item.figure === "joshk" ? 0.33 : item.figure === "wilfred" ? 0.66 : 0.5)}
             hugging={hugging}
             airborne={item.figure === "player" && state.y > 0}
-            squash={item.figure === "player" && state.slideFor > 0 && !state.end ? 0.55 : 1}
+            squash={item.figure !== "player" ? 1 : state.slideFor > 0 && !state.end ? 0.55 : sink}
             tilt={item.figure === "player" ? wobble : 0}
           />
         )

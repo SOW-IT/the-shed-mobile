@@ -12,7 +12,14 @@ import { useCallback, useRef, useState } from "react";
 
 export default function GameScreen() {
   const router = useRouter();
-  const { game, preview, start, autoplay } = useLocalSearchParams<{ game: string; preview?: string; start?: string; autoplay?: string }>();
+  const { game, preview, start, autoplay, drill, slow } = useLocalSearchParams<{
+    game: string;
+    preview?: string;
+    start?: string;
+    autoplay?: string;
+    drill?: string;
+    slow?: string;
+  }>();
   // Test builds can open Mystic Man on a still board of chosen obstacles
   // (?preview=double,hang), or Swoop on a still moment of a run
   // (?preview=dive), or Hop on one (?preview=spring), for screenshots. Never
@@ -26,6 +33,13 @@ export default function GameScreen() {
   const startScore = testBuild ? practiceStart(start) : undefined;
   // And Hop or Garden Dash on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
+  // And Garden Dash on a practice run for the checks: the corners left to the
+  // driver (?drill=corners), in slow motion (?slow=0.2).
+  const slowTo = Number(slow);
+  const chaseDrill =
+    testBuild && game === "chase" && (drill === "corners" || slow !== undefined)
+      ? { corners: drill === "corners", slow: Number.isFinite(slowTo) && slowTo > 0 && slowTo <= 1 ? slowTo : 1 }
+      : undefined;
   // The leaderboard opens on top of the game; the game waits behind it.
   const [focused, setFocused] = useState(true);
   useFocusEffect(
@@ -67,6 +81,7 @@ export default function GameScreen() {
       hopScene={hopScene}
       chaseScene={chaseScene}
       autoplay={autoplayTo}
+      chaseDrill={chaseDrill}
       startScore={startScore}
       guard={{ onPlayingChange: setPlaying, leaveAsks, onStay }}
       onExit={exit}

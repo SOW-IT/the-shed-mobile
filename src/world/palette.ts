@@ -392,6 +392,29 @@ export const chase = {
   picket: "#FFFEF8",
   coin: "#F6C744",
   coinShine: "#FFE9A8",
+  /** The turn zone painted on the path before a corner, its clean stretch nearest the corner, and the arrows on both. */
+  zone: "#FBE9A6",
+  zoneAlt: "#F7E091",
+  clean: "#F6D365",
+  cleanAlt: "#F2C94C",
+  zoneLine: "#C9603A",
+  arrow: "#1D4A41",
+  /** A pit: the dark of it, its far wall of earth, and the rope round it. */
+  pit: "#3A2B25",
+  pitWall: "#7A5540",
+  rope: "#C9603A",
+  /** A junction's stone gate posts, and the shed's wall, roof and door at a corner. */
+  post: "#E7DCC4",
+  /** The stone garden wall and the terrace's fence at the path's sides, darker than the paving between them. */
+  stoneWall: "#C6C0B0",
+  terraceFence: "#B7845E",
+  cloud: "rgba(255, 255, 255, 0.85)",
+  shedWall: "#F3E9D2",
+  shedRoof: "#C9603A",
+  shedDoor: "#8A5A3A",
+  shedWindow: "#BFE3EE",
+  /** The line of far trees along the horizon. */
+  treeline: "#8CC28A",
   /** A chaser's name, over their head. */
   tagText: "#1F3A33",
 } as const;

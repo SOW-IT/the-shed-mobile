@@ -569,6 +569,12 @@ export const fixedColours = {
       pillText: "#F5F3E3",
       warn: "#C9603A",
       coin: "#F6C744",
+      /** The turn cue over the board: cream, and the turn zone's yellow at the clean moment. */
+      cue: "#FFFEF8",
+      cueClean: "#F6D365",
+      cueInk: "#1D4A41",
+      /** A clean turn's flash over the board. */
+      flash: "#FFF6CF",
       /** The game-over card's Go back button: a hedge with the Garden's cream. */
       goBack: { bg: "#1D4A41", text: "#F5F3E3", onDark: true },
     },

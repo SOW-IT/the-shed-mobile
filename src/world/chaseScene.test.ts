@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { autoStep, CHASE_PREVIEWS, newChase, previewChase, type ChaseState } from "../lib/games/chase";
-import { areaOf, buildChaseScene, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
+import { autoStep, CHASE_PREVIEWS, newChase, previewChase, stepChase, swipe, turnsOf, type ChaseState, type Row } from "../lib/games/chase";
+import { areaOf, buildChaseScene, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
 import { CHASE } from "../lib/games/chaseTuning";
 
 const W = 390;
@@ -52,6 +52,153 @@ describe("the scene", () => {
     expect(buildChaseScene(previewChase("caught"), W, H).tags.length).toBe(0);
   });
 
+  const figureOf = (scene: ChaseScene, id: string) => {
+    const item = scene.items.find((it) => "figure" in it && it.figure === id);
+    return item && "spot" in item ? item.spot : null;
+  };
+
+  test("the chase camera is close: the runner is big on the board, at an iPhone SE's size and a Pro Max's", () => {
+    // Well into a straight, the chasers dropped back: the tight camera.
+    const state = previewChase("fast");
+    expect(chasersInView(state.chaserGap)).toBe(0);
+    for (const [w, h] of [[375, 560], [440, 800]] as const) {
+      const player = figureOf(buildChaseScene(state, w, h), "player");
+      // A person is about 1.6 units tall: over a fifth of the board's width. (It was an eighth.)
+      expect((player?.scale ?? 0) * 1.6).toBeGreaterThan(w * 0.28);
+      expect(player?.y).toBeLessThan(h * 0.85);
+    }
+  });
+
+  test("when the chasers close in the camera eases back and they're in the picture, below the runner; then it tightens again", () => {
+    expect(chasersInView(2)).toBe(1);
+    expect(chasersInView(14)).toBe(0);
+    const start = buildChaseScene(previewChase("start"), W, H);
+    const player = figureOf(start, "player");
+    for (const id of ["joshk", "wilfred", "joshq"]) {
+      const chaser = figureOf(start, id);
+      expect(chaser).not.toBeNull();
+      // Nearer the camera than you, so lower on the board and bigger: never over the path ahead of you.
+      expect(chaser?.y ?? 0).toBeGreaterThan(player?.y ?? 0);
+      expect(chaser?.x).toBeGreaterThan(-W * 0.2);
+      expect(chaser?.x).toBeLessThan(W * 1.2);
+    }
+    expect(figureOf(buildChaseScene(previewChase("fast"), W, H), "joshk")).toBeNull();
+    expect(CHASE_CAMERA.close.back).toBeGreaterThan(CHASE_CAMERA.tight.back);
+  });
+
+  test("the camera stays above everything at the path's sides, so a swing round a corner never puts it inside a hedge", () => {
+    expect(CHASE_CAMERA.tight.up).toBeGreaterThan(2.3);
+  });
+
+  test("round a corner the picture never jumps: the runner moves a little each frame, through the turn and the camera's swing", () => {
+    for (const seed of [3, 8, 21]) {
+      let state: ChaseState = newChase(seed);
+      let last = figureOf(buildChaseScene(state, W, H), "player");
+      let turns = 0;
+      for (let i = 0; i < 60 * 40 && state.end === null; i++) {
+        const before = state.segments[0].id;
+        state = autoStep(state, 1 / 60);
+        if (state.segments[0].id !== before) turns++;
+        const scene = buildChaseScene(state, W, H);
+        const now = figureOf(scene, "player");
+        expect(Math.hypot((now?.x ?? 0) - (last?.x ?? 0), (now?.y ?? 0) - (last?.y ?? 0))).toBeLessThan(W * 0.05);
+        last = now;
+      }
+      expect(turns).toBeGreaterThan(4);
+    }
+  });
+
+  /** A run on a long straight with one row on it, `back` units before the row. */
+  const beforeRow = (kind: Row["kind"], back: number, patch: Partial<ChaseState> = {}): ChaseState => {
+    const base = newChase(1);
+    const row: Row = { id: 7, s: 40, length: CHASE.obstacles[kind].length, kind, lanes: kind === "wall" || kind === "fence" ? [true, false, false] : [true, true, true] };
+    const seg = { ...base.segments[0], length: 400, rows: [row], coins: [{ id: 9, s: 40.2, lane: 1 as const, y: 1.0 }] };
+    return { ...base, time: 10, chaserGap: CHASE.chasers.far, lane: 1, laneX: 1, segments: [seg, ...base.segments.slice(1)], s: 40 - back, ...patch };
+  };
+  const drawnAt = (scene: ChaseScene, key: string) => scene.items.findIndex((item) => item.key === key);
+
+  test("one order for everything: far to near over the ground, the runner slotted in where they stand", () => {
+    for (const kind of ["branch", "wall", "fence", "pit"] as const) {
+      // Ahead of you it's drawn first, so you're in front of it. Once you're past, it's in front of you.
+      for (const back of [12, 6, 2, 0.6]) {
+        const scene = buildChaseScene(beforeRow(kind, back), W, H);
+        expect(drawnAt(scene, "row-7")).toBeGreaterThanOrEqual(0);
+        expect(drawnAt(scene, "row-7")).toBeLessThan(drawnAt(scene, "figure-player"));
+      }
+      const end = kind === "pit" ? CHASE.obstacles.pit.length : CHASE.obstacles[kind].length;
+      const past = buildChaseScene(beforeRow(kind, -end - 0.4), W, H);
+      expect(drawnAt(past, "row-7")).toBeGreaterThan(drawnAt(past, "figure-player"));
+    }
+  });
+
+  test("a branch passes over you as you slide under it: behind, then in front, and it never swaps back", () => {
+    let state = beforeRow("branch", 5, { lane: 0, laneX: 0 });
+    let flips = 0;
+    let last = false;
+    for (let i = 0; i < 80; i++) {
+      if (state.s > 38.5 && state.slideFor <= 0) state = swipe(state, "down");
+      state = stepChase(state, 1 / 60);
+      const scene = buildChaseScene(state, W, H);
+      // Until it's behind the camera.
+      if (drawnAt(scene, "row-7") < 0) break;
+      const over = drawnAt(scene, "row-7") > drawnAt(scene, "figure-player");
+      if (over !== last) flips++;
+      last = over;
+      // It goes over you while you're under it, not before you reach it.
+      if (over) expect(state.s).toBeGreaterThan(40 - CHASE.half);
+    }
+    expect(state.end).toBeNull();
+    expect(flips).toBe(1);
+    expect(last).toBe(true);
+  });
+
+  test("a jump doesn't move you in the order: the coin beside you and the row ahead stay where they were", () => {
+    const ground = buildChaseScene(beforeRow("fence", 1.2), W, H);
+    const air = buildChaseScene(beforeRow("fence", 1.2, { y: 1.3, vy: 1 }), W, H);
+    const order = (scene: ChaseScene) => ["row-7", "coin-9", "figure-player"].sort((a, b) => drawnAt(scene, a) - drawnAt(scene, b));
+    expect(order(air)).toEqual(order(ground));
+    expect(order(ground)).toEqual(["coin-9", "row-7", "figure-player"]);
+  });
+
+  test("the chasers are slotted in too: in front of you on your heels, behind what's ahead", () => {
+    const scene = buildChaseScene(beforeRow("wall", 6, { chaserGap: CHASE.chasers.close }), W, H);
+    for (const id of ["joshk", "wilfred", "joshq"]) {
+      expect(drawnAt(scene, `figure-${id}`)).toBeGreaterThan(drawnAt(scene, "figure-player"));
+      expect(drawnAt(scene, `figure-${id}`)).toBeGreaterThan(drawnAt(scene, "row-7"));
+    }
+  });
+
+  test("no seams: paving is one strip a stretch with tiles laid over it, and strokes stay thin up close", () => {
+    for (const kind of ["start", "corner", "fork", "pit", "fast"] as const) {
+      const scene = buildChaseScene(previewChase(kind), W, H);
+      const prims = [...scene.ground, ...scene.items.flatMap((item) => ("prims" in item ? item.prims : []))];
+      for (const prim of prims) if (prim.kind === "line") expect(prim.width).toBeLessThanOrEqual(4.5);
+      // The stretch you're on is paved in one piece, from under the camera on up the board: not tile by tile.
+      const tallest = Math.max(
+        ...scene.ground.map((prim) => (prim.kind === "quad" ? Math.max(...prim.pts.map((p) => p.y)) - Math.min(...prim.pts.map((p) => p.y)) : 0))
+      );
+      expect(tallest).toBeGreaterThan(H * 0.3);
+    }
+  });
+
+  test("a late turn, a missed corner, a fall in a pit and every way out of a split all draw sanely", () => {
+    for (const kind of ["fork", "threeway"] as const) {
+      const at = previewChase(kind);
+      for (const way of turnsOf(at.segments[0])) {
+        let state = swipe(at, way < 0 ? "left" : "right");
+        for (let i = 0; i < 90 && state.end === null; i++) {
+          state = stepChase(state, 1 / 60);
+          sane(buildChaseScene(state, W, H));
+        }
+        expect(state.segments[0].heading).toBe(at.segments[0].heading + way);
+      }
+    }
+    const fell = previewChase("fell");
+    expect(fell.y).toBeLessThan(0);
+    // You sink where you stand: the figure stays on the ground, and the board shrinks it.
+    expect(figureOf(buildChaseScene(fell, W, H), "player")?.y).toBeGreaterThan(H * 0.4);
+  });
+
   test("a whole run draws sanely, round corners and into the night", () => {
     let state: ChaseState = newChase(8);
     for (let i = 0; state.distance < CHASE.sky.nightAt + 200 && state.end === null; i++) {
@@ -64,9 +211,10 @@ describe("the scene", () => {
     expect(night.sky).not.toBe(buildChaseScene(newChase(8), W, H).sky);
   });
 
-  test("the path goes through the Garden, and every third stretch past the Cafe", () => {
+  test("the path goes between the Garden's hedges, along a stone wall and past the Cafe's terrace", () => {
     const segs = newChase(2).segments;
-    expect(segs.map(areaOf)).toEqual(["garden", "garden", "cafe"]);
+    expect(segs.map(areaOf)).toEqual(["garden", "wall", "cafe"]);
+    expect(areaOf({ id: 3 })).toBe("garden");
     expect(PATH_HALF).toBeGreaterThan(1.5 * CHASE.laneWidth);
   });
 });
