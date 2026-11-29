@@ -76,8 +76,11 @@ local Convex and Expo (unless sweep or CI tooling itself changed), area PRs
 sweep smoke plus the matched area's routes across all four roles, and core or
 unmapped changes — as well as every push to `main` — sweep every screen.
 The plan also splits the screens across up to four parallel jobs
-(`scripts/lib/sweepShards.mjs`); `node scripts/sweep.mjs --shard 2/4` opens
-the same screens as CI's second shard.
+(`scripts/lib/sweepShards.mjs`). On a full sweep, `node scripts/sweep.mjs
+--shard 2/4` opens the same screens as CI's second shard. A scoped PR sweep
+can use fewer shards and only some routes: to repeat one of its shards, pass
+the same `--routes` and shard total as the job's "Sweep screens" step
+(the "Plan web sweep" summary lists both).
 
 ## Setup and teardown
 
