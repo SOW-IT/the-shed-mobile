@@ -1,0 +1,54 @@
+appId: au.org.sow.theshed
+---
+# The seeded devotional group as its owner (the admin), and its Invite
+# Members sheet: it opens over the group, lists who can be invited (Dara)
+# apart from who's already in the group, and picking someone fills the tray
+# and names the button. Nothing is sent: the web check sends an invitation
+# and cancels it, and this one leaves the group as the seed made it, so
+# either can run first.
+- openLink: "theshedmobile://devotionals/groups/${DEVOTIONAL_GROUP_ID}"
+- extendedWaitUntil:
+    visible:
+      id: group-calendar-grid
+    timeout: 30000
+- assertVisible:
+    id: group-today-progress
+- assertVisible: "Sweep morning devotions"
+- takeScreenshot: "${OUT}/devotional-invite-group"
+# The header's button and the card's both read "Invite Members"; the header's comes first.
+- tapOn:
+    text: "Invite Members"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "invite-person-sweep.person3@sow.org.au"
+    timeout: 15000
+- assertVisible: "Search people"
+- assertVisible: "Add to the group.*"
+- assertVisible: "Dara Sweep"
+- assertNotVisible:
+    id: "invite-person-sweep.person0@sow.org.au"
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/devotional-invite-sheet"
+- tapOn:
+    id: "invite-person-sweep.person3@sow.org.au"
+- extendedWaitUntil:
+    visible:
+      id: invite-selected
+    timeout: 5000
+- assertVisible: "Invite 1 person"
+- takeScreenshot: "${OUT}/devotional-invite-picked"
+# Take her out of the tray again, and close without sending.
+- tapOn: "Remove Dara Sweep"
+- extendedWaitUntil:
+    notVisible:
+      id: invite-selected
+    timeout: 5000
+- assertVisible: "Select people to invite"
+- tapOn:
+    id: sheet-close
+- extendedWaitUntil:
+    notVisible: "Search people"
+    timeout: 5000
+- assertVisible:
+    id: group-calendar-grid

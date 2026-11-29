@@ -162,7 +162,7 @@
         "/attendance/merges",
         "/checkin/{checkInToken}"
       ],
-      "checks": ["small-targets"]
+      "checks": ["small-targets", "merge-suggestions"]
     },
     "insights": {
       "files": [
@@ -301,8 +301,8 @@
         "convex/{devotionals,devotionalGroups,devotionalGroupData}.ts",
         "shared/{bible,devotionals,devotionalStore,devotionalGroups,devotionalEditor,devotionalAutosave}.ts"
       ],
-      "routes": ["/devotionals", "/devotionals?tab=groups", "/devotionals/{devotionalDate}", "/devotionals/{devotionalEmptyDate}"],
-      "checks": ["passage-picker-close", "passage-multi"]
+      "routes": ["/devotionals", "/devotionals?tab=groups", "/devotionals/groups/{devotionalGroupId}", "/devotionals/{devotionalDate}", "/devotionals/{devotionalEmptyDate}", "/devotionals/{devotionalMultiDate}"],
+      "checks": ["passage-picker-close", "passage-multi", "devotional-invite"]
     }
   },
   "nativeFiles": ["**/*.native.ts", "**/*.native.tsx", "**/*.ios.ts", "**/*.ios.tsx", "src/hooks/useNoSwipeBack.ts"],
