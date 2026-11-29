@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { CURRENT_GAME_VERSION, SCORE_LIMITS, scoreProblem } from "../../../shared/games";
-import { random } from "./random";
 import {
   autoHold,
   blend,
@@ -20,7 +19,6 @@ import {
   HARDEST_WORLD,
   harshness,
   highestFlight,
-  HILL_SHAPES,
   hold,
   isGliderPreview,
   islandPalette,
@@ -43,7 +41,6 @@ import {
   VIEW,
   worldBonus,
   levelSwing,
-  shapeChance,
   worldHills,
   worldLength,
   worldProgress,
@@ -52,122 +49,7 @@ import {
   type GliderState,
   type HillPoint,
 } from "./glider";
-
-const FRAME = 1 / 60;
-
-type Pilot = (state: GliderState) => boolean;
-
-/** Plays a run with a pilot deciding, every frame, whether to hold. */
-const fly = (pilot: Pilot, seed = 1, until: (state: GliderState) => boolean = () => false, limit = 600) => {
-  let state = newGlider(seed, 2);
-  const frames: GliderState[] = [];
-  while (!state.over && state.time < limit) {
-    state = stepGlider(hold(state, pilot(state)), FRAME);
-    frames.push(state);
-    if (until(state)) break;
-  }
-  return { state, frames };
-};
-
-const never: Pilot = () => false;
-
-const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
-
-/** A pilot that looks ahead and holds when that lands it better: what a practised player does. */
-const landingOf = (state: GliderState, heavy: boolean) => {
-  let next = hold(state, heavy);
-  for (let i = 0; i < 240 && !next.grounded; i++) next = stepGlider(next, FRAME);
-  return { slope: groundAt(next.hills, next.x).slope, speed: next.speed, perfect: next.perfects > state.perfects };
-};
-const practised: Pilot = (state) => {
-  if (state.grounded) return groundAt(state.hills, state.x).slope < -0.02;
-  const light = landingOf(state, false);
-  if (light.perfect) return false;
-  const heavy = landingOf(state, true);
-  if (heavy.perfect) return true;
-  if (light.slope < -0.05) return false;
-  return heavy.speed > light.speed;
-};
-
-const PERFECT_WORTH = 480;
-const gained = (from: GliderState, to: GliderState) => to.x + PERFECT_WORTH * (to.perfects - from.perfects);
-const following = (state: GliderState, frames: number) => {
-  let next = state;
-  for (let i = 0; i < frames; i++) next = stepGlider(hold(next, autoHold(next)), FRAME);
-  return next;
-};
-const planned = (state: GliderState, plan: readonly boolean[], step: number) => {
-  let next = state;
-  for (let i = 0; i < step * plan.length; i++) next = stepGlider(hold(next, plan[Math.floor(i / step)]), FRAME);
-  return following(next, 40);
-};
-const bestMove = (state: GliderState, plans: readonly (readonly boolean[])[], step: number) => {
-  const start = { ...state, popups: [] };
-  let furthest = gained(start, following(start, step * plans[0].length + 40));
-  let choice = autoHold(state);
-  for (const plan of plans) {
-    const reached = gained(start, planned(start, plan, step));
-    if (reached > furthest) {
-      furthest = reached;
-      choice = plan[0];
-    }
-  }
-  return choice;
-};
-const PAIRS = [true, false].flatMap((a) => [true, false].map((b) => [a, b]));
-const TRIPLES = PAIRS.flatMap((pair) => [true, false].map((c) => [...pair, c]));
-
-const lookahead = (plans: readonly (readonly boolean[])[], step: number, every: number, late = 0, lateFrames = 0, seed = 1): Pilot => {
-  const rng = { seed: seed * 7919 };
-  let choice = false;
-  let frame = 0;
-  let stuck = 0;
-  return (state) => {
-    frame++;
-    if (stuck > 0) {
-      stuck--;
-      return choice;
-    }
-    if (frame % every !== 0) return choice;
-    const wanted = bestMove(state, plans, step);
-    if (wanted !== choice && late > 0 && random(rng) < late) {
-      stuck = lateFrames;
-      return choice;
-    }
-    choice = wanted;
-    return choice;
-  };
-};
-
-const reading = () => lookahead(PAIRS, 15, 4);
-const careful = () => lookahead(TRIPLES, 15, 3);
-const farSighted = () => lookahead(PAIRS, 30, 4);
-const steady = () => lookahead(PAIRS, 45, 4);
-const good = (seed: number) => lookahead(PAIRS, 15, 5, 0.08, 10, seed);
-const withMistakes = (pilot: Pilot, seed: number): Pilot => {
-  const rng = { seed: seed * 104729 };
-  const at = [0, 1, 2].map((i) => 2 + i * 5 + random(rng) * 3);
-  return (state) => {
-    const choice = pilot(state);
-    return at.some((t) => state.time >= t && state.time < t + 0.6) ? !choice : choice;
-  };
-};
-
-const finishWorld = (world: number, seed: number, pilot: Pilot) => {
-  let state = newGlider(seed, 2, world);
-  while (!state.over) {
-    const before = state;
-    state = stepGlider(hold(state, pilot(state)), FRAME);
-    if (state.world > world) return 1 - before.daylight / worldRules(world).day;
-  }
-  return null;
-};
-
-const perfectRun = (world: number, seed: number) =>
-  finishWorld(world, seed, reading()) ??
-  finishWorld(world, seed, careful()) ??
-  finishWorld(world, seed, farSighted()) ??
-  finishWorld(world, seed, steady());
+import { FRAME, type Pilot, fly, never, SEEDS, practised, reading, careful } from "./gliderTestPilots";
 
 /** One valley between two hilltops, for the physics tests. */
 const VALLEY: HillPoint[] = [
@@ -599,78 +481,6 @@ describe("wide hills first, odd shapes later", () => {
     expect(late.filter((world) => world === 1).length).toBeGreaterThanOrEqual(SEEDS.length / 2);
     expect(Math.max(...early, ...late)).toBeLessThanOrEqual(5);
   }, 60_000);
-
-  // One test per world: as one test, all 30 took 172-230 s on CI against a
-  // 240 s limit, and timed out now and then.
-  test.each(Array.from({ length: 30 }, (_, i) => i + 1))("a perfect run finishes world %i in time", (world) => {
-    for (const seed of [1, 2, 3]) {
-      const used = perfectRun(world, seed);
-      expect(used, `world ${world}, seed ${seed}`).not.toBeNull();
-      expect(used!).toBeLessThan(1);
-    }
-  }, 60_000);
-
-  test("in the middle worlds a good run, with the odd late move, uses most of the day, and a run with a few real mistakes mostly runs out of daylight", () => {
-    const seeds = [1, 2, 3, 4, 5, 6];
-    for (const world of [8, 12, 15]) {
-      const used = seeds
-        .map((seed) => finishWorld(world, seed, good(seed)))
-        .filter((share): share is number => share !== null)
-        .sort((a, b) => a - b);
-      expect(used.length, `world ${world}`).toBeGreaterThanOrEqual(3);
-      expect(used[1], `world ${world}`).toBeGreaterThan(0.7);
-      const sloppyDone = seeds.filter((seed) => finishWorld(world, seed, withMistakes(good(seed), seed)) !== null).length;
-      expect(sloppyDone, `world ${world}`).toBeLessThanOrEqual(2);
-    }
-    const first = seeds.map((seed) => finishWorld(1, seed, good(seed)));
-    expect(first.every((used) => used !== null && used < 0.9)).toBe(true);
-  }, 240_000);
-
-  test("day 1 is smooth rolling waves; mountain shapes unlock progressively from day 2 to day 8 and stay clearable", () => {
-    expect(HILL_SHAPES).toEqual(["uneven", "double", "plateau", "ramp", "gorge", "wall", "drop", "cliff", "jagged"]);
-    for (const seed of SEEDS) expect(worldShapes(seed, 1, 0)).toEqual([]);
-    for (const shape of HILL_SHAPES) {
-      expect(shapeChance(shape, FIRST_WORLD[shape] - 1)).toBe(0);
-      expect(shapeChance(shape, FIRST_WORLD[shape])).toBeGreaterThan(0);
-    }
-    const share = (shape: (typeof HILL_SHAPES)[number], world: number) => {
-      let length = 0;
-      let shaped = 0;
-      for (const seed of SEEDS) {
-        length += worldHills(seed, world, 0).at(-1)!.x;
-        for (const stretch of worldShapes(seed, world, 0)) if (stretch.shape === shape) shaped += stretch.to - stretch.from;
-      }
-      return shaped / length;
-    };
-    for (const shape of HILL_SHAPES) {
-      expect(share(shape, FIRST_WORLD[shape] - 1)).toBe(0);
-      expect(share(shape, FIRST_WORLD[shape])).toBeGreaterThan(0);
-    }
-    const over: Record<string, number> = {};
-    const met: Record<string, number> = {};
-    for (const seed of SEEDS.slice(0, 3)) {
-      for (const world of [3, 6, 9, 12]) {
-        const pilot = reading();
-        const stretches = worldShapes(seed, world, 0);
-        let state = newGlider(seed, 2, world);
-        let next = 0;
-        while (!state.over && state.world === world) {
-          const before = state;
-          state = stepGlider(hold(state, pilot(state)), FRAME);
-          while (next < stretches.length && before.x < stretches[next].to && state.x >= stretches[next].to) {
-            const { shape } = stretches[next];
-            met[shape] = (met[shape] ?? 0) + 1;
-            if (Math.hypot(state.vx, state.vy) > 2 * GLIDER.minSpeed) over[shape] = (over[shape] ?? 0) + 1;
-            next++;
-          }
-        }
-      }
-    }
-    for (const shape of HILL_SHAPES) {
-      expect(met[shape]).toBeGreaterThan(0);
-      expect((over[shape] ?? 0) / met[shape], shape).toBeGreaterThanOrEqual(0.5);
-    }
-  }, 120_000);
 });
 
 describe("Tiny Wings fever, cloud ceiling, and terrain LOD", () => {
