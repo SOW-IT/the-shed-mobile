@@ -149,8 +149,15 @@ for (const size of SIZES) {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
     const w = size.viewport.width;
+    // What the page heard of each touch, for the failure message: a swipe the browser took for itself ends in a touchcancel.
+    await page.evaluate(() => {
+      window.__touches = { touchstart: 0, touchend: 0, touchcancel: 0 };
+      for (const type of Object.keys(window.__touches)) document.addEventListener(type, () => (window.__touches[type] += 1), { capture: true, passive: true });
+    });
+    const heard = () => page.evaluate(() => JSON.stringify(window.__touches));
     await swipe(w * 0.85, w * 0.15);
-    await expect("a swipe left opens the next game's board (Flap)", seen("leaderboard-page-flappy"));
+    const swiped = await seen("leaderboard-page-flappy");
+    await expect(`a swipe left opens the next game's board (Flap); the page heard ${await heard()}`, swiped);
     await expect("the title follows the swipe", text("leaderboard-title").then((t) => t === "Flap"));
     await expect("the position follows the swipe", text("leaderboard-position").then((t) => /^3 of \d+$/.test(t.trim())));
     await settle();

@@ -10,7 +10,7 @@ import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { GAME_ICONS } from "./gameIcons";
@@ -253,6 +253,13 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
   );
 };
 
+/**
+ * On the web a sideways drag across the boards is the pager's, so the browser
+ * mustn't take it for a gesture of its own (it then cancels the touch, and the
+ * swipe is lost); up and down still scroll the board.
+ */
+const sidewaysIsOurs = (Platform.OS === "web" ? { touchAction: "pan-y" } : null) as ViewStyle | null;
+
 /** Dots are a glance at where you are; past this many games they'd crowd a phone, and the "3 of 12" beside them says it alone. */
 const MAX_DOTS = 10;
 
@@ -326,7 +333,7 @@ export const LeaderboardBoards = ({
     if (next) onGame(next);
   };
   return (
-    <View style={styles.fill}>
+    <View style={[styles.fill, sidewaysIsOurs]}>
       <GameStepper game={game} onGame={onGame} />
       <PagerCarousel tabs={tabs} activeKey={game} onActiveKeyChange={choose} renderPage={(tab) => tab.render()} />
     </View>
