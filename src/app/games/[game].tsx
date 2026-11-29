@@ -35,7 +35,8 @@ export default function GameScreen() {
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // And Garden Dash on a practice run for the checks: the corners left to the
   // driver (?drill=corners), a first stretch with nothing on it for the
-  // lane checks (?drill=lanes), in slow motion (?slow=0.2).
+  // lane checks (?drill=lanes), in slow motion (?slow=0.2; in the corner
+  // drill, only in the turn zones).
   const slowTo = Number(slow);
   const chaseDrill =
     testBuild && game === "chase" && (drill === "corners" || drill === "lanes" || slow !== undefined)

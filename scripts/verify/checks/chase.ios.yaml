@@ -142,7 +142,7 @@ appId: au.org.sow.theshed
     timeout: 20000
 # Corners, in slow motion, with the obstacles dodged for you. The first two
 # junctions of a run are plain corners.
-- openLink: "theshedmobile://games/chase?drill=corners&slow=0.15"
+- openLink: "theshedmobile://games/chase?drill=corners&slow=0.06"
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
@@ -154,9 +154,9 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: chase-turn-cue
-    timeout: 120000
-- takeScreenshot: "${OUT}/check-chase-turn-zone"
-# Swipe the way the zone shows.
+    timeout: 240000
+# Swipe the way the zone shows, straight away (the driver is slow next to
+# even a slowed run), then the picture.
 - runFlow:
     when:
       visible:
@@ -177,11 +177,12 @@ appId: au.org.sow.theshed
           end: "70%, 70%"
           duration: 200
           waitToSettleTimeoutMs: 300
+- takeScreenshot: "${OUT}/check-chase-turn-zone"
 # Round the corner and on: the zone's cue goes, and the run isn't over.
 - extendedWaitUntil:
     notVisible:
       id: chase-turn-cue
-    timeout: 30000
+    timeout: 60000
 - assertNotVisible:
     id: game-over
 - takeScreenshot: "${OUT}/check-chase-corner-taken"
@@ -189,11 +190,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: chase-turn-cue
-    timeout: 180000
+    timeout: 240000
 - extendedWaitUntil:
     visible:
       id: game-over-back
-    timeout: 60000
+    timeout: 90000
 - extendedWaitUntil:
     visible: ".*missed the turn.*"
     timeout: 5000

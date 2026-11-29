@@ -2,6 +2,7 @@ import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop
 import {
   autoStepTo,
   clearFirstStretch,
+  inTurnWindow,
   newChase,
   ORIGINAL_RUNNER,
   previewChase,
@@ -239,8 +240,11 @@ export const ChaseGame = ({
   const running = phase === "playing" && active && !session.paused;
 
   const step = useMemo(() => (autoplay ? autoStepTo(autoplay) : chaseDrill?.corners ? straightOnStep : stepChase), [autoplay, chaseDrill?.corners]);
-  const pace = chaseDrill?.slow ?? 1;
-  useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt * pace, step)));
+  // A drill's slow motion. In the corner drill it's only in the turn zones,
+  // where the driver has to swipe in time; between corners the run goes at speed.
+  const slow = chaseDrill?.slow ?? 1;
+  const corners = !!chaseDrill?.corners;
+  useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt * (corners && !inTurnWindow(state) ? 1 : slow), step)));
 
   const start = () => {
     const { session: current, still, practice: unsaved, lanes, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
