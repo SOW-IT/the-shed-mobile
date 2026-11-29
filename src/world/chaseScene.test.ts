@@ -12,15 +12,14 @@ const points = (scene: ChaseScene) =>
   );
 
 const sane = (scene: ChaseScene) => {
-  for (const p of points(scene)) {
-    expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
-    // Nothing behind the camera comes back as a shape flung across the
-    // screen: a wide lawn beside the camera can reach well off the board's
-    // side, but nowhere near what a point behind it would.
-    expect(Math.abs(p.x)).toBeLessThan(W * 80);
-    expect(Math.abs(p.y)).toBeLessThan(H * 80);
-  }
-  for (let i = 1; i < scene.items.length; i++) expect(scene.items[i - 1].depth).toBeGreaterThanOrEqual(scene.items[i].depth);
+  // Nothing behind the camera comes back as a shape flung across the
+  // screen: a wide lawn beside the camera can reach well off the board's
+  // side, but nowhere near what a point behind it would. (Checked point by
+  // point, then asserted once: thousands of expects a frame are slow.)
+  const flung = points(scene).filter((p) => !(Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < W * 80 && Math.abs(p.y) < H * 80));
+  expect(flung).toEqual([]);
+  const unsorted = scene.items.findIndex((item, i) => i > 0 && scene.items[i - 1].depth < item.depth);
+  expect(unsorted).toBe(-1);
 };
 
 describe("the scene", () => {
