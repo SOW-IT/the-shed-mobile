@@ -457,7 +457,7 @@ const wallPrims = (b: Builder, cam: ChaseCamera, seg: Segment, s0: number, s1: n
     prism(b, cam, seg, s0, s1, left, right, 0, height * 0.6, garden.bathStone, 0.035);
     for (let k = 0; k < 3; k++) {
       const p = at(seg, (s0 + s1) / 2, left + ((right - left) * (k + 0.5)) / 3, height * 0.6 + 0.3);
-      if (inFront(cam, [p], 0.4)) b.ball(p, 0.36, k === 1 ? garden.blooms[(n + k) % 4] : garden.leaves, { ink: 0.035 });
+      if (inFront(cam, [p], 0.4)) b.ball(p, 0.36, k === 1 ? garden.blooms[(((n + k) % 4) + 4) % 4] : garden.leaves, { ink: 0.035 });
     }
   } else {
     prism(b, cam, seg, s0, s1, left, right, 0, height, garden.hedge, 0.045);
@@ -562,18 +562,18 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
       // Along a low side's top, a row of flowers.
       const p = at(seg, s, (inner + outer) / 2, height + 0.12);
       const c = cam.project(p);
-      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.26 * c.scale, ry: 0.17 * c.scale, fill: garden.blooms[n % 4] });
+      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.26 * c.scale, ry: 0.17 * c.scale, fill: garden.blooms[((n % 4) + 4) % 4] });
     } else if (area === "garden") {
       // Flowers in the hedge: flat dots, no ink, so a long hedge costs little to draw.
       const p = at(seg, s, inner - side * 0.02, 0.55 + hash(seg.id + side, n) * 0.9);
       const c = cam.project(p);
-      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.14 * c.scale, ry: 0.12 * c.scale, fill: garden.blooms[n % 4] });
+      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.14 * c.scale, ry: 0.12 * c.scale, fill: garden.blooms[((n % 4) + 4) % 4] });
     } else if (area === "wall") {
       if (n % 2) continue;
       const p = at(seg, s, (inner + outer) / 2, height);
       if (!inFront(cam, [p], 0.5)) continue;
       b.ball([p[0], height + 0.16, p[2]], 0.24, places.cafe.pot, { ink: 0.03, squashY: 0.8 });
-      b.ball([p[0], height + 0.5, p[2]], 0.3, n % 3 === 0 ? garden.blooms[n % 4] : garden.leaves, { ink: 0.03 });
+      b.ball([p[0], height + 0.5, p[2]], 0.3, n % 3 === 0 ? garden.blooms[((n % 4) + 4) % 4] : garden.leaves, { ink: 0.03 });
     } else {
       // The terrace's bunting, flag by flag along the wall's top.
       const p = at(seg, s, inner, height + 0.02);
@@ -632,8 +632,8 @@ const zonePrims = (b: Builder, cam: ChaseCamera, seg: Segment, lo: number, hi: n
   const end = seg.length - PATH_HALF;
   if (hi <= start || lo >= end) return;
   const clean = seg.length - seg.clean;
-  strip(b, cam, seg, Math.max(lo, start), Math.min(hi, start + 0.45), -PATH_HALF, PATH_HALF, cc.zoneLine, 0.012);
-  strip(b, cam, seg, Math.max(lo, clean), Math.min(hi, clean + 0.3), -PATH_HALF, PATH_HALF, cc.zoneLine, 0.012);
+  if (Math.max(lo, start) < Math.min(hi, start + 0.45)) strip(b, cam, seg, Math.max(lo, start), Math.min(hi, start + 0.45), -PATH_HALF, PATH_HALF, cc.zoneLine, 0.012);
+  if (Math.max(lo, clean) < Math.min(hi, clean + 0.3)) strip(b, cam, seg, Math.max(lo, clean), Math.min(hi, clean + 0.3), -PATH_HALF, PATH_HALF, cc.zoneLine, 0.012);
   const ways = seg.exits.map((exit) => exit.way);
   const straight = ways.includes(0);
   const turns = ways.filter((way) => way !== 0);
@@ -875,7 +875,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     for (const far of [-1, 1] as const) {
       for (const side of [-1, 1] as const) {
         const b = new Builder(cam, `p${j.id}.${far}.${side}`);
-        prism(b, cam, j, far * PATH_HALF, far * edge, Math.min(side * PATH_HALF, side * edge), Math.max(side * PATH_HALF, side * edge), 0, POST_HEIGHT, cc.post, 0.04);
+        prism(b, cam, j, Math.min(far * PATH_HALF, far * edge), Math.max(far * PATH_HALF, far * edge), Math.min(side * PATH_HALF, side * edge), Math.max(side * PATH_HALF, side * edge), 0, POST_HEIGHT, cc.post, 0.04);
         const top = at(j, far * (PATH_HALF + HEDGE_WIDTH / 2), side * (PATH_HALF + HEDGE_WIDTH / 2), POST_HEIGHT + 0.3);
         // A coin over the posts either side of the way with more coins on it. A stone ball on the rest.
         const marks = rich !== undefined && j.ahead && (rich === 0 ? far > 0 : side === rich);
@@ -915,19 +915,21 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     }
   }
 
-  const figure = (id: FigureId, p: Vec3) => {
+  /** Puts a figure in the picture; false when it's too near the camera to draw. */
+  const figure = (id: FigureId, p: Vec3): boolean => {
     const spot = cam.project(p);
     // A chaser the camera is passing over as it closes in on you isn't drawn: up that close they'd fill the board.
-    if (spot.depth < (id === "player" ? NEAR + 0.4 : CHASER_NEAR)) return;
+    if (spot.depth < (id === "player" ? NEAR + 0.4 : CHASER_NEAR)) return false;
     items.push({ key: `figure-${id}`, depth: orderOf(cam, p, 0), figure: id, spot: { x: spot.x, y: spot.y, scale: spot.scale, depth: spot.depth } });
+    return true;
   };
   // In a pit you sink where you stand: the board shrinks you into it.
   figure("player", foot(Math.max(0, state.y)));
   const tags: ChaseScene["tags"] = [];
   for (const id of ["joshq", "joshk", "wilfred"] as const) {
     const { s, lat: l } = chaserAt(id);
-    figure(id, onPath(s, l));
-    if (state.chaserGap < 6 && !hugging) {
+    // A name only over a chaser who's drawn.
+    if (figure(id, onPath(s, l)) && state.chaserGap < 6 && !hugging) {
       const head = cam.project(onPath(s, l, 2.0));
       if (head.depth > NEAR + 0.4 && head.y > 0) tags.push({ figure: id, x: head.x, y: head.y });
     }
