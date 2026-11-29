@@ -5,14 +5,15 @@
 | Step | Result | Time | Detail |
 | --- | --- | --- | --- |
 | base tree | ✔ pass | 0s |  |
-| native fingerprint | ✔ pass | 3s | unchanged on iOS and Android: over-the-air updates reach current builds |
-| lint | ✔ pass | 91s |  |
-| unused code (knip) | ✔ pass | 5s |  |
-| typecheck | ✔ pass | 20s |  |
-| verify lock | ✔ pass | 0s | free, taken at once |
-| after: local backend | ✔ pass | 20s | after functions on :3270 |
-| after: iOS reset | ✔ pass | 1s |  |
-| after: iOS | ✔ pass | 452s | 16 screenshots; still moving after 10 frames: admin-world, admin-world_sheet_poke, admin-world_sheet_arcade; checks passed: outfits |
+| native fingerprint | ✔ pass | 4s | unchanged on iOS and Android: over-the-air updates reach current builds |
+| lint | ✔ pass | 97s |  |
+| unused code (knip) | ✔ pass | 6s |  |
+| typecheck | ✔ pass | 25s |  |
+| ports | ✔ pass | 0s | convex :3270, convexSite :3271, metro :8092 |
+| after: local backend | ✔ pass | 22s | after functions on :3270 |
+| after: simulator lock | ✔ pass | 0s | free, taken at once |
+| after: iOS reset | ✔ pass | 2s |  |
+| after: iOS | ✔ pass | 1592s | 16 screenshots; still moving after 10 frames: admin-world, admin-world_sheet_poke, admin-world_sheet_arcade; checks passed: chapel-pews, arcade-podium, backyard-chat, outfits, eye-shapes, character-camera, mahjong, home-furniture |
 
 ## Screenshots
 
