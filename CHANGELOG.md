@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.27] - 2026-11-29
+
+### Changed
+- **CI runs in GitHub's merge queue.** `ci.yml` now runs on `merge_group` events. A queued group gets both required checks, and its web sweep covers the screens its PRs change since the `main` it was built on. Deploys still start only from a push to `main`, once per merge, and a new test fails if a workflow change breaks that. README → CI/CD → Merge queue explains how to turn the queue on and what changes for agents. The queue itself stays off until someone enables it in the ruleset.
+
 ## [2.14.26] - 2026-11-29
 
 ### Added
