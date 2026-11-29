@@ -77,8 +77,7 @@ export default function World() {
         onOpeningUsed={forgetArcadeLink}
         onGame={(target) => {
           setAwayKind("arcade");
-          if (target === "leaderboard") router.push("/games/leaderboard");
-          else router.push({ pathname: "/games/[game]", params: { game: target } });
+          router.push({ pathname: "/games/[game]", params: { game: target } });
         }}
         onCalendar={() => {
           setAwayKind("browse");
