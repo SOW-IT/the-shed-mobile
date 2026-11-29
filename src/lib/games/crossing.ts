@@ -552,8 +552,8 @@ export const joshPeek = (state: CrossingState) => {
   return { row: state.row, from, joshX: joshEdge(from, p) };
 };
 
-/** Where Josh's mower is at the edge: just out of sight (0) to half on the board (1). */
-const joshEdge = (from: -1 | 1, p: number) => (from < 0 ? -1.6 + 1.1 * p : C.cols + 0.6 - 1.1 * p);
+/** Where Josh's mower is at the edge: just out of sight (0) to on the board's end square (1). */
+const joshEdge = (from: -1 | 1, p: number) => (from < 0 ? -1 + p : C.cols - p);
 
 /**
  * Josh's visit, when a run ends with you standing about or off the back of
@@ -709,7 +709,7 @@ export const autoStepTo = (target: number) => {
 
 // Still moments, for screenshots in test builds (?preview=).
 
-export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "coming", "caught", "over", "far"] as const;
+export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "coming", "far", "caught", "over"] as const;
 export type CrossingPreview = (typeof CROSSING_PREVIEWS)[number];
 export const isCrossingPreview = (value: string): value is CrossingPreview => (CROSSING_PREVIEWS as readonly string[]).includes(value);
 

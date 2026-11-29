@@ -19,7 +19,7 @@ const TIMEOUT_MS = 60_000;
 // Josh comes after 7 s with no new point, and takes under 3 s over it.
 const RUN_MS = 60_000;
 const COLS = 9;
-const PREVIEWS = ["start", "road", "water", "warning", "coming", "caught", "over", "far"];
+const PREVIEWS = ["start", "road", "water", "warning", "coming", "far", "caught", "over"];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();

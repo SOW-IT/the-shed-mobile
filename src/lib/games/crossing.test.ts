@@ -587,10 +587,10 @@ describe("keep moving", () => {
     const early = joshPeek(run(start, C.idleWarn + 0.1))!;
     const late = joshPeek(run(start, C.idleSeconds - 0.05))!;
     expect(early).toMatchObject({ row: 0, from: 1 });
-    // From out of sight on the right, moving in, and no further than half on.
+    // From out of sight on the right, moving in, and no further than the end square.
     expect(early.joshX).toBeGreaterThan(C.cols - 0.5);
     expect(late.joshX).toBeLessThan(early.joshX);
-    expect(late.joshX).toBeGreaterThan(C.cols - 1.2);
+    expect(late.joshX).toBeGreaterThanOrEqual(C.cols - 1);
     // He carries on from there when the run ends.
     const caught = run(start, C.idleSeconds + 0.02);
     expect(joshPeek(caught)).toBeNull();
@@ -636,7 +636,7 @@ describe("keep moving", () => {
     const arriving = joshVisit(caught)!;
     expect(arriving).toMatchObject({ row: 0, from: -1, shooing: false, leaving: false });
     // From the board's edge, where his mower was nosing in.
-    expect(arriving.joshX).toBeLessThan(0);
+    expect(arriving.joshX).toBeLessThan(0.5);
     const beside = joshVisit(run(caught, C.josh.ride + 0.2))!;
     expect(beside.shooing).toBe(true);
     expect(beside.leaving).toBe(false);
@@ -750,7 +750,7 @@ describe("previews and the original", () => {
   test("each preview is the moment it names", () => {
     expect(isCrossingPreview("water")).toBe(true);
     expect(isCrossingPreview("lava")).toBe(false);
-    expect(CROSSING_PREVIEWS).toEqual(["start", "road", "water", "warning", "coming", "caught", "over", "far"]);
+    expect(CROSSING_PREVIEWS).toEqual(["start", "road", "water", "warning", "coming", "far", "caught", "over"]);
     expect(previewCrossing("start")).toMatchObject({ row: 0, time: 0, end: null });
     const atRoad = previewCrossing("road");
     expect(rowAt(atRoad, atRoad.row + 1)?.kind).toBe("road");
