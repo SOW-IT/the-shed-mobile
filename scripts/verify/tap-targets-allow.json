@@ -5,12 +5,17 @@
     "reason": "TODO: TabBar (src/components/ui/screen.tsx) tabs are 38pt tall on web. Fix in TabBar, a core change."
   },
   {
+    "role": "tab",
+    "pattern": "^Groups \\d+$",
+    "reason": "TODO: the same TabBar tab with its count of pending invites (the leader has one in the seeded devotional group)."
+  },
+  {
     "pattern": "^segment-\\d+$",
     "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments with a label are 34pt tall. Fix in Segmented, a core change."
   },
   {
     "role": "div",
-    "pattern": "^(Month|Week|Yes|No|Plain card|Highlighted|Send now|Schedule|Edit|Preview|Ongoing|Completed|20\\d\\d|Solid|Soft|Plain|All leaders|Groups|People|Campuses|TWIG|PPN)$",
+    "pattern": "^(Month|Week|Yes|No|Plain card|Highlighted|Send now|Schedule|Edit|Preview|Ongoing|Completed|20\\d\\d|Solid|Soft|Plain|All leaders|Groups|People|Campuses|TWIG|PPN|Count only|Passage|Everything)$",
     "reason": "TODO: Segmented (src/components/ui/forms.tsx) segments are 34pt tall. Fix in Segmented, a core change."
   },
   {
@@ -54,6 +59,17 @@
   },
   {
     "role": "button",
+    "pattern": "^(Invite Members|Group settings|Group info)$",
+    "routes": ["/devotionals/groups/{devotionalGroupId}"],
+    "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at its default size 34 in a devotional group's header. Give IconButton a 44pt web box, a core change."
+  },
+  {
+    "pattern": "^group-day-\\d{4}-\\d\\d-\\d\\d$",
+    "routes": ["/devotionals/groups/{devotionalGroupId}"],
+    "reason": "TODO: a devotional group's calendar days are 42pt wide on a 390pt phone (seven across the card)."
+  },
+  {
+    "role": "button",
     "pattern": "^(Connect an attendance record to .+|Leaving|Assign|Edit .+|Delete .+)$",
     "routes": ["/admin", "/admin?tab=teams", "/admin?tab=system"],
     "reason": "TODO: IconButton (src/components/ui/buttons.tsx) at size 40 on the admin staff cards. Give IconButton a 44pt web box, a core change."
@@ -63,10 +79,6 @@
     "pattern": "^Only staff who haven't signed in: ",
     "routes": ["/admin", "/admin?tab=teams", "/admin?tab=system"],
     "reason": "TODO: the admin staff filter switch row is 36pt tall."
-  },
-  {
-    "pattern": "^org-person$",
-    "reason": "TODO: the org chart's person rows are 36pt tall."
   },
   {
     "role": "button",
@@ -93,44 +105,23 @@
   },
   {
     "role": "button",
-    "pattern": "^(Move up|Move down|Remove section|Remove button|Move button up|Move button down)$",
-    "reason": "TODO: Edit Home's reorder and remove buttons are 30pt."
-  },
-  {
-    "role": "button",
     "pattern": "^.+, (Event|Deadline|Campus event)$",
     "reason": "TODO: the calendar month grid's event bars are 15pt tall; the day cell around them could take the tap."
   },
   {
     "role": "button",
-    "pattern": "^(Previous month|Previous week|Next month|Next week|Go back|Open today's devotional|Group sharing settings)$",
-    "reason": "TODO: the devotionals' month arrows and back button are 38pt, Today 32pt and Group sharing 36pt."
+    "pattern": "^Open today's devotional$",
+    "reason": "TODO: the devotionals' Today header action is 32pt (the screen header's action pill, a core change)."
   },
   {
     "role": "div",
-    "pattern": "^(1 )?'\\d\\d$",
+    "pattern": "^(\\d+ )?'\\d\\d$",
     "routes": ["/insights?tab=general", "/insights?tab=attendance"],
     "reason": "TODO: the insights chart's year bars are 36pt wide."
   },
   {
-    "role": "button",
-    "pattern": "^(Compare: .+|Time range: .+|Chart style: .+)$",
-    "reason": "TODO: the insights selectors are 42pt tall."
-  },
-  {
-    "pattern": "^(events-edit|Export attendance)$",
-    "reason": "TODO: the attendance weekly's Edit (32pt) and Export (30pt) pills."
-  },
-  {
-    "role": "radio",
-    "pattern": "^([1-5]|6\\+)$",
-    "routes": ["/checkin/{checkInToken}"],
-    "reason": "TODO: the check-in page's group size choices are 32pt tall."
-  },
-  {
-    "role": "div",
-    "pattern": "^Connect$",
-    "reason": "TODO: the profile's Connect pill is 34pt tall."
+    "pattern": "^events-edit$",
+    "reason": "TODO: the attendance weekly's Edit pill is 32pt."
   },
   {
     "pattern": "^profile-version$",

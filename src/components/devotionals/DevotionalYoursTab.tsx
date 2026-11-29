@@ -184,7 +184,7 @@ export const DevotionalYoursTab = () => {
       <View style={styles.periodRow}>
         <IconButton
           name="chevron-back"
-          size={38}
+          size={44}
           accessibilityLabel={view === "month" ? "Previous month" : "Previous week"}
           onPress={() => stepPeriod(-1)}
         />
@@ -202,7 +202,7 @@ export const DevotionalYoursTab = () => {
         </View>
         <IconButton
           name="chevron-forward"
-          size={38}
+          size={44}
           accessibilityLabel={view === "month" ? "Next month" : "Next week"}
           disabled={view === "month" ? atLatestMonth : atLatestWeek}
           onPress={() => stepPeriod(1)}

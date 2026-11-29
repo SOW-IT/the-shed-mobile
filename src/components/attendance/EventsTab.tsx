@@ -142,16 +142,15 @@ export function EventsTab({
                 accessibilityRole="button"
                 accessibilityLabel="Export attendance"
                 onPress={() => setExportOpen(true)}
-                style={({ pressed }) => [
-                  styles.exportButton,
-                  { borderColor: t.primary, backgroundColor: t.background },
-                  pressed && { opacity: 0.7 },
-                ]}
+                hitSlop={8}
+                style={({ pressed }) => [styles.exportTarget, pressed && { opacity: 0.7 }]}
               >
-                <Ionicons name="download-outline" size={15} color={t.primary} />
-                <Text style={[styles.exportButtonText, { color: t.primary }]}>
-                  Export
-                </Text>
+                <View style={[styles.exportButton, { borderColor: t.primary, backgroundColor: t.background }]}>
+                  <Ionicons name="download-outline" size={15} color={t.primary} />
+                  <Text style={[styles.exportButtonText, { color: t.primary }]}>
+                    Export
+                  </Text>
+                </View>
               </Pressable>
             </View>
           ) : null}
@@ -386,6 +385,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.sm,
   },
+  // The pill stays 30pt to look the same; the press area around it is 44pt
+  // tall (hitSlop doesn't reach web), and the negative margin keeps the row's height.
+  exportTarget: { minHeight: 44, justifyContent: "center", marginVertical: -7 },
   exportButton: {
     flexDirection: "row",
     alignItems: "center",

@@ -327,6 +327,7 @@ const styles = StyleSheet.create({
   settingsPill: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 44,
     gap: spacing.xs + 2,
     borderRadius: radius.full,
     paddingHorizontal: spacing.md,

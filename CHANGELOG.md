@@ -8,6 +8,56 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.39] - 2026-11-30
+
+### Changed
+- **Verify and the web sweep open screens with something in them.** The
+  seed now loads a devotional group with members, invitations and a week of
+  devotionals, possible duplicates for Attendance, notices on the Garden's
+  board, and a backyard with plants and animals. Two new checks open the
+  devotionals Invite Members sheet (web and iOS) and Possible duplicates.
+  Seeding the same backend twice leaves the same data, and the seed only
+  runs against a local backend. Nothing in the app changes.
+
+## [2.14.38] - 2026-11-30
+
+### Changed
+- CI tests each merge to `main` once. The merge's own run now leaves the tests to the run for its `chore(release)` commit (the same code with its version), so `main`'s result arrives in about 12 minutes instead of about 25 and pull requests wait less for runners. A merge that set its own version is still tested itself.
+- CI's lint job uses every core of its runner.
+
+### Fixed
+- A runner that fails to install Chromium's system packages no longer fails a pull request's web sweep or Verify web: the install is tried up to three times.
+
+## [2.14.37] - 2026-11-30
+
+### Changed
+- **Mahjong bots think about three times faster.** Weighing a discard no
+  longer re-splits the honours or allocates on every look, so the table's
+  bot moves cost the backend less.
+
+### Fixed
+- **Mahjong: "Take over" on a bot's seat no longer loses the tap.** Pressed
+  while the bot's own discard was out for claims, it said to wait and did
+  nothing; now it waits for the claim to settle and takes the seat.
+- **Devotionals: the month and week arrows, the editor's back button and the
+  group sharing pill are 44pt targets.** They were 36–38pt, so taps near the
+  edge missed.
+- **Attendance: the Export pill takes a 44pt tap.** It was 30pt tall. It looks
+  the same.
+- **Edit Home: the move up, move down and remove buttons take a 44pt tap.**
+  They were 30pt circles packed 4pt apart. The circles are the same size, a
+  little further apart.
+- **Check-in: the group size and year choices are 44pt targets** on the page
+  people open from the QR code. They were 32pt tall, and 36pt wide for a
+  single digit.
+- **Profile: the Spotify Connect button is 44pt tall**, up from 34pt.
+- **Insights: the chart style and range buttons are 44pt tall**, up from 42pt.
+- **People: each person in the org chart takes a 44pt tap.** The rows look
+  the same.
+- **Admin → System: a long page address in App errors wraps inside its card**
+  instead of running off the right edge on the web, and each error's Clear
+  button is 44pt.
+
 ## [2.14.36] - 2026-11-30
 
 ### Added

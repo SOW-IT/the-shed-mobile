@@ -1,0 +1,84 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { mainCiGate } from "./mainCiGate.mjs";
+
+const push = { event: "push", ref: "refs/heads/main", releaseConfigured: "true" };
+
+describe("mainCiGate", () => {
+  test("a merge waiting for its number leaves the tests to its release commit", () => {
+    expect(mainCiGate({ ...push, pending: "true" }).run).toBe(false);
+  });
+
+  test("a release commit, or a merge that set its own version, is tested", () => {
+    expect(mainCiGate({ ...push, pending: "false" }).run).toBe(true);
+  });
+
+  test("with no release credential nothing follows the merge, so it is tested", () => {
+    expect(mainCiGate({ ...push, pending: "true", releaseConfigured: "false" }).run).toBe(true);
+    expect(mainCiGate({ ...push, pending: "true", releaseConfigured: undefined }).run).toBe(true);
+  });
+
+  test("anything unclear is tested", () => {
+    expect(mainCiGate({ ...push, pending: "unknown" }).run).toBe(true);
+    expect(mainCiGate({ ...push, pending: "" }).run).toBe(true);
+    expect(mainCiGate({ ...push, pending: undefined }).run).toBe(true);
+  });
+
+  test("pull requests and merge groups are always tested", () => {
+    expect(mainCiGate({ event: "pull_request", ref: "refs/pull/1/merge", pending: "true", releaseConfigured: "true" }).run).toBe(true);
+    expect(mainCiGate({ event: "merge_group", ref: "refs/heads/gh-readonly-queue/main/pr-1", pending: "true", releaseConfigured: "true" }).run).toBe(true);
+    expect(mainCiGate({ event: "push", ref: "refs/heads/other", pending: "true", releaseConfigured: "true" }).run).toBe(true);
+  });
+
+  test("every answer says why", () => {
+    for (const pending of ["true", "false", "unknown"]) expect(mainCiGate({ ...push, pending }).reason).not.toBe("");
+  });
+});
+
+// ci.yml's side of it. A job reads the gate through `needs`, so each job is
+// checked for both halves: waiting for the gate, and the `if` that reads it.
+const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+const jobsText = ci.slice(ci.indexOf("\njobs:\n"));
+const jobs = Object.fromEntries(
+  [...jobsText.matchAll(/^ {2}([a-z-]+):\n((?: {4}.*\n|[ \t]*\n| {2}#.*\n)*)/gm)].map(([, id, body]) => [id, body])
+);
+const GATE = "needs.main-gate.outputs.run != 'false'";
+
+describe("ci.yml and the main gate", () => {
+  test("the gate runs on pushes only, so pull requests don't wait for it", () => {
+    expect(jobs["main-gate"]).toMatch(/^ {4}if: github\.event_name == 'push'$/m);
+    expect(jobs["main-gate"]).toMatch(/fetch-depth: 2/);
+  });
+
+  test("the jobs that start a run wait for the gate and run when it is skipped or fails", () => {
+    for (const id of ["lint", "static", "test", "sweep-plan"]) {
+      expect(`${id}: ${/^ {4}needs: main-gate$/m.test(jobs[id])}`).toBe(`${id}: true`);
+      expect(jobs[id]).toContain(`if: \${{ !cancelled() && ${GATE} }}`);
+    }
+  });
+
+  test("the two required checks are skipped, not failed, when the gate hands over", () => {
+    for (const id of ["ci", "web-sweep"]) {
+      expect(jobs[id]).toMatch(/^ {4}needs: \[main-gate, /m);
+      expect(jobs[id]).toContain(`if: \${{ always() && ${GATE} }}`);
+    }
+    expect(jobs.ci).toContain('del(."main-gate")');
+  });
+
+  test("the sweep shards still run when the gate was skipped", () => {
+    expect(jobs.sweep).toContain("if: ${{ !cancelled() && needs.sweep-plan.outputs.run == 'true' }}");
+  });
+
+  test("a merge's own run on main doesn't share main's queue", () => {
+    expect(ci).toMatch(/^ {2}group: >-\n {4}\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\$\{\{ github\.event_name == 'push' && !startsWith\(github\.event\.head_commit\.message, 'chore\(release\): '\) && format\('-\{0\}', github\.sha\) \|\| ''/m);
+  });
+
+  test("no gated job is named like a required check", () => {
+    expect(jobs["main-gate"]).toMatch(/^ {4}name: Main gate/m);
+  });
+
+  test("Chromium is installed through the retrying script", () => {
+    expect(ci).not.toMatch(/playwright install/);
+    expect(ci.match(/bash scripts\/ci-install-chromium\.sh/g)).toHaveLength(2);
+  });
+});

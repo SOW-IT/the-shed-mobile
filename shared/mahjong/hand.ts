@@ -74,6 +74,7 @@ export const isComplete = (counts: readonly number[], melds: number) =>
 /** Per (sets, pair) the most partial sets one suit's nine counts can make. -1 where it can't. */
 type Splits = number[][];
 const suitSplits = new Map<number, Splits>();
+const GROUP_BASES = [0, 9, 18, SUITED] as const;
 
 const splitSuit = (c: number[], honours: boolean): Splits => {
   const best: Splits = Array.from({ length: 5 }, () => [-1, -1]);
@@ -127,47 +128,62 @@ const splitSuit = (c: number[], honours: boolean): Splits => {
   return best;
 };
 
+const honourSplits = new Map<number, Splits>();
+
+/** One suit's (or, from SUITED, the honours') splits, worked out once per set of counts and remembered. */
 const splitsOf = (counts: readonly number[], base: number): Splits => {
+  const honours = base === SUITED;
+  const end = honours ? KINDS : base + 9;
   let key = 0;
-  for (let i = 0; i < 9; i++) key = key * 5 + counts[base + i];
-  const known = suitSplits.get(key);
+  for (let i = base; i < end; i++) key = key * 5 + counts[i];
+  const cache = honours ? honourSplits : suitSplits;
+  const known = cache.get(key);
   if (known) return known;
-  const found = splitSuit(counts.slice(base, base + 9), false);
-  suitSplits.set(key, found);
+  const found = splitSuit(counts.slice(base, end), honours);
+  cache.set(key, found);
   return found;
 };
+
+// Scratch rows for shanten's walk over the groups, flat as [sets * 2 + pair]. shanten runs hundreds of times per bot move, so it allocates nothing.
+const walkFrom = new Int8Array(10);
+const walkTo = new Int8Array(10);
 
 /**
  * How many tiles a hand is from ready (0) or complete (-1): the usual
  * count of sets, partial sets and a pair, or Thirteen Orphans when nothing's
- * been called. Each suit is split once and remembered, so a bot can weigh
- * every discard quickly.
+ * been called. Each suit and the honours are split once and remembered, so
+ * a bot can weigh every discard quickly.
  */
 export const shanten = (counts: readonly number[], melds: number) => {
   const need = 4 - melds;
-  const groups = [splitsOf(counts, 0), splitsOf(counts, 9), splitsOf(counts, 18), splitSuit(counts.slice(SUITED, KINDS), true)];
   // Per (sets, pair), the most partial sets across the groups so far.
-  let state: Splits = Array.from({ length: 5 }, () => [-1, -1]);
-  state[0][0] = 0;
-  for (const group of groups) {
-    const next: Splits = Array.from({ length: 5 }, () => [-1, -1]);
+  let state = walkFrom;
+  let next = walkTo;
+  state.fill(-1);
+  state[0] = 0;
+  for (const base of GROUP_BASES) {
+    const group = splitsOf(counts, base);
+    next.fill(-1);
     for (let m = 0; m <= need; m++)
       for (let p = 0; p <= 1; p++) {
-        if (state[m][p] < 0) continue;
+        const have = state[m * 2 + p];
+        if (have < 0) continue;
         for (let gm = 0; m + gm <= need; gm++)
           for (let gp = 0; p + gp <= 1; gp++) {
             const t = group[gm][gp];
             if (t < 0) continue;
-            if (state[m][p] + t > next[m + gm][p + gp]) next[m + gm][p + gp] = state[m][p] + t;
+            const at = (m + gm) * 2 + p + gp;
+            if (have + t > next[at]) next[at] = have + t;
           }
       }
-    state = next;
+    [state, next] = [next, state];
   }
   let best = 8;
   for (let m = 0; m <= need; m++)
     for (let p = 0; p <= 1; p++) {
-      if (state[m][p] < 0) continue;
-      best = Math.min(best, 8 - 2 * (m + melds) - Math.min(state[m][p], need - m) - p);
+      const partials = state[m * 2 + p];
+      if (partials < 0) continue;
+      best = Math.min(best, 8 - 2 * (m + melds) - Math.min(partials, need - m) - p);
     }
   if (melds === 0) {
     let kinds = 0;

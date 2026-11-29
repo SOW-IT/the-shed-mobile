@@ -436,7 +436,7 @@ export const DevotionalGroupScreen = ({
         <View style={styles.monthHeader}>
           <IconButton
             name="chevron-back"
-            size={36}
+            size={44}
             accessibilityLabel="Previous month"
             disabled={!rangeBounds.hasPrev}
             onPress={() => stepMonth(-1)}
@@ -446,7 +446,7 @@ export const DevotionalGroupScreen = ({
           </Text>
           <IconButton
             name="chevron-forward"
-            size={36}
+            size={44}
             accessibilityLabel="Next month"
             disabled={!rangeBounds.hasNext}
             onPress={() => stepMonth(1)}

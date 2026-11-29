@@ -263,6 +263,12 @@ The inputs are pinned too, so a rerun sees the same screens:
   the machine is set to. CI runs in UTC and this Mac in Sydney, so the same
   screen used to show different times and dates on each. A lint rule fails
   a `newPage` or `newContext` without `...PINNED`.
+- The seed leaves the same backend every time (`scripts/sweep-seed.mjs`,
+  "What the seed loads" below). It empties every table first, so seeding a
+  backend twice leaves what seeding it once did, and its rows come from one
+  instant (`SWEEP_NOW`, else the top of the next hour) with no other clock
+  and nothing random (`scripts/lib/sweepSeedData.mjs`; a unit test fails a
+  `Date.now()` or `Math.random()` there).
 - Verify's and the CI sweep's local backends set `VERIFY_RANDOM_SEED`, and
   mahjong deals from it (`dealRandom` in `convex/mahjong.ts`): the same
   table's hand has the same dice, wall and tiles every run, so the mahjong
@@ -274,6 +280,49 @@ The inputs are pinned too, so a rerun sees the same screens:
   without its budget lowered. A new check starts at 0: wait for a state (a
   test id showing, `waitForFunction`, a response) instead. Maestro checks
   already wait on state (`extendedWaitUntil`, `waitForAnimationToEnd`).
+
+### What the seed loads
+
+A screen with nothing in it proves little: the devotionals invite sheet
+never opened on iOS because there was no group to invite to, and Possible
+duplicates was only ever seen empty. The seed gives each of these something
+real:
+
+| Screen | What's there |
+| --- | --- |
+| Devotionals → Groups, `/devotionals/groups/{devotionalGroupId}` | "Sweep morning devotions": the admin owns it, the Head, Abel and Bree are in it from its first day, the leader and Cody are invited (the leader sees the invite card and a notification). A week of devotionals from different books, one day of two passages (`{devotionalMultiDate}`), and nothing today, so today lists who hasn't. |
+| Invite Members | Dara, Eli and Fern can be invited; the members and invitees are listed as already there. |
+| `/attendance/merges` | Two people on staff who look like a member (the same name; a shortened first name), and two pairs of members of the same name. |
+| The World's notice board | Three notices. |
+| The admin's backyard | Six plots: lettuce ready to pick, a carrot on its first day, a thirsty tomato, a wilted strawberry. A coop with a hen (an egg to collect) and a chick, a barn with a calf. |
+| The admin's home | One of each seat (as before). |
+
+Three rules keep it the same on every run:
+
+- **Rows that are plain data go in one import**
+  (`bulkRows` in `scripts/lib/sweepSeedData.mjs`); what needs the app's rules
+  (an event, a request, a group's id, an invitation) goes through the app's
+  own mutations, in a fixed order.
+- **Nothing depends on a random id.** The app lists a pair of possible
+  duplicates in the order of the two members' ids, so a pair of different
+  names would swap sides from one seed to the next. The seeded pairs are two
+  members of the same name for that reason.
+- **Nothing is watered, fed or logged on the seed's own day**, so what a
+  screen shows doesn't turn on the hour the seed ran in. It still turns over
+  at midnight in Sydney, like the dates under "Still open".
+
+A check that changes seeded data puts it back before it ends (the invite
+check cancels the invitation it sends, the home check restores the room), so
+`--repeat` and the checks after it start from the seed.
+
+The seed refuses any backend that isn't on this machine
+(`scripts/lib/seedTarget.mjs`): it reads the same settings the Convex CLI
+would, and stops unless they name a local backend. It can't empty the shared
+dev deployment by mistake.
+
+No mahjong table is seeded. A table belongs to a Café room and needs someone
+sitting at it; one with only bots is cleared after two minutes
+(`ABANDON_MS`). The mahjong check builds its own.
 
 ## Visual verdicts
 
@@ -321,9 +370,10 @@ Everything a run starts lives under `.verify/`, which ignores itself
    dev deployment is never used. The Convex CLI writes the local backend's URLs
    into `.env.local` when it pushes, so verify puts that file back as it was.
 3. Pushes the functions, sets JWT keys and `E2E_AUTH_*`, and seeds the sweep
-   data (`scripts/sweep-seed.mjs`). Events are seeded around the top of the
-   next hour, the same instant for both phases, so their times read the same
-   in before and after and in a rerun within the hour.
+   data (`scripts/sweep-seed.mjs`, "What the seed loads" above). Everything
+   is seeded around the top of the next hour, the same instant for both
+   phases, so times read the same in before and after and in a rerun within
+   the hour.
 4. Serves the web app on 8192 and Metro for iOS on 8092 (or the next free
    ports), both pointed at the local backend. Both Expo servers get a
    `$TMPDIR` of their own for the checkout (`theshed-verify-tmp-<hash>`), because

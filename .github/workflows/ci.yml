@@ -15,8 +15,14 @@ on:
 permissions:
   contents: read
 
+# One run per branch, and a newer push replaces it, except on main, where
+# runs queue and none is cancelled halfway. A merge's own run on main only
+# hands over to its release commit's run (the main-gate job), so it gets a
+# group of its own: it never waits in main's queue, and never takes the
+# queue's one waiting place from a release commit's run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(release): ') && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # The "main requires ci" ruleset needs two checks by these exact names: `ci`
@@ -29,9 +35,47 @@ concurrency:
 # requests only, and the ruleset doesn't require it yet: it runs the web half
 # of scripts/verify.mjs (docs/verification.md, "Verify web in CI").
 
+# Every job that tests the code carries the same `if`: it runs unless
+# main-gate said this push is left to its release commit's run. On a pull
+# request or a merge group main-gate is skipped, its output is empty, and
+# everything runs; the same if the gate itself fails.
+
 jobs:
+  # A push to main only. Release version pushes a `chore(release): x.y.z`
+  # commit about fifteen seconds after each merge, changing only the version
+  # files and the changelog, so main used to test the same code twice, the
+  # second run queued behind the first (10-13 minutes each: the verdict on
+  # main's tip came 22-26 minutes after a merge). A merge that is waiting for
+  # its number now leaves the tests to that release commit's run
+  # (scripts/lib/mainCiGate.mjs); its own run ends here, with `ci` and the Web
+  # sweep skipped. A merge that set its own version, a release commit, and any
+  # push when no release credential is set are tested as before.
+  main-gate:
+    name: Main gate (one run per merge)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Is this commit tested here, or by its release commit's run?
+        id: gate
+        env:
+          # Only whether one is set; the values never reach this job.
+          RELEASE_CONFIGURED: ${{ secrets.RELEASE_DEPLOY_KEY != '' || secrets.RELEASE_PUSH_TOKEN != '' }}
+        run: node scripts/ci-main-gate.mjs
+
   lint:
     name: Lint
+    needs: main-gate
+    if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,10 +88,12 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Lint (whole repo, warnings fail)
-        run: npx eslint . --max-warnings 0
+        run: npx eslint . --max-warnings 0 --concurrency auto
 
   static:
     name: Typecheck, knip and Expo versions
+    needs: main-gate
+    if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -70,6 +116,8 @@ jobs:
 
   test:
     name: Tests (shard ${{ matrix.shard }} of 4)
+    needs: main-gate
+    if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -99,8 +147,8 @@ jobs:
           if-no-files-found: error
 
   ci:
-    needs: [lint, static, test]
-    if: always()
+    needs: [main-gate, lint, static, test]
+    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -109,7 +157,8 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' >/dev/null
+          # main-gate only decides whether these ran; it is skipped on pull requests.
+          echo "$RESULTS" | jq -e 'del(."main-gate") | all(.[]; .result == "success")' >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -128,6 +177,8 @@ jobs:
 
   sweep-plan:
     name: Plan web sweep
+    needs: main-gate
+    if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -165,7 +216,10 @@ jobs:
   sweep:
     name: Sweep screens (shard ${{ matrix.shard }} of ${{ needs.sweep-plan.outputs.shard-total }})
     needs: sweep-plan
-    if: needs.sweep-plan.outputs.run == 'true'
+    # !cancelled(): on a pull request main-gate, which sweep-plan waits for, is
+    # skipped, and without a status function a skipped job anywhere up the
+    # chain skips this one too.
+    if: ${{ !cancelled() && needs.sweep-plan.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -202,7 +256,7 @@ jobs:
           restore-keys: convex-backend-${{ runner.os }}-
       - run: npm ci
       - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/ci-install-chromium.sh
       - name: Start a local Convex backend and seed it
         run: bash scripts/sweep-backend.sh
       - name: Start the web app
@@ -248,8 +302,8 @@ jobs:
 
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
-    needs: [sweep-plan, sweep]
-    if: always()
+    needs: [main-gate, sweep-plan, sweep]
+    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -327,7 +381,7 @@ jobs:
           restore-keys: convex-backend-${{ runner.os }}-
       - run: npm ci
       - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/ci-install-chromium.sh
       # verify starts the backend binary itself and expects it downloaded.
       - name: Download the local Convex backend binary if the cache had none
         run: |
