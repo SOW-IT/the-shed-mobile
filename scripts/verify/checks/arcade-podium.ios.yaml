@@ -2,12 +2,17 @@ appId: au.org.sow.theshed
 ---
 # The arcade opens as a panel over the World, which stays behind it.
 - openLink: "theshedmobile://world?sheet=arcade"
+# When this is the first check to open the World (a run of the games area
+# alone), the World loads cold: the panel took over 30 s once, and the stage
+# came a moment after the panel another time.
 - extendedWaitUntil:
     visible:
       id: world-arcade
-    timeout: 30000
-- assertVisible:
-    id: world-stage
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: world-stage
+    timeout: 20000
 - assertVisible:
     id: games-open-runner
 # Who's playing: the seed puts two people in Mystic Man.
