@@ -19,6 +19,7 @@
 // above them does), so a click lands at a target's middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -38,17 +39,43 @@ const failures = [];
 const notes = [];
 
 const person = async (email, name) => {
-  const context = await browser.newContext({ viewport: { width: 430, height: 900 } });
+  const context = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
+  // A run that failed part way can leave this person seated, and the World
+  // then opens into the table: stand up first, so every run starts the same.
+  await page.waitForFunction(() => document.querySelector('[data-testid="world-title"], [data-testid="mahjong-table"], [data-testid="mahjong-lobby"]'));
+  const who = { page, name };
+  await standUp(who);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
   await page.waitForTimeout(1500);
-  return { page, name };
+  return who;
 };
+
+/**
+ * Leaves whatever table this person is at: the game (giving up the seat),
+ * its breakdown, or the lobby. Each leave can lead to another screen (a
+ * confirmation, the breakdown, the lobby again), so it keeps pressing
+ * whichever leave or confirm button shows, and waits for that button to go,
+ * until none is left.
+ */
+const LEAVE_BUTTONS = ["mahjong-give-up-confirm", "mahjong-leave", "mahjong-result-leave", "mahjong-lobby-leave"];
+const standUp = async (who) => {
+  for (let presses = 0; presses < 8; presses++) {
+    let button = null;
+    for (const candidate of LEAVE_BUTTONS) if (!button && (await shown(who, candidate))) button = candidate;
+    if (!button) return;
+    await id(who, button).click({ timeout: 5_000 }).catch(() => {});
+    await id(who, button).waitFor({ state: "detached", timeout: 3_000 }).catch(() => {});
+  }
+};
+/** Waits until `predicate(arg)` holds in the page, and says whether it did. */
+const holds = ({ page }, predicate, arg, timeout = 10_000) => page.waitForFunction(predicate, arg, { timeout }).then(() => true, () => false);
+const gone = (who, testId, timeout = 10_000) => id(who, testId).waitFor({ state: "detached", timeout }).then(() => true, () => false);
 
 const shot = ({ page, name }, what) => page.screenshot({ path: `${OUT}/mahjong-${what}-${name}.png` });
 const id = ({ page }, testId) => page.getByTestId(testId).first();
@@ -127,7 +154,7 @@ const sitInStool = async (who, place) => {
     if (outcome === "mahjong-replace") return true;
     if (outcome === "mahjong-watching") {
       await id(who, "mahjong-leave").click();
-      await who.page.waitForTimeout(800);
+      await gone(who, "mahjong-watching");
     }
   }
   return false;
@@ -196,17 +223,16 @@ try {
   await host.page.waitForTimeout(1200);
   await id(host, "world-arcade").screenshot({ path: `${OUT}/mahjong-arcade-panel.png` });
   await id(host, "world-arcade-close").click();
-  await host.page.waitForTimeout(800);
+  await gone(host, "world-arcade");
 
   // The host sits: the lobby, built like the arcade's list.
   await sitAt(host, "East");
   await expect(host, "sitting at an empty table opens its lobby", appears(host, "mahjong-lobby"));
   // The lobby opens under the chat log, so the log stays readable, and its Start button is on screen.
-  await host.page.waitForTimeout(800);
   await expect(
     host,
     "the lobby opens below the chat log, with its start button on screen",
-    host.page.evaluate(() => {
+    holds(host, () => {
       const log = document.querySelector('[data-testid="world-chat-log"]')?.getBoundingClientRect();
       const lobby = document.querySelector('[data-testid="mahjong-lobby"]')?.getBoundingClientRect();
       const start = document.querySelector('[data-testid="mahjong-start"]')?.getBoundingClientRect();
@@ -273,8 +299,7 @@ try {
   await id(host, "mahjong-rules-change").click();
   await id(host, "mahjong-settings").waitFor({ timeout: 5_000 }).catch(() => {});
   await host.page.keyboard.press("Escape");
-  await host.page.waitForTimeout(300);
-  await expect(host, "Escape closes the rules", (async () => (await host.page.getByTestId("mahjong-settings").count()) === 0)());
+  await expect(host, "Escape closes the rules", gone(host, "mahjong-settings", 5_000));
 
   // Start: a countdown for everyone seated, then the dice and the deal, and the table full screen.
   await id(host, "mahjong-start").click();
@@ -323,8 +348,7 @@ try {
   for (let i = 0; i < 4; i++) await host.page.keyboard.press("Tab");
   await expect(host, "Tab can't reach the table behind the options", host.page.evaluate(() => !document.activeElement?.closest('[data-testid="mahjong-hand"]') && Boolean(document.querySelector('[data-testid="mahjong-hand"]')?.closest("[inert]"))));
   await id(host, "mahjong-options-close").click({ position: { x: 20, y: 300 } }).catch(() => notes.push("couldn't close the options"));
-  await host.page.waitForTimeout(500);
-  await expect(host, "closing the options puts focus back on their button", host.page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "mahjong-options"));
+  await expect(host, "closing the options puts focus back on their button", holds(host, () => document.activeElement?.getAttribute("data-testid") === "mahjong-options", null, 5_000));
 
   // Play the hand out: each person plays their own turns.
   const seen = { host: {}, guest: {} };
@@ -414,8 +438,7 @@ try {
       await opponent.click();
       await id(host, "mahjong-zoom").waitFor({ timeout: 5_000 }).catch(() => {});
       await host.page.keyboard.press("Escape");
-      await host.page.waitForTimeout(300);
-      await expect(host, "Escape closes the popup", (async () => (await host.page.getByTestId("mahjong-zoom").count()) === 0)());
+      await expect(host, "Escape closes the popup", gone(host, "mahjong-zoom", 5_000));
     }
     // Midway, the watcher sits in a bot's stool (bots aren't drawn, so it looks free) and is asked to take over.
     if (!tookTable && seen.tableShot && (await host.page.locator('[data-testid^="mahjong-river-"] [aria-label]').count()) > 10) {
@@ -443,8 +466,7 @@ try {
       await id(watcher, "mahjong-leave").click();
       if (await appears(watcher, "mahjong-give-up", 3_000)) await id(watcher, "mahjong-give-up-confirm").click();
       delete seen.watcher;
-      await host.page.waitForTimeout(1500);
-      await expect(host, "the seat shows the bot's name while it plays for the leader", host.page.getByTestId(`mahjong-player-${tookSeat}`).getByText(tookSeat === 2 ? /^Dragon B/ : /^Lotus B/).first().isVisible().catch(() => false));
+      await expect(host, "the seat shows the bot's name while it plays for the leader", host.page.getByTestId(`mahjong-player-${tookSeat}`).getByText(tookSeat === 2 ? /^Dragon B/ : /^Lotus B/).first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
       await shot(host, "stand-in");
     }
     await host.page.waitForTimeout(250);
@@ -470,6 +492,9 @@ try {
   for (const [i, context] of browser.contexts().entries())
     for (const page of context.pages()) await page.screenshot({ path: `${OUT}/mahjong-failed-player-${i + 1}.png` }).catch(() => {});
 } finally {
+  // Seated people stay seated after the browser closes, and the World
+  // checks after this one would open into the table.
+  for (const context of browser.contexts()) for (const page of context.pages()) await standUp({ page, name: "" }).catch(() => {});
   await browser.close();
 }
 

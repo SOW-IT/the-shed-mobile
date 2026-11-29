@@ -1,6 +1,7 @@
 import { useOffline } from "@/hooks/useOffline";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
+import { bestLine } from "@/lib/games/leaderboardHub";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -17,23 +18,12 @@ import { GoldCoin } from "./GoldCoin";
 import { useAvatarArt, usePreloadAvatarArt } from "./GameCharacter";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { OnlineBanner } from "./OnlineBanner";
+import { GAME_ICONS } from "./gameIcons";
 import { useNowPlaying, type NowPlaying } from "./usePlayingNow";
 
 const { hud, glass, gold } = worldColours;
 
-export type GamesTarget = GameId | "leaderboard";
-
-// Ionicons only: the app has already loaded that font, and offline on web
-// another icon font can't be fetched.
-const GAME_ICONS: Record<GameId, keyof typeof Ionicons.glyphMap> = {
-  shooter: "airplane",
-  runner: "footsteps",
-  flappy: "egg",
-  glider: "partly-sunny",
-  hop: "arrow-up-circle",
-  chase: "leaf",
-  crossing: "trail-sign",
-};
+type GamesTarget = GameId | "leaderboard";
 
 // One plain line under each game's name. The how-to-play text
 // (GAME_INFO.blurb) stays on the game's start card.
@@ -117,16 +107,35 @@ export const GamesPanelHeader = ({
   children,
   style,
   icon = "game-controller",
+  onBack,
+  backLabel = "Go back",
 }: {
   title: string;
   children?: ReactNode;
   style?: object | null;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** A back arrow in place of the badge, for a panel showing a page under its first. */
+  onBack?: () => void;
+  backLabel?: string;
 }) => (
   <Animated.View style={[styles.header, style]}>
-    <View style={styles.badge}>
-      <Ionicons name={icon} size={18} color={hud.onAccent} />
-    </View>
+    {onBack ? (
+      <Pressable
+        onPress={onBack}
+        accessibilityRole="button"
+        accessibilityLabel={backLabel}
+        testID="games-panel-back"
+        style={({ pressed }) => [styles.panelBack, pressed && styles.pressed]}
+      >
+        <View style={styles.glassRound}>
+          <Ionicons name="chevron-back" size={18} color={glass.text} />
+        </View>
+      </Pressable>
+    ) : (
+      <View style={styles.badge}>
+        <Ionicons name={icon} size={18} color={hud.onAccent} />
+      </View>
+    )}
     <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
       {title}
     </Text>
@@ -218,9 +227,17 @@ export const MenuRow = ({
           </View>
         )}
         <View style={styles.text} accessible={onPress === undefined} accessibilityLabel={onPress ? undefined : said}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {title}
-          </Text>
+          {/* The figure sits on the title's line, so the lines under it keep the row's whole width. */}
+          <View style={styles.titleLine}>
+            <Text style={[styles.rowTitle, styles.shrink]} numberOfLines={1}>
+              {title}
+            </Text>
+            {meta ? (
+              <View style={styles.meta}>
+                <Text style={styles.metaText}>{meta}</Text>
+              </View>
+            ) : null}
+          </View>
           <Text style={styles.rowNote}>{detail}</Text>
           {playing}
           {status ? (
@@ -230,11 +247,6 @@ export const MenuRow = ({
             </View>
           ) : null}
         </View>
-        {meta ? (
-          <View style={styles.meta}>
-            <Text style={styles.metaText}>{meta}</Text>
-          </View>
-        ) : null}
         {trailing ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={glass.muted} /> : null)}
       </Pressable>
     </Animated.View>
@@ -253,7 +265,7 @@ export const GameRows = ({
   nameOf = shortName,
   rowStyle,
 }: {
-  onOpen: (target: GamesTarget) => void;
+  onOpen: (game: GameId) => void;
   onGarden?: () => void;
   /** Opens Café Games (two players on one phone); left out over the World, whose Café has its own tables. */
   onCafe?: () => void;
@@ -265,6 +277,9 @@ export const GameRows = ({
 }) => {
   usePreloadAvatarArt();
   const bests = useBests();
+  const { isAuthenticated } = useConvexAuth();
+  // Your place on each board, beside your best: "Best 4,210 · 3rd".
+  const places = useQuery(api.gameScores.myPlaces, isAuthenticated ? {} : "skip");
   const waiting = useScoreQueue().length;
   const nowPlaying = useNowPlaying();
   const lead = onGarden ? 1 : 0;
@@ -288,7 +303,7 @@ export const GameRows = ({
           icon={GAME_ICONS[game]}
           title={GAME_INFO[game].title}
           detail={GAME_LINES[game]}
-          meta={bests[game] > 0 ? `Best ${bests[game].toLocaleString()}` : undefined}
+          meta={bestLine(bests[game], places, game)}
           playing={nowPlaying[game] ? <PlayingNow entry={nowPlaying[game]} nameOf={nameOf} testID={`games-playing-${game}`} /> : undefined}
           playingLabel={nowPlaying[game] ? playingLine(nowPlaying[game].players.map((p) => nameOf(p.name)), nowPlaying[game].count, nowPlaying[game].more) : undefined}
           onPress={() => onOpen(game)}
@@ -409,6 +424,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   panel: { borderRadius: 24, backgroundColor: glass.panel, borderWidth: 1.5, borderColor: glass.edge, paddingTop: 12, paddingBottom: 10, overflow: "hidden" },
   header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingBottom: 10 },
+  // A 44pt target around the 30pt glass button, pulled in so the header keeps its height and the arrow its place.
+  panelBack: { width: 44, height: 44, margin: -5, alignItems: "center", justifyContent: "center" },
   badge: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   title: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, color: glass.text },
   rows: { gap: 6, paddingHorizontal: 8 },
@@ -416,6 +433,8 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: glass.rowPressed },
   icon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   text: { flex: 1, gap: 2 },
+  titleLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  shrink: { flexShrink: 1 },
   rowTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
   rowNote: { fontSize: 12.5, color: glass.muted, fontWeight: "600" },
   meta: { paddingHorizontal: 8, height: 22, borderRadius: 11, justifyContent: "center", backgroundColor: glass.rowPressed },

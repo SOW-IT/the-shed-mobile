@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
-import { LEADERBOARD_SIZE, MAX_PAGE_SIZE, RANK_LIMIT, RESET_BATCH } from "./gameScores";
+import { HUB_RANK_LIMIT, LEADERBOARD_SIZE, MAX_PAGE_SIZE, RANK_LIMIT, RESET_BATCH } from "./gameScores";
 import { asUser, newConvex, YEAR, type T } from "../test/convexFixture";
-import { MAX_RUN_MS, MAX_SCORES_PER_SUBMIT, type GameId } from "../shared/games";
+import { CURRENT_GAME_VERSION, GAME_IDS, MAX_RUN_MS, MAX_SCORES_PER_SUBMIT, type GameId } from "../shared/games";
 import { boardOf, PAYOUT_MIN_ENTRIES } from "../shared/coins";
 import type { Beaten } from "../shared/leaderboard";
 import { lookFor, withHeight } from "../shared/world";
@@ -473,6 +473,69 @@ describe("leaderboard pages", () => {
     });
     expect(await asUser(t, ANNA).query(api.gameScores.myLeaderboardPlace, { game: "shooter" })).toBeNull();
     expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "runner" })).toBeNull();
+  });
+});
+
+const seedBoard = (t: T, game: GameId, scores: readonly [string, number][], version: number = CURRENT_GAME_VERSION[game]) =>
+  t.run(async (ctx) => {
+    for (const [email, score] of scores) {
+      // The v1 board is stored with no version.
+      await ctx.db.insert("gameScores", { email, game, version: version === 1 ? undefined : version, score, runId: `run-${game}-${email}`, durationMs: 60_000, playedAt: 1, updatedAt: 1 });
+    }
+  });
+
+describe("hub", () => {
+  test("lists every game's current board: its leader, and how many players its coins still wait for", async () => {
+    const t = newConvex();
+    const empty = await t.query(api.gameScores.hub, {});
+    expect(empty.map((row) => row.game)).toEqual([...GAME_IDS]);
+    expect(empty.every((row) => row.leader === null && row.entries === 0 && row.needed === PAYOUT_MIN_ENTRIES)).toBe(true);
+    await seedBoard(t, "runner", [[ANNA, 300], [BEN, 900], [CARA, 500]]);
+    await seedBoard(t, "hop", Array.from({ length: PAYOUT_MIN_ENTRIES + 3 }, (_, i) => [player(i), 100 + i] as [string, number]));
+    // A legacy board's scores aren't the game's current ones.
+    await seedBoard(t, "flappy", [[DAN, 77]], 1);
+    const hub = await t.query(api.gameScores.hub, {});
+    const row = (game: GameId) => hub.find((entry) => entry.game === game);
+    expect(row("runner")).toEqual({ game: "runner", leader: { name: "ben", score: 900 }, entries: 3, needed: PAYOUT_MIN_ENTRIES });
+    expect(row("hop")).toMatchObject({ leader: { score: 100 + PAYOUT_MIN_ENTRIES + 2 }, entries: PAYOUT_MIN_ENTRIES });
+    expect(row("flappy")).toMatchObject({ leader: null, entries: 0 });
+    // The same answer for everyone: it reads nothing about the caller.
+    expect(await asUser(t, ANNA).query(api.gameScores.hub, {})).toEqual(hub);
+  });
+
+  test("reads at most the players a board's coins wait for, however long the board is", async () => {
+    const t = newConvex();
+    await seedBoard(t, "runner", Array.from({ length: 60 }, (_, i) => [player(i), 1_000 + i] as [string, number]));
+    const read = await t.run(async (ctx) => {
+      const before = await ctx.meta.getTransactionMetrics();
+      await ctx.runQuery(api.gameScores.hub, {});
+      const after = await ctx.meta.getTransactionMetrics();
+      return after.documentsRead.used - before.documentsRead.used;
+    });
+    // The board's rows, then whatever naming one leader reads.
+    expect(read).toBeLessThanOrEqual(PAYOUT_MIN_ENTRIES + 5);
+  });
+});
+
+describe("my places", () => {
+  test("is null signed out, and otherwise your best and place on each current board you've a score on", async () => {
+    const t = newConvex();
+    expect(await t.query(api.gameScores.myPlaces, {})).toBeNull();
+    expect(await asUser(t, ANNA).query(api.gameScores.myPlaces, {})).toEqual([]);
+    await seedBoard(t, "runner", [[ANNA, 300], [BEN, 900], [CARA, 500]]);
+    await seedBoard(t, "hop", [[ANNA, 50]]);
+    await seedBoard(t, "flappy", [[ANNA, 77]], 1);
+    expect(await asUser(t, ANNA).query(api.gameScores.myPlaces, {})).toEqual([
+      { game: "runner", score: 300, rank: 3 },
+      { game: "hop", score: 50, rank: 1 },
+    ]);
+  });
+
+  test("stops counting at the hub's limit, where the place is null", async () => {
+    const t = newConvex();
+    await seedBoard(t, "runner", [[ANNA, 1], ...Array.from({ length: HUB_RANK_LIMIT }, (_, i) => [player(i), 10 + i] as [string, number])]);
+    expect(await asUser(t, ANNA).query(api.gameScores.myPlaces, {})).toEqual([{ game: "runner", score: 1, rank: null }]);
+    expect(await asUser(t, player(0)).query(api.gameScores.myPlaces, {})).toEqual([{ game: "runner", score: 10, rank: HUB_RANK_LIMIT }]);
   });
 });
 

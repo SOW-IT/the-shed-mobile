@@ -1,16 +1,19 @@
 import { useOffline } from "@/hooks/useOffline";
 import { PagerCarousel } from "@/components/PagerCarousel";
 import type { PagerTab } from "@/components/PagerScreen";
-import { Btn, Card, EmptyState, LoadingState, LoadMoreFooter, Segmented, styles as shared, TabBar } from "@/components/ui";
+import { Btn, Card, EmptyState, LoadingState, LoadMoreFooter, Segmented, styles as shared } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
+import { useBests } from "@/lib/games/gameStorage";
+import { coinsWaiting, gameBeside, placeLine, positionLabel } from "@/lib/games/leaderboardHub";
 import { leaderboardDate, leaderboardName, withRanks } from "@/lib/games/leaderboardRanks";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
+import { GAME_ICONS } from "./gameIcons";
 import { OnlineBanner } from "./OnlineBanner";
 import { Podium } from "./Podium";
 import {
@@ -18,7 +21,6 @@ import {
   CURRENT_GAME_VERSION,
   GAME_IDS,
   GAME_INFO,
-  isGameId,
   versionLabel,
   type GameId,
   type GameVersion,
@@ -27,13 +29,8 @@ import {
 /** Rows per page; "Load more" fetches the next page until every score is shown. */
 const PAGE_SIZE = 25;
 
-/**
- * The tabs share a phone's width seven ways, about 50pt each, where "Sky
- * Shooter", "Mystic Man", "Garden Dash" and "Garden Crossing" don't fit
- * (nor did "Shooter" once there were seven: it was cut to "Sho…"); their
- * pages' Play buttons still say the whole name.
- */
-const TAB_LABELS: Partial<Record<GameId, string>> = { shooter: "Sky", runner: "Mystic", chase: "Dash", crossing: "Cross" };
+/** The last place the hub counts to (the server's HUB_RANK_LIMIT); past it a row says "100+". */
+const HUB_RANK_LIMIT = 100;
 
 const versionSegments = (game: GameId) =>
   BOARD_VERSIONS[game].map((version) => ({
@@ -117,7 +114,6 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
 
 const GamePage = ({ game, onPlay }: { game: GameId; onPlay: (game: GameId) => void }) => {
   const t = useAppTheme();
-  const { isAuthenticated, isLoading } = useConvexAuth();
   const offline = useOffline();
   const [version, setVersion] = useState<GameVersion>(CURRENT_GAME_VERSION[game]);
   return (
@@ -139,14 +135,7 @@ const GamePage = ({ game, onPlay }: { game: GameId; onPlay: (game: GameId) => vo
           }}
         />
       ) : null}
-      {/* Signed out, nothing else says why your scores aren't on the board. */}
-      {!isAuthenticated && !isLoading ? (
-        <View style={[styles.device, { backgroundColor: t.primarySoft }]}>
-          <Text style={[typography.caption, { color: t.dark ? t.text : t.primary }]}>
-            Sign in and your scores go on the leaderboard.
-          </Text>
-        </View>
-      ) : null}
+      <SignedOutNote />
       {offline ? (
         <EmptyState
           icon="cloud-offline-outline"
@@ -160,65 +149,247 @@ const GamePage = ({ game, onPlay }: { game: GameId; onPlay: (game: GameId) => vo
   );
 };
 
-/** Each game's scores, one per person, a page at a time, and your own best. */
-export const Leaderboard = ({
-  onBack,
-  onPlay,
-  initialGame,
-}: {
-  onBack: () => void;
-  onPlay: (game: GameId) => void;
-  initialGame?: string;
-}) => {
+/** Why your scores aren't on the board, signed out; nothing else says. */
+const SignedOutNote = () => {
   const t = useAppTheme();
-  const [game, setGame] = useState<GameId>(initialGame && isGameId(initialGame) ? initialGame : "shooter");
-  const [position] = useState(() => new Animated.Value(GAME_IDS.indexOf(game)));
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  if (isAuthenticated || isLoading) return null;
+  return (
+    <View style={[styles.device, { backgroundColor: t.primarySoft }]}>
+      <Text style={[typography.caption, { color: t.dark ? t.text : t.primary }]}>Sign in and your scores go on the leaderboard.</Text>
+    </View>
+  );
+};
+
+/**
+ * The hub: every game on one list, each with who leads it and your place.
+ * The rows only, so the screen and the World's arcade panel each scroll them
+ * their own way. Built from GAME_IDS, so a new game is a new row.
+ */
+export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) => {
+  const t = useAppTheme();
+  const { isAuthenticated } = useConvexAuth();
+  const offline = useOffline();
+  // Offline these keep the last answer they had, if the hub was open before.
+  const hub = useQuery(api.gameScores.hub, {});
+  const places = useQuery(api.gameScores.myPlaces, isAuthenticated ? {} : "skip");
+  const bests = useBests();
+  return (
+    <View style={styles.boardGap} testID="leaderboard-hub">
+      <SignedOutNote />
+      {offline ? (
+        <View style={[styles.device, { backgroundColor: t.ghost }]} testID="leaderboard-hub-offline">
+          <Text style={[typography.caption, { color: t.text }]}>
+            You&apos;re offline. Your scores are saved on this device until you&apos;re back online.
+          </Text>
+        </View>
+      ) : null}
+      <Card style={styles.list}>
+        {GAME_IDS.map((game, index) => {
+          const row = hub?.find((entry) => entry.game === game);
+          const leader = row?.leader
+            ? // Named as on the board's own rows: in full, whatever the World's Names setting (leaderboardName). Only the podium's figures follow that setting.
+              `${leaderboardName({ name: row.leader.name, isMe: false })} · ${row.leader.score.toLocaleString()}`
+            : row
+              ? "No scores yet"
+              : !offline
+                ? "…"
+                : bests[game] > 0
+                  ? `Your best on this device: ${bests[game].toLocaleString()}`
+                  : "Scores show when you're back online";
+          const waiting = row ? coinsWaiting(row.entries, row.needed) : null;
+          const mine = isAuthenticated ? placeLine(places, game, HUB_RANK_LIMIT) : null;
+          const said = [GAME_INFO[game].title, row?.leader ? `Leader: ${leader}` : leader, mine, waiting && `${waiting} for coins`];
+          return (
+            <Pressable
+              key={game}
+              onPress={() => onGame(game)}
+              accessibilityRole="button"
+              accessibilityLabel={said.filter(Boolean).join(". ")}
+              testID={`leaderboard-hub-${game}`}
+              style={({ pressed }) => [
+                styles.hubRow,
+                index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={[styles.hubIcon, { backgroundColor: t.accentSoft }]}>
+                <Ionicons name={GAME_ICONS[game]} size={19} color={t.accent} />
+              </View>
+              <View style={styles.who}>
+                <View style={styles.hubTitle}>
+                  <Text style={[typography.headline, styles.hubLineText, { color: t.text }]} numberOfLines={1}>
+                    {GAME_INFO[game].title}
+                  </Text>
+                  {mine ? (
+                    <View style={[styles.place, { backgroundColor: mine.startsWith("You") ? t.primarySoft : t.ghost }]}>
+                      <Text style={[typography.label, { color: t.text }]} testID={`leaderboard-hub-place-${game}`}>
+                        {mine}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <View style={styles.hubLine}>
+                  {row?.leader ? <Ionicons name="trophy" size={12} color={t.accent} /> : null}
+                  <Text style={[typography.caption, styles.hubLineText, { color: t.muted }]} numberOfLines={1} testID={`leaderboard-hub-leader-${game}`}>
+                    {leader}
+                  </Text>
+                </View>
+                {waiting ? (
+                  <View style={styles.hubLine}>
+                    <Ionicons name="hourglass-outline" size={12} color={t.faint} />
+                    <Text style={[typography.caption, styles.hubLineText, { color: t.faint }]} numberOfLines={1} testID={`leaderboard-hub-waiting-${game}`}>
+                      {waiting} for coins
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={t.faint} />
+            </Pressable>
+          );
+        })}
+      </Card>
+    </View>
+  );
+};
+
+/**
+ * On the web a sideways drag across the boards is the pager's, not a gesture
+ * of the browser's own; up and down still scroll the board.
+ */
+const sidewaysIsOurs = (Platform.OS === "web" ? { touchAction: "pan-y" } : null) as ViewStyle | null;
+
+/** Dots are a glance at where you are; past this many games they'd crowd a phone, and the "3 of 12" beside them says it alone. */
+const MAX_DOTS = 10;
+
+/** Where this board sits among the games, with a step to the one before and after for where there's no swiping (a mouse). */
+const GameStepper = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => void }) => {
+  const t = useAppTheme();
+  const step = (to: -1 | 1) => {
+    const beside = gameBeside(game, to);
+    return (
+      <Pressable
+        onPress={beside ? () => onGame(beside) : undefined}
+        disabled={!beside}
+        accessibilityRole="button"
+        accessibilityLabel={beside ? `${GAME_INFO[beside].title} leaderboard` : to === 1 ? "No next game" : "No previous game"}
+        testID={to === 1 ? "leaderboard-next" : "leaderboard-previous"}
+        style={({ pressed }) => [styles.step, !beside && styles.stepOff, pressed && styles.pressed]}
+      >
+        <Ionicons name={to === 1 ? "chevron-forward" : "chevron-back"} size={20} color={t.text} />
+      </Pressable>
+    );
+  };
+  return (
+    <View style={styles.stepper}>
+      {step(-1)}
+      <View
+        style={styles.position}
+        accessible
+        accessibilityLabel={`${GAME_INFO[game].title}, ${positionLabel(game)}`}
+        testID="leaderboard-position"
+      >
+        {GAME_IDS.length <= MAX_DOTS ? (
+          <View style={styles.dots}>
+            {GAME_IDS.map((id) => (
+              <View key={id} style={[styles.dot, { backgroundColor: id === game ? t.accent : t.separator }, id === game && styles.dotOn]} />
+            ))}
+          </View>
+        ) : null}
+        <Text style={[typography.caption, styles.positionText, { color: t.muted }]}>{positionLabel(game)}</Text>
+      </View>
+      {step(1)}
+    </View>
+  );
+};
+
+/**
+ * One game's full board, with the others a swipe (or a step) either side.
+ * The screen and the World's arcade panel both show this under their own
+ * title bar.
+ */
+export const LeaderboardBoards = ({
+  game,
+  onGame,
+  onPlay,
+}: {
+  game: GameId;
+  onGame: (game: GameId) => void;
+  onPlay: (game: GameId) => void;
+}) => {
   const tabs: PagerTab[] = useMemo(
     () =>
       GAME_IDS.map((id) => ({
         key: id,
-        label: TAB_LABELS[id] ?? GAME_INFO[id].title,
+        label: GAME_INFO[id].title,
         // Its own page per game, so a version chosen on one isn't carried to the next.
         render: () => <GamePage key={id} game={id} onPlay={onPlay} />,
       })),
     [onPlay]
   );
   const choose = (key: string) => {
-    if (isGameId(key)) setGame(key);
+    const next = GAME_IDS.find((id) => id === key);
+    if (next) onGame(next);
   };
+  return (
+    <View style={[styles.fill, sidewaysIsOurs]}>
+      <GameStepper game={game} onGame={onGame} />
+      <PagerCarousel tabs={tabs} activeKey={game} onActiveKeyChange={choose} renderPage={(tab) => tab.render()} />
+    </View>
+  );
+};
+
+/**
+ * The leaderboard's screen: the hub of every game, or one game's board when
+ * `game` is set (a row tapped, or a link to `?game=hop`). Back from a board
+ * is the hub.
+ */
+export const Leaderboard = ({
+  game,
+  onGame,
+  onBack,
+  onPlay,
+}: {
+  game: GameId | null;
+  onGame: (game: GameId | null) => void;
+  onBack: () => void;
+  onPlay: (game: GameId) => void;
+}) => {
+  const t = useAppTheme();
   return (
     <View style={styles.fill}>
       <SafeAreaView style={[shared.screen, { backgroundColor: t.background }]} edges={["top"]}>
         <View style={styles.top}>
           <View style={shared.header}>
             <Pressable
-              onPress={onBack}
+              onPress={game ? () => onGame(null) : onBack}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={game ? "Back to the leaderboard" : "Go back"}
+              testID="leaderboard-back"
               style={({ pressed }) => [shared.headerBack, pressed && styles.pressed]}
             >
               <Ionicons name="chevron-back" size={26} color={t.text} />
             </Pressable>
             <View style={shared.headerText}>
-              <Text style={[typography.caption, styles.subtitle, { color: t.muted }]}>Games</Text>
-              <Text style={[typography.largeTitle, { color: t.text }]}>Leaderboard</Text>
+              <Text style={[typography.caption, styles.subtitle, { color: t.muted }]}>{game ? "Leaderboard" : "Games"}</Text>
+              <Text style={[typography.largeTitle, { color: t.text }]} numberOfLines={1} adjustsFontSizeToFit testID="leaderboard-title">
+                {game ? GAME_INFO[game].title : "Leaderboard"}
+              </Text>
             </View>
           </View>
-          <TabBar
-            segments={tabs.map((tab) => ({ key: tab.key, label: tab.label }))}
-            active={game}
-            onChange={choose}
-            position={position}
-          />
         </View>
-        <PagerCarousel
-          tabs={tabs}
-          activeKey={game}
-          onActiveKeyChange={choose}
-          renderPage={(tab) => tab.render()}
-          position={position}
-        />
+        {game ? (
+          <LeaderboardBoards game={game} onGame={onGame} onPlay={onPlay} />
+        ) : (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={{ backgroundColor: t.background }}
+            contentContainerStyle={[shared.scroll, styles.page]}
+          >
+            <LeaderboardHub onGame={onGame} />
+          </ScrollView>
+        )}
       </SafeAreaView>
       <OnlineBanner />
     </View>
@@ -236,8 +407,22 @@ const styles = StyleSheet.create({
   list: { paddingVertical: spacing.xs, gap: 0 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md },
   rank: { width: 30, height: 30, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
-  who: { flex: 1, gap: 1 },
+  who: { flex: 1, gap: 2 },
   me: { fontWeight: "700" },
   end: { textAlign: "center", paddingVertical: spacing.sm },
   device: { borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  hubRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm + 2, minHeight: 64, paddingVertical: spacing.sm + 2 },
+  hubIcon: { width: 38, height: 38, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  hubTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  hubLine: { flexDirection: "row", alignItems: "center", gap: 4 },
+  hubLineText: { flexShrink: 1 },
+  place: { paddingHorizontal: spacing.sm, height: 24, borderRadius: radius.full, justifyContent: "center" },
+  stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.sm },
+  step: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  stepOff: { opacity: 0.25 },
+  position: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
+  dots: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  dotOn: { width: 16 },
+  positionText: { fontVariant: ["tabular-nums"] },
 });

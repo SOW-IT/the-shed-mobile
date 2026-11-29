@@ -64,7 +64,7 @@ import { duelFor } from "./duel";
 import { DuelCard } from "./DuelCard";
 import { CoinsPanel, useCoins } from "./Coins";
 import { CoinCounter } from "@/components/games/CoinCounter";
-import type { GamesTarget } from "@/components/games/GamesMenu";
+import type { GameId } from "@shared/games";
 import { ArcadePanel } from "./ArcadePanel";
 import { arcadeStep, AWAY_FROM_ARCADE } from "./arcadeReach";
 import { backFrom, exitOf, padTrip } from "./homeExit";
@@ -256,8 +256,8 @@ export const WorldScreen = ({
   leaveAsked?: boolean;
   onStay: () => void;
   onLeave: () => void;
-  /** Goes into a game, or the leaderboard, picked from the arcade panel. */
-  onGame: (target: GamesTarget) => void;
+  /** Goes into a game picked from the arcade panel. */
+  onGame: (game: GameId) => void;
   onCalendar: () => void;
   onPraise: () => void;
   /** Opens an app link (a notification's) over the World, which waits. */
@@ -1582,10 +1582,9 @@ export const WorldScreen = ({
         // The panel covers the coins under the title on a narrow phone.
         coins={!coinsBeside}
         nameOf={worldName}
-        onOpen={(target) => {
-          // The panel stays for the leaderboard, there when you come back.
-          if (target !== "leaderboard") setArcadeOpen(false);
-          onGame(target);
+        onOpen={(game) => {
+          setArcadeOpen(false);
+          onGame(game);
         }}
         onClose={() => setArcadeOpen(false)}
       />

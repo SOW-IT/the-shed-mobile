@@ -6,6 +6,7 @@
 // saved, so the look the other checks see doesn't change.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -19,7 +20,7 @@ const TIMEOUT_MS = 60_000;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 430, height: 900 }, hasTouch: true });
+const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 }, hasTouch: true });
 page.setDefaultTimeout(TIMEOUT_MS);
 // A Mac browser with touch is how an iPad looks, so the web page's first load
 // tries to open the app and two seconds later goes to the App Store

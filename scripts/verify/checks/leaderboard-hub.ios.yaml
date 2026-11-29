@@ -1,0 +1,68 @@
+appId: au.org.sow.theshed
+---
+# The Leaderboard opens on its hub: every game on one list.
+- openLink: "theshedmobile://games/leaderboard"
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-hub
+    timeout: 30000
+- assertVisible:
+    id: leaderboard-hub-shooter
+- assertVisible:
+    id: leaderboard-hub-runner
+# The seed puts the admin 31st on Mystic Man, and nowhere on Sky Shooter.
+- extendedWaitUntil:
+    visible: "You: 31st"
+    timeout: 20000
+- assertVisible: "No score yet"
+- takeScreenshot: "${OUT}/check-leaderboard-hub"
+# A row opens that game's board: its title, its place among the games, its podium.
+- tapOn:
+    id: leaderboard-hub-runner
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-page-runner
+    timeout: 20000
+- assertVisible: "Play Mystic Man"
+- assertVisible:
+    id: leaderboard-position
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-podium
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-leaderboard-board"
+# A swipe left is the next game, and a swipe right comes back.
+- swipe:
+    start: 85%, 70%
+    end: 15%, 70%
+- extendedWaitUntil:
+    visible: "Play Flap"
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-leaderboard-swiped"
+- swipe:
+    start: 15%, 70%
+    end: 85%, 70%
+- extendedWaitUntil:
+    visible: "Play Mystic Man"
+    timeout: 10000
+# The step button, then back to the hub.
+- tapOn:
+    id: leaderboard-next
+- extendedWaitUntil:
+    visible: "Play Flap"
+    timeout: 10000
+- tapOn:
+    id: leaderboard-back
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-hub
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-leaderboard-back-at-hub"
+# A link to a game opens its board directly.
+- openLink: "theshedmobile://games/leaderboard?game=hop"
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-page-hop
+    timeout: 20000
+- assertVisible: "Play Hop"
+- takeScreenshot: "${OUT}/check-leaderboard-direct"

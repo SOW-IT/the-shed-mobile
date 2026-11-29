@@ -80,7 +80,9 @@ const Step = ({
               {entry.score.toLocaleString()}
             </Text>
           </View>
-          <View style={styles.stage}>
+          {/* The figure takes no touches: it redraws as it cheers, and on the web a touch that began on a
+              redrawn piece never reports its end, so a swipe across the podium was lost. */}
+          <View style={styles.stage} pointerEvents="none">
             <Animated.View style={[styles.shadow, { transform: [{ scaleX: shadowScale }] }]} pointerEvents="none" />
             <Animated.View style={{ transform: [{ translateY: lift }] }}>
               <Figure look={look} art={art} />

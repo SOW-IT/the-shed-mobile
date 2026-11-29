@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // The arcade over the World and the leaderboard's podium, driven: the panel
 // opens over the live World and stays while you walk, a game goes full screen
-// and leaving it comes back to the World, and the leaderboard from the panel
-// shows the podium and returns to the panel. In the Garden, tapping the
+// and leaving it comes back to the World, and the panel's trophy turns it
+// over to the leaderboard (the hub, then a board with its podium) without
+// leaving the World, with a back arrow to the games. In the Garden, tapping the
 // arcade walks you there and opens it, and walking away closes it. Also the Games list's coins
 // and who's playing.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -20,7 +22,7 @@ const TIMEOUT_MS = 60_000;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 430, height: 900 } });
+const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
 
 const failures = [];
@@ -51,6 +53,23 @@ try {
   await expect("the Games list shows who's playing Mystic Man", shown("games-playing-runner"));
   await page.screenshot({ path: `${OUT}/games-list.png` });
 
+  // Start on the Garden's Café pad, away from the arcade: home, then back,
+  // since a trip to the Garden lands you on the pad. A run ends by the arcade,
+  // and in reach of it the panel is the one that closes when you walk off, so
+  // a second run straight after failed the walk below.
+  const travel = async (entry, place) => {
+    await id("world-title").click();
+    await id("world-menu").waitFor();
+    const go = page.getByTestId(`world-menu-${entry}`);
+    if ((await go.count()) > 0) await go.click();
+    else await id("world-menu-close").click();
+    await page.waitForFunction((want) => new RegExp(want, "i").test(document.querySelector('[data-testid="world-title"]')?.textContent ?? ""), place, { timeout: 30_000 });
+  };
+  await page.goto(`${BASE}/world`);
+  await id("world-title").waitFor();
+  await travel("home", "home");
+  await travel("garden", "garden");
+
   // The arcade over the World, which keeps going: a tap on the ground below
   // the panel walks, and the panel stays.
   await openArcade();
@@ -75,16 +94,23 @@ try {
   await expect("leaving the game comes back to the World with the arcade closed", (async () => !(await shown("world-arcade")))());
   await page.screenshot({ path: `${OUT}/back-in-world.png` });
 
-  // The leaderboard from the arcade shows the podium; back, the arcade's still open.
+  // The trophy turns the panel over to the leaderboard, in the World: the
+  // hub, a board with its podium, and back to the games.
   await openArcade();
   await id("games-open-leaderboard").click();
-  await page.waitForURL(/\/games\/leaderboard/);
+  await expect("the trophy opens the leaderboard's hub in the panel", id("leaderboard-hub").waitFor({ timeout: 20_000 }).then(() => true, () => false));
+  await expect("the leaderboard opens over the World, not instead of it", (async () => /\/world/.test(page.url()) && (await shown("world-stage")))());
+  await page.screenshot({ path: `${OUT}/arcade-hub.png` });
+  await id("leaderboard-hub-runner").click();
   await id("leaderboard-podium").waitFor({ timeout: 30_000 }).catch(() => {});
   for (const step of [1, 2, 3]) await expect(`the podium has its step ${step}`, shown(`podium-step-${step}`));
+  await expect("the podium is inside the arcade panel", page.getByTestId("world-arcade").getByTestId("leaderboard-podium").first().isVisible());
   await page.screenshot({ path: `${OUT}/podium.png` });
-  await page.goBack();
-  await id("world-stage").waitFor();
-  await expect("back from the leaderboard, the arcade is still open", id("world-arcade").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await id("games-panel-back").click();
+  await expect("back from the board is the hub", id("leaderboard-hub").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await id("games-panel-back").click();
+  await expect("back from the hub is the arcade's games", id("games-open-runner").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await expect("the arcade is still open", shown("world-arcade"));
 
   // Tapping the arcade walks you to it and opens its games; walking away
   // from it closes them, and tapping it again opens them again. The Chapel
@@ -139,6 +165,13 @@ try {
   await page.waitForTimeout(1_500);
   await page.screenshot({ path: `${OUT}/arcade-walked-away.png` });
   await expect("back at the arcade, a tap opens its games again", tapArcade());
+  // Leave standing away from the arcade. The World remembers where you stood, and a run that starts
+  // beside the arcade has its panel close on the first walk ("the arcade stays open while you walk"
+  // failed one run in three when this check ran three times in a row).
+  const end = await id("world-me").boundingBox();
+  await page.mouse.click(end.x + end.width / 2 + farStage.width * 0.35, end.y + end.height / 2 - 60);
+  // The server has where the walk ends as it starts, so there's nothing more to wait for.
+  await id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).catch(() => {});
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
   await page.screenshot({ path: `${OUT}/failed-error.png` }).catch(() => {});
@@ -149,7 +182,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Arcade and podium: coins and who's playing on the Games list; the arcade over the World stays while you walk; a game and back to the World; the leaderboard's podium and back to the arcade; walking away from the arcade closes it."
+    ? "Arcade and podium: coins and who's playing on the Games list; the arcade over the World stays while you walk; a game and back to the World; the leaderboard's hub and podium inside the arcade and back to its games; walking away from the arcade closes it."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

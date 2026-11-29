@@ -8,6 +8,29 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.36] - 2026-11-30
+
+### Added
+- **The leaderboard opens on one list of every game.** Each row shows the game, who leads it and their score, and your place ("You: 4th", or "No score yet"). A board whose coins are still waiting for 10 players says how many it has. Tap a row for that game's full board.
+- **The leaderboard is inside the garden's Arcade pop-up.** The trophy turns the pop-up over to the leaderboard without leaving the garden: the list of games, then a game's board with its podium, and a back arrow to the games. It's the same list and boards as the Leaderboard screen.
+- **The Arcade and Games lists show your place beside your best**, as in "Best 4,210 · 3rd".
+
+### Changed
+- **A game's board no longer sits under a tab for every game.** The row of tabs had run out of room at six games. A board now has the game as its title and a small "3 of 6" with dots where the tabs were; swiping left or right still moves between games, and arrows either side do the same with a mouse. Back from a board is the list. A link to one game's board (a "just beat you" notification) still opens it directly.
+
+## [2.14.35] - 2026-11-30
+
+### Added
+- A unit test holds the web checks' fixed waits (`waitForTimeout`) to a budget per check that can only go down; a new check gets none unless its entry in `scripts/verify/sleep-budget.json` says how many.
+
+### Changed
+- Verify's checks see the same inputs every run: every sweep and check page reads Sydney time in en-AU (CI runs in UTC), and on verify's and the CI sweep's local backends mahjong deals the same hands from the same dice (`VERIFY_RANDOM_SEED`, set nowhere else).
+- The web mahjong check waits for the table's state instead of fixed pauses, and leaves its table when it fails, so one failure no longer takes the World checks after it down too.
+
+### Fixed
+- A full verify run no longer fails small-targets in its after phase: the seeded event ended an hour after the run's seed time, so by the after-phase checks the roll call counted it as over and hid "Add guest". It now runs six hours past it.
+- Two web checks pass when run straight after themselves, as CI's checks ×3 runs them: home-furniture puts the seeded room back before it starts (a run moved the sofa and placed a second chair), and arcade-podium starts on the Garden's Café pad (a run ended by the arcade, where the panel closes as you walk off). coins-rewin can't yet (a second run replays the first's scores), so it's quarantined with its reason in `scripts/verify/quarantine.json`.
+
 ## [2.14.34] - 2026-11-30
 
 ### Changed
