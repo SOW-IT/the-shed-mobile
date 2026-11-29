@@ -81,6 +81,21 @@ module.exports = defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
+    // The same commit gives the same screenshots on CI (UTC) and this Mac
+    // (Sydney): every page the sweep and the checks open pins its time zone
+    // and locale (scripts/lib/pinnedBrowser.mjs).
+    files: ["scripts/**/*.mjs"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name=/^new(Page|Context)$/][callee.object.name=/^(browser|chromium)$/]:not(:has(ObjectExpression > SpreadElement > Identifier[name='PINNED']))",
+          message: "Open pages with { ...PINNED, ... } from scripts/lib/pinnedBrowser.mjs, so times read the same on CI and this Mac.",
+        },
+      ],
+    },
+  },
+  {
     files: ["**/*.ts", "**/*.tsx"],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: __dirname },

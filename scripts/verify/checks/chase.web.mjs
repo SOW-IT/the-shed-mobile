@@ -12,6 +12,7 @@
 // Pro Max's.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -33,7 +34,7 @@ const failures = [];
 const consoleErrors = [];
 
 const run = async (label, steps) => {
-  const page = await browser.newPage({ viewport: { width: 430, height: 900 } });
+  const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on("pageerror", (error) => consoleErrors.push(`${label}: ${String(error).split("\n")[0]}`));
   try {

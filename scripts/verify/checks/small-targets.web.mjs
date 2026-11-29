@@ -16,6 +16,7 @@
 // half faded, which read as a dimmed screen.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -31,7 +32,7 @@ const DESKTOP = { width: 1280, height: 800 };
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: DESKTOP });
+const page = await browser.newPage({ ...PINNED, viewport: DESKTOP });
 page.setDefaultTimeout(TIMEOUT_MS);
 const failures = [];
 const passed = [];

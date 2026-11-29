@@ -8,6 +8,7 @@
 // above them does), so a pad is clicked at its middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -29,7 +30,7 @@ const HUD = ["world-title", "world-log-row", "world-chat-input"];
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const page = await browser.newPage({ viewport: { width: WINDOWS[0].width, height: WINDOWS[0].height } });
+const page = await browser.newPage({ ...PINNED, viewport: { width: WINDOWS[0].width, height: WINDOWS[0].height } });
 page.setDefaultTimeout(TIMEOUT_MS);
 
 const titled = (pattern) =>
