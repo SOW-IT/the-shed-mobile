@@ -9,7 +9,7 @@ import { GoldCoin } from "./GoldCoin";
 const NATIVE = Platform.OS !== "web";
 const gold = fixedColours.games.coin;
 
-/** Pops up on the game-over card when the run's place on the leaderboard paid coins, saying which place. */
+/** Pops up on the game-over card when the run's place on the leaderboard paid coins, saying which place, and "again" for winning 1st back. */
 export const CoinGain = ({ runId, game }: { runId: string | null; game: GameId }) => {
   const payout = usePaid(runId);
   const coins = payout?.coins ?? 0;
@@ -22,7 +22,7 @@ export const CoinGain = ({ runId, game }: { runId: string | null; game: GameId }
     return () => run.stop();
   }, [coins, pop]);
   if (coins <= 0) return null;
-  const why = payout?.place === undefined ? null : `${ordinal(payout.place)} place on ${GAME_INFO[game].title}`;
+  const why = payout?.place === undefined ? null : `${ordinal(payout.place)} place${payout.again ? " again" : ""} on ${GAME_INFO[game].title}`;
   return (
     <Animated.View
       style={[

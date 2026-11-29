@@ -29,6 +29,14 @@ export const boardOf = (game: GameId, version: GameVersion = 1): string =>
  */
 export const placePayout = (place: number, paidOnBoard: number): number => Math.max(0, coinsForPlace(place) - paidOnBoard);
 
+/**
+ * What winning 1st back pays, after someone else took it from you: the first
+ * time on a board, then every time after. 1st place itself pays once.
+ */
+const REWIN_COINS = { first: 25, later: 10 } as const;
+
+export const rewinPayout = (wonBackBefore: boolean): number => (wonBackBefore ? REWIN_COINS.later : REWIN_COINS.first);
+
 export const ordinal = (place: number): string => {
   const tens = place % 100;
   if (tens >= 11 && tens <= 13) return `${place}th`;

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
-import { boardOf, coinDay, PLACE_COINS, placePayout, START_COINS } from "../shared/coins";
+import { boardOf, coinDay, PLACE_COINS, placePayout, rewinPayout, START_COINS } from "../shared/coins";
 import type { GameId, GameVersion } from "../shared/games";
 import { Ctx, optionalEmail } from "./model";
 
@@ -19,8 +19,11 @@ export const ensureWallet = async (ctx: MutationCtx, email: string, now: number)
   return (await ctx.db.get("worldWallets", id))!;
 };
 
-/** What a run paid, and for which place, when it paid anything. */
-export type RunPayout = { coins: number; place?: number };
+/**
+ * What a run paid, and for which place, when it paid anything. `again` marks
+ * a payout for winning 1st back after someone else took it.
+ */
+export type RunPayout = { coins: number; place?: number; again?: true };
 
 /** What a run already paid, so a resent run gets the same answer and no more coins. */
 export const paidForRun = async (ctx: MutationCtx, email: string, runId: string): Promise<RunPayout | null> => {
@@ -29,7 +32,22 @@ export const paidForRun = async (ctx: MutationCtx, email: string, runId: string)
     .withIndex("by_email_and_runId", (q) => q.eq("email", email).eq("runId", runId))
     .first();
   if (!row) return null;
-  return row.place === undefined ? { coins: row.delta } : { coins: row.delta, place: row.place };
+  if (row.place === undefined) return { coins: row.delta };
+  return row.kind === "rewin" ? { coins: row.delta, place: row.place, again: true } : { coins: row.delta, place: row.place };
+};
+
+/** A board's place payouts to someone. Each climbs, so there is at most one per place. */
+const placePayouts = (ctx: MutationCtx, email: string, board: string) =>
+  ctx.db
+    .query("coinLedger")
+    .withIndex("by_email_and_board_and_kind", (q) => q.eq("email", email).eq("board", board).eq("kind", "game"))
+    .take(PLACE_COINS.length);
+
+const credit = async (ctx: MutationCtx, email: string, coins: number, now: number) => {
+  const wallet = await ensureWallet(ctx, email, now);
+  const day = coinDay(now);
+  const today = wallet.earnedDay === day ? wallet.earnedToday : 0;
+  await ctx.db.patch("worldWallets", wallet._id, { balance: wallet.balance + coins, earnedDay: day, earnedToday: today + coins });
 };
 
 /**
@@ -46,20 +64,37 @@ export const awardPlace = async (
   now: number
 ): Promise<RunPayout | null> => {
   const board = boardOf(run.game, run.version);
-  // Each payout climbs, so a board has paid someone at most once per place.
-  const paid = await ctx.db
-    .query("coinLedger")
-    .withIndex("by_email_and_board", (q) => q.eq("email", email).eq("board", board))
-    .take(PLACE_COINS.length);
+  const paid = await placePayouts(ctx, email, board);
   const paidOnBoard = paid.reduce((sum, row) => sum + row.delta, 0);
   const coins = placePayout(place, paidOnBoard);
   if (coins === 0) return null;
-  const wallet = await ensureWallet(ctx, email, now);
-  const day = coinDay(now);
-  const today = wallet.earnedDay === day ? wallet.earnedToday : 0;
-  await ctx.db.patch("worldWallets", wallet._id, { balance: wallet.balance + coins, earnedDay: day, earnedToday: today + coins });
+  await credit(ctx, email, coins, now);
   await ctx.db.insert("coinLedger", { email, delta: coins, kind: "game", runId: run.runId, game: run.game, place, board, at: now });
   return { coins, place };
+};
+
+/**
+ * Pays a run that took 1st back, outright, from someone who had passed this
+ * person: 25 the first time on a board, 10 every time after. Returns null
+ * when the board never paid them for 1st, so a first 1st pays only its 50.
+ */
+export const awardRewin = async (
+  ctx: MutationCtx,
+  email: string,
+  run: { runId: string; game: GameId; version?: GameVersion },
+  now: number
+): Promise<RunPayout | null> => {
+  const board = boardOf(run.game, run.version);
+  const paid = await placePayouts(ctx, email, board);
+  if (!paid.some((row) => row.place === 1)) return null;
+  const before = await ctx.db
+    .query("coinLedger")
+    .withIndex("by_email_and_board_and_kind", (q) => q.eq("email", email).eq("board", board).eq("kind", "rewin"))
+    .first();
+  const coins = rewinPayout(before !== null);
+  await credit(ctx, email, coins, now);
+  await ctx.db.insert("coinLedger", { email, delta: coins, kind: "rewin", runId: run.runId, game: run.game, place: 1, board, at: now });
+  return { coins, place: 1, again: true };
 };
 
 export const mine = query({

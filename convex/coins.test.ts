@@ -85,7 +85,7 @@ describe("coins", () => {
     expect(await balanceOf(t)).toBe(START_COINS + 50);
   });
 
-  test("a place pays once: knocked off 1st and back again pays nothing", async () => {
+  test("a place pays once: knocked off 1st and climbing back to 2nd pays nothing", async () => {
     const t = newConvex();
     await submit(t, [run("flappy", 500)]);
     await submit(t, [run("flappy", 600)], BEN);
@@ -93,7 +93,6 @@ describe("coins", () => {
     await submit(t, [run("flappy", 800)], DAN);
     expect(await asUser(t, ANNA).query(api.gameScores.myLeaderboardPlace, { game: "flappy" })).toEqual({ score: 500, rank: 4 });
     expect((await submit(t, [run("flappy", 750)])).coins).toEqual([]);
-    expect((await submit(t, [run("flappy", 900)])).coins).toEqual([]);
     expect(await balanceOf(t)).toBe(START_COINS + 50);
   });
 
@@ -191,5 +190,89 @@ describe("coins", () => {
     const result = await submit(t, [{ ...run("flappy", 800, "run-too-fast"), durationMs: 1000 }]);
     expect(result.coins).toEqual([]);
     expect(await balanceOf(t)).toBe(START_COINS);
+  });
+});
+
+describe("winning 1st back", () => {
+  /** Anna takes 1st (50), then Ben passes her. */
+  const knockedOff = async (t: T) => {
+    expect((await submit(t, [run("flappy", 500, "run-anna-first")])).coins).toEqual([{ runId: "run-anna-first", coins: 50, place: 1 }]);
+    await submit(t, [run("flappy", 600)], BEN);
+  };
+
+  test("pays 25 the first time, then 10 every time after, with no cap", async () => {
+    const t = newConvex();
+    await knockedOff(t);
+    expect((await submit(t, [run("flappy", 700, "run-back-1")])).coins).toEqual([{ runId: "run-back-1", coins: 25, place: 1, again: true }]);
+    await submit(t, [run("flappy", 800)], BEN);
+    expect((await submit(t, [run("flappy", 900, "run-back-2")])).coins).toEqual([{ runId: "run-back-2", coins: 10, place: 1, again: true }]);
+    await submit(t, [run("flappy", 1000)], CARA);
+    expect((await submit(t, [run("flappy", 1100, "run-back-3")])).coins).toEqual([{ runId: "run-back-3", coins: 10, place: 1, again: true }]);
+    expect(await balanceOf(t)).toBe(START_COINS + 50 + 25 + 10 + 10);
+    expect(await asUser(t, ANNA).query(api.coins.mine, {})).toMatchObject({ earnedToday: 95 });
+    expect(await ledger(t)).toContainEqual(
+      expect.objectContaining({ kind: "rewin", delta: 25, runId: "run-back-1", game: "flappy", place: 1, board: boardOf("flappy") })
+    );
+  });
+
+  test("four re-wins on a board all pay, and 2nd and 3rd on it still pay as before", async () => {
+    const t = newConvex();
+    await knockedOff(t);
+    for (let i = 0; i < 4; i++) {
+      await submit(t, [run("flappy", 1000 + i * 200)], BEN);
+      await submit(t, [run("flappy", 1100 + i * 200)]);
+    }
+    expect(await balanceOf(t)).toBe(START_COINS + 50 + 25 + 10 * 3);
+    expect((await submit(t, [run("flappy", 100, "run-cara-3")], CARA)).coins).toEqual([{ runId: "run-cara-3", coins: 10, place: 3 }]);
+    expect((await submit(t, [run("flappy", 1650, "run-cara-2")], CARA)).coins).toEqual([{ runId: "run-cara-2", coins: 15, place: 2 }]);
+  });
+
+  test("beating your own best while still 1st pays nothing", async () => {
+    const t = newConvex();
+    await submit(t, [run("flappy", 500)]);
+    await submit(t, [run("flappy", 400)], BEN);
+    expect((await submit(t, [run("flappy", 600)])).coins).toEqual([]);
+    expect(await balanceOf(t)).toBe(START_COINS + 50);
+  });
+
+  test("tying whoever passed you for 1st beats nobody and pays nothing", async () => {
+    const t = newConvex();
+    await knockedOff(t);
+    expect((await submit(t, [run("flappy", 600)])).coins).toEqual([]);
+    expect(await balanceOf(t)).toBe(START_COINS + 50);
+  });
+
+  test("sharing 1st and then going clear of the other person isn't winning it back", async () => {
+    const t = newConvex();
+    await submit(t, [run("flappy", 500)]);
+    await submit(t, [run("flappy", 500)], BEN);
+    expect((await submit(t, [run("flappy", 600)])).coins).toEqual([]);
+  });
+
+  test("taking 1st for the first time after being passed pays its 50, not a re-win", async () => {
+    const t = newConvex();
+    await podium(t);
+    await submit(t, [run("flappy", 850)]);
+    expect((await submit(t, [run("flappy", 950, "run-first-time")])).coins).toEqual([{ runId: "run-first-time", coins: 25, place: 1 }]);
+    expect(await balanceOf(t)).toBe(START_COINS + 50);
+  });
+
+  test("a resent re-win pays once and gets the same answer", async () => {
+    const t = newConvex();
+    await knockedOff(t);
+    const back = run("flappy", 700, "run-back-resent");
+    await submit(t, [back]);
+    expect((await submit(t, [back])).coins).toEqual([{ runId: "run-back-resent", coins: 25, place: 1, again: true }]);
+    expect((await submit(t, [back, back])).coins).toEqual([{ runId: "run-back-resent", coins: 25, place: 1, again: true }]);
+    expect(await balanceOf(t)).toBe(START_COINS + 75);
+  });
+
+  test("each board counts its own re-wins", async () => {
+    const t = newConvex();
+    await knockedOff(t);
+    await submit(t, [run("flappy", 700)]);
+    await submit(t, [run("runner", 500)]);
+    await submit(t, [run("runner", 600)], BEN);
+    expect((await submit(t, [run("runner", 700, "run-runner-back")])).coins).toEqual([{ runId: "run-runner-back", coins: 25, place: 1, again: true }]);
   });
 });
