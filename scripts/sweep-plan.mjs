@@ -4,6 +4,7 @@
 // run it before `npm ci` and skip installs entirely on static-only PRs.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
+import { shardCount } from "./lib/sweepShards.mjs";
 import { allRoutes, classify, formatSweepSummary, isVersionOnlyDiff, planSweep, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const arg = (name, fallback) => {
@@ -84,7 +85,10 @@ if (full) {
   }
 }
 
-const summary = formatSweepSummary(plan, { bumped, base: baseLabel });
+const shards = plan.run ? Math.max(1, shardCount(plan.routes.length)) : 0;
+const summary = `${formatSweepSummary(plan, { bumped, base: baseLabel })}${
+  shards > 0 ? `\n\nSplit across ${shards} job${shards === 1 ? "" : "s"}.` : ""
+}`;
 console.log(summary);
 
 if (stepSummary) {
@@ -96,5 +100,10 @@ if (githubOutput) {
   if (/[\r\n]/.test(routesOut)) {
     throw new Error("Sweep routes contain an unexpected newline");
   }
-  appendFileSync(githubOutput, `run=${plan.run}\ntier=${plan.tier}\nroutes=${routesOut}\n`);
+  // shards: the matrix CI's sweep jobs run, e.g. [1,2,3,4]; total is its length.
+  const matrix = JSON.stringify(Array.from({ length: shards }, (_, index) => index + 1));
+  appendFileSync(
+    githubOutput,
+    `run=${plan.run}\ntier=${plan.tier}\nroutes=${routesOut}\nshards=${matrix}\nshard-total=${shards}\n`,
+  );
 }

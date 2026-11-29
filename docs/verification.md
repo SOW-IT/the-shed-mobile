@@ -75,6 +75,9 @@ on pull requests (`scripts/sweep-plan.mjs`): static-only PRs skip Playwright,
 local Convex and Expo (unless sweep or CI tooling itself changed), area PRs
 sweep smoke plus the matched area's routes across all four roles, and core or
 unmapped changes — as well as every push to `main` — sweep every screen.
+The plan also splits the screens across up to four parallel jobs
+(`scripts/lib/sweepShards.mjs`); `node scripts/sweep.mjs --shard 2/4` opens
+the same screens as CI's second shard.
 
 ## Setup and teardown
 

@@ -12,10 +12,33 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# The "main requires ci" ruleset needs two checks by these exact names: `ci`
+# and "Web sweep (affected screens on PRs, every screen on main)". Both are
+# now small jobs that wait for the parallel ones and pass only when they did,
+# so the names (and scripts/lib/prChecks.mjs) stay as they were. The parallel
+# jobs' names must not start with "ci" or "Web sweep".
+
 jobs:
-  ci:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint (whole repo, warnings fail)
+        run: npx eslint . --max-warnings 0
+
+  static:
+    name: Typecheck, knip and Expo versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,22 +52,78 @@ jobs:
         env:
           EXPO_OFFLINE: "1"
         run: npx expo install --check
-      - name: Lint (whole repo, warnings fail)
-        run: npx eslint . --max-warnings 0
       - name: No unused files, exports or dependencies
         run: npx knip
       - name: Typecheck
         run: npx tsc --noEmit
-      - name: Backend tests (with coverage thresholds)
-        run: npm run test:coverage
 
-  web-sweep:
-    name: Web sweep (affected screens on PRs, every screen on main)
+  test:
+    name: Tests (shard ${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      CI: "1"
-      SWEEP_E2E_SECRET: sweep-only-secret
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # One shard covers a quarter of the code, so the thresholds are checked
+      # once, by `ci`, on the merged coverage (vitest.config.ts).
+      - name: Tests with coverage (this shard)
+        env:
+          COVERAGE_THRESHOLDS: "off"
+        run: npx vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob --outputFile.blob="$RUNNER_TEMP/vitest-blob/blob-${{ matrix.shard }}.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: ${{ runner.temp }}/vitest-blob/
+          retention-days: 1
+          if-no-files-found: error
+
+  ci:
+    needs: [lint, static, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Lint, typecheck, knip and every test shard passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: vitest-blob-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/vitest-blob
+      - name: Coverage thresholds over every shard
+        run: npx vitest run --merge-reports="$RUNNER_TEMP/vitest-blob" --coverage
+
+  sweep-plan:
+    name: Plan web sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      routes: ${{ steps.plan.outputs.routes }}
+      shards: ${{ steps.plan.outputs.shards }}
+      shard-total: ${{ steps.plan.outputs.shard-total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +132,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
       - name: Plan web sweep
         id: plan
         run: |
@@ -62,16 +140,51 @@ jobs:
           else
             node scripts/sweep-plan.mjs --full
           fi
-      - if: steps.plan.outputs.run == 'true'
-        run: npm ci
+
+  sweep:
+    name: Sweep screens (shard ${{ matrix.shard }} of ${{ needs.sweep-plan.outputs.shard-total }})
+    needs: sweep-plan
+    if: needs.sweep-plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      # Every shard finishes, so one run lists every broken screen.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.sweep-plan.outputs.shards) }}
+    env:
+      CI: "1"
+      SWEEP_E2E_SECRET: sweep-only-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      # Metro's transform cache (Expo keeps it in $TMPDIR/metro-cache),
+      # kept between runs, one per lockfile. Entries are keyed by content, so
+      # a cache from an older commit only saves time, never changes a bundle.
+      - name: Restore Metro's cache
+        id: metro-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: metro-web-${{ runner.os }}-${{ hashFiles('package-lock.json', 'babel.config.js') }}
+      - name: Restore the local Convex backend binary
+        id: convex-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/convex/binaries
+          key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: convex-backend-${{ runner.os }}-
+      - run: npm ci
       - name: Install Chromium for Playwright
-        if: steps.plan.outputs.run == 'true'
         run: npx playwright install --with-deps chromium
       - name: Start a local Convex backend and seed it
-        if: steps.plan.outputs.run == 'true'
         run: bash scripts/sweep-backend.sh
       - name: Start the web app
-        if: steps.plan.outputs.run == 'true'
         run: |
           nohup npx expo start --web --port 8082 > metro.log 2>&1 &
           for _ in $(seq 1 90); do
@@ -80,22 +193,51 @@ jobs:
           done
           curl -sf http://localhost:8082/ >/dev/null
       - name: Sweep screens
-        if: steps.plan.outputs.run == 'true'
         env:
-          SWEEP_ROUTES: ${{ steps.plan.outputs.routes }}
+          SWEEP_ROUTES: ${{ needs.sweep-plan.outputs.routes }}
+          SWEEP_SHARD: ${{ matrix.shard }}/${{ needs.sweep-plan.outputs.shard-total }}
         run: |
           if [ -n "$SWEEP_ROUTES" ]; then
-            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --routes "$SWEEP_ROUTES"
+            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --routes "$SWEEP_ROUTES"
           else
-            node scripts/sweep.mjs --base http://localhost:8082 --out sweep
+            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD"
           fi
+      - name: Save Metro's cache
+        if: always() && matrix.shard == 1 && steps.metro-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: metro-web-${{ runner.os }}-${{ hashFiles('package-lock.json', 'babel.config.js') }}
+      - name: Save the local Convex backend binary
+        if: always() && matrix.shard == 1 && steps.convex-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/convex/binaries
+          key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Keep the screenshots and logs
-        if: always() && steps.plan.outputs.run == 'true'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: web-sweep
+          name: web-sweep-${{ matrix.shard }}
           path: |
             sweep/
             metro.log
             convex-dev.log
           retention-days: 7
+
+  web-sweep:
+    name: Web sweep (affected screens on PRs, every screen on main)
+    needs: [sweep-plan, sweep]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every planned shard passed
+        env:
+          PLAN: ${{ needs.sweep-plan.result }}
+          RUN: ${{ needs.sweep-plan.outputs.run }}
+          SWEEP: ${{ needs.sweep.result }}
+        run: |
+          echo "plan: $PLAN, screens to sweep: ${RUN:-unknown}, shards: $SWEEP"
+          [ "$PLAN" = "success" ] || exit 1
+          if [ "$RUN" = "true" ]; then [ "$SWEEP" = "success" ]; else echo "Nothing to sweep."; fi

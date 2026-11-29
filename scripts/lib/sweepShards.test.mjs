@@ -1,0 +1,73 @@
+import { describe, expect, test } from "vitest";
+import { MAX_SHARDS, parseShard, shardCount, shardScreens } from "./sweepShards.mjs";
+
+describe("shardCount", () => {
+  test("no routes, no shards", () => {
+    expect(shardCount(0)).toBe(0);
+  });
+
+  test("a small scoped sweep stays in one job", () => {
+    expect(shardCount(5)).toBe(1);
+    expect(shardCount(15)).toBe(1);
+  });
+
+  test("grows with the screens and stops at the cap", () => {
+    expect(shardCount(16)).toBe(2);
+    expect(shardCount(40)).toBe(3);
+    expect(shardCount(81)).toBe(MAX_SHARDS);
+    expect(shardCount(500)).toBe(MAX_SHARDS);
+  });
+
+  test("counts screens, not routes", () => {
+    expect(shardCount(30, 1)).toBe(1);
+    expect(shardCount(30, 4)).toBe(2);
+  });
+});
+
+describe("parseShard", () => {
+  test("absent means the whole sweep", () => {
+    expect(parseShard(undefined)).toBeNull();
+    expect(parseShard(null)).toBeNull();
+  });
+
+  test("reads i/n", () => {
+    expect(parseShard("2/4")).toEqual({ index: 2, total: 4 });
+    expect(parseShard("1/1")).toEqual({ index: 1, total: 1 });
+  });
+
+  test.each(["0/4", "5/4", "1/0", "a/b", "2", "", "-1/4"])("rejects %j", (value) => {
+    expect(() => parseShard(value)).toThrow(/--shard/);
+  });
+});
+
+describe("shardScreens", () => {
+  const roles = ["out", "leader", "staff", "admin"];
+  const routes = ["/a", "/b", "/c", "/d", "/e"];
+  const flatten = (groups) => groups.flatMap(({ role, routes: picked }) => picked.map((route) => `${role} ${route}`));
+
+  test("no shard opens everything", () => {
+    expect(shardScreens(roles, routes, null)).toEqual(roles.map((role) => ({ role, routes })));
+  });
+
+  test("shards split every screen exactly once, evenly", () => {
+    const all = flatten(shardScreens(roles, routes, null));
+    const shards = [1, 2, 3, 4].map((index) => flatten(shardScreens(roles, routes, { index, total: 4 })));
+    expect(shards.flat().sort()).toEqual([...all].sort());
+    expect(new Set(shards.flat()).size).toBe(all.length);
+    for (const shard of shards) expect(shard.length).toBe(5);
+  });
+
+  test("each shard mixes roles and routes", () => {
+    const first = shardScreens(roles, routes, { index: 1, total: 4 });
+    expect(first.map(({ role }) => role)).toEqual(["out", "leader", "staff", "admin"]);
+    expect(new Set(first.flatMap(({ routes: picked }) => picked)).size).toBeGreaterThan(1);
+  });
+
+  test("drops a role with nothing to open", () => {
+    expect(shardScreens(["out", "leader"], ["/a"], { index: 2, total: 2 })).toEqual([{ role: "leader", routes: ["/a"] }]);
+  });
+
+  test("one shard of one is the whole sweep", () => {
+    expect(shardScreens(roles, routes, { index: 1, total: 1 })).toEqual(roles.map((role) => ({ role, routes })));
+  });
+});

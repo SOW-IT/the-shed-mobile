@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { frameJudge } from "./lib/stableFrames.mjs";
+import { parseShard, shardScreens } from "./lib/sweepShards.mjs";
 import { allRoutes, resolveRoutes, routeSlug } from "./lib/verifyPlan.mjs";
 
 const arg = (name, fallback) => {
@@ -33,6 +34,14 @@ if (missingRoles.length > 0) {
 const map = JSON.parse(readFileSync(new URL("./verify/feature-map.json", import.meta.url), "utf8"));
 const routeArg = arg("routes", null);
 const routes = resolveRoutes(routeArg ? routeArg.split(",") : allRoutes(map), seed);
+// CI splits a sweep across jobs: "--shard 2/4" opens every 4th screen of the
+// role-by-route list, starting at the 2nd (scripts/lib/sweepShards.mjs).
+const shard = parseShard(arg("shard", null));
+const passes = shardScreens(roles, routes, shard);
+if (shard) {
+  const count = passes.reduce((sum, pass) => sum + pass.routes.length, 0);
+  console.log(`Shard ${shard.index} of ${shard.total}: ${count} of ${roles.length * routes.length} screens`);
+}
 
 const BROKEN = /something went wrong|unmatched route|this screen doesn't exist|configuration error/i;
 const SIGNED_OUT = /sign in with your sow account/i;
@@ -153,13 +162,14 @@ const warmWorld = async (email) => {
     await warm.close();
   }
 };
-const sweepsWorld = routes.some(({ route }) => route === "/world" || route.startsWith("/world?"));
+const opensWorld = ({ route }) => route === "/world" || route.startsWith("/world?");
+const sweepsWorld = passes.some(({ role: [, email], routes: picked }) => email && picked.some(opensWorld));
 const warmEmail = sweepsWorld ? roles.find(([, email]) => email)?.[1] : null;
 if (warmEmail && !(await warmWorld(warmEmail))) {
   console.log("World warm-up failed; leader's /world may count the World's build");
 }
 
-for (const [role, email] of roles) {
+for (const { role: [role, email], routes: passRoutes } of passes) {
   bundleBudgetMs = BUNDLE_BUDGET_MS;
   await openPage(`${BASE}/e2e-auth?signout=1`, { waitUntil: "domcontentloaded" });
   await settle(2500);
@@ -171,7 +181,7 @@ for (const [role, email] of roles) {
       continue;
     }
   }
-  for (const { template, route } of routes) {
+  for (const { template, route } of passRoutes) {
     const errors = [];
     const consoleErrors = [];
     const onError = (error) => errors.push(String(error).slice(0, 300));

@@ -19,12 +19,17 @@ export default defineConfig({
         "convex/http.ts",
         "convex/crons.ts",
       ],
-      thresholds: {
-        functions: 100,
-        lines: 100,
-        statements: 98,
-        branches: 92,
-      },
+      // CI's test shards each cover part of the code, so they turn the
+      // thresholds off and the `ci` job checks them on the merged coverage.
+      thresholds:
+        process.env.COVERAGE_THRESHOLDS === "off"
+          ? undefined
+          : {
+              functions: 100,
+              lines: 100,
+              statements: 98,
+              branches: 92,
+            },
     },
   },
 });
