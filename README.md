@@ -219,7 +219,7 @@ Ten workflows, in `.github/workflows/`:
 
 | Workflow | File | Trigger |
 | --- | --- | --- |
-| Lint, Typecheck & Test | `ci.yml` | every PR and push to `main`. Runs in parallel jobs: **Lint** lints the whole repo with warnings failing (`eslint . --max-warnings 0`); **Typecheck, knip and Expo versions** runs `tsc`, checks for unused files, exports and dependencies (`knip`), and runs `expo install --check` with `EXPO_OFFLINE=1`, so an Expo package that drifts from the versions the installed `expo` lists fails here rather than in an iOS release build. Offline, the check reads that list from the locked `expo` package instead of Expo's server, so a new Expo patch release can't turn `main` red on its own; patches move with a deliberate `npx expo install --fix`. **Tests** run in four shards (`vitest --shard`, thresholds off per shard), and the **`ci`** job, the one the `main` ruleset requires, passes only when every other job did and the merged coverage meets the thresholds in `vitest.config.ts`. The **Web sweep** uses `scripts/verify/feature-map.json` (`scripts/sweep-plan.mjs`) to decide which screens a PR can affect: static-only PRs skip Playwright, local Convex and Expo and pass straight away (unless sweep or CI tooling itself changed); feature PRs sweep the smoke routes and the affected area's routes; core or unmapped changes and pushes to `main` sweep every screen. The plan splits the screens (each route signed out and as a leader, a Head and an admin) across up to four **Sweep screens** jobs, about 60 screens each (`scripts/lib/sweepShards.mjs`, `scripts/sweep.mjs --shard i/n`). Each starts a throwaway local Convex backend, seeds it (`scripts/sweep-backend.sh`, `scripts/sweep-seed.mjs`), serves the web app and opens its screens with Playwright, failing on a crash screen or page error and keeping its screenshots as a run artifact (`web-sweep-<shard>`). Metro's transform cache and the local Convex backend binary are cached between runs. The **Web sweep (affected screens on PRs, every screen on main)** job, also required, passes when every shard did or there was nothing to sweep |
+| Lint, Typecheck & Test | `ci.yml` | every PR, every merge-queue group (`merge_group`, see [Merge queue](#merge-queue)) and every push to `main`. Runs in parallel jobs: **Lint** lints the whole repo with warnings failing (`eslint . --max-warnings 0`); **Typecheck, knip and Expo versions** runs `tsc`, checks for unused files, exports and dependencies (`knip`), and runs `expo install --check` with `EXPO_OFFLINE=1`, so an Expo package that drifts from the versions the installed `expo` lists fails here rather than in an iOS release build. Offline, the check reads that list from the locked `expo` package instead of Expo's server, so a new Expo patch release can't turn `main` red on its own; patches move with a deliberate `npx expo install --fix`. **Tests** run in four shards (`vitest --shard`, thresholds off per shard), and the **`ci`** job, the one the `main` ruleset requires, passes only when every other job did and the merged coverage meets the thresholds in `vitest.config.ts`. The **Web sweep** uses `scripts/verify/feature-map.json` (`scripts/sweep-plan.mjs`) to decide which screens a PR can affect: static-only PRs skip Playwright, local Convex and Expo and pass straight away (unless sweep or CI tooling itself changed); feature PRs sweep the smoke routes and the affected area's routes; a merge-queue group sweeps what its PRs change since the `main` it was built on, by the same rules; core or unmapped changes and pushes to `main` sweep every screen. The plan splits the screens (each route signed out and as a leader, a Head and an admin) across up to four **Sweep screens** jobs, about 60 screens each (`scripts/lib/sweepShards.mjs`, `scripts/sweep.mjs --shard i/n`). Each starts a throwaway local Convex backend, seeds it (`scripts/sweep-backend.sh`, `scripts/sweep-seed.mjs`), serves the web app and opens its screens with Playwright, failing on a crash screen or page error and keeping its screenshots as a run artifact (`web-sweep-<shard>`). Metro's transform cache and the local Convex backend binary are cached between runs. The **Web sweep (affected screens on PRs, every screen on main)** job, also required, passes when every shard did or there was nothing to sweep |
 | Convex Deploy | `convex-deploy.yml` | after each EAS Update run on `main` has finished (succeeded, failed or timed out, not cancelled) → deploys the **prod** backend for the commit that run was for. It deploys nothing if `main` has moved on since, because the Convex Deploy after that newer merge's EAS Update deploys it. `workflow_dispatch` deploys prod **only when run from `main`**. From any other ref it deploys a *preview* named after the branch (`--preview-name`), not prod |
 | Convex Deploy (dev) | `convex-deploy-dev.yml` | after each Release version run for a push to `main` has succeeded (a failed one deploys nothing until it is rerun; one with no release credential succeeds), first of the deploys, and only for a commit that is still `main`'s tip (a merge that Release version numbered skips here; the run for its `chore(release)` commit deploys) → deploys the same functions and schema to the shared **dev** backend (`successful-lynx-56`), which the staging app, the dev web app and local runs use, so a staging build of `main` never calls a function dev doesn't have. Skips with a notice when `CONVEX_DEPLOY_KEY_DEV` isn't set, and refuses a key that isn't a dev key for `successful-lynx-56`, saying so plainly when the key is incomplete (the whole value starts with `dev:successful-lynx-56\|`). Run by hand from a branch to put that branch's functions on dev (do this before sending a branch to the staging app with EAS Staging); the next merge to `main` puts `main` back |
 | Deploy web (dev) | `deploy-web-dev.yml` | after each Convex Deploy (dev) run for a merge to `main` has finished (succeeded, failed or skipped for no key, not cancelled), for a commit that is still `main`'s tip, and by hand → publishes the dev web app to `the-shed-web-dev`, so it never ships ahead of the dev backend |
@@ -312,6 +312,68 @@ by the backup SA; a pre-created warehouse dataset still needs that
 BigQuery job fails on its own. A local zip converts
 with `node scripts/convex-export-to-bigquery.mjs --zip snapshot.zip --out bq-ndjson`.
 Manual fallbacks remain `npx convex deploy -y` and `npm run deploy:web`.
+
+### Merge queue
+
+The workflows are ready for GitHub's merge queue, which isn't switched on
+yet. Pull requests no longer touch the version files (Release version numbers
+`main` after each merge), so the queue can test each PR on top of the latest
+`main`, plus any PRs queued ahead of it, and merge them in order. Nobody has
+to merge `main` into a PR first.
+
+**What runs where.** The queue builds each group on a temporary
+`gh-readonly-queue/main/...` branch and sends a `merge_group` event. Only
+`ci.yml` listens for it, so a group gets both required checks, `ci` and
+**Web sweep (affected screens on PRs, every screen on main)**, and nothing
+else. The group's web sweep plans against `merge_group.base_sha` (the `main`
+it was built on), so it opens the screens its PRs can affect, and skips when
+they change none. When the group passes, its PRs land on `main` as one push.
+That push runs CI with the full sweep, and starts the deploy chain once:
+Release version → Convex Deploy (dev) → EAS Update → Convex Deploy, with
+Deploy web (dev) as before. A queue branch can't start a deploy, because
+Release version runs only on a push to `main`, and every later step is a
+`workflow_run` limited to `main`. `scripts/lib/mergeQueue.test.mjs` fails
+if a workflow change breaks either rule.
+
+**Turning it on** (repository admin, in the browser): Settings → Rules →
+Rulesets → **main requires ci** → Add rule → **Require merge queue**:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Merge method | Squash | Matches how PRs merge today: one `Title (#N)` commit each, which the Chat post looks up |
+| Build concurrency | 2 | Each group runs about 11 jobs (lint, static, four test shards, `ci`, the sweep plan and up to four sweep shards), and GitHub's Free plan runs 20 jobs at once, so two groups at a time leave room for PR runs |
+| Only merge non-failing pull requests | Yes | A failing PR never reaches `main`, even inside a group whose last PR passes |
+| Minimum group size | 1 | A lone PR merges without waiting |
+| Maximum group size | 5 | Several ready PRs merge as one push, and Release version gives them one version |
+| Wait time to meet minimum group size | 5 minutes | Barely matters with a minimum of 1 |
+| Status check timeout | 60 minutes | A sweep shard has 25 minutes; this covers a queued runner and one slow shard |
+
+Keep **Require status checks to pass** with the same two checks. The
+ruleset's bypass list (deploy keys, *always*) covers the new rule too, so
+Release version's `RELEASE_DEPLOY_KEY` push of `chore(release)` still goes
+straight to `main`.
+
+**After each merge.** Release version pushes a `chore(release)` commit
+straight to `main`, about a minute after the merge. GitHub will probably
+rebuild any group that was built on the `main` before that commit, so the
+group's PRs run CI again. If that happens a lot, raise the maximum group
+size so more PRs share each release.
+
+**For agents and the orchestrator:**
+
+- `gh pr merge <N> --auto` adds a PR to the queue. If its required checks
+  are still running, GitHub queues it once they pass; if they have passed, it
+  joins the queue straight away. The queue's own merge method applies, so
+  `--squash`, `--merge` and `--rebase` make no difference. Agents still never merge; only the orchestrator
+  queues PRs.
+- PR branches no longer need `main` merged in before they merge (the
+  ruleset doesn't require branches to be up to date). The home-made queue
+  (`~/agent-ops/merge-queue-*.sh`) and its main-merging helper can retire.
+- A group that fails removes the PR that broke it from the queue, and the PRs
+  behind it are rebuilt without it. Fix the PR and add it again. A push to a
+  queued PR also removes it from the queue.
+- `gh pr view <N> --json mergeStateStatus,autoMergeRequest` shows whether
+  a PR is waiting on auto-merge, and the PR's page shows its place in the queue.
 
 ### Releasing to TestFlight and the App Store
 
