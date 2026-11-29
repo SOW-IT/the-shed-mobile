@@ -36,6 +36,8 @@ const PHONE_BOARD = { width: GAME_VIEWS.chase.size, height: 700 };
 /** How long a clean turn's cue stays up, and its flash over the board. */
 const CLEAN_CUE_SECONDS = 0.9;
 const CLEAN_FLASH_SECONDS = 0.3;
+/** The corner drill's course (test builds only): its first corner turns right. */
+const CORNER_DRILL_SEED = 1;
 
 const KEYS: Record<string, Swipe> = {
   ArrowLeft: "left",
@@ -235,7 +237,7 @@ export const ChaseGame = ({
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => (chaseScene ? previewChase(chaseScene) : newChase(1)), [chaseScene]);
   const practice = !!autoplay || !!chaseDrill;
-  const latest = useLatest({ session, still: !!chaseScene, practice, lanes: !!chaseDrill?.lanes, stage, stageFailed, retryStage });
+  const latest = useLatest({ session, still: !!chaseScene, practice, lanes: !!chaseDrill?.lanes, cornerDrill: !!chaseDrill?.corners, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
 
@@ -247,7 +249,7 @@ export const ChaseGame = ({
   useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt * (corners && !inTurnWindow(state) ? 1 : slow), step)));
 
   const start = () => {
-    const { session: current, still, practice: unsaved, lanes, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
+    const { session: current, still, practice: unsaved, lanes, cornerDrill, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
     if (current.phase !== "ready" || still) return;
     // Not before the course can be drawn: a tap after a failed load tries it again.
     if (!ready) {
@@ -255,7 +257,9 @@ export const ChaseGame = ({
       return;
     }
     // A run that plays itself, or a drill, is never saved.
-    current.begin(lanes ? clearFirstStretch(newChase(newSeed())) : newChase(newSeed()), unsaved);
+    // The corner drill is always the same course, so a check knows which way its first corner turns.
+    const seed = cornerDrill ? CORNER_DRILL_SEED : newSeed();
+    current.begin(lanes ? clearFirstStretch(newChase(seed)) : newChase(seed), unsaved);
   };
 
   const move = (way: Swipe) => {

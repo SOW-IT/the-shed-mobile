@@ -345,6 +345,10 @@ describe("the track", () => {
     expect([...splits].sort()).toEqual(["-1,0,1>-1", "-1,0,1>0", "-1,0,1>1", "-1,0>-1", "-1,0>0", "-1,1>-1", "-1,1>1", "0,1>0", "0,1>1"]);
   });
 
+  test("the corner drill's course (seed 1, in ChaseGame) turns right at its first corner, which the iOS check swipes for", () => {
+    expect(waysOf(newChase(1).segments[0])).toEqual([1]);
+  });
+
   test("a test build's lane drill clears the first stretch, and only that", () => {
     const start = newChase(3);
     const drill = clearFirstStretch(start);
