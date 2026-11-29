@@ -105,8 +105,20 @@ describe("chat-notify.mjs", () => {
     expect(store.message.fallbackText).toContain("Building and submitting to the stores failed");
   });
 
+  test("reads the nightly staging decision from its result file", () => {
+    const result = join(dir, "staging-auto.json");
+    writeFileSync(
+      result,
+      JSON.stringify({ outcome: "dry-run", message: "Dry run: would build and submit staging iOS.", cap: 12, count: { since: "2026-11-01", ios: 4, android: 1, total: 5 } })
+    );
+    const post = JSON.parse(cli(["eas-staging-auto"], { JOB_STATUS: "success", RESULT_FILE: result, BUILDS_FILE: join(dir, "missing.json") }));
+    expect(post.message.fallbackText).toMatch(/^ℹ️ The SHED \S+ Dry run: staging iOS would build: Dry run: would build/);
+    const broken = JSON.parse(cli(["eas-staging-auto"], { JOB_STATUS: "failure", RESULT_FILE: join(dir, "missing.json") }));
+    expect(broken.message.fallbackText).toContain("the fingerprint check or the build count failed");
+  });
+
   test("prints every sample and refuses an unknown kind", () => {
     expect(cli(["samples"])).toContain("--- warehouse checks, problems");
-    expect(cli(["nope"])).toContain("Usage: chat-notify.mjs release|convex-deploy|eas-production|samples");
+    expect(cli(["nope"])).toContain("Usage: chat-notify.mjs release|convex-deploy|eas-production|eas-staging-auto|samples");
   });
 });
