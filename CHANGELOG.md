@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.19] - 2026-11-29
+
+### Fixed
+- The verify check for small targets waits for each screen to stop moving before its screenshot, and fails if the event attendance screen is left faded. Its event screenshot had caught the member rows halfway through fading in.
+
 ## [2.14.18] - 2026-11-29
 
 ### Fixed
