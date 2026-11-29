@@ -161,7 +161,7 @@ const isWater = (row: Row | undefined) => row?.kind === "planks" || row?.kind ==
  * anywhere. Either way, each clear stretch of a grass row below it has a
  * clear square above, so no stretch is a dead end.
  */
-const grassRow = (rng: Rng, index: number, below: Row | undefined, above: Row | undefined, bare = false): GrassRow => {
+const grassRow = (rng: Rng, index: number, below: Row | undefined, above: Row | undefined, bare = false, keep: readonly number[] = []): GrassRow => {
   const d = difficulty(index);
   const props: (PropKind | null)[] = Array.from({ length: C.cols }, () => null);
   const pads = [...padsOf(below), ...padsOf(above)];
@@ -189,6 +189,7 @@ const grassRow = (rng: Rng, index: number, below: Row | undefined, above: Row | 
       else for (let col = run[run.length - 1]; col <= low; col++) props[col] = null;
     }
   }
+  for (const col of keep) props[col] = null;
   const open = props.flatMap((prop, col) => (prop === null ? [col] : []));
   const coin = !bare && random(rng) < C.coinChance ? pick(rng, open) : null;
   return { kind: "grass", index, props, coin };
@@ -371,13 +372,14 @@ const withRows = (state: CrossingState): CrossingState => {
   return { ...state, seed: rng.seed, rows: rows.slice(cut), gen, firstRow, taken: state.taken.filter((index) => index >= firstRow) };
 };
 
-/** Clear grass rows before the first lane, and behind the start. */
-const START_ROWS = 2;
+/** Grass rows before the first stretch: the one you start on, bare, and two with the way ahead clear. */
+const START_ROWS = 3;
+const RUN_UP = [C.startCol - 1, C.startCol, C.startCol + 1];
 
 export const newCrossing = (seed: number): CrossingState => {
   const rng = { seed };
   const rows: Row[] = [];
-  for (let index = -C.behind; index < START_ROWS; index++) rows.push(grassRow(rng, index, rows[rows.length - 1], undefined, index === 0));
+  for (let index = -C.behind; index < START_ROWS; index++) rows.push(grassRow(rng, index, rows[rows.length - 1], undefined, index === 0, index > 0 ? RUN_UP : []));
   return withRows({
     seed: rng.seed,
     rows,

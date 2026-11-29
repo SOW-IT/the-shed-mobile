@@ -54,8 +54,21 @@ const playerX = async (page) => {
   const box = await id(page, "crossing-player").boundingBox();
   return box ? box.x + box.width / 2 : NaN;
 };
-/** A hop has landed. */
-const settle = (page) => page.waitForTimeout(350);
+/**
+ * Waits for something a hop changes, rather than for a fixed time: on a slow
+ * machine frames are long and the game's clock runs behind the wall's.
+ */
+const until = async (page, ok, ms = 8000) => {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (await ok()) return true;
+    await page.waitForTimeout(100);
+  }
+  return ok();
+};
+const scoreIs = (page, wanted) => until(page, async () => (await score(page)) === wanted);
+/** A hop that doesn't change the score or where you are across: long enough for it to land. */
+const settle = (page) => page.waitForTimeout(1200);
 
 await run("play", async (page) => {
   await page.goto(`${BASE}/games`);
@@ -71,50 +84,49 @@ await run("play", async (page) => {
   const board = await id(page, "crossing-board").boundingBox();
   const square = board.width / COLS;
   const oneSquare = (from, to, way) => Math.abs((to - from) * way - square) < square * 0.2;
+  /** You've come to rest a square from `from`, that way. */
+  const hoppedOne = (from, way) => until(page, async () => oneSquare(from, await playerX(page), way));
 
   // A key starts the run and is its first hop. The picker keeps the arrow
   // keys while it has focus (they step through the characters), so focus leaves it first.
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ArrowUp");
   await expect(page, "a key starts the run", id(page, "character-picker-crossing").waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false));
-  await settle(page);
-  await expect(page, `the key that starts the run is its first hop (score ${await score(page)})`, (await score(page)) === 1);
+  await expect(page, "the key that starts the run is its first hop", scoreIs(page, 1));
 
-  // The row after the start is grass too: sideways and back there are safe.
-  await page.keyboard.press("ArrowUp");
+  // One touch, one hop: a tap is a hop forward, a point. (The two rows
+  // after the start are grass: sideways and back there are safe.)
+  const area = await id(page, "game-play-area").boundingBox();
+  const y = area.y + area.height * 0.6;
+  const x = area.x + area.width * 0.3;
+  await page.mouse.click(x, y);
+  await expect(page, "a tap hops forward one row, a point", scoreIs(page, 2));
   await settle(page);
-  await expect(page, `a row forward is a point (score ${await score(page)})`, (await score(page)) === 2);
+  await expect(page, `a tap is one hop, not two (score ${await score(page)})`, (await score(page)) === 2);
   const middle = await playerX(page);
   await page.keyboard.press("ArrowDown");
   await settle(page);
   await expect(page, "hopping back keeps the furthest row as the score", (await score(page)) === 2);
   await page.keyboard.press("ArrowLeft");
+  await expect(page, "ArrowLeft hops one square left", hoppedOne(middle, -1));
   await settle(page);
   const left = await playerX(page);
-  await expect(page, `ArrowLeft hops one square left (${middle} → ${left})`, oneSquare(middle, left, -1));
   await page.screenshot({ path: `${OUT}/crossing-hopped-left.png` });
 
-  // One touch, one hop: a long swipe right is one square, not two.
-  const area = await id(page, "game-play-area").boundingBox();
-  const y = area.y + area.height * 0.6;
-  const x = area.x + area.width * 0.3;
+  // A long swipe right is one square, not two.
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 70, y, { steps: 4 });
   await page.mouse.move(x + 160, y, { steps: 4 });
   await page.mouse.up();
+  await expect(page, "a swipe right hops a square right", hoppedOne(left, 1));
   await settle(page);
   const swiped = await playerX(page);
-  await expect(page, `a long swipe right is one hop (${left} → ${swiped})`, oneSquare(left, swiped, 1));
-  // A tap is one hop forward, back onto the row already reached: no points.
-  await page.mouse.click(x, y);
-  await settle(page);
-  await expect(page, `a tap hops forward one row (score ${await score(page)})`, (await score(page)) === 2);
-  await expect(page, "a tap doesn't move you sideways", Math.abs((await playerX(page)) - swiped) < 2);
+  await expect(page, `a long swipe right is one hop, not two (${left} → ${swiped})`, oneSquare(left, swiped, 1));
 
   // The back button pauses and asks.
   await page.getByRole("button", { name: "Back to the games" }).click();
-  await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().isVisible());
+  await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
   await page.getByText("Continue", { exact: true }).first().click();
 
   // Left standing: the warning, then Josh on his mower, then the card.
@@ -137,7 +149,7 @@ await run("autoplay", async (page) => {
   await id(page, "game-play-area").waitFor();
   await ready(page);
   await page.keyboard.press("ArrowUp");
-  await page.waitForTimeout(4000);
+  await until(page, async () => (await score(page)) >= 12, 60_000);
   await page.screenshot({ path: `${OUT}/crossing-autoplay-running.png` });
   await id(page, "game-over").waitFor({ timeout: 120_000 });
   await page.waitForTimeout(800);

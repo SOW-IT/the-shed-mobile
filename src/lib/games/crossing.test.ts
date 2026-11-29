@@ -141,8 +141,17 @@ describe("rows ahead", () => {
     const state = newCrossing(7);
     expect(rowAt(state, 0)).toMatchObject({ kind: "grass", coin: null });
     expect((rowAt(state, 0) as GrassRow).props.every((prop) => prop === null)).toBe(true);
-    expect(rowAt(state, 1)?.kind).toBe("grass");
-    expect(rowAt(state, 3)?.kind).toBe("road");
+    // The way ahead is clear for the first two hops, on every garden; then a row of grass and the first path.
+    for (let seed = 1; seed <= 40; seed++) {
+      const fresh = newCrossing(seed);
+      for (const index of [1, 2]) {
+        const row = rowAt(fresh, index) as GrassRow;
+        expect(row.kind).toBe("grass");
+        for (const col of [C.startCol - 1, C.startCol, C.startCol + 1]) expect(row.props[col]).toBeNull();
+      }
+      expect(rowAt(fresh, 3)?.kind).toBe("grass");
+      expect(rowAt(fresh, 4)?.kind).toBe("road");
+    }
     const far = run(state, 60, autoStepTo(Infinity));
     expect(far.end).toBeNull();
     expect(far.gen.next).toBeGreaterThan(far.camRow + C.ahead);
