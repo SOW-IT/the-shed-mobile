@@ -10,3 +10,4 @@
 ### Fixed
 
 - A full verify run no longer fails small-targets in its after phase: the seeded event ended an hour after the run's seed time, so by the after-phase checks the roll call counted it as over and hid "Add guest". It now runs six hours past it.
+- Two web checks pass when run straight after themselves, as CI's checks ×3 runs them: home-furniture puts the seeded room back before it starts (a run moved the sofa and placed a second chair), and arcade-podium starts on the Garden's Café pad (a run ended by the arcade, where the panel closes as you walk off). coins-rewin can't yet (a second run replays the first's scores), so it's quarantined with its reason in `scripts/verify/quarantine.json`.

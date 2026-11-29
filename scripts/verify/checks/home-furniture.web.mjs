@@ -7,13 +7,17 @@
 // decorating, taps just around the beanbag (inside its seat's tap area, which
 // is a little bigger than the piece) never sit you down.
 // The seed (scripts/sweep-seed.mjs) furnishes the admin's home and leaves a
-// second chair in the tray. Mutations are counted from the Convex
+// second chair in the tray; each run puts that room back first
+// (scripts/lib/sweepHome.mjs), since a run moves the sofa and places the chair. Mutations are counted from the Convex
 // websocket's frames. The World's accessible targets don't take clicks
 // themselves (the stage above them does), so a click lands at a target's
 // middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { restoreHome } from "../../lib/sweepHome.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -21,13 +25,16 @@ const arg = (name) => {
 };
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-home-furniture";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
+const SEED = resolve(arg("seed") ?? "sweep-seed.json");
+const seed = JSON.parse(readFileSync(SEED, "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WALK_MS = 20_000;
 const SEATS = ["Sofa", "Chair", "Beanbag", "Bed"];
 
 mkdirSync(OUT, { recursive: true });
+// The run's own local backend: its env file sits beside the seed.
+restoreHome(seed.people.admin, { envFile: join(dirname(SEED), "env"), cwd: resolve(dirname(fileURLToPath(import.meta.url)), "../../..") });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);

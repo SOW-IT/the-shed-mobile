@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "check": "coins-rewin",
+    "platform": "web",
+    "owner": "deterministic-inputs (#648)",
+    "reason": "Can't run twice on one backend: its scores reuse runIds, so a second run's submissions replay the first's payouts, and the admin's best from the first run's real Swoop run stays 1st, so the second can't win 1st back (CI's checks x3 failed it on runs 2 and 3). The fix is a verify-only reset of Swoop's scores and payouts before each run.",
+    "since": "2026-11-30"
+  }
+]
