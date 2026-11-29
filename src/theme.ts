@@ -585,3 +585,5 @@ export const useAppTheme = (): AppTheme => {
       window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
   return prefersDark ? dark : light;
 };
+
+// night-bugs-1130: throwaway draft to run the full web verify in CI. Do not merge.
