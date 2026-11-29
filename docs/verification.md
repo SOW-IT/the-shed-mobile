@@ -134,6 +134,35 @@ is a broken check. Verify treats it as one:
   clean tree count towards that, since the same commit with different
   results is flakiness, not a change.
 
+## Visual verdicts
+
+When a run takes before screenshots (`--before`, full runs, `main`), a
+`visual diff` step compares each before screenshot with its after, pixel by
+pixel (`scripts/lib/imageDiff.mjs`). A pixel counts as changed when its
+colour moved by more than 0.1 in YIQ space, the measure pixelmatch uses, so
+encoder noise and anti-aliasing don't count. A screen counts as changed when
+more than 0.1% of its pixels did. `scripts/lib/visualVerdict.mjs` then judges
+each pair:
+
+| Verdict | When | Fails the run |
+| --- | --- | --- |
+| same | 0.1% of pixels or fewer changed | no |
+| changed | more, on a screen of an area the diff touches, or any screen for a core change | no: open its diff image and say in the PR that it's what you meant |
+| unexpected | more, on a screen of no area the diff touches | yes |
+| noisy | more, on a route listed in `scripts/verify/visual-noise.json` with why (one that shows the time) | no |
+| new, gone | the screen is only after, or only before | no |
+
+Each changed screen gets `diff/<platform>/<screen>.png`, the after screen
+faded with every changed pixel in red. `report.json` lists every pair under
+`screens`, `summary.md` lists those that weren't the same, and `--publish`
+adds the diff images as a fourth column.
+
+The baseline is the merge base, rendered fresh in the same run from the same
+seed and the same frozen status bar. Nobody can edit it to make a diff pass,
+and it moves only when `main` does. A route goes in `visual-noise.json` only
+when two renders of the same code differ (measured, not guessed), and a unit
+test fails an entry for a route the map doesn't have.
+
 ## Setup and teardown
 
 Everything a run starts lives under `.verify/`, which ignores itself
