@@ -188,7 +188,7 @@ export const ChaseFigure = memo(function ChaseFigure({
 });
 
 /**
- * Garden Crossing's hopper, or Josh on his mower: the whole figure standing,
+ * Crossing's hopper, or Josh on his mower: the whole figure standing,
  * turned to a heading (π is from behind), arms up when asked. Its foot is at
  * the bottom middle; whoever draws it moves it.
  */

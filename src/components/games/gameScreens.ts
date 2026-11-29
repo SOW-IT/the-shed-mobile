@@ -30,9 +30,9 @@ type GameScreenProps = {
   hopScene?: HopPreview;
   /** Test builds only: a still moment of a Garden Dash run. */
   chaseScene?: ChasePreview;
-  /** Test builds only: a still moment of a Garden Crossing run. */
+  /** Test builds only: a still moment of a Crossing run. */
   crossingScene?: CrossingPreview;
-  /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash and Garden Crossing). */
+  /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash and Crossing). */
   autoplay?: number;
 };
 

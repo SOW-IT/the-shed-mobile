@@ -45,7 +45,7 @@ describe("saved character choices", () => {
     });
     // Saved before Garden Dash came: it starts on your own.
     expect(parseCharacters(JSON.stringify({ runner: "sij", flappy: "sij", glider: "sij", hop: "sij" })).chase).toBe("mine");
-    // Saved before Garden Crossing came: it starts on your own, and Garden Dash's is kept.
+    // Saved before Crossing came: it starts on your own, and Garden Dash's is kept.
     expect(parseCharacters(JSON.stringify({ runner: "sij", flappy: "sij", glider: "sij", hop: "sij", chase: "sij" }))).toMatchObject({ chase: "sij", crossing: "mine" });
     expect(parseCharacters("null")).toEqual(DEFAULT_CHARACTERS);
     expect(parseCharacters("[1,2]")).toEqual(DEFAULT_CHARACTERS);

@@ -41,7 +41,7 @@ export const worldColours = {
   sky: "#CDE9EC",
   lawn: "#A8D58C",
   stripe: "#B4DC99",
-  /** Garden Crossing's own few, over that lawn: its score bar's ink, its pills, and its Go back button (a ride-on mower's red). */
+  /** Crossing's own few, over that lawn: its score bar's ink, its pills, and its Go back button (a ride-on mower's red). */
   crossing: {
     ink: "#1F3A33",
     pill: "rgba(15, 37, 35, 0.72)",

@@ -1,10 +1,10 @@
 appId: au.org.sow.theshed
 ---
-# Garden Crossing on a phone: the start card with its characters, a tap
+# Crossing on a phone: the start card with its characters, a tap
 # starting the run (and hopping forward), a tap and swipes left, right and
-# back on the two safe rows at the start, then the run left standing until
-# Josh Kim rides in on his mower, Go back to the Games list, and a run that
-# plays itself (test builds only) to its end.
+# back on the two safe rows at the start (none reaches a new row, so they
+# don't hold Josh off), then Josh Kim riding in on his mower, Go back to the
+# Games list, and a run that plays itself (test builds only) to its end.
 # Read the screenshots: the garden from above, the hopper, the vehicles,
 # Josh on his mower and the cards.
 - openLink: "theshedmobile://games"
@@ -36,9 +36,10 @@ appId: au.org.sow.theshed
 - assertNotVisible:
     id: character-picker-crossing
 - takeScreenshot: "${OUT}/check-crossing-first-hop"
-# Sideways and back on the start's grass. Josh comes after seven seconds
-# without a hop, so each swipe only happens while the run is still going: a
-# swipe on the game-over card could press its buttons.
+# Sideways and back on the start's grass. Josh comes seven seconds after
+# the last new row however much you hop about, so each swipe only happens
+# while the run is still going: a swipe on the game-over card could press
+# its buttons.
 - runFlow:
     when:
       notVisible:
@@ -69,7 +70,7 @@ appId: au.org.sow.theshed
           duration: 250
       - takeScreenshot: "${OUT}/check-crossing-swiped-back"
 # (The leave dialog is checked on the web.)
-# Left standing now: Josh rides in, and the run ends.
+# Getting no further: Josh rides in, and the run ends.
 - extendedWaitUntil:
     visible:
       id: crossing-josh-says
@@ -80,7 +81,7 @@ appId: au.org.sow.theshed
       id: game-over-back
     timeout: 60000
 - extendedWaitUntil:
-    visible: ".*Josh K. rode over on his mower.*"
+    visible: ".*any further.*Josh K. rode over on his mower.*"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-crossing-game-over"
 - tapOn:

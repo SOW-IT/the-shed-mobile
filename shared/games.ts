@@ -33,8 +33,8 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
     blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes and take the corners, up to jump, down to slide. Trip twice and they catch you.",
   },
   crossing: {
-    title: "Garden Crossing",
-    blurb: "Tap to hop forward, swipe to hop sideways or back. Dodge the tractors and mowers, ride the planks, and mind the garden train. Keep moving, or Josh K. will move you on.",
+    title: "Crossing",
+    blurb: "Tap to hop forward, swipe to hop sideways or back. Dodge the tractors and mowers, ride the planks, and mind the garden train. Keep getting further, or Josh K. will move you on.",
   },
 };
 
@@ -53,7 +53,7 @@ export const CURRENT_GAME_VERSION: Record<GameId, GameVersion> = {
   hop: 3,
   // Garden Dash starts on a v2 board, so its coins wait for 10 players (PAYOUT_MIN_ENTRIES).
   chase: 2,
-  // And so does Garden Crossing.
+  // And so does Crossing.
   crossing: 2,
 };
 
@@ -114,7 +114,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     hop: { perSecond: 0, max: 0 },
     // And so did Garden Dash.
     chase: { perSecond: 0, max: 0 },
-    // And Garden Crossing.
+    // And Crossing.
     crossing: { perSecond: 0, max: 0 },
   },
   2: {
@@ -131,7 +131,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     // points for each coin, laid no closer than one per coin spacing. Both
     // bounded by its tuning (src/lib/games/chaseTuning.ts, checked by its tests).
     chase: { perSecond: 120, max: 3_000_000 },
-    // Garden Crossing: a point a row, a hop at a time, and a coin's points
+    // Crossing: a point a row, a hop at a time, and a coin's points
     // on at most every row; the cap is that pace for the longest run allowed
     // (src/lib/games/crossingTuning.ts, checked by its tests).
     crossing: { perSecond: 30, max: 650_000 },
@@ -148,7 +148,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     hop: { perSecond: 700, max: 15_000_000 },
     // Garden Dash has no v3.
     chase: { perSecond: 0, max: 0 },
-    // Nor has Garden Crossing.
+    // Nor has Crossing.
     crossing: { perSecond: 0, max: 0 },
   },
 };

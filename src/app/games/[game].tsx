@@ -24,10 +24,10 @@ export default function GameScreen() {
   const hopScene = testBuild && preview && isHopPreview(preview) ? preview : undefined;
   // Garden Dash on one too (?preview=stumble).
   const chaseScene = testBuild && game === "chase" && preview && isChasePreview(preview) ? preview : undefined;
-  // And Garden Crossing (?preview=water).
+  // And Crossing (?preview=water).
   const crossingScene = testBuild && game === "crossing" && preview && isCrossingPreview(preview) ? preview : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
-  // And Hop, Garden Dash or Garden Crossing on a practice run that plays itself and ends (?autoplay=600), for checks.
+  // And Hop, Garden Dash or Crossing on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // The leaderboard opens on top of the game; the game waits behind it.
   const [focused, setFocused] = useState(true);

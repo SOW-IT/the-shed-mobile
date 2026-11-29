@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Garden Crossing, driven on the web: the start card's character picker,
+// Crossing, driven on the web: the start card's character picker,
 // starting with a key (which is also the first hop), a hop for each arrow
 // key, one hop for a tap and one for a swipe however long, the leave dialog
-// pausing a run, a run left standing until Josh Kim rides in on his mower
-// and Go back to the Games list, a run that plays itself (?autoplay=, test
+// pausing a run, hopping side to side without getting further until Josh
+// Kim's mower noses in at the edge and he rides in, and Go back to the Games list, a run that plays itself (?autoplay=, test
 // builds only, never saved), and each still preview (?preview=).
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -16,10 +16,10 @@ const arg = (name) => {
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-crossing";
 const TIMEOUT_MS = 60_000;
-// Josh comes after 7 s of standing still, and takes under 3 s over it.
+// Josh comes after 7 s with no new point, and takes under 3 s over it.
 const RUN_MS = 60_000;
 const COLS = 9;
-const PREVIEWS = ["start", "road", "water", "warning", "caught", "over"];
+const PREVIEWS = ["start", "road", "water", "warning", "coming", "caught", "over", "far"];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -130,16 +130,24 @@ await run("play", async (page) => {
   await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
   await page.getByText("Continue", { exact: true }).first().click();
 
-  // Left standing: the warning, then Josh on his mower, then the card.
+  // Hopping side to side gets you nowhere: the warning, Josh's mower at the
+  // edge, then Josh, then the card. (Left and right of the middle square are
+  // clear on these first rows.)
   await id(page, "crossing-dawdling").waitFor({ timeout: RUN_MS });
+  await id(page, "crossing-josh-coming").waitFor({ timeout: 5000 });
   await page.screenshot({ path: `${OUT}/crossing-keep-moving.png` });
+  const joshSays = () => id(page, "crossing-josh-says").isVisible();
+  for (let i = 0; i < 12 && !(await joshSays()); i++) {
+    await page.keyboard.press(i % 2 ? "ArrowRight" : "ArrowLeft");
+    await until(page, joshSays, 250);
+  }
   await id(page, "crossing-josh-says").waitFor({ timeout: RUN_MS });
   await page.screenshot({ path: `${OUT}/crossing-josh.png` });
   await id(page, "game-over").waitFor({ timeout: RUN_MS });
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/crossing-game-over.png` });
   const detail = await id(page, "game-over-detail").textContent();
-  await expect(page, `the game-over card says Josh moved you on (${detail})`, /Josh K\. rode over on his mower/.test(detail ?? ""));
+  await expect(page, `the game-over card says Josh moved you on for getting no further (${detail})`, /any further.*Josh K\. rode over on his mower/.test(detail ?? ""));
   await expect(page, "the final score is the furthest row", (await id(page, "game-final-score").textContent()) === "2");
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await expect(page, "Go back comes back to the Games list", id(page, "games-open-crossing").waitFor({ timeout: 20_000 }).then(() => true, () => false));
@@ -166,6 +174,7 @@ await run("previews", async (page) => {
     await id(page, "crossing-board").waitFor({ timeout: 120_000 });
     await id(page, "crossing-player").waitFor();
     if (preview === "warning") await expect(page, "the fast lane's warning is flashing", id(page, "crossing-warning").waitFor({ timeout: 5000 }).then(() => true, () => false));
+    if (preview === "coming") await expect(page, "Josh's mower is at the edge, with the warning", id(page, "crossing-josh-coming").waitFor({ timeout: 5000 }).then(() => id(page, "crossing-dawdling").isVisible(), () => false));
     if (preview === "caught") await expect(page, "Josh is telling you off", id(page, "crossing-josh-says").waitFor({ timeout: 5000 }).then(() => true, () => false));
     if (preview === "over") await expect(page, "the game-over preview shows the card", id(page, "game-over").waitFor({ timeout: 5000 }).then(() => true, () => false));
     await page.waitForTimeout(600);
@@ -178,7 +187,7 @@ for (const error of consoleErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Garden Crossing: the start card, a hop for each key, one hop for a tap and for a long swipe, the leave dialog, Josh on his mower ending a run left standing and Go back, a self-playing run, and every preview."
+    ? "Crossing: the start card, a hop for each key, one hop for a tap and for a long swipe, the leave dialog, Josh's mower at the edge and Josh ending a run that hopped side to side, Go back, a self-playing run, and every preview."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

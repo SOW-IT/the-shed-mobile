@@ -1,4 +1,4 @@
-// Garden Crossing: hop across the World's garden, one square at a time,
+// Crossing: hop across the World's garden, one square at a time,
 // over paths the garden's vehicles drive along, water you cross on planks
 // and lily pads, and the garden train's fast lane. Rows are made ahead of
 // you for ever. Everything here is pure: a step takes a state and returns
@@ -6,7 +6,7 @@
 // solver and the tests can replay a run.
 
 import { LOOK_VERSION, type Look } from "../../../shared/world";
-import { CROSSING as C, VEHICLE_KINDS, VEHICLES, type VehicleKind } from "./crossingTuning";
+import { CROSSING as C, levelAt, VEHICLE_KINDS, VEHICLES, type VehicleKind } from "./crossingTuning";
 import { between, random } from "./random";
 
 /**
@@ -99,8 +99,12 @@ export type CrossingState = {
   end: CrossingEnd | null;
   /** The row at the bottom edge of the board. */
   camRow: number;
-  /** When you last hopped. */
-  movedAt: number;
+  /**
+   * When the score last went up (or the run began). Hopping about without
+   * reaching a new row or a coin doesn't count: seven seconds of that and
+   * Josh comes.
+   */
+  progressAt: number;
   /** When a hop was last refused (something in the way), for the drawing. */
   bumpedAt: number | null;
 };
@@ -111,11 +115,8 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 const mod = (value: number, by: number) => ((value % by) + by) % by;
 const pick = <T,>(rng: Rng, from: readonly T[]): T => from[Math.floor(random(rng) * from.length)];
 
-/** How hard a row is, from 0 at the start to 1. */
-export const difficulty = (row: number) => clamp(row / C.hardBy, 0, 1);
-
 /** Rows a second the camera creeps forward, at a row. */
-export const creepAt = (row: number) => C.camera.creep.start + (C.camera.creep.top - C.camera.creep.start) * difficulty(row);
+export const creepAt = (row: number) => levelAt(row).creep;
 
 /** Where a mover's left end is at a time. Squares, like `x`: a mover `length` long covers left to left + length. */
 export const moverLeft = (lane: Lane, mover: Mover, time: number) =>
@@ -162,7 +163,6 @@ const isWater = (row: Row | undefined) => row?.kind === "planks" || row?.kind ==
  * clear square above, so no stretch is a dead end.
  */
 const grassRow = (rng: Rng, index: number, below: Row | undefined, above: Row | undefined, bare = false, keep: readonly number[] = []): GrassRow => {
-  const d = difficulty(index);
   const props: (PropKind | null)[] = Array.from({ length: C.cols }, () => null);
   const pads = [...padsOf(below), ...padsOf(above)];
   const bank = isWater(below) || isWater(above);
@@ -177,7 +177,7 @@ const grassRow = (rng: Rng, index: number, below: Row | undefined, above: Row | 
     for (let i = 0; i < left; i++) props[i] = pick(rng, PROP_KINDS);
     for (let i = 0; i < right; i++) props[C.cols - 1 - i] = pick(rng, PROP_KINDS);
   } else {
-    const count = Math.floor(random(rng) * (2.6 + 2.4 * d));
+    const count = Math.floor(random(rng) * levelAt(index).props);
     for (let i = 0; i < count; i++) props[Math.floor(random(rng) * C.cols)] = pick(rng, PROP_KINDS);
   }
   if (below?.kind === "grass") {
@@ -196,8 +196,8 @@ const grassRow = (rng: Rng, index: number, below: Row | undefined, above: Row | 
 };
 
 /** Slow, long vehicles at the start; the quick ones turn up more as it gets harder. */
-const vehicleFor = (rng: Rng, d: number): VehicleKind => {
-  const weights: Record<VehicleKind, number> = { tractor: 3, excavator: 2.5, cart: 2.5, ute: 1.5 + 2 * d, mower: 1 + 3 * d };
+const vehicleFor = (rng: Rng, quick: number): VehicleKind => {
+  const weights: Record<VehicleKind, number> = { tractor: 3, excavator: 2.5, cart: 2.5, ute: 1.5 + 2 * quick, mower: 1 + 3 * quick };
   let at = random(rng) * VEHICLE_KINDS.reduce((sum, kind) => sum + weights[kind], 0);
   for (const kind of VEHICLE_KINDS) {
     at -= weights[kind];
@@ -223,12 +223,12 @@ const laneDir = (rng: Rng, speed: number, below: Row | undefined): -1 | 1 => {
 };
 
 const roadRow = (rng: Rng, index: number, below: Row | undefined): RoadRow => {
-  const d = difficulty(index);
-  const vehicle = vehicleFor(rng, d);
+  const level = levelAt(index);
+  const vehicle = vehicleFor(rng, level.quick);
   const { length, speed: range } = VEHICLES[vehicle];
-  const speed = between(rng, range[0], range[1]) * (1 + C.speedUp * d);
+  const speed = between(rng, range[0], range[1]) * level.carSpeed;
   const least = minGap(speed);
-  const gap = least + (C.gap.easy + (C.gap.hard - C.gap.easy) * d) * between(rng, 0.6, 1.4);
+  const gap = least + level.carGap * between(rng, 0.6, 1.4);
   const count = Math.max(1, Math.round(between(rng, 13, 18) / (length + gap)));
   const period = Math.max(count * (length + gap), C.cols + length + 1);
   const each = period / count;
@@ -243,15 +243,16 @@ const roadRow = (rng: Rng, index: number, below: Row | undefined): RoadRow => {
 const PLANK_MAX = 4;
 
 const plankRow = (rng: Rng, index: number, below: Row | undefined): PlankRow => {
-  const d = difficulty(index);
-  const speed = between(rng, C.planks.speed[0], C.planks.speed[1]) * (1 + C.planks.speedUp * d);
-  const lengths = d < 0.35 ? [3, PLANK_MAX] : d < 0.7 ? [2, 3] : [2, 2, 3];
+  const level = levelAt(index);
+  const speed = between(rng, C.planks.speed[0], C.planks.speed[1]) * level.plankSpeed;
+  // Lengths of 2 to 4 squares, a whole number either side of the level's average.
+  const short = Math.floor(level.plankLength);
   const movers: Mover[] = [];
   let at = 0;
   while (at < C.cols + PLANK_MAX + 1) {
-    const length = pick(rng, lengths);
+    const length = clamp(short + (random(rng) < level.plankLength - short ? 1 : 0), 2, PLANK_MAX);
     movers.push({ id: movers.length, offset: at, length });
-    at += length + between(rng, C.planks.gap[0], C.planks.gap[1] + d);
+    at += length + between(rng, C.planks.gap[0], C.planks.gap[1] + level.plankGap);
   }
   const start = random(rng) * at;
   return {
@@ -268,7 +269,7 @@ const plankRow = (rng: Rng, index: number, below: Row | undefined): PlankRow => 
 
 /** A row of lily pads. Under another row of them, two of its pads are straight above two of theirs. */
 const lilyRow = (rng: Rng, index: number, below: Row | undefined): LilyRow => {
-  const count = difficulty(index) < 0.5 ? 4 + Math.floor(random(rng) * 2) : 3 + Math.floor(random(rng) * 2);
+  const count = Math.max(3, Math.floor(levelAt(index).lilyPads + random(rng)));
   const pads = new Set<number>();
   const shared = [...padsOf(below)];
   while (pads.size < 2 && shared.length > 0) pads.add(shared.splice(Math.floor(random(rng) * shared.length), 1)[0]);
@@ -278,9 +279,9 @@ const lilyRow = (rng: Rng, index: number, below: Row | undefined): LilyRow => {
 };
 
 const railRow = (rng: Rng, index: number): RailRow => {
-  const d = difficulty(index);
-  const speed = C.rail.speed + C.rail.speedUp * d;
-  const every = between(rng, C.rail.every[0], C.rail.every[1]) - C.rail.sooner * d;
+  const level = levelAt(index);
+  const speed = level.railSpeed;
+  const every = between(rng, C.rail.every[0], C.rail.every[1]) - level.railSooner;
   const period = Math.max(speed * every, C.cols + C.rail.length + 1);
   return {
     kind: "rail",
@@ -290,14 +291,15 @@ const railRow = (rng: Rng, index: number): RailRow => {
     period,
     pad: C.rail.length,
     movers: [{ id: 0, offset: random(rng) * period, length: C.rail.length }],
-    warn: C.rail.warn - C.rail.warnLess * d,
+    warn: level.railWarn,
   };
 };
 
 type StripKind = "road" | "water" | "rail";
 
-const stripKind = (rng: Rng, index: number): StripKind => {
-  const water = index >= C.waterFrom ? 3 : 0;
+/** A strip's kind. Straight after water it's never more water, so a river is at most one strip long. */
+const stripKind = (rng: Rng, index: number, below: Row | undefined): StripKind => {
+  const water = index >= C.waterFrom && !isWater(below) ? 3 : 0;
   const rail = index >= C.railFrom ? 2 : 0;
   const at = random(rng) * (5 + water + rail);
   return at < 5 ? "road" : at < 5 + water ? "water" : "rail";
@@ -305,15 +307,15 @@ const stripKind = (rng: Rng, index: number): StripKind => {
 
 /** A strip of hazard lanes starting at `index`, on top of `below`. */
 const strip = (rng: Rng, index: number, below: Row | undefined, room: number): Row[] => {
-  const d = difficulty(index);
-  const kind = stripKind(rng, index);
+  const level = levelAt(index);
+  const kind = stripKind(rng, index, below);
   const rows: Row[] = [];
   const last = () => rows[rows.length - 1] ?? below;
   if (kind === "road") {
-    const lanes = Math.min(room, 5, 1 + Math.floor(random(rng) * (1.7 + 3.3 * d)));
+    const lanes = Math.min(room, 5, 1 + Math.floor(random(rng) * level.roadLanes));
     for (let i = 0; i < lanes; i++) rows.push(roadRow(rng, index + i, last()));
   } else if (kind === "water") {
-    const lanes = Math.min(room, 4, 1 + Math.floor(random(rng) * (1.6 + 2.4 * d)));
+    const lanes = Math.min(room, 6, 1 + Math.floor(random(rng) * level.riverLanes));
     let lilies = below?.kind === "lilies" ? 1 : 0;
     for (let i = 0; i < lanes; i++) {
       if (lilies < 2 && random(rng) < 0.4) {
@@ -326,7 +328,7 @@ const strip = (rng: Rng, index: number, below: Row | undefined, room: number): R
     }
   } else {
     // The train's lane, with a path either side of it now and then once it's harder.
-    const flank = () => d > 0.3 && rows.length < room - 1 && random(rng) < 0.5 * d;
+    const flank = () => rows.length < room - 1 && random(rng) < level.railFlank;
     if (flank()) rows.push(roadRow(rng, index, below));
     rows.push(railRow(rng, index + rows.length));
     if (flank()) rows.push(roadRow(rng, index + rows.length, undefined));
@@ -336,10 +338,9 @@ const strip = (rng: Rng, index: number, below: Row | undefined, room: number): R
 
 /** The next stretch: some grass (less of it further on, and sometimes none), then a strip of lanes. */
 const stretch = (rng: Rng, gen: Gen, below: Row | undefined): { rows: Row[]; gen: Gen } => {
-  const d = difficulty(gen.next);
-  const most = d < 0.3 ? 3 : d < 0.7 ? 2 : 1;
-  const wanted = gen.next < 4 ? 1 : 1 + Math.floor(random(rng) * most);
-  const skip = d > 0.3 && gen.run < C.maxHazards - 1 && random(rng) < C.skipGrass * d;
+  const level = levelAt(gen.next);
+  const wanted = gen.next < 4 ? 1 : 1 + Math.floor(random(rng) * level.grass);
+  const skip = gen.run < C.maxHazards - 1 && random(rng) < level.skipGrass;
   const grass = skip ? 0 : wanted;
   const lanes = strip(rng, gen.next + grass, grass === 0 ? below : undefined, grass === 0 ? C.maxHazards - gen.run : C.maxHazards);
   const rows: Row[] = [];
@@ -398,7 +399,7 @@ export const newCrossing = (seed: number): CrossingState => {
     over: false,
     end: null,
     camRow: -C.camera.back,
-    movedAt: 0,
+    progressAt: 0,
     bumpedAt: null,
   });
 };
@@ -462,7 +463,7 @@ const startHop = (state: CrossingState, move: Move): CrossingState => {
   if (!target || off || (target.kind === "grass" && target.props[toX] !== null)) {
     return { ...state, facing: move, queued: null, bumpedAt: state.time };
   }
-  return { ...state, facing: move, queued: null, movedAt: state.time, hop: { fromX: state.x, fromRow: state.row, toX, toRow, t: 0 } };
+  return { ...state, facing: move, queued: null, hop: { fromX: state.x, fromRow: state.row, toX, toRow, t: 0 } };
 };
 
 /**
@@ -520,19 +521,39 @@ const stepWith = (state: CrossingState, dt: number, care: number): CrossingState
   const at = whereAt(next);
   const row = rowAt(next, at.row);
   if (row && (row.kind === "road" || row.kind === "rail") && struck(row, at.x, time, care)) return finish(next, row.kind === "rail" ? "train" : "hit");
-  if (time - next.movedAt > C.idleSeconds) return finish(next, "idle");
+  const score = scoreOf(next.maxRow, next.coins);
+  if (score > state.score) next = { ...next, score, progressAt: time };
+  if (time - next.progressAt > C.idleSeconds) return finish(next, "idle");
   const lead = next.row - C.camera.back;
   let camRow = next.camRow + creepAt(next.maxRow) * dt;
   if (lead > camRow) camRow += (lead - camRow) * (1 - Math.exp(-C.camera.ease * dt));
   if (next.row + 0.5 < camRow) return finish({ ...next, camRow }, "behind");
-  return withRows({ ...next, camRow, score: scoreOf(next.maxRow, next.coins) });
+  return withRows({ ...next, camRow });
 };
 
 export const stepCrossing = (state: CrossingState, dt: number): CrossingState => stepWith(state, dt, 0);
 
-/** Has Josh nearly had enough of you standing about? */
+/** Has Josh nearly had enough of you getting nowhere? */
 export const dawdling = (state: CrossingState) =>
-  !state.end && (state.time - state.movedAt > C.idleWarn || state.row - state.camRow < 1.2);
+  !state.end && (state.time - state.progressAt > C.idleWarn || state.row - state.camRow < 1.2);
+
+/**
+ * Josh on his way, in the last seconds before he's had enough of you
+ * getting nowhere: his mower noses in at the board's edge, on your row, from
+ * the side he'll ride in from. Null the rest of the time.
+ */
+export const joshPeek = (state: CrossingState) => {
+  if (state.end || state.over) return null;
+  const waited = state.time - state.progressAt;
+  if (waited <= C.idleWarn) return null;
+  const p = clamp((waited - C.idleWarn) / (C.idleSeconds - C.idleWarn), 0, 1);
+  const x = clamp(state.x, 0, C.cols - 1);
+  const from: -1 | 1 = x >= (C.cols - 1) / 2 ? -1 : 1;
+  return { row: state.row, from, joshX: joshEdge(from, p) };
+};
+
+/** Where Josh's mower is at the edge: just out of sight (0) to half on the board (1). */
+const joshEdge = (from: -1 | 1, p: number) => (from < 0 ? -1.6 + 1.1 * p : C.cols + 0.6 - 1.1 * p);
 
 /**
  * Josh's visit, when a run ends with you standing about or off the back of
@@ -546,7 +567,8 @@ export const joshVisit = (state: CrossingState) => {
   const x = clamp(end.x, 0, C.cols - 1);
   /** The side he comes from: -1 is the left. */
   const from: -1 | 1 = x >= (C.cols - 1) / 2 ? -1 : 1;
-  const start = from < 0 ? -2.5 : C.cols + 1.5;
+  // Off the back of the screen he comes from out of sight; for getting nowhere he's already at the edge.
+  const start = end.kind === "idle" ? joshEdge(from, 1) : from < 0 ? -2.5 : C.cols + 1.5;
   const stop = x + from * 1.25;
   const ride = clamp(since / C.josh.ride, 0, 1);
   const eased = 1 - (1 - ride) * (1 - ride);
@@ -687,7 +709,7 @@ export const autoStepTo = (target: number) => {
 
 // Still moments, for screenshots in test builds (?preview=).
 
-export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "caught", "over"] as const;
+export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "coming", "caught", "over", "far"] as const;
 export type CrossingPreview = (typeof CROSSING_PREVIEWS)[number];
 export const isCrossingPreview = (value: string): value is CrossingPreview => (CROSSING_PREVIEWS as readonly string[]).includes(value);
 
@@ -721,11 +743,26 @@ export const previewCrossing = (kind: CrossingPreview): CrossingState => {
       if (rail?.kind !== "rail") return waiting;
       let time = waiting.time;
       while (!(warning(rail, time) && trainDue(rail, time) > rail.warn * 0.4)) time += PREVIEW_DT;
-      return { ...waiting, time, movedAt: time };
+      return { ...waiting, time, progressAt: time };
+    }
+    case "coming": {
+      // Hopping side to side, getting nowhere: the warning, and Josh's mower at the edge.
+      const stopped = runUntil(start, (s) => s.row >= 8 && !s.hop && rowAt(s, s.row)?.kind === "grass", auto);
+      const shuffle = (s: CrossingState, dt: number) => {
+        const row = rowAt(s, s.row) as GrassRow;
+        const way = row.props[Math.round(s.x) + 1] === null ? "right" : "left";
+        const back = way === "right" ? "left" : "right";
+        return stepCrossing(s.hop ? s : press(s, Math.floor(s.time * 2) % 2 ? way : back), dt);
+      };
+      return runUntil(stopped, (s) => !s.hop && s.time - s.progressAt >= C.idleWarn + (C.idleSeconds - C.idleWarn) * 0.6, shuffle);
     }
     case "caught": {
       const stopped = runUntil(start, (s) => s.row >= 8 && !s.hop && rowAt(s, s.row)?.kind === "grass", auto);
       return runUntil(stopped, (s) => s.end !== null && s.time - s.end.at >= C.josh.ride + C.josh.shoo * 0.6, stepCrossing);
+    }
+    case "far": {
+      // Further on, where it's harder: longer rivers, quicker traffic, more trees.
+      return runUntil(start, (s) => s.row >= 90 && !s.hop && rowAt(s, s.row)?.kind === "grass", auto);
     }
     case "over": {
       // Hopping forward without looking, into whatever comes.

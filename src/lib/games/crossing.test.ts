@@ -7,7 +7,7 @@ import {
   creepAt,
   CROSSING_PREVIEWS,
   dawdling,
-  difficulty,
+  joshPeek,
   isCrossingPreview,
   joshVisit,
   maxPointsPerSecond,
@@ -39,7 +39,7 @@ import {
   type RoadRow,
   type Row,
 } from "./crossing";
-import { CROSSING as C, VEHICLES } from "./crossingTuning";
+import { CROSSING as C, levelAt, RAMP, RAMP_ROWS, VEHICLES } from "./crossingTuning";
 
 const DT = 1 / 60;
 
@@ -85,7 +85,7 @@ const onRows = (rows: Row[], patch: Partial<CrossingState> = {}): CrossingState 
   const base = newCrossing(1);
   const made = [...rows];
   while (made.length < C.ahead + 12) made.push(grass(made.length));
-  return { ...base, rows: [grass(-2), grass(-1), ...made], firstRow: -2, gen: { next: made.length, run: 0 }, time: 10, movedAt: 10, camRow: -C.camera.back, ...patch };
+  return { ...base, rows: [grass(-2), grass(-1), ...made], firstRow: -2, gen: { next: made.length, run: 0 }, time: 10, progressAt: 10, camRow: -C.camera.back, ...patch };
 };
 
 describe("the grid", () => {
@@ -169,12 +169,29 @@ describe("rows ahead", () => {
       if (state.gen.next >= upTo) break;
       // Standing past the last row made (so on nothing), with the camera just behind.
       const row = state.gen.next + 2;
-      state = stepCrossing({ ...state, row, maxRow: row, camRow: row - C.camera.back, movedAt: state.time }, DT);
+      state = stepCrossing({ ...state, row, maxRow: row, camRow: row - C.camera.back, progressAt: state.time }, DT);
     }
     return [...rows.values()].sort((a, b) => a.index - b.index);
   };
 
   test("it gets harder with distance: more lanes in a strip, faster and closer traffic, shorter planks, less grass", () => {
+    /** Water rows in a row, for each river. */
+    const rivers = (rows: Row[]) => {
+      const found: number[] = [];
+      let length = 0;
+      for (const row of rows) {
+        if (row.kind === "planks" || row.kind === "lilies") length++;
+        else {
+          if (length > 0) found.push(length);
+          length = 0;
+        }
+      }
+      return found;
+    };
+    /** Grass away from water, where trees can stand anywhere (a bank keeps its middle clear). */
+    const inland = new Set<Row>();
+    const isInland = (row: Row): row is GrassRow => row.kind === "grass" && inland.has(row);
+    const water = (row: Row | undefined) => row?.kind === "planks" || row?.kind === "lilies";
     const stats = (rows: Row[]) => {
       const strips: number[] = [];
       let lanes = 0;
@@ -193,12 +210,17 @@ describe("rows ahead", () => {
         speed: mean(roads.map((row) => row.speed)),
         spacing: mean(roads.map((row) => row.period / row.movers.length)),
         plank: mean(plankRows.flatMap((row) => row.movers.map((mover) => mover.length))),
+        plankSpeed: mean(plankRows.map((row) => row.speed)),
+        river: mean(rivers(rows)),
+        longest: Math.max(...rivers(rows)),
+        props: mean(rows.flatMap((row) => (isInland(row) ? [row.props.filter((prop) => prop !== null).length] : []))),
       };
     };
     const early: Row[] = [];
     const late: Row[] = [];
     for (let seed = 1; seed <= 12; seed++) {
       const rows = garden(seed, C.hardBy + 160);
+      rows.forEach((row, i) => row.kind === "grass" && !water(rows[i - 1]) && !water(rows[i + 1]) && inland.add(row));
       early.push(...rows.filter((row) => row.index >= 2 && row.index < 60));
       late.push(...rows.filter((row) => row.index >= C.hardBy));
     }
@@ -209,9 +231,33 @@ describe("rows ahead", () => {
     expect(b.speed).toBeGreaterThan(a.speed * 1.2);
     expect(b.spacing).toBeLessThan(a.spacing);
     expect(b.plank).toBeLessThan(a.plank - 0.5);
-    expect(difficulty(0)).toBe(0);
-    expect(difficulty(C.hardBy * 3)).toBe(1);
+    expect(b.plankSpeed).toBeGreaterThan(a.plankSpeed * 1.4);
+    expect(b.river).toBeGreaterThan(a.river * 1.5);
+    expect(b.longest).toBe(6);
+    expect(b.props).toBeGreaterThan(a.props * 1.5);
     expect(creepAt(C.hardBy)).toBeGreaterThan(creepAt(0));
+  });
+
+  test("the difficulty curve: gentle at the start, a clear step up by row 30, then a steady climb to the hardest", () => {
+    expect(RAMP_ROWS[RAMP_ROWS.length - 1]).toBe(C.hardBy);
+    // Where each setting gets harder as it goes up, and where as it goes down.
+    const easier = new Set(["carGap", "plankLength", "lilyPads", "grass", "railWarn"]);
+    const keys = Object.keys(RAMP) as (keyof typeof RAMP)[];
+    for (const key of keys) {
+      const harder = (row: number) => (easier.has(key) ? -1 : 1) * levelAt(row)[key];
+      expect(levelAt(0)[key], key).toBe(RAMP[key][0]);
+      expect(levelAt(5)[key], key).toBe(RAMP[key][0]);
+      expect(levelAt(C.hardBy)[key], key).toBe(RAMP[key][RAMP_ROWS.length - 1]);
+      expect(levelAt(C.hardBy * 4)[key], key).toBe(RAMP[key][RAMP_ROWS.length - 1]);
+      for (let row = 0; row < C.hardBy + 20; row++) expect(harder(row + 1), `${key} at ${row}`).toBeGreaterThanOrEqual(harder(row) - 1e-9);
+    }
+    // By row 30 the traffic, the logs, the rivers and the trees have all stepped up.
+    const at30 = levelAt(30);
+    const at0 = levelAt(0);
+    expect(at30.carSpeed).toBeGreaterThanOrEqual(at0.carSpeed * 1.15);
+    expect(at30.plankSpeed).toBeGreaterThanOrEqual(at0.plankSpeed * 1.15);
+    expect(at30.riverLanes).toBeGreaterThan(at0.riverLanes + 0.8);
+    expect(at30.props).toBeGreaterThan(at0.props + 1);
   });
 
   test("every lane is laid so it can be crossed: gaps in traffic, loops longer than the board, pads you can reach", () => {
@@ -277,11 +323,25 @@ describe("rows ahead", () => {
 });
 
 describe("always passable", () => {
-  test("the solver crosses 60 gardens, each well past where it's as hard as it gets", () => {
+  test("the solver crosses 60 gardens, each well past where it's as hard as it gets, long fast rivers and all", () => {
+    /** Rivers of five or six rows crossed at the hardest, and the quickest log on one. */
+    let longRivers = 0;
+    let longest = 0;
+    let quickest = 0;
     for (let seed = 1; seed <= 60; seed++) {
       let state = newCrossing(seed);
       let plans = 0;
       while (state.row < C.hardBy + 60) {
+        // What's between here and the next grass.
+        let water = 0;
+        for (let index = state.row + 1; rowAt(state, index) && rowAt(state, index)!.kind !== "grass"; index++) {
+          const row = rowAt(state, index)!;
+          if (row.kind === "planks" || row.kind === "lilies") water++;
+          else water = 0;
+          if (row.kind === "planks" && state.row >= C.hardBy) quickest = Math.max(quickest, row.speed);
+          if (state.row >= C.hardBy && water >= 5 && (row.kind === "planks" || row.kind === "lilies") && rowAt(state, index + 1)?.kind !== "planks" && rowAt(state, index + 1)?.kind !== "lilies") longRivers++;
+          longest = Math.max(longest, water);
+        }
         const plan = planAhead(state);
         // A way to the next grass row, from every grass row on the way.
         expect(plan, `seed ${seed}, row ${state.row}`).not.toBeNull();
@@ -295,7 +355,11 @@ describe("always passable", () => {
       }
       expect(plans).toBeGreaterThan(20);
     }
-  }, 120_000);
+    expect(longest).toBe(6);
+    expect(longRivers).toBeGreaterThan(30);
+    // As quick as plank lanes get: the base's top speed at the hardest stretch's pace.
+    expect(quickest).toBeGreaterThan(C.planks.speed[1] * levelAt(C.hardBy).plankSpeed * 0.97);
+  }, 240_000);
 
   test("a run that plays itself gets there at any frame rate", () => {
     const rates = [1 / 60, 1 / 45, 1 / 90, 1 / 30, 1 / 52, 1 / 120];
@@ -477,17 +541,76 @@ describe("keep moving", () => {
     expect(back.camRow).toBeGreaterThan(state.camRow);
   });
 
-  test("stand still too long and Josh comes: a warning first, then the run ends", () => {
+  test("seven seconds without a new point and Josh comes: a warning first, then the run ends", () => {
+    expect(C.idleSeconds).toBe(7);
+    expect(C.idleSeconds - C.idleWarn).toBeGreaterThanOrEqual(2);
+    expect(C.idleSeconds - C.idleWarn).toBeLessThanOrEqual(3);
     const start = onRows([grass(0)]);
     expect(dawdling(run(start, C.idleWarn - 0.2))).toBe(false);
+    expect(joshPeek(run(start, C.idleWarn - 0.2))).toBeNull();
     const warned = run(start, C.idleWarn + 0.2);
     expect(dawdling(warned)).toBe(true);
     expect(warned.end).toBeNull();
-    // A hop buys more time.
-    expect(dawdling(hopped(warned, "left"))).toBe(false);
+    // A new furthest row buys more time.
+    const onward = hopped(warned, "up");
+    expect(onward.score).toBe(1);
+    expect(dawdling(onward)).toBe(false);
+    expect(run(onward, C.idleSeconds - 0.3).end).toBeNull();
+    expect(run(onward, C.idleSeconds + 0.1).end).toMatchObject({ kind: "idle", row: 1 });
+    // A hop sideways doesn't.
+    expect(dawdling(hopped(warned, "left"))).toBe(true);
     const caught = run(start, C.idleSeconds + 0.1);
     expect(caught.end).toMatchObject({ kind: "idle", row: 0 });
     expect(dawdling(caught)).toBe(false);
+  });
+
+  test("hopping side to side, or back and forth, gets you nowhere: Josh comes at seven seconds all the same", () => {
+    // Side to side, a hop every 0.3 s.
+    let state = onRows([grass(0), grass(1), grass(2)]);
+    const shuffle = (s: CrossingState, dt: number) => stepCrossing(s.hop || Math.round((s.time - 10) * 60) % 18 ? s : press(s, Math.round((s.time - 10) / 0.3) % 2 ? "left" : "right"), dt);
+    state = run(state, C.idleSeconds - 0.2, shuffle);
+    expect(state.end).toBeNull();
+    expect(state.time - state.progressAt).toBeGreaterThan(C.idleWarn);
+    state = run(state, 0.4, shuffle);
+    expect(state.end).toMatchObject({ kind: "idle", row: 0 });
+    // Up to a new row, then back and up again over rows already reached.
+    let rocking = hopped(onRows([grass(0), grass(1), grass(2)]), "up");
+    const reachedAt = rocking.progressAt;
+    for (let i = 0; i < 80 && !rocking.end; i++) rocking = hopped(rocking, i % 2 ? "up" : "down");
+    expect(rocking.end).toMatchObject({ kind: "idle" });
+    expect(rocking.end!.at - reachedAt).toBeCloseTo(C.idleSeconds, 1);
+    expect(rocking.score).toBe(1);
+  });
+
+  test("Josh's mower noses in at the edge in the last seconds, on your row, from the side he rides in from", () => {
+    const start = onRows([grass(0)], { x: 1 });
+    const early = joshPeek(run(start, C.idleWarn + 0.1))!;
+    const late = joshPeek(run(start, C.idleSeconds - 0.05))!;
+    expect(early).toMatchObject({ row: 0, from: 1 });
+    // From out of sight on the right, moving in, and no further than half on.
+    expect(early.joshX).toBeGreaterThan(C.cols - 0.5);
+    expect(late.joshX).toBeLessThan(early.joshX);
+    expect(late.joshX).toBeGreaterThan(C.cols - 1.2);
+    // He carries on from there when the run ends.
+    const caught = run(start, C.idleSeconds + 0.02);
+    expect(joshPeek(caught)).toBeNull();
+    expect(joshVisit(caught)!.joshX).toBeCloseTo(late.joshX, 0);
+    expect(joshPeek(onRows([grass(0)], { x: 7 }, ))).toBeNull();
+    expect(joshPeek(run(onRows([grass(0)], { x: 7 }), C.idleWarn + 0.5))).toMatchObject({ from: -1 });
+  });
+
+  test("the clock only runs during a run: not on the start card, and not after it's over", () => {
+    // The start card shows a fresh garden that isn't stepped; the run starts at 0 with its clock.
+    const fresh = newCrossing(3);
+    expect(fresh).toMatchObject({ time: 0, progressAt: 0, end: null });
+    expect(dawdling(fresh)).toBe(false);
+    expect(joshPeek(fresh)).toBeNull();
+    // Once a run is over, no amount of stepping moves anything or brings Josh back.
+    const over = run(onRows([grass(0)]), C.idleSeconds + C.endSeconds.idle + 0.5);
+    expect(over.over).toBe(true);
+    expect(stepCrossing(over, 5)).toBe(over);
+    expect(joshPeek(over)).toBeNull();
+    expect(dawdling(over)).toBe(false);
   });
 
   test("a hop that's refused doesn't count as moving", () => {
@@ -498,8 +621,8 @@ describe("keep moving", () => {
   });
 
   test("fall off the back of the screen and Josh comes, and the camera goes back for you", () => {
-    // Shuffling sideways for ever: never idle, but the camera leaves you behind.
-    let state = onRows([grass(0)]);
+    // Shuffling sideways with the camera close behind: it leaves you behind before seven seconds are up.
+    let state = onRows([grass(0)], { camRow: 0 });
     for (let i = 0; i < 6000 && !state.end; i++) state = stepCrossing(i % 12 ? state : press(state, i % 24 ? "left" : "right"), DT);
     expect(state.end).toMatchObject({ kind: "behind", row: 0 });
     expect(state.camRow).toBeGreaterThan(0.5);
@@ -509,10 +632,11 @@ describe("keep moving", () => {
   });
 
   test("Josh rides in from the far side, stops beside you, tells you off and sees you out", () => {
-    const caught = run(onRows([grass(0)], { x: 6 }), C.idleSeconds + 0.05);
+    const caught = run(onRows([grass(0)], { x: 6 }), C.idleSeconds + 0.01);
     const arriving = joshVisit(caught)!;
     expect(arriving).toMatchObject({ row: 0, from: -1, shooing: false, leaving: false });
-    expect(arriving.joshX).toBeLessThan(-1.5);
+    // From the board's edge, where his mower was nosing in.
+    expect(arriving.joshX).toBeLessThan(0);
     const beside = joshVisit(run(caught, C.josh.ride + 0.2))!;
     expect(beside.shooing).toBe(true);
     expect(beside.leaving).toBe(false);
@@ -626,7 +750,7 @@ describe("previews and the original", () => {
   test("each preview is the moment it names", () => {
     expect(isCrossingPreview("water")).toBe(true);
     expect(isCrossingPreview("lava")).toBe(false);
-    expect(CROSSING_PREVIEWS).toEqual(["start", "road", "water", "warning", "caught", "over"]);
+    expect(CROSSING_PREVIEWS).toEqual(["start", "road", "water", "warning", "coming", "caught", "over", "far"]);
     expect(previewCrossing("start")).toMatchObject({ row: 0, time: 0, end: null });
     const atRoad = previewCrossing("road");
     expect(rowAt(atRoad, atRoad.row + 1)?.kind).toBe("road");
@@ -640,6 +764,15 @@ describe("previews and the original", () => {
     expect(warning(track, worldTime(waiting))).toBe(true);
     expect(trainDue(track, worldTime(waiting))).toBeGreaterThan(0);
     expect(dawdling(waiting)).toBe(false);
+    const coming = previewCrossing("coming");
+    expect(coming.end).toBeNull();
+    expect(dawdling(coming)).toBe(true);
+    expect(joshPeek(coming)).toMatchObject({ row: coming.row });
+    expect(coming.maxRow).toBe(coming.row);
+    const far = previewCrossing("far");
+    expect(far.end).toBeNull();
+    expect(far.row).toBeGreaterThanOrEqual(90);
+    expect(rowAt(far, far.row)?.kind).toBe("grass");
     const caught = previewCrossing("caught");
     expect(joshVisit(caught)).toMatchObject({ shooing: true, leaving: false });
     expect(caught.over).toBe(false);

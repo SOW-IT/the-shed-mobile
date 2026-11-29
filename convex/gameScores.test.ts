@@ -54,7 +54,7 @@ describe("Garden Dash", () => {
   });
 });
 
-describe("Garden Crossing", () => {
+describe("Crossing", () => {
   test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
     const t = newConvex();
     expect((await t.query(api.gameScores.leaderboard, { game: "crossing", version: 2 })).top).toEqual([]);

@@ -1,4 +1,4 @@
-// Garden Crossing's numbers, in one place. Lengths are squares of the grid
+// Crossing's numbers, in one place. Lengths are squares of the grid
 // (a square is one hop), times are seconds. The row generator, the solver
 // and the tests all read these, so a change here can't make a garden the
 // rules can't cross without a test saying so.
@@ -15,20 +15,18 @@ export const CROSSING = {
   inset: 0.1,
   /** Your middle may be this far past a plank's end and still be on it. */
   plankGrace: 0.1,
-  /** Standing still this long brings Josh; the warning shows from idleWarn. */
+  /** No new points for this long brings Josh; the warning (and his mower at the edge) shows from idleWarn. */
   idleSeconds: 7,
-  idleWarn: 4,
+  idleWarn: 4.5,
   camera: {
     /** Rows kept in view behind you. */
     back: 4,
     /** How quickly it catches up when you hop ahead. */
     ease: 5,
-    /** Rows a second it creeps forward on its own: at the start, and by the hardest stretch. */
-    creep: { start: 0.22, top: 0.7 },
     /** Rows kept below you when a run ends off the back of the screen. */
     endBack: 1.5,
   },
-  /** The row by which everything is as hard as it gets. */
+  /** The row by which everything is as hard as it gets: the last row of RAMP. */
   hardBy: 260,
   /** Rows kept ahead of the camera, and behind it. */
   ahead: 26,
@@ -36,25 +34,17 @@ export const CROSSING = {
   /** Water can start from this row, and the fast lane from this one. */
   waterFrom: 6,
   railFrom: 12,
-  /** At the hardest, this share of strips come with no grass before them, up to this many lanes in a row. */
-  skipGrass: 0.4,
-  maxHazards: 7,
+  /** Hazard lanes in a row at most, with no grass between. */
+  maxHazards: 8,
   /** Two lanes side by side go opposite ways unless their speeds differ by this much (squares a second). */
   lanesApart: 1.2,
-  /** Vehicles speed up by this share by the hardest stretch. */
-  speedUp: 0.45,
-  /** The space between vehicles: at least base + speed × perSpeed, plus up to `easy` more at the start and `hard` at the hardest. */
-  gap: { base: 1.6, perSpeed: 0.5, easy: 4, hard: 1 },
-  planks: { speed: [0.9, 1.6], speedUp: 0.35, gap: [1.2, 2.2] },
+  /** The space between vehicles: at least base + speed × perSpeed, plus RAMP's carGap. */
+  gap: { base: 1.6, perSpeed: 0.5 },
+  planks: { speed: [0.9, 1.6], gap: [1.2, 2.2] },
   rail: {
-    /** The train: this long, this fast, this many seconds apart, with this much warning. */
+    /** The train: this long, this many seconds apart (less RAMP's railSooner). */
     length: 10,
-    speed: 26,
-    speedUp: 8,
     every: [5.5, 8],
-    sooner: 2,
-    warn: 1.3,
-    warnLess: 0.4,
   },
   /** A coin is on about this share of rows, and is worth this many points. */
   coinChance: 0.18,
@@ -76,3 +66,57 @@ export const VEHICLES = {
 
 export type VehicleKind = keyof typeof VEHICLES;
 export const VEHICLE_KINDS = Object.keys(VEHICLES) as VehicleKind[];
+
+/**
+ * How hard it gets, row by row: the one place the difficulty curve lives.
+ * Each setting runs in a straight line between these rows and stays at the
+ * last one after. Gentle to row 10, a clear step up by row 30, then a steady
+ * climb to the hardest at row 260.
+ */
+export const RAMP_ROWS = [0, 10, 30, 80, 160, 260] as const;
+export const RAMP = {
+  /** Path lanes in a strip: 1 to 1 + this (at most 5). */
+  roadLanes: [1.7, 1.7, 2.6, 3.4, 4.2, 5],
+  /** Water lanes in a river: 1 to 1 + this (at most 6). */
+  riverLanes: [1.6, 1.6, 2.6, 3.6, 4.6, 6],
+  /** Vehicles' speed, times their kind's own. */
+  carSpeed: [1, 1, 1.2, 1.4, 1.6, 1.8],
+  /** Room between vehicles on top of the least (squares, on average). */
+  carGap: [4, 4, 2.8, 1.6, 1, 0.6],
+  /** How many of the quick vehicles (utes and mowers) turn up: 0 few, 1 many. */
+  quick: [0, 0, 0.3, 0.6, 0.85, 1],
+  /** Planks' and logs' speed, times their base. */
+  plankSpeed: [1, 1, 1.2, 1.4, 1.6, 1.8],
+  /** A plank's length on average (squares, 2 to 4). */
+  plankLength: [3.5, 3.5, 3.1, 2.7, 2.4, 2.2],
+  /** More water between planks, on top of the base gap's top (squares). */
+  plankGap: [0, 0, 0.3, 0.6, 0.8, 1],
+  /** Lily pads in a row, on average. */
+  lilyPads: [4.5, 4.5, 4.3, 4, 3.7, 3.5],
+  /** Trees, rocks and planters on a grass row away from water: up to this many. */
+  props: [2.6, 2.6, 3.8, 4.8, 5.6, 6.4],
+  /** Grass rows before a strip: 1 to 1 + this, less some of the time. */
+  grass: [3, 3, 2.4, 1.8, 1, 0],
+  /** The share of strips that come straight after the last, with no grass. */
+  skipGrass: [0, 0, 0.08, 0.16, 0.28, 0.4],
+  /** Rows a second the camera creeps forward on its own. */
+  creep: [0.22, 0.22, 0.3, 0.42, 0.56, 0.7],
+  /** The fast lane: the train's speed (squares a second), seconds of warning, seconds sooner between trains, and the chance of a path beside it. */
+  railSpeed: [26, 26, 27, 29, 31, 34],
+  railWarn: [1.3, 1.3, 1.25, 1.15, 1, 0.9],
+  railSooner: [0, 0, 0.3, 0.8, 1.4, 2],
+  railFlank: [0, 0, 0, 0.2, 0.35, 0.5],
+} as const;
+
+type Level = { -readonly [K in keyof typeof RAMP]: number };
+
+/** Every setting of RAMP at a row. */
+export const levelAt = (row: number): Level => {
+  const last = RAMP_ROWS.length - 1;
+  let i = 0;
+  while (i < last - 1 && row > RAMP_ROWS[i + 1]) i++;
+  const p = Math.min(1, Math.max(0, (row - RAMP_ROWS[i]) / (RAMP_ROWS[i + 1] - RAMP_ROWS[i])));
+  const level = {} as Level;
+  for (const key of Object.keys(RAMP) as (keyof typeof RAMP)[]) level[key] = RAMP[key][i] + (RAMP[key][i + 1] - RAMP[key][i]) * p;
+  return level;
+};

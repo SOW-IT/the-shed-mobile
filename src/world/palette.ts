@@ -380,7 +380,7 @@ export const people = {
  * Garden Dash: the garden's own colours, plus a sunset and a night for long
  * runs, the stream you jump, the picket fences and the coins.
  */
-/** Garden Crossing: the garden's vehicles, its water and its train. The lawn, paths and trees are the Garden's own. */
+/** Crossing: the garden's vehicles, its water and its train. The lawn, paths and trees are the Garden's own. */
 export const crossing = {
   lawnEdge: "rgba(31, 58, 51, 0.1)",
   pathEdge: "#D9C9A3",

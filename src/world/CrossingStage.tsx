@@ -1,4 +1,4 @@
-// Garden Crossing's board: the garden from above and a little in front,
+// Crossing's board: the garden from above and a little in front,
 // rows going up the screen, drawn with the World's colours, ink and
 // avatars. Everything is a flat shape on a square grid, so a row is drawn
 // once and only what moves is moved. The game loads this on demand, so the
@@ -9,6 +9,7 @@ import { fonts } from "@/theme";
 import { memo, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
+  joshPeek,
   joshVisit,
   moverLeft,
   rowAt,
@@ -470,7 +471,7 @@ const afloatOn = (state: CrossingState, index: number) => {
 const BUMP_SECONDS = 0.16;
 const STARS = [0, 1, 2];
 
-const JOSH_LINES = { idle: "No napping on my lawn!", behind: "Keep up! Off you hop!" } as const;
+const JOSH_LINES = { idle: "No dawdling on my lawn!", behind: "Keep up! Off you hop!" } as const;
 
 /** You, for this moment of the run: mid-hop, bumped, splashing, or being seen off. */
 const Player = ({ state, look }: { state: CrossingState; look: Look }) => {
@@ -523,15 +524,26 @@ const Player = ({ state, look }: { state: CrossingState; look: Look }) => {
   return <Standing x={at.x + dx} row={row + dy} lift={hop ? Math.sin(at.lift * Math.PI) * HOP_LIFT : 0} raise={raise} look={look} heading={HEADINGS[state.facing]} testID="crossing-player" />;
 };
 
-/** Josh Kim on his mower, riding in from the side. */
+/** Josh Kim on his mower: nosing in at the edge while you get nowhere, then riding in from the side. */
 const Josh = ({ state }: { state: CrossingState }) => {
-  const visit = joshVisit(state);
-  if (!visit || !state.end) return null;
+  const ending = joshVisit(state);
+  const visit = ending ?? joshPeek(state);
+  if (!visit) return null;
+  const stopped = !!ending && ending.shooing && !ending.leaving;
   const way = visit.from < 0 ? "right" : "left";
-  const rumble = visit.shooing && !visit.leaving ? 0 : Math.abs(Math.sin(state.time * 30)) * 1.5;
+  const rumble = stopped ? 0 : Math.abs(Math.sin(state.time * 30)) * 1.5;
   return (
     <>
-      <Standing x={visit.joshX - 0.2 * -visit.from} row={visit.row} lift={9 + rumble} look={FARMER.look} heading={HEADINGS[way]} cheering={visit.shooing && !visit.leaving} shadow={false} testID="crossing-josh" />
+      <Standing
+        x={visit.joshX - 0.2 * -visit.from}
+        row={visit.row}
+        lift={9 + rumble}
+        look={FARMER.look}
+        heading={HEADINGS[way]}
+        cheering={stopped}
+        shadow={false}
+        testID={state.end ? "crossing-josh" : "crossing-josh-coming"}
+      />
       <View pointerEvents="none" style={[styles.abs, { left: px(visit.joshX) - CELL / 2, top: -(visit.row + 1) * ROW, width: CELL, height: ROW, transform: [{ scaleX: -visit.from }, { translateY: -rumble }] }]}>
         <Mower driver={false} />
       </View>

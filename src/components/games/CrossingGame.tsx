@@ -63,7 +63,7 @@ const endLine = (state: CrossingState, end: CrossingEnd | null) => {
     case "swept":
       return "Splash! The plank carried you off the side.";
     case "idle":
-      return `You stood still too long. ${JOSH}`;
+      return `You didn't get any further for 7 seconds. ${JOSH}`;
     case "behind":
       return `You fell behind. ${JOSH}`;
   }
@@ -124,7 +124,7 @@ const Pills = ({ state }: { state: CrossingState }) => (
     </View>
     {dawdling(state) ? (
       <View style={[styles.pill, styles.warn]} testID="crossing-dawdling">
-        <Text style={styles.pillText}>Keep moving! Josh is coming.</Text>
+        <Text style={styles.pillText}>Hop on! Josh is coming.</Text>
       </View>
     ) : null}
   </View>

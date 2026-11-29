@@ -108,7 +108,7 @@ describe("versions", () => {
     expect(BOARD_VERSIONS.chase).toEqual([2]);
     expect(scoreProblem(entry({ game: "chase", version: 1 }), NOW)).toMatch(/over the game.s limit/);
     expect(scoreProblem(entry({ game: "chase", version: 3 }), NOW)).toMatch(/isn't a version/);
-    // And so does Garden Crossing.
+    // And so does Crossing.
     expect(BOARD_VERSIONS.crossing).toEqual([2]);
     expect(scoreProblem(entry({ game: "crossing", version: 2, score: 40 }), NOW)).toBeNull();
     expect(scoreProblem(entry({ game: "crossing", version: 1 }), NOW)).toMatch(/over the game.s limit/);
