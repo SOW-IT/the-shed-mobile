@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.25] - 2026-11-29
+
+### Added
+- **Winning 1st back pays.** Take 1st place on a game's leaderboard back,
+  outright, from whoever passed you, and it pays +25 the first time on that
+  board, then +10 every time after. Your first 1st still pays 50, 2nd and 3rd
+  are unchanged, a tie doesn't count, and v2 boards still pay nothing until
+  10 people are on them. The game-over coin chip says "1st place again".
+
 ## [2.14.24] - 2026-11-29
 
 ### Changed
