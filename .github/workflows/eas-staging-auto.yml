@@ -77,13 +77,15 @@ jobs:
         if: steps.decide.outputs.build == 'true' && env.DRY_RUN != 'true' && github.ref == 'refs/heads/main'
         run: eas build --platform ios --profile staging --non-interactive --auto-submit --json > "$RUNNER_TEMP/eas-builds.json"
 
-      # Posts when it built (or failed), when a needed build was held back by
-      # the monthly cap, and when the check itself broke; prints instead of
-      # posting on a dry run or off main. A match posts nothing.
+      # Posts when it built (or failed, or was cancelled), when a needed build
+      # was held back by the monthly cap or an incomplete count, and when the
+      # check itself broke; prints instead of posting on a dry run or off main.
+      # A match posts nothing.
       - name: Post to Google Chat
         if: >-
           always() && (failure() || steps.decide.outputs.outcome == 'build'
-          || steps.decide.outputs.outcome == 'over-cap' || steps.decide.outputs.outcome == 'dry-run')
+          || steps.decide.outputs.outcome == 'over-cap' || steps.decide.outputs.outcome == 'count-incomplete'
+          || steps.decide.outputs.outcome == 'dry-run')
         env:
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           JOB_STATUS: ${{ job.status }}

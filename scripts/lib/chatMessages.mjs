@@ -143,9 +143,14 @@ export const easProductionMessage = ({
 // builds: eas build --json output, when it built.
 export const easStagingAutoMessage = ({ version, jobStatus, result, builds = [], sha, commitUrl, runUrl, buildsUrl }) => {
   const outcome = result?.outcome;
-  const ok = jobStatus === "success";
+  // eas build can exit 0 for a build cancelled on expo.dev, so a job that
+  // succeeded only counts as built when every build it returned FINISHED.
+  const buildStatuses = builds.map((build) => String(build?.status ?? "").toUpperCase());
+  const cancelled = buildStatuses.some((status) => status === "CANCELED" || status === "PENDING_CANCEL");
+  const built = buildStatuses.length > 0 && buildStatuses.every((status) => status === "FINISHED");
+  const ok = jobStatus === "success" && (outcome !== "build" || built);
   const status = !ok
-    ? jobStatus === "cancelled"
+    ? jobStatus === "cancelled" || cancelled
       ? "info"
       : "failure"
     : outcome === "build"
@@ -161,6 +166,7 @@ export const easStagingAutoMessage = ({ version, jobStatus, result, builds = [],
         build: "Staging iOS built and sent to TestFlight",
         "dry-run": "Dry run: staging iOS would build",
         "over-cap": "Staging iOS needs a build, held back",
+        "count-incomplete": "Staging iOS needs a build, held back",
       }[outcome] ?? "Staging iOS not built";
   const count = result?.count;
   return chatCard({
@@ -173,7 +179,11 @@ export const easStagingAutoMessage = ({ version, jobStatus, result, builds = [],
       ? status === "info"
         ? undefined
         : outcome === "build"
-          ? "eas build or its submission failed, so the staging app still can't take main over the air"
+          ? jobStatus !== "success"
+            ? "eas build or its submission failed, so the staging app still can't take main over the air"
+            : buildStatuses.length > 0
+              ? `the build ended ${buildStatuses.join(", ").toLowerCase().replace(/_/g, " ")}, so the staging app still can't take main over the air`
+              : "eas build returned no build record, so whether it reached TestFlight is unknown: check expo.dev"
           : "the fingerprint check or the build count failed before anything was built"
       : outcome === "build"
         ? "native code changed, so over-the-air updates couldn't reach the old build"

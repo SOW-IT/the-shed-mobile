@@ -12,8 +12,11 @@ const NATIVE_CHANGED = new Set(["changed", "no-earlier-build", "no-recorded-fing
 // nightly build stops a few short, so a production build can still go out.
 export const DEFAULT_IOS_BUILD_CAP = 12;
 
-// EAS statuses for a build that hasn't finished yet.
-const IN_FLIGHT = new Set(["NEW", "IN_QUEUE", "IN_PROGRESS", "PENDING_CANCEL"]);
+// EAS statuses for a build that hasn't finished yet, as build:list --status
+// spells them. eas-staging-auto.mjs asks for each one, so an old build still
+// running can't hide behind newer finished ones.
+export const IN_FLIGHT_STATUSES = ["new", "in-queue", "in-progress", "pending-cancel"];
+const IN_FLIGHT = new Set(IN_FLIGHT_STATUSES.map((status) => status.toUpperCase().replace(/-/g, "_")));
 
 export const inFlightBuilds = (builds) =>
   (Array.isArray(builds) ? builds : []).filter((build) => IN_FLIGHT.has(String(build?.status ?? "").toUpperCase()));
@@ -22,14 +25,14 @@ export const inFlightBuilds = (builds) =>
 // cycle, which may start on another day, so this is an estimate.
 export const monthStart = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
-// builds: eas build:list --platform all, newest first. A build cancelled
-// before it started costs nothing, so it isn't counted.
+// builds: eas build:list --platform all, newest first. Every build created
+// this month counts, cancelled ones too: the CLI's JSON doesn't say whether a
+// cancelled build had started (and so used up a build), so it's counted.
 export const buildsThisMonth = (builds, now) => {
   const start = monthStart(now).getTime();
   const counted = (Array.isArray(builds) ? builds : []).filter((build) => {
     const created = Date.parse(build?.createdAt ?? "");
-    if (!Number.isFinite(created) || created < start) return false;
-    return !(String(build?.status ?? "").toUpperCase() === "CANCELED" && !build?.metrics?.buildStartTimestamp);
+    return Number.isFinite(created) && created >= start;
   });
   const platform = (name) => counted.filter((build) => String(build?.platform ?? "").toUpperCase() === name).length;
   return { since: monthStart(now).toISOString().slice(0, 10), ios: platform("IOS"), android: platform("ANDROID"), total: counted.length };
@@ -67,6 +70,12 @@ export const autoDecision = ({ decision, inFlight = [], count, cap = DEFAULT_IOS
   }
   if (inFlight.length > 0) {
     return skip("in-flight", `${main} differs from ${against}, but a staging iOS build is already ${inFlight[0].status.toLowerCase().replace(/_/g, " ")}. Not starting another.`);
+  }
+  if (count && count.complete === false) {
+    return skip(
+      "count-incomplete",
+      `${main} differs from ${against}, but the EAS build listing stopped before ${count.since}, so this month's iOS build count (at least ${count.ios}) is unknown. Not building blind: run EAS Staging by hand.`
+    );
   }
   if (count && count.ios >= cap) {
     return skip(

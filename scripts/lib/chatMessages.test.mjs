@@ -117,6 +117,20 @@ describe("chat-notify.mjs", () => {
     expect(broken.message.fallbackText).toContain("the fingerprint check or the build count failed");
   });
 
+  test("a nightly staging build counts as built only when eas build returned it FINISHED", () => {
+    const result = join(dir, "staging-built.json");
+    writeFileSync(result, JSON.stringify({ outcome: "build", message: "", cap: 12, count: null }));
+    const card = (builds) => {
+      const file = join(dir, "staging-builds.json");
+      writeFileSync(file, JSON.stringify(builds));
+      return JSON.parse(cli(["eas-staging-auto"], { JOB_STATUS: "success", RESULT_FILE: result, BUILDS_FILE: file })).message.fallbackText;
+    };
+    expect(card([{ platform: "IOS", status: "FINISHED" }])).toMatch(/^✅ .*Staging iOS built and sent to TestFlight/);
+    expect(card([{ platform: "IOS", status: "PENDING_CANCEL" }])).toMatch(/^ℹ️ .*Staging build cancelled/);
+    expect(card([{ platform: "IOS", status: "ERRORED" }])).toMatch(/^❌ .*Staging build failed: the build ended errored/);
+    expect(card([])).toMatch(/^❌ .*no build record/);
+  });
+
   test("prints every sample and refuses an unknown kind", () => {
     expect(cli(["samples"])).toContain("--- warehouse checks, problems");
     expect(cli(["nope"])).toContain("Usage: chat-notify.mjs release|convex-deploy|eas-production|eas-staging-auto|samples");

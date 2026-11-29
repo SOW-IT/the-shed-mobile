@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, writeFileSync } from "node:fs";
 import {
   DEFAULT_IOS_BUILD_CAP,
+  IN_FLIGHT_STATUSES,
   autoDecision,
   buildsThisMonth,
   inFlightBuilds,
@@ -23,7 +24,7 @@ import {
 
 const env = process.env;
 const PAGE = 50;
-const MAX_PAGES = 4;
+const MAX_PAGES = 10;
 
 const eas = (args) =>
   JSON.parse(
@@ -66,7 +67,11 @@ const run = () => {
 
   const count = countBuilds(now);
   if (!count) throw new Error("Not building without knowing this month's EAS build count.");
-  const inFlight = inFlightBuilds(eas(["build:list", "--platform", "ios", "--build-profile", "staging", "--limit", "10"]));
+  const inFlight = inFlightBuilds(
+    IN_FLIGHT_STATUSES.flatMap((status) =>
+      eas(["build:list", "--platform", "ios", "--build-profile", "staging", "--status", status, "--limit", "1"])
+    )
+  );
   const result = autoDecision({ decision, inFlight, count, cap, dryRun, pretendChanged, onMain: env.ON_MAIN !== "false" });
 
   const summary = summaryMarkdown({ result, count, cap });

@@ -138,6 +138,13 @@ export const SAMPLES = {
         count: { since: "2026-11-01", ios: 12, android: 5, total: 17 },
       },
     }),
+  "nightly staging build, cancelled on expo.dev": () =>
+    easStagingAutoMessage({
+      ...storeBuild,
+      jobStatus: "success",
+      result: { outcome: "build", message: "", cap: 12, count: { since: "2026-11-01", ios: 7, android: 4, total: 11 } },
+      builds: [{ id: "8c9d0e1f", platform: "IOS", appVersion: "2.14.20", appBuildVersion: "44", status: "CANCELED" }],
+    }),
   "nightly staging build, failed": () =>
     easStagingAutoMessage({ ...storeBuild, jobStatus: "failure", result: { outcome: "build", message: "", cap: 12, count: null } }),
   "Convex usage, warning": () =>

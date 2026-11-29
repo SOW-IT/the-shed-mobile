@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
   DEFAULT_IOS_BUILD_CAP,
+  IN_FLIGHT_STATUSES,
   autoDecision,
   buildsThisMonth,
   inFlightBuilds,
@@ -56,6 +57,14 @@ describe("autoDecision", () => {
     expect(autoDecision({ decision: ios("changed", { last: OLD }), count: count(12), cap: 13 }).build).toBe(true);
   });
 
+  test("an incomplete count holds the build, even below the cap", () => {
+    const held = autoDecision({ decision: ios("changed", { last: OLD }), count: { ...count(0), complete: false } });
+    expect(held).toMatchObject({ build: false, needed: true, outcome: "count-incomplete" });
+    expect(held.message).toMatch(/stopped before 2026-11-01, so this month's iOS build count \(at least 0\) is unknown/);
+    expect(autoDecision({ decision: ios("changed", { last: OLD }), count: { ...count(3), complete: true } }).build).toBe(true);
+    expect(autoDecision({ decision: ios("unchanged"), count: { ...count(0), complete: false } }).outcome).toBe("match");
+  });
+
   test("a dry run or a branch never builds", () => {
     expect(autoDecision({ decision: ios("changed", { last: OLD }), count: count(3), dryRun: true })).toMatchObject({
       build: false,
@@ -83,11 +92,10 @@ describe("build counting", () => {
     { platform: "IOS", status: "FINISHED", createdAt: "2026-11-28T04:58:12Z" },
     { platform: "ANDROID", status: "ERRORED", createdAt: "2026-11-20T00:00:00Z" },
     { platform: "IOS", status: "CANCELED", createdAt: "2026-11-15T00:00:00Z" },
-    { platform: "IOS", status: "CANCELED", createdAt: "2026-11-14T00:00:00Z", metrics: { buildStartTimestamp: "2026-11-14T00:01:00Z" } },
     { platform: "IOS", status: "FINISHED", createdAt: "2026-10-31T23:59:59Z" },
   ];
 
-  test("counts this calendar month (UTC), not builds cancelled before they started", () => {
+  test("counts every build this calendar month (UTC), cancelled ones too", () => {
     expect(monthStart(NOW).toISOString()).toBe("2026-11-01T00:00:00.000Z");
     expect(buildsThisMonth(builds, NOW)).toEqual({ since: "2026-11-01", ios: 2, android: 1, total: 3 });
     expect(buildsThisMonth(undefined, NOW)).toEqual({ since: "2026-11-01", ios: 0, android: 0, total: 0 });
@@ -97,6 +105,11 @@ describe("build counting", () => {
     expect(reachesMonthStart(builds, NOW)).toBe(true);
     expect(reachesMonthStart(builds.slice(0, 2), NOW)).toBe(false);
     expect(reachesMonthStart([], NOW)).toBe(false);
+  });
+
+  test("asks build:list for every unfinished status, spelled its way", () => {
+    expect(IN_FLIGHT_STATUSES).toEqual(["new", "in-queue", "in-progress", "pending-cancel"]);
+    expect(inFlightBuilds(IN_FLIGHT_STATUSES.map((status) => ({ status: status.toUpperCase().replace(/-/g, "_") })))).toHaveLength(4);
   });
 
   test("finds builds that haven't finished", () => {
