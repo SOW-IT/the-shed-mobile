@@ -106,6 +106,9 @@ for a big PR, a CodeRabbit review covers the head.
    lint, knip, typecheck and the unit tests. It's scoped to the diff and
    takes no before pass; add `--before` when a fix changed what a screen
    looks like. Refresh the screenshots in the PR body if the screens changed.
+   A web-only plan needs no run here: push, and wait for CI's "Verify web"
+   check on the new head (`pr-status` prints it). Run `--no-web` here when
+   the plan has iOS.
 4. **Push.** Run `pr-status` again. Comment `@coderabbitai review` only
    when it says a review is required and not covered. It stays covered
    after a clean merge of `main`.

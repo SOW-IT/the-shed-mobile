@@ -17,6 +17,9 @@ node scripts/verify.mjs --only world --check mahjong --repeat 5  # one check, fi
 node scripts/verify.mjs --history  # each check's failure and flake rate on this Mac
 ```
 
+The web half also runs on GitHub for every PR ("Verify web in CI" below), so
+a web-only plan needs no run on this Mac.
+
 ### What a run covers by default
 
 | Where | Before pass | Web | iOS |
@@ -132,6 +135,96 @@ with `routes` (feature-map route templates) and `role`:
 
 A small target found on a screen fails the sweep, so a PR that adds one fails
 the Web sweep check.
+
+## Verify web in CI
+
+On every pull request, GitHub's runners run the web half of `verify`, so a
+web-only run doesn't have to happen on this Mac. It's the check **"Verify web
+(area checks, before and after)"** in `.github/workflows/ci.yml`, next to
+`ci` and the Web sweep:
+
+1. **Plan web verify** (`node scripts/verify-ci.mjs plan`,
+   `scripts/lib/verifyCi.mjs`) reads the diff with the same feature map and
+   splits the work into jobs. Its summary lists each job and the arguments it
+   passes to `verify.mjs`.
+2. **Verify shard (…)** jobs run side by side, each one
+   `node scripts/verify.mjs --base HEAD^1 --no-ios …` on the PR merged with
+   its base, against its own local backend:
+   - *screens* jobs render the touched areas' routes **before** (the base)
+     **and after**, as signed out and admin (four roles for a core change),
+     and judge each pair (see "Visual verdicts"). More than 24 screens are
+     sliced across up to four jobs (`--route-shard i/n`).
+   - *checks* jobs run the touched areas' web checks
+     (`scripts/verify/checks/<name>.web.mjs`), a few per job, dealt so the
+     long ones (mahjong, hop) get a job each. Up to six jobs.
+   - A PR that changes a check's own file runs that check three times in a
+     row (`--repeat 3`) in jobs of its own, whatever else the diff touches.
+   - A PR that changes verify itself (`VERIFY_TOOLING` in
+     `scripts/lib/verifyCi.mjs`: `verify.mjs`, the sweep, the seed, `ci.yml`
+     and their libraries) runs every web check, and renders the `home` area
+     before and after.
+   - A core change runs every web check and every route.
+   - A diff that opens no screens, changes no check and doesn't touch
+     verify's own code runs nothing, and the check passes straight away.
+3. **Verify web (area checks, before and after)** merges each job's
+   `report.json` (`node scripts/verify-ci.mjs summary`) and passes only when
+   every planned job passed. Its job summary lists each job, each check with
+   its runs and why it failed, and every screen that wasn't the same.
+
+The jobs leave out lint, knip, typecheck and the unit tests (`--skip
+static`): the `ci` check runs all of them. The Web sweep still opens the same
+routes as all four roles and audits their tap targets.
+
+**Artifacts** (kept 7 days): `verify-web-<job>` has what a local run leaves
+in `.verify/artifacts/<branch>/` (`report.json`, `summary.md`, `plan.json`,
+`before/web`, `after/web`, `diff/web`, the checks' screenshots under
+`after/web/checks`, and `logs/`), and `verify-web-report` has the merged
+`report.json` and `summary.md`.
+
+```bash
+node scripts/pr-status.mjs <number>          # says whether Verify web passed on the head, with the run
+gh run download <run id> -D .verify/ci       # every job's screenshots, diff images, logs and reports
+gh run view <run id>                         # each job's result; the summary is on the run's page
+```
+
+**It isn't a required check yet.** `main`'s ruleset still requires only `ci`
+and the Web sweep, so a failing Verify web shows red on the PR but doesn't
+block the merge queue (it doesn't run there, or on `main`). It stays that way
+until it has a record: it's new, its before and after pass fails on a screen
+that changed where the diff can't reach, and "Still open" below lists screens
+that still differ between two renders of the same code. Once it has been
+green on unrelated PRs for a couple of weeks, add it to the ruleset. Treat a
+red one as a failure all the same: fix the cause, or quarantine a check that
+is broken for another reason (`scripts/verify/quarantine.json`).
+
+### When a local run is still needed
+
+| The plan (`node scripts/verify.mjs --dry-run`) says | Do |
+| --- | --- |
+| web only | Nothing here. Wait for Verify web to pass on the head, open its screenshots, and cite the run in the PR. |
+| web and iOS | `node scripts/verify.mjs --no-web` here for the simulator half; the web half is CI's. |
+| static | Nothing to open; CI's `ci` check covers it. |
+
+Run the web half locally to debug a failing check (`--only <area> --check
+<name>`), or for before and after screenshots to paste into a PR body
+(`--before --publish`), not to prove a PR.
+
+### Repeating a CI job locally
+
+Each job's arguments are in the plan job's summary. `--skip` takes any of
+`static` (lint, knip, typecheck, unit tests), `fingerprint`, `routes` (the
+route screens; the checks still run, after one signed-out screen to let Metro
+build the bundle) and `checks`. `--skip routes` and `--route-shard` are for
+web runs (`--no-ios`): the iOS checks start from the route flow's sign-in.
+
+```bash
+node scripts/verify.mjs --no-ios --full --no-before --skip static,fingerprint,routes --check mahjong
+node scripts/verify.mjs --no-ios --before --skip static,checks --route-shard 1/2
+```
+
+In CI the servers keep Metro's cache, which the workflow restores
+(`VERIFY_KEEP_METRO_CACHE=1`). A local run still starts Metro with a cleared
+cache in a `$TMPDIR` of its own.
 
 ## Same commit, same verdict
 

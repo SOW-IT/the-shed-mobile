@@ -119,6 +119,13 @@ node scripts/verify.mjs --dry-run            # read the tier and steps first
 node scripts/verify.mjs --before --publish   # visible change: before and after; screenshots go to the verification-artifacts branch
 ```
 
+When the plan is web only, you can skip the run here: CI's "Verify web (area
+checks, before and after)" check runs the same web checks and the before and
+after pass once the PR is open. Cite its run in the PR body and look at its
+screenshots (the `verify` skill says how). Run here for the iOS half
+(`--no-web`), or for published before and after screenshots of a visible
+change.
+
 It opens the screens of the areas the diff touches against a throwaway local
 backend, on web, and on the iOS Simulator when an area has iOS checks or the
 diff touches native or touch code (`--ios` adds it anyway), and writes
