@@ -2,6 +2,13 @@ name: Lint, Typecheck & Test
 
 on:
   pull_request:
+  # GitHub's merge queue tests each queued PR on top of the latest main (plus
+  # any PRs ahead of it) on a temporary `gh-readonly-queue/main/...` branch,
+  # and needs both required checks below to report there. Nothing deploys from
+  # it: the deploy chain starts from Release version, which runs only on a
+  # push to main.
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
 
@@ -132,11 +139,21 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      # A merge group sweeps what the queued PRs change since the main it was
+      # built on (each PR already swept its own screens; the push to main
+      # after the merge sweeps every screen). The repo is public, so fetching
+      # that commit needs no credentials.
       - name: Plan web sweep
         id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
+          if [ "$EVENT" = "pull_request" ]; then
             node scripts/sweep-plan.mjs --base HEAD^1
+          elif [ "$EVENT" = "merge_group" ]; then
+            git fetch --no-tags --depth=1 origin "$QUEUE_BASE"
+            node scripts/sweep-plan.mjs --base "$QUEUE_BASE"
           else
             node scripts/sweep-plan.mjs --full
           fi
