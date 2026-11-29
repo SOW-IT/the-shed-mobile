@@ -110,6 +110,11 @@ const run = () => {
   appendLine(process.env.GITHUB_OUTPUT, `eas_platform=${easPlatform}`);
   appendLine(process.env.GITHUB_OUTPUT, `update_platform=${updatePlatform}`);
   appendLine(process.env.GITHUB_OUTPUT, `channel=${channel}`);
+  // Each platform's reason and fingerprints, for eas-staging-auto.mjs.
+  appendLine(
+    process.env.GITHUB_OUTPUT,
+    `decisions=${JSON.stringify(decisions.map(({ platform, reason, current, last, lastLabel }) => ({ platform, reason, current, last, lastLabel })))}`
+  );
   if (easPlatform === "none" && updatePlatform === "none") {
     console.log(`::notice title=Nothing to build::No ${profile} store build needed. Run again with force ticked to build anyway.`);
   }

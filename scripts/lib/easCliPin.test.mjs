@@ -23,7 +23,7 @@ describe("eas-cli pin", () => {
   });
 
   test("every EAS workflow sets up that version", () => {
-    expect(easVersions.map(({ name }) => name).sort()).toEqual(["eas-production.yml", "eas-staging.yml", "eas-update.yml"]);
+    expect(easVersions.map(({ name }) => name).sort()).toEqual(["eas-production.yml", "eas-staging-auto.yml", "eas-staging.yml", "eas-update.yml"]);
     for (const { name, version } of easVersions) expect(`${name}: ${version}`).toBe(`${name}: ${pinned}`);
   });
 });
