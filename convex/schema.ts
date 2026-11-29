@@ -473,19 +473,22 @@ export default defineSchema({
   coinLedger: defineTable({
     email: v.string(),
     delta: v.number(),
-    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong")),
+    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin")),
     runId: v.optional(v.string()),
     game: v.optional(v.string()),
     item: v.optional(v.string()),
     // A game payout's leaderboard place (1 to 3) and board (`boardOf`).
-    // Payouts from before 2.12.49 paid by score and have neither.
+    // Payouts from before 2.12.49 paid by score and have neither. A "rewin"
+    // row pays for taking 1st back on a board, with place 1 and the board.
     place: v.optional(v.number()),
     board: v.optional(v.string()),
     at: v.number(),
   })
     .index("by_email_and_runId", ["email", "runId"])
     .index("by_email_and_at", ["email", "at"])
-    .index("by_email_and_board", ["email", "board"]),
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- unused since re-wins (by_email_and_board_and_kind); kept because schema changes here are additive only, drop it in its own PR
+    .index("by_email_and_board", ["email", "board"])
+    .index("by_email_and_board_and_kind", ["email", "board", "kind"]),
 
   // One-off jobs that have finished, by name, so a cron that runs a job
   // after a deploy does it once (see convex/coinsBackfill.ts).

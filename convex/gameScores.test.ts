@@ -100,6 +100,21 @@ describe("versions", () => {
     expect((await paidRows(t)).filter(([, , , paidBoard]) => paidBoard !== board)).toEqual([]);
   });
 
+  test(`winning 1st back on a v2 board pays nothing under ${PAYOUT_MIN_ENTRIES} people, and +25 once it has them`, async () => {
+    const t = newConvex();
+    const send = async (email: string, runId: string, score: number) =>
+      (await asUser(t, email).mutation(api.gameScores.submitScores, { scores: [v2(runId, score)] })).coins;
+    expect(await send(ANNA, "run-anna-a", 500)).toEqual([]);
+    expect(await send(BEN, "run-ben-a", 600)).toEqual([]);
+    expect(await send(ANNA, "run-anna-b", 700)).toEqual([]);
+    // The 10th person pays the top 3 then: Anna 1st, Ben 2nd.
+    for (let i = 1; i <= PAYOUT_MIN_ENTRIES - 2; i++) await send(player(i), `run-player-${i}`, i);
+    expect(await paidRows(t)).toEqual(expect.arrayContaining([[ANNA, 50, 1, boardOf("runner", 2)]]));
+    expect(await send(BEN, "run-ben-b", 800)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1 }]);
+    expect(await send(ANNA, "run-anna-c", 900)).toEqual([{ runId: "run-anna-c", coins: 25, place: 1, again: true }]);
+    expect(await send(ANNA, "run-anna-d", 950)).toEqual([]);
+  });
+
   test("Hop has only a v2 board: a v1 Hop score is turned away, and its board pays like any v2 board", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);

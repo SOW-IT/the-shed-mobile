@@ -16,7 +16,7 @@ import {
 import { lookFor, withHeight } from "../shared/world";
 import { worldLookValidator } from "./worldData";
 import { payoutMinEntries, PLACE_COINS } from "../shared/coins";
-import { awardPlace, paidForRun, type RunPayout } from "./coins";
+import { awardPlace, awardRewin, paidForRun, type RunPayout } from "./coins";
 import { gameIdValidator } from "./gameScoreData";
 import { beatenInTop, beatenPush } from "../shared/leaderboard";
 import { accountName, fullName } from "../shared/names";
@@ -67,7 +67,7 @@ export const submitScores = mutation({
   returns: v.object({
     accepted: v.array(v.string()),
     rejected: v.array(v.object({ runId: v.string(), reason: v.string() })),
-    coins: v.array(v.object({ runId: v.string(), coins: v.number(), place: v.optional(v.number()) })),
+    coins: v.array(v.object({ runId: v.string(), coins: v.number(), place: v.optional(v.number()), again: v.optional(v.literal(true)) })),
   }),
   handler: async (ctx, { scores }) => {
     const email = await requireEmail(ctx);
@@ -100,7 +100,7 @@ export const submitScores = mutation({
         if (best) await ctx.db.patch("gameScores", best._id, run);
         else await ctx.db.insert("gameScores", { email, ...run });
       }
-      const paid = before ?? (newBest ? await payForBest(ctx, email, { ...entry, version }, !best, now) : null);
+      const paid = before ?? (newBest ? await payForBest(ctx, email, { ...entry, version }, best?.score ?? null, now) : null);
       if (paid) coins.push({ runId: entry.runId, ...paid });
     }
     return { accepted, rejected, coins };
@@ -109,14 +109,30 @@ export const submitScores = mutation({
 
 type BoardRun = { runId: string; game: GameId; version: GameVersion; score: number };
 
-const payForBest = async (ctx: MutationCtx, email: string, run: BoardRun, joined: boolean, now: number) => {
+/** Pays a new best, given the person's best before it (null when it's their first score on the board). */
+const payForBest = async (ctx: MutationCtx, email: string, run: BoardRun, previous: number | null, now: number) => {
   const needed = payoutMinEntries(run.version);
   if (needed > 0) {
     const entries = (await board(ctx, run.game, run.version).take(needed + 1)).length;
     if (entries < needed) return null;
-    if (joined && entries === needed) return await payTop3(ctx, email, run, now);
+    if (previous === null && entries === needed) return await payTop3(ctx, email, run, now);
   }
-  return await awardPlace(ctx, email, run, await topPlace(ctx, run.game, run.version, run.score), now);
+  const place = await topPlace(ctx, run.game, run.version, run.score);
+  const paid = await awardPlace(ctx, email, run, place, now);
+  if (paid || place !== 1 || previous === null) return paid;
+  return (await tookFirstBack(ctx, email, run, previous)) ? await awardRewin(ctx, email, run, now) : null;
+};
+
+/**
+ * Whether a new best took 1st back: someone else's best was above this
+ * person's previous one, and the new best is above theirs. A tie for 1st
+ * beats nobody. The board already holds the new best, and has one row per
+ * person, so the best other row is in its top two.
+ */
+const tookFirstBack = async (ctx: Ctx, email: string, run: BoardRun, previous: number): Promise<boolean> => {
+  const top = await board(ctx, run.game, run.version).order("desc").take(2);
+  const rival = top.find((row) => row.email !== email);
+  return rival !== undefined && rival.score > previous && run.score > rival.score;
 };
 
 const payTop3 = async (ctx: MutationCtx, email: string, run: BoardRun, now: number) => {

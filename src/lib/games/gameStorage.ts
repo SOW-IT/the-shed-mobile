@@ -103,15 +103,15 @@ export const recordRun = (game: GameId, score: number, durationMs: number, accou
   ]).then(() => entry.runId);
 };
 
-/** What a run earned, and the leaderboard place it earned it for. */
-type Payout = { coins: number; place?: number };
+/** What a run earned, the leaderboard place it earned it for, and whether that was winning 1st back. */
+type Payout = { coins: number; place?: number; again?: true };
 
 const paid = new Map<string, Payout>();
 const paidListeners = new Set<() => void>();
 
 export const notePaid = (coins: readonly ({ runId: string } & Payout)[]) => {
   if (coins.length === 0) return;
-  for (const { runId, coins: amount, place } of coins) paid.set(runId, { coins: amount, place });
+  for (const { runId, coins: amount, place, again } of coins) paid.set(runId, { coins: amount, place, again });
   paidListeners.forEach((listener) => listener());
 };
 
