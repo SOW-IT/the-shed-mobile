@@ -341,11 +341,11 @@ Rulesets → **main requires ci** → Add rule → **Require merge queue**:
 | Setting | Value | Why |
 | --- | --- | --- |
 | Merge method | Squash | Matches how PRs merge today: one `Title (#N)` commit each, which the Chat post looks up |
-| Build concurrency | 2 | Each group runs about 11 jobs (lint, static, four test shards, `ci`, the sweep plan and up to four sweep shards), and GitHub's Free plan runs 20 jobs at once, so two groups at a time leave room for PR runs |
+| Build concurrency | 1 | The setting limits groups, not jobs. Each group runs up to 11 jobs at once (lint, static, four test shards and the sweep plan, then `ci` and up to four sweep shards), and GitHub's Free plan runs 20 jobs at once. Two groups can take 22 slots and hold up PR runs. One group leaves about half the runners free, and a release commit then restarts only that group. Use 2 for more throughput if PR runs can wait |
 | Only merge non-failing pull requests | Yes | A failing PR never reaches `main`, even inside a group whose last PR passes |
 | Minimum group size | 1 | A lone PR merges without waiting |
-| Maximum group size | 5 | Several ready PRs merge as one push, and Release version gives them one version |
-| Wait time to meet minimum group size | 5 minutes | Barely matters with a minimum of 1 |
+| Maximum group size | 5 | A ceiling, not a batch size: a group takes up to 5 of the PRs already waiting when it is built, and those land as one push with one version. It never makes a PR wait for others |
+| Wait time to meet minimum group size | 5 minutes | Only applies when the minimum is above 1 |
 | Status check timeout | 60 minutes | A sweep shard has 25 minutes; this covers a queued runner and one slow shard |
 
 Keep **Require status checks to pass** with the same two checks. The
@@ -356,8 +356,11 @@ straight to `main`.
 **After each merge.** Release version pushes a `chore(release)` commit
 straight to `main`, about a minute after the merge. GitHub will probably
 rebuild any group that was built on the `main` before that commit, so the
-group's PRs run CI again. If that happens a lot, raise the maximum group
-size so more PRs share each release.
+group's PRs run CI again. Raising the maximum group size alone doesn't
+prevent that, because with a minimum of 1 a ready PR is grouped and merged
+without waiting for the next one. To batch PRs into fewer merges and
+releases, raise the minimum group size (say to 3) with a wait time (say 15
+minutes). A lone PR then waits up to that long before its group is built.
 
 **For agents and the orchestrator:**
 
