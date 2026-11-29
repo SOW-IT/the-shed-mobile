@@ -11,10 +11,10 @@ export const styles = StyleSheet.create({
   tab: {
     flex: 1,
     alignItems: "center",
-    // 44pt to tap: the tab reaches 6pt up into the space above the bar, and
+    // 44pt+ to tap: the tab reaches 8pt up into the space above the bar, and
     // the margin takes it back so the bar stays where it was.
-    paddingTop: spacing.sm + 8,
-    marginTop: -6,
+    paddingTop: spacing.sm + 10,
+    marginTop: -8,
     gap: spacing.sm,
   },
   tabLabelRow: {
@@ -262,10 +262,10 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     borderRadius: radius.sm + 1,
-    // 44pt to tap: 5pt more padding each side, taken back by the margins, so
-    // the segment reaches past the track's edge and the track stays 40pt.
-    paddingVertical: 14,
-    marginVertical: -5,
+    // 44pt+ to tap: 6pt more padding each side, taken back by the margins, so
+    // the segment reaches past the track's edge and the track keeps its height.
+    paddingVertical: 15,
+    marginVertical: -6,
     paddingHorizontal: 6,
   },
   segmentText: { fontSize: 13.5, fontWeight: "600", letterSpacing: -0.1 },

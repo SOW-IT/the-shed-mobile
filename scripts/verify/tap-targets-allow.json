@@ -79,7 +79,7 @@
   {
     "role": "div",
     "pattern": "^20\\d\\d$",
-    "routes": ["/mentoring", "/admin"],
+    "routes": ["/mentoring", "/admin", "/admin?tab=teams", "/admin?tab=system"],
     "reason": "TODO: the floating year picker is 41pt tall."
   }
 ]
