@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -61,7 +62,7 @@ expectThat(`the rival winning 1st back pays 25 again (paid ${shown(back)})`, pai
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 430, height: 900 } });
+const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
 const id = (testId) => page.getByTestId(testId).first();
 

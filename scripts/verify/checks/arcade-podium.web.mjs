@@ -7,6 +7,7 @@
 // and who's playing.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -20,7 +21,7 @@ const TIMEOUT_MS = 60_000;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 430, height: 900 } });
+const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
 
 const failures = [];
@@ -50,6 +51,23 @@ try {
   await id("games-playing-runner").waitFor({ timeout: 20_000 }).catch(() => {});
   await expect("the Games list shows who's playing Mystic Man", shown("games-playing-runner"));
   await page.screenshot({ path: `${OUT}/games-list.png` });
+
+  // Start on the Garden's Café pad, away from the arcade: home, then back,
+  // since a trip to the Garden lands you on the pad. A run ends by the arcade,
+  // and in reach of it the panel is the one that closes when you walk off, so
+  // a second run straight after failed the walk below.
+  const travel = async (entry, place) => {
+    await id("world-title").click();
+    await id("world-menu").waitFor();
+    const go = page.getByTestId(`world-menu-${entry}`);
+    if ((await go.count()) > 0) await go.click();
+    else await id("world-menu-close").click();
+    await page.waitForFunction((want) => new RegExp(want, "i").test(document.querySelector('[data-testid="world-title"]')?.textContent ?? ""), place, { timeout: 30_000 });
+  };
+  await page.goto(`${BASE}/world`);
+  await id("world-title").waitFor();
+  await travel("home", "home");
+  await travel("garden", "garden");
 
   // The arcade over the World, which keeps going: a tap on the ground below
   // the panel walks, and the panel stays.
