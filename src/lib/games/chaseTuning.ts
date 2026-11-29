@@ -95,6 +95,8 @@ export const CHASE = {
   },
   /** Points: one a unit run, and coins' points for each coin. */
   pointsPerUnit: 1,
+  /** The worlds the run passes through, in turn, this many units each: the Garden, the Forest, the Farm, then round again. */
+  worlds: { span: 900, order: ["garden", "forest", "farm"] as const },
   /** Day until here, the sunset by duskAt, and night from nightAt (units run). */
   sky: { dayUntil: 1500, duskAt: 2500, nightAt: 3500 },
   /** Units of the run drawn ahead of you. */

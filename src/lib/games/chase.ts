@@ -97,6 +97,8 @@ export type Junction = {
   /** The segment that ended there, and its depth. */
   id: number;
   depth: number;
+  /** Where that segment starts in the run, for its world. */
+  from: number;
   x: number;
   z: number;
   heading: number;
@@ -290,7 +292,7 @@ const pickExits = (rng: { seed: number }, depth: number, prev: Segment | null): 
  * How many rows follow one hard on its heels, at a distance run: none until
  * you've met every kind of row on its own, then more often, and longer.
  */
-export const chainLinks = (rng: { seed: number }, distance: number): number => {
+const chainLinks = (rng: { seed: number }, distance: number): number => {
   const { from, full, most } = CHASE.chains;
   const into = (distance - from) / (full - from);
   if (into <= 0 || random(rng) > Math.min(0.65, 0.2 + 0.45 * into)) return 0;
@@ -303,7 +305,7 @@ export const chainLinks = (rng: { seed: number }, distance: number): number => {
  * passed at `speed`: over something, then under a branch; round a wall, then
  * over a fence across the path; under a branch, then round a wall.
  */
-export const chainAfter = (rng: { seed: number }, prev: Row, speed: number): Omit<Row, "id"> => {
+const chainAfter = (rng: { seed: number }, prev: Row, speed: number): Omit<Row, "id"> => {
   const end = prev.s + prev.length;
   const over = prev.kind === "gap" || prev.kind === "fence" || (prev.kind === "pit" && prev.lanes.every(Boolean));
   if (over) return { s: end + chainGap(speed, "slide"), length: CHASE.obstacles.branch.length, kind: "branch", lanes: ALL, chain: true };
@@ -530,6 +532,14 @@ export const clearFirstStretch = (state: ChaseState): ChaseState => ({
   segments: [{ ...state.segments[0], rows: [], coins: [] }, ...state.segments.slice(1)],
 });
 
+export type ChaseWorld = (typeof CHASE.worlds.order)[number];
+
+/** The world at a distance run. A stretch is all in the world where it starts, so worlds change at corners. */
+export const worldAt = (distance: number): ChaseWorld => {
+  const { span, order } = CHASE.worlds;
+  return order[Math.floor(Math.max(0, distance) / span) % order.length];
+};
+
 /** The pit you fell in, once you have. */
 export const pitFallenIn = (state: ChaseState): Row | null =>
   state.end?.kind === "pit" ? (state.segments[0].rows.find((row) => row.kind === "pit" && state.s >= row.s && state.s <= row.s + row.length) ?? null) : null;
@@ -614,7 +624,7 @@ const takeCorner = (state: ChaseState, way: Way, quality: "clean" | "plain" | "l
     ...state,
     s,
     segments: rest,
-    passed: { id: seg.id, depth: seg.depth, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, others: outsOf(seg).filter((other) => other.entry !== way) },
+    passed: { id: seg.id, depth: seg.depth, from: seg.from, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, others: outsOf(seg).filter((other) => other.entry !== way) },
     turnQueued: 0,
     turnClean: false,
     cleanTurns: state.cleanTurns + (clean ? 1 : 0),
@@ -870,6 +880,9 @@ export const CHASE_PREVIEWS = [
   "dusk",
   "night",
   "caught",
+  "forest",
+  "farm",
+  "chain",
 ] as const;
 export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
 export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
@@ -960,6 +973,20 @@ export const previewChase = (kind: ChasePreview): ChaseState => {
       return runUntil(start, (s) => s.distance >= CHASE.sky.duskAt);
     case "night":
       return runUntil(start, (s) => s.distance >= CHASE.sky.nightAt + 300);
+    case "forest":
+    case "farm": {
+      // Well into the world's first stretch, short of its turn zone.
+      const world = kind;
+      return runUntil(start, (s) => worldAt(s.segments[0].from) === world && s.s > 20 && !inTurnWindow(s));
+    }
+    case "chain": {
+      // Running up to the first chain: a row with another hard on its heels.
+      const chained = (s: ChaseState) => {
+        const ahead = rowsAhead(s);
+        return ahead.length > 1 && ahead[1].chain === true && ahead[0].s - s.s < 9 && ahead[0].s - s.s > 5;
+      };
+      return runUntil(start, chained);
+    }
     case "caught": {
       const crashed = runUntil(start, (s) => s.end !== null, autoStepTo(150));
       return runUntil(crashed, (s) => s.end !== null && s.time - s.end.at >= CHASE.chasers.catchSeconds * 0.85);

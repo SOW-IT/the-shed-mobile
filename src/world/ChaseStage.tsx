@@ -12,6 +12,7 @@ import { buildChaseScene, type FigureId, type FigureSpot } from "./chaseScene";
 import { CHASE_FIGURE_S, ChaseFigure, chaseFigureHeight } from "./GameAvatars";
 import { chase as cc, hud } from "./palette";
 import { Shape } from "./Shapes";
+import { useBatterySaver } from "./settings";
 
 /** A person is drawn about this many units tall. */
 const PERSON_UNITS = 1.6;
@@ -94,7 +95,9 @@ export const ChaseStage = memo(function ChaseStage({
   /** Who you run as. */
   look: Look;
 }) {
-  const scene = useMemo(() => buildChaseScene(state, width, height), [state, width, height]);
+  // The World's motion saver (or the phone's Reduce Motion): the plain garden, the animals still.
+  const calm = useBatterySaver();
+  const scene = useMemo(() => buildChaseScene(state, width, height, calm), [state, width, height, calm]);
   // Everyone keeps their own height, against the same unit.
   const unit = PERSON_UNITS / chaseFigureHeight(look);
   const hugging = huggingOf(state);

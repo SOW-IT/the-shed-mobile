@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { autoStep, CHASE_PREVIEWS, newChase, outsOf, previewChase, stepChase, swipe, waysOf, type ChaseState, type Row } from "../lib/games/chase";
-import { areaOf, buildChaseScene, segmentsInView, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
+import { buildChaseScene, worldOf, segmentsInView, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
 import { CHASE } from "../lib/games/chaseTuning";
 
 const W = 390;
@@ -258,10 +258,28 @@ describe("the scene", () => {
     expect(night.sky).not.toBe(buildChaseScene(newChase(8), W, H).sky);
   });
 
-  test("the path goes between the Garden's hedges, along a stone wall and past the Cafe's terrace", () => {
-    const segs = newChase(2).segments;
-    expect(segs.map(areaOf)).toEqual(["garden", "wall", "cafe"]);
-    expect(areaOf({ depth: 3 })).toBe("garden");
+  test("the run passes through the Garden, the Forest and the Farm, then round again; a stretch is all in one world", () => {
+    const span = CHASE.worlds.span;
+    expect([0, span - 1, span, 2 * span, 3 * span + 5].map((from) => worldOf({ from }))).toEqual(["garden", "garden", "forest", "farm", "garden"]);
+    const worlds = new Set<string>();
+    let state: ChaseState = newChase(4);
+    while (state.distance < span * 3 && state.end === null) {
+      state = autoStep(state, 1 / 30);
+      worlds.add(worldOf(state.segments[0]));
+    }
+    expect([...worlds].sort()).toEqual(["farm", "forest", "garden"]);
+    // Each world draws sanely, with the motion saver on and off.
+    sane(buildChaseScene(state, W, H, true));
+    sane(buildChaseScene(state, W, H, false));
     expect(PATH_HALF).toBeGreaterThan(1.5 * CHASE.laneWidth);
+  });
+
+  test("the motion saver stills the farm's animals: two moments of the same scene draw the same", () => {
+    let state: ChaseState = newChase(4);
+    while (worldOf(state.segments[0]) !== "farm" && state.end === null) state = autoStep(state, 1 / 30);
+    const later = { ...state, time: state.time + 0.4 };
+    const shapes = (st: ChaseState, calm: boolean) => JSON.stringify(buildChaseScene(st, W, H, calm).items.filter((it) => it.key.startsWith("scenery")));
+    expect(shapes(later, true)).toBe(shapes(state, true));
+    expect(shapes(later, false)).not.toBe(shapes(state, false));
   });
 });

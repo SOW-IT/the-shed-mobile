@@ -9,7 +9,7 @@
 
 import type { Camera, Vec3 } from "./camera";
 import { Builder, type Prim } from "./gardenScene";
-import { chase as cc, garden, mix, places, shade } from "./palette";
+import { chase as cc, garden, mix, shade } from "./palette";
 import {
   huggingOf,
   outsOf,
@@ -23,6 +23,8 @@ import {
   type Exit,
   type Row,
   type Segment,
+  worldAt,
+  type ChaseWorld,
   type Way,
 } from "../lib/games/chase";
 import { CHASE } from "../lib/games/chaseTuning";
@@ -232,17 +234,36 @@ const hash = (a: number, b: number) => {
   return n - Math.floor(n);
 };
 
-type ChaseArea = "garden" | "wall" | "cafe";
+/** Which world a stretch is in: where it starts. */
+export const worldOf = (seg: Pick<Segment, "from">): ChaseWorld => worldAt(seg.from);
 
-/** The run goes between the Garden's tall hedges, along a stone garden wall, and past the Cafe's terrace. */
-export const areaOf = (seg: Pick<Segment, "depth">): ChaseArea => (["garden", "wall", "cafe", "garden"] as const)[seg.depth % 4];
-
-/** What stands at the path's sides in each area, and how tall. All lower than the camera. */
-const SIDES: Record<ChaseArea, { fill: string; height: number }> = {
-  garden: { fill: garden.hedge, height: 1.9 },
-  wall: { fill: cc.stoneWall, height: 1.5 },
-  cafe: { fill: cc.terraceFence, height: 1.3 },
+/**
+ * Each world's look: its paving and the tiles laid over it, the ground
+ * beyond, what stands at the path's sides (and how tall), the low pieces
+ * between the tall ones, and how many of those there are.
+ */
+const LOOK: Record<ChaseWorld, { pave: string; tile: string; ground: string; side: string; height: number; low: string; lowShare: number }> = {
+  garden: { pave: garden.pave, tile: garden.stone, ground: garden.lawn, side: garden.hedge, height: 1.9, low: cc.boxHedge, lowShare: 0.45 },
+  forest: { pave: cc.forestPath, tile: cc.forestTile, ground: cc.forestFloor, side: cc.undergrowth, height: 2.2, low: cc.fern, lowShare: 0.3 },
+  // The farm's sides are post-and-rail fences you see the paddocks through.
+  farm: { pave: cc.farmPath, tile: cc.farmTile, ground: cc.paddock, side: cc.rail, height: 1.0, low: cc.rail, lowShare: 1 },
 };
+
+/** The zone's paving as it comes up to a corner: warmer and warmer, then green (and darker) for the perfect stretch. */
+/** Clumps of woods (and barns) along the horizon. */
+const SKYLINE = 14;
+
+/** The ground beyond the path at a distance run: each world's, blending into the next's over the last stretch before it. */
+const groundAt = (distance: number) => {
+  const { span } = CHASE.worlds;
+  const into = (distance % span) / span;
+  const blend = clamp01((into - 0.9) / 0.1);
+  return mix(LOOK[worldAt(distance)].ground, LOOK[worldAt(distance + span)].ground, blend);
+};
+
+/** How many bands the zone warms through before the perfect stretch. */
+const ZONE_BANDS = 3;
+const zoneTone = (world: ChaseWorld, band: number) => mix(LOOK[world].pave, cc.zoneWarm, 0.3 + band * 0.25);
 
 export type FigureId = "player" | "joshk" | "wilfred" | "joshq";
 
@@ -314,7 +335,7 @@ const cameraFor = (state: ChaseState, width: number, height: number): ChaseCamer
 
 type Stretch = { seg: Segment; lo: number; hi: number; current: boolean };
 /** A junction to draw: its middle, the way the path comes into it, its ways out, and the segment that ends there. */
-type JunctionView = Frame & { id: number; depth: number; exits: readonly Exit[]; ahead: boolean };
+type JunctionView = Frame & { id: number; depth: number; from: number; exits: readonly Exit[]; ahead: boolean };
 
 /**
  * What to draw: the stretch you're on and, to the draw distance, every way
@@ -329,7 +350,7 @@ const layout = (state: ChaseState) => {
   const seg0 = state.segments[0];
   const passed = state.passed;
   if (passed && state.s < STUB) {
-    junctions.push({ id: passed.id, depth: passed.depth, x: passed.x, z: passed.z, heading: passed.heading, exits: passed.exits, ahead: false });
+    junctions.push({ id: passed.id, depth: passed.depth, from: passed.from, x: passed.x, z: passed.z, heading: passed.heading, exits: passed.exits, ahead: false });
     for (const other of passed.others) stretches.push({ seg: other, lo: PATH_HALF, hi: Math.min(STUB, other.length - PATH_HALF), current: false });
   }
   const walk = (seg: Segment, from: number, budget: number, current: boolean) => {
@@ -339,7 +360,7 @@ const layout = (state: ChaseState) => {
     stretches.push({ seg, lo, hi: Math.min(seg.length - PATH_HALF, reach), current });
     if (reach < seg.length - PATH_HALF) return;
     const end = segmentEnd(seg);
-    junctions.push({ id: seg.id, depth: seg.depth, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, ahead: true });
+    junctions.push({ id: seg.id, depth: seg.depth, from: seg.from, x: end.x, z: end.z, heading: seg.heading, exits: seg.exits, ahead: true });
     const left = budget - (seg.length - from);
     if (left <= PATH_HALF) return;
     for (const out of outsOf(seg)) walk(out, 0, left, false);
@@ -352,17 +373,25 @@ const layout = (state: ChaseState) => {
 export const segmentsInView = (state: ChaseState): Segment[] => layout(state).stretches.filter((st) => st.lo < st.hi).map((st) => st.seg);
 
 /** Trees, flower beds and the Cafe's tables behind the hedges, clear of the junctions at each end. */
+type SceneryKind = "tree" | "pine" | "cow" | "chicken" | "bale";
+
 const sceneryOf = (seg: Segment) => {
-  const out: { s: number; lat: number; kind: "tree" | "table"; n: number }[] = [];
-  const area = areaOf(seg);
+  const out: { s: number; lat: number; kind: SceneryKind; n: number }[] = [];
+  const world = worldOf(seg);
   const from = seg.id === 0 ? -START_BACK + 2 : SWING_CLEAR;
+  // The forest is thick with trees; the farm's paddocks have cows, chickens and hay, a tree here and there.
+  const every = world === "forest" ? TREE_EVERY * 0.6 : TREE_EVERY;
   for (const side of [-1, 1] as const) {
     for (let i = 0; ; i++) {
-      const s = from + i * TREE_EVERY + hash(seg.id, i * 2 + side) * 4;
+      const s = from + i * every + hash(seg.id, i * 2 + side) * 4;
       if (s > seg.length - SWING_CLEAR) break;
       const r = hash(seg.id + 17, i * 2 + side);
-      const kind = area === "cafe" && r < 0.6 ? "table" : "tree";
-      out.push({ s, lat: side * (PATH_HALF + HEDGE_WIDTH + 1.3 + r * 1.6), kind, n: i * 2 + (side > 0 ? 1 : 0) });
+      const kind: SceneryKind =
+        world === "forest" ? (r < 0.55 ? "pine" : "tree") : world === "farm" ? (r < 0.4 ? "cow" : r < 0.75 ? "chicken" : r < 0.88 ? "bale" : "tree") : "tree";
+      const near = kind === "chicken" ? 0.9 : kind === "cow" ? 2.2 : 1.3;
+      out.push({ s, lat: side * (PATH_HALF + HEDGE_WIDTH + near + r * 1.6), kind, n: i * 2 + (side > 0 ? 1 : 0) });
+      // Chickens keep together.
+      if (kind === "chicken") out.push({ s: s + 0.9, lat: side * (PATH_HALF + HEDGE_WIDTH + near + 0.6 + r * 1.6), kind, n: i * 2 + 100 + (side > 0 ? 1 : 0) });
     }
   }
   return out;
@@ -371,6 +400,8 @@ const sceneryOf = (seg: Segment) => {
 /** Where a segment's rose arches stand over the path: one every so often, never in a turn zone or near a junction. */
 const archesOf = (seg: Segment) => {
   const out: number[] = [];
+  // Rose arches are the Garden's.
+  if (worldOf(seg) !== "garden") return out;
   const from = seg.id === 0 ? 16 : SWING_CLEAR + 4;
   for (let i = 0; ; i++) {
     const s = from + i * ARCH_EVERY + hash(seg.id + 5, i) * 10;
@@ -427,10 +458,12 @@ const rowGround = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row, time: n
   const s0 = row.s;
   const s1 = row.s + row.length;
   if (row.kind === "gap") {
+    // A stream in the garden and the forest; on the farm, a muddy ditch.
+    const farm = worldOf(seg) === "farm";
     const wide = PATH_HALF + HEDGE_WIDTH + 0.8;
     strip(b, cam, seg, s0 - 0.12, s1 + 0.12, -wide, wide, garden.pondRim, 0.01);
-    strip(b, cam, seg, s0, s1, -wide, wide, cc.stream, 0.012);
-    strip(b, cam, seg, s0 + row.length * 0.4, s0 + row.length * 0.75, -wide, wide, cc.streamDeep, 0.014);
+    strip(b, cam, seg, s0, s1, -wide, wide, farm ? cc.mud : cc.stream, 0.012);
+    strip(b, cam, seg, s0 + row.length * 0.4, s0 + row.length * 0.75, -wide, wide, farm ? cc.mudDeep : cc.streamDeep, 0.014);
     const wave = (time * 0.8) % 1;
     strip(b, cam, seg, s0 + row.length * (0.15 + wave * 0.6), s0 + row.length * (0.2 + wave * 0.6), -wide * 0.6, wide * 0.3, cc.streamFoam, 0.016);
   } else if (row.kind === "pit") {
@@ -444,21 +477,27 @@ const rowGround = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row, time: n
   }
 };
 
-/** A wall row by area: a hedge block, a stone planter in bloom, or the Cafe's counter. */
-const wallPrims = (b: Builder, cam: ChaseCamera, seg: Segment, s0: number, s1: number, mid: number, n: number) => {
+/** A wall row by world: a hedge block in the garden, a pile of logs in the forest, a stack of hay bales on the farm. */
+const wallPrims = (b: Builder, cam: ChaseCamera, seg: Segment, s0: number, s1: number, mid: number) => {
   const { height } = CHASE.obstacles.wall;
   const left = mid - LANE / 2 + 0.04;
   const right = mid + LANE / 2 - 0.04;
-  const area = areaOf(seg);
-  if (area === "cafe") {
-    prism(b, cam, seg, s0, s1, left, right, 0, height * 0.75, places.cafe.counter, 0.035);
-    prism(b, cam, seg, s0 - 0.05, s1 + 0.05, mid - LANE / 2, mid + LANE / 2, height * 0.75, height * 0.82, places.cafe.counterTop, 0.03);
-  } else if (area === "wall") {
-    prism(b, cam, seg, s0, s1, left, right, 0, height * 0.6, garden.bathStone, 0.035);
-    for (let k = 0; k < 3; k++) {
-      const p = at(seg, (s0 + s1) / 2, left + ((right - left) * (k + 0.5)) / 3, height * 0.6 + 0.3);
-      if (inFront(cam, [p], 0.4)) b.ball(p, 0.36, k === 1 ? garden.blooms[(((n + k) % 4) + 4) % 4] : garden.leaves, { ink: 0.035 });
-    }
+  const world = worldOf(seg);
+  if (world === "forest") {
+    // Logs stacked three, two, one, their cut ends toward you.
+    const r = height / 6;
+    [[-2, 0], [0, 0], [2, 0], [-1, 1], [1, 1], [0, 2]].forEach(([k, level]) => {
+      const lat = mid + (k * (right - left)) / 6;
+      const y = r + level * r * 1.8;
+      prism(b, cam, seg, s0, s1, lat - r, lat + r, y - r, y + r, cc.log, 0.03);
+      const end = cam.project(at(seg, s0 - 0.01, lat, y));
+      if (end.depth > NEAR + r) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-l`, cx: end.x, cy: end.y, rx: r * 0.9 * end.scale, ry: r * 0.9 * end.scale, fill: cc.logEnd, ink: Math.max(1, 0.03 * end.scale), inkColour: garden.ink });
+    });
+  } else if (world === "farm") {
+    // Two bales and one on top.
+    prism(b, cam, seg, s0, s1, left, mid, 0, height * 0.5, cc.hay, 0.03);
+    prism(b, cam, seg, s0, s1, mid, right, 0, height * 0.5, cc.hay, 0.03);
+    prism(b, cam, seg, s0 + 0.05, s1 - 0.05, left + 0.2, right - 0.2, height * 0.5, height, cc.hayLight, 0.03);
   } else {
     prism(b, cam, seg, s0, s1, left, right, 0, height, garden.hedge, 0.045);
   }
@@ -469,21 +508,46 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
   const s1 = row.s + row.length;
   if (row.kind === "wall") {
     row.lanes.forEach((filled, i) => {
-      if (filled) wallPrims(b, cam, seg, s0, s1, (i - 1) * LANE, row.id);
+      if (filled) wallPrims(b, cam, seg, s0, s1, (i - 1) * LANE);
     });
   } else if (row.kind === "fence") {
     const { height } = CHASE.obstacles.fence;
+    const world = worldOf(seg);
     row.lanes.forEach((filled, i) => {
       if (!filled) return;
       const mid = (i - 1) * LANE;
       const left = mid - LANE / 2 + 0.06;
       const right = mid + LANE / 2 - 0.06;
+      if (world === "forest") {
+        // A fallen log across the lane.
+        prism(b, cam, seg, s0, s1, left - 0.06, right + 0.06, 0, height * 0.85, cc.log, 0.03);
+        return;
+      }
+      if (world === "farm") {
+        // A water trough.
+        prism(b, cam, seg, s0, s1, left, right, 0, height, cc.trough, 0.03);
+        prism(b, cam, seg, s0 + 0.04, s1 - 0.04, left + 0.06, right - 0.06, height - 0.02, height, cc.stream);
+        return;
+      }
       for (const y of [height * 0.35, height * 0.72]) prism(b, cam, seg, s0 + 0.08, s1 - 0.08, left, right, y, y + 0.07, garden.wood);
       for (let k = 0; k < 4; k++) {
         const x = left + ((right - left) * (k + 0.5)) / 4;
         prism(b, cam, seg, s0, s1, x - 0.06, x + 0.06, 0, height, cc.picket);
       }
     });
+  } else if (row.kind === "branch" && worldOf(seg) !== "forest") {
+    // Under it: in the garden a low rose arch, on the farm a gate's top bar.
+    const { bottom, top } = CHASE.obstacles.branch;
+    const farm = worldOf(seg) === "farm";
+    const fill = farm ? cc.rail : cc.arch;
+    for (const side of [-1, 1] as const) prism(b, cam, seg, s0, s1, side * (PATH_HALF + 0.05) - 0.1, side * (PATH_HALF + 0.05) + 0.1, 0, top, fill);
+    prism(b, cam, seg, s0, s1, -PATH_HALF - 0.3, PATH_HALF + 0.3, bottom, top, fill, 0.035);
+    if (!farm) {
+      for (let k = 0; k <= 4; k++) {
+        const c = cam.project(at(seg, (s0 + s1) / 2, -PATH_HALF + (k * PATH_HALF) / 2, top + 0.08));
+        if (c.depth > NEAR + 0.4) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-r`, cx: c.x, cy: c.y, rx: 0.34 * c.scale, ry: 0.24 * c.scale, fill: k % 2 ? cc.archRose : cc.archLeaf });
+      }
+    }
   } else if (row.kind === "branch") {
     const { bottom, top } = CHASE.obstacles.branch;
     prism(b, cam, seg, s0, s1, -PATH_HALF - 0.4, PATH_HALF + 0.4, bottom, top, garden.trunk, 0.035);
@@ -512,40 +576,80 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
   }
 };
 
-const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: ReturnType<typeof sceneryOf>[number]) => {
+const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: ReturnType<typeof sceneryOf>[number], time: number, calm: boolean) => {
   const [x, , z] = at(seg, item.s, item.lat, 0);
   // All of it, crown too: the camera tips down, so a crown is nearer it than the foot of its trunk.
   if (!inFront(cam, [[x, 0, z], [x, 4.4, z]], 1.6)) return;
+  const blob = (p: Vec3, rx: number, ry: number, fill: string) => {
+    const c = cam.project(p);
+    if (c.depth > NEAR + rx) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-n`, cx: c.x, cy: c.y, rx: rx * c.scale, ry: ry * c.scale, fill });
+  };
+  // A little life, unless the World's motion saver (or the phone's Reduce Motion) is on: heads bob, beaks peck.
+  const beat = calm ? 0 : Math.sin(time * 2.2 + item.n * 1.7);
+  if (item.kind === "cow") {
+    const [dx, dz] = headingDir(seg.heading);
+    const head: Vec3 = [x + dx * 0.95, 0.95 + Math.max(0, beat) * -0.35, z + dz * 0.95];
+    for (const leg of [-0.5, 0.5]) stroke(b, cam, [x + dx * leg, 0, z + dz * leg], [x + dx * leg, 0.6, z + dz * leg], 0.12, garden.ink);
+    blob([x, 0.95, z], 0.85, 0.48, cc.cowWhite);
+    blob([x - dx * 0.2, 1.05, z - dz * 0.2], 0.3, 0.22, cc.cowPatch);
+    blob(head, 0.32, 0.28, cc.cowWhite);
+    blob([head[0], head[1] - 0.12, head[2]], 0.18, 0.12, cc.cowNose);
+    return;
+  }
+  if (item.kind === "chicken") {
+    const peck = Math.max(0, beat) * 0.12;
+    blob([x, 0.28, z], 0.26, 0.2, cc.chicken);
+    blob([x + 0.18, 0.42 - peck, z], 0.13, 0.12, cc.chicken);
+    blob([x + 0.2, 0.53 - peck, z], 0.05, 0.05, cc.comb);
+    return;
+  }
+  if (item.kind === "bale") {
+    b.cylinder(x, z, 0, 0.9, 0.6, 0.6, cc.hay);
+    return;
+  }
+  if (item.kind === "pine") {
+    const size = 0.9 + hash(seg.id, item.n + 50) * 0.6;
+    b.cylinder(x, z, 0, 1.0 * size, 0.18 * size, 0.14 * size, garden.trunk, { ink: false });
+    blob([x, 1.7 * size, z], 1.0 * size, 1.1 * size, cc.pine);
+    blob([x, 2.8 * size, z], 0.7 * size, 0.9 * size, cc.pineLight);
+    return;
+  }
   if (item.kind === "tree") {
     const size = 0.95 + hash(seg.id, item.n + 50) * 0.5;
     b.cylinder(x, z, 0, 1.9 * size, 0.2 * size, 0.15 * size, garden.trunk, { ink: false });
     b.ball([x, 2.6 * size, z], 1.25 * size, garden.canopy, { ink: 0.06 });
     // Far off, one ball reads as a tree; the second is only worth its cost up close.
     if (cam.project([x, 0, z]).depth < FAR_DETAIL) b.ball([x + 0.5 * size, 3.3 * size, z], 0.75 * size, garden.canopyLight, { ink: 0.05 });
-  } else {
-    // The Cafe's terrace: a table under an umbrella.
-    const cafe = places.cafe;
-    b.cylinder(x, z, 0.72, 2.0, 0.04, 0.04, cafe.leg, { ink: false });
-    b.cylinder(x, z, 1.85, 2.4, 1.15, 0.05, item.n % 2 ? cafe.stool : cafe.tile);
   }
 };
 
-/** A piece of what stands at a side of the path: hedge, stone wall or the Cafe's wall, with its flowers, pots or bunting. */
 /**
- * Whether a piece of a path's side is low: a box hedge or a low wall you see
- * the garden over, between the tall stretches. Never next to a junction,
- * where the tall sides close in round the corner.
+ * Whether a piece of a path's side is low: a box hedge, ferns or the farm's
+ * fence you see out over, between the tall stretches. Never next to a
+ * junction, where the tall sides close in round the corner (except the
+ * farm's, which are all low).
  */
-const lowPiece = (seg: Segment, side: -1 | 1, piece: number, pieces: number) =>
-  areaOf(seg) !== "cafe" && piece > 0 && piece < pieces - 1 && hash(seg.id * 3 + side, piece * 7 + 1) < LOW_SHARE;
+const lowPiece = (seg: Segment, side: -1 | 1, piece: number, pieces: number) => {
+  const { lowShare } = LOOK[worldOf(seg)];
+  return lowShare >= 1 || (piece > 0 && piece < pieces - 1 && hash(seg.id * 3 + side, piece * 7 + 1) < lowShare);
+};
 
+/** A piece of what stands at a side of the path: a hedge, the forest's undergrowth, or the farm's fence. */
 const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0: number, s1: number, piece: number, pieces: number) => {
   const inner = side * PATH_HALF;
   const outer = side * (PATH_HALF + HEDGE_WIDTH);
-  const area = areaOf(seg);
+  const world = worldOf(seg);
+  const look = LOOK[world];
+  if (world === "farm") {
+    // Post and rail: posts on the piece's own grid, two rails along, the paddock seen between.
+    const lat = side * (PATH_HALF + 0.15);
+    for (let s = Math.ceil(s0 / 3) * 3; s < s1; s += 3) prism(b, cam, seg, s - 0.08, s + 0.08, lat - 0.08, lat + 0.08, 0, look.height, cc.post);
+    for (const y of [0.45, 0.82]) prism(b, cam, seg, s0, s1, lat - 0.04, lat + 0.04, y, y + 0.1, look.side, 0, false);
+    return;
+  }
   const low = lowPiece(seg, side, piece, pieces);
-  const fill = low && area === "garden" ? cc.boxHedge : SIDES[area].fill;
-  const height = low ? LOW_SIDE : SIDES[area].height;
+  const fill = low ? look.low : look.side;
+  const height = low ? LOW_SIDE : look.height;
   // Each piece runs into the next and into the gate posts, so it has no ends of its own to draw,
   // except a tall piece's end where a low one starts.
   const caps = low ? false : ([lowPiece(seg, side, piece - 1, pieces), lowPiece(seg, side, piece + 1, pieces)] as const);
@@ -553,34 +657,17 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
   // Its top edge inked as a thin band on the face, not a stroke: it narrows with distance the way the
   // hedge does and runs on unbroken from piece to piece, where strokes of different widths would step.
   patch(b, cam, [at(seg, s0, inner, height), at(seg, s1, inner, height), at(seg, s1, inner, height - INK_BAND), at(seg, s0, inner, height - INK_BAND)], garden.ink);
-  // Along it, on the piece's own grid so nothing slides as you run.
+  // Along it, on the piece's own grid so nothing slides as you run: flowers in the garden, berries in the forest.
   const base = Math.floor(s0 / 4) * 4;
+  const dots = world === "forest" ? cc.berries : garden.blooms;
   for (let s = base + 2; s < s1; s += 4) {
     if (s < s0) continue;
     const n = Math.round(s / 4) + piece;
-    if (low) {
-      // Along a low side's top, a row of flowers.
-      const p = at(seg, s, (inner + outer) / 2, height + 0.12);
-      const c = cam.project(p);
-      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.26 * c.scale, ry: 0.17 * c.scale, fill: garden.blooms[((n % 4) + 4) % 4] });
-    } else if (area === "garden") {
-      // Flowers in the hedge: flat dots, no ink, so a long hedge costs little to draw.
-      const p = at(seg, s, inner - side * 0.02, 0.55 + hash(seg.id + side, n) * 0.9);
-      const c = cam.project(p);
-      if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: 0.14 * c.scale, ry: 0.12 * c.scale, fill: garden.blooms[((n % 4) + 4) % 4] });
-    } else if (area === "wall") {
-      if (n % 2) continue;
-      const p = at(seg, s, (inner + outer) / 2, height);
-      if (!inFront(cam, [p], 0.5)) continue;
-      b.ball([p[0], height + 0.16, p[2]], 0.24, places.cafe.pot, { ink: 0.03, squashY: 0.8 });
-      b.ball([p[0], height + 0.5, p[2]], 0.3, n % 3 === 0 ? garden.blooms[((n % 4) + 4) % 4] : garden.leaves, { ink: 0.03 });
-    } else {
-      // The terrace's bunting, flag by flag along the wall's top.
-      const p = at(seg, s, inner, height + 0.02);
-      const q = at(seg, s + 0.9, inner, height + 0.02);
-      const tip = at(seg, s + 0.45, inner, height - 0.55);
-      patch(b, cam, [p, q, at(seg, s + 0.5, inner, height - 0.55), tip], n % 2 ? places.cafe.stool : places.cafe.rugInner);
-    }
+    const colour = dots[((n % dots.length) + dots.length) % dots.length];
+    const p = low ? at(seg, s, (inner + outer) / 2, height + 0.12) : at(seg, s, inner - side * 0.02, 0.55 + hash(seg.id + side, n) * 0.9);
+    const c = cam.project(p);
+    const r = low ? 0.26 : 0.14;
+    if (c.depth > NEAR + 0.3) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-f`, cx: c.x, cy: c.y, rx: r * c.scale, ry: r * 0.7 * c.scale, fill: colour });
   }
 };
 
@@ -594,64 +681,11 @@ const CHASER_NEAR = 3.2;
 /** Beyond this far from the camera, trees are drawn plainer. */
 const FAR_DETAIL = 26;
 
-/** How tall a low side is, and how many of a stretch's middle pieces are low. */
+/** How tall a low side is. */
 const LOW_SIDE = 0.65;
-const LOW_SHARE = 0.45;
 
 /** How deep the ink along a hedge's top edge is, in units. */
 const INK_BAND = 0.035;
-
-/** Ground arrows nearer the camera than this aren't drawn. */
-const ARROW_NEAR = 6;
-
-/** An arrow painted on the paving, from a tail to a tip, as a shaft and a head. */
-const groundArrow = (b: Builder, cam: ChaseCamera, frame: Frame, tail: [number, number], tip: [number, number], width: number, fill: string) => {
-  const y = 0.02;
-  const [s0, l0] = tail;
-  const [s1, l1] = tip;
-  const length = Math.hypot(s1 - s0, l1 - l0);
-  const ds = (s1 - s0) / length;
-  const dl = (l1 - l0) / length;
-  // Along it, and across it.
-  const p = (along: number, across: number) => at(frame, s0 + ds * along - dl * across, l0 + dl * along + ds * across, y);
-  const head = Math.min(length * 0.5, width * 1.5);
-  const w = width / 2;
-  // Read from afar, as you run up: one right under the camera would be a dark slab across the picture.
-  if (!inFront(cam, [p(0, 0), p(length, 0)], ARROW_NEAR)) return;
-  patch(b, cam, [p(0, -w * 0.5), p(length - head, -w * 0.5), p(length - head, w * 0.5), p(0, w * 0.5)], fill);
-  patch(b, cam, [p(length - head, -w), p(length, -w * 0.08), p(length, w * 0.08), p(length - head, w)], fill);
-};
-
-/**
- * The turn zone on the paving before a junction: tinted from where a
- * sideways swipe becomes the turn, brighter along the clean stretch, with an
- * arrow each way the path goes.
- */
-const zonePrims = (b: Builder, cam: ChaseCamera, seg: Segment, lo: number, hi: number) => {
-  const start = seg.length - seg.zone;
-  const end = seg.length - PATH_HALF;
-  if (hi <= start || lo >= end) return;
-  const clean = seg.length - seg.clean;
-  if (Math.max(lo, start) < Math.min(hi, start + 0.45)) strip(b, cam, seg, Math.max(lo, start), Math.min(hi, start + 0.45), -PATH_HALF, PATH_HALF, cc.zoneLine, 0.012);
-  if (Math.max(lo, clean) < Math.min(hi, clean + 0.3)) strip(b, cam, seg, Math.max(lo, clean), Math.min(hi, clean + 0.3), -PATH_HALF, PATH_HALF, cc.zoneLine, 0.012);
-  const ways = seg.exits.map((exit) => exit.way);
-  const straight = ways.includes(0);
-  const turns = ways.filter((way) => way !== 0);
-  // Arrows down the zone, long along the path so they read from a low camera.
-  const every = Math.max(5, seg.zone / 3.2);
-  for (let s = start + 1.6; s + 2 < end + 0.6; s += every) {
-    if (s + 3 < lo || s > hi) continue;
-    for (const way of turns) {
-      // Across the path to the side it turns: from the far side, or from the middle where it goes more than one way.
-      const from = turns.length > 1 || straight ? way * 0.35 : -way * 1.5;
-      groundArrow(b, cam, seg, [s + 1, from], [s + 1, way * (PATH_HALF - 0.3)], 0.8, cc.arrow);
-    }
-    if (straight) {
-      const lat = turns.length === 1 ? -turns[0] * 1.1 : 0;
-      groundArrow(b, cam, seg, [s - 0.6, lat], [s + 2.6, lat], 0.5, cc.arrow);
-    }
-  }
-};
 
 /** A shed, a big tree or the Cafe's front, facing you past a corner's far wall. */
 const landmarkPrims = (b: Builder, cam: ChaseCamera, j: JunctionView) => {
@@ -666,14 +700,22 @@ const landmarkPrims = (b: Builder, cam: ChaseCamera, j: JunctionView) => {
     b.ball([x + 1.3, 4.6, z], 1.3, garden.canopyLight, { ink: 0.06 });
     return;
   }
-  const cafe = areaOf(j) === "cafe";
+  // A barn on the farm; a shed in the garden. (The forest has only its big trees.)
+  const farm = worldOf(j) === "farm";
+  if (worldOf(j) === "forest") {
+    const [x, , z] = at(j, s0 + 1.6, hash(j.id, 5) * 2 - 1, 0);
+    b.cylinder(x, z, 0, 2.8, 0.42, 0.3, garden.trunk);
+    b.ball([x, 3.0, z], 2.0, cc.pine, { ink: 0.07 });
+    b.ball([x, 4.6, z], 1.4, cc.pineLight, { ink: 0.06 });
+    return;
+  }
   const half = 3.2;
   const wall = 2.9;
   const front = (lat: number, y: number) => at(j, s0, lat, y);
-  b.face([front(-half, wall), front(half, wall), front(half, 0), front(-half, 0)], cafe ? places.cafe.wall : cc.shedWall);
+  b.face([front(-half, wall), front(half, wall), front(half, 0), front(-half, 0)], farm ? cc.barn : cc.shedWall);
   // The roof slopes back from the eaves to its ridge.
   const ridge = (lat: number) => at(j, s0 + 2.2, lat, wall + 1.5);
-  b.face([ridge(-half - 0.3), ridge(half + 0.3), front(half + 0.4, wall - 0.1), front(-half - 0.4, wall - 0.1)], cafe ? places.cafe.board : cc.shedRoof);
+  b.face([ridge(-half - 0.3), ridge(half + 0.3), front(half + 0.4, wall - 0.1), front(-half - 0.4, wall - 0.1)], farm ? cc.barnRoof : cc.shedRoof);
   const door = (lat0: number, lat1: number, y0: number, y1: number, fill: string) =>
     b.face([at(j, s0 - 0.02, lat0, y1), at(j, s0 - 0.02, lat1, y1), at(j, s0 - 0.02, lat1, y0), at(j, s0 - 0.02, lat0, y0)], fill);
   door(-0.55, 0.55, 0, 2.0, cc.shedDoor);
@@ -684,28 +726,6 @@ const landmarkPrims = (b: Builder, cam: ChaseCamera, j: JunctionView) => {
   b.line(ridge(-half - 0.3), ridge(half + 0.3), ink, garden.ink);
   b.line(front(-half, 0), front(-half, wall), ink, garden.ink);
   b.line(front(half, 0), front(half, wall), ink, garden.ink);
-};
-
-/** The arrow board on a corner's far wall: the way, or ways, the path turns. */
-const signPrims = (b: Builder, cam: ChaseCamera, j: JunctionView, turns: readonly Way[]) => {
-  const s = PATH_HALF - 0.08;
-  const half = 1.55;
-  const y0 = 1.0;
-  const y1 = 2.2;
-  const p = (lat: number, y: number) => at(j, s, lat, y);
-  if (!inFront(cam, [p(-half, y0), p(half, y0)], 0.5)) return;
-  b.face([p(-half, y1), p(half, y1), p(half, y0), p(-half, y0)], garden.sign);
-  const mid = (y0 + y1) / 2;
-  const ink = Math.max(1, 0.04 * cam.project(p(0, mid)).scale);
-  const corners = [p(-half, y1), p(half, y1), p(half, y0), p(-half, y0)];
-  for (let i = 0; i < 4; i++) b.line(corners[i], corners[(i + 1) % 4], ink, garden.ink);
-  for (const way of turns) {
-    const from = turns.length > 1 ? way * 0.1 : -way * 1.1;
-    const neck = way * 0.75;
-    const tip = way * 1.35;
-    b.face([p(from, mid + 0.14), p(neck, mid + 0.14), p(neck, mid - 0.14), p(from, mid - 0.14)], garden.signText);
-    b.face([p(neck, mid + 0.42), p(tip, mid + 0.03), p(tip, mid - 0.03), p(neck, mid - 0.42)], garden.signText);
-  }
 };
 
 /**
@@ -725,8 +745,12 @@ const MAX_INK = 3.5;
 /** Shapes that meet are laid to overlap by this much, so no hairline of what's behind shows between them. */
 const LAP = 0.08;
 
-/** Everything to draw for this moment of the run, on a board this size. */
-export const buildChaseScene = (state: ChaseState, width: number, height: number): ChaseScene => {
+/**
+ * Everything to draw for this moment of the run, on a board this size.
+ * `calm` is the World's motion saver (or the phone's Reduce Motion): the
+ * animals stand still.
+ */
+export const buildChaseScene = (state: ChaseState, width: number, height: number, calm = false): ChaseScene => {
   const cam = cameraFor(state, width, height);
   const { dusk, night } = skyAt(state.distance);
   const sky = mix(mix(garden.sky, cc.duskSky, dusk * (1 - night)), cc.nightSky, night);
@@ -735,6 +759,23 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   const horizon = cam.project([cam.eye[0] + (cam.forward[0] / flat) * 1e5, 0, cam.eye[2] + (cam.forward[2] / flat) * 1e5]).y;
   const ground = new Builder(cam, "ground");
   // Clouds, which stay put in the sky as the camera turns under them.
+  // The skyline: woods, and a barn here and there, along the horizon. They
+  // stay put as the camera turns under them, like the clouds.
+  for (let n = 0; n < SKYLINE; n++) {
+    const across = (((n / SKYLINE + 0.03 - state.camHeading * 0.25) % 1) + 1) % 1;
+    const cx = (across * 1.6 - 0.3) * width;
+    if (cx < -width * 0.2 || cx > width * 1.2) continue;
+    if (n % 5 === 2) {
+      // A barn.
+      const w = width * 0.05;
+      const h = w * 0.8;
+      ground.prims.push({ kind: "quad", key: `barn-${n}`, pts: [{ x: cx - w, y: horizon - h }, { x: cx + w, y: horizon - h }, { x: cx + w, y: horizon + 1 }, { x: cx - w, y: horizon + 1 }], fill: cc.barn });
+      ground.prims.push({ kind: "quad", key: `barn-roof-${n}`, pts: [{ x: cx - w * 1.15, y: horizon - h }, { x: cx, y: horizon - h * 1.7 }, { x: cx + 0.01, y: horizon - h * 1.7 }, { x: cx + w * 1.15, y: horizon - h }], fill: cc.barnRoof });
+      continue;
+    }
+    const r = width * (0.07 + 0.03 * ((n * 7) % 3));
+    ground.prims.push({ kind: "ellipse", key: `wood-${n}`, cx, cy: horizon - r * 0.15, rx: r, ry: r * 0.42, fill: n % 2 ? cc.pine : cc.treeline });
+  }
   for (let n = 0; n < 4; n++) {
     const across = (((n * 0.29 + 0.1 - state.camHeading * 0.35) % 1) + 1) % 1;
     const cx = (across * 1.5 - 0.25) * width;
@@ -757,26 +798,37 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   for (const j of junctions) strip(ground, cam, j, -apron, apron, -apron, apron, garden.stone, 0.003);
   // The ground, far stretches first: paving, the junctions' squares, zones, streams and pits.
   for (const { seg, lo, hi } of [...stretches].reverse()) {
-    // Paving: one unbroken strip for the path, the turn zone and its clean
-    // stretch, each lapping the last, then every other tile laid over it in
-    // a second tone. No two shapes meet edge to edge, so there are no seams.
+    // Paving: one unbroken strip for the path, then the turn zone in bands
+    // that warm as the corner nears and the perfect stretch in green, each
+    // lapping the last, then every other tile laid over it a shade darker.
+    // No two shapes meet edge to edge, so there are no seams. No arrows, no
+    // line: the colour is the cue.
+    const look = LOOK[worldOf(seg)];
     const zoneFrom = seg.length - seg.zone;
     const cleanFrom = seg.length - seg.clean;
-    strip(ground, cam, seg, lo - LAP, hi + LAP, -PATH_HALF, PATH_HALF, garden.pave, 0.004);
-    if (hi > zoneFrom) strip(ground, cam, seg, Math.max(lo - LAP, zoneFrom), hi + LAP, -PATH_HALF, PATH_HALF, cc.zone, 0.005);
-    if (hi > cleanFrom) strip(ground, cam, seg, Math.max(lo - LAP, cleanFrom), hi + LAP, -PATH_HALF, PATH_HALF, cc.clean, 0.006);
+    const band = (cleanFrom - zoneFrom) / ZONE_BANDS;
+    const cuts = [zoneFrom, ...Array.from({ length: ZONE_BANDS - 1 }, (_, k) => zoneFrom + band * (k + 1)), cleanFrom];
+    const toneAt = (mid: number) => {
+      if (mid >= cleanFrom) return cc.clean;
+      if (mid < zoneFrom) return look.pave;
+      return zoneTone(worldOf(seg), Math.min(ZONE_BANDS - 1, Math.floor((mid - zoneFrom) / band)));
+    };
+    strip(ground, cam, seg, lo - LAP, hi + LAP, -PATH_HALF, PATH_HALF, look.pave, 0.004);
+    cuts.forEach((cut, k) => {
+      if (hi > cut) strip(ground, cam, seg, Math.max(lo - LAP, cut), hi + LAP, -PATH_HALF, PATH_HALF, k === cuts.length - 1 ? cc.clean : zoneTone(worldOf(seg), k), 0.005 + k * 0.0003);
+    });
     for (let s = Math.floor(lo / (TILE * 2)) * TILE * 2; s < hi; s += TILE * 2) {
       const from = Math.max(lo, s);
       const to = Math.min(hi, s + TILE);
       if (to <= from) continue;
-      // A tile the zone starts in is cut there, so the zone's edge is where the rule's is.
-      const edges = [from, ...[zoneFrom, cleanFrom].filter((cut) => cut > from && cut < to), to];
+      // A tile a band starts in is cut there, so each colour's edge is where the rule's is.
+      const edges = [from, ...cuts.filter((c) => c > from && c < to), to];
       for (let k = 0; k + 1 < edges.length; k++) {
         const mid = (edges[k] + edges[k + 1]) / 2;
-        strip(ground, cam, seg, edges[k], edges[k + 1], -PATH_HALF, PATH_HALF, mid >= cleanFrom ? cc.cleanAlt : mid >= zoneFrom ? cc.zoneAlt : garden.stone, 0.007);
+        const tone = toneAt(mid);
+        strip(ground, cam, seg, edges[k], edges[k + 1], -PATH_HALF, PATH_HALF, tone === look.pave ? look.tile : tone === cc.clean ? cc.cleanAlt : shade(tone, -0.05), 0.007);
       }
     }
-    zonePrims(ground, cam, seg, lo, hi);
     for (const row of seg.rows) {
       if (row.s + row.length < lo || row.s > hi) continue;
       rowGround(ground, cam, seg, row, state.time);
@@ -847,7 +899,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     for (const item of sceneryOf(seg)) {
       if (item.s < lo - 4 || item.s > hi + 4) continue;
       const b = new Builder(cam, `t${tag}.${item.n}`);
-      sceneryPrims(b, cam, seg, item);
+      sceneryPrims(b, cam, seg, item, state.time, calm);
       // Behind the hedge beside it, which hides the foot of its trunk.
       push(`scenery-${tag}-${item.n}`, at(seg, item.s, item.lat, 0), b, orderOf(cam, at(seg, item.s, item.lat, 0)) + HEDGE_PIECE);
     }
@@ -868,7 +920,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
 
   // Junctions: stone gate posts at the four corners, a wall across each way the path doesn't go.
   for (const j of junctions) {
-    const { fill, height: wallHeight } = SIDES[areaOf(j)];
+    const { side: fill, height: wallHeight } = LOOK[worldOf(j)];
     const ways = j.exits.map((exit) => exit.way);
     const rich = j.exits.find((exit) => exit.flavour === "coins")?.way;
     const edge = PATH_HALF + HEDGE_WIDTH;
@@ -905,10 +957,6 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
         push(`back-${j.id}-${side}`, at(j, -STUB / 2, side * edge, 0), b);
       }
     } else if (!ways.includes(0)) {
-      const turns = ways.filter((way) => way !== 0);
-      const sign = new Builder(cam, `s${j.id}`);
-      signPrims(sign, cam, j, turns);
-      push(`sign-${j.id}`, at(j, PATH_HALF - 0.3, 0, 0), sign);
       const mark = new Builder(cam, `l${j.id}`);
       landmarkPrims(mark, cam, j);
       push(`landmark-${j.id}`, at(j, edge + 2.5, 0, 0), mark);
@@ -935,5 +983,5 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     }
   }
   items.sort((a, b) => b.depth - a.depth);
-  return { sky, horizon, lawn: garden.lawn, treeline: cc.treeline, ground: ground.take(), items, tags, dusk: dusk * (1 - night), night };
+  return { sky, horizon, lawn: groundAt(state.distance), treeline: worldAt(state.distance) === "forest" ? cc.pine : cc.treeline, ground: ground.take(), items, tags, dusk: dusk * (1 - night), night };
 };

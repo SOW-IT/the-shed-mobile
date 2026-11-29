@@ -16,8 +16,9 @@ import {
   type ChaseState,
   type Swipe,
   type Way,
+  type ChaseWorld,
+  worldAt,
 } from "@/lib/games/chase";
-import { CLEAN_TURN } from "@/lib/games/chaseCorners";
 import { touchDown, touchMove } from "@/lib/games/chaseTouch";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
@@ -72,40 +73,44 @@ const ENDINGS: Record<ChaseEnd["kind"], string> = {
 const endLine = (end: ChaseEnd | null) =>
   end ? `${ENDINGS[end.kind]} Josh K., Wilfred T. and Josh Q. ${end.kind === "pit" ? "pulled you out" : "caught you"} for a group hug.` : null;
 
-const WAY_ICONS: Record<Way, keyof typeof Ionicons.glyphMap> = { [-1]: "arrow-back", 0: "arrow-up", 1: "arrow-forward" };
 const WAY_NAMES: Record<Way, string> = { [-1]: "left", 0: "straight", 1: "right" };
 
 /**
- * Over the board while you're in a turn zone: an arrow each way the path
- * goes, bright at the clean moment, the way you've swiped filled in. A coin
- * marks the way with more coins on it. Straight on needs no swipe.
+ * Nothing to see while you're in a turn zone: the paving's colour is the
+ * cue. These markers say which ways the path goes, and when it's the clean
+ * moment, for the checks and for screen readers.
  */
 const TurnCue = ({ state }: { state: ChaseState }) => {
   const cue = turnCue(state);
   if (!cue) return null;
   return (
     <View style={styles.cue} pointerEvents="none" testID="chase-turn-cue">
-      {cue.exits.map(({ way, flavour }) => {
-        const picked = cue.queued === way;
-        const lit = cue.clean && cue.queued === 0 && way !== 0;
-        return (
-          <View
-            key={way}
-            testID={`chase-turn-${WAY_NAMES[way]}`}
-            accessibilityLabel={way === 0 ? "Straight on" : `Swipe ${WAY_NAMES[way]} to turn`}
-            style={[styles.cueWay, way === 0 && styles.cueStraight, lit && styles.cueLit, picked && styles.cuePicked]}
-          >
-            {lit ? <View style={styles.laneMark} testID="chase-turn-clean" /> : null}
-            <Ionicons name={picked ? "checkmark" : WAY_ICONS[way]} size={way === 0 ? 22 : 30} color={picked ? c.cue : c.cueInk} />
-            {flavour === "coins" ? <View style={styles.cueCoin} /> : null}
-          </View>
-        );
-      })}
+      {cue.exits.map(({ way }) => (
+        <View key={way} style={styles.laneMark} testID={`chase-turn-${WAY_NAMES[way]}`} accessibilityLabel={way === 0 ? "Straight on" : `The path turns ${WAY_NAMES[way]}`} />
+      ))}
+      {cue.clean && cue.queued === 0 ? <View style={styles.laneMark} testID="chase-turn-clean" /> : null}
     </View>
   );
 };
 
-/** A clean turn: a flash over the board, and its points. */
+/** Entering a new world: its name, briefly, over the board. */
+const WORLD_NAMES: Record<ChaseWorld, string> = { garden: "The Garden", forest: "The Forest", farm: "The Farm" };
+const WORLD_SECONDS = 1.8;
+const WorldBanner = ({ state }: { state: ChaseState }) => {
+  const world = worldAt(state.segments[0].from);
+  // Just past the junction where the world changed: the first moments along the new world's first stretch.
+  const entered = state.passed !== null && worldAt(state.passed.from) !== world;
+  if (!entered || state.end || state.s > state.speed * WORLD_SECONDS) return null;
+  return (
+    <View style={styles.worldRow} pointerEvents="none">
+      <Text style={styles.world} testID="chase-world">
+        {WORLD_NAMES[world]}
+      </Text>
+    </View>
+  );
+};
+
+/** A clean turn, and only a clean turn: a flash over the board, and "Nice!". (Its points go on the score.) */
 const CleanCue = ({ state }: { state: ChaseState }) => {
   const since = state.cleanAt === null ? Infinity : state.time - state.cleanAt;
   if (since > CLEAN_CUE_SECONDS || state.end) return null;
@@ -114,7 +119,7 @@ const CleanCue = ({ state }: { state: ChaseState }) => {
       {since < CLEAN_FLASH_SECONDS ? <View pointerEvents="none" style={[styles.flash, { opacity: 0.18 * (1 - since / CLEAN_FLASH_SECONDS) }]} /> : null}
       <View style={styles.cleanRow} pointerEvents="none">
         <Text style={styles.clean} testID="chase-clean">
-          Clean turn! +{CLEAN_TURN.points}
+          Nice!
         </Text>
       </View>
     </>
@@ -125,10 +130,10 @@ const HOW_TO: readonly { icon: keyof typeof Ionicons.glyphMap; label: string; zo
   { icon: "swap-horizontal", label: "Lanes" },
   { icon: "arrow-up", label: "Jump" },
   { icon: "arrow-down", label: "Slide" },
-  { icon: "return-up-forward", label: "Turn on yellow", zone: true },
+  { icon: "return-up-forward", label: "Turn on the colour", zone: true },
 ];
 
-/** How to play, on the start card: each swipe as its arrow, the turn on the zone's yellow. */
+/** How to play, on the start card: each swipe as its arrow, the turn where the paving changes colour. */
 const HowTo = () => (
   <View style={styles.howTo} pointerEvents="none" testID="chase-how-to">
     {HOW_TO.map((item) => (
@@ -364,6 +369,7 @@ export const ChaseGame = ({
       {phase === "playing" || chaseScene ? (
         <>
           <CleanCue state={scene} />
+          {chaseScene ? null : <WorldBanner state={scene} />}
           <TurnCue state={scene} />
           <Pills state={scene} />
         </>
@@ -395,21 +401,9 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: fonts.display, fontSize: 15, color: c.pillText },
   coinDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.coin },
   laneMark: { position: "absolute", left: 0, top: 0, width: 2, height: 2 },
-  cue: { position: "absolute", left: 0, right: 0, top: "17%", flexDirection: "row", justifyContent: "center", alignItems: "center", gap: spacing.md },
-  cueWay: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: c.cue,
-    borderWidth: 3,
-    borderColor: c.cueInk,
-  },
-  cueStraight: { width: 42, height: 42, borderRadius: 21, opacity: 0.85 },
-  cueLit: { backgroundColor: c.cueClean, transform: [{ scale: 1.12 }] },
-  cuePicked: { backgroundColor: c.cueInk },
-  cueCoin: { position: "absolute", right: -5, top: -5, width: 18, height: 18, borderRadius: 9, backgroundColor: c.coin, borderWidth: 2, borderColor: c.cueInk },
+  cue: { position: "absolute", left: 0, top: 0, width: 2, height: 2 },
+  worldRow: { position: "absolute", left: 0, right: 0, top: "22%", alignItems: "center" },
+  world: { fontFamily: fonts.display, fontSize: 24, color: c.cueInk, backgroundColor: c.pill, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.lg, overflow: "hidden" },
   flash: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: c.flash },
   cleanRow: { position: "absolute", left: 0, right: 0, top: "30%", alignItems: "center" },
   clean: {

@@ -23,10 +23,10 @@ const OUT = arg("out") ?? "check-chase";
 const TIMEOUT_MS = 60_000;
 // A run left alone runs into something within the first segment or two.
 const RUN_MS = 90_000;
-const PREVIEWS = ["start", "stumble", "jump", "slide", "pit", "fell", "corner", "clean", "fork", "threeway", "turning", "late", "missed", "fast", "dusk", "night", "caught"];
+const PREVIEWS = ["start", "stumble", "jump", "slide", "pit", "fell", "corner", "clean", "fork", "threeway", "turning", "late", "missed", "fast", "dusk", "night", "caught", "forest", "farm", "chain"];
 // The board at a small phone's size and a big one's, for the camera's framing.
 const PHONES = { se: { width: 375, height: 667 }, max: { width: 440, height: 956 } };
-const FRAMED = ["start", "corner", "fork", "pit", "fast"];
+const FRAMED = ["start", "corner", "fork", "pit", "fast", "forest", "farm", "chain"];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -88,7 +88,7 @@ await run("play", async (page) => {
   await id(page, "character-sij").click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/chase-start-card.png` });
-  await expect(page, "the start card shows how to play: lanes, jump, slide and the turn on yellow", id(page, "chase-how-to").getByText("Turn on yellow").isVisible());
+  await expect(page, "the start card shows how to play: lanes, jump, slide and the turn on the colour", id(page, "chase-how-to").getByText("Turn on the colour").isVisible());
   const chasers = id(page, "chase-chasers");
   await expect(page, "the start card names all three chasers", Promise.all(["Josh K.", "Wilfred T.", "Josh Q."].map((name) => chasers.getByText(name, { exact: true }).isVisible())).then((seen) => seen.every(Boolean)));
 
@@ -180,7 +180,7 @@ await run("corners", async (page) => {
   await expect(page, "the first corner goes one way", Promise.all([id(page, "chase-turn-left").count(), id(page, "chase-turn-right").count()]).then(([l, r]) => l + r === 1));
   await id(page, "chase-turn-clean").waitFor({ state: "attached", timeout: 10_000 });
   await page.keyboard.press(`Arrow${way}`);
-  await page.getByText(/Clean turn! \+10/).first().waitFor({ timeout: 5000 });
+  await page.getByText("Nice!", { exact: true }).first().waitFor({ timeout: 5000 });
   await page.screenshot({ path: `${OUT}/chase-clean-turn.png` });
   await expect(page, "a turn swiped in the zone's clean stretch is a clean turn", id(page, "chase-clean").isVisible());
   await id(page, "chase-turn-cue").waitFor({ state: "hidden", timeout: 5000 });
