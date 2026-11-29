@@ -44,6 +44,8 @@ export const SWEEP_TOOLING = [
   "scripts/lib/verifyPlan.mjs",
   "scripts/lib/stableFrames.mjs",
   "scripts/lib/sweepShards.mjs",
+  "scripts/lib/tapTargets.mjs",
+  "scripts/verify/tap-targets-allow.json",
 ];
 
 /** Every route a full run opens, in map order. */

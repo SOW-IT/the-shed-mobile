@@ -31,7 +31,10 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
 A change to native code waits for a store build. EAS builds
 (`eas-production.yml`, `eas-staging.yml`) are started by hand, and skip a
 platform whose native fingerprint matches its last store build unless
-**force** is ticked.
+**force** is ticked. The one exception is `eas-staging-auto.yml`: each night
+(04:00 AEDT) it builds and submits staging iOS, only when `main`'s native
+fingerprint no longer matches the last staging build, so the staging app keeps
+taking over-the-air updates. It never touches production.
 
 The fingerprint also hashes `package.json` → `scripts` and the root
 `.gitignore`, so editing either cuts phones off from over-the-air updates

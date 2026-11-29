@@ -349,10 +349,11 @@ export const roleTitlesFrom = (rows: readonly Doc<"roles">[]): RoleTitles =>
 export const assignableRoleRows = (rows: readonly Doc<"roles">[]): Doc<"roles">[] =>
   rows.filter((r) => r.standsFor === undefined);
 
+// Only rows with a standsFor are titles, so read just those: any string sorts after a missing field.
 export async function roleTitlesForYear(ctx: Ctx, year: number): Promise<RoleTitles> {
   const rows = await ctx.db
     .query("roles")
-    .withIndex("by_year_and_name", (q) => q.eq("year", year))
+    .withIndex("by_year_and_standsFor", (q) => q.eq("year", year).gte("standsFor", ""))
     .take(500);
   return roleTitlesFrom(rows);
 }

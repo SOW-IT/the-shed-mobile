@@ -8,6 +8,24 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.30] - 2026-11-29
+
+### Added
+- A nightly workflow (EAS Staging (nightly), 04:00 AEDT) builds and submits the staging iOS app by itself when `main`'s native code no longer matches the last staging build, so the staging app keeps taking over-the-air updates instead of sitting on an old build for weeks. It does nothing when they match, never builds production, logs this month's EAS build count and stops at 12 iOS builds a month, and posts to Google Chat when it builds. Run by hand, it's a dry run by default, and **pretend_changed** walks the build path without building.
+
+## [2.14.29] - 2026-11-29
+
+### Added
+- **The web sweep fails on tap targets under 44×44.** On every screen it opens, CI's web sweep and `verify` measure everything you can tap at phone size (390×844), and a target under 44×44 fails the screen unless `scripts/verify/tap-targets-allow.json` lists it with a reason. The controls that are small today are listed there with a TODO, by component, so only new ones fail.
+
+### Changed
+- Searching Members, the roll call list, the org chart and staff profiles read less from the database: a search reads last night's Insights only for the people on the page, a roll call reads only its attendees' Insights, the org chart looks up only this year's staff in the Google directory, and role titles come from an index. Results are the same.
+
+### Fixed
+- **The profile photo's camera button is a 44pt target with a label.** It was a 28pt circle with no name for screen readers. It looks the same.
+- **The games' back button is a 44pt target on web** for the games that aren't scaled down to fit (Flap, Hop). It looks the same.
+- **Admin's staff cards: the edit and delete buttons have labels** ("Edit Ana", "Delete Ana") for screen readers.
+
 ## [2.14.28] - 2026-11-29
 
 ### Added

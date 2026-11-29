@@ -19,7 +19,8 @@ import {
   roleNeedsUniversity,
   roleTitle,
 } from "../shared/flow";
-import { query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { query, type QueryCtx } from "./_generated/server";
 import {
   actingAsView,
   lensFor,
@@ -234,6 +235,24 @@ const campusRoleRank = (roles: string[]) => {
   return idx === -1 ? CAMPUS_ROLE_ORDER.length : idx;
 };
 
+// The same bound as the take(1000) of every division this replaced.
+const MAX_DIVISION_YEARS = 1000;
+
+// The years that have divisions, one index read per year rather than every division of every year.
+async function divisionYears(ctx: QueryCtx): Promise<number[]> {
+  const years: number[] = [];
+  const first: Doc<"divisions"> | null = await ctx.db.query("divisions").withIndex("by_year_and_name").first();
+  for (let next = first; next && years.length < MAX_DIVISION_YEARS; ) {
+    const year: number = next.year;
+    years.push(year);
+    next = await ctx.db
+      .query("divisions")
+      .withIndex("by_year_and_name", (q) => q.gt("year", year))
+      .first();
+  }
+  return years;
+}
+
 export const orgChart = query({
   args: { year: v.optional(v.number()) },
   handler: async (ctx, args) => {
@@ -250,9 +269,8 @@ export const orgChart = query({
         ? thisYear
         : requestedYear;
 
-    const allDivisions = await ctx.db.query("divisions").take(1000);
     const availableYears = [
-      ...new Set([...allDivisions.map((d) => d.year), thisYear, year]),
+      ...new Set([...(await divisionYears(ctx)), thisYear, year]),
     ]
       .filter((y) => y <= thisYear || (canSeeNextYear && y === nextYear))
       .sort((a, b) => b - a);
@@ -276,11 +294,6 @@ export const orgChart = query({
     const titles = await roleTitlesForYear(ctx, year);
     const titled = (role: string) => roleTitle(role, titles);
 
-    const directoryUsers = await ctx.db.query("directoryUsers").take(4000);
-    const directoryByEmail = new Map(
-      directoryUsers.map((u) => [u.email, u] as const),
-    );
-
     const nameByEmail: Record<string, string | null> = {};
     const photoByEmail: Record<string, string | null> = {};
     for (const profile of profiles) {
@@ -288,7 +301,10 @@ export const orgChart = query({
         .query("users")
         .withIndex("email", (q) => q.eq("email", profile.email))
         .first();
-      const dir = directoryByEmail.get(profile.email);
+      const dir = await ctx.db
+        .query("directoryUsers")
+        .withIndex("by_email", (q) => q.eq("email", profile.email))
+        .first();
       nameByEmail[profile.email] =
         user?.name ?? dir?.name ?? profile.name ?? null;
       photoByEmail[profile.email] = await photoUrl(ctx, user, dir);

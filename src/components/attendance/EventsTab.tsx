@@ -333,6 +333,7 @@ export function EventsTab({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Edit ${event.name}`}
+                      testID="events-edit"
                       onPress={() => setEditingEventId(event._id)}
                       style={({ pressed }) => [
                         styles.editButton,

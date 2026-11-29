@@ -769,6 +769,310 @@ exports[`EAS Update, stranded on iOS > matches its snapshot 1`] = `
 }
 `;
 
+exports[`nightly staging build, built > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "success",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/check_circle_googgreen_48dp.png",
+            "subtitle": "Nightly staging build (EAS Staging, iOS)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#188038"><b>Staging iOS built and sent to TestFlight</b></font> · native code changed, so over-the-air updates couldn't reach the old build",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/8c9d0e1f",
+                      },
+                    },
+                    "text": "2.14.20 (build 44), finished",
+                    "topLabel": "iOS",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "since 2026-11-01, 10 in all",
+                    "text": "6 of the nightly cap 12",
+                    "topLabel": "iOS builds this month",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/8c9d0e1f",
+                          },
+                        },
+                        "text": "iOS build",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-staging-auto",
+      },
+    ],
+    "fallbackText": "✅ The SHED 2.14.20 Staging iOS built and sent to TestFlight: native code changed, so over-the-air updates couldn't reach the old build",
+  },
+  "threadKey": "release-2.14.20",
+}
+`;
+
+exports[`nightly staging build, cancelled on expo.dev > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "info",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/info_googblue_48dp.png",
+            "subtitle": "Nightly staging build (EAS Staging, iOS)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#1a73e8"><b>Staging build cancelled</b></font>",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/8c9d0e1f",
+                      },
+                    },
+                    "text": "2.14.20 (build 44), canceled",
+                    "topLabel": "iOS",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "since 2026-11-01, 11 in all",
+                    "text": "7 of the nightly cap 12",
+                    "topLabel": "iOS builds this month",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/8c9d0e1f",
+                          },
+                        },
+                        "text": "iOS build",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-staging-auto",
+      },
+    ],
+    "fallbackText": "ℹ️ The SHED 2.14.20 Staging build cancelled",
+  },
+  "threadKey": "release-2.14.20",
+}
+`;
+
+exports[`nightly staging build, failed > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Nightly staging build (EAS Staging, iOS)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Staging build failed</b></font> · eas build or its submission failed, so the staging app still can't take main over the air",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-staging-auto",
+      },
+    ],
+    "fallbackText": "❌ The SHED 2.14.20 Staging build failed: eas build or its submission failed, so the staging app still can't take main over the air",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`nightly staging build, held back > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "warning",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/warning_amber_48dp.png",
+            "subtitle": "Nightly staging build (EAS Staging, iOS)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#e37400"><b>Staging iOS needs a build, held back</b></font> · main's iOS fingerprint 2385bd5 differs from 2.13.72 (build 43), 9f1c2e4, but 12 iOS builds have run since 2026-11-01, at the nightly cap of 12. Run EAS Staging by hand if it can't wait.",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "since 2026-11-01, 17 in all",
+                    "text": "12 of the nightly cap 12",
+                    "topLabel": "iOS builds this month",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-staging-auto",
+      },
+    ],
+    "fallbackText": "⚠️ The SHED 2.14.20 Staging iOS needs a build, held back: main's iOS fingerprint 2385bd5 differs from 2.13.72 (build 43), 9f1c2e4, but 12 iOS builds have run since 2026-11-01, at the nightly cap of 12. Run EAS Staging by hand if it can't wait.",
+  },
+  "threadKey": undefined,
+}
+`;
+
 exports[`prod Convex, deployed > matches its snapshot 1`] = `
 {
   "message": {

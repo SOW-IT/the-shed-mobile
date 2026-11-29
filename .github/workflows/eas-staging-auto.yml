@@ -1,0 +1,101 @@
+name: EAS Staging (nightly)
+
+# Keeps the staging app able to take over-the-air updates. Once a night it
+# compares main's iOS native fingerprint (staging profile) with the last
+# finished staging store build, and only when they differ builds and submits
+# staging iOS, as EAS Staging would. Otherwise it exits quietly: EAS Update
+# already publishes every merge to the staging channel. Never production,
+# never Android, never `eas update` (scripts/lib/easStagingAuto.mjs).
+
+on:
+  schedule:
+    # 17:00 UTC: 04:00 AEDT, 03:00 AEST.
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Decide and report only, never build"
+        type: boolean
+        default: true
+      pretend_changed:
+        description: "Treat iOS as changed, to exercise the build path (dry run only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Its own group, so a nightly run never cancels a run of EAS Staging by hand
+# (or the reverse); the in-flight check below stops two builds overlapping.
+concurrency:
+  group: eas-staging-auto
+  cancel-in-progress: false
+
+jobs:
+  staging-auto:
+    name: Build staging iOS if native code changed
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Set up EAS
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        with:
+          eas-version: 27.11.0 # same as eas.json cli.version (scripts/lib/easCliPin.test.mjs)
+          token: ${{ env.EXPO_TOKEN }}
+
+      - name: Compare main's iOS fingerprint with the last staging build
+        id: fingerprint
+        env:
+          PLATFORM_INPUT: ios
+          FORCE: "false"
+        run: node scripts/eas-fingerprint-check.mjs staging
+
+      - name: Decide (in-flight builds, this month's build count)
+        id: decide
+        env:
+          DECISIONS: ${{ steps.fingerprint.outputs.decisions }}
+          PRETEND_CHANGED: ${{ github.event_name == 'workflow_dispatch' && inputs.pretend_changed && 'true' || 'false' }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
+          RESULT_FILE: ${{ runner.temp }}/staging-auto.json
+        run: node scripts/eas-staging-auto.mjs
+
+      - name: Build & submit to staging
+        id: build
+        if: steps.decide.outputs.build == 'true' && env.DRY_RUN != 'true' && github.ref == 'refs/heads/main'
+        run: eas build --platform ios --profile staging --non-interactive --auto-submit --json > "$RUNNER_TEMP/eas-builds.json"
+
+      # Posts when it built (or failed, or was cancelled), when a needed build
+      # was held back by the monthly cap or an incomplete count, and when the
+      # check itself broke; prints instead of posting on a dry run or off main.
+      # A match posts nothing.
+      - name: Post to Google Chat
+        if: >-
+          always() && (failure() || steps.decide.outputs.outcome == 'build'
+          || steps.decide.outputs.outcome == 'over-cap' || steps.decide.outputs.outcome == 'count-incomplete'
+          || steps.decide.outputs.outcome == 'dry-run')
+        env:
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          RESULT_FILE: ${{ runner.temp }}/staging-auto.json
+          BUILDS_FILE: ${{ runner.temp }}/eas-builds.json
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          if [ "$DRY_RUN" = "true" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            node scripts/chat-notify.mjs eas-staging-auto --dry-run
+          else
+            node scripts/chat-notify.mjs eas-staging-auto
+          fi
