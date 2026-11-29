@@ -56,12 +56,21 @@ const person = async (email, name) => {
   return who;
 };
 
-/** Leaves whatever table this person is at: the game (giving up the seat), its breakdown, or the lobby. */
+/**
+ * Leaves whatever table this person is at: the game (giving up the seat),
+ * its breakdown, or the lobby. Each leave can lead to another screen (a
+ * confirmation, the breakdown, the lobby again), so it keeps pressing
+ * whichever leave or confirm button shows, and waits for that button to go,
+ * until none is left.
+ */
+const LEAVE_BUTTONS = ["mahjong-give-up-confirm", "mahjong-leave", "mahjong-result-leave", "mahjong-lobby-leave"];
 const standUp = async (who) => {
-  for (const [button, confirm] of [["mahjong-leave", "mahjong-give-up-confirm"], ["mahjong-result-leave", null], ["mahjong-lobby-leave", null]]) {
-    if (!(await shown(who, button))) continue;
+  for (let presses = 0; presses < 8; presses++) {
+    let button = null;
+    for (const candidate of LEAVE_BUTTONS) if (!button && (await shown(who, candidate))) button = candidate;
+    if (!button) return;
     await id(who, button).click({ timeout: 5_000 }).catch(() => {});
-    if (confirm && (await appears(who, confirm, 3_000))) await id(who, confirm).click({ timeout: 5_000 }).catch(() => {});
+    await id(who, button).waitFor({ state: "detached", timeout: 3_000 }).catch(() => {});
   }
 };
 /** Waits until `predicate(arg)` holds in the page, and says whether it did. */
