@@ -1,0 +1,1195 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Convex usage, warning > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "warning",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/warning_amber_48dp.png",
+            "subtitle": "Convex usage",
+            "title": "The SHED",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#e37400"><b>Usage warning</b></font> · database bandwidth projected over the plan",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "giant-bloodhound-191 0.31, successful-lynx-56 0.11",
+                    "text": "0.42 of 1 GB, on track for 1.20 GB",
+                    "topLabel": "Database bandwidth",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "of the team's 1 GB, which also counts dev and backups",
+                    "text": "0.38 GB in 1820 files",
+                    "topLabel": "Prod files",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "2026-11-04 to 2026-12-04",
+                    "topLabel": "Billing period",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://dashboard.convex.dev",
+                          },
+                        },
+                        "text": "Convex dashboard",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "convex-usage",
+      },
+    ],
+    "fallbackText": "⚠️ The SHED Usage warning: database bandwidth projected over the plan",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`Convex usage, weekly > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "info",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/info_googblue_48dp.png",
+            "subtitle": "Convex usage",
+            "title": "The SHED",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#1a73e8"><b>Usage this period</b></font> · day 25 of 30",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "giant-bloodhound-191 0.31, successful-lynx-56 0.11",
+                    "text": "0.42 of 1 GB, on track for 0.50 GB",
+                    "topLabel": "Database bandwidth",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "of the team's 1 GB, which also counts dev and backups",
+                    "text": "0.38 GB in 1820 files",
+                    "topLabel": "Prod files",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "2026-11-04 to 2026-12-04",
+                    "topLabel": "Billing period",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://dashboard.convex.dev",
+                          },
+                        },
+                        "text": "Convex dashboard",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "convex-usage",
+      },
+    ],
+    "fallbackText": "ℹ️ The SHED Usage this period: day 25 of 30",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`EAS Production, built > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "success",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/check_circle_googgreen_48dp.png",
+            "subtitle": "Store build (EAS Production)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#188038"><b>Built and sent to the stores</b></font>",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/0a1b2c3d",
+                      },
+                    },
+                    "text": "2.14.20 (build 72), finished",
+                    "topLabel": "iOS",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/4e5f6a7b",
+                      },
+                    },
+                    "text": "2.14.20 (build 73), finished",
+                    "topLabel": "Android",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "xtectra",
+                    "topLabel": "Started by",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/0a1b2c3d",
+                          },
+                        },
+                        "text": "iOS build",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/builds/4e5f6a7b",
+                          },
+                        },
+                        "text": "Android build",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-production",
+      },
+    ],
+    "fallbackText": "✅ The SHED 2.14.20 Built and sent to the stores",
+  },
+  "threadKey": "release-2.14.20",
+}
+`;
+
+exports[`EAS Production, failed > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Store build (EAS Production)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Store build failed</b></font> · Building and submitting to the stores failed",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "xtectra",
+                    "topLabel": "Started by",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-production",
+      },
+    ],
+    "fallbackText": "❌ The SHED 2.14.20 Store build failed: Building and submitting to the stores failed",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`EAS Production, nothing to build > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "success",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/check_circle_googgreen_48dp.png",
+            "subtitle": "Store build (EAS Production)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#188038"><b>Published over the air</b></font>",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "iOS and Android",
+                    "topLabel": "Over the air",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "xtectra",
+                    "topLabel": "Started by",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-production",
+      },
+    ],
+    "fallbackText": "✅ The SHED 2.14.20 Published over the air",
+  },
+  "threadKey": "release-2.14.20",
+}
+`;
+
+exports[`EAS Update, failed to publish > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Over the air (EAS Update)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Over-the-air update failed</b></font> · nothing was published to the production channel",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "textParagraph": {
+                    "text": "<i>Open the run for the publish step's error.</i>",
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-update",
+      },
+    ],
+    "fallbackText": "❌ The SHED 2.14.20 Over-the-air update failed: nothing was published to the production channel",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`EAS Update, latest over-the-air version not raised > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Over the air (EAS Update)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Published, latest over-the-air version not raised</b></font> · phones on older versions won't restart into it",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "runtime d1da579 · latest over the air not changed: Command failed: npx convex run",
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/d9471418-d611-4542-bc94-0375fb5c8404",
+                      },
+                    },
+                    "text": "Reaches store build 2.14.12 (build 70)",
+                    "topLabel": "iOS",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "runtime ff959e9 · latest over the air raised from 2.14.19 to 2.14.20",
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/8a4e35a9-3c5a-4633-936b-114c86946317",
+                      },
+                    },
+                    "text": "Reaches store build 2.14.12 (build 71)",
+                    "topLabel": "Android",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/d9471418-d611-4542-bc94-0375fb5c8404",
+                          },
+                        },
+                        "text": "iOS update",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/8a4e35a9-3c5a-4633-936b-114c86946317",
+                          },
+                        },
+                        "text": "Android update",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-update",
+      },
+    ],
+    "fallbackText": "❌ The SHED 2.14.20 Published, latest over-the-air version not raised: phones on older versions won't restart into it",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`EAS Update, published > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "success",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/check_circle_googgreen_48dp.png",
+            "subtitle": "Over the air (EAS Update)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#188038"><b>Published to phones</b></font> · production channel",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "runtime d1da579 · latest over the air raised from 2.14.19 to 2.14.20",
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/d9471418-d611-4542-bc94-0375fb5c8404",
+                      },
+                    },
+                    "text": "Reaches store build 2.14.12 (build 70)",
+                    "topLabel": "iOS",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "runtime ff959e9 · latest over the air raised from 2.14.19 to 2.14.20",
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/8a4e35a9-3c5a-4633-936b-114c86946317",
+                      },
+                    },
+                    "text": "Reaches store build 2.14.12 (build 71)",
+                    "topLabel": "Android",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/d9471418-d611-4542-bc94-0375fb5c8404",
+                          },
+                        },
+                        "text": "iOS update",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/8a4e35a9-3c5a-4633-936b-114c86946317",
+                          },
+                        },
+                        "text": "Android update",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-update",
+      },
+    ],
+    "fallbackText": "✅ The SHED 2.14.20 Published to phones: production channel",
+  },
+  "threadKey": "release-2.14.20",
+}
+`;
+
+exports[`EAS Update, stranded on iOS > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "warning",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/warning_amber_48dp.png",
+            "subtitle": "Over the air (EAS Update)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#e37400"><b>Reaches no iOS store build</b></font> · iOS phones won't get this update",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "runtime 318a7ba · latest over the air not changed, because this update reaches no store build",
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/d9471418-d611-4542-bc94-0375fb5c8404",
+                      },
+                    },
+                    "text": "Reaches no store build (newest is 2.14.12 (build 70), runtime d1da579)",
+                    "topLabel": "iOS",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "bottomLabel": "runtime ff959e9 · latest over the air raised from 2.14.19 to 2.14.20",
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/8a4e35a9-3c5a-4633-936b-114c86946317",
+                      },
+                    },
+                    "text": "Reaches store build 2.14.12 (build 71)",
+                    "topLabel": "Android",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "textParagraph": {
+                    "text": "<i>Start EAS Production to build and submit, or revert the change that moved the fingerprint (native code, .gitignore or package.json scripts).</i>",
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/d9471418-d611-4542-bc94-0375fb5c8404",
+                          },
+                        },
+                        "text": "iOS update",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://expo.dev/accounts/xtectras-team/projects/the-shed-mobile/updates/8a4e35a9-3c5a-4633-936b-114c86946317",
+                          },
+                        },
+                        "text": "Android update",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "eas-update",
+      },
+    ],
+    "fallbackText": "⚠️ The SHED 2.14.20 Reaches no iOS store build: iOS phones won't get this update",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`prod Convex, deployed > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "success",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/check_circle_googgreen_48dp.png",
+            "subtitle": "Prod backend (Convex)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#188038"><b>Prod backend deployed</b></font>",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "convex-deploy",
+      },
+    ],
+    "fallbackText": "✅ The SHED 2.14.20 Prod backend deployed",
+  },
+  "threadKey": "release-2.14.20",
+}
+`;
+
+exports[`prod Convex, failed > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Prod backend (Convex)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Prod backend deploy failed</b></font> · npx convex deploy failed, so phones may call functions prod doesn't have",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "convex-deploy",
+      },
+    ],
+    "fallbackText": "❌ The SHED 2.14.20 Prod backend deploy failed: npx convex deploy failed, so phones may call functions prod doesn't have",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`release, one pull request > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "success",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/check_circle_googgreen_48dp.png",
+            "subtitle": "Released #632 World menus: show, don't tell",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#188038"><b>Released</b></font> · web and backend deploy now, phones get it over the air next",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/pull/632">#632</a> World menus: show, don't tell",
+                    "topLabel": "Pull request",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "xtectra",
+                    "topLabel": "Author",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/c7e9a65f0d1b2c3d4e5f60718293a4b5c6d7e8f9">c7e9a65</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "textParagraph": {
+                    "text": "<i>Deploy results follow in this thread.</i>",
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/pull/632",
+                          },
+                        },
+                        "text": "Open PR",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/blob/main/CHANGELOG.md",
+                          },
+                        },
+                        "text": "Changelog",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions?query=branch%3Amain",
+                          },
+                        },
+                        "text": "Deploys",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "release",
+      },
+    ],
+    "fallbackText": "✅ The SHED 2.14.20 released: #632 World menus: show, don't tell",
+  },
+  "threadKey": "release-2.14.20",
+}
+`;
+
+exports[`release, several pull requests > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "success",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/check_circle_googgreen_48dp.png",
+            "subtitle": "Released 5 pull requests",
+            "title": "The SHED 2.14.18",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#188038"><b>Released</b></font> · web and backend deploy now, phones get it over the air next",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "textParagraph": {
+                    "text": "<i>Deploy results follow in this thread.</i>",
+                  },
+                },
+              ],
+            },
+            {
+              "collapsible": true,
+              "header": "Pull requests",
+              "uncollapsibleWidgetsCount": 3,
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://github.com/SOW-IT/the-shed-mobile/pull/631",
+                      },
+                    },
+                    "text": "fix(ui): 44pt targets for small controls, emails break at the @, calendar bar stops covering the filters",
+                    "topLabel": "#631 by xtectra",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://github.com/SOW-IT/the-shed-mobile/pull/633",
+                      },
+                    },
+                    "text": "test(verify): small-targets waits for a settled screen",
+                    "topLabel": "#633 by grok-bot",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://github.com/SOW-IT/the-shed-mobile/pull/627",
+                      },
+                    },
+                    "text": "fix(verify): nightly sweep, backyard-chat and arcade-podium iOS checks steadier",
+                    "topLabel": "#627 by xtectra",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://github.com/SOW-IT/the-shed-mobile/pull/622",
+                      },
+                    },
+                    "text": "ci: the dev Convex deploy names an incomplete dev deploy key",
+                    "topLabel": "#622 by xtectra",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "onClick": {
+                      "openLink": {
+                        "url": "https://github.com/SOW-IT/the-shed-mobile/pull/621",
+                      },
+                    },
+                    "text": "ci(verify): web and static runs stop waiting for the iOS simulator",
+                    "topLabel": "#621 by xtectra",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/blob/main/CHANGELOG.md",
+                          },
+                        },
+                        "text": "Changelog",
+                      },
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions?query=branch%3Amain",
+                          },
+                        },
+                        "text": "Deploys",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "release",
+      },
+    ],
+    "fallbackText": "✅ The SHED 2.14.18 released: #631, #633, #627, #622, #621",
+  },
+  "threadKey": "release-2.14.18",
+}
+`;
+
+exports[`warehouse checks, problems > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Backup and BigQuery checks",
+            "title": "The SHED",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Warehouse checks failed</b></font> · 4 problems in convex_production",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "collapsible": true,
+              "header": "Problems",
+              "uncollapsibleWidgetsCount": 3,
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "table attendance fell from 5120 to 2004 rows",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "table requests has no rows",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "report view attendance_by_week is missing from convex_warehouse",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "table rosterSlots was in the last run's snapshot and is gone",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "warehouse-checks",
+      },
+    ],
+    "fallbackText": "❌ The SHED Warehouse checks failed: 4 problems in convex_production",
+  },
+  "threadKey": undefined,
+}
+`;

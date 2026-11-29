@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { postToChat } from "./lib/chatCards.mjs";
+import { usageMessage } from "./lib/chatMessages.mjs";
 import { databaseBandwidthByDeployment } from "./lib/usageRows.mjs";
 
 const GB = 1024 ** 3;
@@ -100,16 +102,24 @@ const run = async () => {
   console.log(text);
   if (warnings.length > 0) console.log(`WARNING: ${warnings.join("; ")}`);
 
-  const webhook = (process.env.GOOGLE_CHAT_WEBHOOK_URL ?? "").trim();
   const always = process.env.CONVEX_USAGE_ALWAYS_POST === "true";
-  if (webhook && (warnings.length > 0 || always)) {
-    const title = warnings.length > 0 ? `Convex usage warning: ${warnings.join("; ")}` : "Convex usage this period";
-    const response = await fetch(webhook, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: `${title}\n${text}` }),
+  if (warnings.length > 0 || always) {
+    const result = await postToChat({
+      post: usageMessage({
+        period: { start: isoDate(start), end: isoDate(end), day: daysIn, days: daysTotal },
+        bandwidth,
+        bandwidthTotal,
+        projectedBandwidth,
+        planBandwidthGb: PLAN_DATABASE_BANDWIDTH_GB,
+        storage,
+        planStorageGb: PLAN_FILE_STORAGE_GB,
+        warnings,
+        usageUrl: "https://dashboard.convex.dev",
+      }),
+      dryRun: process.argv.includes("--dry-run"),
+      what: "the Convex usage report",
     });
-    if (!response.ok) throw new Error(`Google Chat post failed: HTTP ${response.status}`);
+    if (result === "failed") throw new Error("Google Chat post failed.");
   }
   if (warnings.length > 0 && process.env.CONVEX_USAGE_FAIL_ON_WARNING === "true") process.exit(2);
 };

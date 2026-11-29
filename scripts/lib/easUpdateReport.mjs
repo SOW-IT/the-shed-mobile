@@ -1,3 +1,4 @@
+import { chatCard, link, releaseThreadKey, text } from "./chatCards.mjs";
 import { buildFingerprint, platformName } from "./easFingerprintGate.mjs";
 
 const PLATFORM_ORDER = ["ios", "android"];
@@ -75,6 +76,8 @@ const recommendationText = (version, outcome) => {
       return `stays ${outcome.latestOta}, already at or past ${version}`;
     case "stranded":
       return "not changed, because this update reaches no store build";
+    case "dry-run":
+      return `would be raised to ${version} (dry run, not changed)`;
     case "no-key":
       return "not changed, because the workflow has no production Convex deploy key";
     default:
@@ -137,73 +140,55 @@ export const summaryMarkdown = ({ version, channel, commit, project, checks, rec
   return lines.join("\n");
 };
 
-const html = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const OTA_RESULTS = {
+  match: (check) => `Reaches store build ${check.buildLabel}`,
+  mismatch: (check) => `Reaches no store build (newest is ${check.buildLabel}, runtime ${check.buildRuntime.slice(0, 7)})`,
+  "no-build": () => "No finished store build to compare with",
+};
 
-export const chatMessage = ({ version, channel, commit, subject, commitUrl, runUrl, project, checks, recommendations = [] }) => {
-  const title = headline(version, checks);
+const STRANDED_NOTE =
+  "Start EAS Production to build and submit, or revert the change that moved the fingerprint (native code, .gitignore or package.json scripts).";
+
+export const chatMessage = ({ version, channel, commit, commitUrl, runUrl, project, checks, recommendations = [] }) => {
   const missing = stranded(checks);
-  const detail =
+  const unraised = recommendationFailed(recommendations);
+  const names = missing.map((check) => platformName(check.platform)).join(" and ");
+  const [status, label, detail] =
     checks.length === 0
-      ? "Nothing was published. Open the workflow run for the error."
-      : missing.length > 0
-        ? strandedNote(checks).replaceAll("**", "").replaceAll("`", "")
-        : APPLY_NOTE;
-  return {
-    text: title,
-    cardsV2: [
-      {
-        cardId: "eas-update",
-        card: {
-          header: { title, subtitle: `EAS Update, ${channel} channel` },
-          sections: [
-            {
-              widgets: [
-                {
-                  decoratedText: {
-                    topLabel: "Commit",
-                    text: `<a href="${commitUrl}">${commit.slice(0, 7)}</a> ${html(subject)}`,
-                    wrapText: true,
-                  },
-                },
-                ...checks.map((check) => ({
-                  decoratedText: {
-                    topLabel: platformName(check.platform),
-                    text: `${RESULTS[check.result]}: runtime ${check.runtime.slice(0, 7)}, store build ${
-                      check.buildLabel ? `${check.buildLabel} ${(check.buildRuntime ?? "").slice(0, 7)}` : "none"
-                    }`,
-                    wrapText: true,
-                  },
-                })),
-                ...(recommendations.length > 0
-                  ? [
-                      {
-                        decoratedText: {
-                          topLabel: "Latest over-the-air version",
-                          text: html(recommendationLines(version, recommendations).join("; ")),
-                          wrapText: true,
-                        },
-                      },
-                    ]
-                  : []),
-                { textParagraph: { text: html(detail) } },
-                {
-                  buttonList: {
-                    buttons: [
-                      { text: "Workflow run", onClick: { openLink: { url: runUrl } } },
-                      ...checks
-                        .filter((check) => check.group)
-                        .map((check) => ({
-                          text: `${platformName(check.platform)} update`,
-                          onClick: { openLink: { url: dashboardLink(project, check.group) } },
-                        })),
-                    ],
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      },
+      ? ["failure", "Over-the-air update failed", `nothing was published to the ${channel} channel`]
+      : unraised.length > 0
+        ? ["failure", "Published, latest over-the-air version not raised", "phones on older versions won't restart into it"]
+        : missing.length > 0
+          ? ["warning", `Reaches no ${names} store build`, `${names} phones won't get this update`]
+          : ["success", "Published to phones", `${channel} channel`];
+  return chatCard({
+    id: "eas-update",
+    version,
+    subtitle: "Over the air (EAS Update)",
+    status,
+    label,
+    detail,
+    facts: [
+      ...checks.map((check) => {
+        const outcome = recommendations.find((step) => step.platform === check.platform);
+        return {
+          label: platformName(check.platform),
+          value: text(OTA_RESULTS[check.result](check)),
+          bottom: `runtime ${check.runtime.slice(0, 7)}${outcome ? ` · latest over the air ${recommendationText(version, outcome)}` : ""}`,
+          url: check.group ? dashboardLink(project, check.group) : undefined,
+        };
+      }),
+      // A success replies under the release card, which already names the commit.
+      status === "success" ? null : { label: "Commit", value: link(commitUrl, commit.slice(0, 7)) },
     ],
-  };
+    note: missing.length > 0 ? STRANDED_NOTE : checks.length === 0 ? "Open the run for the publish step's error." : undefined,
+    buttons: [
+      { text: "Open run", url: runUrl },
+      ...checks
+        .filter((check) => check.group)
+        .map((check) => ({ text: `${platformName(check.platform)} update`, url: dashboardLink(project, check.group) })),
+    ],
+    fallback: `${label}${detail ? `: ${detail}` : ""}`,
+    thread: releaseThreadKey(version),
+  });
 };
