@@ -13,6 +13,8 @@ node scripts/verify.mjs --dry-run  # print the plan and stop
 node scripts/verify.mjs --before   # add before screenshots from the base
 node scripts/verify.mjs --full     # everything, whatever the diff
 node scripts/verify.mjs --only calendar      # one area of the feature map
+node scripts/verify.mjs --only world --check mahjong --repeat 5  # one check, five times in a row
+node scripts/verify.mjs --history  # each check's failure and flake rate on this Mac
 ```
 
 ### What a run covers by default
@@ -31,7 +33,10 @@ its iOS default from the areas that list that route. `--before`/`--no-before`,
 `--web`/`--no-web` and `--ios`/`--no-ios` override any default. The plan
 prints why it picked each platform, and `plan.json` keeps it under `coverage`.
 
-It exits non-zero if any step fails. Two kinds of step only warn and never
+It exits non-zero if any step fails. Every step runs even after an earlier
+one fails, unless it needs what the failed step makes: a lint failure still
+runs knip, typecheck, the unit tests and the screens, but a backend that
+didn't start skips that phase's screens (the summary lists them as not run). Two kinds of step only warn and never
 fail the run: the native fingerprint check (a changed fingerprint, or one
 that couldn't be worked out), and the **before** passes on the base (its
 local backend, web and iOS). Anything else about the base, such as
@@ -128,6 +133,36 @@ with `routes` (feature-map route templates) and `role`:
 A small target found on a screen fails the sweep, so a PR that adds one fails
 the Web sweep check.
 
+## Same commit, same verdict
+
+A check that passes on one run and fails on the next, with nothing changed,
+is a broken check. Verify treats it as one:
+
+- `--repeat <n>` runs each check of the after pass n times in a row. A
+  check that passes some of them and fails others is **flaky**, and fails
+  the run like a failure (`scripts/lib/verifyChecks.mjs`). The runs are
+  back to back on purpose: a check that leaves state behind (mahjong once
+  left the admin seated, and the World checks after it opened into the
+  game) fails its own second run. `--check <a,b>` narrows a run to some of
+  the planned areas' checks, so measuring one check stays short. A new or
+  changed check passes `--repeat 3` before it counts as verified.
+- A pass that takes 80% or more of the 300 s limit is named in the summary
+  as near the limit: the next slow run times it out (backyard-chat on iOS
+  ran 287 to 294 s on 28 Nov). A check that hits the limit says it timed out.
+- `scripts/verify/quarantine.json` lists checks that run and are reported
+  but don't fail the run, each with its platform, an owner, a reason and the
+  date it went in. There is no rerun-until-green: the only way past a broken
+  check is to fix it or quarantine it, by name, in a reviewed PR. A unit
+  test fails when an entry names a check that doesn't exist.
+- Every run writes `report.json` (the commit, whether the tree had
+  uncommitted changes, the plan, each step's status and time, each check's
+  runs with their timings and failure reasons, and the verdict), and a copy
+  of the check results to `~/.cache/theshed-verify/history/`, one file per
+  run. `--history` reads them back: per check and platform, how often it
+  failed and on how many commits it both passed and failed. Only runs of a
+  clean tree count towards that, since the same commit with different
+  results is flakiness, not a change.
+
 ## Setup and teardown
 
 Everything a run starts lives under `.verify/`, which ignores itself
@@ -164,8 +199,8 @@ Everything a run starts lives under `.verify/`, which ignores itself
    the `e2e-auth` deep link. Then the matched areas' checks run
    (`scripts/verify/checks/<name>.web.mjs` and `<name>.ios.yaml`). A failing
    check doesn't stop the rest: every check runs, and the step names each
-   one that failed (`scripts/lib/verifyChecks.mjs`). A failing web step
-   doesn't stop iOS either.
+   one that failed (`scripts/lib/verifyChecks.mjs`). The checks run even
+   when a route screen failed, and a failing web step doesn't stop iOS.
 
    A screenshot waits until the screen has stopped moving: it keeps taking
    frames until two in a row are identical, up to ten
@@ -259,7 +294,8 @@ pass `--before`; full runs take it unless you pass `--no-before`.
 ```
 .verify/artifacts/<branch>/
   plan.json                    base, merge base, changed files, tier, reasons, routes
-  summary.md                   each step and its result
+  summary.md                   each step and check and its result
+  report.json                  the same run as data: commit, plan, steps, checks and their runs, verdict
   before/web/<role>-<route>.png
   after/web/<role>-<route>.png
   before/ios/<out|admin>-<route>.png
