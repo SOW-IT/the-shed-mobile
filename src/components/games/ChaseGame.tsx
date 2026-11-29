@@ -107,7 +107,7 @@ const CleanCue = ({ state }: { state: ChaseState }) => {
   if (since > CLEAN_CUE_SECONDS || state.end) return null;
   return (
     <>
-      {since < CLEAN_FLASH_SECONDS ? <View pointerEvents="none" style={[styles.flash, { opacity: 0.45 * (1 - since / CLEAN_FLASH_SECONDS) }]} /> : null}
+      {since < CLEAN_FLASH_SECONDS ? <View pointerEvents="none" style={[styles.flash, { opacity: 0.18 * (1 - since / CLEAN_FLASH_SECONDS) }]} /> : null}
       <View style={styles.cleanRow} pointerEvents="none">
         <Text style={styles.clean} testID="chase-clean">
           Clean turn! +{CLEAN_TURN.points}

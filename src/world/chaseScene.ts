@@ -390,11 +390,12 @@ const archPrims = (b: Builder, cam: ChaseCamera, seg: Segment, s: number) => {
   // Leaves over the beam and down the posts, and a rose here and there: flat shapes, cheap to draw.
   const blob = (lat: number, y: number, r: number, fill: string) => {
     const c = cam.project(at(seg, s, lat, y));
-    if (c.depth > NEAR + r) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-a`, cx: c.x, cy: c.y, rx: r * c.scale, ry: r * 0.8 * c.scale, fill });
+    // Passing overhead, leaves would be great flat blobs across the top of the picture: the beam goes over alone.
+    if (c.depth > ARCH_LEAVES_NEAR) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-a`, cx: c.x, cy: c.y, rx: r * c.scale, ry: r * 0.8 * c.scale, fill });
   };
   for (let k = 0; k <= 4; k++) blob(-half + (k * 2 * half) / 4, ARCH_HEIGHT + 0.2, 0.42, cc.archLeaf);
-  for (const side of [-1, 1] as const) for (const y of [1.3, 2.4]) blob(side * (half + 0.05), y, 0.3, cc.archLeaf);
-  for (const [lat, y] of [[-1.2, 3.45], [0.6, 3.45], [-half - 0.05, 2.2], [half + 0.05, 1.5]] as const) blob(lat, y, 0.15, cc.archRose);
+  for (const side of [-1, 1] as const) for (const y of [1.3, 2.5, 3.2]) blob(side * (half + 0.05), y, 0.3, cc.archLeaf);
+  for (const [lat, y] of [[-1.2, ARCH_HEIGHT + 0.3], [0.6, ARCH_HEIGHT + 0.3], [-half - 0.05, 2.2], [half + 0.05, 1.5]] as const) blob(lat, y, 0.15, cc.archRose);
 };
 
 const coinPrims = (b: Builder, cam: ChaseCamera, centre: Vec3, phase: number, r = 0.28) => {
@@ -584,10 +585,12 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
 };
 
 /** A rose arch's height under its beam (above the camera's, so it passes over), and the usual distance between arches. */
-const ARCH_HEIGHT = 3.15;
+const ARCH_HEIGHT = 3.5;
 const ARCH_EVERY = 22;
+/** An arch's leaves and roses aren't drawn nearer the camera than this. */
+const ARCH_LEAVES_NEAR = 5;
 /** Chasers nearer the camera than this aren't drawn. */
-const CHASER_NEAR = 2.4;
+const CHASER_NEAR = 3.2;
 /** Beyond this far from the camera, trees are drawn plainer. */
 const FAR_DETAIL = 26;
 
