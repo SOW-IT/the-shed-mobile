@@ -13,6 +13,7 @@
 // above them does), so a target is clicked at its middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -34,7 +35,7 @@ const failures = [];
 const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
-const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const context = await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 page.setDefaultTimeout(TIMEOUT_MS);
 const id = (testId) => page.getByTestId(testId);
