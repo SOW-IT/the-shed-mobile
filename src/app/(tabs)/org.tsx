@@ -55,7 +55,13 @@ const Person = ({
       accessibilityLabel={[person.name ?? person.email, tag ?? person.role]
         .filter(Boolean)
         .join(", ")}
-      style={({ pressed }) => [styles.personRow, pressed && { opacity: 0.5 }]}
+      // At least 44pt to press; a smaller avatar's row gives the extra back
+      // with a negative margin, so the cards stay as tall as before.
+      style={({ pressed }) => [
+        styles.personRow,
+        { marginVertical: -Math.max(0, (44 - size) / 2) },
+        pressed && { opacity: 0.5 },
+      ]}
       onPress={() =>
         router.push({ pathname: "/person/[email]", params: { email: person.email } })
       }
@@ -335,6 +341,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md - 2,
+    minHeight: 44,
   },
   personName: {
     fontSize: 15,
