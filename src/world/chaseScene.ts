@@ -11,7 +11,9 @@ import type { Camera, Vec3 } from "./camera";
 import { Builder, type Prim } from "./gardenScene";
 import { chase as cc, garden, mix, places, shade } from "./palette";
 import {
+  huggingOf,
   outsOf,
+  pitFallenIn,
   headingDir,
   headingRight,
   pathHalf,
@@ -267,6 +269,9 @@ const CHASER_SPOTS: Record<Exclude<FigureId, "player">, { lat: number; back: num
   joshk: { lat: -1.35, back: 0 },
   wilfred: { lat: 1.35, back: 0.3 },
 };
+
+/** Down a pit: along its edge, across from where you went in. */
+const PIT_EDGE: Record<Exclude<FigureId, "player">, number> = { joshk: -0.9, joshq: 0, wilfred: 0.9 };
 
 /** In the hug: round you, close, one either side and one just past you. */
 const HUG_SPOTS: Record<Exclude<FigureId, "player">, { lat: number; back: number }> = {
@@ -730,10 +735,16 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   };
   const sunk = state.y < 0;
   if (!sunk) disc(ground, cam, foot(0.02), 0.45 * (1 - Math.min(0.5, state.y / 3)), garden.shadow);
-  const hugging = state.end !== null && state.chaserGap < 1.2;
+  const hugging = huggingOf(state);
+  const pit = pitFallenIn(state);
   const spots = hugging ? HUG_SPOTS : CHASER_SPOTS;
   const chaserAt = (id: Exclude<FigureId, "player">) => {
     const spot = spots[id];
+    if (pit) {
+      // Down a pit: they stop at its edge in a row, looking in.
+      const across = Math.max(-PATH_HALF + 0.4, Math.min(PATH_HALF - 0.4, lat + PIT_EDGE[id]));
+      return { s: Math.min(state.s - Math.max(0.6, state.chaserGap), pit.s - 0.35), lat: across };
+    }
     const across = Math.max(-PATH_HALF + 0.4, Math.min(PATH_HALF - 0.4, lat + spot.lat));
     return { s: state.s - Math.max(hugging ? 0 : 0.6, state.chaserGap) - spot.back, lat: across };
   };

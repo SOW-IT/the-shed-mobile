@@ -6,7 +6,7 @@ import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
 import { fonts } from "@/theme";
 import { memo, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import type { ChaseState } from "@/lib/games/chase";
+import { huggingOf, type ChaseState } from "@/lib/games/chase";
 import { CHASE } from "@/lib/games/chaseTuning";
 import { buildChaseScene, type FigureId, type FigureSpot } from "./chaseScene";
 import { CHASE_FIGURE_S, ChaseFigure, chaseFigureHeight } from "./GameAvatars";
@@ -97,7 +97,7 @@ export const ChaseStage = memo(function ChaseStage({
   const scene = useMemo(() => buildChaseScene(state, width, height), [state, width, height]);
   // Everyone keeps their own height, against the same unit.
   const unit = PERSON_UNITS / chaseFigureHeight(look);
-  const hugging = state.end !== null && state.chaserGap < 1.2;
+  const hugging = huggingOf(state);
   // Into a pit: you sink where you stand, down to your head.
   const sink = state.y < 0 ? 1 + (state.y / CHASE.obstacles.pit.depth) * 0.72 : 1;
   const wobble = state.stumbledAt !== null && state.time - state.stumbledAt < WOBBLE_SECONDS ? Math.sin((state.time - state.stumbledAt) * 40) * 9 : 0;

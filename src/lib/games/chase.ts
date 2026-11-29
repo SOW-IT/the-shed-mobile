@@ -478,6 +478,13 @@ export const turnCue = (state: ChaseState): { exits: readonly Exit[]; clean: boo
     ? null
     : { exits: state.segments[0].exits, clean: inCleanWindow(state), queued: state.turnQueued };
 
+/** The pit you fell in, once you have. */
+export const pitFallenIn = (state: ChaseState): Row | null =>
+  state.end?.kind === "pit" ? (state.segments[0].rows.find((row) => row.kind === "pit" && state.s >= row.s && state.s <= row.s + row.length) ?? null) : null;
+
+/** They've reached you for the hug: round you on the path, or, if you're down a pit, at its edge looking in. */
+export const huggingOf = (state: ChaseState) => state.end !== null && state.chaserGap < 1.2 && pitFallenIn(state) === null;
+
 /** The chasers are close behind: a stumble now gets you caught. */
 export const warned = (state: ChaseState) => state.time < state.warnedUntil;
 
