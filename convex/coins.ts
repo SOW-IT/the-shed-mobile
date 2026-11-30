@@ -52,7 +52,7 @@ const credit = async (ctx: MutationCtx, email: string, coins: number, now: numbe
 
 /**
  * Pays a run that just became someone's best for the place it reached on its
- * game's board: 1st 50, 2nd 25, 3rd 10, less what that board has already paid
+ * game's board: 1st 30, 2nd 20, 3rd 10, less what that board has already paid
  * them. Returns null when it pays nothing: below 3rd, or a place no better
  * than one they've already been paid for.
  */
@@ -76,7 +76,7 @@ export const awardPlace = async (
 /**
  * Pays a run that took 1st back, outright, from someone who had passed this
  * person: 25 the first time on a board, 10 every time after. Returns null
- * when the board never paid them for 1st, so a first 1st pays only its 50.
+ * when the board never paid them for 1st, so a first 1st pays only its 30.
  */
 export const awardRewin = async (
   ctx: MutationCtx,
