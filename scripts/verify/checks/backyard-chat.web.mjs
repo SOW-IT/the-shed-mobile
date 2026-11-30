@@ -2,7 +2,10 @@
 // The World's chat in the backyard: two people, one in their backyard and one
 // in the Garden. In the backyard you read the Garden's lines and what you say
 // there reaches the Garden, tagged [Backyard]. Then out to the Garden and back
-// in, and the chat is still there both ways.
+// in, and the chat is still there both ways. Then, in the Garden, the log
+// pages back through the week's chat (the seed's history) as it's scrolled
+// up, to its start; and a line said while someone reads older ones shows a
+// "New messages" cue instead of pulling their log down.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a pad is clicked at its middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
@@ -100,6 +103,37 @@ const hears = ({ page }, text, where) =>
 const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
+const lineCount = ({ page }) => page.locator('[data-testid="world-chat-line"], [data-testid="world-chat-system"]').count();
+// Scrolls the log up with the wheel over it, as a mouse would.
+const scrollLogUp = async ({ page }) => {
+  const box = await page.getByTestId("world-chat-log").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -4000);
+};
+// Where the log is scrolled: px from its top, and from its bottom. (Playwright's
+// isVisible doesn't know a line was scrolled out of the log's box.)
+const logAt = ({ page }) =>
+  page.getByTestId("world-chat-log").evaluate((el) => ({ top: el.scrollTop, fromBottom: el.scrollHeight - el.clientHeight - el.scrollTop }));
+// Up to the start of the week's chat, a page at a time. Says how many lines each scroll showed.
+const scrollToStart = async (who) => {
+  const counts = [await lineCount(who)];
+  for (let i = 0; i < 12 && (await who.page.getByTestId("world-chat-start").count()) === 0; i++) {
+    const before = counts[counts.length - 1];
+    await scrollLogUp(who);
+    // An older page came in, or the start of the week showed.
+    await who.page
+      .waitForFunction(
+        (shown) =>
+          document.querySelectorAll('[data-testid="world-chat-line"], [data-testid="world-chat-system"]').length > shown ||
+          document.querySelector('[data-testid="world-chat-start"]') !== null,
+        before,
+        { timeout: 8_000 }
+      )
+      .catch(() => {});
+    counts.push(await lineCount(who));
+  }
+  return counts;
+};
 
 let owner;
 let neighbour;
@@ -138,6 +172,31 @@ try {
   expect("back in the backyard: the Garden's line went missing", await hears(owner, FROM_GARDEN, "The Garden"));
   expect("back in the backyard: your earlier line went missing", await hears(owner, FROM_YARD, "Backyard"));
   await shot(owner, "back-in-backyard");
+
+  // The week's chat, 20 lines at a time: the neighbour scrolls their log up in the Garden.
+  const counts = await scrollToStart(neighbour);
+  expect(`garden: scrolling up didn't page back (lines shown: ${counts.join(", ")})`, counts[counts.length - 1] >= counts[0] + 40);
+  expect("garden: no 'start of the week's chat' at the top", (await neighbour.page.getByTestId("world-chat-start").count()) === 1 && (await logAt(neighbour)).top < 30);
+  await shot(neighbour, "start-of-week");
+
+  // Reading old lines: a new one doesn't pull the log down, a cue says it's there.
+  const LATE = `While you scrolled ${STAMP}`;
+  await say(owner, LATE);
+  expect("garden: no 'New messages' cue while reading older lines", await neighbour.page.getByTestId("world-chat-new").waitFor({ timeout: HEAR_MS }).then(() => true, () => false));
+  expect("garden: a new line pulled the log down from the older lines", (await logAt(neighbour)).top < 30);
+  await shot(neighbour, "new-messages");
+  await neighbour.page.getByTestId("world-chat-new").click();
+  expect("garden: the new line isn't in the log", await hears(neighbour, LATE, "Backyard"));
+  const down = await neighbour.page
+    .getByTestId("world-chat-log")
+    .evaluate((el) => new Promise((done) => {
+      const until = Date.now() + 5_000;
+      const look = () => (el.scrollHeight - el.clientHeight - el.scrollTop < 10 ? done(true) : Date.now() > until ? done(false) : requestAnimationFrame(look));
+      look();
+    }));
+  expect("garden: the cue didn't take you down to the newest", down);
+  expect("garden: the cue stayed after going to the newest", !(await neighbour.page.getByTestId("world-chat-new").isVisible()));
+  await shot(neighbour, "back-to-newest");
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
   if (owner) await shot(owner, "failed").catch(() => {});
@@ -156,7 +215,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Backyard: the World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back."
+    ? "Backyard: the World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back. The log pages back to the start of the week, and a new line while you read shows a cue."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

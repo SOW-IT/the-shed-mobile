@@ -1,0 +1,52 @@
+appId: au.org.sow.theshed
+---
+# The World's chat log pages back through the week as you scroll it: in the
+# Garden, a finger dragged down on the log (scrolling it up) loads the next
+# 20 older lines each time it reaches the top, until "start of the week's
+# chat". The seed holds 75 lines of history (scripts/lib/sweepSeedData.mjs,
+# chatHistoryRows), so that's four pages. The drag is on the log itself: the
+# World behind it keeps its own touches.
+#
+# Each capped tap or swipe in the World costs Maestro about 14 s (see
+# backyard-chat.ios.yaml), so this stays narrow: open, scroll to the start,
+# one screenshot on the way and one at the start.
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: world-chat-log
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-world-chat-scroll-newest"
+- swipe:
+    from:
+      id: world-chat-log
+    direction: DOWN
+    duration: 500
+    waitToSettleTimeoutMs: 2000
+- swipe:
+    from:
+      id: world-chat-log
+    direction: DOWN
+    duration: 500
+    waitToSettleTimeoutMs: 2000
+- takeScreenshot: "${OUT}/check-world-chat-scroll-older"
+- repeat:
+    while:
+      notVisible:
+        id: world-chat-start
+    times: 10
+    commands:
+      - swipe:
+          from:
+            id: world-chat-log
+          direction: DOWN
+          duration: 500
+          waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-chat-start
+- takeScreenshot: "${OUT}/check-world-chat-scroll-start"

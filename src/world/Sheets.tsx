@@ -28,6 +28,7 @@ export const PersonSheet = ({
   onSpectate,
   onClose,
   onDone,
+  onBlocked,
 }: {
   person: Pick<WorldMember, "memberId" | "name"> | null;
   safetyOnly?: boolean;
@@ -40,6 +41,8 @@ export const PersonSheet = ({
   onSpectate?: () => void;
   onClose: () => void;
   onDone: (note: string) => void;
+  /** After a block goes through: the chat log's older pages, already fetched, still hold their lines. */
+  onBlocked?: () => void;
 }) => {
   const t = useAppTheme();
   const block = useMutation(api.world.block);
@@ -147,7 +150,7 @@ export const PersonSheet = ({
             icon="ban-outline"
             variant="danger"
             loading={busy}
-            onPress={() => void run(() => block({ memberId: person!.memberId }), `${name} is blocked.`)}
+            onPress={() => void run(() => block({ memberId: person!.memberId }).then(() => onBlocked?.()), `${name} is blocked.`)}
           />
           <Muted>Blocking hides you from each other in the garden, every visit. You can unblock from People here.</Muted>
           <Btn title="Report" icon="flag-outline" variant="danger" onPress={() => setReporting(true)} />

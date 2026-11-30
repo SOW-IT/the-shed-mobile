@@ -1,7 +1,7 @@
-import { SAY_KEEP_MS } from "@shared/world";
+import { CHAT_KEEP_MS } from "@shared/world";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
-import { useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { gradientStyle } from "@/components/ui/Grid";
 import type { Id } from "../../convex/_generated/dataModel";
 import { chatLineParts } from "./chatFormat";
@@ -19,6 +19,8 @@ const END_SLACK = 6;
 const PAD = 2;
 const MOST = LINE_HEIGHT * SHOWN_LINES;
 const FADE_HEIGHT = 18;
+/** How near the top of the log (px) counts as reaching it, to fetch the next older page. */
+const TOP_SLACK = 24;
 
 const fitWhole = (heights: readonly number[], most = MOST) => {
   let total = 0;
@@ -35,7 +37,9 @@ const blocky = Platform.select({
   default: "ui-monospace, Menlo, Consolas, monospace",
 });
 
-const HUD_CHAT_LIMIT = 30;
+/** Screenshot states: scrolled back three older pages, or to the start of the week. */
+export type ChatPreview = "chat-older" | "chat-start";
+const PREVIEW_PAGES = 3;
 
 export const ChatLog = ({
   roomId,
@@ -45,8 +49,13 @@ export const ChatLog = ({
   onLine,
   lines: shownLines = SHOWN_LINES,
   text = 1,
+  fresh = 0,
+  preview,
 }: {
+  preview?: ChatPreview;
   lines?: number;
+  /** Changes when older pages already fetched should be fetched again (after blocking someone). */
+  fresh?: number;
   /** How much bigger than a phone's the type is (worldChatLog / tableChatLog). */
   text?: number;
   roomId: Id<"worldRooms"> | null;
@@ -55,13 +64,13 @@ export const ChatLog = ({
   serverNow: () => number;
   status: string | null;
 }) => {
-  const log = useChatLog(roomId, HUD_CHAT_LIMIT);
+  const { lines: log, loadOlder, loading, ended } = useChatLog(roomId, fresh);
   const [times] = useWorldSetting("chatTimes");
   const [names] = useWorldSetting("names");
   const format = { times: times === "on", names };
   const [now, setNow] = useState(serverNow);
   const nextExpiry = (log ?? []).reduce<number | null>((soonest, line) => {
-    const gone = line.at + SAY_KEEP_MS;
+    const gone = line.at + CHAT_KEEP_MS;
     return gone > now && (soonest === null || gone < soonest) ? gone : soonest;
   }, null);
   useEffect(() => {
@@ -79,7 +88,41 @@ export const ChatLog = ({
     setEdges((was) => (was.above === found.above && was.below === found.below ? was : found));
   };
   const [heights, setHeights] = useState<Record<string, number>>({});
-  const lines = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < SAY_KEEP_MS).reverse();
+  const lines = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < CHAT_KEEP_MS).reverse();
+  // Older lines arriving at the top push everything down: the content's
+  // height before they came, to scroll down by what they added.
+  const grewAbove = useRef<number | null>(null);
+  const oldest = lines[0]?.id;
+  useLayoutEffect(() => {
+    if (!atEnd.current) grewAbove.current = frame.current.content;
+  }, [oldest]);
+  // New lines while you're reading older ones don't pull the log down;
+  // a cue says they're there. Your own line takes you down to it.
+  const newest = lines[lines.length - 1];
+  const [unseen, setUnseen] = useState(false);
+  useEffect(() => {
+    if (!newest) return;
+    if (newest.isMe && !atEnd.current) {
+      atEnd.current = true;
+      scroller.current?.scrollToEnd({ animated: true });
+      setUnseen(false);
+    } else if (!atEnd.current) setUnseen(true);
+  }, [newest?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- only when a newer line arrives
+  // A preview pages back by itself, then shows the top of what it loaded.
+  const previewPages = useRef(0);
+  useEffect(() => {
+    if (!preview || log === undefined || loading) return;
+    atEnd.current = false;
+    if (!ended && (preview === "chat-start" || previewPages.current < PREVIEW_PAGES)) {
+      previewPages.current++;
+      loadOlder();
+    } else scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [preview, log, loading, ended, loadOlder]);
+  const toEnd = () => {
+    atEnd.current = true;
+    setUnseen(false);
+    scroller.current?.scrollToEnd({ animated: true });
+  };
   const showing = new Set(["status", ...lines.map((line) => line.id)]);
   const measure = (id: string) => (e: LayoutChangeEvent) => {
     const height = Math.round(e.nativeEvent.layout.height);
@@ -97,6 +140,9 @@ export const ChatLog = ({
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_SLACK;
+    if (atEnd.current && unseen) setUnseen(false);
+    // Reaching the top of a log that scrolls fetches the next older page.
+    if (!preview && contentOffset.y <= TOP_SLACK && contentSize.height > layoutMeasurement.height + END_SLACK && !ended) loadOlder();
     showEdges({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height });
   };
   return (
@@ -108,7 +154,16 @@ export const ChatLog = ({
         onScroll={onScroll}
         scrollEventThrottle={32}
         onContentSizeChange={(_width, height) => {
+          const before = grewAbove.current;
+          grewAbove.current = null;
           if (atEnd.current) scroller.current?.scrollToEnd({ animated: false });
+          else if (before !== null && height !== before) {
+            // Keep the line you were reading where it was.
+            const offset = Math.max(0, frame.current.offset + height - before);
+            scroller.current?.scrollTo({ y: offset, animated: false });
+            showEdges({ content: height, offset });
+            return;
+          }
           showEdges(atEnd.current ? { content: height, offset: Math.max(0, height - frame.current.viewport) } : { content: height });
         }}
         onLayout={(e) => {
@@ -121,6 +176,15 @@ export const ChatLog = ({
         accessibilityLabel="Chat"
         testID="world-chat-log"
       >
+        {ended && lines.length > 0 ? (
+          <Text style={[styles.line, type, styles.edge]} testID="world-chat-start">
+            · start of the week&apos;s chat ·
+          </Text>
+        ) : loading ? (
+          <Text style={[styles.line, type, styles.edge]} testID="world-chat-loading">
+            · older lines… ·
+          </Text>
+        ) : null}
         {status ? (
           <Text style={[styles.line, type, styles.status]} onLayout={measure("status")} testID="world-chat-status">
             {status}
@@ -153,6 +217,18 @@ export const ChatLog = ({
       </SharpScrollView>
       {edges.above ? <View style={[styles.fade, styles.fadeTop, gradientStyle(`linear-gradient(to bottom, ${chatLog.fade}, transparent)`)]} pointerEvents="none" testID="world-chat-fade-top" /> : null}
       {edges.below ? <View style={[styles.fade, styles.fadeBottom, gradientStyle(`linear-gradient(to top, ${chatLog.fade}, transparent)`)]} pointerEvents="none" testID="world-chat-fade-bottom" /> : null}
+      {unseen ? (
+        <Pressable
+          onPress={toEnd}
+          style={styles.unseen}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="New messages: go to the newest"
+          testID="world-chat-new"
+        >
+          <Text style={[styles.unseenText, type && { fontSize: type.fontSize }]}>New messages ↓</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 };
@@ -186,4 +262,7 @@ const styles = StyleSheet.create({
   place: { color: chatLog.place },
   status: { color: chatLog.status },
   system: { color: chatLog.system },
+  edge: { color: chatLog.time, textAlign: "center" },
+  unseen: { position: "absolute", right: 6, bottom: 4, backgroundColor: chatLog.backing, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+  unseenText: { fontFamily: blocky, fontSize: 12, fontWeight: "700", color: chatLog.me, ...shadow },
 });

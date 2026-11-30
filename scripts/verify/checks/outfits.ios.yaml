@@ -3,7 +3,7 @@ appId: au.org.sow.theshed
 # The character editor's outfits: sleeves (short and long), the new tops,
 # and the "any colour" picker under the top's colour row. Nothing is saved,
 # so the look the other checks see doesn't change.
-# The first of the editor checks: the one before it (backyard-chat) leaves
+# The first of the editor checks: the one before it (world-chat-scroll) leaves
 # the World on its plain link, so this link opens the editor. The editor
 # checks after it open the plain World first (the link stays on when the
 # editor closes); here that would cost about 25 s of a tight 5 minutes.
