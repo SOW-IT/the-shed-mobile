@@ -68,9 +68,28 @@ describe("paging back through the week", () => {
     expect(all).toHaveLength(76);
     expect(new Set(all.map((line) => line.id)).size).toBe(all.length);
     expect(all.map((line) => line.at)).toEqual([...all.map((line) => line.at)].sort((x, y) => y - x));
-    expect(sizes).toEqual([CHAT_PAGE, CHAT_PAGE, 16]);
+    expect(sizes).toEqual([CHAT_PAGE, CHAT_PAGE, 76 - 3 * CHAT_PAGE]);
     expect(ended).toBe(true);
     expect(all.some((line) => line.at < PINNED_NOW - CHAT_KEEP_MS)).toBe(false);
+  });
+
+  test("a busy week pages back 25 at a time, more than ten pages, to its edge and no further", async () => {
+    expect(CHAT_PAGE).toBe(25);
+    const t = newConvex();
+    const a = await joinGarden(t, ANNA);
+    // 300 lines spread over the week, the oldest a minute inside it, then one a minute past it.
+    const span = CHAT_KEEP_MS - 2 * MINUTE;
+    await seed(t, a, ANNA, Array.from({ length: 300 }, (_, i) => PINNED_NOW - CHAT_KEEP_MS + MINUTE + Math.round((span * i) / 299)));
+    await seed(t, a, ANNA, [PINNED_NOW - CHAT_KEEP_MS - MINUTE]);
+    const { live, all, sizes, ended } = await scrollBack(t, ANNA, a.roomId);
+    // 300 said + Anna's join line: the live page, then eleven full pages and the one line left.
+    expect(live).toHaveLength(25);
+    expect(sizes).toEqual([...Array.from({ length: 11 }, () => 25), 1]);
+    expect(ended).toBe(true);
+    expect(all).toHaveLength(301);
+    expect(new Set(all.map((line) => line.id)).size).toBe(301);
+    expect(all.map((line) => line.at)).toEqual([...all.map((line) => line.at)].sort((x, y) => y - x));
+    expect(Math.min(...all.map((line) => line.at))).toBe(PINNED_NOW - CHAT_KEEP_MS + MINUTE);
   });
 
   test("lines said in the same millisecond across a page's edge all show, once", async () => {
@@ -121,13 +140,13 @@ describe("paging back through the week", () => {
   test("a page carries on past a cursor line that was deleted meanwhile", async () => {
     const t = newConvex();
     const a = await joinGarden(t, ANNA);
-    await seed(t, a, ANNA, Array.from({ length: 30 }, (_, i) => PINNED_NOW - DAY + i * MINUTE));
+    await seed(t, a, ANNA, Array.from({ length: 40 }, (_, i) => PINNED_NOW - DAY + i * MINUTE));
     const live = (await asUser(t, ANNA).query(api.world.chatLog, { roomId: a.roomId, limit: CHAT_PAGE }))!;
     const edge = live[live.length - 1];
     await t.run((ctx) => ctx.db.delete("worldChat", edge.id));
     const page = (await asUser(t, ANNA).query(api.world.chatPage, { roomId: a.roomId, before: cursorOf(edge) }))!;
-    // 30 said and Anna's join line, less the live page's 20.
-    expect(page.lines).toHaveLength(11);
+    // 40 said and Anna's join line, less the live page.
+    expect(page.lines).toHaveLength(41 - CHAT_PAGE);
     expect(page.lines.every((line) => line.at < edge.at)).toBe(true);
   });
 

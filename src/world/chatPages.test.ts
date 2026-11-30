@@ -6,6 +6,10 @@ const lines = (ats: number[], tag = "l") => ats.map((at) => ({ id: `${tag}${at}`
 const run = (from: number, count: number) => lines(Array.from({ length: count }, (_, i) => from - i));
 const notPending = () => false;
 const ats = (list: readonly L[]) => list.map((line) => line.at);
+// The live page holds 100 back to just past OLDER; the first older page holds OLDER back to EDGE, where the next starts.
+const OLDER = 100 - CHAT_ROLL;
+const EDGE = 101 - 2 * CHAT_ROLL;
+const olderPage = () => ({ lines: run(OLDER, CHAT_ROLL), next: { at: EDGE, id: `l${EDGE}` } });
 
 describe("the live page", () => {
   test("asks for one page first, then for everything since the roll", () => {
@@ -57,7 +61,7 @@ describe("the live page", () => {
 describe("older pages", () => {
   test("after a live page cut short by its limit, they start over from its oldest line, so the lines it missed are fetched", () => {
     let pages: ChatPages<L> = roll(freshPages<L>(), run(100, CHAT_ROLL), notPending)!;
-    pages = addPage(pages, { lines: run(80, CHAT_ROLL), next: { at: 61, id: "l61" } });
+    pages = addPage(pages, olderPage());
     // Back online: 200 to 151 came back, and 150 to 101 didn't.
     const burst = run(200, TAIL_LIMIT);
     pages = roll(pages, burst, notPending)!;
@@ -68,9 +72,9 @@ describe("older pages", () => {
 
   test("a live page that came back whole keeps the older pages", () => {
     let pages: ChatPages<L> = roll(freshPages<L>(), run(100, CHAT_ROLL), notPending)!;
-    pages = addPage(pages, { lines: run(80, CHAT_ROLL), next: { at: 61, id: "l61" } });
+    pages = addPage(pages, olderPage());
     pages = roll(pages, run(100 + TAIL_LIMIT - 1, TAIL_LIMIT - 1), notPending)!;
-    expect(olderFrom([], pages, notPending)).toEqual({ at: 61, id: "l61" });
+    expect(olderFrom([], pages, notPending)).toEqual({ at: EDGE, id: `l${EDGE}` });
   });
 
   test("the first starts at the oldest line held, then wherever the server says", () => {
@@ -89,21 +93,21 @@ describe("older pages", () => {
 
   test("they go after everything held, each line once, and the end of the week stops them", () => {
     let pages: ChatPages<L> = roll(freshPages<L>(), run(100, CHAT_ROLL), notPending)!;
-    pages = addPage(pages, { lines: run(80, CHAT_ROLL), next: { at: 61, id: "l61" } });
+    pages = addPage(pages, olderPage());
     // The next page overlaps the last line of this one (the cursor's millisecond): it shows once.
-    pages = addPage(pages, { lines: run(61, 5), next: null });
+    pages = addPage(pages, { lines: run(EDGE, 5), next: null });
     const log = joinPages(run(100, 1), pages);
-    expect(ats(log)).toEqual(Array.from({ length: 44 }, (_, i) => 100 - i));
+    expect(ats(log)).toEqual(Array.from({ length: 2 * CHAT_ROLL + 4 }, (_, i) => 100 - i));
     expect(olderFrom([], pages, notPending)).toBeNull();
   });
 
   test("a line arriving mid-scroll lands on the live page, above the older ones", () => {
     let pages = roll(freshPages<L>(), run(100, CHAT_ROLL), notPending)!;
-    pages = addPage(pages, { lines: run(80, CHAT_ROLL), next: { at: 61, id: "l61" } });
+    pages = addPage(pages, olderPage());
     const log = joinPages([{ id: "new", at: 500 }, { id: "l100", at: 100 }], pages);
     expect(log[0].id).toBe("new");
     expect(log).toHaveLength(1 + 2 * CHAT_ROLL);
-    expect(olderFrom([], pages, notPending)).toEqual({ at: 61, id: "l61" });
+    expect(olderFrom([], pages, notPending)).toEqual({ at: EDGE, id: `l${EDGE}` });
   });
 
   test("an empty log has nowhere to page back from", () => {
