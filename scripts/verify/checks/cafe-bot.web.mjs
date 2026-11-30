@@ -83,9 +83,6 @@ try {
 
   const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(TIMEOUT_MS);
-  // Bot replies on a timer (BOT_THINK_MS); the clock is held around each
-  // move so "Bot's turn" can't pass before it's looked for.
-  await page.clock.install();
   await signIn(page);
   await run(page, async ({ id, shows, expect, tap, text, turnSays }) => {
     // Offline, Café Games opens from the offline games list.
@@ -96,6 +93,11 @@ try {
     await id("offline-pill").click();
     await id("games-open-cafe").click();
     await id("cafe-local-picker-card").waitFor();
+    // Bot replies on a timer (BOT_THINK_MS); the clock is held around each
+    // move so "Bot's turn" can't pass before it's looked for. It's taken
+    // over only now: the offline games open in a modal that doesn't settle
+    // under a fake clock, and Bot's timer is only set once a game is on.
+    await page.clock.install();
     await id("cafe-local-vs-bot").click();
     await expect("offline: Bot takes the second seat", Promise.resolve((await text("cafe-local-name-b")) === "Bot"));
     for (const kind of EVERY_GAME) await expect(`offline: ${kind} is offered against Bot`, shows(id(`cafe-local-${kind}`), 2_000));
