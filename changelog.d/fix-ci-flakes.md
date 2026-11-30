@@ -5,3 +5,4 @@
 - The sweep seed stops a `convex import` that hangs after 2 minutes and tries once more, with a message saying so.
 - The Crossing check counts a coin picked up on its first hops. Before, a coin on row 2 (about one run in five) scored 4 where it wanted 2, and its wait outlasted the seven idle seconds that end a run, so every later step failed.
 - The Hop check's touch-screen steering is three short pieces, each on a run of its own, and a piece whose every try falls off says so. Before, one long piece fell off in all three tries about one run in three and reported the fallen run's readings as broken steering.
+- The Hop check seeds the page's `Math.random`, so its runs have the same platforms every time. With the clock stepped as well, it plays out the same on every machine. Before, a random layout made a steering piece fall off in all three tries about one run in ten.

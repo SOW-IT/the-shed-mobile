@@ -66,6 +66,23 @@ const drawn = (page) =>
     // Twice: a render can queue its effects behind it.
     post(2);
   }));
+/**
+ * The same platforms every run: Math.random seeded (mulberry32), so a run's
+ * seed (newSeed) and so its layout are the same each time. With the clock
+ * stepped too, a steering piece plays out the same on every machine, and
+ * either always stays up or always falls off, never one run in ten.
+ */
+const seededRandom = (page) =>
+  page.addInitScript(() => {
+    let state = 0x5eed_0672;
+    Math.random = () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+  });
+
 /** n frames of play on the stood-still clock, and the screen drawn. */
 const frames = async (page, n) => {
   await page.clock.runFor(n * FRAME_MS);
@@ -142,6 +159,7 @@ const withBest = async (page) => {
 
 await run("phone", { width: 390, height: 844 }, async (page) => {
   await page.clock.install();
+  await seededRandom(page);
   await withBest(page);
   await id(page, "games-open-hop").click();
   await page.waitForURL(/\/games\/hop/);
@@ -302,6 +320,7 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
 // The same on a touch screen, with real touch events rather than a mouse.
 await run("phone-touch", { width: 390, height: 844 }, async (page) => {
   await page.clock.install();
+  await seededRandom(page);
   await withBest(page);
   const cdp = await page.context().newCDPSession(page);
   // Each point is [x, y] (its place in the list is its id) or [x, y, id].
