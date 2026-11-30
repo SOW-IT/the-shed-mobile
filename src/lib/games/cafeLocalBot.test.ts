@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CAFE_BOT_NAME } from "../../../shared/cafeGames";
+import { CAFE_BOT_NAME } from "../../../shared/cafeBots";
 import { lastSowing } from "../../../shared/cafeMancala";
 import { BOT_THINK_MS, botsTurn, botWaitMs, CAFE_PREVIEWS, DEFAULT_NAMES, localPassWords, localSowWords, localTurnWords, playBot, playLocal, previewGame, rematchLocal, shownNames, startLocal } from "./cafeLocal";
 
@@ -14,6 +14,21 @@ describe("playing the bot offline", () => {
     expect(theirs.board.turn).toBe("a");
     expect(theirs.board.cells.filter((cell) => cell === 2).length).toBeGreaterThan(1);
     expect(botsTurn(startLocal("reversi"))).toBe(false);
+  });
+
+  test("Bot plays every game offline, and replies on its go", () => {
+    for (const [kind, first] of [
+      ["fourInARow", 3],
+      ["ticTacToe", 4],
+      ["dotsAndBoxes", 0],
+      ["fiveInARow", 84],
+    ] as const) {
+      const mine = playLocal(startLocal(kind, "a", "b"), first);
+      expect(botsTurn(mine)).toBe(true);
+      const theirs = playBot(mine);
+      expect(theirs.board.cells.filter((cell) => cell === 2)).toHaveLength(1);
+      expect(botsTurn(theirs)).toBe(false);
+    }
   });
 
   test("a rematch keeps the bot, and the other side starts, so the bot can open", () => {
@@ -50,11 +65,33 @@ describe("passing offline", () => {
 
 describe("previews", () => {
   test("each seeded game opens on a reachable board", () => {
-    expect(CAFE_PREVIEWS).toEqual(["reversi", "reversi-bot", "reversi-pass", "reversi-end", "mancala", "mancala-again", "mancala-capture", "mancala-end", "memory", "memory-pair", "memory-miss", "memory-end"]);
+    expect(CAFE_PREVIEWS).toEqual([
+      "reversi",
+      "reversi-bot",
+      "reversi-pass",
+      "reversi-end",
+      "mancala",
+      "mancala-again",
+      "mancala-capture",
+      "mancala-end",
+      "fourInARow-bot",
+      "ticTacToe-bot",
+      "dotsAndBoxes-bot",
+      "fiveInARow-bot",
+      "memory",
+      "memory-pair",
+      "memory-miss",
+      "memory-end",
+    ]);
     expect(previewGame("reversi")).toMatchObject({ kind: "reversi", winner: null });
     expect(previewGame("reversi")?.board.flipped?.length).toBeGreaterThan(0);
     expect(previewGame("reversi-bot")).toMatchObject({ bot: "b", winner: null, board: { turn: "a" } });
     expect(previewGame("reversi-end")).toMatchObject({ bot: "b", winner: "a" });
+    for (const kind of ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow"] as const) {
+      const game = previewGame(`${kind}-bot`)!;
+      expect(game).toMatchObject({ kind, bot: "b", winner: null, board: { turn: "a" } });
+      expect(game.board.last).toBeDefined();
+    }
     expect(previewGame("chess")).toBeNull();
     expect(previewGame(undefined)).toBeNull();
     expect(previewGame("toString")).toBeNull();
@@ -62,7 +99,7 @@ describe("previews", () => {
 });
 
 describe("Mancala offline", () => {
-  test("each Mancala preview opens on a reachable board, with nobody waiting on Cinna", () => {
+  test("each Mancala preview opens on a reachable board, with nobody waiting on Bot", () => {
     expect(previewGame("mancala")).toMatchObject({ kind: "mancala", winner: null });
     expect(lastSowing(previewGame("mancala-again")!.board)?.again).toBe(true);
     expect(lastSowing(previewGame("mancala-capture")!.board)?.captured).toBeGreaterThan(0);
@@ -82,7 +119,7 @@ describe("Mancala offline", () => {
     expect(localSowWords(previewGame("reversi")!, DEFAULT_NAMES)).toBeNull();
   });
 
-  test("Cinna waits for the stones to finish falling before its go, unless motion is reduced", () => {
+  test("Bot waits for the stones to finish falling before its go, unless motion is reduced", () => {
     const game = playLocal(startLocal("mancala", "a", "b"), 3);
     expect(botsTurn(game)).toBe(true);
     expect(botWaitMs(game, false)).toBeGreaterThan(BOT_THINK_MS);
