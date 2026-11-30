@@ -12,7 +12,7 @@ appId: au.org.sow.theshed
 #   a new swipe then takes you to the right.
 # - corners: with obstacles dodged for you, and slow motion only in the turn
 #   zones, a swipe the way the first corner's zone shows takes it.
-# And a run that plays itself to its end.
+# And a run that plays itself to its end, with its frames timed.
 # Read the screenshots: the garden path, the runner, the chasers and the cards.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
@@ -181,8 +181,13 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-chase-corner-taken"
 # (A corner missed, and how that run ends, is checked on the web, where the
 # driver keeps pace with the run.)
-# A run that plays itself to 300, then misses a corner (test builds only).
-- openLink: "theshedmobile://games/chase?autoplay=300"
+# A run that plays itself to 1,200 (about 50 seconds, past the old top
+# speed, through the Garden into the Forest), then misses a corner (test
+# builds only), with its frames timed (?meter=1): the card's meter shows each
+# part of the run's average, 95th percentile and worst frame and the share
+# dropped. Read it in the screenshot. (Longer runs don't fit verify's five
+# minutes a check.)
+- openLink: "theshedmobile://games/chase?autoplay=1200&meter=1"
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -200,6 +205,8 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Practice run. Not saved."
     timeout: 5000
+- assertVisible:
+    id: chase-meter
 - takeScreenshot: "${OUT}/check-chase-autoplay-over"
 - tapOn:
     id: game-over-back
