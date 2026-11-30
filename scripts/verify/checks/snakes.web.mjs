@@ -137,8 +137,10 @@ await run("play", { width: 390, height: 844 }, async (page) => {
   // The back button pauses and asks.
   await page.getByRole("button", { name: "Back to the games" }).click();
   await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  // The step already under way finishes its slide; then nothing moves.
+  await pause(400);
   const paused = await head(page);
-  await pause(600);
+  await pause(800);
   await expect(page, "the snake waits while the dialog is up", Math.abs((await head(page)).x - paused.x) < square * 0.2);
   await page.getByText("Continue", { exact: true }).first().click();
 

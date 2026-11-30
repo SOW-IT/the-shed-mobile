@@ -3,7 +3,7 @@
 // list, start a run and don't touch it until it's over, then the card's
 // Go back button comes back to the Games list. A practice start (?start=)
 // makes Sky Shooter and Swoop end sooner; Hop plays itself (?autoplay=);
-// Garden Dash left alone runs into something, and Crossing left
+// Garden Dash left alone runs into something, so does the snake in Snakes (the hedge), and Crossing left
 // standing is moved on by Josh.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -36,6 +36,9 @@ const GAMES = [
   // Left standing, Crossing ends when Josh rides in. Its garden loads
   // on first use too.
   { game: "crossing", start: "", ready: /to start/ },
+  // Left alone, the snake runs into the hedge. Its garden loads on first
+  // use too, and the tap goes below the character picker.
+  { game: "snakes", start: "", ready: /to start/, tapAt: 0.97 },
 ];
 
 mkdirSync(OUT, { recursive: true });

@@ -1,0 +1,91 @@
+appId: au.org.sow.theshed
+---
+# Snakes on a phone: the start card with its characters, a swipe starting
+# the run and turning it, swipes up and left turning it (one turn a
+# swipe), the hedge ending a run left alone with the game-over card and
+# Go back, and a practice run that steers itself (test builds only) to its
+# end. Read the screenshots: the lawn and hedge edge to edge, the snake's
+# smooth head and tail, the produce, and the cards.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-snakes
+    timeout: 30000
+- tapOn:
+    id: games-open-snakes
+- extendedWaitUntil:
+    visible:
+      id: character-picker-snakes
+    timeout: 30000
+# The garden loads on first use (a while on a dev build): the card says so
+# until a swipe can start the run.
+- extendedWaitUntil:
+    visible: "Swipe to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-snakes-start"
+- tapOn:
+    id: character-original
+# A swipe up below the card starts the run and is its first turn.
+- swipe:
+    start: "50%, 92%"
+    end: "50%, 80%"
+    duration: 150
+- assertNotVisible:
+    id: character-picker-snakes
+- takeScreenshot: "${OUT}/check-snakes-turned-up"
+- runFlow:
+    when:
+      notVisible:
+        id: game-over
+    commands:
+      - swipe:
+          start: "70%, 60%"
+          end: "40%, 60%"
+          duration: 150
+      - takeScreenshot: "${OUT}/check-snakes-turned-left"
+# Left alone now, it runs into the hedge.
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*ran into the hedge.*"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-snakes-game-over"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-snakes
+    timeout: 20000
+- assertNotVisible:
+    id: game-over
+# A run that steers itself to 60, then into the hedge (test builds only).
+- openLink: "theshedmobile://games/snakes?autoplay=60"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Swipe to start"
+    timeout: 120000
+- tapOn:
+    point: "50%, 92%"
+    retryTapIfNoChange: false
+- takeScreenshot: "${OUT}/check-snakes-autoplay"
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- extendedWaitUntil:
+    visible: "Practice run. Not saved."
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-snakes-autoplay-over"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-snakes
+    timeout: 20000
