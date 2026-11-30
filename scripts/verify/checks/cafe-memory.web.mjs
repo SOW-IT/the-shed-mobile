@@ -99,7 +99,8 @@ try {
 
   const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(TIMEOUT_MS);
-  // The Bot plays on a timer; the clock is held so its turn can be looked at.
+  // The Bot and the look at two that don't match run on timers; the clock is
+  // installed here and paused before the first card, then stepped by hand.
   await page.clock.install();
   await signIn(page);
   await run(page, async ({ id, shows, expect, tap, text, turnSays, label, faceDown, centre }) => {
@@ -117,6 +118,10 @@ try {
     await expect("bot: a finger outlines the card", shows(id("cafe-board-memory-preview"), 3_000));
     await page.screenshot({ path: `${OUT}/bot-preview.png` });
     await page.mouse.up();
+    // From here only runFor() moves time, so a slow runner can't use up the
+    // 1.3 s that two cards which don't match stay face up.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await page.clock.runFor(400);
     await expect("bot: the first card turns over and it's still my turn", Promise.resolve((await label(5)).includes("turned over") && (await text("cafe-local-turn")) === "Your turn"));
     await tap("cafe-card-5");
     await expect("bot: a face-up card does nothing", Promise.resolve((await faceDown()).length === CARDS - 1));
