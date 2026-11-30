@@ -32,8 +32,10 @@ in or not.
 _Avoid_: scoreboard, ranking
 
 **Podium**:
-A leaderboard's top three. Places one to three pay SOW coins, once each, on a
-leaderboard with enough people on it.
+A leaderboard's top three, which pay SOW coins on a leaderboard with enough
+people on it. Climbing pays only the difference from the place already paid,
+so a board pays a person at most 1st place's coins, except that winning 1st
+back after losing it pays again.
 
 **Reset**:
 Wiping one game's leaderboard, usually because the game changed. Bests from

@@ -137,12 +137,14 @@ month it starts. UNSW runs Terms (T1–T3); other campuses run **Semesters**
 _Avoid_: semester (for UNSW), staff year
 
 **Regular** / **Irregular**:
-For one Term, a Regular came to at least half its held Weeklies; an Irregular
-is anyone else who came.
+For one Term, a Regular came to at least half its held Weeklies, counting last
+Term's too until four have been held; an Irregular is anyone else who came. See
+[weekly-insights.md](../weekly-insights.md) for the full rules.
 _Avoid_: member, active, inactive
 
 **Newcomer**:
-Someone whose first-ever Weekly at this campus was this Term.
+Someone whose first-ever Weekly at this campus was this Term, until they've
+come four times at the Regular share, when they count as Regular.
 _Avoid_: new member, first-timer
 
 **Visitor**:

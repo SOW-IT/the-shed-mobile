@@ -33,8 +33,8 @@ one and so do you; the group sees the lower of the two.
 _Avoid_: privacy, visibility
 
 **Group poke**:
-A ping from someone who has done today's devotional to everyone in the group
-who hasn't, with an optional message.
+A ping from someone who has done today's devotional to group members who
+haven't and have devotional reminders on, with an optional message.
 _Avoid_: nudge, reminder
 
 **Devotional reminder**:
