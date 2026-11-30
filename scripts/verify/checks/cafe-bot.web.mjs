@@ -122,7 +122,10 @@ try {
   });
   await page.close();
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  // The first line says what timed out; the call log's "waiting for" line says on what.
+  const lines = String(error).split("\n");
+  failures.push([lines[0], lines.find((line) => line.includes("waiting for"))?.trim()].filter(Boolean).join(" "));
+  for (const open of browser.contexts().flatMap((context) => context.pages())) await open.screenshot({ path: `${OUT}/failed-error.png` }).catch(() => {});
 } finally {
   await browser.close();
 }
