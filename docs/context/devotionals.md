@@ -1,0 +1,42 @@
+# Devotionals
+
+A person's private daily Bible reading, and the groups who keep each other
+going. This context owns devotionals, devotional groups and their sharing. The
+[World](./world.md)'s Chapel opens it, and anyone with an account can use it.
+
+## Language
+
+**Devotional**:
+One person's entry for one Sydney day: one or more passages, their notes and
+their prayer. Private unless shared with a group.
+_Avoid_: quiet time, journal, QT, prayer points
+_In code_: `prayerPoints` (for prayer)
+
+**Passage**:
+A Bible reference from the Protestant canon, such as Psalm 23 or John 15:1-17.
+One devotional can hold several.
+_Avoid_: verse (for a range), reading
+
+**Done** (for a day):
+A devotional with a passage chosen for that day.
+_Avoid_: completed, finished
+
+**Devotional group**:
+A named group of people with a start and end date who see each other's
+progress while it is **active**. Its owner invites and removes members.
+_Avoid_: small group, team, circle
+
+**Sharing level**:
+How much of your devotional a group sees: **Count only** (that you've done
+it), **Passage**, or **Everything** (notes and prayer too). Each group has
+one and so do you; the group sees the lower of the two.
+_Avoid_: privacy, visibility
+
+**Group poke**:
+A ping from someone who has done today's devotional to everyone in the group
+who hasn't, with an optional message.
+_Avoid_: nudge, reminder
+
+**Devotional reminder**:
+The 8 pm Sydney push to members of an active group who haven't done today's
+devotional. Separate from the morning [daily digest](../../CONTEXT-MAP.md#shared-language).
