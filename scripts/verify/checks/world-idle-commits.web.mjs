@@ -3,8 +3,9 @@
 // admin's page on the page's own clock, in four scenes:
 //   alone     the Garden with nobody else there, nobody touching it;
 //   crowd     three more people standing about in the Garden;
-//   walking   those three walking about;
-//   mahjong   the admin seated at a Café table, playing with three bots.
+//   walking   those three walking about (only with --scenes);
+//   mahjong   the admin seated at a Café table, playing with three bots
+//             (only with --scenes).
 // For each: React commits a second (counted through React's devtools hook),
 // frames a second (requestAnimationFrame), long tasks, script time a second
 // and the JS heap (allocated a second, and growth after a forced GC).
@@ -31,8 +32,11 @@ const OUT = arg("out") ?? "check-world-idle-commits";
 const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const SECONDS = Number(arg("seconds") ?? process.env.WORLD_IDLE_SECONDS ?? 10);
-const SCENES = (arg("scenes") ?? process.env.WORLD_IDLE_SCENES ?? "alone,crowd,walking,mahjong").split(",");
+// Walking and mahjong are measured only when asked for: they aren't judged, a game left at Table 1 by an
+// earlier run changes what sitting there opens, and the run has to fit verify's 5 minutes.
+const SCENES = (arg("scenes") ?? process.env.WORLD_IDLE_SCENES ?? "alone,crowd").split(",");
 const TIMEOUT_MS = 60_000;
+const FIRST_LOAD_MS = 180_000;
 /** The most React commits a second an idle World may make. */
 const IDLE_COMMITS_PER_S = 2;
 const VIEWPORT = { width: 430, height: 900 };
@@ -83,7 +87,19 @@ const person = async (email, name) => {
   const context = await browser.newContext({ ...PINNED, viewport: VIEWPORT });
   await context.addInitScript(COUNT_COMMITS);
   const page = await context.newPage();
-  page.setDefaultTimeout(TIMEOUT_MS);
+  // Getting in can wait on Metro building the World's bundle (verify's warm-up opens only the landing page, and a
+  // run here starts Metro with an empty cache), so it gets longer than the rest.
+  page.setDefaultTimeout(FIRST_LOAD_MS);
+  try {
+    const who = await signIn(page, context, email, name);
+    page.setDefaultTimeout(TIMEOUT_MS);
+    return who;
+  } catch (error) {
+    await page.screenshot({ path: `${OUT}/world-idle-signin-${name}.png` }).catch(() => {});
+    throw new Error(`${name} didn't get into the World (${String(error).split("\n")[0]}, at ${page.url()})`);
+  }
+};
+const signIn = async (page, context, email, name) => {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
@@ -134,13 +150,24 @@ const toGarden = async (who) => {
   await menu(who, "garden");
   return titled(who, /Garden/);
 };
+/**
+ * To the Café through its pad. Back from the Café (an earlier run of this
+ * check) you stand on that pad, and a tap on the pad you're on goes nowhere,
+ * so it steps off first, then taps the pad again if a tap didn't take.
+ */
 const toCafe = async (who) => {
   if (/Café/.test((await title(who)) ?? "")) return true;
   if (!(await toGarden(who))) return false;
+  // A path stone near the bottom: nobody's walked there, so the tap walks rather than opening someone.
+  await who.page.mouse.click(VIEWPORT.width * 0.5, VIEWPORT.height * 0.88);
+  await quiet(who);
   const pad = who.page.getByRole("button", { name: "Go to The Café", exact: true });
   await pad.first().waitFor({ state: "attached" });
-  await clickMiddle(who, pad.first());
-  return titled(who, /Café/);
+  for (let tries = 0; tries < 2; tries++) {
+    await clickMiddle(who, pad.first());
+    if (await titled(who, /Café/)) return true;
+  }
+  return false;
 };
 
 /** Walks to a spot in the middle of the Garden, on dry land and away from its pads. */
@@ -251,8 +278,9 @@ const quiet = ({ page }) =>
 const round = (n) => Math.round(n * 10) / 10;
 
 const others = [];
+let admin = null;
 try {
-  const admin = await person(seed.people.admin, "admin");
+  admin = await person(seed.people.admin, "admin");
   if (!(await toGarden(admin))) throw new Error("the admin didn't reach the Garden");
   await quiet(admin);
 
@@ -263,11 +291,17 @@ try {
   }
 
   if (SCENES.some((s) => s === "crowd" || s === "walking")) {
-    for (const [key, name] of [["staff", "staff"], ["leader", "leader"], ["finance", "finance"]]) {
-      const who = await person(seed.people[key], name);
-      if (!(await toGarden(who))) throw new Error(`${name} didn't reach the Garden`);
-      others.push(who);
-    }
+    // The three come in at once: one after another takes most of verify's 5 minutes.
+    const arrivals = await Promise.allSettled(
+      ["staff", "leader", "finance"].map(async (name) => {
+        const who = await person(seed.people[name], name);
+        if (!(await toGarden(who))) throw new Error(`${name} didn't reach the Garden`);
+        return who;
+      })
+    );
+    for (const arrival of arrivals) if (arrival.status === "fulfilled") others.push(arrival.value);
+    const missing = arrivals.find((arrival) => arrival.status === "rejected");
+    if (missing) throw missing.reason;
     // Each stands somewhere in view, then everyone's still.
     for (const [n, who] of others.entries()) await walkTo(who, n);
     await quiet(admin);
@@ -320,6 +354,7 @@ try {
   await toGarden(admin).catch(() => {});
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
+  await admin?.page.screenshot({ path: `${OUT}/world-idle-failed.png` }).catch(() => {});
 } finally {
   for (const who of others) await who.context.close().catch(() => {});
   await browser.close();
