@@ -56,11 +56,11 @@ export const playBot = (game: LocalCafeGame, random: () => number = Math.random)
   return move === null ? game : playLocal(game, move);
 };
 
-/** The names shown for a game: the bot's side is always the bot. */
 /** Memory Match's opponent is just "Bot" (Daniel, 30 Nov); the older games keep CAFE_BOT_NAME until it's renamed for all of them. */
 export const MEMORY_BOT_NAME = "Bot";
 const botNameFor = (kind: CafeGameKind | undefined) => (kind === "memoryMatch" ? MEMORY_BOT_NAME : CAFE_BOT_NAME);
 
+/** The names shown for a game: the bot's side is always the bot. */
 export const shownNames = (game: Pick<LocalCafeGame, "bot"> & { kind?: CafeGameKind } | null, names: LocalNames): LocalNames =>
   game?.bot ? { ...names, [game.bot]: botNameFor(game.kind) } : names;
 
