@@ -669,8 +669,10 @@ const iosFlow = (routes, smoke, out, adminEmail) => {
     "          commands:",
     "            - waitForAnimationToEnd:",
     `                timeout: ${FRAME_GAP_MS}`,
+    // "You're offline" is the app's screen for a backend it can't reach: the
+    // whole route pass once showed it, and every screen passed.
     "- assertNotVisible:",
-    '    text: "(?i).*(something went wrong|configuration error|unmatched route|\\\\(ESC\\\\)).*"',
+    '    text: "(?i).*(something went wrong|configuration error|unmatched route|you.re offline|\\\\(ESC\\\\)).*"',
     ...(signedIn ? ["- assertNotVisible:", '    text: "(?i).*sign in with your sow account.*"'] : []),
   ];
   const lines = [
