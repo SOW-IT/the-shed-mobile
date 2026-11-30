@@ -58,9 +58,15 @@ describe("older pages", () => {
   test("the first starts at the oldest line held, then wherever the server says", () => {
     const tail = run(100, 5);
     expect(olderFrom(tail, freshPages<L>(), notPending)).toEqual({ at: 96, id: "l96" });
-    const fetched = addPage(freshPages<L>(), { lines: run(90, 3), next: { at: 70, id: "hidden" } });
-    // A page that ended early on hidden lines: the next starts past them, not at its last shown line.
-    expect(olderFrom(tail, fetched, notPending)).toEqual({ at: 70, id: "hidden" });
+    const fetched = addPage(freshPages<L>(), { lines: run(90, 3), next: { at: 70 } });
+    // A page that ended early on lines you can't see: the next starts at a time past them, with no line's id.
+    expect(olderFrom(tail, fetched, notPending)).toEqual({ at: 70 });
+  });
+
+  test("a page from a time cursor that gives back lines already held shows each once", () => {
+    let pages = addPage(freshPages<L>(), { lines: run(90, 3), next: { at: 89 } });
+    pages = addPage(pages, { lines: run(89, 4), next: null });
+    expect(ats(joinPages([], pages))).toEqual([90, 89, 88, 87, 86]);
   });
 
   test("they go after everything held, each line once, and the end of the week stops them", () => {

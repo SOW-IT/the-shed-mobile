@@ -39,8 +39,18 @@ if (!target.local) {
   process.exit(2);
 }
 
-const convex = (args, stdout = "ignore") =>
-  execFileSync("npx", ["convex", ...args, ...(ENV_FILE === null ? [] : ["--env-file", ENV_FILE])], { encoding: "utf8", stdio: ["ignore", stdout, "inherit"] });
+const convex = (args, stdout = "ignore", timeout = undefined) =>
+  execFileSync("npx", ["convex", ...args, ...(ENV_FILE === null ? [] : ["--env-file", ENV_FILE])], {
+    encoding: "utf8",
+    stdio: ["ignore", stdout, "inherit"],
+    timeout,
+    killSignal: "SIGKILL",
+  });
+
+// An import of this seed takes a few seconds (about 40 s with the backend
+// start on a GitHub runner). One that hangs is stopped after this long and
+// tried once more, so a stall costs minutes and not the job's whole limit.
+const IMPORT_LIMIT_MS = 120_000;
 
 const run = (fn, args, identity) => {
   const out = convex(
@@ -63,7 +73,17 @@ const importTables = (tables, mode) => {
       writeFileSync(join(dir, "tables", table, "documents.jsonl"), rows.map((row) => JSON.stringify(row)).join("\n"));
     }
     execFileSync("zip", ["-qr", join(dir, "seed.zip"), "."], { cwd: join(dir, "tables"), stdio: ["ignore", "ignore", "inherit"] });
-    convex(["import", mode, "--yes", join(dir, "seed.zip")]);
+    // --replace and --replace-all land the same rows however often they run, so a second try is safe.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        convex(["import", mode, "--yes", join(dir, "seed.zip")], "ignore", IMPORT_LIMIT_MS);
+        break;
+      } catch (error) {
+        const why = error.code === "ETIMEDOUT" || error.signal === "SIGKILL" ? `took over ${IMPORT_LIMIT_MS / 1000} s` : `failed (${error.status ?? error.signal})`;
+        if (attempt === 2) throw new Error(`sweep seed: convex import ${mode} ${why} twice; giving up`, { cause: error });
+        console.error(`sweep seed: convex import ${mode} ${why}; trying once more`);
+      }
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

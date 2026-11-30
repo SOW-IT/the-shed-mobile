@@ -24,7 +24,9 @@ const TOP_SLACK = 24;
 /**
  * The log keeps a week, but shut it shows only the last hour, as it did when
  * that was all it kept: a quiet World's log empties and stops covering the
- * World. "Earlier chat" (or scrolling to its top) opens the whole week.
+ * World. Tapping "earlier chat" opens the whole week. Scrolling to the top
+ * doesn't: a window resizing scrolls the log by itself, and opened a week of
+ * chat over the backyard.
  */
 const SHUT_SHOWS_MS = 60 * 60_000;
 
@@ -164,10 +166,9 @@ export const ChatLog = ({
     if (atEnd.current && unseen) setUnseen(false);
     // Back down to the newest: the log shuts again.
     if (open && !preview && atEnd.current && !wasAtEnd) setOpenIn(null);
-    // Reaching the top of a log that scrolls opens it, then fetches the next older page.
+    // Reaching the top of the open log fetches the next older page.
     const atTop = contentOffset.y <= TOP_SLACK && contentSize.height > layoutMeasurement.height + END_SLACK;
-    if (atTop && earlier) openUp();
-    else if (atTop && open && !preview && !ended) loadOlder();
+    if (atTop && open && !preview && !ended) loadOlder();
     showEdges({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height });
   };
   return (
@@ -211,15 +212,15 @@ export const ChatLog = ({
             accessibilityLabel="Earlier chat: show the week's chat"
             testID="world-chat-earlier"
           >
-            · earlier chat ↑ ·
+            earlier chat ↑
           </Text>
         ) : !open ? null : ended && lines.length > 0 ? (
           <Text style={[styles.line, type, styles.edge]} testID="world-chat-start">
-            · start of the week&apos;s chat ·
+            start of the week&apos;s chat
           </Text>
         ) : loading ? (
           <Text style={[styles.line, type, styles.edge]} testID="world-chat-loading">
-            · older lines… ·
+            older lines…
           </Text>
         ) : null}
         {status ? (

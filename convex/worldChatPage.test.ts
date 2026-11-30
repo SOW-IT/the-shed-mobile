@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 type Line = { id: Id<"worldChat">; at: number; text: string; place?: string; kind?: "join" | "leave" };
-type Cursor = { at: number; id: Id<"worldChat"> };
+type Cursor = { at: number; id?: Id<"worldChat"> };
 
 const joinGarden = async (t: T, email: string) => asUser(t, email).mutation(api.world.join, {});
 
@@ -144,6 +144,31 @@ describe("paging back through the week", () => {
     // Each run reads at most 500 rows, so the first older page comes back empty but not done.
     expect(sizes[0]).toBe(0);
     expect(ended).toBe(true);
+  });
+
+  test("a page that stops on lines you can't see doesn't say when they were said", async () => {
+    const t = newConvex();
+    const a = await joinGarden(t, ANNA);
+    // With her join line, a live page of 20, all newer than the home's lines.
+    await seed(t, a, ANNA, Array.from({ length: CHAT_PAGE - 1 }, (_, i) => PINNED_NOW - 60 * MINUTE + i));
+    const elsewhere = await t.run((ctx) => ctx.db.insert("worldRooms", { place: HOME, instance: 1, memberCount: 1 }));
+    // 600 lines at home over 20 minutes, a couple of seconds apart.
+    const hiddenAts = Array.from({ length: 600 }, (_, i) => PINNED_NOW - DAY + i * 2017);
+    await seed(t, { roomId: elsewhere, memberId: a.memberId }, CARA, hiddenAts, { place: HOME });
+    const hidden = new Set((await t.run((ctx) => ctx.db.query("worldChat").collect())).filter((row) => row.place === HOME).map((row) => row._id as string));
+    const live = (await asUser(t, ANNA).query(api.world.chatLog, { roomId: a.roomId, limit: CHAT_PAGE }))!;
+    const page = (await asUser(t, ANNA).query(api.world.chatPage, { roomId: a.roomId, before: cursorOf(live[live.length - 1]) }))!;
+    expect(page.lines).toEqual([]);
+    expect(page.next).not.toBeNull();
+    expect(page.next!.id).toBeUndefined();
+    expect(page.next!.at % MINUTE).toBe(0);
+    expect(hiddenAts).not.toContain(page.next!.at);
+    expect(hidden.has(page.next!.id ?? "")).toBe(false);
+    // And paging on from there still reaches the start of the week, each line once.
+    const { all, ended } = await scrollBack(t, ANNA, a.roomId);
+    expect(ended).toBe(true);
+    expect(all).toHaveLength(CHAT_PAGE);
+    expect(all.some((line) => hidden.has(line.id))).toBe(false);
   });
 
   test("someone not in the room gets nothing", async () => {

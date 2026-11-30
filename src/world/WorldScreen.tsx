@@ -26,7 +26,7 @@ import {
 } from "@shared/world";
 import { FURNITURE, fitInRoom, homeSeatPiece, isFurniture, isTurn, seatHere, seatsHere, type FurnitureId, type Placed, type WallpaperId } from "@shared/home";
 import { CROPS, cropLabel, growth, isCrop, penStand, plantCard, plotPrice, plotStand, timeLeft, type BuildingId, type CropId } from "@shared/farm";
-import { ANIMALS, animalCard, animalFor, animalLabel, BUILDINGS, buildingFor, GOODS, isAnimal, isGood, life, randomName, stageLabel, type AnimalId, type FeedId, type GoodId } from "@shared/animals";
+import { ANIMALS, animalFor, animalLabel, animalStatus, BUILDINGS, buildingFor, GOODS, isAnimal, isGood, life, randomName, stageLabel, type AnimalId, type FeedId, type GoodId } from "@shared/animals";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -186,7 +186,7 @@ const TitlePill = ({ title, place, instance, open, onPress, bump, calm }: { titl
     grow.value = withSequence(withTiming(1.12, { duration: 120 }), withSpring(1, { damping: 8, stiffness: 220 }));
   }, [bump, calm, grow]);
   const bumped = useAnimatedStyle(() => ({ transform: [{ scale: grow.value }] }));
-  const label = instance > 1 ? `${title} · ${instance}` : title;
+  const label = instance > 1 ? `${title} ${instance}` : title;
   return (
     <Reanimated.View style={[styles.titleWrap, bumped]}>
     <Pressable
@@ -199,8 +199,14 @@ const TitlePill = ({ title, place, instance, open, onPress, bump, calm }: { titl
     >
       <Mark place={place} />
       <Text style={styles.titleText} numberOfLines={1}>
-        {label}
+        {title}
       </Text>
+      {/* Which copy of the place you're in, when there's more than one: a number badge, not tacked onto the name. */}
+      {instance > 1 ? (
+        <View style={styles.instance} testID="world-title-instance">
+          <Text style={styles.instanceText}>{instance}</Text>
+        </View>
+      ) : null}
       <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] }) }] }}>
         <Ionicons name="chevron-down" size={16} color={hud.forest} />
       </Animated.View>
@@ -966,7 +972,7 @@ export const WorldScreen = ({
     const now = Math.max(farmNow, plant.plantedAt);
     const g = growth(plant, now);
     const crop: CropId = isCrop(plant.crop) ? plant.crop : "lettuce";
-    const wilts = g.wilts > 0 ? ` · wilted ${g.wilts}×` : "";
+    const wilts = g.wilts > 0 ? [`Wilted ${g.wilts}×`] : [];
     const badge =
       g.stage === "ripe"
         ? "Ready"
@@ -987,12 +993,10 @@ export const WorldScreen = ({
             : g.thirsty
               ? "water"
               : "good";
-    const detail =
-      g.stage === "ripe"
-        ? `${farmView?.mine ? "Tap to harvest" : "Ready to harvest"}${wilts}`
-        : g.stage === "dead"
-          ? `${farmView?.mine ? "Tap to clear" : "Needs clearing"}${wilts}`
-          : `${timeLeft((g.readyAt ?? now) - now)}${wilts}`;
+    const detail = [
+      g.stage === "ripe" ? (farmView?.mine ? "Tap to harvest" : "Ready to harvest") : g.stage === "dead" ? (farmView?.mine ? "Tap to clear" : "Needs clearing") : timeLeft((g.readyAt ?? now) - now),
+      ...wilts,
+    ];
     return {
       title: cropLabel(plant.crop),
       badge,
@@ -1279,15 +1283,15 @@ export const WorldScreen = ({
     const needsFeed = l.mood === "frail" || l.mood === "hungry";
     const badge = l.mood === "gone" ? "Wandered off" : l.mood === "frail" ? "Frail" : l.mood === "hungry" ? "Hungry" : l.ready ? readyWord : "Fed";
     const tone: FarmCardData["tone"] = l.mood === "gone" ? "muted" : needsFeed ? "warn" : l.ready ? "ready" : "good";
-    const collect = l.ready && yardView.mine ? " · Tap to collect" : "";
+    const collect = l.ready && yardView.mine ? ["Tap to collect"] : [];
     const detail =
       l.mood === "gone"
-        ? stageLabel(animal.kind, l.stage)
+        ? [stageLabel(animal.kind, l.stage)]
         : !l.grown
-          ? `${stageLabel(animal.kind, l.stage)} · Day ${l.day} of ${days}`
+          ? [stageLabel(animal.kind, l.stage), `Day ${l.day} of ${days}`]
           : l.ready && needsFeed
-            ? `${readyWord}${collect}`
-            : `${stageLabel(animal.kind, l.stage)}${collect}`;
+            ? [readyWord, ...collect]
+            : [stageLabel(animal.kind, l.stage), ...collect];
     return {
       title: animal.name,
       badge,
@@ -1515,7 +1519,7 @@ export const WorldScreen = ({
           .filter((a) => life(a, farmNow).mood !== "gone")
           .map((a) => {
             const l = life(a, farmNow);
-            return { id: a.id, kind: a.kind, name: a.name, stage: l.stage, mood: l.mood, status: [stageLabel(a.kind, l.stage), ...animalCard(a, farmNow).split(" · ").slice(1)].join(" · ") };
+            return { id: a.id, kind: a.kind, name: a.name, stage: l.stage, mood: l.mood, status: [stageLabel(a.kind, l.stage), ...animalStatus(a, farmNow)] };
           })}
         nameTags={farm.bag?.nameTags ?? 0}
         onRename={(id, name) => animals.rename(id, name)}
@@ -2112,6 +2116,8 @@ const styles = StyleSheet.create({
   },
   mark: { width: 30, height: 30, borderRadius: 15, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center" },
   titleText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 18, letterSpacing: -0.3, color: hud.forest },
+  instance: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: hud.primarySoft },
+  instanceText: { fontFamily: fonts.display, fontSize: 13, color: hud.forest, fontVariant: ["tabular-nums"] },
   right: { flexDirection: "row", alignItems: "center", gap: 10 },
   left: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   coinsUnder: { position: "absolute", left: 14 },

@@ -14,6 +14,7 @@ import {
   CAFE_WATCH_TTL_MS,
   CAFE_WATCH_WRITE_MS,
   cafeTableOf,
+  halfTurn,
   isCafeGameKind,
   newBoard,
   otherSide,
@@ -23,6 +24,7 @@ import {
   timeOut,
   type Winner,
 } from "../shared/cafeGames";
+import { dealMemory } from "../shared/cafeMemory";
 import { DUEL_LOSER_EMOTE, DUEL_WINNER_EMOTE, ROOM_CAP, takeToken, type EmoteId } from "../shared/world";
 import { cafeBoardValidator, cafeResultValidator, cafeSideValidator } from "./cafeGamesData";
 import { Ctx, optionalEmail, requireEmail } from "./model";
@@ -255,7 +257,7 @@ const startGame = async (ctx: MutationCtx, roomId: Id<"worldRooms">, kind: CafeG
   await dropChallengesOf(ctx, b.email);
   const gameId = await ctx.db.insert("cafeGames", { roomId, kind, a: a.email, b: b.email, aName: a.name, bName: b.name, startedAt: now });
   const turnEndsAt = now + CAFE_TURN_MS;
-  await ctx.db.insert("cafeBoards", { gameId, board: newBoard(kind), moves: 0, turnEndsAt });
+  await ctx.db.insert("cafeBoards", { gameId, board: newBoard(kind), moves: 0, turnEndsAt, ...(kind === "memoryMatch" ? { layout: dealMemory() } : {}) });
   await ctx.scheduler.runAt(turnEndsAt, internal.cafeGames.timeout, { gameId, moves: 0 });
   return gameId;
 };
@@ -352,10 +354,14 @@ export const move = mutation({
     if (!game || !side) return refuse("That isn't your game.");
     const row = await boardOf(ctx, gameId);
     if (game.endedAt !== undefined || !row || !isCafeGameKind(game.kind)) return refuse("That game's over.");
-    const result = applyMove(game.kind, row.board, side, move);
+    // Memory Match's one clock covers both cards: once it has run out, the
+    // scheduled timeout plays the turn, so a late card mustn't beat it there.
+    if (game.kind === "memoryMatch" && now > row.turnEndsAt) return refuse("Time's up.");
+    const result = applyMove(game.kind, row.board, side, move, row.layout);
     if (!result.ok) return refuse(result.reason);
     const moves = row.moves + 1;
-    const turnEndsAt = now + CAFE_TURN_MS;
+    // Memory Match's clock covers both cards of a turn.
+    const turnEndsAt = halfTurn(game.kind, result.board) ? row.turnEndsAt : now + CAFE_TURN_MS;
     await ctx.db.patch("cafeBoards", row._id, { board: result.board, moves, turnEndsAt });
     if (result.winner !== undefined) await endGame(ctx, game, result.winner, "played", now);
     else await ctx.scheduler.runAt(turnEndsAt, internal.cafeGames.timeout, { gameId, moves });
@@ -425,7 +431,7 @@ export const timeout = internalMutation({
     const row = await boardOf(ctx, gameId);
     if (!game || !row || game.endedAt !== undefined || row.moves !== moves || !isCafeGameKind(game.kind)) return null;
     const now = Date.now();
-    const timed = timeOut(game.kind, row.board);
+    const timed = timeOut(game.kind, row.board, Math.random, row.layout);
     if (timed.winner !== undefined) {
       await ctx.db.patch("cafeBoards", row._id, { board: timed.board, moves: moves + 1 });
       await endGame(ctx, game, timed.winner, timed.why, now);

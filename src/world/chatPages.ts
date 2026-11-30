@@ -22,7 +22,8 @@ export const CHAT_ROLL = CHAT_PAGE;
 export const TAIL_LIMIT = 50;
 
 type Line = { id: string; at: number };
-export type ChatCursor<Id extends string = string> = { at: number; id: Id };
+/** Where an older page starts: a line, or (with no id, after a run of lines you can't see) a time. */
+export type ChatCursor<Id extends string = string> = { at: number; id?: Id };
 
 export type ChatPages<L extends Line> = {
   /** The live page asks for lines at or after this (0: the newest page). */

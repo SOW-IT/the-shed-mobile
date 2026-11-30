@@ -67,6 +67,25 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-hop-climb15k"
+# The dotted outline (?preview=atN: Hop at a height) part way from dusk to
+# night, where it used to fade into the page, and at night. Read these: the
+# one-bounce platforms' dashes, the tracks and the BEST line all stand out.
+- openLink: "theshedmobile://games/hop?preview=at4500"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-outline-at4500"
+- openLink: "theshedmobile://games/hop?preview=at6500"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-hop-outline-at6500"
 - openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
     visible:

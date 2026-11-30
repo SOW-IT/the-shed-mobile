@@ -1,10 +1,12 @@
 import { useOffline } from "@/hooks/useOffline";
 import { PagerCarousel } from "@/components/PagerCarousel";
 import type { PagerTab } from "@/components/PagerScreen";
-import { Btn, Card, EmptyState, LoadingState, LoadMoreFooter, Segmented, styles as shared } from "@/components/ui";
+import { Card, EmptyState, LoadingState, LoadMoreFooter, Segmented, styles as shared } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { useBests } from "@/lib/games/gameStorage";
 import { coinsWaiting, logoScrollX, placeLine } from "@/lib/games/leaderboardHub";
+import { ordinal } from "../../../shared/coins";
+import { worldColours } from "@/worldColours";
 import { leaderboardDate, leaderboardName, withRanks } from "@/lib/games/leaderboardRanks";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -25,6 +27,8 @@ import {
   type GameId,
   type GameVersion,
 } from "../../../shared/games";
+
+const { hud } = worldColours;
 
 /** Rows per page; "Load more" fetches the next page until every score is shown. */
 const PAGE_SIZE = 25;
@@ -52,15 +56,22 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
   const ranked = useMemo(() => withRanks(rows), [rows]);
   if (loadingFirstPage) return <LoadingState />;
   return (
-    <View style={styles.boardGap}>
+    <View style={styles.boardTight}>
       <Podium game={game} version={version} />
       {me ? (
+        // One slim row: the label, your best, and your place as "2nd", so the list starts sooner.
         <Card style={styles.mine}>
-          <Text style={[typography.label, { color: t.muted }]}>Your best</Text>
-          <Text style={[typography.amount, { color: t.text }]}>{me.score.toLocaleString()}</Text>
-          <Text style={[typography.caption, { color: t.muted }]}>
-            {me.rank === null ? "Outside the top 500" : `Number ${me.rank} on the leaderboard`}
-          </Text>
+          <View style={styles.mineRow} testID="leaderboard-mine">
+            <Text style={[typography.label, styles.mineLabel, { color: t.muted }]}>Your best</Text>
+            <Text style={[typography.headline, styles.figure, { color: t.text }]} testID="leaderboard-mine-score">
+              {me.score.toLocaleString()}
+            </Text>
+            <View style={[styles.place, { backgroundColor: t.primarySoft }]}>
+              <Text style={[typography.label, { color: t.text }]} testID="leaderboard-mine-place">
+                {me.rank === null ? "Outside the top 500" : ordinal(me.rank)}
+              </Text>
+            </View>
+          </View>
         </Card>
       ) : null}
       {ranked.length === 0 ? (
@@ -112,7 +123,7 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
   );
 };
 
-const GamePage = ({ game, onPlay }: { game: GameId; onPlay: (game: GameId) => void }) => {
+const GamePage = ({ game }: { game: GameId }) => {
   const t = useAppTheme();
   const offline = useOffline();
   const [version, setVersion] = useState<GameVersion>(CURRENT_GAME_VERSION[game]);
@@ -120,10 +131,9 @@ const GamePage = ({ game, onPlay }: { game: GameId; onPlay: (game: GameId) => vo
     <ScrollView
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: t.background }}
-      contentContainerStyle={[shared.scroll, styles.page]}
+      contentContainerStyle={[shared.scroll, styles.page, styles.gamePage]}
       testID={`leaderboard-page-${game}`}
     >
-      <Btn title={`Play ${GAME_INFO[game].title}`} icon="play" onPress={() => onPlay(game)} />
       {BOARD_VERSIONS[game].length > 1 ? (
         <Segmented
           pill
@@ -187,9 +197,11 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
       <Card style={styles.list}>
         {GAME_IDS.map((game, index) => {
           const row = hub?.find((entry) => entry.game === game);
-          const leader = row?.leader
-            ? // Named as on the board's own rows: in full, whatever the World's Names setting (leaderboardName). Only the podium's figures follow that setting.
-              `${leaderboardName({ name: row.leader.name, isMe: false })} · ${row.leader.score.toLocaleString()}`
+          // Named as on the board's own rows: in full, whatever the World's Names setting (leaderboardName). Only the podium's figures follow that setting.
+          const leaderName = row?.leader ? leaderboardName({ name: row.leader.name, isMe: false }) : null;
+          const leaderScore = row?.leader ? row.leader.score.toLocaleString() : null;
+          const leader = leaderName
+            ? `${leaderName}, ${leaderScore}`
             : row
               ? "No scores yet"
               : !offline
@@ -232,8 +244,13 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
                 <View style={styles.hubLine}>
                   {row?.leader ? <Ionicons name="trophy" size={12} color={t.accent} /> : null}
                   <Text style={[typography.caption, styles.hubLineText, { color: t.muted }]} numberOfLines={1} testID={`leaderboard-hub-leader-${game}`}>
-                    {leader}
+                    {leaderName ?? leader}
                   </Text>
+                  {leaderScore ? (
+                    <Text style={[typography.caption, styles.hubScore, { color: t.text }]} testID={`leaderboard-hub-leader-score-${game}`}>
+                      {leaderScore}
+                    </Text>
+                  ) : null}
                 </View>
                 {waiting ? (
                   <View style={styles.hubLine}>
@@ -319,28 +336,46 @@ const GameLogos = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => v
 };
 
 /**
+ * Play, for the title bar over a game's board: there, it takes no room from
+ * the board itself. A 44pt target around a smaller pill, pulled in so the
+ * title bar keeps its height. `glassy` is the World's dark glass panel.
+ */
+export const PlayButton = ({ game, onPlay, glassy = false }: { game: GameId; onPlay: (game: GameId) => void; glassy?: boolean }) => {
+  const t = useAppTheme();
+  // On the World's glass, the arcade's own orange; on the screen, the theme's primary button.
+  const fill = glassy ? hud.accent : t.primary;
+  const ink = glassy ? hud.onAccent : t.onPrimary;
+  return (
+    <Pressable
+      onPress={() => onPlay(game)}
+      accessibilityRole="button"
+      accessibilityLabel={`Play ${GAME_INFO[game].title}`}
+      testID="leaderboard-play"
+      style={({ pressed }) => [styles.playTarget, pressed && styles.pressed]}
+    >
+      <View style={[styles.play, { backgroundColor: fill }]}>
+        <Ionicons name="play" size={15} color={ink} />
+        <Text style={[typography.label, styles.playText, { color: ink }]}>Play</Text>
+      </View>
+    </Pressable>
+  );
+};
+
+/**
  * One game's full board, with the others a swipe (or a tap on their logo) away.
  * The screen and the World's arcade panel both show this under their own
  * title bar.
  */
-export const LeaderboardBoards = ({
-  game,
-  onGame,
-  onPlay,
-}: {
-  game: GameId;
-  onGame: (game: GameId) => void;
-  onPlay: (game: GameId) => void;
-}) => {
+export const LeaderboardBoards = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => void }) => {
   const tabs: PagerTab[] = useMemo(
     () =>
       GAME_IDS.map((id) => ({
         key: id,
         label: GAME_INFO[id].title,
         // Its own page per game, so a version chosen on one isn't carried to the next.
-        render: () => <GamePage key={id} game={id} onPlay={onPlay} />,
+        render: () => <GamePage key={id} game={id} />,
       })),
-    [onPlay]
+    []
   );
   const choose = (key: string) => {
     const next = GAME_IDS.find((id) => id === key);
@@ -392,10 +427,11 @@ export const Leaderboard = ({
                 {game ? GAME_INFO[game].title : "Leaderboard"}
               </Text>
             </View>
+            {game ? <PlayButton game={game} onPlay={onPlay} /> : null}
           </View>
         </View>
         {game ? (
-          <LeaderboardBoards game={game} onGame={onGame} onPlay={onPlay} />
+          <LeaderboardBoards game={game} onGame={onGame} />
         ) : (
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -418,9 +454,18 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   page: { maxWidth: 640, paddingTop: spacing.md },
   boardGap: { gap: spacing.md },
-  mine: { alignItems: "center", gap: 2 },
+  // A game's board packs its parts close, so more of the list fits.
+  boardTight: { gap: spacing.sm },
+  gamePage: { paddingTop: spacing.sm, gap: spacing.sm },
+  mine: { paddingVertical: spacing.sm },
+  mineRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  mineLabel: { flex: 1 },
+  figure: { fontVariant: ["tabular-nums"] },
+  playTarget: { minWidth: 44, height: 44, marginVertical: -5, alignItems: "center", justifyContent: "center" },
+  play: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingLeft: 12, paddingRight: 14, borderRadius: radius.full },
+  playText: { fontWeight: "800" },
   list: { paddingVertical: spacing.xs, gap: 0 },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
   rank: { width: 30, height: 30, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
   who: { flex: 1, gap: 2 },
   me: { fontWeight: "700" },
@@ -431,6 +476,7 @@ const styles = StyleSheet.create({
   hubTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   hubLine: { flexDirection: "row", alignItems: "center", gap: 4 },
   hubLineText: { flexShrink: 1 },
+  hubScore: { marginLeft: 4, fontWeight: "700", fontVariant: ["tabular-nums"] },
   place: { paddingHorizontal: spacing.sm, height: 24, borderRadius: radius.full, justifyContent: "center" },
   logos: { flexGrow: 0 },
   logoRow: { flexGrow: 1, justifyContent: "center", gap: LOGO_GAP, paddingHorizontal: LOGO_PAD },

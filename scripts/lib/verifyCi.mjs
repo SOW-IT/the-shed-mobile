@@ -53,7 +53,13 @@ const CHANGED_CHECK_REPEAT = 3;
 
 /** Screens one shard opens per phase; it opens them twice, before and after. */
 const SCREENS_PER_SHARD = 24;
-const MAX_SCREEN_SHARDS = 4;
+/**
+ * At most this many screen shards. With 4, a core change (132 routes, four
+ * roles) gave each shard 132 screens a phase, about 13 to 15 minutes each on
+ * a runner, and the before and after together ran into the job's 30-minute
+ * limit (#662). With 6 a shard has at most 88 a phase, about 23 minutes in all.
+ */
+const MAX_SCREEN_SHARDS = 6;
 
 const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;

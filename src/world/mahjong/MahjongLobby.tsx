@@ -26,7 +26,12 @@ const minWords = (min: number) => (min === 0 ? "0 faan (chicken hand)" : `${min}
 const turnOf = (s: Settings) => s.turnSeconds ?? TURN_SECONDS.fallback;
 const claimOf = (s: Settings) => s.claimSeconds ?? CLAIM_SECONDS.fallback;
 const nextOf = (choices: readonly number[], value: number) => choices[(choices.indexOf(value) + 1) % choices.length];
-const rulesWords = (s: Settings) => `${minWords(s.minFaan)} to win, ${s.maxFaan} faan cap · ${turnOf(s)} s a turn, ${claimOf(s)} s to claim · ${s.coins === true ? "For SOW coins, 8 points a coin" : "For points, no coins"}`;
+/** The table's rules, a line each. */
+const rulesLines = (s: Settings) => [
+  `${minWords(s.minFaan)} to win, ${s.maxFaan} faan cap`,
+  `${turnOf(s)} s a turn, ${claimOf(s)} s to claim`,
+  s.coins === true ? "For SOW coins, 8 points a coin" : "For points, no coins",
+];
 
 const Pill = ({ label, onPress, primary = false, disabled = false, testID, a11y }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean; testID: string; a11y?: string }) => (
   <Pressable
@@ -57,12 +62,13 @@ const Stepper = ({ value, min, max, onChange, label, testID }: { value: number; 
   </View>
 );
 
-const seatDetail = (seat: MahjongSeatView, index: number, hostSeat: number) => {
+/** A seat's lines under its name: where it is, then how it stands. */
+const seatLines = (seat: MahjongSeatView, index: number, hostSeat: number): string[] => {
   const place = `${seatPlace(index)} seat`;
-  if (seat.kind === "empty") return `${place} · Free`;
-  if (seat.kind === "bot") return `${place} · Bot · Ready`;
-  if (index === hostSeat) return `${place} · Host`;
-  return `${place} · ${seat.ready ? "Ready" : "Not ready"}`;
+  if (seat.kind === "empty") return [`${place}, free`];
+  if (seat.kind === "bot") return [place, "Bot, always ready"];
+  if (index === hostSeat) return [place, "Host"];
+  return [place, seat.ready ? "Ready" : "Not ready"];
 };
 
 /** Asks the host before taking someone off their seat. */
@@ -134,7 +140,7 @@ export const MahjongLobby = ({
   const change = (next: Partial<Settings>) => onSettings({ ...settings, ...next });
   const hostName = t.hostSeat >= 0 ? nameOf(t.seats[t.hostSeat].name) : "the host";
   const short = t.seats.filter((s) => s.short).map((s) => (s.isMe ? "You" : nameOf(s.name)));
-  const title = `Mahjong · ${isMahjongTable(t.table) ? MAHJONG_TABLE_NAMES[t.table] : "Table"}`;
+  const title = `Mahjong ${isMahjongTable(t.table) ? MAHJONG_TABLE_NAMES[t.table] : "table"}`;
   const waiting = lobbyWaiting(t.seats, t.hostSeat).map((i) => nameOf(t.seats[i].name));
   const me = t.seats[t.mySeat];
   const counting = t.startsAt !== null;
@@ -147,7 +153,7 @@ export const MahjongLobby = ({
       key={seatPlace(i)}
       face={<SeatFace kind={seat.kind} look={lookOf(seat.member)} name={seat.name} size={38} />}
       title={seat.kind === "empty" ? "Empty seat" : seat.isMe ? `${nameOf(seat.name)} (you)` : nameOf(seat.name)}
-      detail={`${seatDetail(seat, i, t.hostSeat)}${seat.short ? ` · Needs ${t.coinsToSit} coins` : ""}`}
+      detail={[...seatLines(seat, i, t.hostSeat), ...(seat.short ? [`Needs ${t.coinsToSit} coins`] : [])]}
       label={`${seatPlace(i)} seat: ${seat.kind === "empty" ? "empty" : nameOf(seat.name)}${seat.kind === "bot" ? ", a bot" : ""}${i === t.hostSeat ? ", host" : ""}`}
       trailing={
         t.isHost && seat.kind === "empty" ? (
@@ -186,8 +192,8 @@ export const MahjongLobby = ({
           <MenuRow
             icon="options"
             title="Rules"
-            detail={rulesWords(settings)}
-            label={`Rules: ${rulesWords(settings)}`}
+            detail={rulesLines(settings)}
+            label={`Rules: ${rulesLines(settings).join(". ")}`}
             trailing={t.isHost ? <Pill label="Change" onPress={() => setRulesOpen(true)} testID="mahjong-rules-change" a11y="Change the rules" /> : undefined}
             testID="mahjong-rules"
             style={itemStyle(overlay, 5)}

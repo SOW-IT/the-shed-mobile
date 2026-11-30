@@ -47,6 +47,12 @@ describe("summaryMarkdown", () => {
     expect(text).toContain("- mahjong: broke");
   });
 
+  test("says how much disk the run gave back, and nothing when it gave none", () => {
+    const text = summaryMarkdown(report({ cleanup: ["after: removed 1.2 GB of Maestro's temp files (xcodebuild output)"] }));
+    expect(text).toContain("Disk given back:\n\n- after: removed 1.2 GB of Maestro's temp files (xcodebuild output)");
+    expect(summaryMarkdown(report())).not.toContain("Disk given back");
+  });
+
   test("lists the screens that weren't the same before and after", () => {
     const text = summaryMarkdown(report({
       screens: [

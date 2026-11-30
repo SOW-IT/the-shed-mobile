@@ -11,7 +11,7 @@ import { GoldCoin } from "@/components/games/GoldCoin";
 import { blurBehind, Bust, itemStyle, NameAnimalDialog, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { glass, gold, hud } from "./palette";
 import { FurnitureThumb, WallpaperSwatch } from "./Thumb";
-import { bagStacks, CROP_IDS, CROPS, MAX_SEED_BUY, sellAllTotal, stackLabel, type CropId } from "@shared/farm";
+import { bagStacks, CROP_IDS, CROPS, MAX_SEED_BUY, sellAllTotal, stackLabel, wiltLine, type CropId } from "@shared/farm";
 import { CropThumb, SeedCluster } from "./Farm";
 import { ANIMALS, BUILDINGS, buildingFor, cleanName, FEED_BUYS, FEED_IDS, FEEDS, GOODS, goodsList, goodsTotal, life, NAME_MAX, NAME_TAG_PRICE, type AnimalId, type FeedId } from "@shared/animals";
 import { AnimalThumb, FeedThumb, GoodThumb, TagThumb } from "./Animals";
@@ -368,9 +368,12 @@ export const ShopPanel = ({
                   style={({ pressed }) => [styles.stack, choice === stack.key && styles.cardOn, pressed && styles.pressed]}
                 >
                   <CropThumb crop={stack.crop} size={40} />
-                  <Text style={styles.stackName} numberOfLines={1}>
-                    {stackLabel(stack.crop, stack.wilts)}
-                  </Text>
+                  <View style={styles.stackText}>
+                    <Text style={styles.stackName} numberOfLines={1}>
+                      {CROPS[stack.crop].label}
+                    </Text>
+                    {wiltLine(stack.wilts) ? <Text style={styles.stackNote}>{wiltLine(stack.wilts)}</Text> : null}
+                  </View>
                   <Text style={styles.stackCount}>×{stack.count}</Text>
                   <Price amount={stack.price} />
                 </Pressable>
@@ -456,8 +459,9 @@ export const ShopPanel = ({
               testID="world-shop-buy-seeds"
               style={({ pressed }) => [styles.buy, (busy || balance < seedCost(choice)) && styles.buyOff, pressed && styles.pressed]}
             >
+              {balance < seedCost(choice) ? null : <Text style={styles.buyText}>Buy</Text>}
               <GoldCoin size={18} />
-              <Text style={styles.buyText}>{balance < seedCost(choice) ? `${seedCost(choice)}` : `Buy · ${seedCost(choice)}`}</Text>
+              <Text style={styles.buyText}>{seedCost(choice)}</Text>
             </Pressable>
           </View>
         ) : tab === "sell" ? (
@@ -477,7 +481,9 @@ export const ShopPanel = ({
                   testID="world-shop-sell-one"
                   style={({ pressed }) => [styles.sellOne, busy && styles.buyOff, pressed && styles.pressed]}
                 >
-                  <Text style={styles.sellOneText}>Sell · {pickedValue}</Text>
+                  <Text style={styles.sellOneText}>Sell</Text>
+                  <GoldCoin size={14} />
+                  <Text style={styles.sellOneText}>{pickedValue}</Text>
                 </Pressable>
               ) : null}
               <Pressable
@@ -488,8 +494,9 @@ export const ShopPanel = ({
                 testID="world-shop-sell-all"
                 style={({ pressed }) => [styles.buy, busy && styles.buyOff, pressed && styles.pressed]}
               >
+                <Text style={styles.buyText}>Sell all</Text>
                 <GoldCoin size={18} />
-                <Text style={styles.buyText}>Sell all · {sellAll}</Text>
+                <Text style={styles.buyText}>{sellAll}</Text>
               </Pressable>
             </View>
           ) : null
@@ -511,8 +518,15 @@ export const ShopPanel = ({
               testID="world-shop-buy"
               style={({ pressed }) => [styles.buy, (busy || soldOut(choice) || balance < priceOf(choice)) && styles.buyOff, pressed && styles.pressed]}
             >
-              <GoldCoin size={18} />
-              <Text style={styles.buyText}>{soldOut(choice) ? "Owned" : balance < priceOf(choice) ? `${priceOf(choice)}` : `Buy · ${priceOf(choice)}`}</Text>
+              {soldOut(choice) ? (
+                <Text style={styles.buyText}>Owned</Text>
+              ) : (
+                <>
+                  {balance < priceOf(choice) ? null : <Text style={styles.buyText}>Buy</Text>}
+                  <GoldCoin size={18} />
+                  <Text style={styles.buyText}>{priceOf(choice)}</Text>
+                </>
+              )}
             </Pressable>
           </View>
         ) : null}
@@ -527,8 +541,9 @@ export const ShopPanel = ({
         maxLength={NAME_MAX}
         price={
           <>
+            <Text style={styles.buyText}>Buy</Text>
             <GoldCoin size={16} />
-            <Text style={styles.buyText}>Buy · {namingPrice}</Text>
+            <Text style={styles.buyText}>{namingPrice}</Text>
           </>
         }
         buyLabel={`Buy for ${namingPrice} coins`}
@@ -576,12 +591,14 @@ const styles = StyleSheet.create({
   list: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
   empty: { color: glass.muted, fontSize: 14, fontWeight: "600", textAlign: "center", paddingVertical: 18 },
   stack: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row, borderWidth: 2, borderColor: "transparent" },
-  stackName: { flex: 1, color: glass.text, fontWeight: "700", fontSize: 14 },
+  stackText: { flex: 1 },
+  stackName: { color: glass.text, fontWeight: "700", fontSize: 14 },
+  stackNote: { color: glass.muted, fontWeight: "600", fontSize: 12 },
   stackCount: { color: glass.text, fontWeight: "800", fontSize: 14 },
   stepper: { flexDirection: "row", alignItems: "center", gap: 6 },
   step: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed },
   stepCount: { minWidth: 22, textAlign: "center", color: glass.text, fontFamily: fonts.display, fontSize: 17 },
-  sellOne: { height: 40, paddingHorizontal: 14, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed },
+  sellOne: { flexDirection: "row", gap: 5, height: 40, paddingHorizontal: 14, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed },
   sellOneText: { color: glass.text, fontWeight: "800", fontSize: 14 },
   scroll: { flexGrow: 0 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 12, paddingBottom: 12 },

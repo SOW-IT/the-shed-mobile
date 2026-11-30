@@ -118,7 +118,8 @@ const logAt = ({ page }) =>
 // Shut, the log shows only the last hour, under "earlier chat": that opens it.
 const scrollToStart = async (who) => {
   const earlier = who.page.getByTestId("world-chat-earlier");
-  if ((await earlier.count()) === 0) return [];
+  // It shows once the live page has come in.
+  if (!(await earlier.waitFor({ timeout: HEAR_MS }).then(() => true, () => false))) return [];
   const shut = await lineCount(who);
   await clickMiddle(who.page, earlier);
   await who.page.waitForFunction((n) => document.querySelectorAll('[data-testid="world-chat-line"], [data-testid="world-chat-system"]').length > n, shut, { timeout: 8_000 }).catch(() => {});
@@ -138,6 +139,9 @@ const scrollToStart = async (who) => {
       .catch(() => {});
     counts.push(await lineCount(who));
   }
+  // The last page came in above the line being read, which stays put: up once more to the start.
+  await scrollLogUp(who);
+  await who.page.waitForFunction(() => document.querySelector('[data-testid="world-chat-log"]').scrollTop < 30, null, { timeout: 8_000 }).catch(() => {});
   return counts;
 };
 

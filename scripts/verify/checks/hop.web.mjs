@@ -5,8 +5,9 @@
 // half of the board and sliding across the middle, a second finger taking
 // over from the first, the leave dialog pausing the run, the BEST line crossed once, the
 // fall-off ending, Space not restarting while you're still mashing, the
-// leaderboard and back, a tap steering within a few frames, and a tall
-// phone and a wide desktop window. The run that ends plays itself
+// leaderboard and back, a tap steering within a few frames, a tall
+// phone and a wide desktop window, and the dashed strokes' contrast with the
+// page from day through dusk to night. The run that ends plays itself
 // (?autoplay=, test builds only), a practice run that isn't saved.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -46,8 +47,52 @@ const expect = async (page, what, ok) => {
 };
 
 const id = (page, testId) => page.getByTestId(testId).first();
+
+// The steering parts play on the page's own clock, stood still between
+// steps: Playwright's fake clock moves it on 16 ms at a time, one frame, so
+// a check sees the same play however busy the machine is. On a real clock a
+// busy runner's frames are up to 100 ms (the game's cap, useGameLoop), so a
+// fixed wait or a count of real frames was anything up to six times the play
+// it meant, and the screen could still show a state from frames before.
+const FRAME_MS = 16;
+/** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
+const drawn = (page) =>
+  page.evaluate(() => new Promise((done) => {
+    const post = (left) => {
+      if (left === 0) return done();
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => post(left - 1);
+      channel.port2.postMessage(0);
+    };
+    // Twice: a render can queue its effects behind it.
+    post(2);
+  }));
+/**
+ * The same platforms every run: Math.random seeded (mulberry32), so a run's
+ * seed (newSeed) and so its layout are the same each time. With the clock
+ * stepped too, a steering piece plays out the same on every machine, and
+ * either always stays up or always falls off, never one run in ten.
+ */
+const seededRandom = (page) =>
+  page.addInitScript(() => {
+    let state = 0x5eed_0672;
+    Math.random = () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+  });
+
+/** n frames of play on the stood-still clock, and the screen drawn. */
+const frames = async (page, n) => {
+  await page.clock.runFor(n * FRAME_MS);
+  await drawn(page);
+};
+
 /** Where the character's middle is on screen (the copy on the board, when it's drawn twice at the seam). */
 const playerX = async (page) => {
+  await drawn(page);
   const boxes = await Promise.all((await page.getByTestId("hop-player").all()).map((el) => el.boundingBox()));
   const board = await id(page, "hop-scene").boundingBox();
   const inside = boxes.filter(Boolean).find((box) => box.x + box.width / 2 >= board.x && box.x + box.width / 2 <= board.x + board.width);
@@ -70,16 +115,33 @@ const freshRun = async (page) => {
 };
 
 /**
- * A steering check on a new run. Steering off the first platform can miss
- * every other one and fall off, so a run that ends partway is tried again.
+ * A steering check on a new run, on the stood-still clock (frames). Steering
+ * off the first platform can miss every other one and fall off, and a run
+ * that's falling ignores steering, so a run that ends partway is tried again:
+ * half a second more play shows it, since falling off ends a run in 0.45 s
+ * (HOP.dyingSeconds). Keep each piece short so most runs stay up. If every
+ * try falls, that's the failure: its readings are of a run that had ended.
  */
 const steering = async (page, label, steps) => {
   let notes = [];
+  let fell = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     await freshRun(page);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
     notes = [];
-    await steps((what, ok) => notes.push([what, ok]));
-    if (!(await id(page, "game-over").isVisible().catch(() => false))) break;
+    try {
+      await steps((what, ok) => notes.push([what, ok]));
+      await frames(page, 32);
+    } finally {
+      await page.clock.resume();
+    }
+    fell = await id(page, "game-over").isVisible().catch(() => false);
+    if (!fell) break;
+  }
+  if (fell) {
+    const readings = notes.map(([what]) => what).join("; ");
+    await expect(page, `phone ${label}: fell off in all 3 tries, so the steering couldn't be judged (last try: ${readings})`, false);
+    return;
   }
   for (const [what, ok] of notes) await expect(page, `phone ${label}: ${what}`, ok);
 };
@@ -97,6 +159,8 @@ const withBest = async (page) => {
 };
 
 await run("phone", { width: 390, height: 844 }, async (page) => {
+  await page.clock.install();
+  await seededRandom(page);
   await withBest(page);
   await id(page, "games-open-hop").click();
   await page.waitForURL(/\/games\/hop/);
@@ -118,30 +182,30 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
   await steering(page, "keys", async (note) => {
     const start = await playerX(page);
     await page.keyboard.down("ArrowLeft");
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     note("← starts the run", await startCard(page).isHidden());
     const left = await playerX(page);
     note(`holding ← moves you left (${start.toFixed(0)} → ${left.toFixed(0)})`, moved(start, left) < -40);
     await page.screenshot({ path: `${OUT}/hop-steer-left.png` });
     await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const over = await playerX(page);
     note(`pressing → while still holding ← goes right (${left.toFixed(0)} → ${over.toFixed(0)})`, moved(left, over) > 30);
     await page.keyboard.up("ArrowRight");
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const back = await playerX(page);
     note(`letting go of → goes straight back to ← (${over.toFixed(0)} → ${back.toFixed(0)})`, moved(over, back) < -30);
     await page.keyboard.down("ArrowRight");
     await page.keyboard.up("ArrowLeft");
     const stillRight = await playerX(page);
-    await page.waitForTimeout(400);
+    await frames(page, 24);
     const right = await playerX(page);
     note(`letting go of the older ← leaves → steering right (${stillRight.toFixed(0)} → ${right.toFixed(0)})`, moved(stillRight, right) > 30);
     // The window losing focus lets go of a held key whose release it won't see.
     await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-    await page.waitForTimeout(450);
+    await frames(page, 27);
     const blurred = await playerX(page);
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     const afterBlur = await playerX(page);
     note(`a lost focus stops the steering (${blurred.toFixed(0)} → ${afterBlur.toFixed(0)})`, Math.abs(moved(blurred, afterBlur)) < 6);
     await page.keyboard.up("ArrowRight");
@@ -150,31 +214,27 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
   // A tap counts straight away: the frame after pressing, you're already moving that way, turning round included.
   // Short pieces, each on a run of its own: steering off the first platform
   // falls off, and a run that ends partway is tried again.
-  const frames = (n) => page.evaluate((count) => new Promise((done) => {
-    const tick = (left) => (left === 0 ? done() : requestAnimationFrame(() => tick(left - 1)));
-    tick(count);
-  }), n);
   const go = async () => {
     await page.keyboard.press(" ");
-    await page.waitForTimeout(400);
+    await frames(page, 25);
   };
   await steering(page, "instant", async (note) => {
     await go();
     const before = await playerX(page);
     await page.keyboard.down("ArrowLeft");
-    await frames(3);
+    await frames(page, 3);
     const tapped = await playerX(page);
     note(`a tap of ← moves you left within three frames (${before.toFixed(1)} → ${tapped.toFixed(1)})`, moved(before, tapped) < -3);
     await page.keyboard.up("ArrowLeft");
     await page.keyboard.down("ArrowRight");
-    await frames(3);
+    await frames(page, 3);
     const turned = await playerX(page);
     note(`→ straight after turns you round within three frames (${tapped.toFixed(1)} → ${turned.toFixed(1)})`, moved(tapped, turned) > 3);
     await page.keyboard.up("ArrowRight");
     // Letting go mid-air is almost a dead stop: a few units at most, then still.
-    await frames(3);
+    await frames(page, 3);
     const released = await playerX(page);
-    await frames(6);
+    await frames(page, 6);
     const after = await playerX(page);
     note(`letting go of → mid-air stops you almost dead (${released.toFixed(1)} → ${after.toFixed(1)})`, Math.abs(moved(released, after)) < 3);
   });
@@ -185,12 +245,12 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
     for (const [key, sign] of [["ArrowLeft", -1], ["ArrowRight", 1], ["a", -1], ["d", 1]]) {
       const from = await playerX(page);
       await page.keyboard.down(key);
-      await frames(10);
+      await frames(page, 10);
       const held = await playerX(page);
       await page.keyboard.up(key);
-      await frames(4);
+      await frames(page, 4);
       const stopped = await playerX(page);
-      await frames(6);
+      await frames(page, 6);
       const still = await playerX(page);
       note(`holding ${key} moves you ${sign < 0 ? "left" : "right"} (${from.toFixed(0)} → ${held.toFixed(0)})`, moved(from, held) * sign > 30);
       note(`letting go of ${key} stops you (${stopped.toFixed(1)} → ${still.toFixed(1)})`, Math.abs(moved(stopped, still)) < 3);
@@ -204,7 +264,7 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
       const key = i % 2 === 0 ? "ArrowLeft" : "ArrowRight";
       const from = await playerX(page);
       await page.keyboard.down(key);
-      await frames(2);
+      await frames(page, 2);
       const to = await playerX(page);
       await page.keyboard.up(key);
       // Strictly the way pressed: a missing reading (NaN) counts as wrong too.
@@ -221,12 +281,17 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
     const before = await playerX(page);
     await page.mouse.move(board.x + board.width * 0.2, y);
     await page.mouse.down();
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     note("holding a half starts the run", await startCard(page).isHidden());
     const heldLeft = await playerX(page);
     note(`holding the left half steers left (${before.toFixed(0)} → ${heldLeft.toFixed(0)})`, moved(before, heldLeft) < -30);
-    await page.mouse.move(board.x + board.width * 0.8, y, { steps: 4 });
-    await page.waitForTimeout(400);
+    // A frame for each step of the slide: on the stood-still clock, moves
+    // in one frame share a timestamp, and PanResponder keeps only the first.
+    for (const share of [0.35, 0.5, 0.65, 0.8]) {
+      await page.mouse.move(board.x + board.width * share, y);
+      await frames(page, 1);
+    }
+    await frames(page, 20);
     const slid = await playerX(page);
     note(`sliding to the right half steers right (${heldLeft.toFixed(0)} → ${slid.toFixed(0)})`, moved(heldLeft, slid) > 30);
     await page.mouse.up();
@@ -255,49 +320,89 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
 
 // The same on a touch screen, with real touch events rather than a mouse.
 await run("phone-touch", { width: 390, height: 844 }, async (page) => {
+  await page.clock.install();
+  await seededRandom(page);
   await withBest(page);
   const cdp = await page.context().newCDPSession(page);
   // Each point is [x, y] (its place in the list is its id) or [x, y, id].
   // A touchEnd listing points lifts just those; with none it lifts them all.
-  const finger = (type, points) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y, id], i) => ({ x, y, id: id ?? i })) });
+  // Touch listeners are passive, so the browser answers before the page has
+  // handled the touch: each waits until the page has seen it, or the clock
+  // could step frames first.
+  const finger = async (type, points) => {
+    await page.evaluate(() => {
+      window.__hopTouchSeen = new Promise((done) => {
+        const seen = () => {
+          for (const name of ["touchstart", "touchmove", "touchend", "touchcancel"]) window.removeEventListener(name, seen, true);
+          done();
+        };
+        for (const name of ["touchstart", "touchmove", "touchend", "touchcancel"]) window.addEventListener(name, seen, true);
+      });
+    });
+    await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y, id], i) => ({ x, y, id: id ?? i })) });
+    await page.evaluate(() => window.__hopTouchSeen);
+    await drawn(page);
+  };
+  // Three short pieces, each on a run of its own: one long one steered far
+  // enough off the platforms to fall in every try about one run in three.
   await steering(page, "touch screen", async (note) => {
     const board = await id(page, "hop-scene").boundingBox();
     const y = board.y + board.height * 0.7;
     const before = await playerX(page);
     await finger("touchStart", [[board.x + board.width * 0.2, y]]);
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     note("a finger on a half starts the run", await startCard(page).isHidden());
     const heldLeft = await playerX(page);
     note(`a finger on the left half steers left (${before.toFixed(0)} → ${heldLeft.toFixed(0)})`, moved(before, heldLeft) < -30);
-    for (const share of [0.35, 0.5, 0.65, 0.8]) await finger("touchMove", [[board.x + board.width * share, y]]);
-    await page.waitForTimeout(400);
+    // A frame for each step of the slide, as in the mouse's.
+    for (const share of [0.35, 0.5, 0.65, 0.8]) {
+      await finger("touchMove", [[board.x + board.width * share, y]]);
+      await frames(page, 1);
+    }
+    await frames(page, 20);
     const slid = await playerX(page);
     note(`sliding the finger across the middle steers right (${heldLeft.toFixed(0)} → ${slid.toFixed(0)})`, moved(heldLeft, slid) > 30);
-    // A second finger on the other half takes over while the first is still down; lifting it hands straight back.
+    await finger("touchEnd", []);
+    await page.screenshot({ path: `${OUT}/hop-touch-screen.png` });
+  });
+  // A second finger on the other half takes over while the first is still down; lifting it hands straight back.
+  await steering(page, "touch screen, two fingers", async (note) => {
+    const board = await id(page, "hop-scene").boundingBox();
+    const y = board.y + board.height * 0.7;
+    await finger("touchStart", [[board.x + board.width * 0.8, y]]);
+    await frames(page, 12);
+    const right = await playerX(page);
     await finger("touchMove", [[board.x + board.width * 0.8, y], [board.x + board.width * 0.2, y]]);
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const second = await playerX(page);
-    note(`a second finger on the left half, the first still down on the right, goes left (${slid.toFixed(0)} → ${second.toFixed(0)})`, moved(slid, second) < -30);
+    note(`a second finger on the left half, the first still down on the right, goes left (${right.toFixed(0)} → ${second.toFixed(0)})`, moved(right, second) < -30);
     await finger("touchEnd", [[board.x + board.width * 0.2, y, 1]]);
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const handedBack = await playerX(page);
     note(`lifting the second finger goes straight back right (${second.toFixed(0)} → ${handedBack.toFixed(0)})`, moved(second, handedBack) > 30);
-    // Holding right, tapping left three times: left for each tap, right again after.
+    await finger("touchEnd", []);
+  });
+  // Holding right, tapping left three times: left for each tap, right again after.
+  await steering(page, "touch screen, taps", async (note) => {
+    const board = await id(page, "hop-scene").boundingBox();
+    const y = board.y + board.height * 0.7;
+    await finger("touchStart", [[board.x + board.width * 0.8, y]]);
+    await frames(page, 6);
     let taps = 0;
+    const readings = [];
     for (let i = 0; i < 3; i++) {
       const from = await playerX(page);
       await finger("touchMove", [[board.x + board.width * 0.8, y], [board.x + board.width * 0.2, y]]);
-      await page.waitForTimeout(120);
+      await frames(page, 7);
       const during = await playerX(page);
       await finger("touchEnd", [[board.x + board.width * 0.2, y, 1]]);
-      await page.waitForTimeout(180);
+      await frames(page, 7);
       const after = await playerX(page);
+      readings.push([from, during, after].map((x) => x.toFixed(0)).join(" → "));
       if (moved(from, during) < 0 && moved(during, after) > 0) taps++;
     }
-    note(`holding right, each of three taps on the left goes left, then back right (${taps} of 3)`, taps === 3);
+    note(`holding right, each of three taps on the left goes left, then back right (${taps} of 3: ${readings.join(", ")})`, taps === 3);
     await finger("touchEnd", []);
-    await page.screenshot({ path: `${OUT}/hop-touch-screen.png` });
   });
 }, { hasTouch: true, isMobile: true });
 
@@ -401,12 +506,69 @@ await run("climb", { width: 390, height: 844 }, async (page) => {
   }
 });
 
+// The dashed strokes from day, through dusk into night (Hop at a height,
+// ?preview=at4500): a one-bounce platform's inked dashes in their chalk rim,
+// a track's and the BEST line's edged dashes. A still frame on the page's
+// own clock, stood still, so it is the same picture every run. Each stroke's
+// contrast with the page behind it is read off the drawn colours and must
+// reach 3:1 (DASH_CONTRAST_FLOOR, which hopDashes.test.ts walks height by
+// height). Read these: at every height the dotted outline is easy to see.
+const OUTLINE_HEIGHTS = [1000, 4000, 4300, 4500, 4700, 5000, 6500];
+const rgb = (css) => (css.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+const luminance = (css) => {
+  const [r, g, b] = rgb(css).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+for (const [size, viewport] of [["se", { width: 375, height: 667 }], ["promax", { width: 430, height: 932 }]]) {
+  await run(`outline-${size}`, viewport, async (page) => {
+    await page.clock.install();
+    const readings = [];
+    for (const height of OUTLINE_HEIGHTS) {
+      await page.goto(`${BASE}/games/hop?preview=at${height}`);
+      await id(page, "hop-scene").waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+      await drawn(page);
+      const drawnColours = await page.evaluate(() => {
+        const scene = document.querySelector('[data-testid="hop-scene"]');
+        const paper = getComputedStyle(scene.firstElementChild).backgroundColor;
+        const oneBounce = scene.querySelector('[data-testid="hop-platform-oneBounce"] > div');
+        const ring = oneBounce?.firstElementChild;
+        const bestDash = scene.querySelector('[data-testid="hop-best-line"] > div');
+        return {
+          paper,
+          rim: oneBounce ? getComputedStyle(oneBounce).borderTopColor : null,
+          dash: ring ? getComputedStyle(ring).borderTopColor : null,
+          dashed: ring ? getComputedStyle(ring).borderTopStyle : null,
+          best: bestDash ? getComputedStyle(bestDash).backgroundColor : null,
+          bestEdge: bestDash ? getComputedStyle(bestDash).borderTopColor : null,
+        };
+      });
+      const { paper, rim, dash, dashed, best, bestEdge } = drawnColours;
+      await expect(page, `${size} at ${height}: a one-bounce platform drawn with a dashed ring (${dashed})`, rim !== null && dashed === "dashed");
+      if (rim === null || best === null) continue;
+      const outline = Math.max(contrast(rim, paper), contrast(dash, paper));
+      const line = Math.max(contrast(best, paper), contrast(bestEdge, paper));
+      readings.push(`${height} ${outline.toFixed(2)}/${line.toFixed(2)}`);
+      await expect(page, `${size} at ${height}: the dotted outline stands out from the page (${outline.toFixed(2)}:1 on ${paper})`, outline >= 3);
+      await expect(page, `${size} at ${height}: the BEST line stands out from the page (${line.toFixed(2)}:1 on ${paper})`, line >= 3);
+      await page.screenshot({ path: `${OUT}/hop-outline-${size}-at${height}.png` });
+      await page.clock.resume();
+    }
+    console.log(`Hop outline ${size}, height outline/BEST contrast: ${readings.join(", ")}`);
+  });
+}
+
 await browser.close();
 
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora; Hop's leaderboard has v2 and v1 (legacy) tabs."
+    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora; the dotted outline and BEST line stand out at every height from day through dusk to night, on a small and a big phone; Hop's leaderboard has v2 and v1 (legacy) tabs."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
