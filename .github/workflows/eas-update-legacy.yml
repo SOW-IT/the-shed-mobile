@@ -28,6 +28,11 @@ on:
     workflows: ["EAS Update"]
     types: [completed]
     branches: [main]
+  # TEMPORARY, removed before review: a test run from this branch to the
+  # legacy-test channel, since a new workflow can't be run by hand until it
+  # is on main.
+  push:
+    branches: [ci/dual-publish]
   workflow_dispatch:
     inputs:
       runtime_versions:
@@ -49,14 +54,14 @@ concurrency:
 
 env:
   DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-  LEGACY_RUNTIME_VERSIONS: ${{ inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS }}
-  TEST_CHANNEL: ${{ inputs.test_channel }}
+  LEGACY_RUNTIME_VERSIONS: ${{ github.event_name == 'push' && '97d51fa1726cbffc1241f67839f8c9319e9b5117,d1da5791a67cef4d58e462cffe8ce268bbbe7bc3' || inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS }}
+  TEST_CHANNEL: ${{ github.event_name == 'push' && 'legacy-test' || inputs.test_channel }}
 
 jobs:
   plan:
     name: Find the older builds
     if: >-
-      ${{ (inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS) != '' &&
+      ${{ (github.event_name == 'push' || inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS) != '' &&
       (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'cancelled')) }}
     runs-on: ubuntu-latest
