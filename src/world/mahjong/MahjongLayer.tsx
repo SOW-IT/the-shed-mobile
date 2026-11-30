@@ -2,7 +2,7 @@ import { worldColours } from "@/worldColours";
 import { fonts } from "@/theme";
 import type { Move } from "@shared/mahjong/play";
 import { CLAIM_SECONDS, mahjongSeatId, TURN_SECONDS, type MahjongTableId } from "@shared/mahjong/table";
-import type { Look } from "@shared/world";
+import { BUBBLE_MS, EMOTE_MS, type Look } from "@shared/world";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -14,27 +14,11 @@ import { BotFace } from "./Faces";
 import { MahjongLobby } from "./MahjongLobby";
 import { MahjongTable } from "./MahjongTable";
 import { botSeatUnder } from "./tap";
+import { useTableClock } from "./clock";
 import type { Mahjong, MahjongMine } from "./useMahjong";
 
 const { hud } = worldColours;
-const TICK_MS = 250;
-
 type Person = { memberId: string; isMe: boolean; seat?: string; look: Look; say?: { text: string; at: number }; act?: { emote: string; at: number } };
-
-const useClock = (serverNow: () => number, on: boolean) => {
-  const [now, setNow] = useState(serverNow);
-  useEffect(() => {
-    if (!on) return;
-    const tick = () => setNow(serverNow());
-    const first = setTimeout(tick, 0);
-    const id = setInterval(tick, TICK_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [on, serverNow]);
-  return now;
-};
 
 /** Whether the lobby is open for you: seated at a table that hasn't started. */
 export const inLobbyAt = (mine: MahjongMine | null, mySeat: string | undefined) => mine !== null && mine.phase === "lobby" && mySeat === mahjongSeatId(mine.table as MahjongTableId, mine.mySeat);
@@ -157,7 +141,15 @@ export const MahjongLayer = ({
     }
   }, [watch, watched, onStopWatching, onNote]);
   const counting = inLobby && mine?.startsAt != null;
-  const now = useClock(serverNow, playing || watching !== null || counting);
+  // The dice and the deal, and the start's countdown, move on every tick; the rest of the time the table renders only
+  // when the game changes or a bubble or emote at the table goes (the turn timer keeps its own clock).
+  const introNow = (playing ? mine?.hand?.stage.kind : watching?.hand?.stage.kind) === "intro";
+  const now = useTableClock(
+    serverNow,
+    playing || watching !== null || counting,
+    counting || introNow,
+    people.flatMap((p) => [p.say && p.say.at + BUBBLE_MS, p.act && p.act.at + EMOTE_MS])
+  );
   const stage = playing ? mine?.hand?.stage : undefined;
   const needsMe = playing && mine !== null && ((stage?.kind === "turn" && stage.seat === mine.mySeat) || (stage?.kind === "claim" && mine.hand?.mine?.offer != null && !mine.hand.mine.answered));
   const typing = useRef(keyboardOpen);
@@ -267,6 +259,7 @@ export const MahjongLayer = ({
           people={people}
           muted={muted}
           now={now}
+          serverNow={serverNow}
           nameOf={nameOf}
           top={safeTop + 6}
           bottom={bottom}
@@ -296,6 +289,7 @@ export const MahjongLayer = ({
           people={people}
           muted={muted}
           now={now}
+          serverNow={serverNow}
           nameOf={nameOf}
           top={safeTop + 6}
           bottom={bottom}

@@ -478,7 +478,6 @@ const AvatarView = ({
   shadow = true,
   swim = false,
   talk,
-  sway = false,
 }: {
   figure: Figure;
   pose: Pose;
@@ -491,14 +490,13 @@ const AvatarView = ({
   shadow?: boolean;
   swim?: boolean;
   talk?: boolean;
-  /** Breathe and sway gently while standing still (t keeps ticking). */
-  sway?: boolean;
 }) => {
   const { foot, s, up } = figure;
   const move = motion(doing, t);
   // Arms and feet move with the body: they swing and step on the stride
-  // that bobs it, and follow its sway standing still.
-  const limbs = limbsFor(swim ? undefined : stride, sway && !swim && !doing ? { t, seed } : null);
+  // that bobs it. Standing still, the stage breathes and sways the avatar
+  // as a whole, on the UI thread (Sway).
+  const limbs = limbsFor(swim ? undefined : stride, null);
   if (swim && !move.hands.l && !move.hands.r) {
     const reach = pose.walking ? 1 : 0.3;
     for (const e of [-1, 1] as const) {
@@ -2069,7 +2067,6 @@ export const Avatar = memo(
     a.shadow === b.shadow &&
     a.swim === b.swim &&
     a.talk === b.talk &&
-    a.sway === b.sway &&
     sameDoing(a.doing ?? null, b.doing ?? null)
 );
 

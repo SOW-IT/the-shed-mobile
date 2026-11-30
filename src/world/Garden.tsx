@@ -26,6 +26,7 @@ import {
   type Place,
   type Look,
   type Walk,
+  bodyScale,
 } from "@shared/world";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -45,7 +46,7 @@ import { Ellipse, Shape } from "./Shapes";
 import type { HighlightTarget, InteractivePropId } from "./tripTarget";
 import type { PlayingTag } from "./cafe";
 import { duelLookFor, type DuelView } from "./duel";
-import { AMBIENT_FRAME_MS, planClock, shouldRefreshClock, useFrameTicks } from "./frameClock";
+import { planClock, shouldRefreshClock, useFrameTicks } from "./frameClock";
 import { tagShown, useBatterySaver, useWorldName, useWorldSetting } from "./settings";
 import { layerOrder } from "./tags";
 import { tapTarget } from "./personHit";
@@ -56,6 +57,8 @@ import { animalFor, buildingFor, BUILDINGS } from "@shared/animals";
 import { animalAt, GoodThumb, PenAnimals, type PenAnimal } from "./Animals";
 import { penPoint, phaseFor, zoneOf, type PenCorners } from "./animalMotion";
 import { useGlide } from "./useGlide";
+import { Paddle, Sway, useSwayClock } from "./Sway";
+import type { SwayFrame } from "./swayTransform";
 import { seatAt } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
@@ -460,8 +463,10 @@ export const Garden = ({
     return pose ? !sitting[i] && !p.away && inWater(place, pose) : false;
   });
   // Everyone standing about breathes and sways a little, at the gentle
-  // ambient rate; not on battery saver.
+  // ambient rate; not on battery saver. That runs on the UI thread (Sway),
+  // so people standing about never render the stage.
   const swaying = !saver && !paused && (npcHere || people.some((p, i) => !p.away && Boolean(poses[i])));
+  const swayClock = useSwayClock(swaying);
   const animating =
     poses.some((pose) => pose && (pose.walking || pose.strideAmp > 0 || pose.turning)) ||
     swimmers.some((swimming, i) => swimming && poses[i]?.walking === true) ||
@@ -475,7 +480,6 @@ export const Garden = ({
   useFrameTicks(
     planClock({
       moving: animating,
-      ambient: swimmers.some(Boolean) || swaying,
       paused,
       now,
       saver,
@@ -497,10 +501,6 @@ export const Garden = ({
     setClockAt
   );
   const t = now / 1000;
-  // Standing still, the sway only needs the ambient rate: this clock moves
-  // 15 times a second, so a standing avatar's memo holds while someone else
-  // walks at full rate.
-  const ambientT = (Math.floor(now / AMBIENT_FRAME_MS) * AMBIENT_FRAME_MS) / 1000;
   const mine = me >= 0 ? poses[me] : null;
   const press = useRef<{
     x: number;
@@ -701,7 +701,15 @@ export const Garden = ({
   const actors: { depth: number; key: string; node: ReactNode; tag?: boolean }[] = [...propActors];
   if (npcHere) {
     const figure = figureFor(cam, NPC_POSE);
-    actors.push({ depth: figure.foot.depth, key: NPC.id, node: <Avatar figure={figure} pose={NPC_POSE} look={NPC.look} t={swaying ? ambientT : 0} seed={3} sway={swaying} /> });
+    actors.push({
+      depth: figure.foot.depth,
+      key: NPC.id,
+      node: (
+        <Sway clock={swayClock} seed={3} weight={swaying ? 1 : 0} frame={swayFrame(cam, figure, NPC.look, 0)}>
+          <Avatar figure={figure} pose={NPC_POSE} look={NPC.look} t={0} seed={3} />
+        </Sway>
+      ),
+    });
     const head = cam.project([NPC.x, headTop(NPC.look), NPC.z]);
     actors.push({ depth: figure.foot.depth, key: `${NPC.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={NPC_TAG} me={false} npc emoteRise={0} /> });
   }
@@ -905,7 +913,17 @@ export const Garden = ({
           <Avatar figure={figure} pose={turned} look={p.look} t={0} seed={seed} stride={stride} />
         </View>
       ) : (
-        <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d || (swimming && !saver) ? t : swaying ? ambientT : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} swim={swimming} talk={talking[i]} sway={swaying} />
+        // Standing about, the breath and sway are Sway's, on the UI thread.
+        // Someone in the water paddling in place strokes on a clock of their own (Paddle).
+        <Sway clock={swayClock} seed={seed} weight={swaying && !swimming && !d ? 1 - pose.strideAmp : 0} frame={swayFrame(cam, figure, p.look, seatRise)}>
+          {swimming ? (
+            <Paddle live={!saver && !paused && !pose.walking && !(pose.strideAmp > 0) && !d} t={saver && !pose.walking && !(pose.strideAmp > 0) && !d ? 0 : t} serverNow={serverNow}>
+              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} />}
+            </Paddle>
+          ) : (
+            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} />
+          )}
+        </Sway>
       ),
     });
     const duelLook = duelLooks[i];
@@ -1298,6 +1316,17 @@ const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingI
 };
 
 const ANIMAL_REACH = 1.1;
+
+/** Where Sway leans an avatar from: its body's foot (raised by a stride's bob or a seat), not the ground. */
+const swayFrame = (cam: ReturnType<typeof makeCamera>, figure: ReturnType<typeof figureFor>, look: Look, seatRise: number): SwayFrame => ({
+  width: cam.width,
+  height: cam.height,
+  footX: figure.foot.x,
+  footY: figure.foot.y - (figure.bob + seatRise) * figure.up,
+  s: figure.s,
+  up: figure.up,
+  bodyHeight: bodyScale(look).height,
+});
 
 const NPC_POSE = { x: NPC.x, z: NPC.z, heading: NPC.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
 const NPC_TAG = "☕ Sijin Y.";
