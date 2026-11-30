@@ -27,20 +27,21 @@ export const satIn = (me: Me | undefined, seat: { x: number; z: number } | null,
 
 /**
  * The seat you're sitting on: your seat once your walk there has ended,
- * undefined while you're still walking over. It turns over at the moment
- * you arrive, by the page's own clock, so a menu that waits for the sit
- * opens as the sit pose starts.
+ * undefined while you're still walking over. A timer on the page's clock
+ * marks the arrival, so a menu that waits for the sit opens as the sit pose
+ * starts (on the next frame when you're already there). The arrival is kept
+ * in state rather than read from the clock while rendering, which the React
+ * Compiler would memoize.
  */
 export const useSatIn = (me: Me | undefined, seat: { x: number; z: number } | null, serverNow: () => number): string | undefined => {
   const at = sitsAt(me, seat);
-  const [, wake] = useState(0);
-  const sat = satIn(me, seat, serverNow());
+  const [reached, setReached] = useState<number | null>(null);
   useEffect(() => {
-    if (at === null || sat !== undefined) return;
-    const id = setTimeout(() => wake((n) => n + 1), Math.max(0, at - serverNow()) + 16);
+    if (at === null) return;
+    const id = setTimeout(() => setReached(at), Math.max(0, at - serverNow()));
     return () => clearTimeout(id);
-  }, [at, sat, serverNow]);
-  return sat;
+  }, [at, serverNow]);
+  return at !== null && reached === at ? me?.seat : undefined;
 };
 
 /** Whether the lobby is open for you: seated at a table that hasn't started. */
