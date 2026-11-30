@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { postToChat } from "./lib/chatCards.mjs";
 import { usageMessage } from "./lib/chatMessages.mjs";
 import { databaseBandwidthByDeployment } from "./lib/usageRows.mjs";
@@ -15,9 +16,31 @@ const FUNCTION_USAGE_QUERY_ID =
   process.env.CONVEX_FUNCTION_USAGE_QUERY_ID || "76c86baa-418e-4d7f-ac21-46f397030595";
 
 const token = process.env.CONVEX_ACCESS_TOKEN;
-if (!token) {
-  console.error("CONVEX_ACCESS_TOKEN is not set.");
+const dryRun = process.argv.includes("--dry-run");
+const repoSecretsUrl = `${process.env.GITHUB_SERVER_URL || "https://github.com"}/${
+  process.env.GITHUB_REPOSITORY || "SOW-IT/the-shed-mobile"
+}/settings/secrets/actions`;
+
+// The job summary is what someone opening the failed run sees first.
+const summary = (markdown) => {
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
+};
+
+const fail = (message, details = []) => {
+  console.error(`::error::${message}`);
+  for (const line of details) console.error(line);
+  summary([`## Convex usage check failed`, "", message, "", ...details].join("\n"));
   process.exit(1);
+};
+
+// Convex has no documented API for team usage. The Deployment API's beta
+// get_current_usage would take the deploy key, but answers 404 on this
+// deployment (Nov 2026), so this reads the dashboard's usage query, which
+// needs a team access token.
+if (!token) {
+  fail("CONVEX_ACCESS_TOKEN is not set, so Convex usage can't be read.", [
+    `Add the repository secret CONVEX_ACCESS_TOKEN at ${repoSecretsUrl}: a team access token for the Convex team that owns the project, created at https://dashboard.convex.dev/team/settings/access-tokens by a team member who can view usage. The check only reads usage with it.`,
+  ]);
 }
 
 const isoDate = (date) => date.toISOString().slice(0, 10);
@@ -40,7 +63,11 @@ const fetchFunctionUsage = async (from, to) => {
     headers: { Authorization: `Bearer ${token}`, Origin: "https://dashboard.convex.dev" },
   });
   if (!response.ok) {
-    throw new Error(`Usage query failed: HTTP ${response.status} ${await response.text()}`);
+    const hint =
+      response.status === 401 || response.status === 403
+        ? ` CONVEX_ACCESS_TOKEN was refused: it may be expired, revoked, or from someone who can't view team ${TEAM_ID}'s usage. Replace it at ${repoSecretsUrl}.`
+        : "";
+    throw new Error(`Usage query failed: HTTP ${response.status} ${(await response.text()).slice(0, 300)}.${hint}`);
   }
   const rows = await response.json();
   if (!Array.isArray(rows) || (rows.length > 0 && !Array.isArray(rows[0]))) {
@@ -100,7 +127,14 @@ const run = async () => {
 
   const text = lines.join("\n");
   console.log(text);
-  if (warnings.length > 0) console.log(`WARNING: ${warnings.join("; ")}`);
+  if (warnings.length > 0) console.log(`::warning::Convex usage: ${warnings.join("; ")}`);
+  summary(
+    [
+      warnings.length > 0 ? `## Convex usage warning: ${warnings.join("; ")}` : "## Convex usage",
+      "",
+      ...lines.map((line) => `- ${line}`),
+    ].join("\n")
+  );
 
   const always = process.env.CONVEX_USAGE_ALWAYS_POST === "true";
   if (warnings.length > 0 || always) {
@@ -116,15 +150,18 @@ const run = async () => {
         warnings,
         usageUrl: "https://dashboard.convex.dev",
       }),
-      dryRun: process.argv.includes("--dry-run"),
+      dryRun,
       what: "the Convex usage report",
     });
     if (result === "failed") throw new Error("Google Chat post failed.");
+    // A warning nobody hears is the silent green this check exists to avoid.
+    if (result === "skipped" && warnings.length > 0) {
+      fail(`Convex usage warning (${warnings.join("; ")}), and GOOGLE_CHAT_WEBHOOK_URL isn't set, so nobody was told.`, [
+        `Add GOOGLE_CHAT_WEBHOOK_URL at ${repoSecretsUrl}.`,
+      ]);
+    }
   }
   if (warnings.length > 0 && process.env.CONVEX_USAGE_FAIL_ON_WARNING === "true") process.exit(2);
 };
 
-run().catch((error) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
-});
+run().catch((error) => fail(error instanceof Error ? error.message : String(error)));
