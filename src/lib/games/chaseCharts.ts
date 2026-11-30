@@ -118,13 +118,19 @@ export const gapsLaid = (seeds = 200, corners = 40) => {
 
 /** Corner times along one run: the new spread, and the old even one (drawn the old way, on the same seed). */
 export const cornerTimes = (seed: number, seconds: number) => {
+  // Time to run from one distance to another, step by step as the speed rises (as paceAlong runs).
+  const runTime = (from: number, to: number, step = 0.5) => {
+    let t = 0;
+    for (let d = from; d < to; d += step) t += Math.min(step, to - d) / speedAt(d);
+    return t;
+  };
   const now: number[] = [];
   let seg = makeSegment(seed);
-  let t = seg.length / speedAt(0);
+  let t = runTime(0, seg.length);
   while (t < seconds) {
     now.push(t);
     seg = outOf(seg, seg.turn);
-    t += seg.length / speedAt(seg.from);
+    t += runTime(seg.from, seg.from + seg.length);
   }
   const old: number[] = [];
   const rng = { seed };

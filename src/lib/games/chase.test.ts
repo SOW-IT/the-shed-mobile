@@ -220,6 +220,15 @@ describe("the track", () => {
     }
   });
 
+  test("a gap is never shorter than the room for its corner at the speed where it ends, from anywhere in a run", () => {
+    for (let from = 0; from <= 200_000; from += from < 2_000 ? 7 : 997) {
+      for (const seconds of [0, CHASE.segment.gaps.short.seconds[0], CHASE.segment.gaps.medium.seconds[0]]) {
+        const length = gapLength(seconds, from);
+        expect({ from, seconds, ok: length >= turnRoom(speedAt(from + length)) }).toEqual({ from, seconds, ok: true });
+      }
+    }
+  });
+
   test("the same seed lays the same gaps; a different seed, different ones", () => {
     const gapsOf = (seed: number) => segmentsOf(seed, 30).map((seg) => `${seg.gap}:${seg.length}`);
     expect(gapsOf(5)).toEqual(gapsOf(5));

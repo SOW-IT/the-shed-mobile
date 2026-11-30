@@ -5,7 +5,7 @@
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
 import { useBoardReach } from "@/components/games/boardReach";
 import { fonts } from "@/theme";
-import { memo, useMemo } from "react";
+import { Fragment, memo, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { huggingOf, type ChaseState } from "@/lib/games/chase";
 import { CHASE } from "@/lib/games/chaseTuning";
@@ -120,7 +120,12 @@ export const ChaseStage = memo(function ChaseStage({
       {/* Each shape straight on the board, with no view round each thing's shapes: a frame has hundreds. */}
       {scene.items.map((item) =>
         "prims" in item ? (
-          item.prims.map((prim) => <Shape key={`${item.key}/${prim.key}`} prim={prim} />)
+          // A fragment adds no view, and keeps each thing's shapes together when the things around it come and go.
+          <Fragment key={item.key}>
+            {item.prims.map((prim) => (
+              <Shape key={prim.key} prim={prim} />
+            ))}
+          </Fragment>
         ) : (
           <Placed
             key={item.key}

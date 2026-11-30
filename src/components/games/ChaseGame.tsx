@@ -20,7 +20,7 @@ import {
   worldAt,
 } from "@/lib/games/chase";
 import { touchDown, touchMove } from "@/lib/games/chaseTouch";
-import { frameLines, newFrameMeter, noteFrame, pauseMeter } from "@/lib/games/frameMeter";
+import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
@@ -291,6 +291,8 @@ export const ChaseGame = ({
     // The corner drill is always the same course, so a check knows which way its first corner turns.
     const seed = cornerDrill ? CORNER_DRILL_SEED : newSeed();
     current.begin(lanes ? clearFirstStretch(newChase(seed)) : newChase(seed), unsaved);
+    // Each run is metered on its own: Play again starts the readings afresh (a pause keeps them).
+    resetMeter(meter);
   };
 
   const move = (way: Swipe) => {

@@ -23,6 +23,12 @@ export const noteFrame = (meter: FrameMeter, now: number, groups: readonly strin
   }
 };
 
+/** A new run: its readings start from nothing, so one run's frames never mix with the last's. */
+export const resetMeter = (meter: FrameMeter) => {
+  meter.frames.clear();
+  meter.last = null;
+};
+
 /** A pause (the leave dialog, the app in the background) isn't a slow frame: the next frame starts the clock again. */
 export const pauseMeter = (meter: FrameMeter) => {
   meter.last = null;

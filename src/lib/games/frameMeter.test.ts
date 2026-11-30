@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { frameLines, frameStats, newFrameMeter, noteFrame, pauseMeter } from "./frameMeter";
+import { frameLines, frameStats, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "./frameMeter";
 
 describe("frame meter", () => {
   test("times each frame from the one before, under all and its groups", () => {
@@ -14,6 +14,16 @@ describe("frame meter", () => {
     // The 33 ms frame dropped one: one of three vsyncs missed.
     expect(stats.all.dropped).toBeCloseTo(1 / 3);
     expect(stats.start.dropped).toBe(0);
+  });
+
+  test("a new run starts from nothing: the last run's frames aren't in its readings", () => {
+    const meter = newFrameMeter();
+    noteFrame(meter, 0, ["start"]);
+    noteFrame(meter, 16, ["start"]);
+    resetMeter(meter);
+    noteFrame(meter, 100, []);
+    noteFrame(meter, 133, []);
+    expect(frameStats(meter)).toEqual([expect.objectContaining({ group: "all", frames: 1, worst: 33 })]);
   });
 
   test("a pause starts the clock again, so it isn't counted as a slow frame", () => {

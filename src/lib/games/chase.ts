@@ -255,9 +255,11 @@ const pickGap = (rng: { seed: number }, prev: Segment): Gap => {
 
 /** A stretch's length for a gap drawn `seconds` long, starting `from` units into the run: never less than the room for its corner. */
 export const gapLength = (seconds: number, from: number) => {
-  const speed = speedAt(from);
-  const rough = seconds * speed;
-  return Math.ceil(Math.max(rough, turnRoom(speedAt(from + rough))) / 2) * 2;
+  const rough = seconds * speedAt(from);
+  let length = Math.ceil(rough / 2) * 2;
+  // The room is for the speed at the corner itself, which a longer stretch makes a little higher.
+  while (length < turnRoom(speedAt(from + length))) length += 2;
+  return length;
 };
 
 /** The least distance between one row's start and the next, at a speed. */
