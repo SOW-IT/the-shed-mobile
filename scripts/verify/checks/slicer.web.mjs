@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// Slicer, driven on the web: the start card, a practice run that opens with
+// Slicer, driven on the web, in a landscape window (it's played sideways):
+// the start card, a practice run that opens with
 // three tomatoes hanging still (?hang=1, test builds only, never saved)
 // sliced in one fast mouse swipe for a combo, a tap that doesn't slice, the
 // leave dialog pausing a run, a run left alone losing its three lives to
 // falling produce with Go back to the Games list, a run that plays itself
-// (?autoplay=) to its end, and each still preview (?preview=).
+// (?autoplay=) to its end, and each still preview (?preview=). On a touch
+// phone held upright the game is drawn turned a quarter turn, as on an
+// iPhone: there a swipe down the screen slices across the board.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -25,8 +28,16 @@ const browser = await chromium.launch();
 const failures = [];
 const consoleErrors = [];
 
-const run = async (label, steps) => {
-  const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 } });
+const LANDSCAPE = { viewport: { width: 844, height: 390 } };
+// A phone held upright: a coarse pointer, so the game is drawn turned.
+const UPRIGHT_PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+
+const run = async (label, steps, device = LANDSCAPE) => {
+  const context = await browser.newContext({ ...PINNED, ...device });
+  // A browser with touch looks like an iPad, so the page's first load tries to open the app and then goes to
+  // the App Store (src/app/+html.tsx). Record that it has already tried.
+  await context.addInitScript(() => sessionStorage.setItem("shedAppBounce", "1"));
+  const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on("pageerror", (error) => consoleErrors.push(`${label}: ${String(error).split("\n")[0]}`));
   try {
@@ -35,7 +46,7 @@ const run = async (label, steps) => {
     failures.push(`${label}: ${String(error).split("\n")[0]}`);
     await page.screenshot({ path: `${OUT}/failed-${label}.png` }).catch(() => {});
   } finally {
-    await page.close();
+    await context.close();
   }
 };
 
@@ -103,6 +114,35 @@ await run("hang", async (page) => {
   await expect(page, "the hanging start is a practice run", page.getByText("Practice run. Not saved.").first().isVisible());
 });
 
+await run(
+  "turned",
+  async (page) => {
+    await page.goto(`${BASE}/games/slicer?hang=1`);
+    await ready(page);
+    await painted(page);
+    await page.screenshot({ path: `${OUT}/slicer-turned-start.png` });
+    const area = await id(page, "game-play-area").boundingBox();
+    await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2);
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="slicer-piece-tomato"]').length === 3);
+    // Turned, the row of tomatoes runs down the screen.
+    const boxes = await page.locator('[data-testid="slicer-piece-tomato"]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    const xs = boxes.map((b) => b.x + b.width / 2);
+    const ys = boxes.map((b) => b.y + b.height / 2);
+    await expect(page, `turned, the hanging tomatoes stand in a column (x ${xs.map(Math.round)}, y ${ys.map(Math.round)})`, Math.max(...xs) - Math.min(...xs) < 4 && Math.max(...ys) - Math.min(...ys) > 100);
+    const x = xs[0];
+    await page.mouse.move(x, area.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(x, area.y + area.height - 4, { steps: 8 });
+    await page.mouse.up();
+    await expect(page, "turned, one swipe down the screen slices all three", page.waitForFunction(() => document.querySelectorAll('[data-testid="slicer-piece-tomato"]').length === 0, null, { timeout: 5000 }).then(() => true, () => false));
+    await painted(page);
+    await page.screenshot({ path: `${OUT}/slicer-turned-sliced.png` });
+    const after = await score(page);
+    await expect(page, `turned, three tomatoes and the combo score 6 (${after})`, after === 6);
+  },
+  UPRIGHT_PHONE
+);
+
 await run("miss-three", async (page) => {
   await page.goto(`${BASE}/games`);
   await id(page, "games-open-slicer").click();
@@ -158,7 +198,7 @@ for (const error of consoleErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Slicer: the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, and every preview."
+    ? "Slicer: the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, every preview, and a swipe down a phone held upright slicing across the turned board."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

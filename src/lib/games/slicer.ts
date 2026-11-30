@@ -27,24 +27,27 @@ export const isHazard = (kind: ItemKind): kind is HazardKind => kind === "hive" 
  * the watermelon is big, heavy and low.
  */
 export const KINDS: Record<ItemKind, { r: number; points: number; apex: readonly [number, number] }> = {
-  lettuce: { r: 30, points: 1, apex: [0.2, 0.42] },
-  tomato: { r: 26, points: 1, apex: [0.15, 0.4] },
-  carrot: { r: 24, points: 2, apex: [0.12, 0.35] },
-  strawberry: { r: 19, points: 3, apex: [0.1, 0.3] },
-  pumpkin: { r: 36, points: 2, apex: [0.3, 0.5] },
-  watermelon: { r: 42, points: 2, apex: [0.35, 0.55] },
+  lettuce: { r: 40, points: 1, apex: [0.2, 0.42] },
+  tomato: { r: 35, points: 1, apex: [0.15, 0.4] },
+  carrot: { r: 32, points: 2, apex: [0.12, 0.35] },
+  strawberry: { r: 26, points: 3, apex: [0.1, 0.3] },
+  pumpkin: { r: 48, points: 2, apex: [0.3, 0.5] },
+  watermelon: { r: 56, points: 2, apex: [0.35, 0.55] },
   // The golden pumpkin: rare, and worth a lot.
-  golden: { r: 34, points: 25, apex: [0.15, 0.3] },
+  golden: { r: 46, points: 25, apex: [0.15, 0.3] },
   // Josh K.'s watering can: a frenzy, a burst of produce from both sides.
-  can: { r: 28, points: 5, apex: [0.18, 0.35] },
-  hive: { r: 30, points: 0, apex: [0.15, 0.45] },
-  gnome: { r: 30, points: 0, apex: [0.15, 0.45] },
+  can: { r: 38, points: 5, apex: [0.18, 0.35] },
+  hive: { r: 40, points: 0, apex: [0.15, 0.45] },
+  gnome: { r: 40, points: 0, apex: [0.15, 0.45] },
 };
 
 export const SLICER = {
   lives: 3,
-  /** Board pixels per second², at the start's pace. */
-  gravity: 700,
+  /**
+   * Board pixels per second², at the start's pace. Low, so pieces hang in
+   * the air on the landscape board (staging feedback: 700 fell too fast).
+   */
+  gravity: 300,
   /** The pace rises with each wave to this much faster. */
   speedStep: 0.035,
   maxSpeed: 1.45,
@@ -277,8 +280,10 @@ const randomToss = (rng: Rng, kind: ItemKind, wave: number, width: number, heigh
   const { r, apex } = KINDS[kind];
   const edge = r + SLICER.margin;
   const x = between(rng, edge, width - edge);
-  // Trickier arcs as the waves go on: wider drifts across the board.
-  const drift = width * Math.min(0.75, 0.22 + 0.045 * wave);
+  // Trickier arcs as the waves go on: wider drifts across the board. On a
+  // wide board the drift is held to what the height allows, so nothing
+  // flies sideways faster than it could be followed.
+  const drift = Math.min(width, 1.4 * height) * Math.min(0.75, 0.22 + 0.045 * wave);
   const xEnd = Math.min(width - edge, Math.max(edge, x + between(rng, -drift, drift)));
   const apexY = Math.max(SLICER.topClear + r, height * between(rng, apex[0], apex[1]));
   return { at, kind, required, ...aimed(kind, x, xEnd, apexY, height) };
@@ -366,8 +371,10 @@ const launch = (state: SlicerState, toss: { kind: ItemKind; x: number; vx: numbe
   slot.y = state.height + slot.r;
   slot.vx = toss.vx;
   slot.vy = toss.vy;
-  slot.angle = random(state) * 360;
-  slot.spin = (random(state) - 0.5) * 240;
+  // A hazard starts near upright, so its shape reads at once.
+  slot.angle = isHazard(toss.kind) ? (random(state) - 0.5) * 30 : random(state) * 360;
+  // A hazard barely turns, so it reads the right way up as it flies.
+  slot.spin = (random(state) - 0.5) * (isHazard(toss.kind) ? 50 : 240);
   slot.required = toss.required;
   slot.hit = false;
   slot.still = false;
@@ -427,7 +434,7 @@ const splash = (state: SlicerState, item: Item, count: number) => {
     drop.vx = item.vx * 0.3 + Math.cos(a) * speed;
     drop.vy = item.vy * 0.3 + Math.sin(a) * speed;
     drop.life = 1;
-    drop.size = 4 + random(state) * 6;
+    drop.size = 5 + random(state) * 8;
   }
 };
 
@@ -698,6 +705,21 @@ export const trailOf = (state: SlicerState, stroke: Stroke, into: { x: number; y
 };
 
 export const TRAIL_POINTS = TRAIL;
+
+/**
+ * A touch on the screen as a point on the board. `box` is the board's box on
+ * the screen. Turned a quarter turn clockwise, the board's left edge runs
+ * down the screen from the box's top-right corner, and its top runs leftward.
+ */
+export const boardPoint = (box: { x: number; y: number; w: number; h: number }, turned: boolean, boardWidth: number, pageX: number, pageY: number) => {
+  if (turned) {
+    const scale = box.h / boardWidth || 1;
+    return { x: (pageY - box.y) / scale, y: (box.x + box.w - pageX) / scale };
+  }
+  const scale = box.w / boardWidth || 1;
+  return { x: (pageX - box.x) / scale, y: (pageY - box.y) / scale };
+};
+
 
 // ---------------------------------------------------------------- self-play
 

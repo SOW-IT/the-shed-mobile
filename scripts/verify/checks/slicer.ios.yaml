@@ -1,6 +1,6 @@
 appId: au.org.sow.theshed
 ---
-# Slicer on a phone, by touch: the start card, a practice run (test builds
+# Slicer on a phone, by touch, held sideways: the start card, a practice run (test builds
 # only) that opens with three tomatoes hanging across the middle, sliced in
 # one finger swipe for a combo, then a real run left alone until three
 # pieces fall and the game-over card, and Go back to the Games list.
@@ -33,11 +33,15 @@ appId: au.org.sow.theshed
       id: slicer-piece-tomato
     timeout: 10000
 - takeScreenshot: "${OUT}/check-slicer-hanging"
-# One fast swipe across the middle of the board, through all three.
+# Slicer is played sideways: on a phone held upright the board is turned a
+# quarter turn, its top at the screen's right. The tomatoes hang across the
+# board at 45% of its height, so down the screen at about 48% of its width
+# (an iPhone's board is 340 high under a 53pt score bar, at scale 1). One
+# fast swipe down the screen goes across the board, through all three.
 - swipe:
-    start: "3%, 50%"
-    end: "97%, 50%"
-    duration: 200
+    start: "48%, 8%"
+    end: "48%, 94%"
+    duration: 250
 - takeScreenshot: "${OUT}/check-slicer-sliced"
 # Three tomatoes and the combo's three: 6. (The combo's callout is gone in
 # a second, quicker than a check can be sure to see it.)

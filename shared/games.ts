@@ -38,7 +38,7 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
   },
   slicer: {
     title: "Slicer",
-    blurb: "Swipe fast across the Garden's produce to slice it. Three or more in one swipe is a combo. Let three fall, or slice a beehive or Josh K.'s gnome, and you're out of lives.",
+    blurb: "Swipe fast across the Garden's produce to slice it. Three or more in one swipe is a combo. Let three fall, or slice a beehive or Josh K.'s gnome, and you're out of lives. Best sideways.",
   },
 };
 

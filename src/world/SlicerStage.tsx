@@ -16,8 +16,9 @@ import { SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type Sl
 import { slicer as sc } from "./palette";
 import { useBatterySaver } from "./settings";
 
-const HEDGE = 46;
-const LAWN = 34;
+// Shallow, on the landscape board, to leave the sky for the produce.
+const HEDGE = 34;
+const LAWN = 22;
 /** With less animation on, one juice drop in this many is drawn. */
 const CALM_DROP_SHARE = 3;
 
@@ -130,15 +131,15 @@ const Art = memo(function Art({ kind, r }: { kind: ItemKind; r: number }) {
     case "hive":
       return (
         <>
+          {/* The caution ring, a little outside the hit circle. */}
+          <View style={{ position: "absolute", left: -r * 0.25, top: -r * 0.25, width: d * 1.25, height: d * 1.25, borderRadius: r * 1.25, backgroundColor: sc.hiveHalo, borderWidth: Math.max(2, r * 0.07), borderColor: sc.hiveRing, borderStyle: "dashed" }} />
           {HIVE_BANDS.map((band) => (
             <View
               key={band.key}
-              style={{ position: "absolute", left: r * (1 - band.w), top: band.y * r, width: band.w * d, height: r * 0.5, borderRadius: r * 0.25, backgroundColor: band.light ? t.light : t.fruit, borderWidth: 1, borderColor: t.dark }}
+              style={{ position: "absolute", left: r * (1 - band.w), top: band.y * r, width: band.w * d, height: r * 0.5, borderRadius: r * 0.25, backgroundColor: band.light ? t.light : t.fruit, borderWidth: Math.max(1.5, r * 0.05), borderColor: t.dark }}
             />
           ))}
           <View style={{ position: "absolute", left: r * 0.72, top: r * 1.45, width: r * 0.56, height: r * 0.4, borderTopLeftRadius: r * 0.28, borderTopRightRadius: r * 0.28, backgroundColor: sc.hiveDoor }} />
-          <Bee x={-r * 0.35} y={r * 0.2} size={r * 0.42} />
-          <Bee x={d * 0.92} y={r * 0.7} size={r * 0.36} />
         </>
       );
     case "gnome":
@@ -174,13 +175,35 @@ const HIVE_BANDS = [
 ];
 
 const Bee = ({ x, y, size }: { x: number; y: number; size: number }) => (
-  <View style={{ position: "absolute", left: x, top: y, width: size, height: size * 0.7, borderRadius: size * 0.35, backgroundColor: sc.beeBand, borderWidth: size * 0.12, borderColor: sc.bee }} />
+  <View style={{ position: "absolute", left: x - size / 2, top: y - size * 0.35, width: size, height: size * 0.7 }}>
+    <View style={{ position: "absolute", left: size * 0.2, top: -size * 0.35, width: size * 0.45, height: size * 0.45, borderRadius: size * 0.25, backgroundColor: sc.beeWing }} />
+    <View style={{ width: size, height: size * 0.7, borderRadius: size * 0.35, backgroundColor: sc.beeBand, borderWidth: size * 0.12, borderColor: sc.bee }} />
+  </View>
 );
 
-const Piece = memo(function Piece({ kind, r, x, y, angle, testID }: { kind: ItemKind; r: number; x: number; y: number; angle: number; testID?: string }) {
+const BEE_PHASES = [
+  { key: "a", at: 0, size: 0.34 },
+  { key: "b", at: (Math.PI * 2) / 3, size: 0.3 },
+  { key: "c", at: (Math.PI * 4) / 3, size: 0.32 },
+];
+
+/** Three bees circling a hive, a third of a turn apart; still with less animation on. */
+const Bees = memo(function Bees({ r, t }: { r: number; t: number }) {
+  return (
+    <>
+      {BEE_PHASES.map((bee) => {
+        const a = bee.at + t * 2.4;
+        return <Bee key={bee.key} x={r + Math.cos(a) * r * 1.45} y={r + Math.sin(a) * r * 1.2} size={r * bee.size * 1.8} />;
+      })}
+    </>
+  );
+});
+
+const Piece = memo(function Piece({ kind, r, x, y, angle, bees, testID }: { kind: ItemKind; r: number; x: number; y: number; angle: number; bees?: number; testID?: string }) {
   return (
     <View testID={testID} pointerEvents="none" style={[styles.piece, { width: r * 2, height: r * 2, transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
       <Art kind={kind} r={r} />
+      {bees === undefined ? null : <Bees r={r} t={bees} />}
     </View>
   );
 });
@@ -287,21 +310,22 @@ const CLOUDS = [
   { key: "b", x: 0.62, y: 0.2, w: 120 },
   { key: "c", x: 0.32, y: 0.36, w: 72 },
 ];
-const FENCE_KEYS = Array.from({ length: 24 }, (_, i) => `post-${i}`);
-const BLOOM_SPOTS = Array.from({ length: 14 }, (_, i) => ({ key: `bloom-${i}`, x: (i * 0.37) % 1, y: 0.2 + ((i * 0.53) % 0.6), colour: sc.blooms[i % sc.blooms.length] }));
+// Enough posts for the widest board (GAME_VIEWS.slicer).
+const FENCE_KEYS = Array.from({ length: 52 }, (_, i) => `post-${i}`);
+const BLOOM_SPOTS = Array.from({ length: 24 }, (_, i) => ({ key: `bloom-${i}`, x: (i * 0.37) % 1, y: 0.2 + ((i * 0.53) % 0.6), colour: sc.blooms[i % sc.blooms.length] }));
 
 /** The Garden behind it all: sky, clouds, a picket fence, the hedge and the lawn. */
 const Backdrop = memo(function Backdrop({ width, height }: { width: number; height: number }) {
   const hedgeTop = height - HEDGE - LAWN;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: sc.sky }]}>
-      <View style={[styles.skyLow, { top: hedgeTop - 160, height: 200, backgroundColor: sc.skyLow }]} />
+      <View style={[styles.skyLow, { top: hedgeTop - 110, height: 140, backgroundColor: sc.skyLow }]} />
       {CLOUDS.map((cloud) => (
         <View key={cloud.key} style={[styles.cloud, { left: cloud.x * width, top: cloud.y * height, width: cloud.w, backgroundColor: sc.cloud }]} />
       ))}
-      <View style={[styles.fenceRail, { top: hedgeTop - 30, backgroundColor: sc.fence }]} />
-      <View style={[styles.fenceRail, { top: hedgeTop - 14, backgroundColor: sc.fence }]} />
-      <View style={[styles.fence, { top: hedgeTop - 40 }]}>
+      <View style={[styles.fenceRail, { top: hedgeTop - 24, backgroundColor: sc.fence }]} />
+      <View style={[styles.fenceRail, { top: hedgeTop - 11, backgroundColor: sc.fence }]} />
+      <View style={[styles.fence, { top: hedgeTop - 32 }]}>
         {FENCE_KEYS.map((key) => (
           <View key={key} style={[styles.post, { backgroundColor: sc.fence, borderColor: sc.fenceShade }]} />
         ))}
@@ -331,7 +355,18 @@ export const SlicerStage = ({ state, width, height }: { state: SlicerState; widt
         half.active ? <HalfPiece key={half.key} kind={half.kind} r={half.r} x={half.x} y={half.y} angle={half.angle} side={half.side} /> : null
       )}
       {state.items.map((item) =>
-        item.active ? <Piece key={item.key} testID={`slicer-piece-${item.kind}`} kind={item.kind} r={item.r} x={item.x} y={item.y} angle={item.angle} /> : null
+        item.active ? (
+          <Piece
+            key={item.key}
+            testID={`slicer-piece-${item.kind}`}
+            kind={item.kind}
+            r={item.r}
+            x={item.x}
+            y={item.y}
+            angle={item.angle}
+            bees={item.kind === "hive" && !item.hit ? (calm ? 0 : state.time) : undefined}
+          />
+        ) : null
       )}
       {state.drops.map((drop, i) =>
         drop.active && (!calm || i % CALM_DROP_SHARE === 0) ? <Drop key={drop.key} kind={drop.kind} x={drop.x} y={drop.y} size={drop.size} life={drop.life} /> : null
@@ -356,7 +391,7 @@ const styles = StyleSheet.create({
   cloud: { position: "absolute", height: 28, borderRadius: 14 },
   fence: { position: "absolute", left: -6, right: -6, flexDirection: "row", gap: 10 },
   fenceRail: { position: "absolute", left: 0, right: 0, height: 6 },
-  post: { width: 12, height: 44, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1 },
+  post: { width: 12, height: 36, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1 },
   hedge: { position: "absolute", left: 0, right: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   bloom: { position: "absolute", width: 8, height: 8, borderRadius: 4 },
   lawn: { position: "absolute", left: 0, right: 0 },

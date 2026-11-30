@@ -14,7 +14,7 @@ const DEVICES: Record<string, Device> = {
   desktop: { width: 1440, height: 900, top: 0, bottom: 0, touch: false },
 };
 
-const SIDEWAYS: readonly GameId[] = ["runner", "glider"];
+const SIDEWAYS: readonly GameId[] = ["runner", "glider", "slicer"];
 
 const roomOn = (game: GameId, device: Device) => {
   const tall = device.height - device.top - device.bottom;
@@ -37,7 +37,7 @@ const BORDERED: Record<GameId, readonly string[]> = {
   hop: ["iPhone SE", "iPad portrait", "desktop"],
   chase: ["iPhone SE", "iPad portrait", "desktop"],
   crossing: ["iPhone SE", "iPad portrait", "desktop"],
-  slicer: ["iPhone SE", "iPad portrait", "desktop"],
+  slicer: [],
 };
 
 describe("each game shows the same distance ahead on every screen, only bigger or smaller", () => {

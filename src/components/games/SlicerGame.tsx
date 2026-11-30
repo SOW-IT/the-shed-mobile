@@ -5,6 +5,7 @@ import {
   bladeMove,
   bladesUp,
   bladeUp,
+  boardPoint,
   hangingStart,
   newSlicer,
   previewSlicer,
@@ -21,9 +22,11 @@ import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, StyleSheet, View, type GestureResponderEvent, type NativeTouchEvent, type ViewInstance } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
+import { Sideways, useSideways } from "./Sideways";
 
 const c = fixedColours.games.slicer;
-const PHONE_BOARD = { width: GAME_VIEWS.slicer.size, height: 700 };
+/** Until the frame has measured: an iPhone held sideways. */
+const PHONE_BOARD = { width: 760, height: GAME_VIEWS.slicer.size };
 /** Haptics no closer together than this (ms), so a combo is a ripple, not a buzz. */
 const HAPTIC_GAP_MS = 45;
 
@@ -109,6 +112,8 @@ export const SlicerGame = ({
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
+  // Played sideways, like Mystic Man: turned a quarter turn on a phone held upright.
+  const { turned, insets } = useSideways();
   const preview = useMemo(() => previewSlicer(slicerScene ?? "start", width, height), [slicerScene, width, height]);
   // The run itself, changed in place; `run` is a fresh shallow copy each frame, so the board draws it.
   const sim = useRef<SlicerState | null>(null);
@@ -142,19 +147,17 @@ export const SlicerGame = ({
     setRun({ ...state });
   });
 
-  // Where the board is on screen, to turn a touch into board pixels.
+  // Where the board is on screen (its box there, which is turned when the
+  // game is), to turn a touch into board pixels.
   const boardView = useRef<ViewInstance>(null);
-  const rect = useRef({ x: 0, y: 0, scale: 1 });
+  const rect = useRef({ x: 0, y: 0, w: 0, h: 0 });
   const measure = useCallback(() => {
-    boardView.current?.measureInWindow((x, y, w) => {
-      if (w > 0) rect.current = { x, y, scale: w / width };
+    boardView.current?.measureInWindow((x, y, w, h) => {
+      if (w > 0 && h > 0) rect.current = { x, y, w, h };
     });
-  }, [width]);
-  useEffect(measure, [measure, phase]);
-  const toBoard = (pageX: number, pageY: number) => {
-    const { x, y, scale } = rect.current;
-    return { x: (pageX - x) / scale, y: (pageY - y) / scale };
-  };
+  }, []);
+  useEffect(measure, [measure, phase, turned]);
+  const toBoard = (pageX: number, pageY: number) => boardPoint(rect.current, turned, width, pageX, pageY);
 
   const latest = useLatest({ session, still: !!slicerScene, autoplay, hang, ready: !!LoadedStage, stageFailed, retryStage, width, height });
 
@@ -234,6 +237,7 @@ export const SlicerGame = ({
   );
 
   return (
+    <Sideways turned={turned}>
     <GameFrame
       game="slicer"
       background={c.sky}
@@ -250,10 +254,12 @@ export const SlicerGame = ({
       onExit={onExit}
       guard={guard}
       onLeaderboard={onLeaderboard}
+      insets={insets}
     >
       {LoadedStage ? <LoadedStage state={scene} width={width} height={height} /> : <View style={[styles.loadingBoard, { width, height }]} />}
       <View ref={boardView} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={measure} testID="slicer-touch-area" />
     </GameFrame>
+    </Sideways>
   );
 };
 

@@ -5,6 +5,7 @@ import {
   bladeDown,
   bladeMove,
   bladeUp,
+  boardPoint,
   clearOfHazards,
   HANG_Y,
   hangingStart,
@@ -27,9 +28,17 @@ import {
   type Wave,
 } from "./slicer";
 
+// Mechanics are checked on an abstract board; waves on the landscape boards
+// the game is played on (GAME_VIEWS.slicer: 340 high, 1.25 to 2.35 times as
+// wide with the score bar): the narrowest, an iPhone 15's and the widest.
 const W = 390;
 // The board's height on an iPhone SE, a common phone and a tall one.
-const HEIGHTS = [560, 700, 840];
+const BOARDS = [
+  { width: 491, height: 340 },
+  { width: 760, height: 340 },
+  { width: 924, height: 340 },
+];
+const L = BOARDS[1];
 
 /** A run with nothing coming, and one piece hanging at (x, y). */
 const withPiece = (kind: ItemKind, x = 200, y = 300) => {
@@ -147,8 +156,9 @@ describe("combos", () => {
     swipe(two, 10, 300, 380, 300);
     expect(two.score).toBe(2);
     const three = row(["tomato", "tomato", "tomato"]);
-    swipe(three, 10, 300, 165, 300);
-    swipe(three, 165, 300, 380, 300);
+    // The first two, then the third (at 200, reaching 165).
+    swipe(three, 10, 300, 150, 300);
+    swipe(three, 150, 300, 380, 300);
     expect(three.score).toBe(3);
     expect(three.combos).toBe(0);
   });
@@ -210,7 +220,7 @@ describe("hazards and lives", () => {
   });
 
   test("left alone, a run loses its three lives to falling produce and ends", () => {
-    const state = newSlicer(W, 700, 42);
+    const state = newSlicer(L.width, L.height, 42);
     let seconds = 0;
     while (!state.over && seconds < 60) {
       stepSlicer(state, 1 / 60);
@@ -249,10 +259,10 @@ describe("specials", () => {
 
 /** Waves for every seed and wave number, on every board. */
 const allWaves = function* () {
-  for (const height of HEIGHTS) {
+  for (const { width, height } of BOARDS) {
     for (let seed = 1; seed <= 60; seed++) {
       const rng = { seed };
-      for (let wave = 0; wave <= 40; wave++) yield { height, wave, made: makeWave(rng, wave, W, height) };
+      for (let wave = 0; wave <= 40; wave++) yield { width, height, wave, made: makeWave(rng, wave, width, height) };
     }
   }
 };
@@ -292,7 +302,7 @@ const reachableClearOfHazards = (made: Wave, height: number) => {
 
 describe("the wave generator is fair", () => {
   test("every piece of produce is on the board long enough to slice, inside its edges and below the lives", () => {
-    for (const { height, made } of allWaves()) {
+    for (const { width, height, made } of allWaves()) {
       for (const toss of made.tosses) {
         if (toss.required) expect(visibleSeconds(toss, made.speed)).toBeGreaterThanOrEqual(SLICER.minVisible);
         const apex = tossAt(toss, -toss.vy / SLICER.gravity, height);
@@ -301,7 +311,7 @@ describe("the wave generator is fair", () => {
         for (const t of [0, 0.25, 0.5, 0.75, 1].map((k) => k * flight)) {
           const at = tossAt(toss, t, height);
           expect(at.x).toBeGreaterThanOrEqual(toss.r);
-          expect(at.x).toBeLessThanOrEqual(W - toss.r);
+          expect(at.x).toBeLessThanOrEqual(width - toss.r);
         }
       }
     }
@@ -386,7 +396,7 @@ describe("scores the server will take", () => {
 
   test("a run that slices everything scores well within the limit, over several seeds", () => {
     for (let seed = 1; seed <= 8; seed++) {
-      const state = newSlicer(W, 700, seed);
+      const state = newSlicer(L.width, L.height, seed);
       const step = autoStepTo(Number.POSITIVE_INFINITY);
       for (let i = 0; i < 60 * 240 && !state.over; i++) step(state, 1 / 60);
       expect(state.score).toBeGreaterThan(300);
@@ -395,7 +405,7 @@ describe("scores the server will take", () => {
   });
 
   test("a self-playing run stops slicing at its target, then lets three fall", () => {
-    const state = newSlicer(W, 700, 3);
+    const state = newSlicer(L.width, L.height, 3);
     const step = autoStepTo(60);
     for (let i = 0; i < 60 * 120 && !state.over; i++) step(state, 1 / 60);
     expect(state.over).toBe(true);
@@ -429,7 +439,7 @@ describe("previews", () => {
 
 describe("pools", () => {
   test("a long run reuses the same slots: nothing is added to the state as it plays", () => {
-    const state = newSlicer(W, 700, 9);
+    const state = newSlicer(L.width, L.height, 9);
     const sizes = () => [state.items.length, state.halves.length, state.drops.length, state.callouts.length, state.strokes.length, state.pending.length];
     const before = sizes();
     const firstItem = state.items[0];
@@ -456,5 +466,24 @@ describe("the hanging start, for checks", () => {
     expect(state.score).toBe(3 + 3 * SLICER.comboEach);
     for (let i = 0; i < 120; i++) stepSlicer(state, 1 / 60);
     expect(state.wave).toBe(1);
+  });
+});
+
+describe("touches on a game drawn sideways", () => {
+  test("a touch is turned back into the board's own directions", () => {
+    // Upright: a board 760 wide shown 380 wide at (10, 20).
+    expect(boardPoint({ x: 10, y: 20, w: 380, h: 170 }, false, 760, 200, 105)).toEqual({ x: 380, y: 170 });
+    // Turned a quarter turn clockwise: the same board's box on the screen is
+    // 170 wide and 380 tall. Its top-left corner is at the box's top-right,
+    // its x runs down the screen and its y runs leftward.
+    const box = { x: 10, y: 20, w: 170, h: 380 };
+    expect(boardPoint(box, true, 760, 180, 20)).toEqual({ x: 0, y: 0 });
+    expect(boardPoint(box, true, 760, 180, 400)).toEqual({ x: 760, y: 0 });
+    expect(boardPoint(box, true, 760, 10, 20)).toEqual({ x: 0, y: 340 });
+    // A swipe down the screen is a swipe across the board, left to right.
+    const a = boardPoint(box, true, 760, 95, 50);
+    const b = boardPoint(box, true, 760, 95, 350);
+    expect(b.x - a.x).toBe(600);
+    expect(b.y).toBe(a.y);
   });
 });
