@@ -277,7 +277,10 @@ export const DevotionalGroupsTab = () => {
                           {group.name}
                         </Text>
                         <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
-                          {formatGroupDateRange(group.startDate, group.endDate)} · {memberLabel(group.memberCount)}
+                          {formatGroupDateRange(group.startDate, group.endDate)}
+                        </Text>
+                        <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
+                          {memberLabel(group.memberCount)}
                         </Text>
                       </View>
                       <Ionicons name="chevron-forward" size={18} color={t.faint} />

@@ -402,7 +402,7 @@ export const PeoplePanel = ({
         </Animated.View>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.stack}>
           <Animated.View style={itemStyle(overlay, 1)}>
-            <Section>{`Here · ${placeLabel(place)}`}</Section>
+            <Section>{`Here in ${placeLabel(place)}`}</Section>
           </Animated.View>
           {people.length === 0 ? <Text style={styles.note}>Nobody else is here right now.</Text> : null}
           {people.map((p) => (

@@ -55,7 +55,7 @@ const invitee = (email) => id(`invite-person-${email}`);
 
 const openSettings = async () => {
   await page.getByRole("button", { name: "Group settings" }).click();
-  await page.getByText(`Members · ${MEMBERS}`).waitFor();
+  await page.getByText(`${MEMBERS} members`).waitFor();
 };
 // The row of someone waiting to join: the innermost block holding both their name and a Cancel button.
 const waitingRow = (name) =>
@@ -91,10 +91,10 @@ try {
   // A run that stopped after sending would leave Dara invited: take that back first.
   await openSettings();
   if ((await page.getByText("Dara Sweep", { exact: true }).count()) > 0) await cancelInvite("Dara Sweep");
-  expect(`Group settings doesn't show ${WAITING} waiting to join`, await shown(page.getByText(`Waiting to join · ${WAITING}`)));
+  expect(`Group settings doesn't show ${WAITING} waiting to join`, await shown(page.getByText(`${WAITING} waiting to join`)));
   await shot("settings");
   await id("sheet-close").click();
-  await gone(page.getByText(`Members · ${MEMBERS}`));
+  await gone(page.getByText(`${MEMBERS} members`));
 
   // Invite Members: who can be invited, and who's already there.
   await page.getByRole("button", { name: "Invite Members" }).first().click();
@@ -126,10 +126,10 @@ try {
 
   // She's waiting to join; cancelling puts the group back as the seed made it.
   await openSettings();
-  expect("Dara isn't waiting to join", await shown(page.getByText(`Waiting to join · ${WAITING + 1}`)));
+  expect("Dara isn't waiting to join", await shown(page.getByText(`${WAITING + 1} waiting to join`)));
   await shot("settings-waiting");
   expect("cancelling Dara's invite didn't take her off the list", await cancelInvite("Dara Sweep"));
-  expect("the group isn't back to the seed's invites", await shown(page.getByText(`Waiting to join · ${WAITING}`)));
+  expect("the group isn't back to the seed's invites", await shown(page.getByText(`${WAITING} waiting to join`)));
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
   await shot("failed").catch(() => {});

@@ -87,10 +87,17 @@ for (const size of SIZES) {
     // The arcade's games show your place beside your best.
     await page.goto(`${BASE}/world?sheet=arcade`);
     await id("world-arcade").waitFor();
+    await page.getByTestId("games-open-runner-place").waitFor({ timeout: 20_000 }).catch(() => {});
+    await expect("the arcade's Mystic Man card shows your best at its top right (2,050)", text("games-open-runner-best").then((t) => t === "2,050"));
+    await expect("and your place under it, on its own line (31st)", text("games-open-runner-place").then((t) => t === "31st"));
+    await expect("an unplayed game's card shows no score", (async () => (await page.getByTestId("games-open-shooter-best").count()) === 0)());
+    const cardsBox = async (game) => page.getByTestId(`games-open-${game}`).boundingBox();
+    const [first, second] = [await cardsBox("shooter"), await cardsBox("runner")];
     await expect(
-      "the arcade's Mystic Man row shows your place beside your best (Best 2,050 · 31st)",
-      page.getByTestId("games-open-runner").getByText(/Best 2,050 · 31st/).first().waitFor({ timeout: 20_000 }).then(() => true, () => false)
+      "the games sit two to a row, the same width",
+      first !== null && second !== null && Math.abs(first.y - second.y) < 2 && second.x > first.x + first.width - 1 && Math.abs(first.width - second.width) < 2
     );
+    await expect("a card is at least 44pt tall", first !== null && first.height >= 44);
 
     // The trophy turns the panel over to the hub, and the World stays behind.
     await id("games-open-leaderboard").click();
@@ -111,6 +118,35 @@ for (const size of SIZES) {
     await expect("the panel with a board fits the screen", fits());
     await settle();
     await shot("5-arcade-board");
+    // The list is what you came for: Play sits in the title bar, the podium is small and your best is one row.
+    const play = await id("leaderboard-play").boundingBox();
+    await expect("Play is in the panel's title bar, a 44pt target", play !== null && play.height >= 44 && play.width >= 44);
+    await expect("Play says which game it starts", id("leaderboard-play").getAttribute("aria-label").then((name) => name === "Play Mystic Man"));
+    await page.getByTestId("leaderboard-mine-place").waitFor({ timeout: 20_000 }).catch(() => {});
+    await expect("your best is one slim row: the score (2,050)", text("leaderboard-mine-score").then((t) => t === "2,050"));
+    await expect("and your place as an ordinal (31st)", text("leaderboard-mine-place").then((t) => t === "31st"));
+    const rowsInView = () =>
+      page.evaluate(() => {
+        const sheet = document.querySelector('[data-testid="world-arcade-leaderboard"]')?.getBoundingClientRect();
+        if (!sheet) return 0;
+        return [...document.querySelectorAll('[data-testid="leaderboard-row"]')].filter((row) => {
+          const box = row.getBoundingClientRect();
+          return box.height > 0 && box.left >= sheet.left - 1 && box.right <= sheet.right + 1 && box.top >= sheet.top && box.bottom <= sheet.bottom + 1;
+        }).length;
+      });
+    const wanted = size.name === "se" ? 3 : 4;
+    const seen_ = await rowsInView();
+    await expect(`at least ${wanted} of the list's rows show without scrolling (${seen_})`, seen_ >= wanted);
+    if (size.name === "pro-max") {
+      // An iPhone 17 Pro's screen, for the four rows the board promises there.
+      await page.setViewportSize({ width: 402, height: 874 });
+      await settle();
+      const onPro = await rowsInView();
+      await shot("5b-arcade-board-pro");
+      await expect(`at least 4 rows show on a Pro-size screen (${onPro})`, onPro >= 4);
+      await page.setViewportSize(size.viewport);
+      await settle();
+    }
     await expect("the panel shows the row of game logos", seen("leaderboard-logos"));
     await id("leaderboard-logo-flappy").click();
     await expect("tapping Flap's logo in the panel opens Flap's board", seen("leaderboard-page-flappy"));
@@ -126,8 +162,8 @@ for (const size of SIZES) {
     await page.goto(`${BASE}/games/leaderboard`);
     await expect("the Leaderboard opens on the hub", seen("leaderboard-hub"));
     await expect("the hub has no board open", (async () => (await page.getByTestId("leaderboard-logos").count()) === 0)());
-    await page.getByTestId("leaderboard-hub-leader-runner").getByText(/5,000/).first().waitFor({ timeout: 20_000 }).catch(() => {});
-    await expect("Mystic Man's row names its leader and their score", text("leaderboard-hub-leader-runner").then((t) => /\S+.* · 5,000/.test(t)));
+    await page.getByTestId("leaderboard-hub-leader-score-runner").getByText(/5,000/).first().waitFor({ timeout: 20_000 }).catch(() => {});
+    await expect("Mystic Man's row names its leader and their score", Promise.all([text("leaderboard-hub-leader-runner"), text("leaderboard-hub-leader-score-runner")]).then(([who, score]) => /\S/.test(who) && !who.includes("·") && score === "5,000"));
     await page.getByTestId("leaderboard-hub-place-runner").getByText(/You/).first().waitFor({ timeout: 20_000 }).catch(() => {});
     await expect("Mystic Man's row gives your place (You: 31st)", text("leaderboard-hub-place-runner").then((t) => t === "You: 31st"));
     await expect("Sky Shooter's row says you've no score yet", text("leaderboard-hub-place-shooter").then((t) => t === "No score yet"));
@@ -214,7 +250,7 @@ for (const size of SIZES) {
       if (!ok) failures.push(`${size.name}, signed out: ${what}`);
     };
     note("the hub lists the games", await page2.getByTestId("leaderboard-hub-runner").first().isVisible());
-    note("the hub names Mystic Man's leader", /5,000/.test((await page2.getByTestId("leaderboard-hub-leader-runner").first().textContent()) ?? ""));
+    note("the hub names Mystic Man's leader", /5,000/.test((await page2.getByTestId("leaderboard-hub-leader-score-runner").first().textContent()) ?? ""));
     note("the hub says scores need an account", await page2.getByText("Sign in and your scores go on the leaderboard.").first().isVisible());
     note("no row gives a place", (await page2.locator('[data-testid^="leaderboard-hub-place-"]').count()) === 0);
   } catch (error) {

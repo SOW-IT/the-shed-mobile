@@ -756,6 +756,44 @@ export const hopPage = (points: number, palette: HopPalette): HopPage & { dark: 
   return { ...mixed, dark: weights.night + weights.aurora > 0.5 };
 };
 
+// The dashed strokes: a one-bounce platform's outline, a moving platform's
+// track and the BEST line. Each is two tones, so one of them always stands
+// out from the page, whatever colour the page has got to.
+
+const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/** A "#rrggbb" colour's relative luminance (WCAG 2). */
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((at) => linear(parseInt(hex.slice(at, at + 2), 16) / 255));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** How far apart two colours are to the eye: 1 is the same, 21 black on white (WCAG 2). */
+export const contrast = (a: string, b: string) => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+/**
+ * The lowest contrast a dashed stroke may have with the page behind it:
+ * 3:1, WCAG's floor for the parts of a picture you need to see.
+ */
+export const DASH_CONTRAST_FLOOR = 3;
+
+/**
+ * The edge round each dash of the track and the BEST line: the ink or the
+ * chalk, whichever stands out more from this page. It swaps where the two
+ * are level, part way through dusk, so it never fades into the page as the
+ * page goes from day to night.
+ */
+export const dashEdge = (paper: string, ink: string, chalk: string) => (contrast(ink, paper) >= contrast(chalk, paper) ? ink : chalk);
+
+/** A moving platform's colour for its speed: slow, through the middle tone, to fast. */
+export const speedTone = (speed: number, tones: { slow: string; mid: string; fast: string }) => {
+  const share = speedShare(speed);
+  return share <= 0.5 ? blend(tones.slow, tones.mid, share * 2) : blend(tones.mid, tones.fast, share * 2 - 1);
+};
+
 /** The points the page's colour follows: the middle of the board. */
 export const pagePoints = (state: Pick<HopState, "camera" | "height">) => pointsAt(state.camera + state.height / 2);
 
@@ -783,11 +821,20 @@ export const HOP_PREVIEWS = [
   "high",
   "summit",
 ] as const;
-export type HopPreview = (typeof HOP_PREVIEWS)[number];
+/**
+ * The page at any height, `at` and the points it's coloured for (at4500 is
+ * part way from dusk to night), with every dashed thing on it: a one-bounce
+ * platform, a sliding one on its track, and the BEST line.
+ */
+type HeightPreview = `at${number}`;
+export type HopPreview = (typeof HOP_PREVIEWS)[number] | HeightPreview;
 
-export const isHopPreview = (value: string): value is HopPreview => (HOP_PREVIEWS as readonly string[]).includes(value);
+const HEIGHT_PREVIEW = /^at(\d{1,6})$/;
 
-const PREVIEW_POINTS: Record<HopPreview, number> = {
+export const isHopPreview = (value: string): value is HopPreview =>
+  (HOP_PREVIEWS as readonly string[]).includes(value) || HEIGHT_PREVIEW.test(value);
+
+const PREVIEW_POINTS: Record<(typeof HOP_PREVIEWS)[number], number> = {
   opening: 0,
   clouds: 2100,
   dusk: 3650,
@@ -817,7 +864,9 @@ const PREVIEW_POINTS: Record<HopPreview, number> = {
  * the thing it shows set just above you, part way through its animation.
  */
 export const previewHop = (preview: HopPreview, width: number, height: number): HopState => {
-  const points = PREVIEW_POINTS[preview];
+  const at = HEIGHT_PREVIEW.exec(preview);
+  if (at) return heightPreview(Number(at[1]), width, height);
+  const points = PREVIEW_POINTS[preview as (typeof HOP_PREVIEWS)[number]];
   const best = preview === "best" ? points + 60 : preview === "crossed" ? points - 10 : 0;
   const state = hopAt(width, height, 7, points, best);
   // Mid-jump, a little way up the board.
@@ -850,5 +899,24 @@ export const previewHop = (preview: HopPreview, width: number, height: number): 
     addEffect(state, { kind: "drop", boost: "propeller", x: state.x + 30, y: state.y + 40, vx: -90, facing: 1, at: state.time - 0.25 });
     addEffect(state, { kind: "drop", boost: "jetpack", x: state.x - 60, y: state.y + 10, vx: 90, facing: -1, at: state.time - 0.4 });
   }
+  return state;
+};
+
+/** A still moment whose page is coloured for `page` points, with each dashed thing in sight. */
+const heightPreview = (page: number, width: number, height: number): HopState => {
+  // The page follows the board's middle (pagePoints), which sits this far above the start.
+  const lift = (height * (0.5 - START_SHARE)) / HOP.unitsPerPoint;
+  const state = hopAt(width, height, 7, Math.max(0, page - lift), page + 20);
+  // Mid-jump, as the other previews.
+  state.time = 1;
+  state.y = state.base + 120;
+  state.top = state.y;
+  state.score = hopScore(state.top);
+  state.vy = 200;
+  state.landedAt = null;
+  const up = (share: number) => state.camera + height * share;
+  addPlatform(state, { kind: "oneBounce", x: width * 0.28, y: up(0.62), route: false });
+  const range = Math.min(70, width * 0.2);
+  addPlatform(state, { kind: "oneBounce", x: width * 0.62, y: up(0.78), route: false, track: { centre: width * 0.62, range, speed: 90, dir: 1 } });
   return state;
 };

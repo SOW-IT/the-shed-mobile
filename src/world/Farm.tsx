@@ -527,7 +527,8 @@ export type FarmCardData = {
   title: string;
   badge: string;
   tone: FarmCardTone;
-  detail?: string;
+  /** Under the title; a list puts each value on a line of its own. */
+  detail?: string | readonly string[];
   hint?: string;
   progress?: number;
   icon?: ReactNode;
@@ -572,11 +573,11 @@ export const PlotCard = ({
                 <View style={[styles.cardFill, { width: pct as `${number}%`, backgroundColor: palette.bar }]} />
               </View>
             ) : null}
-            {card.detail ? (
-              <Text style={styles.cardDetail} numberOfLines={1}>
-                {card.detail}
+            {(typeof card.detail === "string" ? [card.detail] : (card.detail ?? [])).map((line) => (
+              <Text key={line} style={styles.cardDetail} numberOfLines={1}>
+                {line}
               </Text>
-            ) : null}
+            ))}
             {card.hint ? (
               <Text style={[styles.cardHint, { color: palette.pillText }]} numberOfLines={1}>
                 {card.hint}
