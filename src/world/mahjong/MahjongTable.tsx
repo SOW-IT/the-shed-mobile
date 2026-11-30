@@ -21,6 +21,7 @@ import { pointsOnly } from "@shared/mahjong/coins";
 import { Arrive, Glow, Punch, useBeat } from "./Motion";
 import type { SharedValue } from "react-native-reanimated";
 import { Intro } from "./Intro";
+import { useTicking } from "./clock";
 import { handInTwoRows, useBatterySaver, useWorldSetting } from "../settings";
 import type { MahjongSeatView } from "./useMahjong";
 import { ACROSS_SEAT_HEIGHT, acrossHeightOf, acrossRows, CENTRE, DRAWN_GAP, HAND_GAP, MELD_GAP, meldOrder, meldRun, meldSize, PAD, pileCap, pileSizes, RIVER_GAP, SIDE_COLUMN, sideSpot, TABLE_GAP, tableLayout, type PileCounts } from "./layout";
@@ -40,6 +41,8 @@ type TableProps = {
   people: readonly Person[];
   muted: ReadonlySet<string>;
   now: number;
+  /** The server's time, for the turn timer's own clock. */
+  serverNow: () => number;
   nameOf: (name: string) => string;
   top: number;
   /** Room kept at the bottom for the World's chat bar. */
@@ -336,7 +339,9 @@ const Centre = ({ hand, forCoins }: { hand: HandView & { minFaan: number }; forC
  * oldest line (the newest is at the log's foot). Whose clock it is shows on
  * the table (the lit seat, or your claim chips) and is read out with it.
  */
-const Timer = ({ deadline, total, now, who, mine }: { deadline: number; total: number; now: number; who: string; mine: boolean }) => {
+const Timer = ({ deadline, total, serverNow, who, mine }: { deadline: number; total: number; serverNow: () => number; who: string; mine: boolean }) => {
+  // Its own clock: the bar and the seconds move on, and nothing else at the table renders for them.
+  const now = useTicking(serverNow);
   const left = Math.max(0, Math.min(1, (deadline - now) / total));
   const seconds = secondsLeft(deadline, now);
   return (
@@ -765,7 +770,7 @@ type Sizes = { key: string; across: number; side: number };
  * Each seat's bubble and emote show beside them. Watching (no seat), East
  * sits at the bottom and every hand is face down.
  */
-export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now, nameOf, top, bottom, busy, forCoins, minFaan, turnSeconds, claimSeconds, giveUpCost, chatLog, onMove, onAgain, onLeave }: TableProps) => {
+export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now, serverNow, nameOf, top, bottom, busy, forCoins, minFaan, turnSeconds, claimSeconds, giveUpCost, chatLog, onMove, onAgain, onLeave }: TableProps) => {
   // The space the table really has (on the web the World sits beside the app's menu), the window's until it's measured.
   const window_ = useWindowDimensions();
   const [space, setSpace] = useState<{ width: number; height: number } | null>(null);
@@ -986,7 +991,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
         </View>
         {deadline !== null ? (
           <View style={[styles.timerAt, { top: headerBottom }]} pointerEvents="none">
-            <Timer deadline={deadline} total={(stage.kind === "claim" ? claimSeconds : turnSeconds) * 1000} now={now} who={timerWho} mine={myTurn || choices !== null} />
+            <Timer deadline={deadline} total={(stage.kind === "claim" ? claimSeconds : turnSeconds) * 1000} serverNow={serverNow} who={timerWho} mine={myTurn || choices !== null} />
           </View>
         ) : null}
         <View style={[styles.mine, { paddingBottom: bottom }]} onLayout={(e) => setMineHeight(Math.ceil(e.nativeEvent.layout.height))}>
