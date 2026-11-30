@@ -1,20 +1,20 @@
 // The offline mini-games' ids, score limits and the queue of scores waiting
 // to go on the leaderboard. The app and the backend both read these, so a
 // score the app saves is one the server accepts.
-export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer"] as const;
+export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer", "snakes"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export const isGameId = (value: string): value is GameId =>
   (GAME_IDS as readonly string[]).includes(value);
 
 /**
- * Every game the backend keeps scores and players for: the games above, and
- * Snakes, whose backend goes out before the game. A merge publishes the app
- * over the air a few minutes before the production backend deploys
- * (AGENTS.md, "Backend first"), so the server must take Snakes' scores
- * before any phone can send one. Nothing on screen reads this list.
+ * Every game the backend keeps scores and players for. A game's backend can
+ * go out before the game (AGENTS.md, "Backend first"): a merge publishes the
+ * app over the air a few minutes before the production backend deploys.
+ * Then this list holds it ahead of GAME_IDS, as it did Slicer's (#673) and
+ * Snakes' (#675); today it's the same games. Nothing on screen reads this list.
  */
-export const SCORE_GAME_IDS = [...GAME_IDS, "snakes"] as const;
+export const SCORE_GAME_IDS = [...GAME_IDS] as const;
 export type ScoreGameId = (typeof SCORE_GAME_IDS)[number];
 
 export const isScoreGameId = (value: string): value is ScoreGameId =>
@@ -172,8 +172,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     slicer: { perSecond: 80, max: 2_000_000 },
     // Snakes: one bite a step at most, at the fastest pace, and every bite
     // grows the snake a square, so a run can't take more bites than the
-    // field has squares (its tuning, src/lib/games/snakesTuning.ts, checked
-    // by its tests, comes with the game).
+    // field has squares (src/lib/games/snakesTuning.ts, checked by its tests).
     snakes: { perSecond: 200, max: 15_000 },
   },
   3: {
@@ -314,7 +313,7 @@ export const parseQueue = (saved: string): QueuedScore[] => {
 
 export type LocalBests = Record<GameId, number>;
 
-export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0 };
+export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0 };
 
 /**
  * Saves bests with the reset and version each was made under, so a later reset
@@ -343,7 +342,7 @@ export const parseBests = (saved: string): LocalBests => {
       if (savedVersion !== CURRENT_GAME_VERSION[game]) return 0;
       return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
     };
-    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer") };
+    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer"), snakes: best("snakes") };
   } catch {
     return { ...NO_BESTS };
   }

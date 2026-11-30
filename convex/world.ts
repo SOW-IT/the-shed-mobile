@@ -93,7 +93,7 @@ import { IN_APP_MS, IN_APP_SCAN } from "../shared/appPresence";
 import { appPresenceOf } from "./presence";
 import { giveStarterSeeds } from "./farmData";
 
-// Shed World, the Garden. See docs/context/world.md for the write budget.
+// Shed World, the Garden. See docs/adr/0021-shed-world-garden-without-gl.md for the write budget.
 // Every mutation writes at most the caller's own state row, plus their
 // presence mark at most once every PRESENCE_TOUCH_MS, plus one chat line for
 // `say`. An action the rate limit turns away writes nothing.

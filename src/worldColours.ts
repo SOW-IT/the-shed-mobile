@@ -50,4 +50,9 @@ export const worldColours = {
     coin: "#F6C744",
     goBack: { bg: "#B8402F", text: "#FFFEF8", onDark: true },
   },
+  /** Snakes' own few: its score bar's ink and its Go back button (the garden snake's teal). */
+  snakes: {
+    ink: "#1F3A33",
+    goBack: { bg: "#2C7C8A", text: "#FFFEF8", onDark: true },
+  },
 } as const;
