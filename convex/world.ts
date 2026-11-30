@@ -1499,8 +1499,13 @@ const chatLineValidator = v.object({
   kind: v.optional(v.union(v.literal("join"), v.literal("leave"))),
 });
 
-/** Where an older page starts: just before this line (by time, then by when it was written). */
-const chatCursorValidator = v.object({ at: v.number(), id: v.id("worldChat") });
+/**
+ * Where an older page starts: just before this line (by time, then by when
+ * it was written), or with no `id`, at and before `at`.
+ */
+const chatCursorValidator = v.object({ at: v.number(), id: v.optional(v.id("worldChat")) });
+/** A page that stops on a line you can't see says only which minute it stopped in. */
+const HIDDEN_CURSOR_MS = 60_000;
 
 /**
  * The line a member in `roomId` may see for a row, or null: a private
@@ -1566,6 +1571,10 @@ export const chatLog = query({
  * CHAT_KEEP_MS ago. The app fetches it once per page as the log is scrolled
  * up, never as a subscription, so new lines don't re-run it. `next` is where
  * the page after this one starts, or null at the start of the week's chat.
+ * It never gives away a line the caller can't see: a page that stops on one
+ * (CHAT_PAGE_SCAN rows of someone's home, say) starts the next at the end of
+ * that minute, with no id, and the next page reads that minute again (the
+ * app shows each line once).
  */
 export const chatPage = query({
   args: { roomId: v.id("worldRooms"), before: chatCursorValidator },
@@ -1578,7 +1587,7 @@ export const chatPage = query({
     const see = await chatReader(ctx, roomId, me);
     // Lines written in the same millisecond as the cursor's come first, the
     // ones written before it; then everything older.
-    const from = await ctx.db.get("worldChat", before.id);
+    const from = before.id === undefined ? null : await ctx.db.get("worldChat", before.id);
     const same = ctx.db
       .query("worldChat")
       .withIndex("by_at", (q) => (from?.at === before.at ? q.eq("at", before.at).lt("_creationTime", from._creationTime) : q.eq("at", before.at)))
@@ -1589,13 +1598,23 @@ export const chatPage = query({
       .order("desc");
     const lines = [];
     let scanned = 0;
-    let last: Doc<"worldChat"> | null = null;
+    let last: { row: Doc<"worldChat">; seen: boolean } | null = null;
+    const ats: number[] = [];
+    const nextFrom = (stop: NonNullable<typeof last>) => {
+      if (stop.seen) return { at: stop.row.at, id: stop.row._id };
+      const minute = Math.ceil(stop.row.at / HIDDEN_CURSOR_MS) * HIDDEN_CURSOR_MS;
+      // The next page reads again what this one read in that minute. Only if
+      // that was all of it would it never move on; then the exact line it is.
+      const again = ats.filter((at) => at <= minute).length;
+      return minute < before.at && again < ats.length ? { at: minute } : { at: stop.row.at, id: stop.row._id };
+    };
     for (const rows of [same, older]) {
       for await (const row of rows) {
-        if (lines.length === CHAT_PAGE || scanned === CHAT_PAGE_SCAN) return { lines, next: last && { at: last.at, id: last._id } };
+        if (lines.length === CHAT_PAGE || scanned === CHAT_PAGE_SCAN) return { lines, next: last && nextFrom(last) };
         scanned++;
-        last = row;
+        ats.push(row.at);
         const line = await see(row);
+        last = { row, seen: line !== null };
         if (line && line.id !== before.id) lines.push(line);
       }
     }
