@@ -17,6 +17,10 @@ onFlowComplete:
     visible:
       id: games-open-flappy
     timeout: 30000
+# The screen before may have been a sideways game in landscape: let the
+# app finish turning upright, or the tap lands where the tile was mid-turn.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: games-open-flappy
 - extendedWaitUntil:
