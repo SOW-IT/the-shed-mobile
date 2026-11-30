@@ -1,3 +1,4 @@
+import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiBotMove, reversiStart } from "./cafeReversi";
 import { SEATS } from "./world";
 
 export const CAFE_GAMES = {
@@ -5,9 +6,10 @@ export const CAFE_GAMES = {
   ticTacToe: { label: "Tic-tac-toe", icon: "⭕" },
   dotsAndBoxes: { label: "Dots and Boxes", icon: "🔲" },
   fiveInARow: { label: "Five in a Row", icon: "⚫" },
+  reversi: { label: "Reversi", icon: "⚪" },
 } as const;
 export type CafeGameKind = keyof typeof CAFE_GAMES;
-export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow"];
+export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi"];
 export const isCafeGameKind = (value: unknown): value is CafeGameKind => typeof value === "string" && Object.hasOwn(CAFE_GAMES, value);
 export const CAFE_PLACE = "cafe";
 
@@ -33,6 +35,10 @@ export type CafeBoard = {
   missed: { a: number; b: number };
   last?: number;
   line?: number[];
+  /** Reversi: the discs the last move turned over. */
+  flipped?: number[];
+  /** Reversi: who had no move after the last one, so the other went again. */
+  passed?: Side;
 };
 
 const GRIDS = {
@@ -40,7 +46,8 @@ const GRIDS = {
   ticTacToe: { width: 3, height: 3, need: 3 },
   fiveInARow: { width: 13, height: 13, need: 5 },
 } as const;
-export const gridOf = (kind: Exclude<CafeGameKind, "dotsAndBoxes">) => GRIDS[kind];
+type GridKind = keyof typeof GRIDS;
+export const gridOf = (kind: GridKind) => GRIDS[kind];
 
 export const DOTS_BOXES = 4;
 const H_LINES = (DOTS_BOXES + 1) * DOTS_BOXES;
@@ -70,10 +77,11 @@ const boxesBeside = (line: number) => {
   return near;
 };
 
-const cellCount = (kind: CafeGameKind) => (kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height);
+const cellsOf = (kind: CafeGameKind) =>
+  kind === "reversi" ? reversiStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
 
 export const newBoard = (kind: CafeGameKind): CafeBoard => ({
-  cells: Array.from({ length: cellCount(kind) }, () => 0),
+  cells: cellsOf(kind),
   boxes: kind === "dotsAndBoxes" ? Array.from({ length: DOTS_BOXES * DOTS_BOXES }, () => 0) : [],
   turn: "a",
   missed: { a: 0, b: 0 },
@@ -121,7 +129,7 @@ const refuse = (reason: string): Refused => ({ ok: false, reason });
 const full = (cells: readonly number[]) => cells.every((cell) => cell !== 0);
 const fresh = (board: CafeBoard, side: Side) => ({ ...board, missed: { ...board.missed, [side]: 0 } });
 
-const placeOnGrid = (kind: Exclude<CafeGameKind, "dotsAndBoxes">, board: CafeBoard, side: Side, index: number): Moved => {
+const placeOnGrid = (kind: GridKind, board: CafeBoard, side: Side, index: number): Moved => {
   const { width, height, need } = GRIDS[kind];
   const cells = [...board.cells];
   cells[index] = markOf(side);
@@ -156,9 +164,29 @@ const drawLine = (board: CafeBoard, side: Side, index: number): Moved => {
   return { ok: true, board: next, winner: boxesWinner(boxes) };
 };
 
+const sideOfMark = (mark: number): Side => (mark === 1 ? "a" : "b");
+
+const playDisc = (board: CafeBoard, side: Side, move: number): MoveResult => {
+  const played = playReversi(board.cells, move, markOf(side));
+  if (!played) return refuse(board.cells[move] === 0 ? "That doesn't turn any over." : "You can't go there.");
+  const { missed } = fresh(board, side);
+  const next: CafeBoard = {
+    cells: played.cells,
+    boxes: board.boxes,
+    turn: sideOfMark(played.next),
+    missed,
+    last: move,
+    flipped: played.flipped,
+    ...(played.passed ? { passed: sideOfMark(played.passed) } : {}),
+  };
+  if (played.winner === undefined) return { ok: true, board: next };
+  return { ok: true, board: next, winner: played.winner === 0 ? "draw" : sideOfMark(played.winner) };
+};
+
 export const applyMove = (kind: CafeGameKind, board: CafeBoard, side: Side, move: number): MoveResult => {
   if (board.turn !== side) return refuse("It's not your turn.");
   if (!Number.isInteger(move) || move < 0) return refuse("You can't go there.");
+  if (kind === "reversi") return move < REVERSI_SIZE * REVERSI_SIZE ? playDisc(board, side, move) : refuse("You can't go there.");
   if (kind === "fourInARow") {
     if (move >= GRIDS.fourInARow.width) return refuse("You can't go there.");
     const row = dropRow(board.cells, move);
@@ -180,9 +208,30 @@ const openLines = (board: CafeBoard) => board.cells.flatMap((cell, index) => (ce
 
 type TimedOut = { board: CafeBoard; winner?: Winner; why: "played" | "timeout" };
 
+const pickOf = <T>(list: readonly T[], random: () => number) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+
+// Reversi's clock plays a random legal square for that player. It always has
+// one: a player with none is passed over as soon as the move before is made.
+const timeOutReversi = (board: CafeBoard, random: () => number): TimedOut => {
+  const side = board.turn;
+  const open = legalMoves(board.cells, markOf(side));
+  if (open.length === 0) return { board, winner: discWinner(board.cells), why: "played" };
+  const played = playDisc(board, side, pickOf(open, random));
+  if (!played.ok) return { board, winner: discWinner(board.cells), why: "played" };
+  return { board: { ...played.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: played.winner, why: "played" };
+};
+
+const discWinner = (cells: readonly number[]): Winner => {
+  const a = discCount(cells, 1);
+  const b = discCount(cells, 2);
+  return a > b ? "a" : b > a ? "b" : "draw";
+};
+
 // When the clock runs out, Dots and Boxes draws a random free line for that
-// player, and scores it like any other line; the other games pass the turn.
+// player, and scores it like any other line, and Reversi plays a random legal
+// square; the other games pass the turn.
 export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => number = Math.random): TimedOut => {
+  if (kind === "reversi") return timeOutReversi(board, random);
   if (kind !== "dotsAndBoxes") {
     const missed = missTurn(board);
     return missed.lost ? { board: missed.board, winner: missed.board.turn, why: "timeout" } : { board: missed.board, why: "timeout" };
@@ -190,10 +239,22 @@ export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => numb
   const open = openLines(board);
   if (open.length === 0) return { board, winner: boxesWinner(board.boxes), why: "played" };
   const side = board.turn;
-  const pick = open[Math.min(open.length - 1, Math.floor(random() * open.length))];
+  const pick = pickOf(open, random);
   const drawn = drawLine(board, side, pick);
   return { board: { ...drawn.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: drawn.winner, why: "played" };
 };
+
+/** The running score a game shows beside each name (boxes, discs), or null for a game without one. */
+export const cafeScore = (kind: CafeGameKind, board: Pick<CafeBoard, "cells" | "boxes">, side: Side): number | null =>
+  kind === "dotsAndBoxes" ? boxesWon(board.boxes, side) : kind === "reversi" ? discCount(board.cells, markOf(side)) : null;
+
+/** The games Cinna, the cafe's bot, can play offline, and its move in each; null when it has none. */
+const BOTS: Partial<Record<CafeGameKind, (board: CafeBoard, side: Side, random: () => number) => number | null>> = {
+  reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
+};
+export const CAFE_BOT_NAME = "Cinna";
+export const hasCafeBot = (kind: CafeGameKind) => BOTS[kind] !== undefined;
+export const cafeBotMove = (kind: CafeGameKind, board: CafeBoard, side: Side, random: () => number = Math.random) => BOTS[kind]?.(board, side, random) ?? null;
 
 export const CAFE_TABLES: Readonly<Record<string, readonly string[]>> = SEATS.cafe.reduce<Record<string, string[]>>((tables, seat) => {
   const table = /^(table-[a-z]+)-/.exec(seat.id)?.[1];

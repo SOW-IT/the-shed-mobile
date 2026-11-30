@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DOTS_BOXES, dropRow, newBoard } from "../../../shared/cafeGames";
-import { columnAt, crossOf, dotsLayout, fiveLayout, fivePointAt, fourLayout, layoutFor, lineEnds, moveAt, nearestLine, ticTacToeCellAt, ticTacToeLayout, TRAY_BORDER } from "./cafePick";
+import { columnAt, crossOf, dotsLayout, fiveLayout, fivePointAt, fourLayout, layoutFor, lineEnds, moveAt, nearestLine, reversiLayout, reversiSquareAt, ticTacToeCellAt, ticTacToeLayout, TRAY_BORDER } from "./cafePick";
 
 const SIZE = 360;
 const H_LINES = (DOTS_BOXES + 1) * DOTS_BOXES;
@@ -129,5 +129,29 @@ describe("letting go", () => {
       expect(moveAt(shape, board, 60, SIZE + 40)).toBeNull();
       expect(moveAt(shape, board, 60, 60)).not.toBeNull();
     }
+  });
+});
+
+describe("reversi", () => {
+  const layout = reversiLayout(SIZE);
+  const inner = TRAY_BORDER + layout.pad;
+  const at = (slot: number) => inner + slot * layout.cell + layout.cell / 2;
+
+  test("finds the square under the finger, and only takes a legal one", () => {
+    expect(reversiSquareAt(layout, at(3), at(2))).toBe(19);
+    expect(reversiSquareAt(layout, -1, at(2))).toBeNull();
+    const shape = layoutFor("reversi", SIZE);
+    const board = newBoard("reversi");
+    expect(moveAt(shape, board, at(3), at(2))).toBe(19);
+    expect(moveAt(shape, board, at(0), at(0))).toBeNull();
+    expect(moveAt(shape, board, at(3), at(3))).toBeNull();
+    expect(moveAt(shape, { ...board, turn: "b" }, at(3), at(2))).toBeNull();
+    expect(moveAt(shape, { ...board, turn: "b" }, at(4), at(2))).toBe(20);
+  });
+
+  test("fits a phone: eight squares across an iPhone SE's board", () => {
+    const small = reversiLayout(240);
+    expect(small.cell * small.n + small.pad * 2 + TRAY_BORDER * 2).toBeLessThanOrEqual(240);
+    expect(small.disc).toBeGreaterThan(20);
   });
 });

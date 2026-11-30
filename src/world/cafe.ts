@@ -113,6 +113,17 @@ export const turnEdge = (game: { result?: unknown; board: { turn: Side } }, side
 export const freshSay = (say: { text: string; at: number } | undefined, now: number, bubbleMs: number) =>
   say !== undefined && now - say.at < bubbleMs ? say.text : null;
 
+/**
+ * The note when the last move left someone without a move (Reversi), so the
+ * other goes again; `side` is null for someone watching.
+ */
+export const passWords = (passed: Side | undefined, side: Side | null, names: Record<Side, string>) => {
+  if (passed === undefined) return null;
+  const goes = passed === "a" ? "b" : "a";
+  if (side === null) return `${names[passed]} has no move, so ${names[goes]} goes again.`;
+  return passed === side ? `You have no move, so ${names[goes]} goes again.` : `${names[passed]} has no move, so you go again.`;
+};
+
 export const turnWords = (turn: Side, side: Side, opponentName: string) => (turn === side ? "Your turn" : `${opponentName}'s turn`);
 
 export const secondsLeft = (endsAt: number, now: number) => Math.max(0, Math.ceil((endsAt - now) / 1000));
