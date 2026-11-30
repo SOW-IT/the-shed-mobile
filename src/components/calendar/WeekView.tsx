@@ -53,6 +53,13 @@ const FIRST_HOUR_SHOWN = 7;
 // transparent box this tall around it to take the tap, without changing how
 // it looks. The web ignores hitSlop, so the box is the target there too.
 const MIN_TAP = 44;
+// About how wide a bold character of the block's text is, against its font size.
+const BOLD_CHAR_WIDTH = 0.62;
+
+// Whether the longest word of a name fits across a block. A word that doesn't
+// would wrap mid-word ("Plannin / g 3"), so the name gets one cut-short line.
+const wordsFit = (name: string, width: number, fontSize: number) =>
+  Math.max(0, ...name.split(/\s+/).map((word) => word.length)) * fontSize * BOLD_CHAR_WIDTH <= width;
 
 const hourLabel = (hour: number) => (hour === 0 ? "" : `${hour % 12 || 12} ${hour < 12 ? "am" : "pm"}`);
 
@@ -224,6 +231,10 @@ export const WeekView = <E extends WeekEvent>({
                 const blockHeight = ((block.to - block.from) / 60) * HOUR_HEIGHT;
                 const narrow = dayWidth / block.cols < ONE_LINE_BELOW;
                 const lines = narrow ? 1 : Math.max(1, Math.floor((blockHeight - 4) / lineHeight));
+                // The block's width inside its slot's padding, border and padding.
+                const textWidth = dayWidth / block.cols - 2 - (small ? 4 : 7);
+                const nameLines =
+                  lines > 1 && wordsFit(block.event.name, textWidth, small ? 9 : 10) ? lines - 1 : 1;
                 const start = sydneyTime(block.event.dateStart);
                 const reach = Math.max(0, (MIN_TAP - blockHeight) / 2);
                 return (
@@ -253,14 +264,21 @@ export const WeekView = <E extends WeekEvent>({
                     >
                       <View style={[StyleSheet.absoluteFill, { backgroundColor: `${colour}33` }]} />
                       <Text
-                        numberOfLines={lines}
+                        numberOfLines={nameLines}
                         style={[styles.blockText, small && styles.blockTextSmall, { color: t.text }]}
                       >
                         {block.event.due ? <Ionicons name="flag" size={10} color={colour} /> : null}
                         {block.event.due ? " " : ""}
                         <Text style={{ fontWeight: "700" }}>{block.event.name}</Text>
-                        {lines > 1 ? `\n${start}` : ""}
                       </Text>
+                      {lines > 1 ? (
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.blockText, small && styles.blockTextSmall, { color: t.text }]}
+                        >
+                          {start}
+                        </Text>
+                      ) : null}
                     </View>
                   </Pressable>
                 );

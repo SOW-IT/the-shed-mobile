@@ -517,25 +517,27 @@ function SmallIcon({
       disabled={disabled}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.smallIcon,
-        { backgroundColor: danger ? t.dangerSoft : t.ghost, opacity: disabled ? 0.3 : pressed ? 0.6 : 1 },
-      ]}
+      style={({ pressed }) => [styles.smallTarget, { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 }]}
     >
-      <Ionicons name={name} size={16} color={danger ? t.danger : t.ghostText} />
+      <View style={[styles.smallIcon, { backgroundColor: danger ? t.dangerSoft : t.ghost }]}>
+        <Ionicons name={name} size={16} color={danger ? t.danger : t.ghostText} />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   page: { gap: spacing.md },
-  blockHeader: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  blockHeader: { flexDirection: "row", alignItems: "center", marginRight: -7 },
   item: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.md,
     padding: spacing.sm,
     gap: spacing.sm,
   },
+  // A 44pt press area (hitSlop doesn't reach web) around the 30pt circle; the
+  // negative margin keeps the header row as tall as before.
+  smallTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginVertical: -7 },
   smallIcon: {
     width: 30,
     height: 30,

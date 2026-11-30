@@ -436,7 +436,7 @@ export const DevotionalGroupScreen = ({
         <View style={styles.monthHeader}>
           <IconButton
             name="chevron-back"
-            size={36}
+            size={44}
             accessibilityLabel="Previous month"
             disabled={!rangeBounds.hasPrev}
             onPress={() => stepMonth(-1)}
@@ -446,7 +446,7 @@ export const DevotionalGroupScreen = ({
           </Text>
           <IconButton
             name="chevron-forward"
-            size={36}
+            size={44}
             accessibilityLabel="Next month"
             disabled={!rangeBounds.hasNext}
             onPress={() => stepMonth(1)}
@@ -503,53 +503,59 @@ export const DevotionalGroupScreen = ({
                         : fullDateLabel(cell.key)
                     }
                     testID={`group-day-${cell.key}`}
-                    style={({ pressed }) => [
-                      styles.dayCell,
-                      inRange
-                        ? {
-                            backgroundColor: palette.bg,
-                            borderColor: isSelected
-                              ? t.text
-                              : isToday
-                                ? t.primary
-                                : palette.border,
-                            borderWidth: isSelected ? 2 : isToday ? 1.5 : 1,
-                          }
-                        : styles.outOfRangeCell,
-                      glowStyle,
-                      pressed && tappable && { opacity: 0.72 },
-                    ]}
+                    style={styles.dayHit}
                   >
-                    <View style={styles.dayTopRow}>
-                      <Text
+                    {({ pressed }) => (
+                      <View
                         style={[
-                          styles.dayNumText,
-                          {
-                            color: inRange ? palette.text : t.faint,
-                            opacity: inRange ? 1 : 0.3,
-                            fontWeight: isToday || isFull ? "800" : "600",
-                          },
+                          styles.dayCell,
+                          inRange
+                            ? {
+                                backgroundColor: palette.bg,
+                                borderColor: isSelected
+                                  ? t.text
+                                  : isToday
+                                    ? t.primary
+                                    : palette.border,
+                                borderWidth: isSelected ? 2 : isToday ? 1.5 : 1,
+                              }
+                            : styles.outOfRangeCell,
+                          glowStyle,
+                          pressed && tappable && { opacity: 0.72 },
                         ]}
                       >
-                        {cell.day}
-                      </Text>
-                      {isFull ? (
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={11}
-                          color={t.devoCalendar.full.text}
-                        />
-                      ) : null}
-                    </View>
-                    {inRange && !future ? (
-                      <Text
-                        style={[styles.ratioText, { color: palette.subtext }]}
-                        numberOfLines={1}
-                      >
-                        {done}/{total}
-                      </Text>
-                    ) : (
-                      <View style={styles.ratioPlaceholder} />
+                        <View style={styles.dayTopRow}>
+                          <Text
+                            style={[
+                              styles.dayNumText,
+                              {
+                                color: inRange ? palette.text : t.faint,
+                                opacity: inRange ? 1 : 0.3,
+                                fontWeight: isToday || isFull ? "800" : "600",
+                              },
+                            ]}
+                          >
+                            {cell.day}
+                          </Text>
+                          {isFull ? (
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={11}
+                              color={t.devoCalendar.full.text}
+                            />
+                          ) : null}
+                        </View>
+                        {inRange && !future ? (
+                          <Text
+                            style={[styles.ratioText, { color: palette.subtext }]}
+                            numberOfLines={1}
+                          >
+                            {done}/{total}
+                          </Text>
+                        ) : (
+                          <View style={styles.ratioPlaceholder} />
+                    )}
+                  </View>
                     )}
                   </Pressable>
                 );
@@ -801,11 +807,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   monthTitle: { flex: 1, textAlign: "center" },
-  weekRow: { flexDirection: "row", gap: 4 },
-  weekday: { flex: 1, textAlign: "center", fontWeight: "700" },
+  // No gap between the days: each one's 2pt clear edge makes the 4pt gap, so
+  // the tap target is the whole seventh of the row (44pt+ on a 390pt phone).
+  weekRow: { flexDirection: "row" },
+  weekday: { flex: 1, textAlign: "center", fontWeight: "700", paddingHorizontal: 2 },
   grid: { gap: 4 },
+  dayHit: { flex: 1, paddingHorizontal: 2 },
   dayCell: {
-    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 6,

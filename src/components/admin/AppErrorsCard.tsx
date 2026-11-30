@@ -29,7 +29,7 @@ export function AppErrorsCard() {
                   accessibilityRole="button"
                   accessibilityLabel={expanded ? "Hide details" : "Show details"}
                   onPress={() => setOpen(expanded ? null : error.id)}
-                  style={{ flex: 1, gap: 2 }}
+                  style={{ flex: 1, minWidth: 0, gap: 2 }}
                 >
                   <Text style={[typography.body, { color: t.text, fontWeight: "600" }]} numberOfLines={expanded ? undefined : 2}>
                     {error.message}
@@ -40,6 +40,9 @@ export function AppErrorsCard() {
                       `${error.platform}${error.version ? ` ${error.version}` : ""}`,
                       error.route,
                     ]}
+                    // On web a flex item is never narrower than its longest word, so a
+                    // long route ran past the card. minWidth 0 lets it wrap instead.
+                    style={{ minWidth: 0 }}
                   />
                   <Facts
                     parts={[`Last ${sydneyDateTime(error.lastAt)}`, error.lastEmail]}
@@ -53,7 +56,7 @@ export function AppErrorsCard() {
                 </Pressable>
                 <IconButton
                   name="checkmark-done-outline"
-                  size={36}
+                  size={44}
                   accessibilityLabel="Clear this error"
                   onPress={() => void dismiss({ id: error.id }).catch(() => {})}
                 />

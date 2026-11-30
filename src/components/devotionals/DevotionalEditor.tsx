@@ -45,7 +45,7 @@ import {
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppState, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { PassagePicker } from "./PassagePicker";
@@ -571,7 +571,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  backBtn: { width: 38, height: 38, alignItems: "center", justifyContent: "center", marginLeft: -8 },
+  backBtn: Platform.select({
+    // hitSlop doesn't reach web, so there the box itself is the 44pt target;
+    // the negative margins keep the chevron, the title and the header height where they were.
+    web: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -11, marginRight: -3, marginVertical: -3 },
+    default: { width: 38, height: 38, alignItems: "center", justifyContent: "center", marginLeft: -8 },
+  }),
   titleWrap: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   eyebrow: { fontWeight: "700", letterSpacing: 0.2 },

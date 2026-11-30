@@ -5,6 +5,7 @@ import { ConvexError } from "convex/values";
 import { useCallback } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { takeOverWhenSettled } from "./takeOver";
 
 type Reply = { ok: true } | { ok: false; reason: string };
 
@@ -44,7 +45,14 @@ export const useMahjong = ({ status, place, roomId }: { status: string; place: s
     cancelStart: useCallback(() => attempt(() => cancelM({})), [cancelM]),
     setReady: useCallback((ready: boolean) => attempt(() => readyM({ ready })), [readyM]),
     removePlayer: useCallback((seat: number, member: Id<"worldMembers"> | null) => attempt(() => removeM({ seat, member: member ?? undefined })), [removeM]),
-    replaceBot: useCallback((tableId: Id<"mahjongTables">, seat: number) => attempt(() => replaceM({ tableId, seat })), [replaceM]),
+    replaceBot: useCallback(
+      (tableId: Id<"mahjongTables">, seat: number, stillWanted: () => boolean, onWaiting: () => void) =>
+        attempt(async () => {
+          const problem = await takeOverWhenSettled({ send: () => replaceM({ tableId, seat }), stillWanted, onWaiting });
+          return problem === null ? null : { ok: false, reason: problem };
+        }),
+      [replaceM]
+    ),
   };
 };
 

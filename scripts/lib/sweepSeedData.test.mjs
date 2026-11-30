@@ -1,0 +1,131 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { life } from "../../shared/animals";
+import { growth } from "../../shared/farm";
+import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
+import {
+  bulkRows,
+  DEVOTIONAL_DAYS,
+  DEVOTIONAL_GROUP,
+  devotionalGroupRows,
+  DUPLICATE_MEMBERS,
+  DUPLICATE_STAFF,
+  person,
+  staffYearAt,
+  SWEEP_PEOPLE,
+  sydneyDay,
+} from "./sweepSeedData.mjs";
+
+// 30 Nov 2026, 6am in Sydney, and every hour of the day after it.
+const NOW = Date.UTC(2026, 10, 29, 19);
+const HOUR = 60 * 60 * 1000;
+const HOURS = Array.from({ length: 24 }, (_, i) => NOW + i * HOUR);
+const rows = (now = NOW, options = {}) => bulkRows({ now, year: 2027, ...options });
+
+describe("the seed's rows", () => {
+  test("come from the seed's clock alone: the same instant gives the same rows", () => {
+    expect(rows()).toEqual(rows());
+    expect(devotionalGroupRows(NOW, "g1")).toEqual(devotionalGroupRows(NOW, "g1"));
+    const source = readFileSync(new URL("./sweepSeedData.mjs", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    expect(source).not.toMatch(/Date\.now\(|Math\.random\(|new Date\(\)/);
+  });
+
+  test("leave out tables the tree being seeded doesn't have", () => {
+    const some = rows(NOW, { hasTable: (table) => table !== "worldAnimals" && table !== "devotionals" });
+    expect(Object.keys(some)).not.toContain("worldAnimals");
+    expect(Object.keys(some)).toContain("worldFarms");
+    expect(rows(NOW, { versionedBoards: false }).gameScores.every((row) => row.version === undefined)).toBe(true);
+  });
+
+  test("the staff year turns over in October, Sydney time", () => {
+    expect(staffYearAt(Date.UTC(2026, 8, 30, 13, 59))).toBe(2026);
+    expect(staffYearAt(Date.UTC(2026, 8, 30, 14, 0))).toBe(2027);
+  });
+});
+
+describe("the devotional group", () => {
+  const days = (now) => Object.fromEntries(Object.entries(DEVOTIONAL_DAYS).map(([name, back]) => [name, sydneyDay(now, back)]));
+
+  test("the editor checks' days: the single-passage day is saved through the app, the empty day has nothing, the multi day has two passages", () => {
+    const mine = rows().devotionals.filter((row) => row.email === SWEEP_PEOPLE.admin);
+    const { single, empty, multi } = days(NOW);
+    expect(mine.map((row) => row.date)).not.toContain(single);
+    expect(mine.map((row) => row.date)).not.toContain(empty);
+    expect(mine.find((row) => row.date === multi).passage).toBe("Genesis 1-3; Psalm 1");
+  });
+
+  test("every devotional is in the past and inside the group's dates, whatever the hour", () => {
+    for (const now of HOURS) {
+      const { devotionalGroups: [group] } = devotionalGroupRows(now, "g1");
+      for (const row of rows(now).devotionals) {
+        expect(row.date < sydneyDay(now)).toBe(true);
+        expect(row.date >= group.startDate && row.date <= group.endDate).toBe(true);
+      }
+    }
+  });
+
+  test("three of the four members did the multi day (what the invite check reads off the calendar)", () => {
+    const { devotionalGroupMembers: members } = devotionalGroupRows(NOW, "g1");
+    const multi = days(NOW).multi;
+    const did = rows().devotionals.filter((row) => row.date === multi).map((row) => row.email);
+    expect(members.map((member) => member.email).filter((email) => did.includes(email))).toHaveLength(3);
+  });
+
+  test("members joined on the first day, the count matches, and everyone the group names has an account to invite", () => {
+    const { devotionalGroups: [group], devotionalGroupMembers: members } = devotionalGroupRows(NOW, "g1");
+    expect(group._id).toBe("g1");
+    expect(group.memberCount).toBe(members.length);
+    expect(members.every((member) => member.groupId === "g1" && member.status === "member" && member.groupEndDate === group.endDate)).toBe(true);
+    expect(members.filter((member) => member.email !== group.ownerEmail).every((member) => member.joinedOn === group.startDate)).toBe(true);
+    const accounts = rows().users.map((user) => user.email);
+    for (const email of [...DEVOTIONAL_GROUP.members, ...DEVOTIONAL_GROUP.invited]) expect(accounts).toContain(email);
+    // The e2e sign-in links to an account only when its email is verified.
+    expect(rows().users.every((user) => typeof user.emailVerificationTime === "number")).toBe(true);
+  });
+});
+
+describe("possible duplicates", () => {
+  const words = (name) => nameWords(name);
+
+  test("each staff member matches one seeded member, by the app's own rule", () => {
+    const matches = DUPLICATE_STAFF.map(({ name }) => DUPLICATE_MEMBERS.filter((member) => nameMatch(words(name), words(member.name))).map((member) => nameMatch(words(name), words(member.name))));
+    expect(matches).toEqual([["same"], ["short"]]);
+    expect(DUPLICATE_STAFF).toEqual([person(0), person(1)]);
+  });
+
+  test("member pairs are same-name twins, so a pair reads the same whichever id comes first", () => {
+    const pairs = [];
+    for (let i = 0; i < DUPLICATE_MEMBERS.length; i++) {
+      for (let j = i + 1; j < DUPLICATE_MEMBERS.length; j++) {
+        const [a, b] = [DUPLICATE_MEMBERS[i], DUPLICATE_MEMBERS[j]];
+        if (memberNameMatch(words(a.name), words(b.name))) pairs.push([a, b]);
+      }
+    }
+    expect(pairs).toHaveLength(2);
+    for (const [a, b] of pairs) expect(a).toEqual(b);
+  });
+});
+
+describe("the backyard", () => {
+  test("shows one plant in each state at every hour of the day", () => {
+    for (const now of HOURS) {
+      const plants = Object.fromEntries(rows(now).worldPlants.map((plant) => [plant.crop, growth(plant, now)]));
+      expect(plants.lettuce.stage).toBe("ripe");
+      expect(plants.carrot).toMatchObject({ window: 0, thirsty: false, wilts: 0 });
+      expect(plants.tomato).toMatchObject({ thirsty: true, wilted: false, wilts: 0 });
+      expect(plants.strawberry).toMatchObject({ thirsty: true, wilted: true, wilts: 1 });
+    }
+  });
+
+  test("has a hen with an egg, a chick and a calf, in pens that are built", () => {
+    for (const now of HOURS) {
+      const { worldAnimals: animals, worldBuildings: buildings, worldFarms: [farm] } = rows(now);
+      const byName = Object.fromEntries(animals.map((animal) => [animal.name, life(animal, now)]));
+      expect(byName.Henrietta).toMatchObject({ grown: true, ready: true, mood: "hungry" });
+      expect(byName.Pip).toMatchObject({ grown: false, stage: 0, mood: "fed" });
+      expect(byName.Daisy).toMatchObject({ grown: false, mood: "hungry" });
+      expect(buildings.map((building) => building.kind).sort()).toEqual(["barn", "coop"]);
+      expect(rows(now).worldPlants.every((plant) => plant.plot < farm.plots)).toBe(true);
+    }
+  });
+});

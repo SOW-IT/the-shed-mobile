@@ -403,6 +403,9 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
   // big screen it floats over the bottom of the page. On a phone it covered
   // the filters until you scrolled, so there it's docked below the page,
   // which ends above it.
+  // Both sides as wide as the history and add buttons together, so on a
+  // narrow phone the toggle shrinks instead of running under them.
+  const sideBasis = me?.isAdmin && subgroup ? styles.sideWide : null;
   const floating = (
     <View
       style={
@@ -413,7 +416,7 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
       pointerEvents="box-none"
     >
       <View style={styles.bottomBar} pointerEvents="box-none">
-        <View style={styles.side} pointerEvents="box-none">
+        <View style={[styles.side, sideBasis]} pointerEvents="box-none">
           <Pressable
             onPress={showToday}
             accessibilityRole="button"
@@ -438,7 +441,7 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
             }}
           />
         </View>
-        <View style={[styles.side, styles.sideEnd]} pointerEvents="box-none">
+        <View style={[styles.side, sideBasis, styles.sideEnd]} pointerEvents="box-none">
           {me?.isAdmin ? (
             <Pressable
               accessibilityRole="button"
@@ -725,6 +728,8 @@ const styles = StyleSheet.create({
   // The same width either side, so the toggle sits in the middle and shrinks
   // to fit between them on a narrow phone.
   side: { flexGrow: 1, flexBasis: 72, alignItems: "flex-start" },
+  // The history button, the gap and the add button.
+  sideWide: { flexBasis: 44 + spacing.xs + 48 },
   sideEnd: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: spacing.xs },
   historyButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   viewToggle: {

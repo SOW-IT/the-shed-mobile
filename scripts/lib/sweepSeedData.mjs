@@ -1,0 +1,258 @@
+// The rows the sweep seed loads straight into tables (scripts/sweep-seed.mjs),
+// as a function of the seed's clock and nothing else: no Date.now(), no
+// Math.random(), so two seeds at the same instant load the same rows. What
+// needs the app's own rules (an event, a request, a group's id) is made by
+// the seed script through the app's mutations.
+
+export const SWEEP_PEOPLE = {
+  admin: "sweep.admin@sow.org.au",
+  staff: "sweep.staff@sow.org.au",
+  leader: "sweep.leader@sow.org.au",
+  finance: "sweep.finance@sow.org.au",
+};
+
+export const UNSW = "University of New South Wales";
+
+const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+
+// Forty more people on staff who have never been in the World, so its
+// "Not here right now" list has more than one page to load.
+const POKE_LIST = [
+  "Abel", "Bree", "Cody", "Dara", "Eli", "Fern", "Gus", "Hana", "Ira", "Jae",
+  "Kit", "Lena", "Milo", "Nia", "Otis", "Pia", "Quinn", "Remy", "Sol", "Tess",
+  "Uma", "Vic", "Wren", "Xavi", "Yara", "Zed", "Ari", "Bo", "Cleo", "Dev",
+  "Esme", "Finn", "Gia", "Hugo", "Isla", "Joon", "Kai", "Lior", "Mae", "Noor",
+];
+export const person = (i) => ({ email: `sweep.person${i}@sow.org.au`, name: `${POKE_LIST[i]} Sweep` });
+
+/** The Sydney calendar day `days` before the seed's clock, as YYYY-MM-DD. */
+export const sydneyDay = (now, days = 0) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(now - days * DAY));
+
+/** The staff year the app is in at `at` (convex/model.ts currentStaffYear): it turns over in October, Sydney time. */
+export const staffYearAt = (at) => {
+  const [year, month] = sydneyDay(at).split("-").map(Number);
+  return month >= 10 ? year + 1 : year;
+};
+
+// The devotional group: the admin owns it, the Head and two more are in it
+// from its first day, and the leader and one more are invited (the seed
+// script sends those two, so each has the notification as well).
+export const DEVOTIONAL_GROUP = {
+  name: "Sweep morning devotions",
+  sharingLevel: "passage",
+  daysBack: 8,
+  daysAhead: 21,
+  members: [SWEEP_PEOPLE.staff, person(0).email, person(1).email],
+  invited: [SWEEP_PEOPLE.leader, person(2).email],
+};
+/** Days before the seed's clock: the admin's saved single-passage day, the empty day the editor checks fill in, and a day of two passages. */
+export const DEVOTIONAL_DAYS = { single: 2, empty: 3, multi: 4 };
+
+const devotionalRows = (now) => {
+  const entry = (email, days, passage, notes, prayerPoints = "") => ({
+    email,
+    date: sydneyDay(now, days),
+    passage,
+    notes,
+    prayerPoints,
+    updatedAt: now - days * DAY + 7 * HOUR,
+  });
+  const { admin, staff } = SWEEP_PEOPLE;
+  const [abel, bree] = [person(0).email, person(1).email];
+  return [
+    // The admin's own month: different books, and one day of two passages.
+    // DEVOTIONAL_DAYS.single is saved through the app, and .empty stays empty.
+    entry(admin, DEVOTIONAL_DAYS.multi, "Genesis 1-3; Psalm 1", "In the beginning, and the tree by the water.", "For the new term."),
+    entry(admin, 5, "Romans 8:1-17", "No condemnation."),
+    entry(admin, 6, "Psalm 23", "He leads me beside still waters.", "For rest."),
+    entry(abel, 1, "Psalm 23", "The shepherd."),
+    entry(abel, 2, "John 15:1-17", "Abide."),
+    entry(abel, 4, "Philippians 2:1-11", "The mind of Christ."),
+    entry(abel, 5, "Romans 8:1-17", "Life in the Spirit."),
+    entry(bree, 1, "Matthew 5:1-12", "The Beatitudes."),
+    entry(bree, 4, "Genesis 1-3; Psalm 1", "Two passages in one day."),
+    entry(bree, 6, "Proverbs 3:1-12", "Trust in the Lord."),
+    entry(staff, 2, "Isaiah 40:27-31", "Wings like eagles."),
+    entry(staff, 5, "Romans 8:18-39", "Nothing can separate us."),
+  ];
+};
+
+/** The group and its members as they'd be had everyone joined on its first day. Needs the id the app gave the group. */
+export const devotionalGroupRows = (now, groupId) => {
+  const { name, sharingLevel, daysBack, daysAhead, members } = DEVOTIONAL_GROUP;
+  const startDate = sydneyDay(now, daysBack);
+  const endDate = sydneyDay(now, -daysAhead);
+  const createdAt = now - daysBack * DAY;
+  const owner = SWEEP_PEOPLE.admin;
+  return {
+    devotionalGroups: [
+      { _id: groupId, name, startDate, endDate, sharingLevel, ownerEmail: owner, memberCount: members.length + 1, createdAt, updatedAt: createdAt },
+    ],
+    devotionalGroupMembers: [
+      { groupId, email: owner, status: "member", invitedAt: createdAt, joinedAt: createdAt, groupEndDate: endDate },
+      ...members.map((email, i) => ({
+        groupId,
+        email,
+        status: "member",
+        invitedBy: owner,
+        invitedAt: createdAt + (i + 1) * 60_000,
+        joinedAt: createdAt + (i + 1) * HOUR,
+        joinedOn: startDate,
+        groupEndDate: endDate,
+      })),
+    ],
+  };
+};
+
+// Attendance members the Possible duplicates screen pairs up. The first two
+// match people on staff (Abel exactly, Bree by a short first name); the rest
+// match each other. Those pairs are two members of the same name and nothing
+// else to tell them apart, on purpose: the app lists a pair's two sides in
+// the order of their ids, which are random, so a pair of different names (or
+// with one side signed in) would swap sides from one seed to the next.
+export const DUPLICATE_STAFF = [person(0), person(1)];
+export const DUPLICATE_MEMBERS = [
+  { name: "Abel Sweep", campus: UNSW },
+  { name: "Bre Sweep", campus: UNSW },
+  { name: "Jordan Lee", campus: UNSW },
+  { name: "Jordan Lee", campus: UNSW },
+  { name: "Mia Chen" },
+  { name: "Mia Chen" },
+];
+
+// The admin's backyard, a few days in: one plant of each state the farm
+// has, and animals at each age. Nothing is watered or fed on the seed's own
+// day, so what shows doesn't turn on the hour the seed ran in.
+const backyardRows = (now) => {
+  const owner = SWEEP_PEOPLE.admin;
+  const by = (email, name, at) => ({ at, email, name });
+  const mine = (at) => by(owner, "Sweep Admin", at);
+  const daysAgo = (days) => now - days * DAY;
+  return {
+    worldFarms: [
+      { owner, plots: 6, seeds: { lettuce: 4, carrot: 2 }, crops: { lettuce: 3 }, giftAt: daysAgo(6), feed: { grain: 5, hay: 2 }, goods: { egg: 2 }, nameTags: 1 },
+    ],
+    worldPlants: [
+      // Ripe: lettuce takes a day.
+      { owner, plot: 0, crop: "lettuce", plantedAt: daysAgo(3), waterings: [mine(daysAgo(1))] },
+      // Still in its first day, which needs no water.
+      { owner, plot: 1, crop: "carrot", plantedAt: daysAgo(1), waterings: [] },
+      // Half grown and thirsty today; the Head watered it yesterday.
+      { owner, plot: 2, crop: "tomato", plantedAt: daysAgo(3), waterings: [by(SWEEP_PEOPLE.staff, "Sweep Staff", daysAgo(1))] },
+      // Never watered: wilted.
+      { owner, plot: 3, crop: "strawberry", plantedAt: daysAgo(3), waterings: [] },
+    ],
+    worldWaterers: [{ email: SWEEP_PEOPLE.staff, owner }],
+    worldBuildings: [
+      { owner, kind: "coop", boughtAt: daysAgo(6) },
+      { owner, kind: "barn", boughtAt: daysAgo(3) },
+    ],
+    worldAnimals: [
+      // A hen with an egg to collect, fed every day but today.
+      { owner, kind: "chicken", name: "Henrietta", boughtAt: daysAgo(6), feedings: [4, 3, 2, 1].map((days) => mine(daysAgo(days))) },
+      { owner, kind: "chicken", name: "Pip", boughtAt: daysAgo(1), feedings: [] },
+      { owner, kind: "cow", name: "Daisy", boughtAt: daysAgo(3), feedings: [mine(daysAgo(1))] },
+    ],
+  };
+};
+
+const NOTICES = [
+  { title: "Working bee", text: "Saturday 9am at the shed. Bring gloves and a hat." },
+  { title: "Garden rules", text: "Water a neighbour's plants when they're away, and shut the coop gate behind you." },
+  { text: "Mahjong night is Thursday in the Café. Beginners welcome." },
+];
+
+// Enough scores that the games' leaderboards run past their first page, with
+// the admin's own best part way down Mystic Man's.
+const LEADERBOARD_PLAYERS = 40;
+const scoreRows = (now, versionedBoards) => {
+  const scores = [];
+  for (const game of ["shooter", "runner"]) {
+    for (let i = 0; i < LEADERBOARD_PLAYERS; i++) {
+      const player = `sweep.player${String(i + 1).padStart(2, "0")}`;
+      scores.push({ email: `${player}@sow.org.au`, game, score: 5000 - i * 100, runId: `seed-${game}-${player}` });
+    }
+  }
+  scores.push({ email: SWEEP_PEOPLE.admin, game: "runner", score: 2050, runId: "seed-runner-admin" });
+  if (versionedBoards) scores.push(...scores.map((row) => ({ ...row, version: 2, runId: `${row.runId}-v2` })));
+  return scores.map((row) => ({ ...row, durationMs: 60_000, playedAt: now - DAY, updatedAt: now - DAY }));
+};
+
+// People in games right now, for the Games list's "playing" line: two in
+// Mystic Man with their World faces and one in Swoop. Loaded rows have no
+// heartbeat, so they stay for the whole run.
+const PLAYING = [
+  { i: 0, game: "runner", look: { skin: 2, hair: 3, hairColour: 1, shirt: 1, hat: 0 } },
+  { i: 1, game: "runner", look: { skin: 6, hair: 2, hairColour: 6, shirt: 3 } },
+  { i: 2, game: "glider", look: { skin: 9, hair: 1, hairColour: 9, shirt: 5 } },
+];
+// World looks for the top three of each board, so its podium shows their
+// characters cheering rather than initials.
+const PODIUM_LOOKS = [
+  { skin: 3, hair: 2, hairColour: 4, shirt: 2, hat: 1 },
+  { skin: 7, hair: 5, hairColour: 1, shirt: 6 },
+  { skin: 1, hair: 1, hairColour: 7, shirt: 9, hat: 3 },
+];
+
+// The admin's home as the sweep seeds it: one of each seat (the
+// home-furniture check sits on each), with the decorate bucket full. The seed
+// writes it, and the check writes it back before each run, so a run starts
+// from this room whatever the last one moved or placed (a second chair and a
+// sofa 130 px lower once failed every run after the first).
+export const seededHome = (owner, now) => ({
+  owner,
+  wallpaper: "plain",
+  items: [
+    { key: "seedsofa", item: "sofa", x: -1.6, z: -6.2, turn: 0 },
+    { key: "seedchair", item: "chair", x: 2.4, z: -4.2, turn: 3 },
+    { key: "seedbeanbag", item: "beanbag", x: -2.8, z: -2.6, turn: 1 },
+    { key: "seedbed", item: "bed", x: 3, z: -0.4, turn: 0 },
+  ],
+  bucket: { tokens: 6, at: now - DAY },
+});
+
+/**
+ * Every table the seed loads before anything else, as `{ table: rows }`.
+ * `year` is the staff year, `hasTable` says whether the tree being seeded has
+ * a table (verify seeds the base of a branch with this same script, and a
+ * base may be older than a table), and `versionedBoards` whether its
+ * leaderboards keep a version.
+ */
+export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = true }) => {
+  const { admin, staff, leader } = SWEEP_PEOPLE;
+  const everyone = POKE_LIST.map((_, i) => person(i));
+  // Accounts for the people a group can invite: the first six on the list,
+  // and the two the sweep signs in as that the group needs. The e2e sign-in
+  // links to an account whose email is verified, so those two aren't made
+  // twice (convex/auth.ts, shouldLinkViaEmail).
+  const verified = now - 30 * DAY;
+  const tables = {
+    staffProfiles: everyone.map(({ email, name }) => ({ email, name, year })),
+    users: [
+      ...everyone.slice(0, 6).map(({ email, name }) => ({ email, name, emailVerificationTime: verified })),
+      ...[staff, leader].map((email) => ({ email, emailVerificationTime: verified })),
+    ],
+    gameScores: scoreRows(now, versionedBoards),
+    worldLooks: [
+      ...PODIUM_LOOKS.map((look, i) => ({ email: `sweep.player0${i + 1}@sow.org.au`, look, updatedAt: now - DAY })),
+      ...PLAYING.map(({ i, look }) => ({ email: person(i).email, look, updatedAt: now - DAY })),
+    ],
+    gamePlayers: PLAYING.map(({ i, game }) => ({ email: person(i).email, game, name: person(i).name, since: now - i * 60_000 })),
+    // In the app too, so the World's People panel lists them under "In the
+    // app" with the game they're in. Seen at the seed's hour, still ahead of
+    // the clock, so they stay in the app for the whole run.
+    appPresence: PLAYING.map(({ i }) => ({ email: person(i).email, appSeenAt: now })),
+    // The admin's home, furnished with one of each seat, and a second chair
+    // still in the tray to drag out. Bought, so the wallet has the 100 coins
+    // every new player starts with.
+    worldWallets: [{ email: admin, balance: 100, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] }],
+    worldHomes: [seededHome(admin, now)],
+    devotionals: devotionalRows(now),
+    // Newest first on the board, so the first of the list is pinned last.
+    worldNotices: NOTICES.map((notice, i) => ({ authorEmail: admin, authorName: admin, ...notice, _creationTime: now - (i + 1) * DAY })),
+    ...backyardRows(now),
+  };
+  return Object.fromEntries(Object.entries(tables).filter(([table]) => hasTable(table)));
+};

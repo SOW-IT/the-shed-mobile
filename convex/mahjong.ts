@@ -688,7 +688,8 @@ export const removePlayer = mutation({
  */
 export const replaceBot = mutation({
   args: { tableId: v.id("mahjongTables"), seat: seatArg },
-  returns: v.union(okReply, refusedReply),
+  // `settling`: refused only until the claim on the bot's discard settles, so the app tries again by itself.
+  returns: v.union(okReply, refusedReply, v.object({ ok: v.literal(false), reason: v.string(), settling: v.literal(true) })),
   handler: async (ctx, { tableId, seat }) => {
     if (!validSeat(seat)) throw new ConvexError("That isn't a seat.");
     const { member, state } = await requireMe(ctx);
@@ -699,7 +700,7 @@ export const replaceBot = mutation({
     if (table.seats[seat].kind !== "bot") return refuse("A bot isn't playing that seat.");
     if (table.phase === "lobby") return refuse("The game hasn't started.");
     const open = (await handRowOf(ctx, table._id))?.state.stage;
-    if (open?.kind === "claim" && open.from === seat) return refuse("Wait for the claim on the bot's discard to settle.");
+    if (open?.kind === "claim" && open.from === seat) return { ...refuse("Wait for the claim on the bot's discard to settle."), settling: true as const };
     if (seatOfEmail(table.seats, member.email) >= 0) return refuse("You're playing already.");
     const held = await heldSeatOf(ctx, member.email);
     if (held && held.table._id !== table._id && held.table.phase === "playing") return refuse(`Your other seat is still in a hand. Sit back down there, or ${forCoins(held.table.settings) ? "give it up first" : "wait for that hand to end"}.`);

@@ -331,6 +331,7 @@ const styles = StyleSheet.create({
   fab: {
     position: "absolute",
     bottom: spacing.md,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
