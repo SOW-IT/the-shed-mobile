@@ -1,0 +1,101 @@
+---
+name: review-retro
+description: >-
+  Look back over recently merged PRs of The Shed Mobile for what their
+  reviews missed: big PRs that merged with no CodeRabbit review, fix PRs that
+  went back over another recent PR's code, PRs that shipped a Convex function
+  or value in the same PR as the app code using it, and review threads nobody
+  answered. Then turn any pattern into a gate (CI check, lint rule or AGENTS.md
+  rule) in one PR. Use in the nightly review, or when asked for a review
+  retro, a post-merge retro, or "what did the reviews miss".
+---
+
+# Review retro
+
+The first one (30 Nov 2026, #582 to #666) produced #668: the Backend first
+check, the `CodeRabbit review (big PRs)` status, and deploy-chain PRs
+counting as big. Each later run checks whether those gates held and looks for
+the next gap.
+
+## 1. Gather the data
+
+```bash
+node scripts/review-retro.mjs --days 1 --out "${TMPDIR:-/tmp}/review-retro.md" --json "${TMPDIR:-/tmp}/review-retro.json"
+```
+
+Keep the output out of the checkout: nothing ignores it there, and editing
+`.gitignore` changes the native fingerprint (CLAUDE.md).
+
+Nightly, `--days 1` covers the last day's merges (about a minute). For a
+longer look use `--since YYYY-MM-DD` (five days, about 90 PRs, takes about 6
+minutes). It needs `gh` signed in as an account that can read the repo, and
+`origin/main` (it fetches it). For each PR merged since then it reports:
+
+- **Big PRs with no CodeRabbit review**: big by AGENTS.md's rule
+  (`scripts/lib/coderabbitGate.mjs`), with no review, no "Review finished",
+  and no "No actionable comments".
+- **Escape candidates**: for each fix or follow-up PR, the lines its merge
+  removed or changed, `git blame`d back to the merged PR that wrote them, kept
+  when that PR is in the window. Each row says whether the origin was
+  reviewed, and flags an origin that was big and unreviewed.
+- **Backend first**: merges that the Backend first check
+  (`scripts/lib/deployOrder.mjs`) would have failed.
+- **Review threads with no reply**: CodeRabbit or Greptile inline findings
+  with no answer.
+
+## 2. Read every candidate before calling it an escape
+
+The script finds candidates, not verdicts. Open each fix PR's description
+(`gh pr view <n> --json body`) and its origin, then put it in one bucket:
+
+| Bucket | What it looks like | What it says about review |
+| --- | --- | --- |
+| Review missed it | Origin reviewed, and the bug is visible in the diff (a race, a wrong guard, a missing case) | A reviewer prompt or a lint rule could catch the next one |
+| Unreviewed | Origin wasn't reviewed (big, or a script/config PR) | A gate, not a better reviewer |
+| Only running the app shows it | Visual, device, timing or data bugs found by the iOS sweep, nightly verify or a person | Not a review gap. Check the sweep or verify would catch it again |
+| Known and deferred | The fix cites a review finding left for a follow-up (#613, #618) | Fine, if the follow-up landed |
+| Rule caught old code | A new sweep or lint rule flagged code that predates it (the 44pt PRs after #642) | Not an escape |
+| Across two PRs | Each PR is fine alone, broken together: deploy order, merges that don't compile (#573 + #576) | No single-PR review can see it. Needs a check |
+
+Big fix PRs often blame a lot of lines to a feature they extend (#607 over
+#592): that is a follow-up, not an escape, unless its description says
+something was broken.
+
+## 3. Check what reached users
+
+For a Backend first hit or a suspected escape in production, read prod
+`appErrors`. Rows are deduplicated, so filter on `lastAt`:
+
+```bash
+CONVEX_DEPLOYMENT=dev:successful-lynx-56 npx convex data appErrors --prod --limit 500 --order desc --format jsonLines
+```
+
+Look for "Could not find public function" or validator errors near the
+merge. Admin → System → App errors can be cleared and `purgeOld` deletes
+rows after 30 days, so an empty result proves little. Say so.
+
+For each unanswered thread, check the current code on `main` to see whether
+the finding still applies.
+
+## 4. Act on patterns, not single bugs
+
+- A bucket with one bug: list it in the summary, and fix it only if it's
+  still live.
+- A pattern (two or more of the same shape, or one that can lose data):
+  make it a gate. Prefer a CI check or lint rule that fails the next PR over
+  an AGENTS.md sentence. Run the new check over the window's merges (the
+  `--json` file has every merge sha) and report what it would have caught and
+  that it passes the PRs that did it right.
+- Don't redo a gate that exists. If an existing gate was bypassed (a
+  `CodeRabbit review (big PRs)` status left pending at merge, a
+  `deploy-order-ok` label with no reason), report who merged past it and
+  when, and leave the decision to Daniel.
+
+Open one PR for the gates, per `create-pr`. Its description starts with a
+**How this was found** section: the window, the command, the numbers
+(merges, reviewed, findings, unanswered), each finding with the PRs that
+prove it, and which bucket each candidate went in. That section is what lets
+the next run compare.
+
+When nothing needs a gate, post nothing: the nightly summary gets one line
+with the counts and "no new gaps".

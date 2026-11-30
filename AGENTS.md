@@ -134,6 +134,15 @@ score is dropped from the phone's queue for good. #643 (`"chase"`), #649
   When the app can't reach the new call until a later PR, or handles it
   failing, add the label `deploy-order-ok` and say why in the PR.
 
+## Review retro
+
+The nightly review looks back over the day's merges for what review missed,
+per `.claude/skills/review-retro/SKILL.md`: `node scripts/review-retro.mjs
+--days 1` lists big PRs merged unreviewed, fix PRs that went back over
+another recent PR's lines, Backend first misses and unanswered review
+threads. Patterns become gates (a CI check or lint rule) in one PR. The
+first retro (#582 to #666) is how the two sections above came about (#668).
+
 ## Greptile reviews
 
 Greptile is a second reviewer for big PRs, and it is meant to be manual
