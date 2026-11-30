@@ -517,7 +517,12 @@ export const slicer = {
    * from a deeper blue overhead to the Garden's pale horizon, in bands.
    */
   sky: garden.sky,
-  skyTop: "#B4DCE8",
+  /**
+   * The same as fixedColours.games.slicer.sky in theme.ts, the colour
+   * behind the score bar, so the bar and the sky meet unseen now the sky
+   * starts below the bar.
+   */
+  skyTop: "#CDE9EC",
   skyHorizon: "#E6F4EE",
   skyLow: garden.skyLow,
   cloud: "rgba(255, 255, 255, 0.82)",

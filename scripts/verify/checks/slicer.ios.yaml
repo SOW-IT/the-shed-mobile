@@ -33,6 +33,20 @@ appId: au.org.sow.theshed
       id: slicer-piece-tomato
     timeout: 10000
 - takeScreenshot: "${OUT}/check-slicer-hanging"
+# Mid-run, the score and Back are on screen and drawn, not under the sky
+# (#662 drew its sky over the score bar). Maestro sees views hidden under
+# others, so this compares crops of them with how they look.
+- assertVisible:
+    id: game-score
+    text: "0"
+- takeScreenshot:
+    path: "${OUT}/check-slicer-hud-back"
+    cropOn:
+      label: "Back to the games"
+- takeScreenshot:
+    path: "${OUT}/check-slicer-hud-score"
+    cropOn:
+      id: game-score
 # Slicer is played sideways: on a phone held upright the board is turned a
 # quarter turn, its top at the screen's right. The tomatoes hang across the
 # board at 45% of its height, so down the screen at about 48% of its width
@@ -52,6 +66,13 @@ appId: au.org.sow.theshed
     timeout: 5000
 - assertNotVisible:
     id: slicer-piece-tomato
+# Back works mid-run: it pauses and asks, and Continue plays on.
+- tapOn: "Back to the games"
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 5000
+- tapOn: "Continue"
+- assertNotVisible: "Leave this game?"
 # Left alone now, three pieces fall: the practice run ends.
 - extendedWaitUntil:
     visible:

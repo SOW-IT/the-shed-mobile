@@ -24,6 +24,8 @@ import {
   speedAt,
   stepSlicer,
   tossAt,
+  trailOf,
+  TRAIL_POINTS,
   visibleSeconds,
   type ItemKind,
   type SlicerState,
@@ -576,5 +578,142 @@ describe("cut halves", () => {
 
   test("halves are drawn a bit smaller than the whole piece", () => {
     expect(separation(0.1).r).toBeCloseTo(KINDS.watermelon.r * SLICER.halfScale);
+  });
+});
+
+describe("one swipe is one roughly straight stroke", () => {
+  /** A run with nothing coming, and tomatoes hanging at these points. */
+  const hanging = (at: readonly (readonly [number, number])[]) => {
+    const state = newSlicer(W, 700, 1);
+    state.nextWaveAt = Number.POSITIVE_INFINITY;
+    at.forEach(([x, y], i) => Object.assign(state.items[i], { active: true, kind: "tomato", x, y, r: KINDS.tomato.r, required: true }));
+    return state;
+  };
+  /** The finger through `points` over `seconds`, without lifting; then it lifts unless `lift` is false. */
+  const stroke = (state: SlicerState, points: readonly (readonly [number, number])[], seconds: number, touch = 1, lift = true) => {
+    bladeDown(state, touch, points[0][0], points[0][1], 0);
+    for (let i = 1; i < points.length; i++) bladeMove(state, touch, points[i][0], points[i][1], (seconds * i) / (points.length - 1));
+    if (lift) bladeUp(state, touch);
+  };
+  /** `turns` of a circle round (cx, cy), clockwise from its top, in `n` points a turn. */
+  const circle = (cx: number, cy: number, r: number, turns = 1, n = 48) =>
+    Array.from({ length: Math.round(turns * n) + 1 }, (_, i) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
+    });
+  /** Straight legs through the corners, each in `steps` moves. */
+  const legs = (corners: readonly (readonly [number, number])[], steps = 8) => {
+    const points: [number, number][] = [[corners[0][0], corners[0][1]]];
+    for (let c = 1; c < corners.length; c++) {
+      const [ax, ay] = corners[c - 1];
+      const [bx, by] = corners[c];
+      for (let i = 1; i <= steps; i++) points.push([ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps]);
+    }
+    return points;
+  };
+  const left = (state: SlicerState) => state.items.filter((item) => item.active).map((item) => [Math.round(item.x), Math.round(item.y)]);
+
+  test("a fast straight swipe is one swipe: it cuts all it crosses, and they count as a combo", () => {
+    const state = hanging([[80, 300], [190, 300], [300, 300]]);
+    // Very fast: 360 px in 40 ms.
+    stroke(state, legs([[10, 300], [380, 300]], 12), 0.04);
+    expect(state.sliced).toBe(3);
+    expect(state.combos).toBe(1);
+  });
+
+  test("a gentle arc inside the limit is one swipe", () => {
+    // An arc turning 40° in all, past three tomatoes on it.
+    const arc = Array.from({ length: 25 }, (_, i) => {
+      const a = (-110 + (40 * i) / 24) * (Math.PI / 180);
+      return [200 + 500 * Math.cos(a), 760 + 500 * Math.sin(a)] as const;
+    });
+    const on = [3, 12, 21].map((i) => arc[i]);
+    const state = hanging(on);
+    stroke(state, arc, 0.15);
+    expect(state.sliced).toBe(3);
+    expect(state.combos).toBe(1);
+  });
+
+  test.each([
+    ["quick", 0.3],
+    ["very fast", 0.03],
+  ])("a %s circle ends at the bend: what comes after isn't cut, however fast", (_, seconds) => {
+    // One tomato just after the circle's start, two further round it.
+    const state = hanging([
+      [200 + 120 * Math.cos((-75 * Math.PI) / 180), 300 + 120 * Math.sin((-75 * Math.PI) / 180)],
+      [320, 300],
+      [200, 420],
+    ]);
+    stroke(state, circle(200, 300, 120, 2), seconds * 2);
+    expect(state.sliced).toBe(1);
+    expect(left(state)).toEqual([[320, 300], [200, 420]]);
+    expect(state.score).toBe(1);
+  });
+
+  test("a fast scribble of small circles cuts only what its first stretch crosses", () => {
+    const state = hanging([[150, 260], [250, 300], [200, 340], [150, 340]]);
+    stroke(state, circle(200, 300, 60, 6, 24), 0.6);
+    expect(state.sliced).toBeLessThanOrEqual(1);
+    expect(state.combos).toBe(0);
+  });
+
+  test("a zigzag without lifting cuts only on its first leg, and that's no combo", () => {
+    // Two tomatoes on the first leg, one on each later leg.
+    const state = hanging([[105, 215], [275, 245], [190, 290], [190, 350]]);
+    stroke(state, legs([[20, 200], [360, 260], [20, 320], [360, 380]]), 0.2);
+    expect(left(state)).toEqual([[190, 290], [190, 350]]);
+    expect(state.score).toBe(2);
+    expect(state.combos).toBe(0);
+  });
+
+  test("a lift and a new touch is a new swipe: the same zigzag leg by leg cuts every piece", () => {
+    const state = hanging([[105, 215], [275, 245], [190, 290], [190, 350]]);
+    stroke(state, legs([[20, 200], [360, 260]]), 0.07);
+    stroke(state, legs([[360, 260], [20, 320]]), 0.07);
+    stroke(state, legs([[20, 320], [360, 380]]), 0.07);
+    expect(state.sliced).toBe(4);
+  });
+
+  test("once blunt, the blade stays blunt until the finger lifts, even swiping straight again", () => {
+    const state = hanging([[190, 350]]);
+    // Right, back left (the swipe ends), then right again across the tomato, all in one touch.
+    stroke(state, legs([[20, 300], [360, 300], [20, 300], [20, 350], [360, 350]]), 0.4);
+    expect(state.sliced).toBe(0);
+    // Lifted: the next touch cuts.
+    stroke(state, legs([[20, 350], [360, 350]]), 0.07);
+    expect(state.sliced).toBe(1);
+  });
+
+  test("a slow wander before the swipe doesn't count: it starts where the blade first cuts", () => {
+    const state = hanging([[200, 300]]);
+    bladeDown(state, 1, 20, 400, 0);
+    // Slowly up and round (no cutting at this pace)...
+    bladeMove(state, 1, 20, 360, 0.5);
+    bladeMove(state, 1, 60, 340, 1);
+    bladeMove(state, 1, 20, 300, 1.5);
+    // ...then fast, straight across.
+    for (let i = 1; i <= 8; i++) bladeMove(state, 1, 20 + 45 * i, 300, 1.5 + 0.01 * i);
+    bladeUp(state, 1);
+    expect(state.sliced).toBe(1);
+  });
+
+  test("the trail stops where the swipe ended", () => {
+    const state = hanging([]);
+    const path = legs([[20, 300], [360, 300], [20, 300]]);
+    stroke(state, path, 0.1, 1, false);
+    const into = Array.from({ length: TRAIL_POINTS }, () => ({ x: 0, y: 0, fade: 0 }));
+    const n = trailOf(state, state.strokes[0], into);
+    // Its last point is at the far end of the first leg, not back where the finger is.
+    expect(into[n - 1].x).toBeGreaterThan(300);
+  });
+
+  test("the mouse on web (touch 0) follows the same rule", () => {
+    const state = hanging([
+      [200 + 120 * Math.cos((-75 * Math.PI) / 180), 300 + 120 * Math.sin((-75 * Math.PI) / 180)],
+      [320, 300],
+      [200, 420],
+    ]);
+    stroke(state, circle(200, 300, 120), 0.3, 0);
+    expect(state.sliced).toBe(1);
   });
 });
