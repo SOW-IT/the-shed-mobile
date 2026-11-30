@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { applyMove, CAFE_GAME_ORDER, CAFE_GAMES, cafeBotMove, cafeScore, halfTurn, hasCafeBot, isCafeGameKind, newBoard, timeOut, type CafeBoard, type MoveResult, type Winner } from "./cafeGames";
+import { cafeBotMove, hasCafeBot } from "./cafeBots";
+import { applyMove, CAFE_GAME_ORDER, CAFE_GAMES, cafeScore, halfTurn, isCafeGameKind, newBoard, timeOut, type CafeBoard, type MoveResult, type Winner } from "./cafeGames";
 import { dealMemory, faceDown, flipMemory, isLayout, MEMORY_BOT_RECALL, MEMORY_CARDS, MEMORY_PICTURES, memoryBotMove, memoryStart, openCard, pairsOf, rememberFlip } from "./cafeMemory";
 
 // Pairs side by side: cards 0 and 1 are picture 1, 2 and 3 picture 2, and so on.

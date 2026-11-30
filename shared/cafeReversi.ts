@@ -114,7 +114,7 @@ const weightOf = (cells: readonly number[], index: number) => {
 export const REVERSI_BOT_SLIP = 0.25;
 
 /**
- * Cinna's move: greedy, each legal square scored by the discs it flips plus
+ * Bot's move: greedy, each legal square scored by the discs it flips plus
  * where it is (corners good, the squares that give a corner away bad). Not
  * perfect play: it never looks ahead, and now and then takes its second
  * choice. Null when it has no move.

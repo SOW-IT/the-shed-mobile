@@ -1,6 +1,6 @@
-import { faceDown, flipMemory, MEMORY_CARDS, memoryBotMove, memoryStart, openCard, pairsOf } from "./cafeMemory";
-import { legalPits, mancalaBotMove, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
-import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiBotMove, reversiStart } from "./cafeReversi";
+import { faceDown, flipMemory, MEMORY_CARDS, memoryStart, openCard, pairsOf } from "./cafeMemory";
+import { legalPits, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
+import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiStart } from "./cafeReversi";
 import { SEATS } from "./world";
 
 export const CAFE_GAMES = {
@@ -339,17 +339,6 @@ export const cafeScore = (kind: CafeGameKind, board: Pick<CafeBoard, "cells" | "
   if (kind === "memoryMatch") return pairsOf(board.boxes, markOf(side));
   return null;
 };
-
-/** The games Cinna, the cafe's bot, can play offline, and its move in each; null when it has none. */
-/** `seen` is what the bot has seen of the cards in Memory Match (see rememberFlip); the other games ignore it. */
-const BOTS: Partial<Record<CafeGameKind, (board: CafeBoard, side: Side, random: () => number, seen?: readonly number[]) => number | null>> = {
-  reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
-  mancala: (board, side, random) => mancalaBotMove(board.cells, markOf(side), random),
-  memoryMatch: (board, _side, random, seen) => memoryBotMove(board.cells, board.boxes, seen, random),
-};
-export const CAFE_BOT_NAME = "Cinna";
-export const hasCafeBot = (kind: CafeGameKind) => BOTS[kind] !== undefined;
-export const cafeBotMove = (kind: CafeGameKind, board: CafeBoard, side: Side, random: () => number = Math.random, seen?: readonly number[]) => BOTS[kind]?.(board, side, random, seen) ?? null;
 
 export const CAFE_TABLES: Readonly<Record<string, readonly string[]>> = SEATS.cafe.reduce<Record<string, string[]>>((tables, seat) => {
   const table = /^(table-[a-z]+)-/.exec(seat.id)?.[1];

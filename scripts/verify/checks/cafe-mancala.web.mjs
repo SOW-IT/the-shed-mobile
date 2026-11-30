@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Mancala at the Café tables, offline. Screenshots each seeded board (a game
-// in progress, an extra turn, a capture against Cinna, the end against
-// Cinna) at iPhone SE and Pro Max sizes, then plays: picks Cinna, sows a pit
+// in progress, an extra turn, a capture against Bot, the end against
+// Bot) at iPhone SE and Pro Max sizes, then plays: picks Bot, sows a pit
 // and checks the stones move, shows a finger's preview, that the other
-// player's pit and an empty pit do nothing, that Cinna replies, and that
+// player's pit and an empty pit do nothing, that Bot replies, and that
 // Back mid-game asks first.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -88,21 +88,21 @@ try {
 
   const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(TIMEOUT_MS);
-  // Cinna replies on a timer (its thinking time plus the sowing's); the clock
-  // is held around the move so the stones and "Cinna's turn" can be looked at.
+  // Bot replies on a timer (its thinking time plus the sowing's); the clock
+  // is held around the move so the stones and "Bot's turn" can be looked at.
   await page.clock.install();
   await signIn(page);
   await run(page, async ({ id, shows, expect, tap, text, turnSays, count, centre }) => {
     await page.goto(`${BASE}/games/cafe`);
     await id("cafe-local-picker-card").waitFor();
     await id("cafe-local-vs-bot").click();
-    await expect("bot: Mancala is offered against Cinna", shows(id("cafe-local-mancala")));
+    await expect("bot: Mancala is offered against Bot", shows(id("cafe-local-mancala")));
     await id("cafe-local-mancala").click();
     await id("cafe-board-mancala").waitFor();
     await expect("bot: the board opens with four in every pit", Promise.resolve((await count(0)) === 4 && (await count(12)) === 4 && (await count(6)) === 0));
-    // Cinna's pits, and the stores, do nothing.
+    // Bot's pits, and the stores, do nothing.
     await tap("cafe-pit-9");
-    await expect("bot: Cinna's pit is ignored", Promise.resolve((await text("cafe-local-turn")) === "Your turn" && (await count(9)) === 4));
+    await expect("bot: Bot's pit is ignored", Promise.resolve((await text("cafe-local-turn")) === "Your turn" && (await count(9)) === 4));
     // A finger on a pit shows where its stones will fall, before letting go.
     const { x, y } = await centre("cafe-pit-3");
     await page.mouse.move(x, y);
@@ -111,21 +111,21 @@ try {
     await page.screenshot({ path: `${OUT}/bot-preview.png` });
     await page.mouse.up();
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
-    await expect("bot: after my sowing it's Cinna's", turnSays("Cinna's turn"));
-    // Pit 3's four stones fall in 4, 5, the store and Cinna's first pit, a stone at a time.
+    await expect("bot: after my sowing it's Bot's", turnSays("Bot's turn"));
+    // Pit 3's four stones fall in 4, 5, the store and Bot's first pit, a stone at a time.
     await page.clock.runFor(200);
     await page.screenshot({ path: `${OUT}/bot-sowing.png` });
     await expect("bot: the stones are still being sown", Promise.resolve((await count(7)) === 4));
     // Each stone's timer is set after the one before has shown, so step the clock.
     for (let step = 0; step < 5; step++) await page.clock.runFor(180);
     await expect("bot: the sowing lands", Promise.resolve((await count(3)) === 0 && (await count(6)) === 1 && (await count(7)) === 5));
-    // Cinna may land in its store and go again, so give it a few goes.
+    // Bot may land in its store and go again, so give it a few goes.
     let replied = false;
     for (let tries = 0; tries < 60 && !replied; tries++) {
       await page.clock.runFor(200);
       replied = await turnSays("Your turn", 100);
     }
-    await expect("bot: Cinna replies", Promise.resolve(replied));
+    await expect("bot: Bot replies", Promise.resolve(replied));
     await page.clock.runFor(3_000);
     await page.clock.resume();
     await page.screenshot({ path: `${OUT}/bot-replied.png` });
@@ -152,7 +152,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Mancala: each seeded board shows at iPhone SE and Pro Max sizes with a count on every pit; against Cinna a finger shows the stones' path, a sowing lands a stone at a time and Cinna replies, Cinna's pits and an empty pit are ignored, and Back asks first."
+    ? "Café Mancala: each seeded board shows at iPhone SE and Pro Max sizes with a count on every pit; against Bot a finger shows the stones' path, a sowing lands a stone at a time and Bot replies, Bot's pits and an empty pit are ignored, and Back asks first."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
