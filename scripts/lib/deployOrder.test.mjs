@@ -52,6 +52,25 @@ describe("backendFirstFindings", () => {
     ]);
   });
 
+  it("isn't fooled by the same value moving in another validator", () => {
+    const findings = findingsOf(
+      modified("convex/presence.ts", ['  game: v.union(v.literal("crossing"), v.literal("hop")),'], ["  game: v.union(", '    v.literal("crossing"),', '    v.literal("hop"),', "  ),"]),
+      modified("convex/gameScoreData.ts", [], ['  v.literal("crossing")']),
+      modified("src/components/games/CrossingGame.tsx", [], ['submit("crossing", score)']),
+    );
+    expect(findings.map(describeFinding)).toEqual(['new value "crossing" (convex/gameScoreData.ts) is already used by src/components/games/CrossingGame.tsx']);
+  });
+
+  it("passes a value that only moved", () => {
+    expect(
+      findingsOf(
+        modified("convex/presence.ts", ['  v.literal("crossing"),'], []),
+        modified("convex/gameScoreData.ts", [], ['  v.literal("crossing"),']),
+        modified("src/a.tsx", [], ['game === "crossing"']),
+      ),
+    ).toEqual([]);
+  });
+
   it("passes a backend-only PR (#617)", () => {
     expect(findingsOf(modified("convex/gameScoreData.ts", [], ['  v.literal("hop")']), modified("shared/games.ts", [], ['export const SCORE_GAME_IDS = [...GAME_IDS, "hop"];']))).toEqual([]);
   });

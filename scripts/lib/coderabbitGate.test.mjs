@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessSize, codeFingerprint, coveringReview, isAppCode, reviewedCommits, sensitiveReasons, skipReason } from "./coderabbitGate.mjs";
+import { assessSize, codeFingerprint, coveringReview, isAppCode, isDeployChain, reviewedCommits, sensitiveReasons, skipReason } from "./coderabbitGate.mjs";
 
 const file = (filename, changes = 10, extra = {}) => ({ filename, status: "modified", sha: `blob-${filename}`, changes, ...extra });
 
@@ -63,6 +63,9 @@ describe("sensitiveReasons", () => {
       "scripts/eas-update-report.mjs",
       "scripts/lib/releaseVersion.mjs",
       "scripts/lib/easStagingAuto.mjs",
+      ".github/scripts/pr-merged-chat.sh",
+      "scripts/chat-notify.mjs",
+      "scripts/lib/chatCards.mjs",
     ]) {
       expect(sensitiveReasons(file(path)), path).toEqual([`the deploy chain (${path})`]);
     }
@@ -208,5 +211,20 @@ describe("reviewedCommits", () => {
         ],
       })
     ).toEqual([]);
+  });
+});
+
+describe("isDeployChain and the fingerprint", () => {
+  it("a later edit to a deploy file changes the fingerprint even with app code in the PR", () => {
+    const reviewed = [file("src/app/index.tsx", 5), file(".github/workflows/convex-deploy.yml", 20, { sha: "workflow-v1" })];
+    const head = [file("src/app/index.tsx", 5), file(".github/workflows/convex-deploy.yml", 24, { sha: "workflow-v2" })];
+    expect(isDeployChain(".github/workflows/convex-deploy.yml")).toBe(true);
+    expect(codeFingerprint(head)).not.toBe(codeFingerprint(reviewed));
+  });
+
+  it("a later edit to a file outside the app and deploy chain keeps the fingerprint", () => {
+    const reviewed = [file("src/app/index.tsx", 5), file("docs/verification.md", 2, { sha: "doc-v1" })];
+    const head = [file("src/app/index.tsx", 5), file("docs/verification.md", 9, { sha: "doc-v2" })];
+    expect(codeFingerprint(head)).toBe(codeFingerprint(reviewed));
   });
 });

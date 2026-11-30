@@ -39,6 +39,12 @@ const exportedFunctions = (lines) => new Set(lines.map((line) => line.match(PUBL
 
 const literalsIn = (lines) => new Set(lines.flatMap((line) => [...line.matchAll(LITERAL)].map((m) => m[1])));
 
+const occurrences = (lines) => {
+  const counts = new Map();
+  for (const line of lines) for (const match of line.matchAll(LITERAL)) counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+  return counts;
+};
+
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const callsFunction = (line, module, name) =>
@@ -53,7 +59,6 @@ export const backendFirstFindings = (files) => {
   const client = files.filter((f) => isClientSource(f.path));
   const clientUsing = (matches) => client.filter((c) => c.added.some(matches)).map((c) => c.path);
   const removedFunctions = new Set(convex.flatMap((f) => [...exportedFunctions(f.removed)].map((name) => `${moduleOf(f.path)}:${name}`)));
-  const removedLiterals = literalsIn(convex.flatMap((f) => f.removed));
   const findings = [];
   for (const file of convex) {
     const module = moduleOf(file.path);
@@ -63,14 +68,14 @@ export const backendFirstFindings = (files) => {
       if (usedIn.length > 0) findings.push({ kind: "function", name, module, file: file.path, usedIn });
     }
   }
-  const checked = new Set(removedLiterals);
-  for (const file of convex.filter((f) => !f.created)) {
-    for (const value of literalsIn(file.added)) {
-      if (checked.has(value)) continue;
-      checked.add(value);
-      const usedIn = clientUsing((line) => mentionsValue(line, value));
-      if (usedIn.length > 0) findings.push({ kind: "value", value, file: file.path, usedIn });
-    }
+  const removedCount = occurrences(convex.flatMap((f) => f.removed));
+  const addedCount = occurrences(convex.filter((f) => !f.created).flatMap((f) => f.added));
+  for (const [value, added] of addedCount) {
+    if (added <= (removedCount.get(value) ?? 0)) continue;
+    const surplus = (f) => (occurrences(f.added).get(value) ?? 0) - (occurrences(f.removed).get(value) ?? 0);
+    const file = convex.filter((f) => !f.created && surplus(f) > 0).sort((x, y) => surplus(y) - surplus(x))[0];
+    const usedIn = clientUsing((line) => mentionsValue(line, value));
+    if (file && usedIn.length > 0) findings.push({ kind: "value", value, file: file.path, usedIn });
   }
   return findings;
 };

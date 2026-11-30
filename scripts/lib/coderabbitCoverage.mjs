@@ -1,6 +1,8 @@
 import { assessSize, coveringReview, reviewedCommits } from "./coderabbitGate.mjs";
 
-export const isRabbit = (login) => /coderabbit/i.test(login ?? "");
+const CODERABBIT_LOGINS = new Set(["coderabbitai", "coderabbitai[bot]"]);
+
+export const isRabbit = (login) => CODERABBIT_LOGINS.has(login ?? "");
 
 export const plain = (body) => body.replace(/<[^>]+>/g, " ").replace(/[>#*]/g, " ").replace(/\s+/g, " ");
 

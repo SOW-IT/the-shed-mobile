@@ -59,6 +59,7 @@ describe("isFixTitle", () => {
 
 describe("reviewSummary", () => {
   const isReviewer = (login) => /coderabbit|greptile/.test(login);
+  const isRabbit = (login) => /coderabbit/.test(login);
 
   it("counts findings and the ones nobody answered", () => {
     const inline = [
@@ -67,7 +68,7 @@ describe("reviewSummary", () => {
       { id: 3, login: "greptile-apps[bot]", replyTo: null, path: "b.ts" },
       { id: 4, login: "kimchankwon", replyTo: null, path: "c.ts" },
     ];
-    const summary = reviewSummary({ comments: [], reviews: [{ login: "coderabbitai[bot]" }], inline, isReviewer, reviewedShas: [] });
+    const summary = reviewSummary({ comments: [], reviews: [{ login: "coderabbitai[bot]" }], inline, isReviewer, isRabbit, reviewedShas: [] });
     expect(summary.reviewed).toBe(true);
     expect(summary.findings).toBe(2);
     expect(summary.unanswered.map((t) => t.id)).toEqual([3]);
@@ -78,9 +79,11 @@ describe("reviewSummary", () => {
       { login: "kimchankwon", body: "@coderabbitai review" },
       { login: "coderabbitai", body: "Review finished." },
     ];
-    expect(reviewSummary({ comments: finished, reviews: [], inline: [], isReviewer, reviewedShas: [] })).toMatchObject({ reviewed: true, triggered: true });
+    expect(reviewSummary({ comments: finished, reviews: [], inline: [], isReviewer, isRabbit, reviewedShas: [] })).toMatchObject({ reviewed: true, triggered: true });
+    const greptileOnly = [{ login: "greptile-apps[bot]", body: "Review finished." }];
+    expect(reviewSummary({ comments: greptileOnly, reviews: [{ login: "greptile-apps[bot]" }], inline: [], isReviewer, isRabbit, reviewedShas: [] }).reviewed).toBe(false);
     const skipped = [{ login: "coderabbitai", body: "Review skipped: auto reviews are disabled" }];
-    expect(reviewSummary({ comments: skipped, reviews: [], inline: [], isReviewer, reviewedShas: [] })).toMatchObject({ reviewed: false, triggered: false });
+    expect(reviewSummary({ comments: skipped, reviews: [], inline: [], isReviewer, isRabbit, reviewedShas: [] })).toMatchObject({ reviewed: false, triggered: false });
   });
 });
 

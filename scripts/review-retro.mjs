@@ -26,9 +26,14 @@ const isReviewer = (login) => isRabbit(login) || /greptile/i.test(login ?? "");
 
 const [owner, repo] = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).trim().split("/");
 git("fetch", "-q", "origin", "main");
+const LIMIT = 1000;
 const listed = JSON.parse(
-  gh(["pr", "list", "--state", "merged", "--base", "main", "--limit", "300", "--search", `merged:>=${since}`, "--json", "number,title,mergeCommit"]),
+  gh(["pr", "list", "--state", "merged", "--base", "main", "--limit", String(LIMIT), "--search", `merged:>=${since}`, "--json", "number,title,mergeCommit"]),
 ).sort((a, b) => a.number - b.number);
+if (listed.length >= LIMIT) {
+  console.error(`${LIMIT} or more PRs merged since ${since}; the report would leave some out. Use a later --since.`);
+  process.exit(2);
+}
 
 const historyStart = new Date(Date.parse(since) - 60 * 86_400_000).toISOString().slice(0, 10);
 const prOfCommit = new Map(
@@ -71,7 +76,7 @@ for (const { number, title, mergeCommit } of listed) {
   const files = paged(`repos/${owner}/${repo}/pulls/${number}/files?per_page=100`, "[.[] | {filename, status, changes, patch}]");
   const rabbitComments = comments.filter((c) => isRabbit(c.login)).map((c) => ({ text: plain(c.body), body: c.body }));
   const reviewedShas = reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments });
-  const review = reviewSummary({ comments, reviews, inline, isReviewer, reviewedShas });
+  const review = reviewSummary({ comments, reviews, inline, isReviewer, isRabbit, reviewedShas });
   review.unanswered = review.unanswered.map((t) => ({
     path: t.path,
     url: t.url,

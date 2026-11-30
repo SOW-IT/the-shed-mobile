@@ -22,12 +22,12 @@ export const NOT_CODE = /(^|\/)(package(-lock)?\.json|app\.json|CHANGELOG\.md)$|
 
 export const isFixTitle = (title) => /^(fix|revert)\b|\bfix(es|ed)?\b|regression|follow-?up/i.test(title);
 
-export const reviewSummary = ({ comments, reviews, inline, isReviewer, reviewedShas }) => {
+export const reviewSummary = ({ comments, reviews, inline, isReviewer, isRabbit, reviewedShas }) => {
   const reviewerRoots = inline.filter((c) => isReviewer(c.login) && !c.replyTo);
   const unanswered = reviewerRoots.filter((root) => !inline.some((c) => c.replyTo === root.id));
   const triggered = comments.some((c) => !isReviewer(c.login) && /@coderabbitai review/.test(c.body));
-  const finished = comments.some((c) => isReviewer(c.login) && /review finished|no actionable comments/i.test(c.body));
-  const reviewed = reviewedShas.length > 0 || reviews.some((r) => isReviewer(r.login)) || finished;
+  const finished = comments.some((c) => isRabbit(c.login) && /review finished|no actionable comments/i.test(c.body));
+  const reviewed = reviewedShas.length > 0 || reviews.some((r) => isRabbit(r.login)) || finished;
   return { reviewed, triggered, findings: reviewerRoots.length, unanswered };
 };
 

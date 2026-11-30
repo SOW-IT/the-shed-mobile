@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gateStatus, loadCoverage, overrideFromLabels } from "./coderabbitCoverage.mjs";
+import { gateStatus, isRabbit, loadCoverage, overrideFromLabels } from "./coderabbitCoverage.mjs";
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -42,9 +42,18 @@ describe("loadCoverage", () => {
     expect(coverage.covered).toEqual({ commit: OLD, how: "same app and Convex changes" });
   });
 
-  it("ignores reviews by anyone else", () => {
-    const coverage = load(fakeGh({ files: bigFiles, reviews: [{ id: 1, login: "kimchankwon", at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" }] }));
-    expect(coverage.reviewOwed).toBe(true);
+  it("ignores reviews by anyone else, lookalike logins included", () => {
+    for (const login of ["kimchankwon", "coderabbit-helper", "not-coderabbitai", "greptile-apps[bot]"]) {
+      const coverage = load(fakeGh({ files: bigFiles, reviews: [{ id: 1, login, at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" }] }));
+      expect(coverage.reviewOwed, login).toBe(true);
+    }
+  });
+
+  it("takes CodeRabbit's REST and GraphQL logins", () => {
+    expect(isRabbit("coderabbitai[bot]")).toBe(true);
+    expect(isRabbit("coderabbitai")).toBe(true);
+    expect(isRabbit("coderabbitai-fan")).toBe(false);
+    expect(isRabbit(undefined)).toBe(false);
   });
 
   it("owes nothing on a small PR, or one labelled not-big", () => {
