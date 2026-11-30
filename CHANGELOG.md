@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.57] - 2026-11-30
+
+### Changed
+- The backend now takes scores, leaderboards, coins and "who's playing" for Snakes, a game coming next, so the game works the moment it reaches a phone (a merge updates phones a few minutes before the backend). Nothing changes in the app yet.
+
 ## [2.14.56] - 2026-11-30
 
 ### Changed
