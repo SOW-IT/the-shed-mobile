@@ -608,7 +608,7 @@ describe("reminders", () => {
     await growing(t, ANNA, at - 2 * DAY_MS - HOUR);
     await t.run((ctx) => ctx.db.insert("worldPlants", { owner: ANNA, plot: 1, crop: "lettuce", plantedAt: at - 3 * DAY_MS, waterings: [] }));
     expect(await t.mutation(internal.farm.remind, {})).toEqual({ skipped: false, sent: 1 });
-    expect(await sentTo(t)).toEqual([expect.objectContaining({ to: ANNA, body: "1 plant needs water · 1 ready to harvest" })]);
+    expect(await sentTo(t)).toEqual([expect.objectContaining({ to: ANNA, body: "1 plant needs water and 1 is ready to harvest" })]);
     expect(await t.mutation(internal.farm.remind, {})).toEqual({ skipped: false, sent: 0 });
   });
 

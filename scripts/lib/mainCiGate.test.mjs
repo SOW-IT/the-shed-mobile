@@ -50,23 +50,33 @@ describe("ci.yml and the main gate", () => {
     expect(jobs["main-gate"]).toMatch(/fetch-depth: 2/);
   });
 
-  test("the jobs that start a run wait for the gate and run when it is skipped or fails", () => {
-    for (const id of ["lint", "static", "test", "sweep-plan"]) {
-      expect(`${id}: ${/^ {4}needs: main-gate$/m.test(jobs[id])}`).toBe(`${id}: true`);
-      expect(jobs[id]).toContain(`if: \${{ !cancelled() && ${GATE} }}`);
-    }
+  test("the plan, which starts the web jobs, waits for the gate and runs when it is skipped or fails", () => {
+    expect(jobs.plan).toMatch(/^ {4}needs: main-gate$/m);
+    expect(jobs.plan).toContain(`if: \${{ !cancelled() && ${GATE} }}`);
   });
 
   test("the two required checks are skipped, not failed, when the gate hands over", () => {
-    for (const id of ["ci", "web-sweep"]) {
-      expect(jobs[id]).toMatch(/^ {4}needs: \[main-gate, /m);
-      expect(jobs[id]).toContain(`if: \${{ always() && ${GATE} }}`);
-    }
-    expect(jobs.ci).toContain('del(."main-gate")');
+    expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate\]$/m);
+    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, /m);
+    for (const id of ["ci", "web-sweep"]) expect(jobs[id]).toContain(`if: \${{ always() && ${GATE} }}`);
   });
 
-  test("the sweep shards still run when the gate was skipped", () => {
-    expect(jobs.sweep).toContain("if: ${{ !cancelled() && needs.sweep-plan.outputs.run == 'true' }}");
+  test("ci does every check itself, each step running after a failed one, so one run reports them all", () => {
+    for (const command of ["npx eslint . --max-warnings 0", "npx expo install --check", "npx knip", "npx tsc --noEmit", "npx vitest run --coverage"]) {
+      expect(jobs.ci).toContain(command);
+    }
+    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
+    // Coverage thresholds are checked here, on the whole suite.
+    expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");
+  });
+
+  test("the sweep shards still run when the gate was skipped, unless a PR's verify screens stand in for them", () => {
+    expect(jobs.sweep).toContain("if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.plan.outputs.covers-sweep != 'true' }}");
+  });
+
+  test("the Web sweep check reads verify's screen shards when they stood in for the sweep", () => {
+    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, plan, sweep, verify-shard\]$/m);
+    expect(jobs["web-sweep"]).toContain("node scripts/verify-ci.mjs sweep --dir verify-shards");
   });
 
   test("a merge's own run on main doesn't share main's queue", () => {

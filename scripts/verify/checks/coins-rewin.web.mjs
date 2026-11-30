@@ -47,16 +47,16 @@ const expectThat = (what, ok) => {
 };
 
 // Eight people at 1 and the admin at 2, then the rival is the 10th: the board
-// pays its top 3 (the rival 1st). The admin climbs to 1st (+25, the rest of
-// 1st's 50), and the rival passes them again (the rival's own re-win, +25).
+// pays its top 3 (the rival 1st). The admin climbs to 1st (+10, the rest of
+// 1st's 30), and the rival passes them again (the rival's own re-win, +25).
 for (let i = 0; i < 8; i++) submit(`sweep.rewin${i}@sow.org.au`, 1);
 submit(admin, 2);
 const paidAs = (coins, want) => coins.length === 1 && coins[0].coins === want.coins && coins[0].place === want.place && coins[0].again === want.again;
 const shown = (coins) => JSON.stringify(coins);
 const tenth = submit(rival, 3);
-expectThat(`the 10th person pays the rival 1st (paid ${shown(tenth)})`, paidAs(tenth, { coins: 50, place: 1 }));
+expectThat(`the 10th person pays the rival 1st (paid ${shown(tenth)})`, paidAs(tenth, { coins: 30, place: 1 }));
 const climb = submit(admin, 4);
-expectThat(`the admin's climb to 1st pays 25 (paid ${shown(climb)})`, paidAs(climb, { coins: 25, place: 1 }));
+expectThat(`the admin's climb to 1st pays 10 (paid ${shown(climb)})`, paidAs(climb, { coins: 10, place: 1 }));
 const back = submit(rival, 5);
 expectThat(`the rival winning 1st back pays 25 again (paid ${shown(back)})`, paidAs(back, { coins: 25, place: 1, again: true }));
 

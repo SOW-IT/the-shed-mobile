@@ -72,12 +72,18 @@ jobs:
           RELEASE_CONFIGURED: ${{ secrets.RELEASE_DEPLOY_KEY != '' || secrets.RELEASE_PUSH_TOKEN != '' }}
         run: node scripts/ci-main-gate.mjs
 
-  lint:
-    name: Lint
-    needs: main-gate
-    if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
+  # Lint, Expo versions, knip, typecheck and every unit test with the
+  # coverage thresholds, in one job. They were seven (Lint; Typecheck, knip
+  # and Expo versions; four test shards; and this one waiting on them), each
+  # paying for its own runner, checkout and `npm ci`: about 1.7 min of tests a
+  # shard, against the org's 20 jobs at once that six open PRs queued behind
+  # (30 Nov). Every step runs even when one before it failed, so one run
+  # reports them all; the job fails if any did.
+  ci:
+    needs: [main-gate]
+    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,106 +92,53 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - id: install
+        run: npm ci
+        timeout-minutes: 6
       - name: Lint (whole repo, warnings fail)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx eslint . --max-warnings 0 --concurrency auto
-
-  static:
-    name: Typecheck, knip and Expo versions
-    needs: main-gate
-    if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+        timeout-minutes: 8
       - name: Expo dependency versions match the SDK
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           EXPO_OFFLINE: "1"
         run: npx expo install --check
+        timeout-minutes: 3
       - name: No unused files, exports or dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx knip
+        timeout-minutes: 5
       - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx tsc --noEmit
+        timeout-minutes: 6
+      - name: Unit tests, with the coverage thresholds
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx vitest run --coverage
+        timeout-minutes: 12
 
-  test:
-    name: Tests (shard ${{ matrix.shard }} of 4)
-    needs: main-gate
-    if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # One shard covers a quarter of the code, so the thresholds are checked
-      # once, by `ci`, on the merged coverage (vitest.config.ts).
-      - name: Tests with coverage (this shard)
-        env:
-          COVERAGE_THRESHOLDS: "off"
-        run: npx vitest run --coverage --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob --outputFile.blob="$RUNNER_TEMP/vitest-blob/blob-${{ matrix.shard }}.json"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vitest-blob-${{ matrix.shard }}
-          path: ${{ runner.temp }}/vitest-blob/
-          retention-days: 1
-          if-no-files-found: error
-
-  ci:
-    needs: [main-gate, lint, static, test]
-    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Lint, typecheck, knip and every test shard passed
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # main-gate only decides whether these ran; it is skipped on pull requests.
-          echo "$RESULTS" | jq -e 'del(."main-gate") | all(.[]; .result == "success")' >/dev/null
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: vitest-blob-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/vitest-blob
-      - name: Coverage thresholds over every shard
-        run: npx vitest run --merge-reports="$RUNNER_TEMP/vitest-blob" --coverage
-
-  sweep-plan:
-    name: Plan web sweep
+  # What the web jobs below run for this commit, in one job (it was two):
+  # the Web sweep's routes and shards (scripts/sweep-plan.mjs) and, on a pull
+  # request, Verify web's shards (scripts/verify-ci.mjs plan). Node built-ins
+  # only, so no `npm ci`.
+  plan:
+    name: Plan web sweep and verify
     needs: main-gate
     if: ${{ !cancelled() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.plan.outputs.run }}
-      routes: ${{ steps.plan.outputs.routes }}
-      shards: ${{ steps.plan.outputs.shards }}
-      shard-total: ${{ steps.plan.outputs.shard-total }}
+      run: ${{ steps.sweep.outputs.run }}
+      routes: ${{ steps.sweep.outputs.routes }}
+      shards: ${{ steps.sweep.outputs.shards }}
+      shard-total: ${{ steps.sweep.outputs.shard-total }}
+      verify-run: ${{ steps.verify.outputs.run }}
+      verify-shards: ${{ steps.verify.outputs.shards }}
+      # true when Verify web's screen shards open every screen the sweep
+      # would, as all four roles: then they stand in for the sweep's jobs on
+      # this PR (scripts/lib/verifyCi.mjs, sweepVerdict).
+      covers-sweep: ${{ steps.verify.outputs.covers-sweep }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -199,7 +152,7 @@ jobs:
       # after the merge sweeps every screen). The repo is public, so fetching
       # that commit needs no credentials.
       - name: Plan web sweep
-        id: plan
+        id: sweep
         env:
           EVENT: ${{ github.event_name }}
           QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
@@ -212,21 +165,25 @@ jobs:
           else
             node scripts/sweep-plan.mjs --full
           fi
+      - name: Plan web verify
+        id: verify
+        if: github.event_name == 'pull_request'
+        run: node scripts/verify-ci.mjs plan --base HEAD^1
 
   sweep:
-    name: Sweep screens (shard ${{ matrix.shard }} of ${{ needs.sweep-plan.outputs.shard-total }})
-    needs: sweep-plan
-    # !cancelled(): on a pull request main-gate, which sweep-plan waits for, is
+    name: Sweep screens (shard ${{ matrix.shard }} of ${{ needs.plan.outputs.shard-total }})
+    needs: plan
+    # !cancelled(): on a pull request main-gate, which the plan waits for, is
     # skipped, and without a status function a skipped job anywhere up the
-    # chain skips this one too.
-    if: ${{ !cancelled() && needs.sweep-plan.outputs.run == 'true' }}
+    # chain skips this one too. Not on a PR whose verify screens stand in.
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.plan.outputs.covers-sweep != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       # Every shard finishes, so one run lists every broken screen.
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.sweep-plan.outputs.shards) }}
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       CI: "1"
       SWEEP_E2E_SECRET: sweep-only-secret
@@ -254,11 +211,16 @@ jobs:
           path: ~/.cache/convex/binaries
           key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: convex-backend-${{ runner.os }}-
+      # Each setup step's limit is about twice its usual time, so a stall
+      # costs minutes and not the job's whole limit.
       - run: npm ci
+        timeout-minutes: 6
       - name: Install Chromium for Playwright
         run: bash scripts/ci-install-chromium.sh
+        timeout-minutes: 4
       - name: Start a local Convex backend and seed it
         run: bash scripts/sweep-backend.sh
+        timeout-minutes: 5
       - name: Start the web app
         run: |
           nohup npx expo start --web --port 8082 > metro.log 2>&1 &
@@ -267,10 +229,11 @@ jobs:
             sleep 2
           done
           curl -sf http://localhost:8082/ >/dev/null
+        timeout-minutes: 4
       - name: Sweep screens
         env:
-          SWEEP_ROUTES: ${{ needs.sweep-plan.outputs.routes }}
-          SWEEP_SHARD: ${{ matrix.shard }}/${{ needs.sweep-plan.outputs.shard-total }}
+          SWEEP_ROUTES: ${{ needs.plan.outputs.routes }}
+          SWEEP_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shard-total }}
         run: |
           if [ -n "$SWEEP_ROUTES" ]; then
             node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --routes "$SWEEP_ROUTES"
@@ -302,56 +265,57 @@ jobs:
 
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
-    needs: [main-gate, sweep-plan, sweep]
+    needs: [main-gate, plan, sweep, verify-shard]
     if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every planned shard passed
+        if: needs.plan.outputs.covers-sweep != 'true'
         env:
-          PLAN: ${{ needs.sweep-plan.result }}
-          RUN: ${{ needs.sweep-plan.outputs.run }}
+          PLAN: ${{ needs.plan.result }}
+          RUN: ${{ needs.plan.outputs.run }}
           SWEEP: ${{ needs.sweep.result }}
         run: |
           echo "plan: $PLAN, screens to sweep: ${RUN:-unknown}, shards: $SWEEP"
           [ "$PLAN" = "success" ] || exit 1
           if [ "$RUN" = "true" ]; then [ "$SWEEP" = "success" ]; else echo "Nothing to sweep."; fi
+      # On a PR whose Verify web screen shards opened the sweep's screens:
+      # their after pass is the sweep (scripts/sweep.mjs, all four roles).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.plan.outputs.covers-sweep == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.plan.outputs.covers-sweep == 'true'
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.covers-sweep == 'true'
+        with:
+          pattern: verify-web-screens-*
+          path: verify-shards
+      - name: Verify web's screen shards swept every screen
+        if: needs.plan.outputs.covers-sweep == 'true'
+        env:
+          VERIFY_SHARDS: ${{ needs.plan.outputs.verify-shards }}
+        run: node scripts/verify-ci.mjs sweep --dir verify-shards
 
   # The web half of scripts/verify.mjs, so nobody has to run it on the Mac:
   # the touched areas' checks (scripts/verify/checks/*.web.mjs) and their
   # routes before and after, with the visual verdict. The plan splits them
   # into jobs that run side by side (scripts/lib/verifyCi.mjs).
-  verify-plan:
-    name: Plan web verify
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      run: ${{ steps.plan.outputs.run }}
-      shards: ${{ steps.plan.outputs.shards }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - name: Plan web verify
-        id: plan
-        run: node scripts/verify-ci.mjs plan --base HEAD^1
-
   verify-shard:
     name: Verify shard (${{ matrix.shard.name }})
-    needs: verify-plan
-    if: needs.verify-plan.outputs.run == 'true'
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.verify-run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       # Every shard finishes, so one run lists every failing check and screen.
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.verify-plan.outputs.shards) }}
+        shard: ${{ fromJSON(needs.plan.outputs.verify-shards) }}
     env:
       CI: "1"
       # Use the Metro cache restored below instead of starting from an empty one.
@@ -380,8 +344,10 @@ jobs:
           key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: convex-backend-${{ runner.os }}-
       - run: npm ci
+        timeout-minutes: 6
       - name: Install Chromium for Playwright
         run: bash scripts/ci-install-chromium.sh
+        timeout-minutes: 4
       # verify starts the backend binary itself and expects it downloaded.
       - name: Download the local Convex backend binary if the cache had none
         run: |
@@ -389,6 +355,7 @@ jobs:
             CONVEX_AGENT_MODE=anonymous npx convex dev --once --typecheck disable --codegen disable
             rm -f .env.local
           fi
+        timeout-minutes: 4
       - name: Verify (${{ matrix.shard.name }})
         env:
           SHARD_ARGS: ${{ matrix.shard.args }}
@@ -408,7 +375,7 @@ jobs:
 
   verify-web:
     name: Verify web (area checks, before and after)
-    needs: [verify-plan, verify-shard]
+    needs: [plan, verify-shard]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -420,21 +387,21 @@ jobs:
         with:
           node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.verify-plan.outputs.run == 'true'
+        if: needs.plan.outputs.verify-run == 'true'
         with:
           pattern: verify-web-*
           path: verify-shards
       - name: Every planned shard passed
         env:
-          VERIFY_PLAN_RESULT: ${{ needs.verify-plan.result }}
-          VERIFY_RUN: ${{ needs.verify-plan.outputs.run }}
-          VERIFY_SHARDS: ${{ needs.verify-plan.outputs.shards }}
+          VERIFY_PLAN_RESULT: ${{ needs.plan.result }}
+          VERIFY_RUN: ${{ needs.plan.outputs.verify-run }}
+          VERIFY_SHARDS: ${{ needs.plan.outputs.verify-shards }}
           VERIFY_SHARD_RESULT: ${{ needs.verify-shard.result }}
           VERIFY_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           VERIFY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/verify-ci.mjs summary --dir verify-shards --out verify-report
       - name: Keep the merged report
-        if: always() && needs.verify-plan.outputs.run == 'true'
+        if: always() && needs.plan.outputs.verify-run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-web-report

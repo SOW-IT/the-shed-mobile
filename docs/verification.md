@@ -100,12 +100,21 @@ on pull requests (`scripts/sweep-plan.mjs`): static-only PRs skip Playwright,
 local Convex and Expo (unless sweep or CI tooling itself changed), area PRs
 sweep smoke plus the matched area's routes across all four roles, and core or
 unmapped changes — as well as every push to `main` — sweep every screen.
-The plan also splits the screens across up to four parallel jobs
-(`scripts/lib/sweepShards.mjs`). On a full sweep, `node scripts/sweep.mjs
---shard 2/4` opens the same screens as CI's second shard. A scoped PR sweep
-can use fewer shards and only some routes: to repeat one of its shards, pass
-the same `--routes` and shard total as the job's "Sweep screens" step
-(the "Plan web sweep" summary lists both).
+The plan also splits the screens across up to six parallel jobs
+(`MAX_SHARDS` in `scripts/lib/sweepShards.mjs`, the same limit as Verify
+web's screen jobs). On a full sweep, `node scripts/sweep.mjs --shard 2/6`
+opens the same screens as CI's second shard. A scoped PR sweep can use fewer
+shards and only some routes: to repeat one of its shards, pass the same
+`--routes` and shard total as the job's "Sweep screens" step (the "Plan web
+sweep and verify" job's summary lists both).
+
+On most pull requests the sweep's own jobs don't run: Verify web's screen
+jobs open the same routes, their after pass as all four roles
+(`--all-roles`), and stand in for them, and the Web sweep check passes when each of those jobs' after pass did
+(`node scripts/verify-ci.mjs sweep`, see "Verify web in CI"). The sweep's
+jobs still run on a PR that changes the sweep's own scripts (it then sweeps
+every screen, more than Verify web renders), in the merge queue and on every
+push to `main`.
 
 ### Tap targets
 
@@ -143,7 +152,7 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
 (area checks, before and after)"** in `.github/workflows/ci.yml`, next to
 `ci` and the Web sweep:
 
-1. **Plan web verify** (`node scripts/verify-ci.mjs plan`,
+1. **Plan web sweep and verify** (`node scripts/verify-ci.mjs plan`,
    `scripts/lib/verifyCi.mjs`) reads the diff with the same feature map and
    splits the work into jobs. Its summary lists each job and the arguments it
    passes to `verify.mjs`.
@@ -151,12 +160,18 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
    `node scripts/verify.mjs --base HEAD^1 --no-ios …` on the PR merged with
    its base, against its own local backend:
    - *screens* jobs render the touched areas' routes **before** (the base)
-     **and after**, as signed out and admin (four roles for a core change),
-     and judge each pair (see "Visual verdicts"). More than 24 screens are
-     sliced across up to four jobs (`--route-shard i/n`).
+     **and after**, and judge each pair (see "Visual verdicts"). When those
+     routes are every route the Web sweep would open (any PR that doesn't
+     change the sweep's own scripts), the after pass opens them as all four
+     roles (`--all-roles`) and is the PR's sweep: the sweep's own jobs don't
+     run. The before pass stays signed out and admin (four roles for a core
+     change), and the after-only roles' screens are "new". A route opens 6
+     times instead of 8 (2 before, 2 after, 4 in the sweep). More than 24
+     screens a pass are sliced across up to six jobs (`--route-shard i/n`), a
+     screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
-     (`scripts/verify/checks/<name>.web.mjs`), a few per job, dealt so the
-     long ones (mahjong, hop) get a job each. Up to six jobs.
+     (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
+     seven minutes each, the longest first. Up to six jobs.
    - A PR that changes a check's own file runs that check three times in a
      row (`--repeat 3`) in jobs of its own, whatever else the diff touches.
    - A PR that changes verify itself (`VERIFY_TOOLING` in

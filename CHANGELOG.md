@@ -8,6 +8,39 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.70] - 2026-12-01
+
+### Changed
+- **Garden Dash keeps getting faster, with no top speed, and it's harder from the start.** A run starts at 12.5 a second (was 11), passes the old top speed of 25 in about 45 seconds (it used to take two minutes to near it), and then never stops speeding up: about 30 at two minutes, 35 at five, 50 an hour in. Everything that comes with speed keeps pace in time, not distance: how far ahead you can see, the turn zones and their green stretch, the room between obstacles and in chains. So the run gets harder because it's faster, never because something can't be passed. Scores still can't pass the leaderboard's limits, however long a run lasts.
+- **Corners come unevenly.** The gaps between corners are now short (about 2 seconds, a corner straight after a corner), medium (3 to 5 seconds) or long (6.5 to 9.5 seconds, a breather), where they used to come every 3 to 6.5 seconds. Short gaps come two in a row at most, three further into a run, and none in the first corners. However fast you're going, a short gap always leaves the clear stretch after a corner and the next corner's whole zone (at least 1.65 seconds between corners).
+- **Garden Dash's picture reaches the bottom of the screen**, under the home indicator. The score, the buttons and everything you touch stay where they were.
+
+### Fixed
+- **Garden Dash runs more smoothly.** Each frame now draws only what's on screen, draws far things more simply (a far trunk is one shape, a far fence post a line) and skips specks too small to see, so a frame has about half the shapes it had (265 on average, 518 at most, against 483 and 1,214). On the web, slowed to a quarter of the computer's speed, it ran at 33 frames a second where it ran at 21 to 26, and 40 to 41 through turns where it ran at 19 to 25.
+- **At high speed nothing can be passed between two frames.** A long frame's run is cut into steps of half a unit, so a stream, a fence or a coin is always met, however fast you go.
+
+## [2.14.69] - 2026-12-01
+
+### Changed
+- Farming pays about 1.25 times the profit it did: carrots sell for 12, strawberries 20, tomatoes 34, pumpkins 55, watermelons 85, eggs 7 and milk 11. Seeds, animals, feed and plots cost what they did, and lettuce still sells for 4. Crops already growing sell at the new price.
+- **A leaderboard's top 3 pay 30, 20 and 10 coins.** 1st place on a game's leaderboard pays 30 coins (was 50), 2nd pays 20 (was 25) and 3rd still pays 10. Nobody loses coins already paid: what a board paid you before counts, so if you were paid 25 for 2nd, reaching 1st now pays 5, and if you were paid 50 for 1st, it pays nothing more. Winning 1st back still pays 25, then 10. The Coins screen's podium shows the new amounts.
+
+## [2.14.68] - 2026-11-30
+
+### Changed
+- **The backyard's evening notification reads as one sentence.** It used to join its parts with dots ("2 plants need water · 3 ready to harvest"). Now it says "2 plants need water and 3 are ready to harvest", with commas and "and" when the animals have news too. The lint rule against dot separators no longer has an exception.
+
+## [2.14.67] - 2026-11-30
+
+### Changed
+- CI starts fewer jobs for each PR. Lint, typecheck, knip, Expo versions and every unit test run in the one `ci` job, where they were seven jobs. The Web sweep and Verify web are planned in one job, where they were two. On a PR, Verify web's screen jobs open the PR's screens as all four roles and stand in for the Sweep screens jobs, so each route opens 6 times where it opened 8, in fewer jobs. Behaviour checks are packed into jobs of about seven minutes.
+- The sweep and Verify web's screens split across up to 6 jobs, one limit for both (it was 4), and CI's slow setup steps have their own time limits, so a stall fails in minutes.
+
+## [2.14.66] - 2026-11-30
+
+### Changed
+- The World's chat is kept for a week instead of an hour, ready for the log to page back through it. A room keeps up to 150 lines from any one hour, so a busy week isn't cut short, and lines older than a week are cleared in batches. Speech bubbles still last as they did.
+
 ## [2.14.65] - 2026-11-30
 
 ### Fixed

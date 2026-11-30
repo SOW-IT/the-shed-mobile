@@ -450,11 +450,11 @@ describe("selling eggs and milk", () => {
     expect((await farmRow(t, ANNA))?.goods).toEqual({ egg: 3, milk: 1 });
     await expect(anna.mutation(api.farm.sell, { goods: true })).rejects.toThrow(/Find Josh Kim in the Garden/);
     await go(t, ANNA, "garden");
-    expect(await anna.mutation(api.farm.sell, { stack: "milk", goods: true })).toEqual({ balance: 17, coins: GOODS.milk.sells });
+    expect(await anna.mutation(api.farm.sell, { stack: "milk", goods: true })).toEqual({ balance: 19, coins: GOODS.milk.sells });
     await setFarm(t, ANNA, { crops: { "carrot:0": 1 } });
-    expect(await anna.mutation(api.farm.sell, { goods: true })).toEqual({ balance: 17 + 11 + 18, coins: 29 });
+    expect(await anna.mutation(api.farm.sell, { goods: true })).toEqual({ balance: 19 + 12 + 21, coins: 33 });
     expect(await farmRow(t, ANNA)).toMatchObject({ crops: {}, goods: {} });
-    expect((await ledger(t, ANNA)).filter((row) => row.kind === "product-sell").map((row) => [row.item, row.delta])).toEqual([["milk", 9], ["egg", 18]]);
+    expect((await ledger(t, ANNA)).filter((row) => row.kind === "product-sell").map((row) => [row.item, row.delta])).toEqual([["milk", 11], ["egg", 21]]);
     await expect(anna.mutation(api.farm.sell, { goods: true })).rejects.toThrow(/Nothing to sell/);
   });
 });
@@ -478,7 +478,7 @@ describe("reminders", () => {
     await raise(t, ANNA, "chicken", at - 3 * DAY_MS - HOUR);
     await grownHen(t, ANNA, [at - HOUR]);
     expect(await t.mutation(internal.farm.remind, {})).toEqual({ skipped: false, sent: 1 });
-    expect(await sentTo(t)).toEqual([expect.objectContaining({ to: ANNA, body: "1 plant needs water · 2 animals are hungry · 1 egg to collect" })]);
+    expect(await sentTo(t)).toEqual([expect.objectContaining({ to: ANNA, body: "1 plant needs water, 2 animals are hungry and 1 egg to collect" })]);
     expect(await t.mutation(internal.farm.remind, {})).toEqual({ skipped: false, sent: 0 });
   });
 

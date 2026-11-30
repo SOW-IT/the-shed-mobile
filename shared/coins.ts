@@ -4,7 +4,7 @@ import { SCORES_RESET_AT, type ScoreGameId, type GameVersion } from "./games";
 export const START_COINS = 100;
 
 /** What 1st, 2nd and 3rd on a game's leaderboard pay. No other place pays. */
-export const PLACE_COINS = [50, 25, 10] as const;
+export const PLACE_COINS = [30, 20, 10] as const;
 
 /** What a place on a leaderboard is worth: nothing below 3rd. */
 export const PAYOUT_MIN_ENTRIES = 10;

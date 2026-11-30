@@ -11,6 +11,7 @@ import type { Camera, Vec3 } from "./camera";
 import { Builder, type Prim } from "./gardenScene";
 import { chase as cc, garden, mix, shade } from "./palette";
 import {
+  drawAheadAt,
   huggingOf,
   outsOf,
   pitFallenIn,
@@ -19,6 +20,7 @@ import {
   pathHalf,
   segmentEnd,
   skyAt,
+  speedAt,
   type ChaseState,
   type Exit,
   type Row,
@@ -172,11 +174,12 @@ const stroke = (b: Builder, cam: ChaseCamera, a: Vec3, c: Vec3, units: number, c
 };
 
 /** A disc lying flat, as the ellipse the camera sees, whichever way the camera faces. */
-const disc = (b: Builder, cam: ChaseCamera, centre: Vec3, r: number, fill: string) => {
+const disc = (b: Builder, cam: ChaseCamera, centre: Vec3, r: number, fill: string, name: string) => {
   const c = cam.project(centre);
   if (c.depth < NEAR + r) return;
   const tilt = Math.abs(cam.forward[1]) + (cam.eye[1] - centre[1]) / Math.max(1, c.depth) / 2;
-  b.prims.push({ kind: "ellipse", key: `${b.prims.length}-d-${Math.round(centre[0] * 10)}-${Math.round(centre[2] * 10)}`, cx: c.x, cy: c.y, rx: r * c.scale, ry: r * c.scale * Math.min(1, tilt), fill });
+  // Keyed by what it's the shadow of, so the same view follows it from frame to frame.
+  b.prims.push({ kind: "ellipse", key: `shadow-${name}`, cx: c.x, cy: c.y, rx: r * c.scale, ry: r * c.scale * Math.min(1, tilt), fill });
 };
 
 /**
@@ -368,7 +371,7 @@ const layout = (state: ChaseState) => {
     if (left <= PATH_HALF) return;
     for (const out of outsOf(seg)) walk(out, 0, left, false);
   };
-  walk(seg0, state.s, CHASE.drawAhead, true);
+  walk(seg0, state.s, drawAheadAt(speedAt(state.distance)), true);
   return { stretches, junctions, seg0 };
 };
 
@@ -378,8 +381,22 @@ export const segmentsInView = (state: ChaseState): Segment[] => layout(state).st
 /** Trees, flower beds and the Cafe's tables behind the hedges, clear of the junctions at each end. */
 type SceneryKind = "tree" | "pine" | "cow" | "chicken" | "bale";
 
-const sceneryOf = (seg: Segment) => {
-  const out: { s: number; lat: number; kind: SceneryKind; n: number }[] = [];
+type SceneryItem = { s: number; lat: number; kind: SceneryKind; n: number };
+const sceneries = new WeakMap<Segment, readonly SceneryItem[]>();
+const archSpots = new WeakMap<Segment, readonly number[]>();
+
+/** A stretch's scenery, worked out once: it's a pure function of the stretch. */
+const sceneryOf = (seg: Segment): readonly SceneryItem[] => {
+  let out = sceneries.get(seg);
+  if (!out) {
+    out = layScenery(seg);
+    sceneries.set(seg, out);
+  }
+  return out;
+};
+
+const layScenery = (seg: Segment) => {
+  const out: SceneryItem[] = [];
   const world = worldOf(seg);
   const from = seg.id === 0 ? -START_BACK + 2 : SWING_CLEAR;
   // The forest is thick with trees; the farm's paddocks have cows, chickens and hay, a tree here and there.
@@ -400,8 +417,18 @@ const sceneryOf = (seg: Segment) => {
   return out;
 };
 
-/** Where a segment's rose arches stand over the path: one every so often, never in a turn zone or near a junction. */
-const archesOf = (seg: Segment) => {
+/** Where a segment's rose arches stand over the path, worked out once per stretch. */
+const archesOf = (seg: Segment): readonly number[] => {
+  let out = archSpots.get(seg);
+  if (!out) {
+    out = layArches(seg);
+    archSpots.set(seg, out);
+  }
+  return out;
+};
+
+/** One every so often, never in a turn zone or near a junction. */
+const layArches = (seg: Segment) => {
   const out: number[] = [];
   // Rose arches are the Garden's.
   if (worldOf(seg) !== "garden") return out;
@@ -589,7 +616,31 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
   }
 };
 
-const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: ReturnType<typeof sceneryOf>[number], time: number, calm: boolean) => {
+/** Below this many pixels across, a trunk (or a bale) is one flat shape: its rims, lit side and ink can't be seen. */
+const TRUNK_DETAIL = 7;
+
+/** A trunk: the Builder's lit, inked cylinder up close, one quad far off. */
+const trunk = (b: Builder, cam: ChaseCamera, x: number, z: number, y0: number, y1: number, rBottom: number, rTop: number, fill: string, ink = true) => {
+  const foot = cam.project([x, y0, z]);
+  if (rBottom * 2 * foot.scale >= TRUNK_DETAIL) {
+    b.cylinder(x, z, y0, y1, rBottom, rTop, fill, { ink });
+    return;
+  }
+  const top = cam.project([x, y1, z]);
+  b.prims.push({
+    kind: "quad",
+    key: `${b.prims.length}-k`,
+    pts: [
+      { x: top.x - rTop * top.scale, y: top.y },
+      { x: top.x + rTop * top.scale, y: top.y },
+      { x: foot.x + rBottom * foot.scale, y: foot.y },
+      { x: foot.x - rBottom * foot.scale, y: foot.y },
+    ],
+    fill: shade(fill, -0.04),
+  });
+};
+
+const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: SceneryItem, time: number, calm: boolean) => {
   const [x, , z] = at(seg, item.s, item.lat, 0);
   // All of it, crown too: the camera tips down, so a crown is nearer it than the foot of its trunk.
   if (!inFront(cam, [[x, 0, z], [x, 4.4, z]], 1.6)) return;
@@ -617,19 +668,19 @@ const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: ReturnTy
     return;
   }
   if (item.kind === "bale") {
-    b.cylinder(x, z, 0, 0.9, 0.6, 0.6, cc.hay);
+    trunk(b, cam, x, z, 0, 0.9, 0.6, 0.6, cc.hay);
     return;
   }
   if (item.kind === "pine") {
     const size = 0.9 + hash(seg.id, item.n + 50) * 0.6;
-    b.cylinder(x, z, 0, 1.0 * size, 0.18 * size, 0.14 * size, garden.trunk, { ink: false });
+    trunk(b, cam, x, z, 0, 1.0 * size, 0.18 * size, 0.14 * size, garden.trunk, false);
     blob([x, 1.7 * size, z], 1.0 * size, 1.1 * size, cc.pine);
     blob([x, 2.8 * size, z], 0.7 * size, 0.9 * size, cc.pineLight);
     return;
   }
   if (item.kind === "tree") {
     const size = 0.95 + hash(seg.id, item.n + 50) * 0.5;
-    b.cylinder(x, z, 0, 1.9 * size, 0.2 * size, 0.15 * size, garden.trunk, { ink: false });
+    trunk(b, cam, x, z, 0, 1.9 * size, 0.2 * size, 0.15 * size, garden.trunk, false);
     b.ball([x, 2.6 * size, z], 1.25 * size, garden.canopy, { ink: 0.06 });
     // Far off, one ball reads as a tree; the second is only worth its cost up close.
     if (cam.project([x, 0, z]).depth < FAR_DETAIL) b.ball([x + 0.5 * size, 3.3 * size, z], 0.75 * size, garden.canopyLight, { ink: 0.05 });
@@ -656,7 +707,12 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
   if (world === "farm") {
     // Post and rail: posts on the piece's own grid, two rails along, the paddock seen between.
     const lat = side * (PATH_HALF + 0.15);
-    for (let s = Math.ceil(s0 / 3) * 3; s < s1; s += 3) prism(b, cam, seg, s - 0.08, s + 0.08, lat - 0.08, lat + 0.08, 0, look.height, cc.post);
+    for (let s = Math.ceil(s0 / 3) * 3; s < s1; s += 3) {
+      // A post a couple of pixels wide is a line: its three faces can't be told apart.
+      const foot = at(seg, s, lat, 0);
+      if (0.16 * cam.project(foot).scale < 3) stroke(b, cam, foot, at(seg, s, lat, look.height), 0.16, cc.post);
+      else prism(b, cam, seg, s - 0.08, s + 0.08, lat - 0.08, lat + 0.08, 0, look.height, cc.post);
+    }
     for (const y of [0.45, 0.82]) prism(b, cam, seg, s0, s1, lat - 0.04, lat + 0.04, y, y + 0.1, look.side, 0, false);
     return;
   }
@@ -669,7 +725,10 @@ const sidePrims = (b: Builder, cam: ChaseCamera, seg: Segment, side: -1 | 1, s0:
   prism(b, cam, seg, s0, s1, Math.min(inner, outer), Math.max(inner, outer), 0, height, fill, 0, caps);
   // Its top edge inked as a thin band on the face, not a stroke: it narrows with distance the way the
   // hedge does and runs on unbroken from piece to piece, where strokes of different widths would step.
-  patch(b, cam, [at(seg, s0, inner, height), at(seg, s1, inner, height), at(seg, s1, inner, height - INK_BAND), at(seg, s0, inner, height - INK_BAND)], garden.ink);
+  // Far off it's thinner than a hairline, and the hedge's own edge reads without it.
+  if (INK_BAND * cam.project(at(seg, s0, inner, height)).scale >= 0.35) {
+    patch(b, cam, [at(seg, s0, inner, height), at(seg, s1, inner, height), at(seg, s1, inner, height - INK_BAND), at(seg, s0, inner, height - INK_BAND)], garden.ink);
+  }
   // Along it, on the piece's own grid so nothing slides as you run: flowers in the garden, berries in the forest.
   const base = Math.floor(s0 / 4) * 4;
   const dots = world === "forest" ? cc.berries : garden.blooms;
@@ -753,6 +812,58 @@ const orderOf = (cam: ChaseCamera, p: Vec3, height = p[1]) => {
   return ((p[0] - cam.eye[0]) * cam.forward[0] + (p[2] - cam.eye[2]) * cam.forward[2]) / flat - height * 1e-3;
 };
 
+/** Shapes this far off the board's edges are still drawn (an ink line, a lap), so nothing pops at the edge. */
+const CULL_MARGIN = 4;
+/** A ball smaller than this (its radius, in pixels) is drawn flat, without its lit side; smaller again, without ink. */
+const RAMP_FROM = 7;
+const INK_FROM = 3;
+
+/**
+ * The shapes worth a view on a board `width` wide and `bottom` tall: none
+ * wholly off it, none too small to see, and small balls drawn plainer. Every
+ * shape is a native view, redrawn every frame, so this is most of what keeps
+ * a frame cheap.
+ */
+const visible = (prims: Prim[], width: number, bottom: number): Prim[] => {
+  const out: Prim[] = [];
+  for (const prim of prims) {
+    let x0: number;
+    let x1: number;
+    let y0: number;
+    let y1: number;
+    if (prim.kind === "ellipse") {
+      x0 = prim.cx - prim.rx;
+      x1 = prim.cx + prim.rx;
+      y0 = prim.cy - prim.ry;
+      y1 = prim.cy + prim.ry;
+    } else if (prim.kind === "line") {
+      x0 = Math.min(prim.a.x, prim.b.x) - prim.width;
+      x1 = Math.max(prim.a.x, prim.b.x) + prim.width;
+      y0 = Math.min(prim.a.y, prim.b.y) - prim.width;
+      y1 = Math.max(prim.a.y, prim.b.y) + prim.width;
+    } else {
+      x0 = x1 = prim.pts[0].x;
+      y0 = y1 = prim.pts[0].y;
+      for (const p of prim.pts) {
+        if (p.x < x0) x0 = p.x;
+        else if (p.x > x1) x1 = p.x;
+        if (p.y < y0) y0 = p.y;
+        else if (p.y > y1) y1 = p.y;
+      }
+    }
+    if (x1 < -CULL_MARGIN || y1 < -CULL_MARGIN || x0 > width + CULL_MARGIN || y0 > bottom + CULL_MARGIN) continue;
+    if (x1 - x0 < 0.6 && y1 - y0 < 0.6) continue;
+    // A dot under two pixels across (a far flower, a berry) isn't worth its view.
+    if (prim.kind === "ellipse" && prim.rx < 1) continue;
+    if (prim.kind === "ellipse" && (prim.ramp || prim.ink) && prim.rx < RAMP_FROM) {
+      out.push({ ...prim, ramp: false, ink: prim.rx < INK_FROM ? undefined : prim.ink });
+      continue;
+    }
+    out.push(prim);
+  }
+  return out;
+};
+
 /** Strokes stay hairlines up close: an outline a hand's width wide reads as a stripe, not a line. */
 const MAX_INK = 3.5;
 /** Shapes that meet are laid to overlap by this much, so no hairline of what's behind shows between them. */
@@ -763,8 +874,10 @@ const LAP = 0.08;
  * `calm` is the World's motion saver (or the phone's Reduce Motion): the
  * animals stand still.
  */
-export const buildChaseScene = (state: ChaseState, width: number, height: number, calm = false): ChaseScene => {
+export const buildChaseScene = (state: ChaseState, width: number, height: number, calm = false, below = 0): ChaseScene => {
   const cam = cameraFor(state, width, height);
+  // The picture reaches `below` past the board's foot, to the screen's bottom edge.
+  const bottom = height + below;
   const { dusk, night } = skyAt(state.distance);
   const sky = mix(mix(garden.sky, cc.duskSky, dusk * (1 - night)), cc.nightSky, night);
   // The horizon: far away, level with the ground, the way the camera faces.
@@ -801,7 +914,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   const items: ChaseItem[] = [];
   const { stretches, junctions, seg0 } = layout(state);
   const push = (key: string, at3: Vec3, b: Builder, depth = orderOf(cam, at3)) => {
-    const prims = b.take();
+    const prims = visible(b.take(), width, bottom);
     if (prims.length) items.push({ key, depth, prims });
   };
 
@@ -834,6 +947,8 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
       const from = Math.max(lo, s);
       const to = Math.min(hi, s + TILE);
       if (to <= from) continue;
+      // A far tile is a sliver a pixel or two deep: the paving under it reads the same without it.
+      if (Math.abs(cam.project(at(seg, from, 0)).y - cam.project(at(seg, to, 0)).y) < 1.5 && cam.project(at(seg, from, 0)).depth > NEAR) continue;
       // A tile a band starts in is cut there, so each colour's edge is where the rule's is.
       const edges = [from, ...cuts.filter((c) => c > from && c < to), to];
       for (let k = 0; k + 1 < edges.length; k++) {
@@ -863,7 +978,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     return [p[0] + state.slip[0], y, p[2] + state.slip[1]];
   };
   const sunk = state.y < 0;
-  if (!sunk) disc(ground, cam, foot(0.02), 0.45 * (1 - Math.min(0.5, state.y / 3)), garden.shadow);
+  if (!sunk) disc(ground, cam, foot(0.02), 0.45 * (1 - Math.min(0.5, state.y / 3)), garden.shadow, "player");
   const hugging = huggingOf(state);
   const pit = pitFallenIn(state);
   const spots = hugging ? HUG_SPOTS : CHASER_SPOTS;
@@ -879,7 +994,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   };
   for (const id of ["joshk", "wilfred", "joshq"] as const) {
     const { s, lat: l } = chaserAt(id);
-    disc(ground, cam, onPath(s, l, 0.02), 0.42, garden.shadow);
+    disc(ground, cam, onPath(s, l, 0.02), 0.42, garden.shadow, id);
   }
 
   // Upright things, sorted by depth with the figures.
@@ -996,5 +1111,5 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     }
   }
   items.sort((a, b) => b.depth - a.depth);
-  return { sky, horizon, lawn: groundAt(state.distance), treeline: worldAt(state.distance) === "forest" ? cc.pine : cc.treeline, ground: ground.take(), items, tags, dusk: dusk * (1 - night), night };
+  return { sky, horizon, lawn: groundAt(state.distance), treeline: worldAt(state.distance) === "forest" ? cc.pine : cc.treeline, ground: visible(ground.take(), width, bottom), items, tags, dusk: dusk * (1 - night), night };
 };

@@ -38,8 +38,8 @@ What we weighed:
   view.
 - **Keeping storage bounded.** Rows grow with people present, not with time:
   `worldState` is upserted, a member's rows are deleted when they leave or
-  go quiet for 90 seconds, chat lines go after an hour (and past 150 per
-  room), and empty rooms are deleted. The sweeper schedules itself every 30
+  go quiet for 90 seconds, chat lines go after a week (and past 150 per
+  room in any hour), and empty rooms are deleted. The sweeper schedules itself every 30
   seconds while anyone is in, stops when the garden is empty, and a daily
   cron restarts it if a run was ever lost. A report copies the room's last
   lines into `worldReports`, which is kept.
@@ -248,11 +248,14 @@ of simulated play against the real mutations, counting writes per code path
 | At every rate limit (scripted, not the app) | about 151 accepted | at most 152, 158 in a full chat room |
 | Idle | about 1.3 heartbeats | at most 1.3 |
 
-A line in a room already holding 150 lines also deletes the oldest, one more
-write (at most 6 a minute at the line limit). Chat is kept an hour: each
+A line in a room already holding 150 lines from the last hour also deletes
+the oldest of them, one more write (at most 6 a minute at the line limit).
+Chat is kept a week (an hour until the log could page back): each
 `chatLog` run reads at most 150 lines (newest first, by index, scanning at
-most 2000) plus two block lookups per distinct sender, and each line said
-reads up to 155 of its room's lines to keep the room at 150. A
+most 2000) plus two block lookups, the app's live page asks for only the
+lines since its last roll, older pages are one-off `chatPage` fetches of 20
+lines (scanning at most 500), and each line said reads up to 155 of its
+room's lines from the last hour to keep that hour at 150. A
 high-five ask or accept is one write, like an emote, on the same rate limit;
 saving a look is one write. Ping costs at most 2 writes a minute and
 usually none: each app times its own round trips to Convex, smooths them,
@@ -282,14 +285,15 @@ home also invites them in. An offline invite is the same push with
 
 Coins live on `worldWallets` (balance, what you own, today's earnings) with
 every change in `coinLedger`. Since 2.12.49 games pay only for a top-3 place
-on the game's leaderboard (1st 50, 2nd 25, 3rd 10, `PLACE_COINS`), when a run
+on the game's leaderboard (1st 30, 2nd 20, 3rd 10, `PLACE_COINS`; 50, 25 and
+10 until 2.14.63, and what those paid still counts), when a run
 becomes your best and lands you there. The board is the one the app shows:
 one per game for everyone, not per staff year, named by the game's last
 reset (`boardOf`), so a wipe starts a new board. A board pays a place at most
-once and a climb pays the difference, so it pays one person at most 50 in
+once and a climb pays the difference, so it pays one person at most 30 in
 all; each payout's ledger row carries its `place` and `board`. A run pays
 once, by run id, and a resent run gets the same answer. With every board
-capped at 50 a person, the old daily cap had nothing left to limit and went.
+capped at 30 a person, the old daily cap had nothing left to limit and went.
 Before 2.12.49 runs paid 10 or 20 coins for passing a score; those ledger
 rows have no board and count against none. The phone queues each game's best
 unpublished run, the only run that could pay. Buying reads the wallet on the
@@ -305,7 +309,7 @@ What each new action writes:
 | `travel` to a home | as any travel, plus the home room the first time | the act bucket |
 | `buy` | 2: wallet, ledger (3 with the wallet made on first use) | once per tap |
 | `placeItem`, `moveItem`, `removeItem`, `setWallpaper` | 1: the home row, bucket included (2 the first time, making it) | 6 at once, one a second after |
-| A paying run in `submitScores` | 2: wallet, ledger (a run already paid writes nothing) | 50 coins a person per game board, ever |
+| A paying run in `submitScores` | 2: wallet, ledger (a run already paid writes nothing) | 30 coins a person per game board, ever |
 
 A player decorating flat out writes at most 60 documents a minute, and
 decorating replaces walking, so it doesn't add to the 152 above.

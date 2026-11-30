@@ -23,15 +23,48 @@ export const CHASE = {
   /** Swiping down in the air drops you at least this fast. */
   fastFall: 9,
   slideSeconds: 0.6,
-  /** Speed, units a second: from the start, rising with the distance run, to the top. */
-  speed: { start: 11, top: 25, /** Distance over which most of the rise happens: about half a minute's run. */ rise: 500 },
+  /**
+   * Speed, units a second, from the distance run (speedAt). It starts at
+   * `start`, gains up to `rise.gain` more over the first stretch of the run
+   * (most of it by `rise.over` × 2 units, about 45 seconds), and then keeps
+   * climbing for as long as the run lasts: `climb.gain` more each time the
+   * distance past the start grows by e times `climb.over`. There's no top
+   * speed. The climb is slow enough that even a flawless six-hour run stays
+   * under the server's points-a-second limit (shared/games.ts, checked by
+   * the tests).
+   */
+  speed: { start: 12.5, rise: { gain: 11, over: 450 }, climb: { gain: 5, over: 800 } },
+  /** Strides a second, at most: past this the legs would blur, so a stride gets longer instead. */
+  cadence: 15,
+  /** A step of the run moves at most this far, so nothing is passed between steps at any speed. */
+  stepUnits: 0.5,
   /** The first segment's run-up with nothing on it. */
   runUp: 36,
   /** The clear stretch after each corner: this many seconds at the speed there, plus this much. */
   afterCornerSeconds: 0.75,
   afterCornerExtra: 3,
-  /** Between corners: the first stretch's length, then this many seconds' run at the speed there. */
-  segment: { first: 84, minSeconds: 3.0, maxSeconds: 6.5 },
+  /**
+   * Between corners: the first stretch's length, then a gap drawn from three
+   * kinds, in seconds' run at the speed there. Short gaps come in runs of
+   * two (three after `longerRunsFrom` units), a corner straight after a
+   * corner, with nothing between but the zone; long ones are a breather.
+   * However fast the run, a short gap is never less than the clear stretch
+   * after a corner plus the next corner's whole zone (see `turnRoom`).
+   */
+  segment: {
+    first: 84,
+    gaps: {
+      short: { weight: 0.26, seconds: [1.9, 2.6] },
+      medium: { weight: 0.5, seconds: [3.2, 4.8] },
+      long: { weight: 0.24, seconds: [6.5, 9.5] },
+    },
+    /** At most this many short gaps in a row, then this many from `longerRunsFrom` units run. */
+    shortRun: 2,
+    longerRun: 3,
+    longerRunsFrom: 2500,
+    /** No short gap until this many corners in. */
+    shortFrom: 2,
+  },
   /**
    * Splits, where the path goes more than one way: the first segment that
    * may end in one, and how many junctions are a T (left or right), a
@@ -99,8 +132,8 @@ export const CHASE = {
   worlds: { span: 900, order: ["garden", "forest", "farm"] as const },
   /** Day until here, the sunset by duskAt, and night from nightAt (units run). */
   sky: { dayUntil: 1500, duskAt: 2500, nightAt: 3500 },
-  /** Units of the run drawn ahead of you. */
-  drawAhead: 64,
+  /** Units of the run drawn ahead of you: at least `least`, and `seconds`' run at your speed. */
+  drawAhead: { least: 64, seconds: 2.5 },
   /**
    * The camera's heading: how fast it eases round after you (a quarter turn
    * is nine tenths done in about 0.3 seconds), and how far it looks into a
