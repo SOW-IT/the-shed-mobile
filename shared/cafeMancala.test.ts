@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { applyMove, cafeBotMove, cafeScore, hasCafeBot, newBoard, timeOut, type CafeBoard, type MoveResult } from "./cafeGames";
+import { cafeBotMove, hasCafeBot } from "./cafeBots";
+import { applyMove, cafeScore, newBoard, timeOut, type CafeBoard, type MoveResult } from "./cafeGames";
 import { lastSowing, legalPits, MANCALA_BOT_SLIP, mancalaBotMove, mancalaStart, opposite, playMancala, storeOf } from "./cafeMancala";
 
 const A_STORE = 6;
@@ -207,7 +208,7 @@ describe("the clock", () => {
   });
 });
 
-describe("Cinna, the bot", () => {
+describe("Bot", () => {
   const noSlip = () => 0.99;
 
   test("plays Mancala", () => {

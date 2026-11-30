@@ -1,5 +1,5 @@
-import { legalPits, mancalaBotMove, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
-import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiBotMove, reversiStart } from "./cafeReversi";
+import { legalPits, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
+import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiStart } from "./cafeReversi";
 import { SEATS } from "./world";
 
 export const CAFE_GAMES = {
@@ -283,15 +283,6 @@ export const cafeScore = (kind: CafeGameKind, board: Pick<CafeBoard, "cells" | "
   if (kind === "mancala") return storeCount(board.cells, markOf(side));
   return null;
 };
-
-/** The games Cinna, the cafe's bot, can play offline, and its move in each; null when it has none. */
-const BOTS: Partial<Record<CafeGameKind, (board: CafeBoard, side: Side, random: () => number) => number | null>> = {
-  reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
-  mancala: (board, side, random) => mancalaBotMove(board.cells, markOf(side), random),
-};
-export const CAFE_BOT_NAME = "Cinna";
-export const hasCafeBot = (kind: CafeGameKind) => BOTS[kind] !== undefined;
-export const cafeBotMove = (kind: CafeGameKind, board: CafeBoard, side: Side, random: () => number = Math.random) => BOTS[kind]?.(board, side, random) ?? null;
 
 export const CAFE_TABLES: Readonly<Record<string, readonly string[]>> = SEATS.cafe.reduce<Record<string, string[]>>((tables, seat) => {
   const table = /^(table-[a-z]+)-/.exec(seat.id)?.[1];

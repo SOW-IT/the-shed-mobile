@@ -1,4 +1,5 @@
-import { applyMove, CAFE_BOT_NAME, cafeBotMove, newBoard, otherSide, type CafeBoard, type CafeGameKind, type Side, type Winner } from "../../../shared/cafeGames";
+import { CAFE_BOT_NAME, cafeBotMove } from "../../../shared/cafeBots";
+import { applyMove, newBoard, otherSide, type CafeBoard, type CafeGameKind, type Side, type Winner } from "../../../shared/cafeGames";
 import { lastSowing } from "../../../shared/cafeMancala";
 import { sowingMs } from "./cafePick";
 
@@ -92,8 +93,17 @@ export const localSowWords = (game: LocalCafeGame, names: LocalNames) => {
 const REVERSI_GAME = [19, 18, 17, 11, 3, 20, 21, 12, 5, 16, 44, 4, 2, 52, 13, 22, 60, 10, 23, 31, 24, 32, 39, 29, 26, 25, 37, 43, 34, 61, 33, 59, 30, 38, 47, 45, 40, 42, 51, 46, 41, 58, 53, 50, 8, 6, 7, 9, 0, 1, 15, 14, 48, 55, 63, 62, 54, 49, 56, 57];
 const REVERSI_PASS = [26, 18, 44, 25, 24, 45, 46, 32, 9, 16];
 
-// A whole Mancala game (Cinna against itself, so real moves), won 29–19 by the first player.
+// A whole Mancala game (Bot against itself, so real moves), won 29–19 by the first player.
 const MANCALA_GAME = [3, 10, 5, 8, 7, 10, 12, 0, 5, 1, 11, 5, 9, 2, 11, 12, 5, 0, 8, 1, 9, 3, 10, 4, 11, 5, 10, 2, 12, 3, 8, 4, 1, 9, 5, 0, 10];
+
+// Bot against itself in the other four games, stopped on your go: what a
+// game against Bot looks like part way through.
+const BOT_GAMES = {
+  fourInARow: [3, 3, 2, 1, 4, 5, 4, 3, 3, 2],
+  ticTacToe: [4, 2, 1, 7],
+  dotsAndBoxes: [0, 21, 30, 11, 15, 8, 39, 18, 22, 10, 6, 35, 36, 17, 9, 7, 14, 24],
+  fiveInARow: [84, 70, 83, 82, 94, 69, 95, 71, 72, 93, 81, 68, 67, 109],
+} as const;
 
 const replay = (game: LocalCafeGame, moves: readonly number[]) => moves.reduce(playLocal, game);
 
@@ -106,6 +116,10 @@ const PREVIEWS: Record<string, () => LocalCafeGame> = {
   "mancala-again": () => replay(startLocal("mancala"), MANCALA_GAME.slice(0, 9)),
   "mancala-capture": () => replay(startLocal("mancala"), MANCALA_GAME.slice(0, 20)),
   "mancala-end": () => replay(startLocal("mancala", "a", "b"), MANCALA_GAME),
+  "fourInARow-bot": () => replay(startLocal("fourInARow", "a", "b"), BOT_GAMES.fourInARow),
+  "ticTacToe-bot": () => replay(startLocal("ticTacToe", "a", "b"), BOT_GAMES.ticTacToe),
+  "dotsAndBoxes-bot": () => replay(startLocal("dotsAndBoxes", "a", "b"), BOT_GAMES.dotsAndBoxes),
+  "fiveInARow-bot": () => replay(startLocal("fiveInARow", "a", "b"), BOT_GAMES.fiveInARow),
 };
 
 export const CAFE_PREVIEWS = Object.keys(PREVIEWS);
