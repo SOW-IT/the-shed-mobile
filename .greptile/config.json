@@ -1,0 +1,11 @@
+{
+  "autoReview": [],
+  "triggerOnDrafts": false,
+  "effort": "base",
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax"],
+  "excludeAuthors": ["dependabot[bot]", "renovate[bot]", "github-actions[bot]"],
+  "shouldUpdateDescription": false,
+  "ignorePatterns": "package-lock.json\nconvex/_generated/**\n**/__snapshots__/**\n*.snap\nchangelog.d/**\nCHANGELOG.md\n.verify/**\n*.png\n*.jpg\n*.jpeg\n*.gif\n*.webp\n*.svg\n*.ico\n*.mp3\n*.wav\n*.m4a\n*.mp4\n*.mov\n*.ttf\n*.otf\n*.woff\n*.woff2\n*.pdf\n*.zip",
+  "instructions": "Expo (React Native) + Convex app; the same TypeScript serves iOS, Android and web. Review for bugs, not style: lint and the repo's own rules cover style, so don't comment on formatting or on generated files (convex/_generated, lockfiles, snapshots). Look hardest at auth and permissions, coins and the ledger, and any code that deletes data. Convex schema changes must be additive only (new optional fields, new tables, new indexes), because merging to main deploys Convex prod. PRs never change the app version in package.json, package-lock.json or app.json, and never edit CHANGELOG.md: CI numbers releases, and notes go in changelog.d/. Merging ships JavaScript to phones over the air, so flag any new or changed native dependency or native config: it needs a store build. Tap targets must be at least 44x44pt. Expect tests with changes to game rules (shared/*.ts) and Convex functions (convex-test)."
+}
