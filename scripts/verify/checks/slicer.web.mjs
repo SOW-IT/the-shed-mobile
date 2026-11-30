@@ -11,9 +11,9 @@
 //
 // During a run the score and Back must be drawn where they are, not under the
 // sky (#662 drew its sky over the score bar): their boxes must hold dark
-// pixels (the ink, and Back's dark disc). And a swipe is one roughly straight
-// stroke: fast circles over the tomatoes, without lifting, cut nothing past
-// the first bend, while a straight swipe after lifting cuts them all.
+// pixels (the ink, and Back's dark disc). And the blade cuts wherever it's
+// dragged, but only one straight stretch is a combo: a fast zigzag through the
+// three tomatoes, without lifting, cuts all three for no combo.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
@@ -192,31 +192,29 @@ await run("scribble", async (page) => {
   const boxes = await page.locator('[data-testid="slicer-piece-tomato"]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
   const xs = boxes.map((b) => b.x + b.width / 2).sort((a, b) => a - b);
   const cy = boxes[0].y + boxes[0].height / 2;
-  // Fast circles through the right tomato, at 3 o'clock, starting opposite
-  // it at 9 o'clock (clear of the middle one) and heading up, without
-  // lifting. The swipe ends at the first bend, half a turn before it.
-  const radius = (xs[2] - xs[1]) * 0.35;
-  const cx = xs[2] - radius;
-  await page.mouse.move(cx - radius, cy);
+  // A fast zigzag without lifting: down through the first, along under the
+  // row, up through the second, along above it, down through the third.
+  // Every leg turns 90 degrees, so each tomato is cut in a stretch of its own.
+  const h = boxes[0].height * 1.4;
+  const corners = [
+    [xs[0], cy - h],
+    [xs[0], cy + h],
+    [xs[1], cy + h],
+    [xs[1], cy - h],
+    [xs[2], cy - h],
+    [xs[2], cy + h],
+  ];
+  await page.mouse.move(...corners[0]);
   await page.mouse.down();
-  // 20 moves a turn: each move is a round trip to the browser, so bigger
-  // steps keep the blade fast enough to cut from the very first one.
-  for (let i = 1; i <= 40; i++) {
-    const a = Math.PI + (2 * Math.PI * i) / 20;
-    await page.mouse.move(cx + radius * Math.cos(a), cy + radius * Math.sin(a));
-    if (i === 7) await page.screenshot({ path: `${OUT}/slicer-scribble-trail-ends.png` });
+  for (let i = 1; i < corners.length; i++) {
+    await page.mouse.move(...corners[i], { steps: 6 });
+    if (i === 3) await page.screenshot({ path: `${OUT}/slicer-scribble-trail.png` });
   }
   await page.mouse.up();
   await painted(page);
   await page.screenshot({ path: `${OUT}/slicer-scribbled.png` });
-  await expect(page, `circles without lifting cut nothing past the first bend (${await pieces(page)} tomatoes left, score ${await score(page)})`, (await pieces(page)) === 3 && (await score(page)) === 0);
-  // Lifted: one straight swipe cuts all three.
-  const board = await id(page, "slicer-board").boundingBox();
-  await page.mouse.move(board.x + 4, cy);
-  await page.mouse.down();
-  await page.mouse.move(board.x + board.width - 4, cy, { steps: 8 });
-  await page.mouse.up();
-  await expect(page, "after lifting, a straight swipe cuts all three", page.waitForFunction(() => document.querySelectorAll('[data-testid="slicer-piece-tomato"]').length === 0, null, { timeout: 5000 }).then(() => true, () => false));
+  const combo = await page.getByText(/in one swipe/).count();
+  await expect(page, `a zigzag without lifting cuts all three, for no combo (${await pieces(page)} tomatoes left, score ${await score(page)}, ${combo} combo callouts)`, (await pieces(page)) === 0 && (await score(page)) === 3 && combo === 0);
 });
 
 await run("miss-three", async (page) => {
@@ -321,7 +319,7 @@ for (const error of consoleErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Slicer: the score and Back seen during a run (landscape, turned and on a late wave), a late wave full of produce and hazards, Back mid-run by touch, circles that cut nothing past the first bend, the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, every preview, and a swipe down a phone held upright slicing across the turned board."
+    ? "Slicer: the score and Back seen during a run (landscape, turned and on a late wave), a late wave full of produce and hazards, Back mid-run by touch, a zigzag that cuts every tomato for no combo, the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, every preview, and a swipe down a phone held upright slicing across the turned board."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

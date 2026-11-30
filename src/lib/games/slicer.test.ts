@@ -10,8 +10,6 @@ import {
   cutPush,
   fromWave,
   hazardTries,
-  swipePlan,
-  swipeable,
   longestClear,
   HANG_Y,
   hangingStart,
@@ -486,55 +484,16 @@ describe("previews", () => {
   });
 });
 
-describe("late waves stay fair with straight swipes", () => {
-  /**
-   * The generator's plan, checked apart from how it was made: every piece of
-   * produce and special has a cut planned, the cuts are at least
-   * SLICER.swipeEvery apart, and at each one the piece is wholly on the
-   * board and some straight swipe across it (tried every 15 degrees) misses
-   * every hazard's hit circle.
-   */
-  const planHolds = (wave: Wave, height: number) => {
-    const plan = swipePlan(wave, height);
-    if (!plan) return "no plan";
-    const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
-    const pieces = wave.tosses.filter((toss) => !isHazard(toss.kind));
-    if (pieces.some((toss) => !plan.has(toss))) return "a piece with no cut planned";
-    const times = [...plan.values()].sort((a, b) => a - b);
-    for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] < SLICER.swipeEvery - 1e-9) return "two cuts too close";
-    for (const [toss, time] of plan) {
-      const t = time * wave.speed - toss.at;
-      const here = tossAt(toss, t, height);
-      if (t < 0 || here.y > height - toss.r + 1e-6) return `${toss.kind} cut off the board`;
-      const reach = toss.r + 60;
-      const clear = SWIPE_ANGLES.some((angle) => {
-        const ux = Math.cos(angle) * reach;
-        const uy = Math.sin(angle) * reach;
-        return hazards.every((hazard) => {
-          const since = toss.at + t - hazard.at;
-          if (since < 0) return true;
-          const at = tossAt(hazard, since, height);
-          return !segmentHitsCircle(here.x - ux, here.y - uy, here.x + ux, here.y + uy, at.x, at.y, hazard.r);
-        });
-      });
-      if (!clear) return `${toss.kind} has no straight swipe clear of the hazards at its cut`;
-    }
-    return "ok";
-  };
-
-  test.each([5, 20, 50, 100])("wave %i: one straight swipe a piece, cuts every piece before it falls, clear of the hazards", (number) => {
+describe("late waves stay fair", () => {
+  test.each([5, 20, 50, 100])("wave %i: every piece can be reached before it falls, clear of the hazards", (number) => {
     let hazards = 0;
-    const fails: string[] = [];
     for (const { wave, height, made } of allWaves()) {
       if (wave !== number) continue;
       hazards += made.tosses.filter((toss) => isHazard(toss.kind)).length;
-      expect(swipeable(made, height)).toBe(true);
+      for (const toss of made.tosses) if (toss.required) expect(visibleSeconds(toss, made.speed)).toBeGreaterThanOrEqual(SLICER.minVisible);
       expect(clearOfHazards(made, height)).toBe(true);
       expect(reachableClearOfHazards(made, height)).toBe(true);
-      const holds = planHolds(made, height);
-      if (holds !== "ok") fails.push(holds);
     }
-    expect(fails).toEqual([]);
     if (number >= 20) expect(hazards).toBeGreaterThan(180);
   });
 
@@ -694,7 +653,7 @@ describe("cut halves", () => {
   });
 });
 
-describe("one swipe is one roughly straight stroke", () => {
+describe("the blade cuts wherever it goes; only a straight stretch is one swipe's combo", () => {
   /** A run with nothing coming, and tomatoes hanging at these points. */
   const hanging = (at: readonly (readonly [number, number])[]) => {
     const state = newSlicer(W, 700, 1);
@@ -724,7 +683,6 @@ describe("one swipe is one roughly straight stroke", () => {
     }
     return points;
   };
-  const left = (state: SlicerState) => state.items.filter((item) => item.active).map((item) => [Math.round(item.x), Math.round(item.y)]);
 
   test("a fast straight swipe is one swipe: it cuts all it crosses, and they count as a combo", () => {
     const state = hanging([[80, 300], [190, 300], [300, 300]]);
@@ -747,74 +705,87 @@ describe("one swipe is one roughly straight stroke", () => {
     expect(state.combos).toBe(1);
   });
 
+  /** The combo callouts showing, in order. */
+  const combos = (state: SlicerState) => state.callouts.filter((callout) => callout.active && callout.tone === "combo").map((callout) => callout.text);
+  /** `n` tomatoes spaced evenly round a circle on (cx, cy), the first `from` degrees round from its top. */
+  const round = (cx: number, cy: number, r: number, n: number, from = 15) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = ((-90 + from + (360 * i) / n) * Math.PI) / 180;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
+    });
+
+  test("a straight swipe through three says \"3 in one swipe\"", () => {
+    const state = hanging([[80, 300], [190, 300], [300, 300]]);
+    stroke(state, legs([[10, 300], [380, 300]]), 0.07);
+    expect(combos(state)).toEqual(["3 in one swipe! +3"]);
+    expect(state.score).toBe(3 + 3);
+  });
+
   test.each([
     ["quick", 0.3],
     ["very fast", 0.03],
-  ])("a %s circle ends at the bend: what comes after isn't cut, however fast", (_, seconds) => {
-    // One tomato just after the circle's start, two further round it.
-    const state = hanging([
-      [200 + 120 * Math.cos((-75 * Math.PI) / 180), 300 + 120 * Math.sin((-75 * Math.PI) / 180)],
-      [320, 300],
-      [200, 420],
-    ]);
-    stroke(state, circle(200, 300, 120, 2), seconds * 2);
-    expect(state.sliced).toBe(1);
-    expect(left(state)).toEqual([[320, 300], [200, 420]]);
-    expect(state.score).toBe(1);
+  ])("a %s circle through five cuts all five, and isn't a combo", (_, seconds) => {
+    const state = hanging(round(200, 300, 120, 5));
+    stroke(state, circle(200, 300, 120, 1.2), seconds * 1.2);
+    expect(state.sliced).toBe(5);
+    expect(state.score).toBe(5);
+    expect(state.combos).toBe(0);
+    expect(combos(state)).toEqual([]);
   });
 
-  test("a fast scribble of small circles cuts only what its first stretch crosses", () => {
+  test("a fast scribble of small circles cuts everything it passes over, and isn't a combo", () => {
     const state = hanging([[150, 260], [250, 300], [200, 340], [150, 340]]);
     stroke(state, circle(200, 300, 60, 6, 24), 0.6);
-    expect(state.sliced).toBeLessThanOrEqual(1);
+    expect(state.sliced).toBe(4);
+    expect(state.score).toBe(4);
     expect(state.combos).toBe(0);
   });
 
-  test("tight circles that never get far from where they began cutting go blunt, and stop cutting", () => {
-    // Fast 8 px circles drifting 16 px right: never 28 px from the start, so
-    // the swipe's direction is never set. Only the last turns reach the tomato.
-    const turns = 8;
-    const n = 24;
-    const spin = Array.from({ length: turns * n + 1 }, (_, i) => {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
-      return [100 + (16 * i) / (turns * n) + 8 * Math.cos(a), 300 + 8 * Math.sin(a)] as const;
-    });
-    const state = hanging([[124 + KINDS.tomato.r - 3, 300]]);
-    stroke(state, spin, 0.4, 1, false);
-    expect(state.strokes.find((s) => s.touch === 1)?.blunt).toBe(true);
-    expect(state.sliced).toBe(0);
-    bladeUp(state, 1);
+  test("a V without lifting is two swipes: three down one side and three up the other are two combos", () => {
+    const along = (ax: number, ay: number, bx: number, by: number) => [0.2, 0.5, 0.8].map((k) => [ax + (bx - ax) * k, ay + (by - ay) * k] as const);
+    const state = hanging([...along(20, 200, 200, 380), ...along(200, 380, 380, 200)]);
+    stroke(state, legs([[20, 200], [200, 380], [380, 200]], 12), 0.2);
+    expect(state.sliced).toBe(6);
+    expect(combos(state)).toEqual(["3 in one swipe! +3", "3 in one swipe! +3"]);
+    expect(state.combos).toBe(2);
+    expect(state.score).toBe(6 + 3 + 3);
   });
 
-  test("tight circles after a straight lead-in go blunt, and stop cutting", () => {
-    // A fast straight 60 px sets the swipe's direction, then fast 8 px
-    // circles drift 3 px right round where it stopped: never 12 px from the
-    // last heading read, so no turn is ever read. Only later turns reach the tomato.
-    const turns = 8;
-    const n = 24;
-    const spin = Array.from({ length: turns * n + 1 }, (_, i) => {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
-      return [160 + (3 * i) / (turns * n) + 8 * Math.cos(a), 300 + 8 * Math.sin(a)] as const;
-    });
-    const state = hanging([[169 + KINDS.tomato.r, 300]]);
-    stroke(state, [...legs([[100, 300], [160, 300]], 12), ...spin], 0.5, 1, false);
-    const blade = state.strokes.find((s) => s.touch === 1);
-    expect(blade?.aimX).toBe(1);
-    expect(blade?.blunt).toBe(true);
-    expect(state.sliced).toBe(0);
-    bladeUp(state, 1);
-  });
-
-  test("a zigzag without lifting cuts only on its first leg, and that's no combo", () => {
+  test("a bend splits the count: two before it and one after isn't a combo", () => {
     // Two tomatoes on the first leg, one on each later leg.
     const state = hanging([[105, 215], [275, 245], [190, 290], [190, 350]]);
     stroke(state, legs([[20, 200], [360, 260], [20, 320], [360, 380]]), 0.2);
-    expect(left(state)).toEqual([[190, 290], [190, 350]]);
-    expect(state.score).toBe(2);
+    expect(state.sliced).toBe(4);
+    expect(state.score).toBe(4);
     expect(state.combos).toBe(0);
   });
 
-  test("a lift and a new touch is a new swipe: the same zigzag leg by leg cuts every piece", () => {
+  test("the blade still cuts after a bend, without lifting", () => {
+    const state = hanging([[190, 350]]);
+    // Right, back left, then down and right again across the tomato, all in one touch.
+    stroke(state, legs([[20, 300], [360, 300], [20, 300], [20, 350], [360, 350]]), 0.4, 1, false);
+    expect(state.sliced).toBe(1);
+    bladeUp(state, 1);
+  });
+
+  test.each([
+    ["before", 100, 124 + KINDS.tomato.r - 3, 0],
+    ["after", 160, 169 + KINDS.tomato.r, 60],
+  ])("tight circles %s a straight lead-in keep cutting", (_, cx, tomato, lead) => {
+    // Fast 8 px circles drifting right, a few px past the tomato's edge by the last turns.
+    const turns = 8;
+    const n = 24;
+    const spin = Array.from({ length: turns * n + 1 }, (_, i) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+      return [cx + ((lead ? 3 : 16) * i) / (turns * n) + 8 * Math.cos(a), 300 + 8 * Math.sin(a)] as const;
+    });
+    const state = hanging([[tomato, 300]]);
+    stroke(state, [...(lead ? legs([[cx - lead, 300], [cx, 300]], 12) : []), ...spin], 0.5);
+    expect(state.sliced).toBe(1);
+    expect(state.combos).toBe(0);
+  });
+
+  test("a lift and a new touch is a new swipe", () => {
     const state = hanging([[105, 215], [275, 245], [190, 290], [190, 350]]);
     stroke(state, legs([[20, 200], [360, 260]]), 0.07);
     stroke(state, legs([[360, 260], [20, 320]]), 0.07);
@@ -822,46 +793,34 @@ describe("one swipe is one roughly straight stroke", () => {
     expect(state.sliced).toBe(4);
   });
 
-  test("once blunt, the blade stays blunt until the finger lifts, even swiping straight again", () => {
-    const state = hanging([[190, 350]]);
-    // Right, back left (the swipe ends), then right again across the tomato, all in one touch.
-    stroke(state, legs([[20, 300], [360, 300], [20, 300], [20, 350], [360, 350]]), 0.4);
-    expect(state.sliced).toBe(0);
-    // Lifted: the next touch cuts.
-    stroke(state, legs([[20, 350], [360, 350]]), 0.07);
-    expect(state.sliced).toBe(1);
-  });
-
-  test("a slow wander before the swipe doesn't count: it starts where the blade first cuts", () => {
-    const state = hanging([[200, 300]]);
+  test("a slow wander before the swipe doesn't count: its stretch starts where the blade first cuts", () => {
+    const state = hanging([[200, 300], [290, 300], [380, 300]]);
     bladeDown(state, 1, 20, 400, 0);
     // Slowly up and round (no cutting at this pace)...
     bladeMove(state, 1, 20, 360, 0.5);
     bladeMove(state, 1, 60, 340, 1);
     bladeMove(state, 1, 20, 300, 1.5);
-    // ...then fast, straight across.
-    for (let i = 1; i <= 8; i++) bladeMove(state, 1, 20 + 45 * i, 300, 1.5 + 0.01 * i);
+    // ...then fast, straight across all three: one combo.
+    for (let i = 1; i <= 10; i++) bladeMove(state, 1, 20 + 42 * i, 300, 1.5 + 0.01 * i);
     bladeUp(state, 1);
-    expect(state.sliced).toBe(1);
+    expect(state.sliced).toBe(3);
+    expect(state.combos).toBe(1);
   });
 
-  test("the trail stops where the swipe ended", () => {
+  test("the trail follows the finger round a bend", () => {
     const state = hanging([]);
     const path = legs([[20, 300], [360, 300], [20, 300]]);
     stroke(state, path, 0.1, 1, false);
     const into = Array.from({ length: TRAIL_POINTS }, () => ({ x: 0, y: 0, fade: 0 }));
     const n = trailOf(state, state.strokes[0], into);
-    // Its last point is at the far end of the first leg, not back where the finger is.
-    expect(into[n - 1].x).toBeGreaterThan(300);
+    // Its last point is back where the finger is.
+    expect(into[n - 1].x).toBe(20);
   });
 
   test("the mouse on web (touch 0) follows the same rule", () => {
-    const state = hanging([
-      [200 + 120 * Math.cos((-75 * Math.PI) / 180), 300 + 120 * Math.sin((-75 * Math.PI) / 180)],
-      [320, 300],
-      [200, 420],
-    ]);
-    stroke(state, circle(200, 300, 120), 0.3, 0);
-    expect(state.sliced).toBe(1);
+    const state = hanging(round(200, 300, 120, 5));
+    stroke(state, circle(200, 300, 120, 1.2), 0.36, 0);
+    expect(state.sliced).toBe(5);
+    expect(state.combos).toBe(0);
   });
 });
