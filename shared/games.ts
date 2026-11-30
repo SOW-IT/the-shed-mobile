@@ -10,9 +10,9 @@ export const isGameId = (value: string): value is GameId =>
 /**
  * Every game the backend keeps scores and players for. A game's backend can
  * go out before the game (AGENTS.md, "Backend first"): a merge publishes the
- * app over the air a few minutes before the production backend deploys. Then
- * this list holds it ahead of GAME_IDS, as it did Slicer's (#673); today it's
- * the same games. Nothing on screen reads this list.
+ * app over the air a few minutes before the production backend deploys.
+ * Then this list holds it ahead of GAME_IDS, as it did Slicer's (#673) and
+ * Snakes' (#675); today it's the same games. Nothing on screen reads this list.
  */
 export const SCORE_GAME_IDS = [...GAME_IDS] as const;
 export type ScoreGameId = (typeof SCORE_GAME_IDS)[number];
@@ -45,10 +45,6 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
     title: "Garden Dash",
     blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes, up to jump, down to slide. Where the paving changes colour before a corner, swipe the way it turns; on the green, it's perfect. Trip twice and they catch you.",
   },
-  snakes: {
-    title: "Snakes",
-    blurb: "Swipe to turn. Eat the Garden's produce to grow longer, and don't run into the hedge or yourself.",
-  },
   crossing: {
     title: "Crossing",
     blurb: "Tap to hop forward, swipe to hop sideways or back. A tree in the way, or water with a lily pad beside it, and a tap hops you diagonally. Time your hops past the tractors and mowers, ride the planks, and mind the garden train. Keep getting further, or Josh K. will move you on.",
@@ -56,6 +52,10 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
   slicer: {
     title: "Slicer",
     blurb: "Swipe fast across the Garden's produce to slice it. Three or more in one swipe is a combo. Each piece that falls, and each beehive or Josh K.'s gnome you slice, costs a life; lose all three and the run ends. Best sideways.",
+  },
+  snakes: {
+    title: "Snakes",
+    blurb: "Swipe to turn. Eat the Garden's produce to grow longer, and don't run into the hedge or yourself.",
   },
 };
 

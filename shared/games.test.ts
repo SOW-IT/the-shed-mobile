@@ -429,7 +429,7 @@ describe("queued runs on a shared phone", () => {
 
 describe("Slicer's scores", () => {
   test("the server takes Slicer's scores, and the screens list it", () => {
-    expect(SCORE_GAME_IDS).toEqual(GAME_IDS);
+    expect(SCORE_GAME_IDS).toContain("slicer");
     expect(isScoreGameId("slicer")).toBe(true);
     expect(isGameId("slicer")).toBe(true);
     expect(BOARD_VERSIONS.slicer).toEqual([2]);
@@ -440,5 +440,21 @@ describe("Slicer's scores", () => {
     expect(scoreProblem(slicer({ version: 3 }), NOW)).toMatch(/isn't a version/);
     expect(scoreProblem(slicer({ version: 2, score: 100 + 80 * 60 + 1, durationMs: 60_000 }), NOW)).toMatch(/too high for how long/);
     expect(scoreProblem({ ...entry(), game: "nope" as "slicer" }, NOW)).toMatch(/isn't one of the games/);
+  });
+});
+
+describe("Snakes' scores", () => {
+  test("the server takes Snakes' scores, and the screens list it", () => {
+    expect(SCORE_GAME_IDS).toEqual(GAME_IDS);
+    expect(isScoreGameId("snakes")).toBe(true);
+    expect(isGameId("snakes")).toBe(true);
+    expect(BOARD_VERSIONS.snakes).toEqual([2]);
+    expect(NEWEST_SCORED_VERSION.snakes).toBe(2);
+    const snakes = (overrides: Partial<Omit<QueuedScore, "game">>) => ({ ...entry(overrides), game: "snakes" as const });
+    expect(scoreProblem(snakes({ version: 2, score: 240, durationMs: 60_000 }), NOW)).toBeNull();
+    expect(scoreProblem(snakes({ version: 1 }), NOW)).toMatch(/over the game.s limit/);
+    expect(scoreProblem(snakes({ version: 3 }), NOW)).toMatch(/isn't a version/);
+    expect(scoreProblem(snakes({ version: 2, score: 100 + 200 * 60 + 1, durationMs: 60_000 }), NOW)).toMatch(/too high for how long/);
+    expect(scoreProblem(snakes({ version: 2, score: 15_001, durationMs: 3_600_000 }), NOW)).toMatch(/over the game.s limit/);
   });
 });
