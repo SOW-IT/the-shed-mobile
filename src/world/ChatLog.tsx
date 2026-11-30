@@ -1,4 +1,4 @@
-import { CHAT_KEEP_MS } from "@shared/world";
+import { CHAT_KEEP_MS, CHAT_PAGE } from "@shared/world";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
@@ -21,6 +21,12 @@ const MOST = LINE_HEIGHT * SHOWN_LINES;
 const FADE_HEIGHT = 18;
 /** How near the top of the log (px) counts as reaching it, to fetch the next older page. */
 const TOP_SLACK = 24;
+/**
+ * The log keeps a week, but shut it shows only the last hour, as it did when
+ * that was all it kept: a quiet World's log empties and stops covering the
+ * World. "Earlier chat" (or scrolling to its top) opens the whole week.
+ */
+const SHUT_SHOWS_MS = 60 * 60_000;
 
 const fitWhole = (heights: readonly number[], most = MOST) => {
   let total = 0;
@@ -69,8 +75,10 @@ export const ChatLog = ({
   const [names] = useWorldSetting("names");
   const format = { times: times === "on", names };
   const [now, setNow] = useState(serverNow);
+  const [openIn, setOpenIn] = useState<Id<"worldRooms"> | null>(null);
+  const open = preview !== undefined || (roomId !== null && openIn === roomId);
   const nextExpiry = (log ?? []).reduce<number | null>((soonest, line) => {
-    const gone = line.at + CHAT_KEEP_MS;
+    const gone = line.at + (open ? CHAT_KEEP_MS : SHUT_SHOWS_MS);
     return gone > now && (soonest === null || gone < soonest) ? gone : soonest;
   }, null);
   useEffect(() => {
@@ -88,7 +96,15 @@ export const ChatLog = ({
     setEdges((was) => (was.above === found.above && was.below === found.below ? was : found));
   };
   const [heights, setHeights] = useState<Record<string, number>>({});
-  const lines = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < CHAT_KEEP_MS).reverse();
+  const week = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < CHAT_KEEP_MS).reverse();
+  const recent = week.filter((line) => now - line.at < SHUT_SHOWS_MS);
+  // Lines older than the hour are loaded, or may be still to fetch.
+  const hasEarlier = week.length > recent.length || (!ended && (log?.length ?? 0) >= CHAT_PAGE);
+  const lines = open ? week : recent;
+  const earlier = !open && hasEarlier;
+  const openUp = () => {
+    if (roomId) setOpenIn(roomId);
+  };
   // Older lines arriving at the top push everything down: the content's
   // height before they came, to scroll down by what they added.
   const grewAbove = useRef<number | null>(null);
@@ -121,9 +137,10 @@ export const ChatLog = ({
   const toEnd = () => {
     atEnd.current = true;
     setUnseen(false);
+    setOpenIn(null);
     scroller.current?.scrollToEnd({ animated: true });
   };
-  const showing = new Set(["status", ...lines.map((line) => line.id)]);
+  const showing = new Set(["status", "earlier", ...lines.map((line) => line.id)]);
   const measure = (id: string) => (e: LayoutChangeEvent) => {
     const height = Math.round(e.nativeEvent.layout.height);
     setHeights((known) => {
@@ -133,16 +150,24 @@ export const ChatLog = ({
       return kept;
     });
   };
-  if (!status && lines.length === 0) return null;
+  if (!status && lines.length === 0 && !earlier) return null;
   const lineHeight = Math.round(LINE_HEIGHT * text);
   const type = text === 1 ? null : { fontSize: Math.round(13.5 * text * 2) / 2, lineHeight };
-  const shown = fitWhole([...(status ? [heights.status ?? lineHeight] : []), ...lines.map((line) => heights[line.id] ?? lineHeight)], lineHeight * shownLines);
+  const shown = fitWhole(
+    [...(earlier ? [heights.earlier ?? lineHeight] : []), ...(status ? [heights.status ?? lineHeight] : []), ...lines.map((line) => heights[line.id] ?? lineHeight)],
+    lineHeight * shownLines
+  );
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const wasAtEnd = atEnd.current;
     atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_SLACK;
     if (atEnd.current && unseen) setUnseen(false);
-    // Reaching the top of a log that scrolls fetches the next older page.
-    if (!preview && contentOffset.y <= TOP_SLACK && contentSize.height > layoutMeasurement.height + END_SLACK && !ended) loadOlder();
+    // Back down to the newest: the log shuts again.
+    if (open && !preview && atEnd.current && !wasAtEnd) setOpenIn(null);
+    // Reaching the top of a log that scrolls opens it, then fetches the next older page.
+    const atTop = contentOffset.y <= TOP_SLACK && contentSize.height > layoutMeasurement.height + END_SLACK;
+    if (atTop && earlier) openUp();
+    else if (atTop && open && !preview && !ended) loadOlder();
     showEdges({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height });
   };
   return (
@@ -176,7 +201,19 @@ export const ChatLog = ({
         accessibilityLabel="Chat"
         testID="world-chat-log"
       >
-        {ended && lines.length > 0 ? (
+        {earlier ? (
+          <Text
+            style={[styles.line, type, styles.edge]}
+            onLayout={measure("earlier")}
+            onPress={openUp}
+            suppressHighlighting
+            accessibilityRole="button"
+            accessibilityLabel="Earlier chat: show the week's chat"
+            testID="world-chat-earlier"
+          >
+            · earlier chat ↑ ·
+          </Text>
+        ) : !open ? null : ended && lines.length > 0 ? (
           <Text style={[styles.line, type, styles.edge]} testID="world-chat-start">
             · start of the week&apos;s chat ·
           </Text>
