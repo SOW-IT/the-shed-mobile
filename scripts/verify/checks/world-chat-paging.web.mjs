@@ -49,14 +49,33 @@ const where = (label) =>
   }, { selector: LINES, label });
 // Two animation frames: what a wheel notch or a page arriving did has been laid out and painted.
 const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-// Up a wheel notch at a time over the log, until it's at its top or an older page has started coming in.
-const toTop = async (shown) => {
+// The log has stopped moving: a wheel notch scrolls smoothly over several frames.
+const settled = () =>
+  page.getByTestId("world-chat-log").evaluate(
+    (el) =>
+      new Promise((done) => {
+        let last = el.scrollTop;
+        let still = 0;
+        const look = () => {
+          still = el.scrollTop === last ? still + 1 : 0;
+          last = el.scrollTop;
+          if (still >= 4) done();
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      })
+  );
+// How near the top counts as reaching it (TOP_SLACK in src/world/chatPages.ts).
+const TOP_SLACK = 24;
+// Up a wheel notch at a time over the log, each let to finish, until it's
+// reached its top, as a person scrolling up stops there: no notch is still
+// moving when the page comes in.
+const toTop = async () => {
   const box = await page.getByTestId("world-chat-log").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  for (let i = 0; i < 80; i++) {
-    if ((await scrollTop()) <= 0 || (await lineCount()) !== shown || (await page.getByTestId("world-chat-loading").count()) > 0) return;
-    await page.mouse.wheel(0, -100);
-    await frames();
+  for (let i = 0; i < 80 && (await scrollTop()) > TOP_SLACK; i++) {
+    await page.mouse.wheel(0, -Math.min(100, (await scrollTop()) - TOP_SLACK / 2));
+    await settled();
   }
 };
 
@@ -75,7 +94,7 @@ try {
 
   for (let round = 1; round <= SCROLLS; round++) {
     const shown = counts[counts.length - 1];
-    await toTop(shown);
+    await toTop();
     const reading = await topLine();
     await page
       .waitForFunction((args) => document.querySelectorAll(args.selector).length >= args.shown + args.page, { selector: LINES, shown, page: PAGE }, { timeout: 10_000 })
