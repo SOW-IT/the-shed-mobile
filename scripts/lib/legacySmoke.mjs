@@ -52,12 +52,19 @@ export const smokeFlow = ({ games, secret, missing = {} }) => {
     "    timeout: 10000",
     ...shot("01-start"),
     ...noErrors(),
+    // Signed out first, and back on Home (the e2e-auth screen replaces
+    // itself with it once done): a sign-in link that arrives while that
+    // screen is still up lands on the same screen, which has already run.
     link("e2e-auth?signout=1"),
+    "- extendedWaitUntil:",
+    '    visible: "Sign in"',
+    "    timeout: 30000",
     "- waitForAnimationToEnd:",
-    "    timeout: 5000",
+    "    timeout: 3000",
     link(`e2e-auth?email=${encodeURIComponent(ADMIN)}&secret=${encodeURIComponent(secret)}`),
-    "- waitForAnimationToEnd:",
-    "    timeout: 8000",
+    "- extendedWaitUntil:",
+    '    notVisible: "Sign in"',
+    "    timeout: 30000",
     link("home"),
     "- extendedWaitUntil:",
     '    notVisible: "Sign in"',
