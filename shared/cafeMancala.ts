@@ -6,8 +6,8 @@
 // the offline game.
 
 export const MANCALA_PITS = 6;
-export const MANCALA_STONES = 4;
-export const MANCALA_CELLS = (MANCALA_PITS + 1) * 2;
+const MANCALA_STONES = 4;
+const MANCALA_CELLS = (MANCALA_PITS + 1) * 2;
 
 type Mark = 1 | 2;
 const other = (mark: Mark): Mark => (mark === 1 ? 2 : 1);
@@ -15,7 +15,7 @@ const other = (mark: Mark): Mark => (mark === 1 ? 2 : 1);
 /** The first pit a player owns (0 or 7); their store is six on from it. */
 export const firstPit = (mark: Mark) => (mark === 1 ? 0 : MANCALA_PITS + 1);
 export const storeOf = (mark: Mark) => firstPit(mark) + MANCALA_PITS;
-export const pitsOf = (mark: Mark) => Array.from({ length: MANCALA_PITS }, (_, i) => firstPit(mark) + i);
+const pitsOf = (mark: Mark) => Array.from({ length: MANCALA_PITS }, (_, i) => firstPit(mark) + i);
 /** The pit across the board: 0 faces 12, 5 faces 7. */
 export const opposite = (pit: number) => MANCALA_CELLS - 2 - pit;
 export const ownsPit = (mark: Mark, pit: number) => Number.isInteger(pit) && pit >= firstPit(mark) && pit < storeOf(mark);
@@ -26,7 +26,7 @@ export const legalPits = (cells: readonly number[], mark: Mark) => pitsOf(mark).
 
 const sideEmpty = (cells: readonly number[], mark: Mark) => pitsOf(mark).every((pit) => cells[pit] === 0);
 
-export type MancalaPlay = {
+type MancalaPlay = {
   cells: number[];
   /** Where each stone fell, in order (stores included). */
   path: number[];

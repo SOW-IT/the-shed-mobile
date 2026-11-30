@@ -197,6 +197,13 @@ describe("the clock", () => {
     cells[12] = 1;
     cells[B_STORE] = 16;
     expect(timeOut("mancala", boardOf(cells), () => 0)).toMatchObject({ winner: "a", why: "played" });
+    const stuck = empty();
+    stuck[A_STORE] = 10;
+    stuck[B_STORE] = 10;
+    stuck[9] = 1;
+    expect(timeOut("mancala", boardOf(stuck), () => 0)).toMatchObject({ winner: "draw", why: "played" });
+    expect(timeOut("mancala", boardOf(stuck.map((n, i) => (i === B_STORE ? 4 : n))), () => 0).winner).toBe("a");
+    expect(timeOut("mancala", boardOf(stuck.map((n, i) => (i === A_STORE ? 4 : n))), () => 0).winner).toBe("b");
   });
 });
 

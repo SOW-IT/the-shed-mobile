@@ -795,3 +795,58 @@ describe("Reversi", () => {
     expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.result).toBeUndefined();
   });
 });
+
+describe("Mancala", () => {
+  const setCells = async (t: T, gameId: Id<"cafeGames">, cells: number[], turn: "a" | "b" = "a") =>
+    t.run(async (ctx) => {
+      const row = (await ctx.db.query("cafeBoards").withIndex("by_gameId", (q) => q.eq("gameId", gameId)).unique())!;
+      await ctx.db.patch("cafeBoards", row._id, { board: { ...newBoard("mancala"), cells, turn } });
+    });
+
+  test("starts with four in every pit, sows on the server, and turns away pits that aren't the mover's or are empty", async () => {
+    const { t, anna, ben, cara, gameId } = await startGame("mancala");
+    expect((await boardOf(t, gameId)).board.cells).toEqual(newBoard("mancala").cells);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 9 })).toEqual({ ok: false, reason: "That isn't your pit." });
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 6 })).toEqual({ ok: false, reason: "That isn't your pit." });
+    expect(await ben.who.mutation(api.cafeGames.move, { gameId, move: 9 })).toEqual({ ok: false, reason: "It's not your turn." });
+    expect(await cara.who.mutation(api.cafeGames.move, { gameId, move: 2 })).toEqual({ ok: false, reason: "That isn't your game." });
+    expect((await boardOf(t, gameId)).moves).toBe(0);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 3 })).toEqual({ ok: true });
+    const { board } = (await ben.who.query(api.cafeGames.mine, {}))!.game!;
+    expect(board).toMatchObject({ turn: "b", last: 3, before: newBoard("mancala").cells });
+    expect(board.cells).toEqual([4, 4, 4, 0, 5, 5, 1, 5, 4, 4, 4, 4, 4, 0]);
+    expect(await ben.who.mutation(api.cafeGames.move, { gameId, move: 9 })).toEqual({ ok: true });
+    expect((await boardOf(t, gameId)).board.turn).toBe("b");
+    await setCells(t, gameId, [4, 0, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0]);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 1 })).toEqual({ ok: false, reason: "That pit's empty." });
+  });
+
+  test("a last stone in the store keeps the turn, with a fresh clock", async () => {
+    const { t, anna, gameId } = await startGame("mancala");
+    later(10_000);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 2 })).toEqual({ ok: true });
+    const row = await boardOf(t, gameId);
+    expect(row.board.turn).toBe("a");
+    expect(row.turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
+  });
+
+  test("the clock sows a pit for whoever's turn it is, and the game goes on", async () => {
+    const { t, anna, gameId } = await startGame("mancala");
+    later(CAFE_TURN_MS);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: 0 });
+    const row = await boardOf(t, gameId);
+    expect(row.moves).toBe(1);
+    expect([0, 1, 2, 3, 4, 5]).toContain(row.board.last);
+    expect(row.board.missed).toEqual({ a: 1, b: 0 });
+    expect(row.board.cells.reduce((sum, n) => sum + n, 0)).toBe(48);
+    expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.result).toBeUndefined();
+  });
+
+  test("emptying a side ends the game, the rest goes to its owner, and most in the store wins", async () => {
+    const { t, anna, gameId } = await startGame("mancala");
+    await setCells(t, gameId, [0, 0, 0, 0, 0, 1, 20, 3, 0, 0, 0, 2, 0, 22]);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 5 })).toEqual({ ok: true });
+    expect((await boardOf(t, gameId)).board.cells).toEqual([0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 27]);
+    expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.result).toEqual({ winner: "b", why: "played" });
+  });
+});
