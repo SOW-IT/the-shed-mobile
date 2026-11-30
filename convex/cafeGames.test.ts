@@ -919,6 +919,25 @@ describe("Memory Match", () => {
     expect(board.faces).toEqual([2, 3]);
   });
 
+  test("a card sent after the turn's clock has run out is turned away, and the timeout plays the turn", async () => {
+    const { t, anna, ben, gameId } = await startGame("memoryMatch");
+    await dealPaired(t, gameId);
+    await flip(anna, gameId, 0);
+    const row = await boardOf(t, gameId);
+    vi.setSystemTime(row.turnEndsAt);
+    await flip(anna, gameId, 2);
+    const onTime = await boardOf(t, gameId);
+    expect(onTime.board).toMatchObject({ turn: "b", flipped: [0, 2] });
+    const late = ben;
+    await flip(late, gameId, 4);
+    vi.setSystemTime((await boardOf(t, gameId)).turnEndsAt + 1);
+    expect(await late.who.mutation(api.cafeGames.move, { gameId, move: 6 })).toEqual({ ok: false, reason: "Time's up." });
+    const held = await boardOf(t, gameId);
+    expect(held.board.cells[6]).toBe(0);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: held.moves });
+    expect((await boardOf(t, gameId)).board.flipped?.[0]).toBe(4);
+  });
+
   test("the clock turns over random cards for whoever's turn it is: two, or the second", async () => {
     const { t, anna, ben, gameId } = await startGame("memoryMatch");
     later(CAFE_TURN_MS);
