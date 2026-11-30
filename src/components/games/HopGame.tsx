@@ -1,13 +1,14 @@
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import {
   autoSteer,
+  dashEdge,
   dropFloor,
   hopAt,
   hopPage,
   newHop,
   pagePoints,
   previewHop,
-  speedShare,
+  speedTone,
   stageWeights,
   stepHop,
   withSteer,
@@ -33,6 +34,10 @@ import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./Ga
 import type { Look } from "@shared/world";
 
 const c = fixedColours.games.hop;
+/** The night page's chalk: the light half of every dashed stroke. */
+const CHALK = c.page.night.ink;
+const SPEED_TONES = { slow: c.moving, mid: c.movingMid, fast: c.movingFast };
+const toneFor = (speed: number) => speedTone(speed, SPEED_TONES);
 const PHONE_BOARD = { width: GAME_VIEWS.hop.size, height: 700 };
 const LEFT_KEYS = new Set(["ArrowLeft", "a", "A"]);
 const RIGHT_KEYS = new Set(["ArrowRight", "d", "D"]);
@@ -52,6 +57,11 @@ const MARK_UNITS = HOP_MARK_EVERY * HOP.unitsPerPoint;
 /** Clouds and stars are laid out in tiles this tall, the same tile the same way every time. */
 const TILE = 420;
 const BADGE_SECONDS = 1.6;
+/** A one-bounce platform's chalk rim, outside its dashes. */
+const RIM = 1.5;
+/** Dashes start this far apart along the BEST line and a track. */
+const BEST_DASH_EVERY = 15;
+const TRACK_DASH_EVERY = 11;
 
 /**
  * Test builds' own runs: steer like a careful player up to `target` points,
@@ -272,19 +282,23 @@ const Constellation = ({ tile, width, colour, opacity }: { tile: number; width: 
   );
 };
 
-/** Your best when the run started: a dashed pencil line, ticked once you pass it. */
-const BestLine = ({ state }: { state: HopState }) => {
+/**
+ * Your best when the run started: a dashed pencil line, ticked once you pass
+ * it. Each dash is edged in ink or chalk (dashEdge), so the line stays clear
+ * on every page, through dusk into night too.
+ */
+const BestLine = ({ state, edge }: { state: HopState; edge: string }) => {
   if (state.best <= 0) return null;
   const y = screenY(state, state.best * HOP.unitsPerPoint);
   if (y < -20 || y > state.height + 20) return null;
   const crossed = state.bestAt !== null;
-  const dashes = Math.ceil(state.width / 14);
+  const dashes = Math.ceil(state.width / BEST_DASH_EVERY);
   return (
-    <View style={[styles.best, { top: y - 1, width: state.width, opacity: crossed ? 0.45 : 0.9 }]} testID="hop-best-line" pointerEvents="none">
+    <View style={[styles.best, { top: y - 2, width: state.width, opacity: crossed ? 0.45 : 1 }]} testID="hop-best-line" pointerEvents="none">
       {Array.from({ length: dashes }, (_, i) => (
-        <View key={`dash-${i * 14}`} style={[styles.bestDash, { left: i * 14, backgroundColor: c.best }]} />
+        <View key={`dash-${i * BEST_DASH_EVERY}`} style={[styles.bestDash, { left: i * BEST_DASH_EVERY, backgroundColor: c.best, borderColor: edge }]} />
       ))}
-      <Text style={[styles.bestLabel, { color: c.best }]}>BEST</Text>
+      <Text style={[styles.bestLabel, { color: c.best, textShadowColor: edge }]}>BEST</Text>
     </View>
   );
 };
@@ -307,30 +321,33 @@ const BestBadge = ({ state }: { state: HopState }) => {
 
 // Platforms and what sits on them.
 
-/** A moving platform's colour for its speed: slow blue, through violet, to a fast red-orange. */
-const speedTone = (speed: number) => {
-  const share = speedShare(speed);
-  return share <= 0.5 ? blend(c.moving, c.movingMid, share * 2) : blend(c.movingMid, c.movingFast, share * 2 - 1);
-};
-
 const fillOf = (kind: HopPlatform["kind"], speed: number | undefined) =>
   kind === "moving"
-    ? speedTone(speed ?? 0)
+    ? toneFor(speed ?? 0)
     : kind === "breakable"
       ? c.breakable
       : kind === "oneBounce"
         ? c.oneBounce
         : c.normal;
 
+/**
+ * A platform. A one-bounce one is outlined in dashes: inked dashes inside a
+ * thin chalk rim, so the dashes show on its cream and the rim on a dark page.
+ * The dashed ring takes the place of the highlight, which the cream hides.
+ */
 const PlatformShape = ({ kind, width, outline, speed }: { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number }) => (
   <View
     style={[
       styles.platform,
       { width, backgroundColor: fillOf(kind, speed), borderColor: outline },
-      kind === "oneBounce" && styles.platformDashed,
+      kind === "oneBounce" && styles.platformRimmed,
     ]}
   >
-    <View style={[styles.platformStroke, { backgroundColor: c.oneBounce }]} />
+    {kind === "oneBounce" ? (
+      <View style={[styles.dashedRing, { borderColor: outline }]} />
+    ) : (
+      <View style={[styles.platformStroke, { backgroundColor: c.oneBounce }]} />
+    )}
     {kind === "breakable" ? (
       <>
         <View style={[styles.crack, styles.crackA, { left: width / 2 - 4, backgroundColor: c.crack }]} />
@@ -399,17 +416,18 @@ const Item = ({ kind }: { kind: BoostKind }) =>
 
 /**
  * A moving platform's pencil track, drawn dash by dash: a dashed border on
- * one side only comes out solid on iOS.
+ * one side only comes out solid on iOS. Each dash is edged like the BEST
+ * line's.
  */
-const Track = ({ left, top, width, colour }: { left: number; top: number; width: number; colour: string }) => (
+const Track = ({ left, top, width, colour, edge }: { left: number; top: number; width: number; colour: string; edge: string }) => (
   <View style={[styles.track, { left, top, width }]}>
-    {Array.from({ length: Math.ceil(width / 10) }, (_, i) => (
-      <View key={`dash-${i * 10}`} style={[styles.trackDash, { left: i * 10, backgroundColor: colour }]} />
+    {Array.from({ length: Math.ceil(width / TRACK_DASH_EVERY) }, (_, i) => (
+      <View key={`dash-${i * TRACK_DASH_EVERY}`} style={[styles.trackDash, { left: i * TRACK_DASH_EVERY, backgroundColor: colour, borderColor: edge }]} />
     ))}
   </View>
 );
 
-const Platforms = ({ state, outline }: { state: HopState; outline: string }) => (
+const Platforms = ({ state, outline, edge }: { state: HopState; outline: string; edge: string }) => (
   <>
     {state.platforms.map((platform) => {
       const y = screenY(state, platform.y);
@@ -421,7 +439,7 @@ const Platforms = ({ state, outline }: { state: HopState; outline: string }) => 
       return (
         <View key={platform.id} pointerEvents="none">
           {track ? (
-            <Track left={track.centre - track.range - w / 2} top={y + PH / 2 - 1} width={track.range * 2 + w} colour={speedTone(track.speed)} />
+            <Track left={track.centre - track.range - w / 2} top={y + PH / 2 - 2} width={track.range * 2 + w} colour={toneFor(track.speed)} edge={edge} />
           ) : null}
           {seamCopies(platform.x, w / 2, state.width).map((x) => (
             <View
@@ -606,12 +624,13 @@ const Character = ({ state, look, art }: { state: HopState; look: Look | null; a
 const Scene = ({ state, look }: { state: HopState; look: Look | null }) => {
   const art = useAvatarArt(look !== null);
   const { page, weights } = tones(state);
+  const edge = dashEdge(page.paper, c.outline, CHALK);
   return (
     <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none" testID="hop-scene">
       <Paper state={state} page={page} />
       <Doodles state={state} page={page} weights={weights} />
-      <BestLine state={state} />
-      <Platforms state={state} outline={c.outline} />
+      <BestLine state={state} edge={edge} />
+      <Platforms state={state} outline={c.outline} edge={edge} />
       {state.effects.map((effect) => (
         <Effect key={effect.id} effect={effect} state={state} outline={c.outline} />
       ))}
@@ -822,16 +841,18 @@ const styles = StyleSheet.create({
   star: { position: "absolute", width: 10, height: 10, alignItems: "center", justifyContent: "center" },
   starBar: { position: "absolute", width: 10, height: 2, borderRadius: 1 },
   starBarTurned: { transform: [{ rotate: "90deg" }] },
-  best: { position: "absolute", left: 0, height: 2 },
-  bestDash: { position: "absolute", top: 0, width: 8, height: 2, borderRadius: 1 },
-  bestLabel: { position: "absolute", right: 8, top: -17, fontFamily: fonts.display, fontSize: 13, letterSpacing: 1 },
+  best: { position: "absolute", left: 0, height: 4 },
+  bestDash: { position: "absolute", top: 0, width: 10, height: 4, borderRadius: 2, borderWidth: 1 },
+  bestLabel: { position: "absolute", right: 8, top: -16, fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
   bestBadge: { position: "absolute", right: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, borderWidth: 1.5 },
   bestBadgeText: { fontSize: 12, fontWeight: "700" },
-  track: { position: "absolute", height: 2, opacity: 0.45, overflow: "hidden" },
-  trackDash: { position: "absolute", top: 0, width: 5, height: 2, borderRadius: 1 },
+  track: { position: "absolute", height: 4, overflow: "hidden" },
+  trackDash: { position: "absolute", top: 0, width: 7, height: 4, borderRadius: 2, borderWidth: 1 },
   platformAt: { position: "absolute", left: 0, top: 0, width: PW, height: PH, transformOrigin: "top center" },
   platform: { width: PW, height: PH, borderRadius: PH / 2, borderWidth: 2, overflow: "hidden" },
-  platformDashed: { borderStyle: "dashed", opacity: 0.85 },
+  /** A one-bounce platform's chalk rim, round its dashed ring. */
+  platformRimmed: { borderWidth: RIM, borderColor: CHALK },
+  dashedRing: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: (PH - 2 * RIM) / 2, borderWidth: 2.5, borderStyle: "dashed" },
   platformStroke: { position: "absolute", left: 8, right: 14, top: 2, height: 2, borderRadius: 1, opacity: 0.45 },
   crack: { position: "absolute", top: 0, width: 2, height: PH },
   crackA: { transform: [{ rotate: "24deg" }] },
