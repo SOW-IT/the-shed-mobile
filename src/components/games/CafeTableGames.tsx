@@ -23,7 +23,7 @@ import {
   type LocalNames,
 } from "@/lib/games/cafeLocal";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { CafeBoardView, CafePiece } from "./cafe/CafeBoards";
 import { GameGlyph, GameTiles } from "./cafe/CafeParts";
@@ -184,6 +184,10 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const boxes = (side: Side) => cafeScore(game.kind, game.board, side);
   const scored = boxes("a") !== null;
   const passNote = localPassWords(game, names) ?? localSowWords(game, names);
+  // The live region below covers Android and the web; iOS needs telling.
+  useEffect(() => {
+    if (passNote && Platform.OS !== "web") AccessibilityInfo.announceForAccessibilityWithOptions(passNote, { queue: true });
+  }, [passNote]);
   return (
     <View style={[styles.sheet, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID="cafe-local-game">
       <View style={styles.head}>

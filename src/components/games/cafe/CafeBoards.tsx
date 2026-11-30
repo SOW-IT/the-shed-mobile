@@ -699,7 +699,9 @@ const useSowing = (board: CafeBoard, calm: boolean) => {
   const frames = play?.frames.length ?? 0;
   const [seen, setSeen] = useState({ key, step: Infinity });
   if (seen.key !== key) setSeen({ key, step: calm || !play ? Infinity : 0 });
-  const step = seen.key === key ? seen.step : Infinity;
+  // Turning on less motion part way through shows the end at once, and the
+  // effect below then drops the pending step.
+  const step = calm || seen.key !== key ? Infinity : seen.step;
   useEffect(() => {
     if (step >= frames) return;
     const id = setTimeout(() => setSeen((now) => (now.key === key ? { key, step: now.step + 1 } : now)), sowStepMs(frames));
