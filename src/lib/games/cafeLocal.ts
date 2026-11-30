@@ -1,4 +1,6 @@
 import { applyMove, CAFE_BOT_NAME, cafeBotMove, newBoard, otherSide, type CafeBoard, type CafeGameKind, type Side, type Winner } from "../../../shared/cafeGames";
+import { lastSowing } from "../../../shared/cafeMancala";
+import { sowingMs } from "./cafePick";
 
 /** An offline game: two people passing the phone, or one against the bot (`bot` is the side it plays). */
 export type LocalCafeGame = { kind: CafeGameKind; board: CafeBoard; starter: Side; winner: Winner | null; bot?: Side };
@@ -29,6 +31,16 @@ export const botsTurn = (game: LocalCafeGame) => game.bot !== undefined && game.
 
 /** How long the bot seems to think before it moves. */
 export const BOT_THINK_MS = 700;
+
+/**
+ * How long to wait before the bot's go: a moment to think, and in Mancala
+ * the last sowing's time too, so its move doesn't cut into the stones still
+ * being shown (none under less motion, where they aren't).
+ */
+export const botWaitMs = (game: LocalCafeGame, calm: boolean) => {
+  const play = game.kind === "mancala" && !calm ? lastSowing(game.board) : null;
+  return BOT_THINK_MS + (play ? sowingMs(play.frames.length) : 0);
+};
 
 /** Plays the bot's move, when it's the bot's go. */
 export const playBot = (game: LocalCafeGame, random: () => number = Math.random): LocalCafeGame => {
@@ -63,10 +75,25 @@ export const localPassWords = (game: LocalCafeGame, names: LocalNames) => {
   return passed === game.bot ? `${names[passed]} has no move, so you go again.` : `You have no move, so ${names[game.board.turn]} goes again.`;
 };
 
+/** Mancala's note on the last sowing: an extra turn, or a capture; null otherwise, or once the game's over. */
+export const localSowWords = (game: LocalCafeGame, names: LocalNames) => {
+  if (game.kind !== "mancala" || game.winner !== null) return null;
+  const play = lastSowing(game.board);
+  if (!play) return null;
+  const mover: Side = play.mover === 1 ? "a" : "b";
+  const you = game.bot !== undefined && mover !== game.bot;
+  if (play.again) return you ? "Last stone in your store: you go again." : `Last stone in ${names[mover]}'s store: ${names[mover]} goes again.`;
+  if (play.captured > 0) return `${you ? "You" : names[mover]} captured ${play.captured} stones.`;
+  return null;
+};
+
 // Seeded games for the screenshots (`/games/cafe?preview=…`): real moves,
 // replayed, so each shows a board the rules could reach.
 const REVERSI_GAME = [19, 18, 17, 11, 3, 20, 21, 12, 5, 16, 44, 4, 2, 52, 13, 22, 60, 10, 23, 31, 24, 32, 39, 29, 26, 25, 37, 43, 34, 61, 33, 59, 30, 38, 47, 45, 40, 42, 51, 46, 41, 58, 53, 50, 8, 6, 7, 9, 0, 1, 15, 14, 48, 55, 63, 62, 54, 49, 56, 57];
 const REVERSI_PASS = [26, 18, 44, 25, 24, 45, 46, 32, 9, 16];
+
+// A whole Mancala game (Cinna against itself, so real moves), won 29–19 by the first player.
+const MANCALA_GAME = [3, 10, 5, 8, 7, 10, 12, 0, 5, 1, 11, 5, 9, 2, 11, 12, 5, 0, 8, 1, 9, 3, 10, 4, 11, 5, 10, 2, 12, 3, 8, 4, 1, 9, 5, 0, 10];
 
 const replay = (game: LocalCafeGame, moves: readonly number[]) => moves.reduce(playLocal, game);
 
@@ -75,6 +102,10 @@ const PREVIEWS: Record<string, () => LocalCafeGame> = {
   "reversi-bot": () => replay(startLocal("reversi", "a", "b"), REVERSI_GAME.slice(0, 16)),
   "reversi-pass": () => replay(startLocal("reversi"), REVERSI_PASS),
   "reversi-end": () => replay(startLocal("reversi", "a", "b"), REVERSI_GAME),
+  mancala: () => replay(startLocal("mancala"), MANCALA_GAME.slice(0, 16)),
+  "mancala-again": () => replay(startLocal("mancala"), MANCALA_GAME.slice(0, 9)),
+  "mancala-capture": () => replay(startLocal("mancala"), MANCALA_GAME.slice(0, 20)),
+  "mancala-end": () => replay(startLocal("mancala", "a", "b"), MANCALA_GAME),
 };
 
 export const CAFE_PREVIEWS = Object.keys(PREVIEWS);

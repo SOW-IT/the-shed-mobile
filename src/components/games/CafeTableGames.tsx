@@ -3,12 +3,13 @@ import { ConfirmDialog, Screen } from "@/components/ui";
 import { fonts } from "@/theme";
 import { storedValue } from "@/lib/deviceStorage";
 import {
-  BOT_THINK_MS,
   botsTurn,
+  botWaitMs,
   cleanName,
   DEFAULT_NAMES,
   localPassWords,
   localResultWords,
+  localSowWords,
   localTurnWords,
   NAME_MAX,
   playBot,
@@ -177,11 +178,12 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const { width, height } = useWindowDimensions();
   const live = game.winner === null;
   const turn = game.board.turn;
-  const boardSize = Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
+  // Mancala stands on end, as tall as it needs, so it takes the width.
+  const boardSize = game.kind === "mancala" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
   const winner = game.winner !== null && game.winner !== "draw" ? game.winner : null;
   const boxes = (side: Side) => cafeScore(game.kind, game.board, side);
   const scored = boxes("a") !== null;
-  const passNote = localPassWords(game, names);
+  const passNote = localPassWords(game, names) ?? localSowWords(game, names);
   return (
     <View style={[styles.sheet, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID="cafe-local-game">
       <View style={styles.head}>
@@ -264,14 +266,15 @@ const useLeaveAsk = (guard: CafeBackGuard | undefined) => {
 };
 
 /** Plays the bot's go, after a moment, whenever it comes round. */
-const useBot = (game: LocalCafeGame | null, setGame: (update: (current: LocalCafeGame | null) => LocalCafeGame | null) => void) => {
+const useBot = (game: LocalCafeGame | null, setGame: (update: (current: LocalCafeGame | null) => LocalCafeGame | null) => void, calm: boolean) => {
   const due = game !== null && botsTurn(game);
   const board = game?.board;
+  const wait = game ? botWaitMs(game, calm) : 0;
   useEffect(() => {
     if (!due) return;
-    const id = setTimeout(() => setGame((current) => (current ? playBot(current) : current)), BOT_THINK_MS);
+    const id = setTimeout(() => setGame((current) => (current ? playBot(current) : current)), wait);
     return () => clearTimeout(id);
-  }, [due, board, setGame]);
+  }, [due, board, setGame, wait]);
 };
 
 const Opponent = ({ vsBot, onChange }: { vsBot: boolean; onChange: (vsBot: boolean) => void }) => {
@@ -311,7 +314,7 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
   const [vsBot, setVsBot] = useState(() => game?.bot !== undefined);
   const [round, setRound] = useState(0);
   const leaveAsk = useLeaveAsk(guard);
-  useBot(game, setGame);
+  useBot(game, setGame, useReducedMotion());
   const names = shownNames(game ?? (vsBot ? { bot: "b" } : null), saved);
   const rename = (side: Side, name: string) => setNames({ ...saved, [side]: name });
   const pick = (kind: string) => {

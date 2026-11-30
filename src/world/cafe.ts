@@ -1,4 +1,5 @@
 import { CAFE_GAMES, cafeTableOf, isCafeGameKind, playingLine, playingTag, type Side, type Winner } from "../../shared/cafeGames";
+import { lastSowing } from "../../shared/cafeMancala";
 
 export type PlayingTag = { tag: string; icon: string; with: string };
 
@@ -130,3 +131,17 @@ export const secondsLeft = (endsAt: number, now: number) => Math.max(0, Math.cei
 
 export const rematchWords = (rematch: Side | undefined, side: Side, opponentName: string) =>
   rematch === undefined ? null : rematch === side ? `Waiting for ${opponentName}` : `${opponentName} wants a rematch`;
+
+/**
+ * Mancala's note on the last sowing (an extra turn, or a capture), or null;
+ * `side` is null for someone watching.
+ */
+export const sowWords = (board: { cells: readonly number[]; before?: readonly number[]; last?: number }, side: Side | null, names: Record<Side, string>) => {
+  const play = lastSowing(board);
+  if (!play) return null;
+  const mover: Side = play.mover === 1 ? "a" : "b";
+  const you = mover === side;
+  if (play.again) return you ? "Last stone in your store: you go again." : `Last stone in ${names[mover]}'s store: ${names[mover]} goes again.`;
+  if (play.captured > 0) return `${you ? "You" : names[mover]} captured ${play.captured} stones.`;
+  return null;
+};

@@ -1,8 +1,10 @@
 import { boxEdges, DOTS_BOXES, DOTS_LINES, dotLine, dropRow, type CafeBoard, type CafeGameKind, type Side, type Winner } from "@shared/cafeGames";
+import { lastSowing, ownsPit, playMancala, storeOf } from "@shared/cafeMancala";
 import { flipsFor, legalMoves } from "@shared/cafeReversi";
-import { crossOf, dotsLayout, fiveLayout, fourLayout, layoutFor, moveAt, reversiLayout, ticTacToeLayout, TRAY_BORDER } from "@/lib/games/cafePick";
-import { useEffect, useRef, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { crossOf, dotsLayout, fiveLayout, fourLayout, layoutFor, mancalaLayout, mancalaSpot, moveAt, reversiLayout, sowStepMs, ticTacToeLayout, TRAY_BORDER, type MancalaLayout } from "@/lib/games/cafePick";
+import { fonts } from "@/theme";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { BoardTouch } from "./BoardTouch";
 import { useCafeTheme } from "./cafeTheme";
@@ -16,6 +18,8 @@ type BoardProps = {
   calm: boolean;
   winner: Winner | null;
   names?: Record<Side, string>;
+  /** Mancala: whose pits run down the left, nearest the viewer (their name is on the left too). */
+  near?: Side;
 };
 
 type Point = { x: number; z: number };
@@ -641,12 +645,209 @@ const Reversi = ({ board, side, canMove, onMove, size, calm, winner, names }: Bo
   );
 };
 
+// Mancala: the stones are glass beads in the café's colours, scattered in a
+// fixed pattern so a pit's stones don't jump about as it fills.
+const PIT_STONES_SHOWN = 12;
+const STORE_STONES_SHOWN = 30;
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+const Stones = ({ count, w, h, size, cap, seed, room }: { count: number; w: number; h: number; size: number; cap: number; seed: number; room: { left: number; right: number } }) => {
+  const c = useCafeTheme();
+  const palette = [c.a.hi, c.b.hi, c.win, c.glint, c.a.fill, c.b.fill];
+  const shown = Math.min(count, cap);
+  // The stones gather in the middle of the free part of the well (the count sits at one end).
+  const cx = room.left + (w - room.left - room.right) / 2;
+  const rx = Math.min((w - room.left - room.right) / 2 - size * 0.6, h * (shown > 12 ? 2.2 : 1.05));
+  const ry = h / 2 - size * 0.7;
+  return (
+    <>
+      {Array.from({ length: shown }, (_, k) => {
+        const r = shown === 1 ? 0 : Math.sqrt((k + 0.5) / Math.max(shown, 5));
+        const angle = k * GOLDEN + seed;
+        return (
+          <View
+            key={k}
+            pointerEvents="none"
+            style={[
+              styles.stone,
+              {
+                width: size,
+                height: size,
+                borderRadius: size / 2,
+                left: cx + Math.cos(angle) * r * rx - size / 2,
+                top: h / 2 + Math.sin(angle) * r * ry - size / 2,
+                backgroundColor: palette[(k * 5 + seed) % palette.length],
+                borderColor: c.holeShadow,
+              },
+            ]}
+          />
+        );
+      })}
+    </>
+  );
+};
+
+/**
+ * Plays the last sowing a stone at a time: the board before it with the pit
+ * emptied, then the board after each stone, then after a capture or the end
+ * sweep. A board seen first (opening the sheet, a seeded preview) and less
+ * motion show the end straight away.
+ */
+const useSowing = (board: CafeBoard, calm: boolean) => {
+  const play = lastSowing(board);
+  const key = `${board.last ?? ""}:${board.cells.join(",")}:${board.before?.join(",") ?? ""}`;
+  const frames = play?.frames.length ?? 0;
+  const [seen, setSeen] = useState({ key, step: Infinity });
+  if (seen.key !== key) setSeen({ key, step: calm || !play ? Infinity : 0 });
+  const step = seen.key === key ? seen.step : Infinity;
+  useEffect(() => {
+    if (step >= frames) return;
+    const id = setTimeout(() => setSeen((now) => (now.key === key ? { key, step: now.step + 1 } : now)), sowStepMs(frames));
+    return () => clearTimeout(id);
+  }, [step, frames, key]);
+  if (!play || step >= frames) return { cells: board.cells, landing: null as number | null, from: null as number | null };
+  const cells = step === 0 ? board.before!.map((count, i) => (i === board.last ? 0 : count)) : play.frames[step - 1];
+  const landing = step === 0 ? null : step <= play.path.length ? play.path[step - 1] : storeOf(play.mover);
+  return { cells, landing, from: board.last ?? null };
+};
+
+const isStore = (index: number) => index === storeOf(1) || index === storeOf(2);
+
+type WellProps = { layout: MancalaLayout; index: number; count: number; owner: Side; landing: boolean; legal: boolean; turn: Side; cap: number; dim: boolean; calm: boolean };
+
+const PitWell = ({ layout, index, count, owner, landing, legal, turn, cap, dim, calm }: WellProps) => {
+  const c = useCafeTheme();
+  const fade = useDim(dim, calm);
+  const spot = mancalaSpot(layout, index);
+  const store = isStore(index);
+  const stone = Math.max(9, Math.min(14, Math.round(layout.pitH * 0.25)));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        fade,
+        styles.pit,
+        {
+          left: spot.x,
+          top: spot.y,
+          width: spot.w,
+          height: spot.h,
+          borderRadius: spot.h / 2,
+          backgroundColor: c.hole,
+          borderColor: landing ? c.last : legal ? c[turn].fill : store ? c[owner].fill : c.holeShadow,
+          borderWidth: landing || legal ? 2.5 : store ? 2 : 1.5,
+          // A deeper lip along the top, so each pit reads as a hollow in the wood.
+          borderTopWidth: landing || legal ? 2.5 : 3.5,
+        },
+        landing && styles.pitLit,
+      ]}
+    >
+      <Stones count={count} w={spot.w} h={spot.h} size={stone} cap={cap} seed={index * 3} room={store ? { left: 12, right: 52 } : { left: 30, right: 6 }} />
+      <View style={[store ? styles.storeCount : styles.pitCount, { backgroundColor: c.sheet, borderColor: c[owner].fill }]}>
+        <Text style={[store ? styles.storeCountText : styles.pitCountText, { color: c.text }]} testID={`cafe-count-${index}`}>
+          {count}
+        </Text>
+      </View>
+    </Animated.View>
+  );
+};
+
+const Mancala = ({ board, side, canMove, onMove, size, calm, winner, names, near = "a" }: BoardProps) => {
+  const c = useCafeTheme();
+  const layout = mancalaLayout(size, near);
+  const shape = layoutFor("mancala", size, near);
+  const pick = (x: number, y: number) => moveAt(shape, board, x, y);
+  const { cells, landing } = useSowing(board, calm);
+  const turnMark = board.turn === "a" ? 1 : 2;
+  const inner = layout.pad;
+  const ownerOfIndex = (index: number): Side => (index <= storeOf(1) ? "a" : "b");
+  const winMark = winner === "a" ? 1 : winner === "b" ? 2 : 0;
+  const legal = (index: number) => canMove && ownsPit(turnMark, index) && board.cells[index] > 0;
+  const label = (index: number) => {
+    const who = ownerOfIndex(index);
+    const whose = names ? `${names[who]}'s` : who === side ? "Your" : "Their";
+    const place = isStore(index) ? "store" : `pit ${(index % 7) + 1}`;
+    return `${whose} ${place}, ${cells[index]} ${cells[index] === 1 ? "stone" : "stones"}`;
+  };
+  return (
+    <BoardTouch
+      enabled={canMove}
+      pick={pick}
+      onMove={onMove}
+      style={[styles.tray, { padding: inner, borderColor: c.rim }]}
+      testID="cafe-board-mancala"
+      preview={(pit) => {
+        const play = playMancala(board.cells, pit, turnMark);
+        if (!play) return null;
+        const drops = new Map<number, number>();
+        for (const at of play.path) drops.set(at, (drops.get(at) ?? 0) + 1);
+        const end = play.path[play.path.length - 1];
+        const from = mancalaSpot(layout, pit);
+        return (
+          <>
+            <View style={[styles.pitHover, { left: inner + from.x, top: inner + from.y, width: from.w, height: from.h, borderRadius: from.h / 2, borderColor: c[board.turn].fill }]} />
+            {[...drops].map(([at, n]) => {
+              const spot = mancalaSpot(layout, at);
+              return (
+                <View key={`drop-${at}`} style={[styles.drop, { left: inner + spot.x + spot.w - (isStore(at) ? 84 : 30), top: inner + spot.y + 3, backgroundColor: at === end ? c[board.turn].fill : c.sheet, borderColor: c[board.turn].fill }]}>
+                  <Text style={[styles.dropText, { color: at === end ? c.onPrimary : c[board.turn].fill }]}>{`+${n}`}</Text>
+                </View>
+              );
+            })}
+          </>
+        );
+      }}
+    >
+      <Wood radius={16} top={c.woodTop} base={c.wood} />
+      <View style={{ width: layout.width, height: layout.height }}>
+        {spots(cells).map(({ mark: count, index }) => {
+          const owner = ownerOfIndex(index);
+          const store = isStore(index);
+          return (
+            <PitWell
+              key={`well-${index}`}
+              layout={layout}
+              index={index}
+              count={count}
+              owner={owner}
+              landing={landing === index}
+              legal={legal(index)}
+              turn={board.turn}
+              cap={store ? STORE_STONES_SHOWN : PIT_STONES_SHOWN}
+              dim={winMark !== 0 && owner !== sideOfMark(winMark)}
+              calm={calm}
+            />
+          );
+        })}
+        {spots(cells).map(({ index }) => {
+          const spot = mancalaSpot(layout, index);
+          const place = { left: spot.x, top: spot.y, width: spot.w, height: spot.h };
+          if (isStore(index)) return <View key={`hit-${index}`} accessible accessibilityLabel={label(index)} testID={`cafe-store-${ownerOfIndex(index)}`} style={[styles.pitHit, place]} />;
+          const open = legal(index);
+          return (
+            <Pressable
+              key={`hit-${index}`}
+              onPress={() => onMove(index)}
+              disabled={!open}
+              accessibilityRole="button"
+              accessibilityLabel={`${label(index)}${open ? ", you can sow it" : ""}`}
+              testID={`cafe-pit-${index}`}
+              style={[styles.pitHit, place]}
+            />
+          );
+        })}
+      </View>
+    </BoardTouch>
+  );
+};
+
 const BOARDS: Record<CafeGameKind, (props: BoardProps) => React.JSX.Element> = {
   fourInARow: FourInARow,
   ticTacToe: TicTacToe,
   dotsAndBoxes: DotsAndBoxes,
   fiveInARow: FiveInARow,
   reversi: Reversi,
+  mancala: Mancala,
 };
 
 export const CafeBoardView = ({ kind, ...props }: BoardProps & { kind: CafeGameKind }) => {
@@ -697,4 +898,15 @@ const styles = StyleSheet.create({
   hint: { opacity: 0.3 },
   reversiHover: { position: "absolute", borderWidth: 2.5, borderRadius: 6, opacity: 0.7 },
   turnsRing: { position: "absolute", left: 0, top: 0, borderWidth: 2, opacity: 0.8 },
+  pit: { position: "absolute", overflow: "hidden" },
+  pitLit: { transform: [{ scale: 1.03 }] },
+  pitHit: { position: "absolute" },
+  pitHover: { position: "absolute", borderWidth: 3, opacity: 0.9 },
+  stone: { position: "absolute", borderWidth: 0.75 },
+  pitCount: { position: "absolute", left: 6, top: "50%", marginTop: -9, minWidth: 20, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 1, alignItems: "center", justifyContent: "center", opacity: 0.94 },
+  pitCountText: { fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  storeCount: { position: "absolute", right: 10, top: "50%", marginTop: -13, minWidth: 30, height: 26, paddingHorizontal: 6, borderRadius: 13, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  storeCountText: { fontFamily: fonts.display, fontSize: 15, fontVariant: ["tabular-nums"] },
+  drop: { position: "absolute", minWidth: 26, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  dropText: { fontSize: 11, fontWeight: "900" },
 });
