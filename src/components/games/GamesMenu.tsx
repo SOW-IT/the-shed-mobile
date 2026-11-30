@@ -36,6 +36,7 @@ const GAME_LINES: Record<GameId, string> = {
   chase: "Run the garden paths. Josh K., Wilfred T. and Josh Q. are after you.",
   crossing: "Hop across the garden, past tractors, mowers and the garden train.",
   slicer: "Swipe to slice the Garden's produce. Mind the bees.",
+  snakes: "Eat the Garden's produce and grow. Mind the hedge.",
 };
 
 /** The World's panels let the garden show through, blurred, on the web. */

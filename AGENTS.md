@@ -37,6 +37,9 @@ editor's format-on-save can't rewrite a whole file (the music-form merge
 reformatted about 20 files it didn't otherwise change). Keep the style of the
 file you're editing.
 
+Before working in a feature area, read `CONTEXT-MAP.md` and the glossary for
+that context in `docs/context/`, and use its terms in code, copy and PRs.
+
 Submitting a reimbursement request needs a Head for its department, a Finance
 Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only).
 
