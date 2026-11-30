@@ -840,7 +840,9 @@ export default defineSchema({
     requestId: v.id("requests"),
     userEmail: v.string(),
     lastReadAt: v.number(),
-  }).index("by_request_and_user", ["requestId", "userEmail"]),
+  })
+    .index("by_request_and_user", ["requestId", "userEmail"])
+    .index("by_user", ["userEmail"]),
 
   requestEvents: defineTable({
     requestId: v.id("requests"),

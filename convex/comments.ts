@@ -177,6 +177,50 @@ export const unreadCount = query({
   },
 });
 
+// Up to this many threads are counted one by one. Past it, the counts come from one
+// read of the newest comments and one of the caller's read markers: probing two
+// indexes for every thread cost about 200 bytes each even when it had no comments,
+// so Finance's badge over the whole year read ~157 KiB a run for 10 documents
+// (production logs, Nov 2026). Production had under 20 comments in all then; once
+// there are more than COMMENT_SCAN_LIMIT, this goes back to probing each thread.
+const PROBE_THREADS_UP_TO = 8;
+const COMMENT_SCAN_LIMIT = 200;
+const READ_MARKER_LIMIT = 1000;
+
+async function unreadCountsFor(
+  ctx: QueryCtx,
+  requestIds: Iterable<Id<"requests">>,
+  email: string
+): Promise<Map<Id<"requests">, number>> {
+  const ids = new Set(requestIds);
+  const counts = new Map<Id<"requests">, number>();
+  const probeEach = async () => {
+    for (const id of ids) counts.set(id, await unreadCountFor(ctx, id, email));
+    return counts;
+  };
+  if (ids.size <= PROBE_THREADS_UP_TO) return await probeEach();
+  const comments = await ctx.db
+    .query("requestComments")
+    .order("desc")
+    .take(COMMENT_SCAN_LIMIT + 1);
+  if (comments.length > COMMENT_SCAN_LIMIT) return await probeEach();
+  const markers = await ctx.db
+    .query("commentReads")
+    .withIndex("by_user", (q) => q.eq("userEmail", email))
+    .take(READ_MARKER_LIMIT + 1);
+  if (markers.length > READ_MARKER_LIMIT) return await probeEach();
+  const lastReadAt = new Map(markers.map((m) => [m.requestId, m.lastReadAt]));
+  for (const id of ids) counts.set(id, 0);
+  for (const comment of comments) {
+    const count = counts.get(comment.requestId);
+    if (count === undefined || comment.authorEmail === email) continue;
+    if (comment._creationTime > (lastReadAt.get(comment.requestId) ?? 0)) {
+      counts.set(comment.requestId, count + 1);
+    }
+  }
+  return counts;
+}
+
 async function unreadInVisibleThreads(
   ctx: QueryCtx,
   caller: CallerContext,
@@ -184,8 +228,7 @@ async function unreadInVisibleThreads(
 ): Promise<Map<Id<"requests">, number>> {
   const unreadByRequest = new Map<Id<"requests">, number>();
   const canSee = makeRequestVisibility(ctx, caller);
-  for (const id of new Set(requestIds)) {
-    const unread = await unreadCountFor(ctx, id, caller.email);
+  for (const [id, unread] of await unreadCountsFor(ctx, requestIds, caller.email)) {
     if (unread === 0) continue;
     const request = await ctx.db.get("requests", id);
     if (request && (await canSee(request))) unreadByRequest.set(id, unread);
@@ -225,9 +268,10 @@ export const myUnreadTotal = query({
     const caller = await optionalProfile(ctx);
     if (!caller) return 0;
     const { email, year } = caller;
+    const mine = await mineTabRequests(ctx, email, year);
     let total = 0;
-    for (const req of await mineTabRequests(ctx, email, year)) {
-      total += await unreadCountFor(ctx, req._id, email);
+    for (const unread of (await unreadCountsFor(ctx, mine.map((r) => r._id), email)).values()) {
+      total += unread;
     }
     return total;
   },
