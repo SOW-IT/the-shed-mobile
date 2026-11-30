@@ -37,7 +37,6 @@ jobs:
         env:
           CONVEX_ACCESS_TOKEN: ${{ secrets.CONVEX_ACCESS_TOKEN }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          CONVEX_DEPLOY_KEY_DEV: ${{ secrets.CONVEX_DEPLOY_KEY_DEV }}
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           CONVEX_USAGE_ALWAYS_POST: ${{ inputs.always_post && 'true' || 'false' }}
           CONVEX_TEAM_ID: ${{ vars.CONVEX_TEAM_ID }}
