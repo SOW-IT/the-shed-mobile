@@ -478,7 +478,7 @@ describe("reminders", () => {
     await raise(t, ANNA, "chicken", at - 3 * DAY_MS - HOUR);
     await grownHen(t, ANNA, [at - HOUR]);
     expect(await t.mutation(internal.farm.remind, {})).toEqual({ skipped: false, sent: 1 });
-    expect(await sentTo(t)).toEqual([expect.objectContaining({ to: ANNA, body: "1 plant needs water · 2 animals are hungry · 1 egg to collect" })]);
+    expect(await sentTo(t)).toEqual([expect.objectContaining({ to: ANNA, body: "1 plant needs water, 2 animals are hungry and 1 egg to collect" })]);
     expect(await t.mutation(internal.farm.remind, {})).toEqual({ skipped: false, sent: 0 });
   });
 

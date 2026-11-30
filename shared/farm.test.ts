@@ -16,6 +16,7 @@ import {
   growthLook,
   isCrop,
   nudgeText,
+  pushSentence,
   parseStack,
   plantCard,
   plotAt,
@@ -284,10 +285,21 @@ describe("reminders", () => {
     expect(farmNudge([], 0, day(2))).toEqual({ thirsty: 0, ready: 0, due: false });
   });
 
-  test("says it in one line", () => {
-    expect(nudgeText({ thirsty: 2, ready: 3 })).toBe("2 plants need water · 3 ready to harvest");
-    expect(nudgeText({ thirsty: 1, ready: 0 })).toBe("1 plant needs water");
-    expect(nudgeText({ thirsty: 0, ready: 1 })).toBe("1 ready to harvest");
+  test("its plant clauses, singular and plural, one or both", () => {
+    expect(nudgeText({ thirsty: 2, ready: 3 })).toEqual(["2 plants need water", "3 are ready to harvest"]);
+    expect(nudgeText({ thirsty: 2, ready: 1 })).toEqual(["2 plants need water", "1 is ready to harvest"]);
+    expect(nudgeText({ thirsty: 1, ready: 0 })).toEqual(["1 plant needs water"]);
+    expect(nudgeText({ thirsty: 0, ready: 1 })).toEqual(["1 ready to harvest"]);
+    expect(nudgeText({ thirsty: 0, ready: 0 })).toEqual([]);
+  });
+
+  test("a push's clauses read as one sentence, with no separators", () => {
+    expect(pushSentence([])).toBe("");
+    expect(pushSentence(["1 plant needs water"])).toBe("1 plant needs water");
+    expect(pushSentence(["2 plants need water", "3 are ready to harvest"])).toBe("2 plants need water and 3 are ready to harvest");
+    expect(pushSentence(["2 plants need water", "3 are ready to harvest", "1 animal is hungry"])).toBe(
+      "2 plants need water, 3 are ready to harvest and 1 animal is hungry"
+    );
   });
 
   test("18:00 in Sydney in summer (AEDT) and winter (AEST)", () => {
