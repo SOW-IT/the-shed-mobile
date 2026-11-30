@@ -40,6 +40,8 @@ appId: au.org.sow.theshed
     timeout: 30000
 - tapOn:
     id: games-open-runner
+# Mystic Man turns the app to landscape: tell Maestro the device is sideways.
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -54,6 +56,7 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-runner-game-over"
 - tapOn:
     id: game-over-back
+- setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
       id: games-open-runner
@@ -94,6 +97,8 @@ appId: au.org.sow.theshed
       id: games-open-glider
     timeout: 30000
 - openLink: "theshedmobile://games/glider?start=200"
+# Swoop turns the app to landscape too.
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -108,6 +113,7 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-glider-game-over"
 - tapOn:
     id: game-over-back
+- setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
       id: games-open-glider

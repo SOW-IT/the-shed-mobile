@@ -6,8 +6,9 @@
 // leave dialog pausing a run, a run left alone losing its three lives to
 // falling produce with Go back to the Games list, a run that plays itself
 // (?autoplay=) to its end, and each still preview (?preview=). On a touch
-// phone held upright the game is drawn turned a quarter turn, as on an
-// iPhone: there a swipe down the screen slices across the board.
+// phone held upright the game is drawn turned a quarter turn (a page can't
+// turn the phone; the iOS app does): there a swipe down the screen slices
+// across the board.
 //
 // During a run the score and Back must be drawn where they are, not under the
 // sky (#662 drew its sky over the score bar): their boxes must hold dark

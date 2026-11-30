@@ -9,10 +9,13 @@ appId: au.org.sow.theshed
 # landscape is the home bar, a short bar along the long left or right edge
 # instead of the bottom. The Back button, score and best stay clear of the
 # Dynamic Island and the home bar. Every other shot is upright.
-# Turning the device itself (Maestro's setOrientation, baguette, the
-# Simulator's Rotate menu) doesn't turn apps on this Mac's simulator, Safari
-# included, so following a flipped phone is checked on a phone.
-# Mystic Man: the start card, both ways round, mid-run, game over.
+# Maestro is told the device is sideways (setOrientation) while a game is
+# open, or it reads the game's views in landscape points against an upright
+# screen. That doesn't turn the app: on this Mac's simulator nothing turns
+# apps (Safari included), so following a flipped phone, and ordinary screens
+# staying upright with the phone on its side, are checked on a phone.
+- setOrientation: PORTRAIT
+# Mystic Man.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
@@ -20,10 +23,14 @@ appId: au.org.sow.theshed
     timeout: 30000
 - tapOn:
     id: games-open-runner
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
       id: game-play-area
     timeout: 30000
+- extendedWaitUntil:
+    visible: ".*to start.*"
+    timeout: 60000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-runner-start"
@@ -37,9 +44,8 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-landscape-runner-midrun"
 - openLink: "theshedmobile://games/runner"
 - extendedWaitUntil:
-    visible:
-      id: game-play-area
-    timeout: 30000
+    visible: ".*to start.*"
+    timeout: 60000
 - tapOn:
     id: game-play-area
     retryTapIfNoChange: false
@@ -50,6 +56,7 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-landscape-runner-over"
 - tapOn:
     id: game-over-back
+- setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
       id: games-open-runner
@@ -60,10 +67,10 @@ appId: au.org.sow.theshed
 # Swoop.
 - tapOn:
     id: games-open-glider
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
-    visible:
-      id: game-play-area
-    timeout: 30000
+    visible: ".*to start.*"
+    timeout: 60000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-glider-start"
@@ -77,9 +84,8 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-landscape-glider-midrun"
 - openLink: "theshedmobile://games/glider?start=200"
 - extendedWaitUntil:
-    visible:
-      id: game-play-area
-    timeout: 30000
+    visible: ".*to start.*"
+    timeout: 60000
 - tapOn:
     id: game-play-area
     retryTapIfNoChange: false
@@ -90,13 +96,15 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-landscape-glider-over"
 - tapOn:
     id: game-over-back
+- setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
       id: games-open-glider
     timeout: 20000
-# Slicer, whose swipes start anywhere: mid-run it plays itself.
+# Slicer, whose swipes start anywhere: a run that plays itself.
 - tapOn:
     id: games-open-slicer
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
@@ -111,7 +119,7 @@ appId: au.org.sow.theshed
     point: "50%, 90%"
 - extendedWaitUntil:
     visible:
-      id: slicer-piece-tomato
+      id: "slicer-piece-.*"
     timeout: 20000
 - takeScreenshot: "${OUT}/check-landscape-slicer-midrun"
 - extendedWaitUntil:
@@ -119,12 +127,13 @@ appId: au.org.sow.theshed
       id: game-over-back
     timeout: 120000
 - takeScreenshot: "${OUT}/check-landscape-slicer-over"
-# Leaving mid-run by a link (as a tapped notification would) turns it upright too.
+# Leaving by a link (as a tapped notification would) turns it upright too.
 - openLink: "theshedmobile://games/slicer"
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 60000
 - openLink: "theshedmobile://notifications"
+- setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible: "Notifications"
     timeout: 20000
@@ -139,11 +148,11 @@ appId: au.org.sow.theshed
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-sideways-games-list"
+- takeScreenshot: "${OUT}/check-landscape-after-games-list"
 - openLink: "theshedmobile://games/leaderboard?game=runner"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-sideways-leaderboard"
+- takeScreenshot: "${OUT}/check-landscape-after-leaderboard"
 - openLink: "theshedmobile://games/hop"
 - extendedWaitUntil:
     visible:
@@ -151,12 +160,8 @@ appId: au.org.sow.theshed
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-sideways-hop"
+- takeScreenshot: "${OUT}/check-landscape-after-hop"
 - openLink: "theshedmobile://home"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-sideways-home"
-- openLink: "theshedmobile://calendar"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-sideways-calendar"
+- takeScreenshot: "${OUT}/check-landscape-after-home"
