@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.78] - 2026-12-01
+
+### Changed
+- The World's chat log pages back 25 lines at a time instead of 20: the server's older pages (`world.chatPage`) hold 25, and so does the log's newest page.
+
 ## [2.14.77] - 2026-12-01
 
 ### Changed
