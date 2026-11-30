@@ -12,8 +12,8 @@ import { useSavedNames } from "./useSavedNames";
 
 const p = fixedColours.games.podium;
 // Small, so the board's list starts high on the screen: the list is what people come for.
-const FIGURE = { width: 46, height: 57 };
-const STEP_MAX = 30;
+const FIGURE = { width: 40, height: 50 };
+const STEP_MAX = 22;
 const BOUNCE_MS = 520;
 /** Each place starts its bounce a little after the last, so they don't move as one. */
 const STAGGER_MS = 170;
@@ -112,7 +112,7 @@ const Step = ({
         </>
       ) : null}
       <View
-        style={[styles.step, { height: Math.round(STEP_MAX * step.height) + 14, backgroundColor: p.steps[shade], borderColor: p.edges[shade] }]}
+        style={[styles.step, { height: Math.round(STEP_MAX * step.height) + 12, backgroundColor: p.steps[shade], borderColor: p.edges[shade] }]}
         accessible={entry !== null}
         accessibilityLabel={entry ? `${ordinal(entry.rank)}: ${name}, ${entry.score.toLocaleString()}` : undefined}
       >

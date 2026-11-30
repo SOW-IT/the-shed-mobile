@@ -34,7 +34,7 @@ const onScreen = (text, timeout) =>
   page
     .waitForFunction(
       (wanted) =>
-        [...document.querySelectorAll("div, span")].some((el) => {
+        [...document.querySelectorAll("div, span, button, [aria-label]")].some((el) => {
           // A leaf whose text is it, or a button named it (Play shows "Play" and is named "Play Mystic Man").
           const named = el.getAttribute("aria-label") === wanted;
           if (!named && (el.childElementCount > 0 || el.textContent?.trim() !== wanted)) return false;

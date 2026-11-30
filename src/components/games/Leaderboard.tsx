@@ -56,7 +56,7 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
   const ranked = useMemo(() => withRanks(rows), [rows]);
   if (loadingFirstPage) return <LoadingState />;
   return (
-    <View style={styles.boardGap}>
+    <View style={styles.boardTight}>
       <Podium game={game} version={version} />
       {me ? (
         // One slim row: the label, your best, and your place as "2nd", so the list starts sooner.
@@ -131,7 +131,7 @@ const GamePage = ({ game }: { game: GameId }) => {
     <ScrollView
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: t.background }}
-      contentContainerStyle={[shared.scroll, styles.page]}
+      contentContainerStyle={[shared.scroll, styles.page, styles.gamePage]}
       testID={`leaderboard-page-${game}`}
     >
       {BOARD_VERSIONS[game].length > 1 ? (
@@ -454,6 +454,9 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   page: { maxWidth: 640, paddingTop: spacing.md },
   boardGap: { gap: spacing.md },
+  // A game's board packs its parts close, so more of the list fits.
+  boardTight: { gap: spacing.sm },
+  gamePage: { paddingTop: spacing.sm, gap: spacing.sm },
   mine: { paddingVertical: spacing.sm },
   mineRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   mineLabel: { flex: 1 },
@@ -462,7 +465,7 @@ const styles = StyleSheet.create({
   play: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingLeft: 12, paddingRight: 14, borderRadius: radius.full },
   playText: { fontWeight: "800" },
   list: { paddingVertical: spacing.xs, gap: 0 },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm + 2 },
   rank: { width: 30, height: 30, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
   who: { flex: 1, gap: 2 },
   me: { fontWeight: "700" },
