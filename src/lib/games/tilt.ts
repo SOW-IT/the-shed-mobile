@@ -1,0 +1,57 @@
+// Steering by tilting the phone: from the accelerometer's reading of gravity
+// to how hard you're steering, -1 (all the way left) to 1 (all the way right).
+// The games that use it (Hop, Garden Dash) stay upright, so the screen's
+// left and right are always the phone's own x axis.
+
+/** One accelerometer reading, in g, in the phone's own axes (x to its right). */
+type Gravity = { x: number; y: number; z: number };
+
+/**
+ * How far the phone is rolled to the side, in degrees, right edge down
+ * positive. It reads gravity's share along the phone's x axis, so it's the
+ * same whether the phone is held up in front of you, tipped back, or lying
+ * nearly flat: only the sideways roll counts.
+ */
+export const rollOf = ({ x, y, z }: Gravity): number => {
+  const size = Math.hypot(x, y, z);
+  if (size < 0.2) return 0;
+  return (Math.asin(Math.max(-1, Math.min(1, x / size))) * 180) / Math.PI;
+};
+
+type TiltFeel = {
+  /** Degrees either side of level that steer nothing, so holding still holds still. */
+  dead: number;
+  /** Degrees past level that steer at full strength; more is capped there. */
+  full: number;
+};
+
+/** Hop: a comfortable wrist tilt (20°) steers as fast as holding a side does. */
+export const HOP_TILT: TiltFeel = { dead: 3, full: 20 };
+/**
+ * Garden Dash: a wider dead zone, since the run's swipes (a jump, a slide, a
+ * turn) shake the phone, and the drift is slower to start than a lane swipe.
+ */
+export const CHASE_TILT: TiltFeel = { dead: 4, full: 22 };
+
+/**
+ * How hard the tilt steers, -1 to 1: nothing inside the dead zone, then in
+ * proportion to the tilt past it, capped at full. `level` is the roll when
+ * the run started, so the phone can be held at any angle.
+ */
+export const steerOf = (roll: number, level: number, { dead, full }: TiltFeel): number => {
+  const tilt = roll - level;
+  const past = Math.abs(tilt) - dead;
+  if (past <= 0) return 0;
+  return Math.sign(tilt) * Math.min(1, past / (full - dead));
+};
+
+/**
+ * Eases a noisy reading toward the latest one: a hand's shake and a swipe's
+ * bump are smoothed out, a deliberate tilt comes through within a few tenths
+ * of a second. `seconds` is how long the reading takes to move most of the way.
+ */
+export const smooth = (previous: number, next: number, dt: number, seconds = 0.08): number => {
+  if (!(dt > 0)) return previous;
+  const keep = Math.exp(-dt / seconds);
+  return previous * keep + next * (1 - keep);
+};

@@ -3,6 +3,7 @@ import { E2E_BUILD } from "@/env";
 import { backOr } from "@/lib/goBack";
 import { hasSkia } from "@/lib/skia";
 import { playSound, soundAvailable } from "@/lib/sound";
+import { tiltAvailable } from "@/components/games/useTilt";
 import { requireOptionalNativeModule } from "expo";
 import { Redirect, useRouter } from "expo-router";
 
@@ -22,7 +23,7 @@ export default function NativeCheckScreen() {
   const rows: [string, boolean][] = [
     ["Screen orientation (sideways games turn the phone)", has("ExpoScreenOrientation")],
     ["Edge swipes held back in games", has("GameEdges")],
-    ["Tilt (motion sensors)", has("ExponentAccelerometer")],
+    ["Tilt (motion sensors)", tiltAvailable()],
     ["Sound (expo-audio)", soundAvailable()],
     ["Skia", hasSkia()],
   ];

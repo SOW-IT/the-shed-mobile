@@ -128,6 +128,12 @@ export type ChaseState = {
   /** The lane you're heading for, and where you are across the path, in lanes. */
   lane: ChaseLane;
   laneX: number;
+  /**
+   * Tilting to steer: how hard, -1 (left) to 1 (right), and you drift across
+   * the path instead of changing lanes. Null when steering by swipes. Hits,
+   * pits and coins all go by `laneX`, so both work the same way.
+   */
+  drift: number | null;
   y: number;
   vy: number;
   slideFor: number;
@@ -548,6 +554,7 @@ export const newChase = (seed: number, from = 0): ChaseState =>
     distance: from,
     lane: 0,
     laneX: 0,
+    drift: null,
     y: 0,
     vy: 0,
     slideFor: 0,
@@ -641,6 +648,8 @@ export const swipe = (state: ChaseState, way: Swipe): ChaseState => {
     if (read === "none") return state;
     if (read === "late") return takeCorner(state, d, "late");
     if (read === "turn") return { ...state, turnQueued: d, turnClean: inCleanWindow(state) };
+    // Tilting moves you across the path; a sideways swipe only turns.
+    if (state.drift !== null) return state;
     // One swipe is one lane.
     const lane = clamp(state.lane + d, -1, 1) as ChaseLane;
     return lane === state.lane ? state : { ...state, lane };
@@ -792,7 +801,13 @@ const stepOnce = (state: ChaseState, dt: number): ChaseState => {
   const seg = state.segments[0];
   const from = state.s;
   let s = state.s + ds;
-  const laneX = approach(state.laneX, state.lane, CHASE.laneSpeed, dt);
+  const { drift } = state;
+  const laneX =
+    drift === null
+      ? approach(state.laneX, state.lane, CHASE.laneSpeed, dt)
+      : clamp(state.laneX + clamp(drift, -1, 1) * CHASE.drift.speed * dt, -CHASE.drift.edge, CHASE.drift.edge);
+  // Drifting, the lane is the one you're nearest (a corner keeps it).
+  const lane = drift === null ? state.lane : (clamp(Math.round(laneX), -1, 1) as ChaseLane);
   let y = state.y;
   let vy = state.vy;
   if (y > 0 || vy > 0) {
@@ -811,6 +826,7 @@ const stepOnce = (state: ChaseState, dt: number): ChaseState => {
     speed,
     s,
     distance: state.distance + ds,
+    lane,
     laneX,
     y,
     vy,
@@ -912,6 +928,28 @@ export const autopilot = (state: ChaseState, early = false): Swipe | null => {
   if (mustJump && onGround(state) && dist <= jumpLead(state.speed) && dist > -CHASE.half) return "up";
   if (row.kind === "branch" && state.slideFor <= 0.05 && dist <= slideLead(state.speed)) return "down";
   return null;
+};
+
+/** Tilt steering for a step: how hard, -1 to 1 (or null to steer by swipes). */
+export const withDrift = (state: ChaseState, drift: number | null): ChaseState => (state.drift === drift ? state : { ...state, drift });
+
+/**
+ * The tilt a careful player holds now, when steering by tilt: toward the
+ * lane the autopilot would take for what's ahead, full tilt until nearly
+ * there, then easing off to stop in it.
+ */
+const driftPilot = (state: ChaseState): number => {
+  const row = rowsAhead(state)[0];
+  const blocks = row && !inTurnWindow(state) && (row.kind === "wall" || row.kind === "fence" || (row.kind === "pit" && !row.lanes.every(Boolean)));
+  const target = blocks ? laneFor(row, state.lane) : state.lane;
+  return clamp((target - state.laneX) * 6, -1, 1);
+};
+
+/** An autopilot step steering by tilt: the tilt it holds, its jumps, slides and turns, then the step. */
+export const driftStep = (state: ChaseState, dt: number): ChaseState => {
+  const tilted = withDrift(state, driftPilot(state));
+  const way = autopilot(tilted);
+  return stepChase(way ? swipe(tilted, way) : tilted, dt);
 };
 
 /** One autopilot step: its swipe, then the step. */

@@ -9,6 +9,7 @@ import {
   stepChase,
   straightOnStep,
   swipe,
+  withDrift,
   turnCue,
   warned,
   type ChaseEnd,
@@ -20,16 +21,19 @@ import {
   worldAt,
 } from "@/lib/games/chase";
 import { touchDown, touchMove } from "@/lib/games/chaseTouch";
+import { CHASE_TILT, steerOf as steerByTilt } from "@/lib/games/tilt";
 import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { hapticSelect } from "@/components/ui";
+import { ControlsChoice } from "./ControlsChoice";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
+import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 
 const c = fixedColours.games.chase;
@@ -134,10 +138,13 @@ const HOW_TO: readonly { label: string; how: string; zone?: boolean }[] = [
   { label: "Turn on the colour", how: "swipe the way it bends", zone: true },
 ];
 
+/** Tilting: you drift across the path instead of changing lanes; the rest is the same. */
+const HOW_TO_TILT = HOW_TO.map((item) => (item.label === "Lanes" ? { label: "Across the path", how: "tilt the phone" } : item));
+
 /** How to play, on the start card: each move in plain words, and the turn zone's colours, warm to the perfect green. */
-const HowTo = () => (
+const HowTo = ({ tilting }: { tilting: boolean }) => (
   <View style={styles.howTo} pointerEvents="none" testID="chase-how-to">
-    {HOW_TO.map((item) => (
+    {(tilting ? HOW_TO_TILT : HOW_TO).map((item) => (
       <View key={item.label} style={styles.howItem}>
         {item.zone ? (
           <View style={styles.howZone}>
@@ -261,6 +268,14 @@ export const ChaseGame = ({
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => (chaseScene ? previewChase(chaseScene) : newChase(1)), [chaseScene]);
   const practice = !!autoplay || !!chaseDrill;
+  // Tilt to steer, if chosen and the phone can: you drift across the path
+  // (turns, jumps and slides stay on swipes). Level is taken as each run
+  // starts, and the sensor runs only while the game is on screen.
+  const tiltReady = useTiltAvailable();
+  const [controls, setControls] = useControls("chase");
+  const tilting = tiltReady && controls === "tilt" && !practice && !chaseScene;
+  const roll = useTilt(tilting && active);
+  const level = useRef(0);
   const latest = useLatest({ session, still: !!chaseScene, practice, lanes: !!chaseDrill?.lanes, cornerDrill: !!chaseDrill?.corners, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
@@ -276,7 +291,11 @@ export const ChaseGame = ({
   }, [running, meter]);
   useGameLoop(running, (dt) => {
     if (chaseMeter && run) noteFrame(meter, performance.now(), meterGroups(run));
-    setRun((state) => state && advance(state, dt * (corners && !inTurnWindow(state) ? 1 : slow), step));
+    setRun((state) => {
+      if (!state) return state;
+      const steered = tilting ? withDrift(state, steerByTilt(roll.current, level.current, CHASE_TILT)) : state;
+      return advance(steered, dt * (corners && !inTurnWindow(state) ? 1 : slow), step);
+    });
   });
 
   const start = () => {
@@ -290,7 +309,9 @@ export const ChaseGame = ({
     // A run that plays itself, or a drill, is never saved.
     // The corner drill is always the same course, so a check knows which way its first corner turns.
     const seed = cornerDrill ? CORNER_DRILL_SEED : newSeed();
-    current.begin(lanes ? clearFirstStretch(newChase(seed)) : newChase(seed), unsaved);
+    level.current = roll.current;
+    const fresh = lanes ? clearFirstStretch(newChase(seed)) : newChase(seed);
+    current.begin(tilting ? withDrift(fresh, 0) : fresh, unsaved);
     // Each run is metered on its own: Play again starts the readings afresh (a pause keeps them).
     resetMeter(meter);
   };
@@ -380,7 +401,8 @@ export const ChaseGame = ({
             picture={(pick, loaded) => <loaded.CharacterHead look={pick} size={34} />}
             original={art ? <art.CharacterHead look={ORIGINAL_RUNNER} size={34} /> : <View style={styles.loading} />}
           />
-          <HowTo />
+          {tiltReady ? <ControlsChoice controls={controls} onChange={setControls} testID="chase-controls" /> : null}
+          <HowTo tilting={tilting} />
           <Text style={styles.after} pointerEvents="none">
             On your heels
           </Text>
