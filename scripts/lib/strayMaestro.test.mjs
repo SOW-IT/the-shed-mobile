@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { strayMaestro } from "./strayMaestro.mjs";
+import { maestroDrivers, strayMaestro } from "./strayMaestro.mjs";
 
 const UDID = "2C1BA37C-F691-44D6-8C88-630F3F955BC0";
 const java = (device) => `/opt/homebrew/opt/openjdk/bin/java -classpath /Users/me/.maestro/lib/* maestro.cli.AppKt --device ${device} test /w/.verify/run/before/ios-flow.yaml`;
@@ -22,5 +22,17 @@ describe("strayMaestro", () => {
   test("ignores everything else adopted by launchd", () => {
     const ps = [" 1   0 /sbin/launchd", "  812     1 /usr/libexec/logd", "  900     1 node scripts/verify.mjs"].join("\n");
     expect(strayMaestro(ps, UDID)).toEqual([]);
+  });
+});
+
+describe("maestroDrivers", () => {
+  test("finds this simulator's driver whether a Maestro still owns it or launchd has adopted it", () => {
+    const ps = [`24289 70224 ${driver(UDID)}`, `24300     1 ${driver(UDID)}`].join("\n");
+    expect(maestroDrivers(ps, UDID)).toEqual([24289, 24300]);
+  });
+
+  test("leaves Maestro itself and drivers on other simulators", () => {
+    const ps = [`70224 70100 ${java(UDID)}`, `24289 1 ${driver("AAAA-OTHER")}`].join("\n");
+    expect(maestroDrivers(ps, UDID)).toEqual([]);
   });
 });
