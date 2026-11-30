@@ -25,6 +25,23 @@ export const greptileCommits = ({ reviews, comments }) => [
     .flatMap((c) => [...c.body.matchAll(/Last reviewed commit:[^\n]*?\/commit\/([0-9a-f]{40})/g)].map((m) => m[1])),
 ];
 
+/**
+ * The reviewed commits of both reviewers, newest review first, so the cap on
+ * compares keeps the latest reviews whoever made them. A commit's time is its
+ * latest review, or the latest comment of either reviewer that names it.
+ * @param {{ shas: string[], reviews: { login: string, at?: string, commit?: string }[], comments: { login: string, at?: string, body: string }[] }} input
+ */
+export const newestFirst = ({ shas, reviews, comments }) => {
+  const latest = new Map();
+  const note = (sha, at) => {
+    if (sha && at && (latest.get(sha) ?? "") < at) latest.set(sha, at);
+  };
+  const byReviewer = (login) => isRabbit(login) || isGreptile(login);
+  for (const r of reviews) if (byReviewer(r.login)) note(r.commit, r.at);
+  for (const c of comments) if (byReviewer(c.login)) for (const sha of c.body.match(/\b[0-9a-f]{40}\b/g) ?? []) note(sha, c.at);
+  return [...new Set(shas)].sort((a, b) => (latest.get(b) ?? "").localeCompare(latest.get(a) ?? ""));
+};
+
 export const plain = (body) => body.replace(/<[^>]+>/g, " ").replace(/[>#*]/g, " ").replace(/\s+/g, " ");
 
 const FILE_FIELDS = "{filename, status, sha, changes, patch, previous_filename}";
@@ -51,7 +68,7 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
         head,
         headFiles,
         // A review of the head always counts; only older commits are capped at ten compares.
-        reviewed: [...new Set([...reviewedShas, ...greptileShas])]
+        reviewed: newestFirst({ shas: [...reviewedShas, ...greptileShas], reviews, comments })
           .filter((sha, i) => sha === head || i < 10)
           .map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) })),
       })

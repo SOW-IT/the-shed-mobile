@@ -56,12 +56,12 @@ export const renderReport = ({ since, prs, backendFirst }) => {
   const findings = prs.reduce((sum, pr) => sum + pr.review.findings, 0);
   const out = [];
   out.push(`# Review retro: ${prs.length} PRs merged since ${since}`, "");
-  out.push(`- Reviewed by CodeRabbit: ${reviewed.length} of ${prs.length}; ${findings} inline findings from CodeRabbit and Greptile, ${unanswered.length} with no reply.`);
+  out.push(`- Reviewed by CodeRabbit or Greptile: ${reviewed.length} of ${prs.length}; ${findings} inline findings from CodeRabbit and Greptile, ${unanswered.length} with no reply.`);
   out.push(`- Big under AGENTS.md's rule but never reviewed: ${unreviewedBig.length}.`);
   out.push(`- Fix PRs that changed lines another PR in the window wrote: ${candidates.length}.`);
   out.push(`- PRs that added a Convex function or value their own app code used (Backend first): ${backendFirst.length}.`, "");
 
-  out.push("## Big PRs with no CodeRabbit review", "");
+  out.push("## Big PRs with no CodeRabbit or Greptile review", "");
   if (unreviewedBig.length === 0) out.push("None.", "");
   else {
     out.push(row(["PR", "Why big", "Title"]), row(["---", "---", "---"]));
