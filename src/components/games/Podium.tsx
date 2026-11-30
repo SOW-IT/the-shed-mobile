@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
   shadow: { position: "absolute", bottom: -1, width: 22, height: 6, borderRadius: 3, backgroundColor: p.shadow },
   sparks: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center" },
   spark: { position: "absolute", top: 4, color: p.spark },
-  name: { maxWidth: "100%", fontWeight: "700" },
-  score: { fontVariant: ["tabular-nums"] },
+  name: { maxWidth: "100%", fontWeight: "700", lineHeight: 15 },
+  score: { fontVariant: ["tabular-nums"], lineHeight: 15 },
   me: { fontWeight: "800" },
   step: {
     alignSelf: "stretch",

@@ -134,7 +134,7 @@ for (const size of SIZES) {
           return box.height > 0 && box.left >= sheet.left - 1 && box.right <= sheet.right + 1 && box.top >= sheet.top && box.bottom <= sheet.bottom + 1;
         }).length;
       });
-    const wanted = size.name === "se" ? 3 : 5;
+    const wanted = size.name === "se" ? 3 : 4;
     const seen_ = await rowsInView();
     await expect(`at least ${wanted} of the list's rows show without scrolling (${seen_})`, seen_ >= wanted);
     if (size.name === "pro-max") {

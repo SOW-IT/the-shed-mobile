@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
   play: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingLeft: 12, paddingRight: 14, borderRadius: radius.full },
   playText: { fontWeight: "800" },
   list: { paddingVertical: spacing.xs, gap: 0 },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm + 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
   rank: { width: 30, height: 30, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
   who: { flex: 1, gap: 2 },
   me: { fontWeight: "700" },
