@@ -17,15 +17,12 @@ import {
   type DesignRequestListRow,
 } from "@/components/design/DesignRequestRow";
 import {
-  Card,
+  EmptyState,
   FooterAction,
   LoadingState,
-  Muted,
   Screen,
-  Txt,
 } from "@/components/ui";
 import { useLandingTab } from "@/hooks/useLandingTab";
-import { typography } from "@/theme";
 import { staffOnlyMessage } from "@shared/staffOnly";
 import { HOME_LINKS } from "@shared/homeContent";
 
@@ -167,11 +164,8 @@ export default function DesignRequestsScreen() {
   if (me === null) return <Redirect href={HOME_LINKS.signedOut} />;
   if (me.profile === null) {
     return (
-      <ChromeScreen>
-        <Card>
-          <Txt style={typography.section}>Design Requests</Txt>
-          <Muted>{staffOnlyMessage("Design", me)}</Muted>
-        </Card>
+      <ChromeScreen header={{ title: "Design Requests", icon: "color-palette-outline" }}>
+        <EmptyState icon="color-palette-outline" title="For SOW staff" message={staffOnlyMessage("Design", me)} />
       </ChromeScreen>
     );
   }

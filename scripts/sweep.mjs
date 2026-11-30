@@ -51,7 +51,8 @@ if (shard) {
   console.log(`Shard ${shard.index} of ${shard.total}: ${count} of ${roles.length * routes.length} screens`);
 }
 
-const BROKEN = /something went wrong|unmatched route|this screen doesn't exist|configuration error/i;
+// "You're offline" is the app's screen for a backend it can't reach.
+const BROKEN = /something went wrong|unmatched route|this screen doesn't exist|configuration error|you.re offline/i;
 const SIGNED_OUT = /sign in with your sow account/i;
 const EXPECTED_MISSING = new Set(["/no-such-page", "/checkin/not-a-real-link"]);
 const HARMLESS_CONSOLE = [/expo-notifications/i, /useNativeDriver/i, /Failed to load resource.*favicon/i];

@@ -8,6 +8,17 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.73] - 2026-12-01
+
+### Fixed
+- **Verify builds the World before its web checks when it skips the route screens** (CI's check jobs do). It used to open only a signed-out home screen first, so the first check to open the World waited for Metro to build it (76 seconds on a busy Mac) inside its own 60-second waits. arcade-podium failed 2 of 3 runs on that.
+- **A screen that says "You're offline" now fails verify's route pass and the web sweep.** It's the app's screen for a backend it can't reach. An iOS route pass whose backend had stopped passed all 145 screens, every one of them offline.
+- **Verify runs one at a time per checkout.** A run starts by stopping what the last run in its checkout left running, so a second run started beside a first stopped the first's backend. A second run now refuses and names the run that's going. A run in another worktree still runs alongside.
+- **Insights' People serving numbers line up.** On a phone "Student leaders" wraps to two lines, and its number sat lower than Overall's and Staff's. Each card now keeps room for a two-line label, so the three numbers sit level.
+- **People's department and campus cards show their colour stripe on the web.** The 4pt stripe down each card's left edge came out as a dark hairline in the browser; the app on phones already drew it properly. Home's campus cards had the same problem and are fixed too.
+- **Screens you can't open say so the same way.** Finance settings, for someone outside the finance team, showed a line of small grey text; it now shows the lock and message the other locked screens use. Event Requests, for a campus leader, had no title in its top bar and a plain card; it now has its title and the same "For SOW staff" message as New Event Request. Design Requests, for someone with no role yet, matches it.
+- **A request's steps you're still waiting on can be seen in dark mode.** The empty circle for a step nobody has reached yet (Finance Head, say) was drawn in a colour so close to the card's that it all but vanished in dark mode. It's now drawn in the same colour as the step's name.
+
 ## [2.14.72] - 2026-12-01
 
 ### Added

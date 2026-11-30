@@ -11,6 +11,7 @@ import {
   Card,
   ConfirmDialog,
   currencyText,
+  EmptyState,
   ErrorBanner,
   errorMessage,
   Field,
@@ -146,7 +147,12 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   };
   if (access === undefined) return <LoadingState />;
   if (!canView) {
-    return <Muted>Only the finance team and admins can see the finance settings.</Muted>;
+    return (
+      <EmptyState
+        icon="lock-closed-outline"
+        title="Only the finance team and admins can see the finance settings"
+      />
+    );
   }
   const yearPicker = <YearPicker currentYear={currentYear} year={year} onChange={changeYear} />;
   if (structure === undefined) {
