@@ -158,8 +158,7 @@ const toGarden = async (who) => {
 const toCafe = async (who) => {
   if (/Café/.test((await title(who)) ?? "")) return true;
   if (!(await toGarden(who))) return false;
-  // A path stone near the bottom: nobody's walked there, so the tap walks rather than opening someone.
-  await who.page.mouse.click(VIEWPORT.width * 0.5, VIEWPORT.height * 0.88);
+  await toPathStone(who);
   await quiet(who);
   const pad = who.page.getByRole("button", { name: "Go to The Café", exact: true });
   await pad.first().waitFor({ state: "attached" });
@@ -178,6 +177,8 @@ const SPOTS = [
   [0.38, 0.84],
   [0.55, 0.8],
 ];
+/** A path stone near the bottom, on dry land: nobody's walked there, so the tap walks rather than opening someone. */
+const toPathStone = ({ page }) => page.mouse.click(VIEWPORT.width * 0.5, VIEWPORT.height * 0.88);
 const walkTo = async ({ page }, n) => {
   const [fx, fy] = SPOTS[n % SPOTS.length];
   await page.mouse.click(VIEWPORT.width * fx, VIEWPORT.height * fy);
@@ -193,6 +194,8 @@ const measure = async (who, scene, seconds, during = async () => {}) => {
   const start = await metrics();
   const counters = () => who.page.evaluate(() => ({ commits: window.__commits, frames: window.__frames, longTasks: [...window.__longTasks] }));
   const before = await counters();
+  // The window runs from the counters read here to the counters read at its end, and its length is measured the same.
+  const started = Date.now();
   // The heap, every 250 ms: what it grows by between samples is what was
   // allocated (a garbage collection only ever takes it down).
   let allocated = 0;
@@ -206,15 +209,14 @@ const measure = async (who, scene, seconds, during = async () => {}) => {
       last = now;
     }
   })();
-  const started = Date.now();
   const busy = during();
   await hold(seconds * 1000);
-  const elapsed = (Date.now() - started) / 1000;
   sampling = false;
   await sampler;
   await busy;
   const after = await counters();
   const end = await metrics();
+  const elapsed = (Date.now() - started) / 1000;
   await cdp.send("HeapProfiler.collectGarbage");
   const settled = await metrics();
   await cdp.detach();
@@ -282,6 +284,8 @@ let admin = null;
 try {
   admin = await person(seed.people.admin, "admin");
   if (!(await toGarden(admin))) throw new Error("the admin didn't reach the Garden");
+  // Wherever an earlier run left the admin (in the pond, paddling, would be moving), they stand on dry land.
+  await toPathStone(admin);
   await quiet(admin);
 
   if (SCENES.includes("alone")) {

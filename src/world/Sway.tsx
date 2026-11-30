@@ -69,6 +69,12 @@ const ambientSeconds = (at: number) => (Math.floor(at / AMBIENT_FRAME_MS) * AMBI
  */
 export const Paddle = ({ live, t, serverNow, children }: { live: boolean; t: number; serverNow: () => number; children: (t: number) => ReactNode }) => {
   const [own, setOwn] = useState(() => ambientSeconds(serverNow()));
+  // Going live again, it starts from now, not where it stopped: set while rendering, so the old time never shows.
+  const [wasLive, setWasLive] = useState(live);
+  if (live !== wasLive) {
+    setWasLive(live);
+    if (live) setOwn(ambientSeconds(serverNow()));
+  }
   useEffect(() => {
     if (!live) return;
     const id = setInterval(() => setOwn(ambientSeconds(serverNow())), AMBIENT_FRAME_MS);

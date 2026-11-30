@@ -33,7 +33,17 @@ export const useTableClock = (serverNow: () => number, on: boolean, fast: boolea
   const wake = on && !fast ? nextDeadline(deadlines, now) : null;
   useEffect(() => {
     if (wake === null) return;
-    const id = setTimeout(() => setNow(serverNow()), Math.max(0, wake - serverNow()) + 1);
+    let id: ReturnType<typeof setTimeout>;
+    // The server's time can move back a little (the offset to it is re-measured), so a timeout can fire
+    // before `wake`: it waits again for what's left rather than storing a time that changes nothing.
+    const arm = () => {
+      id = setTimeout(() => {
+        const at = serverNow();
+        if (at < wake) arm();
+        else setNow(at);
+      }, Math.max(0, wake - serverNow()) + 1);
+    };
+    arm();
     return () => clearTimeout(id);
   }, [wake, serverNow]);
   return now;
