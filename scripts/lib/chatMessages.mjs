@@ -245,13 +245,23 @@ export const usageMessage = ({
     buttons: [{ text: "Convex dashboard", url: usageUrl }],
   });
 
-export const warehouseMessage = ({ problems, dataset, runUrl }) =>
-  chatCard({
+// problems fail the check; notes are changes that are allowed (a log that
+// was cleared). Both are [{ table?, text }]. Runs after the backup job, so
+// the database export is already in GCS whatever the check finds.
+const tableNames = (rows) => [...new Set(rows.map((row) => row.table ?? "report views"))].join(", ");
+
+export const warehouseMessage = ({ problems, notes = [], dataset, runUrl }) => {
+  const trouble = problems.length > 0;
+  return chatCard({
     id: "warehouse-checks",
     subtitle: "Backup and BigQuery checks",
-    status: "failure",
-    label: "Warehouse checks failed",
-    detail: `${problems.length} ${problems.length === 1 ? "problem" : "problems"} in ${dataset}`,
-    list: { label: "Problems", items: problems.map((problem) => text(problem)) },
+    status: trouble ? "warning" : "info",
+    label: trouble ? "Backup OK, warehouse check needs a look" : "Backup OK",
+    detail: trouble ? `check ${tableNames(problems)} in ${dataset}` : `warehouse check passed; ${tableNames(notes)} shrank as allowed`,
+    list: trouble
+      ? { label: "Needs a look", items: problems.map((problem) => text(problem.text)) }
+      : { label: "Allowed changes", items: notes.map((note) => text(note.text)) },
+    note: trouble && notes.length > 0 ? `Also changed, as allowed: ${tableNames(notes)}.` : undefined,
     buttons: [{ text: "Open run", url: runUrl }],
   });
+};

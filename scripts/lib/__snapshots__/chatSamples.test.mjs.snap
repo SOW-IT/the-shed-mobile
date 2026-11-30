@@ -1414,16 +1414,16 @@ exports[`release, several pull requests > matches its snapshot 1`] = `
 }
 `;
 
-exports[`warehouse checks, problems > matches its snapshot 1`] = `
+exports[`warehouse checks, allowed changes only > matches its snapshot 1`] = `
 {
   "message": {
     "cardsV2": [
       {
         "card": {
           "header": {
-            "imageAltText": "failure",
+            "imageAltText": "info",
             "imageType": "CIRCLE",
-            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/info_googblue_48dp.png",
             "subtitle": "Backup and BigQuery checks",
             "title": "The SHED",
           },
@@ -1432,15 +1432,84 @@ exports[`warehouse checks, problems > matches its snapshot 1`] = `
               "widgets": [
                 {
                   "decoratedText": {
-                    "text": "<font color="#d93025"><b>Warehouse checks failed</b></font> · 4 problems in convex_production",
+                    "text": "<font color="#1a73e8"><b>Backup OK</b></font> · warehouse check passed; appErrors shrank as allowed",
                     "wrapText": true,
                   },
                 },
               ],
             },
             {
+              "header": "Allowed changes",
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "table appErrors fell from 151 to 43 rows (allowed: cleared or pruned)",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "warehouse-checks",
+      },
+    ],
+    "fallbackText": "ℹ️ The SHED Backup OK: warehouse check passed; appErrors shrank as allowed",
+  },
+  "threadKey": undefined,
+}
+`;
+
+exports[`warehouse checks, problems > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "warning",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/warning_amber_48dp.png",
+            "subtitle": "Backup and BigQuery checks",
+            "title": "The SHED",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#e37400"><b>Backup OK, warehouse check needs a look</b></font> · check attendance, requests, report views, rosterSlots in convex_production",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "textParagraph": {
+                    "text": "<i>Also changed, as allowed: appErrors.</i>",
+                  },
+                },
+              ],
+            },
+            {
               "collapsible": true,
-              "header": "Problems",
+              "header": "Needs a look",
               "uncollapsibleWidgetsCount": 3,
               "widgets": [
                 {
@@ -1492,7 +1561,7 @@ exports[`warehouse checks, problems > matches its snapshot 1`] = `
         "cardId": "warehouse-checks",
       },
     ],
-    "fallbackText": "❌ The SHED Warehouse checks failed: 4 problems in convex_production",
+    "fallbackText": "⚠️ The SHED Backup OK, warehouse check needs a look: check attendance, requests, report views, rosterSlots in convex_production",
   },
   "threadKey": undefined,
 }

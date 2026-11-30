@@ -155,10 +155,18 @@ export const SAMPLES = {
       dataset: "convex_production",
       runUrl: RUN,
       problems: [
-        "table attendance fell from 5120 to 2004 rows",
-        "table requests has no rows",
-        "report view attendance_by_week is missing from convex_warehouse",
-        "table rosterSlots was in the last run's snapshot and is gone",
+        { table: "attendance", text: "table attendance fell from 5120 to 2004 rows" },
+        { table: "requests", text: "table requests has no rows" },
+        { text: "report view attendance_by_week is missing from convex_warehouse" },
+        { table: "rosterSlots", text: "table rosterSlots was in the last run's snapshot and is gone" },
       ],
+      notes: [{ table: "appErrors", text: "table appErrors fell from 151 to 43 rows (allowed: cleared or pruned)" }],
+    }),
+  "warehouse checks, allowed changes only": () =>
+    warehouseMessage({
+      dataset: "convex_production",
+      runUrl: RUN,
+      problems: [],
+      notes: [{ table: "appErrors", text: "table appErrors fell from 151 to 43 rows (allowed: cleared or pruned)" }],
     }),
 };
