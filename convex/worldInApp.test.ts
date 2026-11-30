@@ -144,6 +144,25 @@ describe("In the app", () => {
     expect(after.people[0]).not.toHaveProperty("playing");
   });
 
+  test("a game this backend doesn't have yet (a staging app's row on dev) reads as no game", async () => {
+    const t = newConvex();
+    await staff(t, [
+      { email: ANNA, name: "Anna" },
+      { email: BEN, name: "Ben" },
+    ]);
+    await asUser(t, BEN).mutation(api.presence.appHeartbeat, {});
+    await t.run(async (ctx) => {
+      await ctx.db.insert("gamePlayers", { email: BEN, game: "snakes", name: "Ben", since: Date.now() });
+      await ctx.db.insert("gameScores", { email: BEN, game: "snakes", score: 40, runId: "run-ben-snakes", durationMs: 60_000, playedAt: Date.now(), updatedAt: Date.now(), version: 2 });
+    });
+    const list = await asUser(t, ANNA).query(api.world.inApp, { limit: OFFLINE_FIRST, tick: 0 });
+    expect(list.people).toMatchObject([{ name: "Ben" }]);
+    expect(list.people[0]).not.toHaveProperty("playing");
+    expect(await asUser(t, ANNA).query(api.gamePlayers.nowPlaying, {})).toEqual([]);
+    expect(await asUser(t, BEN).query(api.gameScores.myBests, { current: true })).toEqual({ email: BEN, bests: [] });
+    expect(await asUser(t, BEN).query(api.gameScores.myPlaces, {})).toEqual([]);
+  });
+
   test("someone past the first page by last seen but with a newer heartbeat still makes the first page", async () => {
     const t = newConvex();
     const people = Array.from({ length: 12 }, (_, i) => ({ email: `p${String(i).padStart(2, "0")}@sow.org.au`, name: `P${String(i).padStart(2, "0")}` }));

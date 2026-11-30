@@ -79,7 +79,7 @@ import { accountName, shortName } from "../shared/names";
 import { HOME_CAP, homeObstacles, seatHere, type Placed } from "../shared/home";
 import { BALL_PLACE, ballAt, KICK_GAP_MS, KICK_REACH, kickBall as rollFromKick, kickDirection, restingBall } from "../shared/ball";
 import { sanitizePath } from "../shared/worldPath";
-import type { GameId } from "../shared/games";
+import { isGameId, type GameId } from "../shared/games";
 import { gameIdValidator } from "./gameScoreData";
 import { worldAskValidator, worldLookValidator, worldReplyValidator, worldWalkFields, worldWaypointValidator } from "./worldData";
 import { Ctx, currentStaffYear, getProfile, optionalEmail, requireEmail, resolveName } from "./model";
@@ -125,15 +125,18 @@ export const memberByEmail = (ctx: Ctx, email: string) =>
 /**
  * The game someone is in right now. The game screen keeps their gamePlayers
  * row up to date (in, switching, out, or quiet too long), so this is the one
- * place the People list, its "In the app" list and the arcade all read.
+ * place the People list, its "In the app" list and the arcade all read. A
+ * game this backend doesn't have yet (a staging app's, on dev) reads as none.
  */
-export const gameOf = async (ctx: Ctx, email: string): Promise<GameId | undefined> =>
-  (
+export const gameOf = async (ctx: Ctx, email: string): Promise<GameId | undefined> => {
+  const game = (
     await ctx.db
       .query("gamePlayers")
       .withIndex("by_email", (q) => q.eq("email", email))
       .first()
   )?.game;
+  return game !== undefined && isGameId(game) ? game : undefined;
+};
 
 const stateOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
   ctx.db
