@@ -47,7 +47,7 @@ export const SLICER = {
    * Board pixels per second², at the start's pace. Low, so pieces hang in
    * the air on the landscape board (staging feedback: 700 fell too fast).
    */
-  gravity: 300,
+  gravity: 220,
   /** The pace rises with each wave to this much faster. */
   speedStep: 0.035,
   maxSpeed: 1.45,
@@ -75,8 +75,12 @@ export const SLICER = {
   minVisible: 0.75,
   /** Room left between a hazard and a piece of produce, beyond both their sizes. */
   hazardClear: 40,
-  /** And for this long, at least, so there's time to slice it there (real seconds). */
-  clearWindow: 0.25,
+  /**
+   * And for this long, at least: a comfortable time to slice it there (real
+   * seconds). 0.25 let a hive shadow a piece for nearly its whole flight
+   * (staging feedback).
+   */
+  clearWindow: 0.6,
   /** Juice drops per slice (the board draws fewer with less animation on). */
   drops: 7,
 } as const;
@@ -290,27 +294,38 @@ const randomToss = (rng: Rng, kind: ItemKind, wave: number, width: number, heigh
 };
 
 /** When each toss of a wave has room to be sliced, clear of the wave's hazards (game seconds, sampled). */
-export const clearOfHazards = (wave: Wave, height: number, step = 1 / 120): boolean => {
-  const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
-  const need = SLICER.clearWindow * wave.speed;
-  return wave.tosses
-    .filter((toss) => toss.required)
-    .every((toss) => {
-      const [from, to] = visibleSpan(toss);
-      let run = 0;
-      for (let t = from; t <= to; t += step) {
-        const here = tossAt(toss, t, height);
-        const clear = hazards.every((hazard) => {
-          const since = toss.at + t - hazard.at;
-          if (since < 0) return true;
-          const there = tossAt(hazard, since, height);
-          return Math.hypot(here.x - there.x, here.y - there.y) >= toss.r + hazard.r + SLICER.hazardClear;
-        });
-        run = clear ? run + step : 0;
-        if (run >= need) return true;
-      }
-      return false;
+/**
+ * The longest stretch (real seconds) of a toss's time on the board when
+ * every hazard is at least SLICER.hazardClear clear of it, beyond both their
+ * sizes. Then a straight swipe through it, at right angles to the nearest
+ * hazard, can't touch that hazard: a hive and a piece of produce may cross,
+ * but never overlap for the whole flight.
+ */
+export const longestClear = (toss: WaveToss, hazards: readonly WaveToss[], height: number, speed: number, enough = Number.POSITIVE_INFINITY, step = 1 / 120): number => {
+  const [from, to] = visibleSpan(toss);
+  let run = 0;
+  let longest = 0;
+  for (let t = from; t <= to; t += step) {
+    const here = tossAt(toss, t, height);
+    const clear = hazards.every((hazard) => {
+      const since = toss.at + t - hazard.at;
+      if (since < 0) return true;
+      const there = tossAt(hazard, since, height);
+      return Math.hypot(here.x - there.x, here.y - there.y) >= toss.r + hazard.r + SLICER.hazardClear;
     });
+    run = clear ? run + step : 0;
+    longest = Math.max(longest, run);
+    // Long enough for the caller: no need to look further.
+    if (longest / speed >= enough) break;
+  }
+  return longest / speed;
+};
+
+/** Whether every piece of produce, and any special, in a wave has its reaction window clear of the hazards. */
+export const clearOfHazards = (wave: Wave, height: number): boolean => {
+  const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
+  if (hazards.length === 0) return true;
+  return wave.tosses.filter((toss) => !isHazard(toss.kind)).every((toss) => longestClear(toss, hazards, height, wave.speed, SLICER.clearWindow) >= SLICER.clearWindow);
 };
 
 /**
@@ -336,7 +351,7 @@ export const makeWave = (rng: Rng, wave: number, width: number, height: number):
   for (let i = 0; i < hazardTries(wave); i++) {
     if (random(rng) >= hazardChance(wave)) continue;
     const kind = pick(rng, HAZARDS);
-    for (let attempt = 0; attempt < 12; attempt++) {
+    for (let attempt = 0; attempt < 24; attempt++) {
       const hazard = randomToss(rng, kind, wave, width, height, between(rng, 0, count * spacing + 0.2), false);
       const tried: Wave = { tosses: [...tosses, hazard], speed };
       if (clearOfHazards(tried, height)) {

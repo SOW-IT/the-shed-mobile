@@ -7,6 +7,7 @@ import {
   bladeUp,
   boardPoint,
   clearOfHazards,
+  longestClear,
   HANG_Y,
   hangingStart,
   isHazard,
@@ -257,26 +258,32 @@ describe("specials", () => {
   });
 });
 
-/** Waves for every seed and wave number, on every board. */
-const allWaves = function* () {
+/** Waves for every seed and wave number, on every board: made once, shared by the tests. */
+let made: { width: number; height: number; wave: number; made: Wave }[] | null = null;
+const allWaves = () => {
+  if (made) return made;
+  made = [];
   for (const { width, height } of BOARDS) {
     for (let seed = 1; seed <= 60; seed++) {
       const rng = { seed };
-      for (let wave = 0; wave <= 40; wave++) yield { width, height, wave, made: makeWave(rng, wave, width, height) };
+      for (let wave = 0; wave <= 40; wave++) made.push({ width, height, wave, made: makeWave(rng, wave, width, height) });
     }
   }
+  return made;
 };
 
 /**
- * Written apart from the generator's own check: for each piece of produce,
- * some stretch of its time on the board where every hazard of the wave is
- * well clear of it, long enough to slice it there.
+ * Written apart from the generator's own check: for each piece of produce
+ * (and any special), some stretch of its time on the board, at least the
+ * reaction window, when a straight swipe through it misses every hazard's
+ * hit circle (swipes tried every 15 degrees).
  */
+const SWIPE_ANGLES = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 12);
 const reachableClearOfHazards = (made: Wave, height: number) => {
   const hazards = made.tosses.filter((toss) => isHazard(toss.kind));
   const step = 1 / 90;
   return made.tosses
-    .filter((toss) => toss.required)
+    .filter((toss) => !isHazard(toss.kind))
     .every((toss) => {
       let run = 0;
       let seen = false;
@@ -287,11 +294,16 @@ const reachableClearOfHazards = (made: Wave, height: number) => {
           continue;
         }
         seen = true;
-        const clear = hazards.every((hazard) => {
-          const since = toss.at + t - hazard.at;
-          if (since < 0) return true;
-          const there = tossAt(hazard, since, height);
-          return Math.hypot(here.x - there.x, here.y - there.y) >= toss.r + hazard.r + SLICER.hazardClear - 1;
+        const there = hazards
+          .filter((hazard) => toss.at + t >= hazard.at)
+          .map((hazard) => ({ hazard, at: tossAt(hazard, toss.at + t - hazard.at, height) }));
+        // Some straight swipe across the piece, running well past it on
+        // both sides, misses every hazard's hit circle.
+        const reach = toss.r + 60;
+        const clear = SWIPE_ANGLES.some((angle) => {
+          const ux = Math.cos(angle) * reach;
+          const uy = Math.sin(angle) * reach;
+          return there.every(({ hazard, at }) => !segmentHitsCircle(here.x - ux, here.y - uy, here.x + ux, here.y + uy, at.x, at.y, hazard.r));
         });
         run = clear ? run + step / made.speed : 0;
         if (run >= SLICER.clearWindow - 2 * step) return true;
@@ -326,6 +338,24 @@ describe("the wave generator is fair", () => {
     }
     // And there are hazards to be fair about.
     expect(hazards).toBeGreaterThan(1000);
+  });
+
+  test("a beehive on the same path as a piece of produce, or trailing it, fails the rule; one that only crosses it passes", () => {
+    const height = L.height;
+    const tomato = { at: 0, kind: "tomato" as const, required: true, x: 200, vx: 60, vy: -380, r: KINDS.tomato.r };
+    const speed = 1;
+    const wave = (hive: object): Wave => ({ tosses: [tomato, { ...tomato, kind: "hive", required: false, r: KINDS.hive.r, ...hive }], speed });
+    // Fully overlapped, the whole flight.
+    expect(longestClear(tomato, [wave({}).tosses[1]], height, speed)).toBe(0);
+    expect(clearOfHazards(wave({}), height)).toBe(false);
+    // The same path a moment behind: still in the way for nearly all of it.
+    expect(clearOfHazards(wave({ at: 0.15 }), height)).toBe(false);
+    // Tossed from across the board, it crosses the tomato once and is gone.
+    expect(clearOfHazards(wave({ x: 700, vx: -200 }), height)).toBe(true);
+    expect(longestClear(tomato, [wave({ x: 700, vx: -200 }).tosses[1]], height, speed)).toBeGreaterThanOrEqual(SLICER.clearWindow);
+    // The independent check agrees.
+    expect(reachableClearOfHazards(wave({}), height)).toBe(false);
+    expect(reachableClearOfHazards(wave({ x: 700, vx: -200 }), height)).toBe(true);
   });
 
   test("the first two waves have no hazards or specials", () => {
