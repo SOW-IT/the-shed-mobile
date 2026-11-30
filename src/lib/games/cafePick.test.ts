@@ -224,6 +224,17 @@ describe("memory match", () => {
     expect(memoryLayout(240).cardH).toBeGreaterThanOrEqual(44);
   });
 
+  test("the cards shorten to the room the screen has, but never under 44pt", () => {
+    const roomy = memoryLayout(SIZE);
+    const short = memoryLayout(SIZE, 340);
+    expect(short.cardW).toBe(roomy.cardW);
+    expect(short.cardH).toBeLessThan(roomy.cardH);
+    expect(short.height + (TRAY_BORDER + short.pad) * 2).toBeLessThanOrEqual(340);
+    expect(memoryLayout(SIZE, 100).cardH).toBe(44);
+    const shape = layoutFor("memoryMatch", SIZE, "a", 340);
+    expect(shape.kind === "memoryMatch" && shape.layout.cardH).toBe(short.cardH);
+  });
+
   test("a finger picks the card under it, or the nearer one in a gap, and only a face-down card is a move", () => {
     expect(memoryCardAt(layout, xOf(0), yOf(0))).toBe(0);
     expect(memoryCardAt(layout, xOf(3), yOf(5))).toBe(23);
