@@ -1,7 +1,25 @@
 import { boxEdges, DOTS_BOXES, DOTS_LINES, dotLine, dropRow, type CafeBoard, type CafeGameKind, type Side, type Winner } from "@shared/cafeGames";
 import { lastSowing, ownsPit, playMancala, storeOf } from "@shared/cafeMancala";
+import { MEMORY_COLS, MEMORY_PICTURES, openCard } from "@shared/cafeMemory";
 import { flipsFor, legalMoves } from "@shared/cafeReversi";
-import { crossOf, dotsLayout, fiveLayout, fourLayout, layoutFor, mancalaLayout, mancalaSpot, moveAt, reversiLayout, sowStepMs, ticTacToeLayout, TRAY_BORDER, type MancalaLayout } from "@/lib/games/cafePick";
+import {
+  crossOf,
+  dotsLayout,
+  fiveLayout,
+  fourLayout,
+  layoutFor,
+  mancalaLayout,
+  mancalaSpot,
+  MEMORY_PEEK_MS,
+  memoryLayout,
+  mismatchShown,
+  moveAt,
+  reversiLayout,
+  sowStepMs,
+  ticTacToeLayout,
+  TRAY_BORDER,
+  type MancalaLayout,
+} from "@/lib/games/cafePick";
 import { fonts } from "@/theme";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -20,6 +38,8 @@ type BoardProps = {
   names?: Record<Side, string>;
   /** Mancala: whose pits run down the left, nearest the viewer (their name is on the left too). */
   near?: Side;
+  /** Memory Match: the height the screen has for the board, so its cards fit a small phone. */
+  room?: number;
 };
 
 type Point = { x: number; z: number };
@@ -846,19 +866,147 @@ const Mancala = ({ board, side, canMove: allowed, onMove, size, calm, winner, na
   );
 };
 
-// Memory Match is dealt by the server ahead of its board (Backend first); nothing lists it yet.
-const BOARDS: Partial<Record<CafeGameKind, (props: BoardProps) => React.JSX.Element>> = {
+
+// Memory Match: cards on a wooden tray. A card shows its picture while it's
+// face up (a pair someone took, the first card of a turn, or two that didn't
+// match, for a moment before they turn back).
+const CARD_FLIP_MS = 260;
+
+/**
+ * Two cards that didn't match stay face up for MEMORY_PEEK_MS (under less
+ * motion too: it's what there is to remember), and no card can be turned
+ * meanwhile. A board seen first (opening the sheet, a seeded preview) shows
+ * them turned back already.
+ */
+const useMemoryPeek = (board: CafeBoard) => {
+  const missed = mismatchShown(board);
+  const key = missed ? `${board.flipped!.join(",")}:${board.faces!.join(",")}:${board.turn}` : "";
+  const [seen, setSeen] = useState({ key, peeking: false });
+  if (seen.key !== key) setSeen({ key, peeking: missed });
+  const peeking = seen.key === key ? seen.peeking : missed;
+  useEffect(() => {
+    if (!peeking) return;
+    const id = setTimeout(() => setSeen((now) => (now.key === key ? { key, peeking: false } : now)), MEMORY_PEEK_MS);
+    return () => clearTimeout(id);
+  }, [peeking, key]);
+  if (!peeking) return { cells: board.cells, peeking: false };
+  const cells = [...board.cells];
+  board.flipped!.forEach((card, i) => (cells[card] = board.faces![i]));
+  return { cells, peeking: true };
+};
+
+type CardProps = { picture: number; w: number; h: number; owner: Side | null; open: boolean; missed: boolean; calm: boolean; dim: boolean };
+
+const MemoryCard = ({ picture, w, h, owner, open, missed, calm, dim }: CardProps) => {
+  const c = useCafeTheme();
+  const fade = useDim(dim, calm);
+  const up = picture !== 0;
+  const turn = useSharedValue(up ? 1 : 0);
+  // Keep the picture while the card turns back down, so it doesn't go blank mid-turn.
+  const [shown, setShown] = useState(picture);
+  if (up && shown !== picture) setShown(picture);
+  useEffect(() => {
+    turn.set(calm ? (up ? 1 : 0) : withTiming(up ? 1 : 0, { duration: CARD_FLIP_MS, easing: Easing.inOut(Easing.quad) }));
+  }, [up, calm, turn]);
+  const spin = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.max(0.04, Math.abs(1 - 2 * turn.get())) }] }));
+  const back = useAnimatedStyle(() => ({ opacity: turn.get() < 0.5 ? 1 : 0 }));
+  const front = useAnimatedStyle(() => ({ opacity: turn.get() < 0.5 ? 0 : 1 }));
+  const face = MEMORY_PICTURES[(up ? picture : shown) - 1];
+  const edge = owner ? c[owner].fill : open ? c.win : missed ? c.lowTime : c.tttTileEdge;
+  return (
+    <Animated.View pointerEvents="none" style={[{ width: w, height: h }, fade, spin]}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.cardBack, { backgroundColor: c.rim, borderColor: c.peg }, back]}>
+        <View style={[styles.cardInlay, { borderColor: c.glint }]}>
+          <View style={[styles.cardDiamond, { backgroundColor: c.glint, width: Math.min(w, h) * 0.2, height: Math.min(w, h) * 0.2 }]} />
+        </View>
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.cardFace, { backgroundColor: owner ? c[owner].box : c.tttTile, borderColor: edge, borderWidth: owner || open || missed ? 2.5 : 1.5 }, front]}>
+        {face ? <Text style={[styles.cardEmoji, { fontSize: Math.round(Math.min(w, h) * 0.5) }]}>{face.emoji}</Text> : null}
+        {owner ? (
+          <View style={styles.cardOwner}>
+            <CafePiece side={owner} size={12} />
+          </View>
+        ) : null}
+      </Animated.View>
+    </Animated.View>
+  );
+};
+
+const MemoryMatch = ({ board, side, canMove: allowed, onMove, size, calm, winner, names, room }: BoardProps) => {
+  const c = useCafeTheme();
+  const { pad, gap, cardW, cardH, width, height } = memoryLayout(size, room);
+  const shape = layoutFor("memoryMatch", size, "a", room);
+  const { cells, peeking } = useMemoryPeek(board);
+  // No card while two that didn't match are still showing.
+  const canMove = allowed && !peeking;
+  const open = openCard(board.cells, board.boxes);
+  const winMark = winner === "a" ? 1 : winner === "b" ? 2 : 0;
+  const spot = (card: number) => ({ left: (card % MEMORY_COLS) * (cardW + gap), top: Math.floor(card / MEMORY_COLS) * (cardH + gap) });
+  const label = (card: number) => {
+    const where = `Row ${Math.floor(card / MEMORY_COLS) + 1}, card ${(card % MEMORY_COLS) + 1}`;
+    const picture = cells[card];
+    if (picture === 0) return `${where}, face down${canMove ? ", you can turn it over" : ""}`;
+    const name = MEMORY_PICTURES[picture - 1].name;
+    const who = sideOfMark(board.boxes[card] ?? 0);
+    if (who) return `${where}, ${name}, ${names ? `${names[who]}'s` : who === side ? "your" : "their"} pair`;
+    return `${where}, ${name}, ${card === open ? "turned over" : "no match"}`;
+  };
+  return (
+    <BoardTouch
+      enabled={canMove}
+      pick={(x, y) => moveAt(shape, board, x, y)}
+      onMove={onMove}
+      style={[styles.tray, { padding: pad, borderColor: c.rim }]}
+      testID="cafe-board-memory"
+      preview={(card) => (
+        <View style={[styles.cardHover, { left: pad + spot(card).left - 3, top: pad + spot(card).top - 3, width: cardW + 6, height: cardH + 6, borderColor: c[board.turn].fill }]} />
+      )}
+    >
+      <Wood radius={16} top={c.woodTop} base={c.wood} />
+      <View style={{ width, height }}>
+        {spots(cells).map(({ mark: picture, index: card }) => {
+          const owner = sideOfMark(board.boxes[card] ?? 0);
+          return (
+            <Pressable
+              key={card}
+              onPress={() => onMove(card)}
+              disabled={!canMove || picture !== 0}
+              accessibilityRole="button"
+              accessibilityLabel={label(card)}
+              testID={`cafe-card-${card}`}
+              style={[styles.point, spot(card), { width: cardW, height: cardH }]}
+            >
+              <MemoryCard
+                picture={picture}
+                w={cardW}
+                h={cardH}
+                owner={owner}
+                open={card === open}
+                missed={peeking && board.flipped!.includes(card)}
+                calm={calm}
+                dim={winMark !== 0 && owner !== null && board.boxes[card] !== winMark}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+    </BoardTouch>
+  );
+};
+
+const BOARDS: Record<CafeGameKind, (props: BoardProps) => React.JSX.Element> = {
   fourInARow: FourInARow,
   ticTacToe: TicTacToe,
   dotsAndBoxes: DotsAndBoxes,
   fiveInARow: FiveInARow,
   reversi: Reversi,
   mancala: Mancala,
+  memoryMatch: MemoryMatch,
 };
 
 export const CafeBoardView = ({ kind, ...props }: BoardProps & { kind: CafeGameKind }) => {
   const Board = BOARDS[kind];
-  return Board ? <Board {...props} /> : null;
+  return <Board {...props} />;
 };
 
 const styles = StyleSheet.create({
@@ -915,4 +1063,11 @@ const styles = StyleSheet.create({
   storeCountText: { fontFamily: fonts.display, fontSize: 15, fontVariant: ["tabular-nums"] },
   drop: { position: "absolute", minWidth: 26, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   dropText: { fontSize: 11, fontWeight: "900" },
+  cardBack: { borderRadius: 10, borderWidth: 1.5, padding: 4 },
+  cardInlay: { flex: 1, borderRadius: 7, borderWidth: 1.5, opacity: 0.7, alignItems: "center", justifyContent: "center" },
+  cardDiamond: { borderRadius: 2, transform: [{ rotate: "45deg" }] },
+  cardFace: { borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  cardEmoji: { textAlign: "center" },
+  cardOwner: { position: "absolute", right: 3, top: 3 },
+  cardHover: { position: "absolute", borderWidth: 3, borderRadius: 13, opacity: 0.9 },
 });

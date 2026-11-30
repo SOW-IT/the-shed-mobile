@@ -50,7 +50,7 @@ describe("passing offline", () => {
 
 describe("previews", () => {
   test("each seeded game opens on a reachable board", () => {
-    expect(CAFE_PREVIEWS).toEqual(["reversi", "reversi-bot", "reversi-pass", "reversi-end", "mancala", "mancala-again", "mancala-capture", "mancala-end"]);
+    expect(CAFE_PREVIEWS).toEqual(["reversi", "reversi-bot", "reversi-pass", "reversi-end", "mancala", "mancala-again", "mancala-capture", "mancala-end", "memory", "memory-pair", "memory-miss", "memory-end"]);
     expect(previewGame("reversi")).toMatchObject({ kind: "reversi", winner: null });
     expect(previewGame("reversi")?.board.flipped?.length).toBeGreaterThan(0);
     expect(previewGame("reversi-bot")).toMatchObject({ bot: "b", winner: null, board: { turn: "a" } });
