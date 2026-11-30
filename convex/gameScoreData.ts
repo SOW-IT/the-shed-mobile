@@ -8,7 +8,6 @@ export const gameIdValidator = v.union(
   v.literal("hop"),
   v.literal("chase"),
   v.literal("crossing"),
-  // Slicer's backend ships ahead of the game (shared/games.ts, SCORE_GAME_IDS).
   v.literal("slicer")
 );
 

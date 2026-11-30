@@ -54,7 +54,7 @@ describe("Garden Dash", () => {
   });
 });
 
-describe("Slicer, ahead of the game", () => {
+describe("Slicer", () => {
   test("its v2 board takes scores, turns away a v1 run and one too quick to be real, and pays nothing until 10 people have a score", async () => {
     const t = newConvex();
     expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toBeNull();

@@ -580,6 +580,15 @@ export const fixedColours = {
       /** The game-over card's Go back button: a hedge with the Garden's cream. */
       goBack: { bg: "#1D4A41", text: "#F5F3E3", onDark: true },
     },
+    /** Slicer: the World's garden sky. Its board's own colours are the World's (src/world/palette.ts). */
+    slicer: {
+      /** Behind the board on a wide screen, and the board's sky. */
+      sky: "#CDE9EC",
+      /** The score bar's text, on that sky: the Garden's ink. */
+      ink: "#1F3A33",
+      /** The game-over card's Go back button: a ripe tomato with the Garden's cream. */
+      goBack: { bg: "#B8473A", text: "#FFFEF8", onDark: true },
+    },
   },
 } as const;
 
