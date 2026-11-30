@@ -64,7 +64,17 @@ export type EndKind = keyof typeof C.endSeconds;
 /** How a run ended, when, and where you were. */
 export type CrossingEnd = { kind: EndKind; at: number; x: number; row: number };
 
-type Hop = { fromX: number; fromRow: number; toX: number; toRow: number; t: number };
+type Hop = {
+  fromX: number;
+  fromRow: number;
+  toX: number;
+  toRow: number;
+  t: number;
+  /** A hop forward round something in the way, to the square beside it. */
+  diagonal?: true;
+  /** A hop forward into a vehicle or the train that was in front when you went: it hits you at half way. */
+  into?: "hit" | "train";
+};
 
 /** What the generator carries from one strip to the next. */
 type Gen = {
@@ -87,6 +97,8 @@ export type CrossingState = {
   /** One more hop, waiting for this one to land. */
   queued: Move | null;
   facing: Move;
+  /** Your last hop sideways: which way a hop round something in the way goes from the middle square. */
+  side: -1 | 1;
   /** The furthest row reached. */
   maxRow: number;
   coins: number;
@@ -391,6 +403,7 @@ export const newCrossing = (seed: number): CrossingState => {
     hop: null,
     queued: null,
     facing: "up",
+    side: 1,
     maxRow: 0,
     coins: 0,
     taken: [],
@@ -452,18 +465,45 @@ const finish = (state: CrossingState, kind: EndKind): CrossingState => {
   return { ...state, x: at.x, row: at.row, hop: null, queued: null, score: scoreOf(state.maxRow, state.coins), end: { kind, at: state.time, x: at.x, row: at.row } };
 };
 
+const MIDDLE = (C.cols - 1) / 2;
+
+/** Can you land on this square of a grass row or a row of lily pads? */
+const footing = (row: GrassRow | LilyRow, col: number) =>
+  col >= 0 && col < C.cols && (row.kind === "grass" ? row.props[col] === null : row.pads.includes(col));
+
+/**
+ * Where a hop forward lands when the square ahead has nowhere to land (a
+ * tree, rock or planter, or open water with no pad): the square beside it,
+ * forward-left or forward-right, that you can land on. With both it's the
+ * one nearer the middle of the board; from the middle square, the way you
+ * last hopped sideways. Null when neither will do.
+ */
+const diagonalTo = (row: GrassRow | LilyRow, col: number, side: -1 | 1): number | null => {
+  const sides = [col - 1, col + 1].filter((to) => footing(row, to));
+  if (sides.length < 2) return sides[0] ?? null;
+  if (col === MIDDLE) return col + side;
+  return col < MIDDLE ? col + 1 : col - 1;
+};
+
 const startHop = (state: CrossingState, move: Move): CrossingState => {
   const carried = rowAt(state, state.row)?.kind === "planks";
   const forward = move === "up" || move === "down";
   const toRow = state.row + (move === "up" ? 1 : move === "down" ? -1 : 0);
   // A hop to another row lands square on a column; along a plank it's one square from where you are.
-  const toX = forward ? clamp(Math.round(state.x), 0, C.cols - 1) : (carried ? state.x : Math.round(state.x)) + (move === "left" ? -1 : 1);
+  let toX = forward ? clamp(Math.round(state.x), 0, C.cols - 1) : (carried ? state.x : Math.round(state.x)) + (move === "left" ? -1 : 1);
   const target = rowAt(state, toRow);
+  const side = move === "left" ? -1 : move === "right" ? 1 : state.side;
   const off = carried && !forward ? toX < -0.5 || toX > C.cols - 0.5 : toX < 0 || toX > C.cols - 1;
+  // Something in the way ahead, or open water: forward goes to the square beside it, if you can land there.
+  const round = move === "up" && (target?.kind === "grass" || target?.kind === "lilies") && !footing(target, toX) ? diagonalTo(target, toX, side) : null;
+  if (round !== null) toX = round;
   if (!target || off || (target.kind === "grass" && target.props[toX] !== null)) {
-    return { ...state, facing: move, queued: null, bumpedAt: state.time };
+    return { ...state, facing: move, side, queued: null, bumpedAt: state.time };
   }
-  return { ...state, facing: move, queued: null, hop: { fromX: state.x, fromRow: state.row, toX, toRow, t: 0 } };
+  // A vehicle or the train in front as you hop forward: you hop into it.
+  const into = move === "up" && (target.kind === "road" || target.kind === "rail") && struck(target, toX, state.time, 0) ? (target.kind === "rail" ? "train" : "hit") : undefined;
+  const hop: Hop = { fromX: state.x, fromRow: state.row, toX, toRow, t: 0, ...(round !== null && { diagonal: true }), ...(into && { into }) };
+  return { ...state, facing: move, side, queued: null, hop };
 };
 
 /**
@@ -479,6 +519,7 @@ export const press = (state: CrossingState, move: Move): CrossingState => {
 const land = (state: CrossingState, hop: Hop, care: number): CrossingState => {
   const row = rowAt(state, hop.toRow);
   let next: CrossingState = { ...state, x: hop.toX, row: hop.toRow, hop: null, maxRow: Math.max(state.maxRow, hop.toRow) };
+  if (hop.into) return finish(next, hop.into);
   if (row && (row.kind === "planks" || row.kind === "lilies") && !afloat(row, next.x, next.time, care)) return finish(next, "splash");
   if (row && row.kind !== "planks" && row.kind !== "rail" && row.coin === Math.round(next.x) && !next.taken.includes(row.index)) {
     next = { ...next, coins: next.coins + 1, taken: [...next.taken, row.index] };
@@ -520,6 +561,7 @@ const stepWith = (state: CrossingState, dt: number, care: number): CrossingState
   if (next.end) return next;
   const at = whereAt(next);
   const row = rowAt(next, at.row);
+  if (next.hop?.into && at.row === next.hop.toRow) return finish(next, next.hop.into);
   if (row && (row.kind === "road" || row.kind === "rail") && struck(row, at.x, time, care)) return finish(next, row.kind === "rail" ? "train" : "hit");
   const score = scoreOf(next.maxRow, next.coins);
   if (score > state.score) next = { ...next, score, progressAt: time };
@@ -616,7 +658,7 @@ export const touchUp = (touch: Touch): Move | null => {
 export const PLAN_TICK = 0.125;
 const PLAN_SLICE = 1 / 60;
 /** The solver keeps this many seconds clear of everything, so a plan survives being played a frame late. */
-const PLAN_CARE = 0.05;
+const PLAN_CARE = 0.08;
 const PLAN_TICKS = 96;
 const PLAN_MOVES: readonly (Move | null)[] = ["up", null, "left", "right", "down"];
 
@@ -637,7 +679,7 @@ type PlanNode = { state: CrossingState; parent: PlanNode | null; move: Move | nu
  * The hops (and waits, as nulls), one a tick, that take you from here to
  * standing on the next grass row; null if there's no way.
  */
-export const planAhead = (start: CrossingState, care = PLAN_CARE): (Move | null)[] | null => {
+export const planAhead = (start: CrossingState, care = PLAN_CARE, { diagonals = true } = {}): (Move | null)[] | null => {
   if (start.end || start.hop) return null;
   let frontier: PlanNode[] = [{ state: start, parent: null, move: null }];
   for (let i = 0; i < PLAN_TICKS && frontier.length > 0; i++) {
@@ -646,6 +688,8 @@ export const planAhead = (start: CrossingState, care = PLAN_CARE): (Move | null)
       for (const move of PLAN_MOVES) {
         const pressed = move ? press(node.state, move) : node.state;
         if (move && !pressed.hop) continue;
+        // Without hops round things in the way, to show a garden doesn't need them.
+        if (!diagonals && pressed.hop?.diagonal) continue;
         // Off a plank, which column you land on turns on where the plank is
         // at that instant: not a hop to plan when it's a close call.
         const under = rowAt(node.state, node.state.row);

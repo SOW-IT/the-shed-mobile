@@ -34,7 +34,7 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
   },
   crossing: {
     title: "Crossing",
-    blurb: "Tap to hop forward, swipe to hop sideways or back. Dodge the tractors and mowers, ride the planks, and mind the garden train. Keep getting further, or Josh K. will move you on.",
+    blurb: "Tap to hop forward, swipe to hop sideways or back. A tree in the way, or water with a lily pad beside it, and a tap hops you diagonally. Time your hops past the tractors and mowers, ride the planks, and mind the garden train. Keep getting further, or Josh K. will move you on.",
   },
 };
 

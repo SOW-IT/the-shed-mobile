@@ -108,7 +108,8 @@ describe("the grid", () => {
   });
 
   test("a tree, rock or planter blocks its square, and so do the board's sides", () => {
-    const start = onRows([grass(0, [C.startCol + 1]), grass(1, [C.startCol])]);
+    // Ahead and both diagonals blocked: forward goes nowhere.
+    const start = onRows([grass(0, [C.startCol + 1]), grass(1, [C.startCol - 1, C.startCol, C.startCol + 1])]);
     for (const move of ["up", "right"] as const) {
       const refused = press(start, move);
       expect(refused.hop).toBeNull();
@@ -133,6 +134,73 @@ describe("the grid", () => {
     const ended = run(onRows([grass(0)]), C.idleSeconds + 0.1);
     expect(ended.end?.kind).toBe("idle");
     expect(press(ended, "up")).toBe(ended);
+  });
+});
+
+describe("forward round what's in the way", () => {
+  const ahead = (blocked: number[], patch: Partial<CrossingState> = {}) => onRows([grass(0), grass(1, blocked)], patch);
+
+  test("a tree ahead: forward hops diagonally to the clear square beside it", () => {
+    // Only one side clear: that side.
+    expect(hopped(ahead([C.startCol, C.startCol + 1]), "up")).toMatchObject({ row: 1, x: C.startCol - 1, facing: "up" });
+    expect(hopped(ahead([C.startCol - 1, C.startCol]), "up")).toMatchObject({ row: 1, x: C.startCol + 1 });
+    // At the board's side, the only way is in.
+    expect(hopped(ahead([0], { x: 0 }), "up")).toMatchObject({ row: 1, x: 1 });
+    expect(hopped(ahead([C.cols - 1], { x: C.cols - 1 }), "up")).toMatchObject({ row: 1, x: C.cols - 2 });
+    expect(press(ahead([C.startCol]), "up").hop?.diagonal).toBe(true);
+    expect(press(onRows([grass(0)]), "up").hop?.diagonal).toBeUndefined();
+  });
+
+  test("with both sides clear it goes toward the middle; from the middle, the way you last hopped sideways", () => {
+    expect(hopped(ahead([2], { x: 2 }), "up").x).toBe(3);
+    expect(hopped(ahead([6], { x: 6 }), "up").x).toBe(5);
+    // From the middle: right to begin with, then whichever way you last went sideways.
+    expect(C.startCol).toBe((C.cols - 1) / 2);
+    expect(hopped(ahead([C.startCol]), "up").x).toBe(C.startCol + 1);
+    const wentLeft = hopped(hopped(ahead([C.startCol], { x: C.startCol + 1 }), "left"), "up");
+    expect(wentLeft).toMatchObject({ row: 1, x: C.startCol - 1 });
+    const wentRight = hopped(hopped(ahead([C.startCol], { x: C.startCol - 1, side: -1 }), "right"), "up");
+    expect(wentRight).toMatchObject({ row: 1, x: C.startCol + 1 });
+  });
+
+  test("ahead and both diagonals blocked: no move, just the bump", () => {
+    const start = ahead([C.startCol - 1, C.startCol, C.startCol + 1]);
+    const refused = press(start, "up");
+    expect(refused.hop).toBeNull();
+    expect(refused.bumpedAt).toBe(start.time);
+  });
+
+  test("a diagonal hop is progress: a new row, a point, and the seven-second clock starts again", () => {
+    const start = ahead([C.startCol], { progressAt: 5 });
+    const hop = hopped(start, "up");
+    expect(hop).toMatchObject({ row: 1, maxRow: 1, score: 1 });
+    expect(hop.progressAt).toBeGreaterThan(start.time);
+  });
+
+  test("trees and rocks never end a run, however often you hop at them", () => {
+    let state = ahead([C.startCol - 1, C.startCol, C.startCol + 1]);
+    for (let i = 0; i < 40; i++) state = run(press(state, "up"), 0.1);
+    expect(state.end).toBeNull();
+    expect(state.row).toBe(0);
+  });
+
+  test("open water ahead and a lily pad on a diagonal: forward hops onto the pad", () => {
+    const pad = (pads: number[], patch: Partial<CrossingState> = {}) => onRows([grass(0), lilies(1, pads)], patch);
+    expect(hopped(pad([C.startCol - 1]), "up")).toMatchObject({ row: 1, x: C.startCol - 1, end: null, maxRow: 1 });
+    expect(hopped(pad([C.startCol + 1]), "up")).toMatchObject({ row: 1, x: C.startCol + 1, end: null });
+    // Pads on both: the same rule as round a tree.
+    expect(hopped(pad([1, 3], { x: 2 }), "up").x).toBe(3);
+    expect(hopped(pad([C.startCol - 1, C.startCol + 1]), "up").x).toBe(C.startCol + 1);
+    // A pad straight ahead: straight on.
+    expect(hopped(pad([C.startCol - 1, C.startCol, C.startCol + 1]), "up").x).toBe(C.startCol);
+    // No pad ahead or beside it: into the water, as before.
+    expect(hopped(pad([0, C.cols - 1]), "up").end?.kind).toBe("splash");
+  });
+
+  test("a plank lane's gap is no reason to hop diagonally: a miss is a splash", () => {
+    // A plank beside the square ahead, but not on it.
+    const lane = planks(1, C.startCol + 1, 3, 0.5);
+    expect(hopped(onRows([grass(0), lane]), "up").end?.kind).toBe("splash");
   });
 });
 
@@ -238,7 +306,7 @@ describe("rows ahead", () => {
     expect(creepAt(C.hardBy)).toBeGreaterThan(creepAt(0));
   });
 
-  test("the difficulty curve: gentle at the start, a clear step up by row 30, then a steady climb to the hardest", () => {
+  test("the difficulty curve: gentle at the start, a clear step up by row 20, then a steep climb to the hardest", () => {
     expect(RAMP_ROWS[RAMP_ROWS.length - 1]).toBe(C.hardBy);
     // Where each setting gets harder as it goes up, and where as it goes down.
     const easier = new Set(["carGap", "plankLength", "lilyPads", "grass", "railWarn"]);
@@ -251,13 +319,15 @@ describe("rows ahead", () => {
       expect(levelAt(C.hardBy * 4)[key], key).toBe(RAMP[key][RAMP_ROWS.length - 1]);
       for (let row = 0; row < C.hardBy + 20; row++) expect(harder(row + 1), `${key} at ${row}`).toBeGreaterThanOrEqual(harder(row) - 1e-9);
     }
-    // By row 30 the traffic, the logs, the rivers and the trees have all stepped up.
-    const at30 = levelAt(30);
+    // By row 20 the traffic, the logs, the rivers and the trees have all stepped up.
+    const at20 = levelAt(20);
     const at0 = levelAt(0);
-    expect(at30.carSpeed).toBeGreaterThanOrEqual(at0.carSpeed * 1.15);
-    expect(at30.plankSpeed).toBeGreaterThanOrEqual(at0.plankSpeed * 1.15);
-    expect(at30.riverLanes).toBeGreaterThan(at0.riverLanes + 0.8);
-    expect(at30.props).toBeGreaterThan(at0.props + 1);
+    expect(at20.carSpeed).toBeGreaterThanOrEqual(at0.carSpeed * 1.25);
+    expect(at20.plankSpeed).toBeGreaterThanOrEqual(at0.plankSpeed * 1.25);
+    expect(at20.riverLanes).toBeGreaterThan(at0.riverLanes + 1.2);
+    expect(at20.props).toBeGreaterThan(at0.props + 1.5);
+    // And it's as hard as it gets by row 160.
+    expect(C.hardBy).toBe(160);
   });
 
   test("every lane is laid so it can be crossed: gaps in traffic, loops longer than the board, pads you can reach", () => {
@@ -342,11 +412,13 @@ describe("always passable", () => {
           if (state.row >= C.hardBy && water >= 5 && (row.kind === "planks" || row.kind === "lilies") && rowAt(state, index + 1)?.kind !== "planks" && rowAt(state, index + 1)?.kind !== "lilies") longRivers++;
           longest = Math.max(longest, water);
         }
-        const plan = planAhead(state);
+        // Plain hops only (no garden needs a hop round something to be crossed), 0.05 s clear of everything.
+        const plan = planAhead(state, 0.05, { diagonals: false });
         // A way to the next grass row, from every grass row on the way.
         expect(plan, `seed ${seed}, row ${state.row}`).not.toBeNull();
         for (const move of plan!) {
           if (move) state = press(state, move);
+          expect(state.hop?.diagonal).toBeUndefined();
           state = run(state, PLAN_TICK, stepCrossing, PLAN_TICK / 8);
         }
         expect(state.end, `seed ${seed}, row ${state.row}`).toBeNull();
@@ -365,7 +437,8 @@ describe("always passable", () => {
     const rates = [1 / 60, 1 / 45, 1 / 90, 1 / 30, 1 / 52, 1 / 120];
     for (let seed = 1; seed <= 18; seed++) {
       const state = run(newCrossing(seed), 120, autoStepTo(150), rates[seed % rates.length]);
-      expect(state.end?.kind, `seed ${seed}`).toBe("idle");
+      // Stopped at the hardest stretch, the camera can leave it behind before seven seconds: Josh either way.
+      expect(["idle", "behind"], `seed ${seed}`).toContain(state.end?.kind);
       expect(state.score).toBeGreaterThanOrEqual(150);
     }
   }, 60_000);
@@ -387,7 +460,7 @@ describe("always passable", () => {
     expect(planAhead(press(start, "up"))).toBeNull();
     expect(planAhead(run(start, C.idleSeconds + 0.1))).toBeNull();
     // Walled in on every side.
-    const walled = onRows([grass(0, [C.startCol - 1, C.startCol + 1]), grass(1, [C.startCol])]);
+    const walled = onRows([grass(0, [C.startCol - 1, C.startCol + 1]), grass(1, [C.startCol - 1, C.startCol, C.startCol + 1])]);
     const boxed = { ...walled, rows: walled.rows.map((row) => (row.index === -1 ? grass(-1, [C.startCol]) : row)) };
     expect(planAhead(boxed)).toBeNull();
     expect(planAhead(start)).toEqual(["up"]);
@@ -426,6 +499,24 @@ describe("paths", () => {
     expect(VEHICLES.mower.speed[0]).toBeGreaterThan(VEHICLES.tractor.speed[1]);
     expect(VEHICLES.mower.speed[0]).toBeGreaterThan(VEHICLES.excavator.speed[1]);
     expect(VEHICLES.mower.length).toBe(1);
+  });
+
+  test("hop forward while a vehicle is in front and you hop into it, even if it would be past by half way", () => {
+    // A fast tractor on the square ahead, going away quickly: by half way it would be clear.
+    const lane = road(1, C.startCol - 2.6, 20, 10, -1);
+    const state = onRows([grass(0), lane]);
+    expect(press(state, "up").hop?.into).toBe("hit");
+    const hit = run(press(state, "up"), C.hopSeconds);
+    expect(hit.end).toMatchObject({ kind: "hit", row: 1 });
+    // No dodging round it.
+    expect(press(state, "up").hop).toMatchObject({ toX: C.startCol });
+    expect(press(state, "up").hop).not.toHaveProperty("diagonal");
+    // The same with the train going through.
+    // Part way through the board, across the square ahead.
+    const train = rail(1, -0.3);
+    expect(run(press(onRows([grass(0), train]), "up"), C.hopSeconds).end?.kind).toBe("train");
+    // A clear square ahead is an ordinary hop.
+    expect(press(onRows([grass(0), road(1, C.startCol - 6, 1)]), "up").hop?.into).toBeUndefined();
   });
 
   test("a hop out of a lane can still be caught in it before half way", () => {
@@ -614,7 +705,7 @@ describe("keep moving", () => {
   });
 
   test("a hop that's refused doesn't count as moving", () => {
-    let state = onRows([grass(0), grass(1, [C.startCol])]);
+    let state = onRows([grass(0), grass(1, [C.startCol - 1, C.startCol, C.startCol + 1])]);
     for (let i = 0; i < 80 && !state.end; i++) state = run(press(state, "up"), 0.1);
     expect(state.end?.kind).toBe("idle");
     expect(state.row).toBe(0);
