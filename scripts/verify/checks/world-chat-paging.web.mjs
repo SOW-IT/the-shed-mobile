@@ -69,11 +69,13 @@ const settled = () =>
 const TOP_SLACK = 24;
 // Up a wheel notch at a time over the log, each let to finish, until it's
 // reached its top, as a person scrolling up stops there: no notch is still
-// moving when the page comes in.
-const toTop = async () => {
+// moving when the page comes in. Once the page is coming in (or has, and
+// the log has moved down by it), that's this scroll done.
+const toTop = async (shown) => {
   const box = await page.getByTestId("world-chat-log").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  for (let i = 0; i < 80 && (await scrollTop()) > TOP_SLACK; i++) {
+  const coming = async () => (await lineCount()) !== shown || (await page.getByTestId("world-chat-loading").count()) > 0;
+  for (let i = 0; i < 80 && (await scrollTop()) > TOP_SLACK && !(await coming()); i++) {
     await page.mouse.wheel(0, -Math.min(100, (await scrollTop()) - TOP_SLACK / 2));
     await settled();
   }
@@ -94,7 +96,7 @@ try {
 
   for (let round = 1; round <= SCROLLS; round++) {
     const shown = counts[counts.length - 1];
-    await toTop();
+    await toTop(shown);
     const reading = await topLine();
     await page
       .waitForFunction((args) => document.querySelectorAll(args.selector).length >= args.shown + args.page, { selector: LINES, shown, page: PAGE }, { timeout: 10_000 })
