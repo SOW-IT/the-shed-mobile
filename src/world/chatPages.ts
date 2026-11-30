@@ -17,7 +17,10 @@ export const CHAT_ROLL = CHAT_PAGE;
 /**
  * The live page's limit after a roll. It rolls at CHAT_ROLL, so this only
  * matters if more than CHAT_ROLL lines arrive between two of its runs:
- * they still all come back, and none falls between the pages.
+ * they still all come back, and none falls between the pages. More than
+ * this (back from a long time offline) and the lines between the split and
+ * the oldest that came back are missing: `roll` starts the older pages over
+ * from that oldest line, so scrolling up fetches them.
  */
 export const TAIL_LIMIT = 50;
 
@@ -54,6 +57,7 @@ const merge = <L extends Line>(newer: readonly L[], older: readonly L[]): L[] =>
 export const roll = <L extends Line>(pages: ChatPages<L>, tail: readonly L[], pending: (line: L) => boolean): ChatPages<L> | null => {
   const sent = tail.filter((line) => !pending(line));
   if (sent.length < CHAT_ROLL || sent[0].at <= pages.split) return null;
+  if (pages.split > 0 && tail.length >= liveLimit(pages)) return { split: sent[0].at, older: sent, cursor: undefined };
   return { ...pages, split: sent[0].at, older: merge(sent, pages.older) };
 };
 

@@ -107,13 +107,25 @@ export const ChatLog = ({
   const openUp = () => {
     if (roomId) setOpenIn(roomId);
   };
-  // Older lines arriving at the top push everything down: the content's
-  // height before they came, to scroll down by what they added.
+  // Older lines arriving at the top push everything down, and so does the
+  // "older lines…" row coming and going: the content's height before, to
+  // scroll down by what they added.
   const grewAbove = useRef<number | null>(null);
   const oldest = lines[0]?.id;
   useLayoutEffect(() => {
     if (!atEnd.current) grewAbove.current = frame.current.content;
-  }, [oldest]);
+  }, [oldest, loading]);
+  // Open, a log that doesn't fill its box (you muted most of what was said)
+  // has nothing to scroll to the top of: it fetches by itself until it does,
+  // or the week runs out. Once per page that came in, so it doesn't spin
+  // while offline.
+  const fetchedAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (!open || preview || ended || loading || log === undefined || lines.length >= shownLines) return;
+    if (fetchedAt.current === log.length) return;
+    fetchedAt.current = log.length;
+    loadOlder();
+  }, [open, preview, ended, loading, log, lines.length, shownLines, loadOlder]);
   // New lines while you're reading older ones don't pull the log down;
   // a cue says they're there. Your own line takes you down to it.
   const newest = lines[lines.length - 1];
@@ -152,7 +164,7 @@ export const ChatLog = ({
       return kept;
     });
   };
-  if (!status && lines.length === 0 && !earlier) return null;
+  if (!status && lines.length === 0 && !earlier && !(open && loading)) return null;
   const lineHeight = Math.round(LINE_HEIGHT * text);
   const type = text === 1 ? null : { fontSize: Math.round(13.5 * text * 2) / 2, lineHeight };
   const shown = fitWhole(
@@ -203,17 +215,16 @@ export const ChatLog = ({
         testID="world-chat-log"
       >
         {earlier ? (
-          <Text
-            style={[styles.line, type, styles.edge]}
+          <Pressable
+            style={styles.tap}
             onLayout={measure("earlier")}
             onPress={openUp}
-            suppressHighlighting
             accessibilityRole="button"
             accessibilityLabel="Earlier chat: show the week's chat"
             testID="world-chat-earlier"
           >
-            earlier chat ↑
-          </Text>
+            <Text style={[styles.line, type, styles.edge]}>earlier chat ↑</Text>
+          </Pressable>
         ) : !open ? null : ended && lines.length > 0 ? (
           <Text style={[styles.line, type, styles.edge]} testID="world-chat-start">
             start of the week&apos;s chat
@@ -259,12 +270,13 @@ export const ChatLog = ({
         <Pressable
           onPress={toEnd}
           style={styles.unseen}
-          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="New messages: go to the newest"
           testID="world-chat-new"
         >
-          <Text style={[styles.unseenText, type && { fontSize: type.fontSize }]}>New messages ↓</Text>
+          <View style={styles.unseenPill}>
+            <Text style={[styles.unseenText, type && { fontSize: type.fontSize }]}>New messages ↓</Text>
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -301,6 +313,9 @@ const styles = StyleSheet.create({
   status: { color: chatLog.status },
   system: { color: chatLog.system },
   edge: { color: chatLog.time, textAlign: "center" },
-  unseen: { position: "absolute", right: 6, bottom: 4, backgroundColor: chatLog.backing, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+  // 44pt to tap, however small the text inside.
+  tap: { minHeight: 44, justifyContent: "center" },
+  unseen: { position: "absolute", right: 0, bottom: 0, minWidth: 44, minHeight: 44, justifyContent: "flex-end", alignItems: "flex-end", paddingRight: 6, paddingBottom: 4 },
+  unseenPill: { backgroundColor: chatLog.backing, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
   unseenText: { fontFamily: blocky, fontSize: 12, fontWeight: "700", color: chatLog.me, ...shadow },
 });

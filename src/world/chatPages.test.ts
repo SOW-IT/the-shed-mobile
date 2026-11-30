@@ -55,6 +55,24 @@ describe("the live page", () => {
 });
 
 describe("older pages", () => {
+  test("after a live page cut short by its limit, they start over from its oldest line, so the lines it missed are fetched", () => {
+    let pages: ChatPages<L> = roll(freshPages<L>(), run(100, CHAT_ROLL), notPending)!;
+    pages = addPage(pages, { lines: run(80, CHAT_ROLL), next: { at: 61, id: "l61" } });
+    // Back online: 200 to 151 came back, and 150 to 101 didn't.
+    const burst = run(200, TAIL_LIMIT);
+    pages = roll(pages, burst, notPending)!;
+    expect(pages.split).toBe(200);
+    expect(olderFrom([], pages, notPending)).toEqual({ at: 151, id: "l151" });
+    expect(ats(joinPages([], pages))).toEqual(ats(burst));
+  });
+
+  test("a live page that came back whole keeps the older pages", () => {
+    let pages: ChatPages<L> = roll(freshPages<L>(), run(100, CHAT_ROLL), notPending)!;
+    pages = addPage(pages, { lines: run(80, CHAT_ROLL), next: { at: 61, id: "l61" } });
+    pages = roll(pages, run(100 + TAIL_LIMIT - 1, TAIL_LIMIT - 1), notPending)!;
+    expect(olderFrom([], pages, notPending)).toEqual({ at: 61, id: "l61" });
+  });
+
   test("the first starts at the oldest line held, then wherever the server says", () => {
     const tail = run(100, 5);
     expect(olderFrom(tail, freshPages<L>(), notPending)).toEqual({ at: 96, id: "l96" });

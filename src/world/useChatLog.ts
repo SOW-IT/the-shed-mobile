@@ -68,6 +68,9 @@ export const useChatLog = (roomId: Id<"worldRooms"> | null, fresh = 0): ChatLogP
         for (let round = 0; round < EMPTY_PAGES_IN_A_ROW; round++) {
           const page = await convex.query(api.world.chatPage, { roomId: room, before });
           if (!page || now.current.key !== asked) return;
+          // The older pages started over while it was on its way (chatPages.ts, `roll`): it would leave a gap.
+          const from = olderFrom(now.current.tail ?? [], now.current.pages, pending);
+          if (from?.at !== before.at || from.id !== before.id) return;
           const pagesNow = addPage(now.current.pages, page);
           setState({ key: asked, pages: pagesNow });
           now.current = { ...now.current, pages: pagesNow };
