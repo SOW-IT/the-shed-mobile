@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.66] - 2026-11-30
+
+### Changed
+- The World's chat is kept for a week instead of an hour, ready for the log to page back through it. A room keeps up to 150 lines from any one hour, so a busy week isn't cut short, and lines older than a week are cleared in batches. Speech bubbles still last as they did.
+
 ## [2.14.65] - 2026-11-30
 
 ### Fixed
