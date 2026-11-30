@@ -3,8 +3,8 @@ import { LeaderboardMenu } from "@/components/games/LeaderboardMenu";
 import { menuBack } from "@/lib/games/leaderboardMenu";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { GAME_IDS, type GameId } from "@shared/games";
-import { useState } from "react";
-import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useRef, type RefObject } from "react";
+import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { blurBehind, itemStyle, popStyle, useOverlayClock } from "./Overlays";
 import { glass } from "./palette";
@@ -16,7 +16,11 @@ import { glass } from "./palette";
  * waits under the game, so leaving it comes back here as you left it. The trophy
  * turns the panel over to the leaderboard (the hub, then a game's board),
  * the same components as the leaderboard's screen, without leaving the World.
+ * The World keeps which page it's on and how far the games are scrolled: it
+ * draws nothing while a game covers it, so the panel is new when you're back.
  */
+export type ArcadeView = "games" | "hub" | GameId;
+
 export const ArcadePanel = ({
   open,
   top,
@@ -25,8 +29,19 @@ export const ArcadePanel = ({
   nameOf,
   onOpen,
   onClose,
+  view,
+  onView,
+  scrollRef,
+  opening,
 }: {
   open: boolean;
+  /** The games, the leaderboard's hub, or one game's board. */
+  view: ArcadeView;
+  onView: (view: ArcadeView) => void;
+  /** How far the games are scrolled, and in which opening: kept by the World across a game. */
+  scrollRef: RefObject<{ y: number; opening: number }>;
+  /** Counts the panel's openings: a scroll from an earlier one isn't restored. */
+  opening: number;
   top: number;
   /** Whether to show your coins: not when the World's own chip is in sight above. */
   coins: boolean;
@@ -40,14 +55,10 @@ export const ArcadePanel = ({
 }) => {
   const overlay = useOverlayClock(open, GAME_IDS.length + 2);
   const { width, height } = useWindowDimensions();
-  // The games, the leaderboard's hub, or one game's board.
-  const [view, setView] = useState<"games" | "hub" | GameId>("games");
-  // Each opening starts on the games; it changes on opening, not closing, so the panel doesn't flip as it leaves.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setView("games");
-  }
+  const setView = onView;
+  // The games go back to where they were scrolled, once, when their size is known.
+  const grid = useRef<ScrollViewInstance | null>(null);
+  const restored = useRef(false);
   if (!overlay.mounted) return null;
   const room = Math.max(0, height - top - bottom);
   const board = view !== "games" && view !== "hub";
@@ -83,7 +94,24 @@ export const ArcadePanel = ({
               <GamesActions onLeaderboard={() => setView("hub")} coins={coins} glassy />
               {close}
             </GamesPanelHeader>
-            <SharpScrollView style={styles.scroll} contentContainerStyle={styles.rows}>
+            <SharpScrollView
+              ref={(node) => {
+                grid.current = node;
+                if (!node) restored.current = false;
+              }}
+              style={styles.scroll}
+              contentContainerStyle={styles.rows}
+              scrollEventThrottle={100}
+              onScroll={(e) => {
+                scrollRef.current = { y: e.nativeEvent.contentOffset.y, opening };
+              }}
+              onContentSizeChange={() => {
+                if (restored.current) return;
+                restored.current = true;
+                const kept = scrollRef.current;
+                if (kept.opening === opening && kept.y > 0) grid.current?.scrollTo({ y: kept.y, animated: false });
+              }}
+            >
               <GameRows onOpen={onOpen} nameOf={nameOf} rowStyle={(i) => itemStyle(overlay, i + 1)} />
             </SharpScrollView>
           </>

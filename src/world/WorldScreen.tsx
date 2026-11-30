@@ -66,7 +66,7 @@ import { DuelCard } from "./DuelCard";
 import { CoinsPanel, useCoins } from "./Coins";
 import { CoinCounter } from "@/components/games/CoinCounter";
 import type { GameId } from "@shared/games";
-import { ArcadePanel } from "./ArcadePanel";
+import { ArcadePanel, type ArcadeView } from "./ArcadePanel";
 import { arcadeStep, AWAY_FROM_ARCADE } from "./arcadeReach";
 import { backFrom, exitOf, padTrip } from "./homeExit";
 import { DecorateTray } from "./Decorate";
@@ -353,6 +353,21 @@ export const WorldScreen = ({
   const [tray, setTray] = useState(false);
   // The arcade's games, over the World rather than instead of it.
   const [arcadeOpen, setArcadeOpen] = useState(opening === "arcade");
+  // Which page the arcade is on and how far its games are scrolled. Kept
+  // here, not in the panel: the World draws nothing while a game covers it,
+  // and leaving the game comes back to the arcade as you left it.
+  const [arcadeView, setArcadeView] = useState<ArcadeView>("games");
+  const arcadeScroll = useRef({ y: 0, opening: 0 });
+  const [arcadeOpenings, setArcadeOpenings] = useState(0);
+  // Each opening starts on the games, at the top (a new opening, so the scroll kept is the last one's). It changes on opening, not closing, so the panel doesn't flip as it leaves.
+  const [arcadeWasOpen, setArcadeWasOpen] = useState(arcadeOpen);
+  if (arcadeOpen !== arcadeWasOpen) {
+    setArcadeWasOpen(arcadeOpen);
+    if (arcadeOpen) {
+      setArcadeView("games");
+      setArcadeOpenings((n) => n + 1);
+    }
+  }
   const openArcade = useCallback(() => {
     // Anything that would close the arcade the moment it opens goes first.
     setSheet(null);
@@ -1588,6 +1603,10 @@ export const WorldScreen = ({
       />
       <ArcadePanel
         open={arcadeOpen}
+        view={arcadeView}
+        onView={setArcadeView}
+        scrollRef={arcadeScroll}
+        opening={arcadeOpenings}
         top={insets.top + TOP_BAR_GAP}
         bottom={Math.max(insets.bottom, 12) + CHAT_BAR_HEIGHT + SHOP_CHAT_GAP}
         // The panel covers the coins under the title on a narrow phone.
