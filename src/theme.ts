@@ -575,6 +575,8 @@ export const fixedColours = {
       cueInk: "#1D4A41",
       /** A clean turn's flash over the board. */
       flash: "#FFF6CF",
+      /** The turn zone's colours on the start card's how-to, warm to the perfect green. */
+      zone: ["#F7E7A6", "#F2C14E", "#7CC46A"],
       /** The game-over card's Go back button: a hedge with the Garden's cream. */
       goBack: { bg: "#1D4A41", text: "#F5F3E3", onDark: true },
     },

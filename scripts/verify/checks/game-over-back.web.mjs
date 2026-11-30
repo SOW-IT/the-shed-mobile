@@ -31,7 +31,7 @@ const GAMES = [
   // Left alone, Garden Dash runs into the first thing in your way. Its
   // course loads on first use, and a tap before then doesn't start it. Its
   // start card's middle is the character picker, so the tap goes below it.
-  { game: "chase", start: "", ready: /to start/, tapAt: 0.92 },
+  { game: "chase", start: "", ready: /to start/, tapAt: 0.97 },
 ];
 
 mkdirSync(OUT, { recursive: true });

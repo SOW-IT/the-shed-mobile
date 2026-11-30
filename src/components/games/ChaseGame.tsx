@@ -25,7 +25,6 @@ import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { hapticSelect } from "@/components/ui";
@@ -126,22 +125,28 @@ const CleanCue = ({ state }: { state: ChaseState }) => {
   );
 };
 
-const HOW_TO: readonly { icon: keyof typeof Ionicons.glyphMap; label: string; zone?: boolean }[] = [
-  { icon: "swap-horizontal", label: "Lanes" },
-  { icon: "arrow-up", label: "Jump" },
-  { icon: "arrow-down", label: "Slide" },
-  { icon: "return-up-forward", label: "Turn on the colour", zone: true },
+/** How to play, in words: no arrows anywhere in the game. */
+const HOW_TO: readonly { label: string; how: string; zone?: boolean }[] = [
+  { label: "Lanes", how: "swipe sideways" },
+  { label: "Jump", how: "swipe up" },
+  { label: "Slide", how: "swipe down" },
+  { label: "Turn on the colour", how: "swipe the way it bends", zone: true },
 ];
 
-/** How to play, on the start card: each swipe as its arrow, the turn where the paving changes colour. */
+/** How to play, on the start card: each move in plain words, and the turn zone's colours, warm to the perfect green. */
 const HowTo = () => (
   <View style={styles.howTo} pointerEvents="none" testID="chase-how-to">
     {HOW_TO.map((item) => (
       <View key={item.label} style={styles.howItem}>
-        <View style={[styles.howIcon, item.zone && styles.howZone]}>
-          <Ionicons name={item.icon} size={18} color={item.zone ? c.cueInk : fixedColours.games.text} />
-        </View>
+        {item.zone ? (
+          <View style={styles.howZone}>
+            {c.zone.map((colour) => (
+              <View key={colour} style={[styles.howSwatch, { backgroundColor: colour }]} />
+            ))}
+          </View>
+        ) : null}
         <Text style={styles.howLabel}>{item.label}</Text>
+        <Text style={styles.howWhat}>{item.how}</Text>
       </View>
     ))}
   </View>
@@ -416,9 +421,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     overflow: "hidden",
   },
-  howTo: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  howItem: { alignItems: "center", gap: 2, width: 64 },
-  howIcon: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.pill },
-  howZone: { backgroundColor: c.cueClean },
-  howLabel: { ...typography.caption, fontSize: 11, color: fixedColours.games.text, textAlign: "center" },
+  howTo: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs, marginTop: spacing.sm, maxWidth: 300 },
+  howItem: { alignItems: "center", paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.md, backgroundColor: c.pill, minWidth: 92 },
+  howZone: { flexDirection: "row", gap: 2, marginBottom: 2 },
+  howSwatch: { width: 14, height: 8, borderRadius: 2 },
+  howLabel: { ...typography.caption, fontSize: 12, fontFamily: fonts.display, color: fixedColours.games.text, textAlign: "center" },
+  howWhat: { ...typography.caption, fontSize: 11, color: fixedColours.games.text, opacity: 0.8, textAlign: "center" },
 });

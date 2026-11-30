@@ -18,15 +18,19 @@
   Garden (hedges, rose arches, hedge blocks, picket fences, streams), the
   Forest (undergrowth and pines, log piles, fallen logs, low branches,
   creeks) and the Farm (post-and-rail fences round paddocks of cows and
-  chickens, hay bales, troughs, gate bars, muddy ditches, a barn at the
+  chickens, hay bales, troughs, gate bars, a barn at the
   corners). Its name comes up as you enter each one.
+- Garden Dash: streams are much easier to see: deep blue with white water
+  along both edges and highlights running across, between dark earth banks,
+  in every world (the Farm's used to be a brown ditch, too like a pit).
 - Garden Dash: obstacle chains. After the first 700 metres, obstacles start
   coming hard on each other's heels (over one and straight under the next,
   round one and straight over the next), more often and in longer chains
   the further you get.
 - Garden Dash: woods and barns along the horizon. The animals stand still
   when the World's motion saver (or the phone's Reduce Motion) is on.
-- Garden Dash: how to play, on the start card.
+- Garden Dash: how to play, on the start card, in plain words (no arrows
+  anywhere in the game).
 
 ### Changed
 - Garden Dash: one touch is one move. A swipe changes one lane, turns, jumps

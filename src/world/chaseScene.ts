@@ -250,6 +250,9 @@ const LOOK: Record<ChaseWorld, { pave: string; tile: string; ground: string; sid
 };
 
 /** The zone's paving as it comes up to a corner: warmer and warmer, then green (and darker) for the perfect stretch. */
+/** How wide a stream's banks are, either side of its water. */
+const STREAM_BANK = 0.3;
+
 /** Clumps of woods (and barns) along the horizon. */
 const SKYLINE = 14;
 
@@ -454,18 +457,28 @@ const laneRuns = (row: Row): [number, number][] => {
 };
 
 /** A row's part on the ground: a stream's water, or a pit's dark and its far wall of earth. */
-const rowGround = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row, time: number) => {
+const rowGround = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row, time: number, calm: boolean) => {
   const s0 = row.s;
   const s1 = row.s + row.length;
   if (row.kind === "gap") {
-    // A stream in the garden and the forest; on the farm, a muddy ditch.
-    const farm = worldOf(seg) === "farm";
+    // A stream, in every world: deep blue between dark earth banks with pale
+    // lips, white water along both edges and highlights running across it.
+    // Blue and white, where a pit is dark brown, so the two never look alike.
     const wide = PATH_HALF + HEDGE_WIDTH + 0.8;
-    strip(b, cam, seg, s0 - 0.12, s1 + 0.12, -wide, wide, garden.pondRim, 0.01);
-    strip(b, cam, seg, s0, s1, -wide, wide, farm ? cc.mud : cc.stream, 0.012);
-    strip(b, cam, seg, s0 + row.length * 0.4, s0 + row.length * 0.75, -wide, wide, farm ? cc.mudDeep : cc.streamDeep, 0.014);
-    const wave = (time * 0.8) % 1;
-    strip(b, cam, seg, s0 + row.length * (0.15 + wave * 0.6), s0 + row.length * (0.2 + wave * 0.6), -wide * 0.6, wide * 0.3, cc.streamFoam, 0.016);
+    const bank = STREAM_BANK;
+    strip(b, cam, seg, s0 - bank - 0.12, s1 + bank + 0.12, -wide, wide, cc.bankLip, 0.009);
+    strip(b, cam, seg, s0 - bank, s1 + bank, -wide, wide, cc.bank, 0.01);
+    strip(b, cam, seg, s0, s1, -wide, wide, cc.streamDeep, 0.012);
+    strip(b, cam, seg, s0 + row.length * 0.25, s0 + row.length * 0.75, -wide, wide, cc.stream, 0.013);
+    for (const edge of [s0, s1 - 0.16]) strip(b, cam, seg, edge, edge + 0.16, -wide, wide, cc.streamFoam, 0.014);
+    // Highlights across the water: still with the motion saver on.
+    const flow = calm ? 0.35 : (time * 0.9) % 1;
+    for (let k = 0; k < 3; k++) {
+      const t = (flow + k / 3) % 1;
+      const lat = -wide + t * wide * 2;
+      const along = s0 + row.length * (0.3 + 0.2 * k);
+      strip(b, cam, seg, along, along + 0.12, lat, Math.min(wide, lat + 1.1), cc.streamFoam, 0.015);
+    }
   } else if (row.kind === "pit") {
     for (const [left, right] of laneRuns(row)) {
       strip(b, cam, seg, s0 - 0.1, s1 + 0.1, left - 0.1, right + 0.1, garden.pondRim, 0.01);
@@ -831,7 +844,7 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     }
     for (const row of seg.rows) {
       if (row.s + row.length < lo || row.s > hi) continue;
-      rowGround(ground, cam, seg, row, state.time);
+      rowGround(ground, cam, seg, row, state.time, calm);
     }
   }
   for (const j of junctions) {
