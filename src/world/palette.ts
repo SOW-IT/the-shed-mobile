@@ -441,12 +441,67 @@ export const chase = {
   /** Over the whole scene: a warm wash at sunset, then the night's blue. */
   duskWash: "rgba(240, 138, 108, 0.14)",
   nightWash: "rgba(16, 24, 56, 0.5)",
-  stream: "#7FC6DA",
-  streamDeep: "#5FAFC8",
-  streamFoam: "rgba(255, 255, 255, 0.6)",
+  /** A stream: deep blue with a lighter channel and white water, between dark earth banks with pale lips. */
+  stream: "#3E9BD0",
+  streamDeep: "#1F6FA6",
+  streamFoam: "#F4FBFF",
+  bank: "#5A4630",
+  bankLip: "#EFE6CF",
   picket: "#FFFEF8",
   coin: "#F6C744",
   coinShine: "#FFE9A8",
+  /** The turn zone painted on the path before a corner, its clean stretch nearest the corner, and the arrows on both. */
+  /** The turn zone's paving warms toward this as you near the corner; the perfect stretch is green, and darker, so it reads without colour too. */
+  zoneWarm: "#F2C14E",
+  clean: "#7CC46A",
+  cleanAlt: "#69B457",
+  /** A pit: the dark of it, its far wall of earth, and the rope round it. */
+  pit: "#3A2B25",
+  pitWall: "#7A5540",
+  rope: "#C9603A",
+  /** A junction's stone gate posts, and the shed's wall, roof and door at a corner. */
+  post: "#E7DCC4",
+  /** The stone garden wall and the terrace's fence at the path's sides, darker than the paving between them. */
+  stoneWall: "#C6C0B0",
+  /** A low box hedge between the tall ones, and the white rose arches over the path, with their leaves and roses. */
+  boxHedge: "#4E8E57",
+  /** The Forest: its packed-earth path, the floor beyond, the undergrowth at the sides, ferns, berries, pines and logs. */
+  forestPath: "#D8C29C",
+  forestTile: "#CBB28A",
+  forestFloor: "#6E9F5C",
+  undergrowth: "#3F7A4A",
+  fern: "#5E8F45",
+  berries: ["#C94F6D", "#7B4FA0", "#F2EEE4"],
+  pine: "#2F6B45",
+  pineLight: "#3E8455",
+  log: "#8A5A3A",
+  logEnd: "#D9B98A",
+  /** The Farm: its gravel path, the paddocks, the rails, hay, the trough, the mud, the barn, cows and chickens. */
+  farmPath: "#E5D3A4",
+  farmTile: "#D9C590",
+  paddock: "#B4D27C",
+  rail: "#A8774F",
+  hay: "#E2BE5C",
+  hayLight: "#EED27E",
+  trough: "#8E9AA0",
+  barn: "#C0533C",
+  barnRoof: "#7A3B2E",
+  cowWhite: "#FBFAF5",
+  cowPatch: "#2D2A28",
+  cowNose: "#F2B7B0",
+  chicken: "#FFFDF6",
+  comb: "#D8433A",
+  arch: "#FFFDF4",
+  archLeaf: "#5B9E5F",
+  archRose: "#E8829B",
+  terraceFence: "#B7845E",
+  cloud: "rgba(255, 255, 255, 0.85)",
+  shedWall: "#F3E9D2",
+  shedRoof: "#C9603A",
+  shedDoor: "#8A5A3A",
+  shedWindow: "#BFE3EE",
+  /** The line of far trees along the horizon. */
+  treeline: "#8CC28A",
   /** A chaser's name, over their head. */
   tagText: "#1F3A33",
 } as const;
