@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { CAFE_BOT_NAME } from "../../../shared/cafeGames";
+import { CAFE_BOT_NAME } from "../../../shared/cafeBots";
 import { MEMORY_CARDS } from "../../../shared/cafeMemory";
-import { BOT_THINK_MS, botsTurn, botWaitMs, DEFAULT_NAMES, localMemoryWords, localTurnWords, MEMORY_BOT_NAME, playBot, playLocal, previewGame, rematchLocal, shownNames, startLocal } from "./cafeLocal";
+import { BOT_THINK_MS, botsTurn, botWaitMs, DEFAULT_NAMES, localMemoryWords, localTurnWords, playBot, playLocal, previewGame, rematchLocal, shownNames, startLocal } from "./cafeLocal";
 import { MEMORY_PEEK_MS, mismatchShown } from "./cafePick";
 
 // Pairs side by side: cards 0 and 1 are picture 1, 2 and 3 picture 2, and so on.
@@ -54,7 +54,7 @@ describe("Memory Match offline", () => {
   test("the opponent is called Bot, and it waits for two that didn't match to turn back", () => {
     const game = startLocal("memoryMatch", "a", "b", PAIRED);
     const names = shownNames(game, DEFAULT_NAMES);
-    expect(names.b).toBe(MEMORY_BOT_NAME);
+    expect(names.b).toBe("Bot");
     expect(shownNames({ bot: "b", kind: "reversi" }, DEFAULT_NAMES).b).toBe(CAFE_BOT_NAME);
     const missed = playLocal(playLocal(game, 0), 2);
     expect(localTurnWords(missed, names)).toBe("Bot's turn");
