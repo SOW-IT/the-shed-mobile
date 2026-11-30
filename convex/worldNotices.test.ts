@@ -9,8 +9,8 @@ describe("worldNotices", () => {
     const admin = asUser(t, ADMIN);
     const staff = asUser(t, STAFF);
     await expect(staff.mutation(api.worldNotices.pin, { text: "Hi" })).rejects.toThrow(/Only admins/);
-    await expect(asUser(t, OUTSIDER).mutation(api.worldNotices.pin, { text: "Hi" })).rejects.toThrow(/No role/);
-    await expect(t.mutation(api.worldNotices.pin, { text: "Hi" })).rejects.toThrow(/signed in/);
+    await expect(asUser(t, OUTSIDER).mutation(api.worldNotices.pin, { text: "Hi" })).rejects.toThrow(/doesn't have a role/);
+    await expect(t.mutation(api.worldNotices.pin, { text: "Hi" })).rejects.toThrow(/sign in/);
 
     const id = await admin.mutation(api.worldNotices.pin, { title: "  Camp  ", text: "  Sign up by Friday " });
     await expect(staff.mutation(api.worldNotices.edit, { id, text: "Mine now" })).rejects.toThrow(/Only admins/);

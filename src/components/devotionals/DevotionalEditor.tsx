@@ -372,7 +372,7 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
         showsVerticalScrollIndicator={false}
       >
         {canEdit ? null : (
-          <Muted>{email ? "Loading..." : "Connect to the internet to open your devotionals."}</Muted>
+          <Muted>{email ? "Loading…" : "Connect to the internet to open your devotionals."}</Muted>
         )}
         {error ? (
           <View

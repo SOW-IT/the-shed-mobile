@@ -34,7 +34,7 @@ export const add = mutation({
     const body = commentBody(args.body);
     const request = await ctx.db.get("requests", args.requestId);
     if (!request || !(await canSeeRequest(ctx, caller, request))) {
-      throw new ConvexError("Request not found.");
+      throw new ConvexError("We couldn't find that request. It may have been removed.");
     }
 
     const commentId = await ctx.db.insert("requestComments", {
@@ -239,7 +239,7 @@ export const markRead = mutation({
     const caller = await requireProfile(ctx);
     const { email } = caller;
     const request = await ctx.db.get("requests", args.requestId);
-    if (!request) throw new ConvexError("Request not found.");
+    if (!request) throw new ConvexError("We couldn't find that request. It may have been removed.");
     if (!(await canSeeRequest(ctx, caller, request))) return null;
     const newest = await ctx.db
       .query("requestComments")
@@ -278,7 +278,7 @@ export const toggleReaction = mutation({
     const comment = await ctx.db.get("requestComments", args.commentId);
     const request = comment && (await ctx.db.get("requests", comment.requestId));
     if (!request || !(await canSeeRequest(ctx, caller, request))) {
-      throw new ConvexError("Comment not found.");
+      throw new ConvexError("We couldn't find that comment. It may have been deleted.");
     }
     const existing = await ctx.db
       .query("commentReactions")

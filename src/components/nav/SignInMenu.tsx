@@ -64,7 +64,7 @@ export const SignInMenu = ({
         alertSowAccountRequired(appleAvailable);
       }
     } else if (outcome === "error") {
-      notify("Sign-in failed", "Something went wrong signing you in. Please try again.");
+      notify("Sign-in didn't finish", "Please try again, and check your connection if it keeps happening.");
     }
   };
   return (

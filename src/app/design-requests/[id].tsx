@@ -377,8 +377,8 @@ export default function DesignRequestScreen() {
         visible={confirmCancel}
         title="Cancel this design request?"
         message="The design team will be told it's no longer needed. It stays in your list as cancelled."
-        confirmLabel="Cancel Request"
-        cancelLabel="Keep It"
+        confirmLabel="Cancel request"
+        cancelLabel="Keep it"
         onConfirm={() => void run(() => cancel({ id: request._id }))}
         onClose={() => setConfirmCancel(false)}
       />

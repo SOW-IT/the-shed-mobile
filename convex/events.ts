@@ -144,7 +144,7 @@ async function validateEventFields(
     throw new ConvexError("Pick at least one sub-group for the event.");
   }
   if (args.dateEnd < args.dateStart) {
-    throw new ConvexError("Event end can't be before its start.");
+    throw new ConvexError("The event can't end before it starts.");
   }
   const uniqueSubgroups = normalizeSubgroups([...new Set(args.subgroups)]);
   const year = eventStaffYear(args.dateStart);
@@ -185,7 +185,7 @@ async function validateEventFields(
     for (const tagId of uniqueTagIds) {
       const tag = await ctx.db.get("attendanceTags", tagId);
       if (!tag) {
-        throw new ConvexError("One or more selected tags no longer exist.");
+        throw new ConvexError("Some of the tags you picked have been deleted. Check the tags and try again.");
       }
     }
   }
@@ -475,7 +475,7 @@ export const update = mutation({
   ) => {
     const { email } = await requireProfile(ctx);
     const existing = await ctx.db.get("events", eventId);
-    if (!existing) throw new ConvexError("Event not found.");
+    if (!existing) throw new ConvexError("We couldn't find that event. It may have been deleted.");
     if (
       existing.eventRequestId &&
       (name.trim() !== existing.name || dateStart !== existing.dateStart || dateEnd !== existing.dateEnd)

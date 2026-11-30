@@ -35,6 +35,9 @@ export class ErrorBoundary extends Component<
   }
 }
 
+const SCREEN_ERROR_TEXT =
+  "This screen hit a problem. Try again, and if it keeps happening, close The SHED and open it again.";
+
 const reloadPage = () => {
   if (typeof window !== "undefined") window.location.reload();
 };
@@ -66,7 +69,7 @@ function ErrorFallback({
         Something went wrong
       </Text>
       <Text style={[styles.message, { color: theme.muted }]}>
-        {reloadInstead ? RELOAD_NEEDED_TEXT : String(error.message ?? error)}
+        {reloadInstead ? RELOAD_NEEDED_TEXT : __DEV__ ? String(error.message ?? error) : SCREEN_ERROR_TEXT}
       </Text>
       <Pressable
         style={[styles.button, { backgroundColor: theme.primary }]}

@@ -63,7 +63,7 @@ export async function optionalEmail(ctx: Ctx): Promise<string | null> {
 export async function requireEmail(ctx: Ctx): Promise<string> {
   const email = await optionalEmail(ctx);
   if (!email) {
-    throw new ConvexError("You must be signed in.");
+    throw new ConvexError("Please sign in to do this.");
   }
   return email;
 }
@@ -205,7 +205,7 @@ export async function requireProfile(ctx: Ctx): Promise<CallerContext> {
   if (!caller) {
     const year = currentStaffYear();
     throw new ConvexError(
-      `No role/department assigned to ${email} for ${year}. Ask an admin to set you up.`
+      `${email} doesn't have a role or department for ${year} yet. Ask an admin to set you up.`
     );
   }
   return caller;

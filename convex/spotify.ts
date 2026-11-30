@@ -81,7 +81,7 @@ export const spotifyTokenRequester = () => {
   const clientId = env("SPOTIFY_CLIENT_ID");
   const clientSecret = env("SPOTIFY_CLIENT_SECRET");
   if (!clientId || !clientSecret)
-    throw new ConvexError("Spotify credentials are not configured.");
+    throw new ConvexError("Spotify isn't set up for The SHED yet. Let an admin know.");
   return (body: string | URLSearchParams) =>
     fetch("https://accounts.spotify.com/api/token", {
       method: "POST",
@@ -103,7 +103,7 @@ export async function spotifyToken(ctx: ActionCtx, fresh = false): Promise<strin
   const response = await requestToken("grant_type=client_credentials");
   if (!response.ok)
     throw new ConvexError(
-      `Spotify authentication failed (${response.status}).`,
+      `Couldn't connect to Spotify (error ${response.status}). Try again in a moment.`,
     );
   const data: { access_token: string; expires_in?: number } = await response.json();
   if (canCacheToken()) {
@@ -126,7 +126,7 @@ async function spotifyGet(ctx: ActionCtx, url: string): Promise<Response> {
 export async function spotifyTrack(ctx: ActionCtx, id: string): Promise<SpotifyTrack> {
   const response = await spotifyGet(ctx, `https://api.spotify.com/v1/tracks/${id}`);
   if (!response.ok)
-    throw new ConvexError(`Spotify track lookup failed (${response.status}).`);
+    throw new ConvexError(`Couldn't look up that song on Spotify (error ${response.status}). Try again in a moment.`);
   return await response.json();
 }
 
@@ -138,7 +138,7 @@ export const searchTracks = action({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
-      throw new ConvexError("You must be signed in.");
+      throw new ConvexError("Please sign in to do this.");
     }
     const query = args.query.trim();
     if (query.length < 2) return [];
@@ -154,7 +154,7 @@ export const searchTracks = action({
     });
     const response = await spotifyGet(ctx, `https://api.spotify.com/v1/search?${params}`);
     if (!response.ok)
-      throw new ConvexError(`Spotify search failed (${response.status}).`);
+      throw new ConvexError(`Spotify search isn't working right now (error ${response.status}). Try again in a moment.`);
     const data: { tracks?: { items?: (SpotifyTrack | null)[] } } = await response.json();
     return (data.tracks?.items ?? []).flatMap((track) =>
       track?.id && !track.is_local
@@ -179,10 +179,10 @@ export const getTrack = action({
   handler: async (ctx, args) => {
     // Our Spotify app's quota is for SHED users, not anyone with the URL.
     if (!(await getAuthUserId(ctx))) {
-      throw new ConvexError("You must be signed in.");
+      throw new ConvexError("Please sign in to do this.");
     }
     const id = spotifyTrackId(args.link);
-    if (!id) throw new ConvexError("Invalid Spotify track URL.");
+    if (!id) throw new ConvexError("That doesn't look like a Spotify song link.");
     const track = await spotifyTrack(ctx, id);
     return {
       title: track.name,

@@ -118,7 +118,7 @@ describe("In the app", () => {
     expect(list.people[0].look).toEqual(withHeight(lookFor(BEN), BEN));
     expect(list.people[1].look).toEqual(saved);
     expect(list.more).toBe(false);
-    await expect(t.query(api.world.inApp, { limit: 10, tick: 0 })).rejects.toThrow(/signed in/);
+    await expect(t.query(api.world.inApp, { limit: 10, tick: 0 })).rejects.toThrow(/sign in/);
   });
 
   test("shows the game someone's in, the same one the arcade shows, and drops it when they leave", async () => {

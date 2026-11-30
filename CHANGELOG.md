@@ -8,6 +8,27 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.43] - 2026-11-30
+
+### Changed
+- **Error messages, confirmations and loading labels read in one voice.** About 140 messages were reworded to say what happened and what to do next: "Request not found." is now "We couldn't find that request. It may have been removed.", "BSB is required." is "Enter the BSB.", and the Spotify and YouTube errors say whether to try again or check the link.
+- **Confirmation buttons name what they do.** "Remove", "Delete" and "Discard" became "Remove pairing", "Delete entry", "Discard changes" and so on, in sentence case ("Cancel request", not "Cancel Request"), and every confirmation title is a question.
+
+### Fixed
+- **A failed save no longer shows the server's internal error text.** A message like `[CONVEX M(requests:approve)] [Request ID: …] Server Error` is now "Something went wrong on our side. Please try again.", and the crash screen says what to do instead of printing the raw error.
+
+## [2.14.42] - 2026-11-30
+
+### Changed
+- **The web app loads about a fifth less code before its first screen.** The
+  web build now splits shared code by screen and each page loads only what it
+  uses, instead of one shared file of 2.8 MB that every page loaded. The home
+  page goes from 4.0 MB of JavaScript to 3.3 MB (1,078 KB to 850 KB over the
+  wire). The phone apps are unchanged.
+- **The games for playing offline load once the app is up**, not before its
+  first screen. If the connection drops before they've loaded, a note says so
+  with a Try again button, in place of an error.
+
 ## [2.14.41] - 2026-11-30
 
 ### Fixed

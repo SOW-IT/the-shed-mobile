@@ -329,7 +329,7 @@ export const CalendarEntrySheet = ({
           visible={confirmDelete}
           title={`Delete "${entry.name}"?`}
           message="It comes off the calendar for everyone."
-          confirmLabel="Delete"
+          confirmLabel="Delete entry"
           onConfirm={() => void runBusy(busy, setBusy, setError, () => removeEntry({ id: entry.id }), onClose)}
           onClose={() => setConfirmDelete(false)}
         />

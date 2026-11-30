@@ -54,7 +54,7 @@ export const disconnect = mutation({
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
-      throw new ConvexError("You must be signed in.");
+      throw new ConvexError("Please sign in to do this.");
     }
 
     const connections = await ctx.db
@@ -193,7 +193,7 @@ export const connect = action({
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
-      throw new ConvexError("You must be signed in.");
+      throw new ConvexError("Please sign in to do this.");
     }
 
     if (!allowedRedirectUris.has(args.redirectUri)) {
@@ -213,7 +213,7 @@ export const connect = action({
 
     if (!response.ok) {
       throw new ConvexError(
-        `Spotify authentication failed (${response.status}).`,
+        `Couldn't connect to Spotify (error ${response.status}). Try again in a moment.`,
       );
     }
 
@@ -224,7 +224,7 @@ export const connect = action({
     } = await response.json();
 
     if (!tokens.refresh_token) {
-      throw new ConvexError("Spotify did not provide a refresh token.");
+      throw new ConvexError("Spotify didn't finish connecting. Try connecting again.");
     }
 
     const encryptedAccessToken = await encryptSpotifyToken(tokens.access_token);
@@ -293,7 +293,7 @@ export const importPlaylist = action({
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
-      throw new ConvexError("You must be signed in.");
+      throw new ConvexError("Please sign in to do this.");
     }
 
     const id = playlistId(link);
@@ -341,7 +341,7 @@ export const importPlaylist = action({
           .catch(() => null);
         if (failure?.error === "invalid_grant") throw await forgetConnection();
         throw new ConvexError(
-          `Spotify token refresh failed (${refreshResponse.status}). Please reconnect Spotify if authorization has expired.`,
+          `Couldn't refresh your Spotify connection (error ${refreshResponse.status}). Try again in a moment. If it keeps happening, disconnect Spotify in Profile and connect it again.`,
         );
       }
 
@@ -371,7 +371,7 @@ export const importPlaylist = action({
 
       if (!updated) {
         throw new ConvexError(
-          "Spotify connection changed during refresh. Please try again.",
+          "Your Spotify connection changed just now. Please try again.",
         );
       }
       encryptedAccessToken = refreshedCiphertext;
@@ -389,7 +389,7 @@ export const importPlaylist = action({
     if (metadataResponse.status === 401) throw await forgetConnection();
     if (!metadataResponse.ok) {
       throw new ConvexError(
-        `Spotify playlist unavailable (${metadataResponse.status}).`,
+        `Couldn't open that Spotify playlist (error ${metadataResponse.status}). Check the link and try again.`,
       );
     }
 
@@ -403,7 +403,7 @@ export const importPlaylist = action({
     if (response.status === 401) throw await forgetConnection();
     if (!response.ok) {
       throw new ConvexError(
-        `Spotify denied access to playlist songs (${response.status}).`,
+        `Spotify wouldn't share that playlist's songs (error ${response.status}). Check you can open it in Spotify.`,
       );
     }
 

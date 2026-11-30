@@ -73,12 +73,12 @@ export const saveAll = mutation({
     const names = new Set<string>();
     for (const tag of tags) {
       const name = tag.name.trim();
-      if (!name) throw new ConvexError("Every tag needs a name.");
+      if (!name) throw new ConvexError("Give every tag a name.");
       const saved = tag.id ? rowsById.get(tag.id) : undefined;
       const list = tag.list ?? (saved ? tagListOf(saved) : "events");
       const key = nameKey(list, name);
       const listLabel = list === "weeklies" ? "Weeklies" : "Other events";
-      if (names.has(key)) throw new ConvexError(`Duplicate tag "${name}" in ${listLabel}.`);
+      if (names.has(key)) throw new ConvexError(`${listLabel} has "${name}" twice. Give each tag a different name.`);
       const conflict = existingByName.get(key);
       if (conflict !== undefined && conflict !== tag.id) {
         throw new ConvexError(`${listLabel} already has a tag named "${name}".`);

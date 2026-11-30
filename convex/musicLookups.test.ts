@@ -69,7 +69,7 @@ describe("spotify.getTrack", () => {
       "https://open.spotify.com/playlist/abc",
     ]) {
       await expect(t.action(api.spotify.getTrack, { link })).rejects.toThrow(
-        "Invalid Spotify track URL.",
+        "That doesn't look like a Spotify song link.",
       );
     }
     expect(fetchMock).not.toHaveBeenCalled();
@@ -79,18 +79,18 @@ describe("spotify.getTrack", () => {
     const t = signedIn();
     vi.stubEnv("SPOTIFY_CLIENT_SECRET", "");
     await expect(t.action(api.spotify.getTrack, { link: TRACK })).rejects.toThrow(
-      "Spotify credentials are not configured.",
+      "Spotify isn't set up for The SHED yet. Let an admin know.",
     );
     vi.stubEnv("SPOTIFY_CLIENT_SECRET", "secret");
     fetchMock.mockResolvedValueOnce(json({}, 400));
     await expect(t.action(api.spotify.getTrack, { link: TRACK })).rejects.toThrow(
-      "Spotify authentication failed (400).",
+      "Couldn't connect to Spotify (error 400).",
     );
     fetchMock
       .mockResolvedValueOnce(json({ access_token: "token" }))
       .mockResolvedValueOnce(json({}, 404));
     await expect(t.action(api.spotify.getTrack, { link: TRACK })).rejects.toThrow(
-      "Spotify track lookup failed (404).",
+      "Couldn't look up that song on Spotify (error 404).",
     );
   });
 });
@@ -167,10 +167,10 @@ describe("spotify.searchTracks", () => {
     );
     await expect(
       newConvex().action(api.spotify.searchTracks, { query: "morning" }),
-    ).rejects.toThrow("You must be signed in.");
+    ).rejects.toThrow("Please sign in to do this.");
     fetchMock.mockResolvedValueOnce(json({ access_token: "token" })).mockResolvedValueOnce(json({}, 429));
     await expect(t.action(api.spotify.searchTracks, { query: "morning" })).rejects.toThrow(
-      "Spotify search failed (429).",
+      "Spotify search isn't working right now (error 429).",
     );
   });
 });
@@ -339,8 +339,8 @@ describe("youtube.importPlaylist", () => {
     for (const [link, message] of [
       ["not a url", "Please enter a valid YouTube playlist URL."],
       ["https://example.com/playlist?list=PL1", "Please enter a valid YouTube playlist URL."],
-      ["https://www.youtube.com/watch?v=abcdefghijk", "Invalid YouTube playlist ID."],
-      ["https://music.youtube.com/playlist?list=bad!id", "Invalid YouTube playlist ID."],
+      ["https://www.youtube.com/watch?v=abcdefghijk", "That doesn't look like a YouTube playlist link."],
+      ["https://music.youtube.com/playlist?list=bad!id", "That doesn't look like a YouTube playlist link."],
     ]) {
       await expect(t.action(api.youtube.importPlaylist, { link })).rejects.toThrow(message);
     }
@@ -351,16 +351,16 @@ describe("youtube.importPlaylist", () => {
     const t = signedIn();
     vi.stubEnv("YOUTUBE_API_KEY", "");
     await expect(t.action(api.youtube.importPlaylist, { link: PLAYLIST })).rejects.toThrow(
-      "YouTube API key is not configured.",
+      "YouTube isn't set up for The SHED yet. Let an admin know.",
     );
     vi.stubEnv("YOUTUBE_API_KEY", "key");
     fetchMock.mockResolvedValueOnce(json({}, 404));
     await expect(t.action(api.youtube.importPlaylist, { link: PLAYLIST })).rejects.toThrow(
-      "This playlist is unavailable.",
+      "Couldn't open that playlist.",
     );
     fetchMock.mockResolvedValueOnce(json({}, 500));
     await expect(t.action(api.youtube.importPlaylist, { link: PLAYLIST })).rejects.toThrow(
-      "YouTube playlist request failed (500).",
+      "Couldn't get that playlist from YouTube (error 500).",
     );
   });
 });

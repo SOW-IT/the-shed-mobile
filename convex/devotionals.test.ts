@@ -20,8 +20,8 @@ afterEach(() => {
 describe("devotionals", () => {
   test("requires authentication", async () => {
     const t = newConvex();
-    await expect(t.query(api.devotionals.byDate, { date: "2026-11-20" })).rejects.toThrow(/signed in/);
-    await expect(t.query(api.devotionals.byMonth, { year: 2026, month: 11 })).rejects.toThrow(/signed in/);
+    await expect(t.query(api.devotionals.byDate, { date: "2026-11-20" })).rejects.toThrow(/sign in/);
+    await expect(t.query(api.devotionals.byMonth, { year: 2026, month: 11 })).rejects.toThrow(/sign in/);
     await expect(
       t.mutation(api.devotionals.save, {
         date: "2026-11-20",
@@ -30,7 +30,7 @@ describe("devotionals", () => {
         prayerPoints: "",
         base: null,
       })
-    ).rejects.toThrow(/signed in/);
+    ).rejects.toThrow(/sign in/);
   });
 
   test("saves, updates, formats passages, deletes when cleared, and stays private per owner", async () => {
@@ -161,7 +161,7 @@ describe("devotionals", () => {
     expect(oct.map((r) => r.date)).toEqual(["2026-10-31"]);
 
     await expect(anna.query(api.devotionals.byMonth, { year: 2026, month: 13 })).rejects.toThrow(
-      /Invalid month/
+      /Pick a valid month/
     );
 
     const userId = await t.run((ctx) => ctx.db.insert("users", { email: ANNA, name: "Anna" }));

@@ -32,7 +32,7 @@ export const usePressScale = (pressedScale = 0.96) => {
 export const errorMessage = (e: unknown): string =>
   e instanceof ConvexError
     ? String(e.data)
-    : (friendlyErrorText(e) ?? (e instanceof Error ? e.message : "Something went wrong"));
+    : (friendlyErrorText(e) ?? (e instanceof Error ? e.message : "Something went wrong. Please try again."));
 
 export const runBusy = async (
   busy: boolean,

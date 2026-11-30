@@ -336,7 +336,7 @@ export const enable = mutation({
   handler: async (ctx, args) => {
     const { email } = await requireProfile(ctx);
     const event = await ctx.db.get("events", args.eventId);
-    if (!event) throw new ConvexError("Event not found.");
+    if (!event) throw new ConvexError("We couldn't find that event. It may have been deleted.");
     if (event.checkIn) return event.checkIn.token;
     const token = newToken();
     await ctx.db.patch("events", event._id, { checkIn: { token, enabledAt: Date.now(), enabledBy: email } });
@@ -356,7 +356,7 @@ export const disable = mutation({
   handler: async (ctx, args) => {
     const { email } = await requireProfile(ctx);
     const event = await ctx.db.get("events", args.eventId);
-    if (!event) throw new ConvexError("Event not found.");
+    if (!event) throw new ConvexError("We couldn't find that event. It may have been deleted.");
     if (!event.checkIn) return null;
     await ctx.db.patch("events", event._id, { checkIn: undefined });
     await logAttendanceAction(ctx, {
@@ -422,7 +422,7 @@ const pendingRequest = async (ctx: MutationCtx, requestId: Id<"checkInRequests">
   if (!request) throw new ConvexError("That check-in has already been handled.");
   if (request.status !== "pending") throw new ConvexError("That check-in has already been handled.");
   const event = await ctx.db.get("events", request.eventId);
-  if (!event) throw new ConvexError("Event not found.");
+  if (!event) throw new ConvexError("We couldn't find that event. It may have been deleted.");
   return { request, event };
 };
 
@@ -481,7 +481,7 @@ export const confirmMatched = mutation({
   args: { requestIds: v.array(v.id("checkInRequests")) },
   handler: async (ctx, args) => {
     const { email } = await requireProfile(ctx);
-    if (args.requestIds.length > PENDING_LIMIT) throw new ConvexError("Confirm fewer at once.");
+    if (args.requestIds.length > PENDING_LIMIT) throw new ConvexError("That's too many to confirm at once. Confirm a few at a time.");
     let confirmed = 0;
     for (const requestId of new Set(args.requestIds)) {
       const request = await ctx.db.get("checkInRequests", requestId);

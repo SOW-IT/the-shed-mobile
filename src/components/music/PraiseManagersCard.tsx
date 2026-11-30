@@ -122,7 +122,7 @@ const PraiseManagersCard = ({
         visible={removing !== null}
         title={`Remove ${removing?.name ?? ""} as a Praise Manager?`}
         message="They'll stop reviewing songs straight away."
-        confirmLabel="Remove"
+        confirmLabel="Remove manager"
         onConfirm={() => {
           const person = removing;
           if (person) {
