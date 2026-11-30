@@ -1,4 +1,5 @@
-import { CAFE_BOT_NAME, CAFE_GAMES, cafeScore, hasCafeBot, isCafeGameKind, type Side } from "@shared/cafeGames";
+import { CAFE_BOT_NAME, hasCafeBot } from "@shared/cafeBots";
+import { CAFE_GAMES, cafeScore, isCafeGameKind, type Side } from "@shared/cafeGames";
 import { ConfirmDialog, Screen } from "@/components/ui";
 import { fonts } from "@/theme";
 import { storedValue } from "@/lib/deviceStorage";
@@ -364,7 +365,7 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
             <Plate side="b" names={names} active={false} winner={false} boxes={null} onRename={rename} calm idle bot={vsBot} />
           </View>
           <Opponent vsBot={vsBot} onChange={setVsBot} />
-          <Text style={[styles.lead, { color: c.muted }]}>{vsBot ? `Play against ${CAFE_BOT_NAME}, the Café's bot.` : "Pass the phone between turns."}</Text>
+          <Text style={[styles.lead, { color: c.muted }]}>{vsBot ? `Play against ${CAFE_BOT_NAME}, the Café's computer player.` : "Pass the phone between turns."}</Text>
           <GameTiles testPrefix="cafe-local" onPick={pick} only={vsBot ? hasCafeBot : undefined} />
         </View>
       )}

@@ -1,0 +1,57 @@
+appId: au.org.sow.theshed
+---
+# Café Games against Bot: the picker's "Play Bot" switch offers every game,
+# and in Tic-tac-toe Bot replies to your move.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-cafe
+    timeout: 30000
+- tapOn:
+    id: games-open-cafe
+- extendedWaitUntil:
+    visible:
+      id: cafe-local-picker-card
+    timeout: 20000
+- tapOn:
+    id: cafe-local-vs-bot
+- extendedWaitUntil:
+    visible: "Play against Bot, the Café's computer player."
+    timeout: 5000
+- assertVisible:
+    id: cafe-local-name-b
+    text: "Bot"
+- assertVisible:
+    id: cafe-local-fourInARow
+- assertVisible:
+    id: cafe-local-dotsAndBoxes
+- takeScreenshot: "${OUT}/check-cafe-bot-picker"
+- tapOn:
+    id: cafe-local-ticTacToe
+- extendedWaitUntil:
+    visible:
+      id: cafe-board-ticTacToe
+    timeout: 5000
+- assertVisible:
+    id: cafe-local-turn
+    text: "Your turn"
+- tapOn:
+    id: cafe-cell-4
+# While Bot thinks, the centre reads as "theirs" (it's Bot's go); once Bot
+# has replied it's yours again, so this only shows after the reply.
+- extendedWaitUntil:
+    visible: "Row 2, column 2, yours"
+    timeout: 5000
+- assertVisible:
+    id: cafe-local-turn
+    text: "Your turn"
+- takeScreenshot: "${OUT}/check-cafe-bot-replied"
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible: "This game ends if you leave."
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: cafe-local-picker-card
+    timeout: 5000

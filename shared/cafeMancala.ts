@@ -93,7 +93,7 @@ export const storeCount = (cells: readonly number[], mark: Mark) => cells[storeO
 export const MANCALA_BOT_SLIP = 0.2;
 
 /**
- * Cinna's pit: greedy, one move deep. An extra turn counts most, then a
+ * Bot's pit: greedy, one move deep. An extra turn counts most, then a
  * capture by its size, then stones into its own store; a pit that leaves the
  * other player a big capture next is marked down. It never plans its extra
  * turns, and now and then takes its second choice. Null when it has no move.

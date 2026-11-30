@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { applyMove, cafeBotMove, cafeScore, hasCafeBot, newBoard, timeOut, type CafeBoard, type MoveResult } from "./cafeGames";
+import { cafeBotMove, hasCafeBot } from "./cafeBots";
+import { applyMove, cafeScore, newBoard, timeOut, type CafeBoard, type MoveResult } from "./cafeGames";
 import { discCount, flipsFor, legalMoves, REVERSI_BOT_SLIP, reversiBotMove, reversiStart } from "./cafeReversi";
 
 const N = 8;
@@ -152,13 +153,12 @@ describe("passing and the end", () => {
   });
 });
 
-describe("Cinna, the bot", () => {
+describe("Bot", () => {
   const noSlip = () => 0.99;
 
-  test("plays Reversi and nothing else yet", () => {
+  test("plays Reversi", () => {
     expect(hasCafeBot("reversi")).toBe(true);
-    expect(hasCafeBot("fourInARow")).toBe(false);
-    expect(cafeBotMove("fourInARow", newBoard("fourInARow"), "a")).toBeNull();
+    expect(cafeBotMove("reversi", newBoard("reversi"), "a")).not.toBeNull();
   });
 
   test("always plays a legal move, and none when there isn't one", () => {
