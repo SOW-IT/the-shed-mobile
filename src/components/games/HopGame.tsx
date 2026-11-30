@@ -6,6 +6,7 @@ import {
   hopAt,
   hopPage,
   newHop,
+  ONE_BOUNCE_LOOK,
   pagePoints,
   previewHop,
   speedTone,
@@ -34,7 +35,7 @@ import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./Ga
 import type { Look } from "@shared/world";
 
 const c = fixedColours.games.hop;
-/** The night page's chalk: the light half of every dashed stroke. */
+/** The night page's chalk: the light half of a track's dashes. */
 const CHALK = c.page.night.ink;
 const SPEED_TONES = { slow: c.moving, mid: c.movingMid, fast: c.movingFast };
 const toneFor = (speed: number) => speedTone(speed, SPEED_TONES);
@@ -57,10 +58,7 @@ const MARK_UNITS = HOP_MARK_EVERY * HOP.unitsPerPoint;
 /** Clouds and stars are laid out in tiles this tall, the same tile the same way every time. */
 const TILE = 420;
 const BADGE_SECONDS = 1.6;
-/** A one-bounce platform's chalk rim, outside its dashes. */
-const RIM = 1.5;
-/** Dashes start this far apart along the BEST line and a track. */
-const BEST_DASH_EVERY = 15;
+/** Dashes start this far apart along a track. */
 const TRACK_DASH_EVERY = 11;
 
 /**
@@ -314,27 +312,23 @@ const Constellation = ({ tile, width, colour, opacity }: { tile: number; width: 
   );
 };
 
-/**
- * Your best when the run started: a dashed pencil line, ticked once you pass
- * it. Each dash is edged in ink or chalk (dashEdge), so the line stays clear
- * on every page, through dusk into night too.
- */
-const BestLine = ({ state, edge }: { state: HopState; edge: string }) => {
+/** Your best when the run started: a dashed pencil line, ticked once you pass it. */
+const BestLine = ({ state }: { state: HopState }) => {
   if (state.best <= 0) return null;
   const y = screenY(state, state.best * HOP.unitsPerPoint);
   if (y < -20 || y > state.height + 20) return null;
-  return <BestDashes best={state.best} width={state.width} crossed={state.bestAt !== null} edge={edge} />;
+  return <BestDashes best={state.best} width={state.width} crossed={state.bestAt !== null} />;
 };
 
 /** The BEST line itself, on the page (inside the Camera). */
-const BestDashes = memo(function BestDashes({ best, width, crossed, edge }: { best: number; width: number; crossed: boolean; edge: string }) {
-  const dashes = Math.ceil(width / BEST_DASH_EVERY);
+const BestDashes = memo(function BestDashes({ best, width, crossed }: { best: number; width: number; crossed: boolean }) {
+  const dashes = Math.ceil(width / 14);
   return (
-    <View style={[styles.best, { top: pageY(best * HOP.unitsPerPoint) - 2, width, opacity: crossed ? 0.45 : 1 }]} testID="hop-best-line" pointerEvents="none">
+    <View style={[styles.best, { top: pageY(best * HOP.unitsPerPoint) - 1, width, opacity: crossed ? 0.45 : 0.9 }]} testID="hop-best-line" pointerEvents="none">
       {Array.from({ length: dashes }, (_, i) => (
-        <View key={`dash-${i * BEST_DASH_EVERY}`} style={[styles.bestDash, { left: i * BEST_DASH_EVERY, backgroundColor: c.best, borderColor: edge }]} />
+        <View key={`dash-${i * 14}`} style={[styles.bestDash, { left: i * 14, backgroundColor: c.best }]} />
       ))}
-      <Text style={[styles.bestLabel, { color: c.best, textShadowColor: edge }]}>BEST</Text>
+      <Text style={[styles.bestLabel, { color: c.best }]}>BEST</Text>
     </View>
   );
 });
@@ -366,32 +360,24 @@ const fillOf = (kind: HopPlatform["kind"], speed: number | undefined) =>
         ? c.oneBounce
         : c.normal;
 
-/**
- * A platform. A one-bounce one is outlined in dashes: inked dashes inside a
- * thin chalk rim, so the dashes show on its cream and the rim on a dark page.
- * The dashed ring takes the place of the highlight, which the cream hides.
- */
+/** A platform. A one-bounce one is a cream pill with a dashed pencil outline (ONE_BOUNCE_LOOK). */
 const PlatformShape = memo(function PlatformShape({ kind, width, outline, speed }: { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number }) {
   return (
-  <View
-    style={[
-      styles.platform,
-      { width, backgroundColor: fillOf(kind, speed), borderColor: outline },
-      kind === "oneBounce" && styles.platformRimmed,
-    ]}
-  >
-    {kind === "oneBounce" ? (
-      <View style={[styles.dashedRing, { borderColor: outline }]} />
-    ) : (
+    <View
+      style={[
+        styles.platform,
+        { width, backgroundColor: fillOf(kind, speed), borderColor: outline },
+        kind === "oneBounce" && styles.platformDashed,
+      ]}
+    >
       <View style={[styles.platformStroke, { backgroundColor: c.oneBounce }]} />
-    )}
-    {kind === "breakable" ? (
-      <>
-        <View style={[styles.crack, styles.crackA, { left: width / 2 - 4, backgroundColor: c.crack }]} />
-        <View style={[styles.crack, styles.crackB, { left: width / 2 + 2, backgroundColor: c.crack }]} />
-      </>
-    ) : null}
-  </View>
+      {kind === "breakable" ? (
+        <>
+          <View style={[styles.crack, styles.crackA, { left: width / 2 - 4, backgroundColor: c.crack }]} />
+          <View style={[styles.crack, styles.crackB, { left: width / 2 + 2, backgroundColor: c.crack }]} />
+        </>
+      ) : null}
+    </View>
   );
 });
 
@@ -457,12 +443,12 @@ const Item = ({ kind }: { kind: BoostKind }) =>
 
 /**
  * A moving platform's pencil track, drawn dash by dash: a dashed border on
- * one side only comes out solid on iOS. Each dash is edged like the BEST
- * line's.
+ * one side only comes out solid on iOS. Each dash is edged in ink by day and
+ * chalk by night (dashEdge), so the track stays clear on every page.
  */
 const Track = memo(function Track({ left, top, width, colour, edge }: { left: number; top: number; width: number; colour: string; edge: string }) {
   return (
-    <View style={[styles.track, { left, top, width }]}>
+    <View style={[styles.track, { left, top, width }]} testID="hop-track">
       {Array.from({ length: Math.ceil(width / TRACK_DASH_EVERY) }, (_, i) => (
         <View key={`dash-${i * TRACK_DASH_EVERY}`} style={[styles.trackDash, { left: i * TRACK_DASH_EVERY, backgroundColor: colour, borderColor: edge }]} />
       ))}
@@ -690,7 +676,7 @@ const Scene = ({ state, look }: { state: HopState; look: Look | null }) => {
       <Camera state={state}>
         <Marks state={state} colour={page.mark} />
         <Doodles state={state} page={page} weights={weights} />
-        <BestLine state={state} edge={edge} />
+        <BestLine state={state} />
         <Platforms state={state} outline={c.outline} edge={edge} />
         {state.effects.map((effect) => (
           <Effect key={effect.id} effect={effect} state={state} outline={c.outline} />
@@ -904,18 +890,16 @@ const styles = StyleSheet.create({
   star: { position: "absolute", width: 10, height: 10, alignItems: "center", justifyContent: "center" },
   starBar: { position: "absolute", width: 10, height: 2, borderRadius: 1 },
   starBarTurned: { transform: [{ rotate: "90deg" }] },
-  best: { position: "absolute", left: 0, height: 4 },
-  bestDash: { position: "absolute", top: 0, width: 10, height: 4, borderRadius: 2, borderWidth: 1 },
-  bestLabel: { position: "absolute", right: 8, top: -16, fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
+  best: { position: "absolute", left: 0, height: 2 },
+  bestDash: { position: "absolute", top: 0, width: 8, height: 2, borderRadius: 1 },
+  bestLabel: { position: "absolute", right: 8, top: -17, fontFamily: fonts.display, fontSize: 13, letterSpacing: 1 },
   bestBadge: { position: "absolute", right: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, borderWidth: 1.5 },
   bestBadgeText: { fontSize: 12, fontWeight: "700" },
   track: { position: "absolute", height: 4, overflow: "hidden" },
   trackDash: { position: "absolute", top: 0, width: 7, height: 4, borderRadius: 2, borderWidth: 1 },
   platformAt: { position: "absolute", left: 0, top: 0, width: PW, height: PH, transformOrigin: "top center" },
   platform: { width: PW, height: PH, borderRadius: PH / 2, borderWidth: 2, overflow: "hidden" },
-  /** A one-bounce platform's chalk rim, round its dashed ring. */
-  platformRimmed: { borderWidth: RIM, borderColor: CHALK },
-  dashedRing: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: (PH - 2 * RIM) / 2, borderWidth: 2.5, borderStyle: "dashed" },
+  platformDashed: ONE_BOUNCE_LOOK,
   platformStroke: { position: "absolute", left: 8, right: 14, top: 2, height: 2, borderRadius: 1, opacity: 0.45 },
   crack: { position: "absolute", top: 0, width: 2, height: PH },
   crackA: { transform: [{ rotate: "24deg" }] },
