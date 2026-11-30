@@ -1,0 +1,3 @@
+### Fixed
+- **The World stays light while nobody's moving.** People standing about still breathe and sway, but the phone now moves them on its animation thread instead of drawing the whole World again 15 times a second. An idle Garden went from 15 redraws a second to none, and on the web from about 190 ms of work a second to about 5, with almost no memory churned. Someone paddling in the pond redraws only themselves.
+- **The mahjong table redraws only when the game changes.** The turn timer keeps its own clock, so the table no longer redraws every quarter of a second: on the web its work fell from about 220 ms a second to about 30.
