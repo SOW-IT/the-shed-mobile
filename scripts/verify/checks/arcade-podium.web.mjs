@@ -131,6 +131,17 @@ try {
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
     return id("world-arcade").waitFor({ timeout: 20_000 }).then(() => true, () => false);
   };
+  /**
+   * Somewhere on the lawn a few steps to your right, to walk to. Never on the
+   * arcade's games: with more games the panel reaches further, and a tap on a
+   * row would open that game instead (Snakes' row did, #670).
+   */
+  const awayFrom = async (me, stage) => {
+    const point = { x: me.x + me.width / 2 + stage.width * 0.35, y: me.y + me.height / 2 - 60 };
+    const panel = await id("world-arcade").boundingBox().catch(() => null);
+    const onPanel = panel && point.x >= panel.x && point.x <= panel.x + panel.width && point.y >= panel.y && point.y <= panel.y + panel.height;
+    return onPanel ? { x: point.x, y: Math.max(stage.y + 20, panel.y - 30) } : point;
+  };
   await expect("tapping the arcade walks you there and opens its games", tapArcade());
   await page.waitForTimeout(1_000);
   await page.screenshot({ path: `${OUT}/arcade-in-range.png` });
@@ -157,7 +168,8 @@ try {
     return true;
   });
   await expect("by the arcade, its games are open before the tap away", takingTaps);
-  await page.mouse.click(me.x + me.width / 2 + farStage.width * 0.35, me.y + me.height / 2 - 60);
+  const away = await awayFrom(me, farStage);
+  await page.mouse.click(away.x, away.y);
   await expect("walking away from the arcade closes its games", id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
   const closedIn = await page.evaluate(() => window.__arcadeClose.gone - window.__arcadeClose.tap);
   console.log(`  the arcade's games started closing ${Math.round(closedIn)}ms after the tap away`);
@@ -169,7 +181,8 @@ try {
   // beside the arcade has its panel close on the first walk ("the arcade stays open while you walk"
   // failed one run in three when this check ran three times in a row).
   const end = await id("world-me").boundingBox();
-  await page.mouse.click(end.x + end.width / 2 + farStage.width * 0.35, end.y + end.height / 2 - 60);
+  const leave = await awayFrom(end, farStage);
+  await page.mouse.click(leave.x, leave.y);
   // The server has where the walk ends as it starts, so there's nothing more to wait for.
   await id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).catch(() => {});
 } catch (error) {
