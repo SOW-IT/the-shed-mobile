@@ -177,7 +177,9 @@ export const SlicerGame = ({
   // Each finger is its own blade; a finger lifting ends its swipe.
   const track = (event: GestureResponderEvent, ended: boolean) => {
     const state = sim.current;
-    if (!state || latest.current.session.phase !== "playing") return;
+    const current = latest.current.session;
+    // Nothing slices while the run is paused (the leave dialog is up).
+    if (!state || current.phase !== "playing" || current.paused) return;
     const fallback = now();
     const native = event.nativeEvent;
     const gone = ended ? native.changedTouches.map((touch) => touch.identifier) : [];
