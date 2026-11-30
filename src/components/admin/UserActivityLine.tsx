@@ -2,8 +2,7 @@ import { api } from "@convex/_generated/api";
 import { compareVersions } from "@shared/appLinks";
 import { timeAgo } from "@shared/datetime";
 import type { FunctionReturnType } from "convex/server";
-import { Fragment } from "react";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import { typography, useAppTheme } from "@/theme";
 
 type UserActivity = NonNullable<FunctionReturnType<typeof api.admin.userActivity>>[number];
@@ -49,18 +48,13 @@ export const UserActivityLine = ({
   }
   if (segments.length === 0) return null;
   return (
-    <Text
-      accessibilityLabel={segments.map((segment) => segment.spoken).join(", ")}
-      style={[typography.caption, { color: t.muted }]}
-    >
-      {segments.map((segment, index) => (
-        <Fragment key={segment.key}>
-          {index > 0 ? " · " : ""}
-          <Text style={segment.behind ? { color: t.warning, fontWeight: "700" } : undefined}>
-            {segment.text}
-          </Text>
-        </Fragment>
+    // Each app version, and when they were last online, on a line of its own.
+    <View accessible accessibilityLabel={segments.map((segment) => segment.spoken).join(", ")}>
+      {segments.map((segment) => (
+        <Text key={segment.key} style={[typography.caption, { color: t.muted }, segment.behind && { color: t.warning, fontWeight: "700" }]}>
+          {segment.text}
+        </Text>
       ))}
-    </Text>
+    </View>
   );
 };

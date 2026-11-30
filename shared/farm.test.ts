@@ -27,6 +27,7 @@ import {
   sellPrice,
   stackKey,
   stackLabel,
+  wiltLine,
   sydneyMidnight,
   timeLeft,
 } from "./farm";
@@ -179,12 +180,12 @@ describe("Sydney midnights across daylight saving", () => {
 
 describe("the plant card", () => {
   test("says the crop, the time left and the wilts", () => {
-    expect(plantCard(tomato([day(2) + 1]), day(2) + 2 * HOUR)).toBe("Tomato · 3 days left · wilted 1×");
-    expect(plantCard(tomato([]), AT)).toBe("Tomato · 5 days left");
-    expect(plantCard(tomato([]), AT - 30_000)).toBe("Tomato · 5 days left");
-    expect(plantCard({ crop: "lettuce", plantedAt: AT, waterings: [] }, day(1) - 4 * HOUR)).toBe("Lettuce · 4h left");
-    expect(plantCard({ crop: "lettuce", plantedAt: AT, waterings: [] }, day(1))).toBe("Lettuce · ready");
-    expect(plantCard(tomato([]), day(5))).toBe("Tomato · died · wilted 3×");
+    expect(plantCard(tomato([day(2) + 1]), day(2) + 2 * HOUR)).toBe("Tomato, 3 days left, wilted 1×");
+    expect(plantCard(tomato([]), AT)).toBe("Tomato, 5 days left");
+    expect(plantCard(tomato([]), AT - 30_000)).toBe("Tomato, 5 days left");
+    expect(plantCard({ crop: "lettuce", plantedAt: AT, waterings: [] }, day(1) - 4 * HOUR)).toBe("Lettuce, 4h left");
+    expect(plantCard({ crop: "lettuce", plantedAt: AT, waterings: [] }, day(1))).toBe("Lettuce, ready");
+    expect(plantCard(tomato([]), day(5))).toBe("Tomato, died, wilted 3×");
   });
 
   test("time left in days, then hours", () => {
@@ -239,8 +240,10 @@ describe("prices", () => {
 
   test("stacks are named by condition", () => {
     expect(stackLabel("tomato", 0)).toBe("Tomato");
-    expect(stackLabel("tomato", 1)).toBe("Tomato · wilted once");
-    expect(stackLabel("tomato", 2)).toBe("Tomato · wilted twice");
+    expect(stackLabel("tomato", 1)).toBe("Tomato, wilted once");
+    expect(stackLabel("tomato", 2)).toBe("Tomato, wilted twice");
+    expect(wiltLine(0)).toBeNull();
+    expect(wiltLine(1)).toBe("Wilted once");
   });
 
   test("seeds list in crop order, without empty ones", () => {

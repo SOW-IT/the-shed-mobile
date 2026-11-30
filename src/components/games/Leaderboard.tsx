@@ -187,9 +187,11 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
       <Card style={styles.list}>
         {GAME_IDS.map((game, index) => {
           const row = hub?.find((entry) => entry.game === game);
-          const leader = row?.leader
-            ? // Named as on the board's own rows: in full, whatever the World's Names setting (leaderboardName). Only the podium's figures follow that setting.
-              `${leaderboardName({ name: row.leader.name, isMe: false })} · ${row.leader.score.toLocaleString()}`
+          // Named as on the board's own rows: in full, whatever the World's Names setting (leaderboardName). Only the podium's figures follow that setting.
+          const leaderName = row?.leader ? leaderboardName({ name: row.leader.name, isMe: false }) : null;
+          const leaderScore = row?.leader ? row.leader.score.toLocaleString() : null;
+          const leader = leaderName
+            ? `${leaderName}, ${leaderScore}`
             : row
               ? "No scores yet"
               : !offline
@@ -232,8 +234,13 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
                 <View style={styles.hubLine}>
                   {row?.leader ? <Ionicons name="trophy" size={12} color={t.accent} /> : null}
                   <Text style={[typography.caption, styles.hubLineText, { color: t.muted }]} numberOfLines={1} testID={`leaderboard-hub-leader-${game}`}>
-                    {leader}
+                    {leaderName ?? leader}
                   </Text>
+                  {leaderScore ? (
+                    <Text style={[typography.caption, styles.hubScore, { color: t.text }]} testID={`leaderboard-hub-leader-score-${game}`}>
+                      {leaderScore}
+                    </Text>
+                  ) : null}
                 </View>
                 {waiting ? (
                   <View style={styles.hubLine}>
@@ -431,6 +438,7 @@ const styles = StyleSheet.create({
   hubTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   hubLine: { flexDirection: "row", alignItems: "center", gap: 4 },
   hubLineText: { flexShrink: 1 },
+  hubScore: { marginLeft: 4, fontWeight: "700", fontVariant: ["tabular-nums"] },
   place: { paddingHorizontal: spacing.sm, height: 24, borderRadius: radius.full, justifyContent: "center" },
   logos: { flexGrow: 0 },
   logoRow: { flexGrow: 1, justifyContent: "center", gap: LOGO_GAP, paddingHorizontal: LOGO_PAD },

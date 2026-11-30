@@ -1,7 +1,7 @@
 import { useOffline } from "@/hooks/useOffline";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
-import { bestLine } from "@/lib/games/leaderboardHub";
+import { bestFigures } from "@/lib/games/leaderboardHub";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -24,19 +24,6 @@ import { useNowPlaying, type NowPlaying } from "./usePlayingNow";
 const { hud, glass, gold } = worldColours;
 
 type GamesTarget = GameId | "leaderboard";
-
-// One plain line under each game's name. The how-to-play text
-// (GAME_INFO.blurb) stays on the game's start card.
-const GAME_LINES: Record<GameId, string> = {
-  shooter: "Fly and shoot.",
-  runner: "Run and jump.",
-  flappy: "Tap through the gaps.",
-  glider: "Swoop over the hills before dark.",
-  hop: "Bounce up the page as high as you can.",
-  chase: "Run the garden paths. Josh K., Wilfred T. and Josh Q. are after you.",
-  crossing: "Hop across the garden, past tractors, mowers and the garden train.",
-  slicer: "Swipe to slice the Garden's produce. Mind the bees.",
-};
 
 /** The World's panels let the garden show through, blurred, on the web. */
 const blurBehind = (Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {}) as unknown as ViewStyle;
@@ -147,10 +134,9 @@ export const GamesPanelHeader = ({
 
 const FACE = 26;
 
-/** Who's in a game right now: their World faces, then their names and how many. */
+/** Who's in a game right now: their World faces (a card says their names aloud, in its label). */
 const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (name: string) => string; testID: string }) => {
   const art = useAvatarArt(entry.players.some((p) => p.look !== null));
-  const names = entry.players.map((p) => nameOf(p.name));
   return (
     <View style={styles.playing} testID={testID}>
       <View style={styles.faces}>
@@ -164,9 +150,6 @@ const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (nam
           </View>
         ))}
       </View>
-      <Text style={styles.playingText} numberOfLines={2}>
-        {playingLine(names, entry.count, entry.more)}
-      </Text>
     </View>
   );
 };
@@ -179,11 +162,8 @@ export const MenuRow = ({
   label,
   title,
   detail,
-  meta,
   status,
   statusLive = false,
-  playing,
-  playingLabel,
   onPress,
   testID,
   style,
@@ -194,15 +174,11 @@ export const MenuRow = ({
   /** In place of the chevron: a button or a chip. */
   trailing?: ReactNode;
   title: string;
-  detail: string;
-  /** A short figure on the right, such as your best. */
-  meta?: string;
+  /** Under the title; a list puts each value on a line of its own. */
+  detail: string | readonly string[];
   /** A line under the detail, such as who's online, with a green dot when it's anyone. */
   status?: string;
   statusLive?: boolean;
-  /** Who's playing it right now, and that said aloud. */
-  playing?: ReactNode;
-  playingLabel?: string;
   /** Left out for a row that's only a line of information. */
   onPress?: () => void;
   /** What VoiceOver says, when the title and figures aren't the whole of it. */
@@ -210,7 +186,7 @@ export const MenuRow = ({
   testID: string;
   style?: object | null;
 }) => {
-  const said = label ?? [title, meta, status, playingLabel].filter(Boolean).join(", ");
+  const said = label ?? [title, status].filter(Boolean).join(", ");
   return (
     <Animated.View style={style}>
       <Pressable
@@ -228,19 +204,14 @@ export const MenuRow = ({
           </View>
         )}
         <View style={styles.text} accessible={onPress === undefined} accessibilityLabel={onPress ? undefined : said}>
-          {/* The figure sits on the title's line, so the lines under it keep the row's whole width. */}
-          <View style={styles.titleLine}>
-            <Text style={[styles.rowTitle, styles.shrink]} numberOfLines={1}>
-              {title}
+          <Text style={styles.rowTitle} numberOfLines={1}>
+            {title}
+          </Text>
+          {(typeof detail === "string" ? [detail] : detail).map((line) => (
+            <Text key={line} style={styles.rowNote}>
+              {line}
             </Text>
-            {meta ? (
-              <View style={styles.meta}>
-                <Text style={styles.metaText}>{meta}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={styles.rowNote}>{detail}</Text>
-          {playing}
+          ))}
           {status ? (
             <View style={styles.status}>
               <View style={[styles.dot, !statusLive && styles.dotOff]} />
@@ -254,9 +225,68 @@ export const MenuRow = ({
   );
 };
 
+type Card = {
+  key: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  figures?: { best: string; place: string | null } | null;
+  playing?: ReactNode;
+  playingLabel?: string;
+  onPress: () => void;
+  testID: string;
+};
+
 /**
- * The games, each with this device's best, as rows of a World panel. The
- * World row leads when there's one (outside the World, online).
+ * One game in the grid: its icon and name on the left, and at the top right
+ * your best with your place on its board under it. The whole card is the button.
+ */
+const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
+  const { figures } = card;
+  const said = [card.title, figures ? `best ${figures.best}` : null, figures?.place ? `${figures.place} place` : null, card.playingLabel]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <Animated.View style={[styles.cardSlot, style]}>
+      <Pressable
+        onPress={card.onPress}
+        accessibilityRole="button"
+        accessibilityLabel={said}
+        testID={card.testID}
+        style={({ pressed }) => [styles.card, pressed && styles.rowPressed]}
+      >
+        <View style={styles.cardTop}>
+          <View style={styles.icon}>
+            <Ionicons name={card.icon} size={19} color={glass.text} />
+          </View>
+          {figures ? (
+            <View style={styles.figures}>
+              <Text style={styles.cardBest} numberOfLines={1} testID={`${card.testID}-best`}>
+                {figures.best}
+              </Text>
+              {figures.place ? (
+                <Text style={styles.cardPlace} numberOfLines={1} testID={`${card.testID}-place`}>
+                  {figures.place}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {card.title}
+        </Text>
+        {card.playing}
+      </Pressable>
+    </Animated.View>
+  );
+};
+
+/** Pairs, for a grid of two a row; an odd last card keeps a gap beside it rather than stretching. */
+const pairs = <T,>(items: readonly T[]): T[][] =>
+  items.reduce<T[][]>((rows, item, i) => (i % 2 === 0 ? [...rows, [item]] : [...rows.slice(0, -1), [...rows[rows.length - 1], item]]), []);
+
+/**
+ * The games as a grid of cards, two a row, each with your best and your place
+ * on its board. The World row leads when there's one (outside the World, online).
  */
 export const GameRows = ({
   onOpen,
@@ -279,11 +309,26 @@ export const GameRows = ({
   usePreloadAvatarArt();
   const bests = useBests();
   const { isAuthenticated } = useConvexAuth();
-  // Your place on each board, beside your best: "Best 4,210 · 3rd".
+  // Your place on each board, under your best. One query for every game.
   const places = useQuery(api.gameScores.myPlaces, isAuthenticated ? {} : "skip");
   const waiting = useScoreQueue().length;
   const nowPlaying = useNowPlaying();
   const lead = onGarden ? 1 : 0;
+  const cards: Card[] = GAME_IDS.map((game) => {
+    const now = nowPlaying[game];
+    return {
+      key: game,
+      icon: GAME_ICONS[game],
+      title: GAME_INFO[game].title,
+      figures: bestFigures(bests[game], places, game),
+      playing: now ? <PlayingNow entry={now} nameOf={nameOf} testID={`games-playing-${game}`} /> : undefined,
+      playingLabel: now ? playingLine(now.players.map((p) => nameOf(p.name)), now.count, now.more) : undefined,
+      onPress: () => onOpen(game),
+      testID: `games-open-${game}`,
+    };
+  });
+  if (onCafe) cards.push({ key: "cafe", icon: "grid", title: "Café Games", onPress: onCafe, testID: "games-open-cafe" });
+  const grid = pairs(cards);
   return (
     <View style={styles.rows}>
       {onGarden ? (
@@ -298,32 +343,16 @@ export const GameRows = ({
           style={rowStyle?.(0)}
         />
       ) : null}
-      {GAME_IDS.map((game, i) => (
-        <MenuRow
-          key={game}
-          icon={GAME_ICONS[game]}
-          title={GAME_INFO[game].title}
-          detail={GAME_LINES[game]}
-          meta={bestLine(bests[game], places, game)}
-          playing={nowPlaying[game] ? <PlayingNow entry={nowPlaying[game]} nameOf={nameOf} testID={`games-playing-${game}`} /> : undefined}
-          playingLabel={nowPlaying[game] ? playingLine(nowPlaying[game].players.map((p) => nameOf(p.name)), nowPlaying[game].count, nowPlaying[game].more) : undefined}
-          onPress={() => onOpen(game)}
-          testID={`games-open-${game}`}
-          style={rowStyle?.(lead + i)}
-        />
+      {grid.map((row, r) => (
+        <View key={row[0].key} style={styles.gridRow}>
+          {row.map((card, c) => (
+            <GameCard key={card.key} card={card} style={rowStyle?.(lead + r * 2 + c)} />
+          ))}
+          {row.length === 1 ? <View style={styles.cardSlot} /> : null}
+        </View>
       ))}
-      {onCafe ? (
-        <MenuRow
-          icon="grid"
-          title="Café Games"
-          detail="Two players, one phone."
-          onPress={onCafe}
-          testID="games-open-cafe"
-          style={rowStyle?.(lead + GAME_IDS.length)}
-        />
-      ) : null}
       {waiting > 0 ? (
-        <Animated.View style={rowStyle?.(lead + GAME_IDS.length + (onCafe ? 1 : 0))}>
+        <Animated.View style={rowStyle?.(lead + cards.length)}>
           <Text style={styles.waiting}>
             {waiting === 1 ? "A score is" : `${waiting} scores are`} saved on this device, waiting to go on the leaderboard
             when you&apos;re online and signed in.
@@ -434,11 +463,8 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: glass.rowPressed },
   icon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   text: { flex: 1, gap: 2 },
-  titleLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  shrink: { flexShrink: 1 },
   rowTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
   rowNote: { fontSize: 12.5, color: glass.muted, fontWeight: "600" },
-  meta: { paddingHorizontal: 8, height: 22, borderRadius: 11, justifyContent: "center", backgroundColor: glass.rowPressed },
   status: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   playing: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
   faces: { flexDirection: "row" },
@@ -455,11 +481,17 @@ const styles = StyleSheet.create({
   },
   faceOver: { marginLeft: -8 },
   faceInitial: { fontFamily: fonts.display, fontSize: 12, color: hud.forest },
-  playingText: { flex: 1, fontSize: 12, color: glass.text, fontWeight: "800" },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: worldColours.lawn },
   dotOff: { backgroundColor: glass.muted },
   statusText: { fontSize: 12, color: glass.text, fontWeight: "800" },
-  metaText: { color: glass.text, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  gridRow: { flexDirection: "row", gap: 6 },
+  cardSlot: { flex: 1, flexBasis: 0 },
+  card: { flex: 1, minHeight: 96, gap: 8, padding: 10, borderRadius: 16, backgroundColor: glass.row },
+  cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 6 },
+  figures: { flexShrink: 1, alignItems: "flex-end" },
+  cardBest: { fontFamily: fonts.display, fontSize: 16, color: glass.text, fontVariant: ["tabular-nums"] },
+  cardPlace: { fontSize: 12.5, color: glass.muted, fontWeight: "800" },
+  cardTitle: { marginTop: "auto", fontFamily: fonts.display, fontSize: 16, color: glass.text },
   waiting: { fontSize: 12.5, lineHeight: 17, color: glass.muted, fontWeight: "600", paddingHorizontal: 6, paddingTop: 4 },
   notice: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.card, ...ink },
   noticeText: { fontFamily: fonts.display, fontSize: 14, color: hud.forest },

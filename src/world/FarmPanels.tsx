@@ -368,8 +368,9 @@ export const PlotOffer = ({
                   testID="world-plot-buy"
                   style={({ pressed }) => [styles.buy, (busy || short) && styles.buyOff, pressed && styles.pressed]}
                 >
+                  {short ? null : <Text style={styles.buyText}>Buy</Text>}
                   <GoldCoin size={18} />
-                  <Text style={styles.buyText}>{short ? `${price}` : `Buy · ${price}`}</Text>
+                  <Text style={styles.buyText}>{price}</Text>
                 </Pressable>
             </>
           )}
@@ -443,9 +444,9 @@ export const BuildingOffer = ({
             ))}
           </View>
           <View style={styles.facts}>
-            <Fact icon="add-circle-outline" text={`${animal.stages[0]} · ${animal.price}`} />
+            <Fact icon="add-circle-outline" text={animal.stages[0]} coins={animal.price} />
             <Fact icon="time-outline" text={`${animal.growDays}d`} />
-            <Fact icon="cash-outline" text={`${GOODS[animal.product].label} · ${animal.sells}`} />
+            <Fact icon="cash-outline" text={GOODS[animal.product].label} coins={animal.sells} />
           </View>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Pressable
@@ -456,8 +457,9 @@ export const BuildingOffer = ({
             testID="world-building-buy"
             style={({ pressed }) => [styles.buy, (busy || short) && styles.buyOff, pressed && styles.pressed]}
           >
+            {short ? null : <Text style={styles.buyText}>Buy</Text>}
             <GoldCoin size={18} />
-            <Text style={styles.buyText}>{short ? `${building.price}` : `Buy · ${building.price}`}</Text>
+            <Text style={styles.buyText}>{building.price}</Text>
           </Pressable>
         </Animated.View>
       )}
@@ -465,10 +467,17 @@ export const BuildingOffer = ({
   );
 };
 
-const Fact = ({ icon, text }: { icon: ComponentProps<typeof Ionicons>["name"]; text: string }) => (
-  <View style={styles.fact}>
+/** A fact about a building's animal, and what it costs or fetches in coins, after a coin. */
+const Fact = ({ icon, text, coins }: { icon: ComponentProps<typeof Ionicons>["name"]; text: string; coins?: number }) => (
+  <View style={styles.fact} accessible accessibilityLabel={coins === undefined ? text : `${text}, ${coins} coins`}>
     <Ionicons name={icon} size={12} color={glass.text} />
     <Text style={styles.factText}>{text}</Text>
+    {coins === undefined ? null : (
+      <>
+        <GoldCoin size={12} />
+        <Text style={styles.factText}>{coins}</Text>
+      </>
+    )}
   </View>
 );
 
@@ -477,7 +486,8 @@ const changed = (was: string, now: string) => {
   return name !== null && name !== was;
 };
 
-type SheetAnimal = { id: string; kind: string; name: string; status: string; stage: 0 | 1 | 2; mood: Mood };
+/** status: how it is doing, a value each ("Calf", "Hungry", "Day 2 of 5"), shown as tags. */
+type SheetAnimal = { id: string; kind: string; name: string; status: readonly string[]; stage: 0 | 1 | 2; mood: Mood };
 
 export const PenSheet = ({
   kind,
@@ -586,9 +596,15 @@ export const PenSheet = ({
                     <Text style={styles.name} numberOfLines={1}>
                       {a.name}
                     </Text>
-                    <Text style={styles.muted} numberOfLines={1}>
-                      {a.status}
-                    </Text>
+                    <View style={styles.tags} accessible accessibilityLabel={a.status.join(", ")}>
+                      {a.status.map((tag) => (
+                        <View key={tag} style={styles.tag}>
+                          <Text style={styles.tagText} numberOfLines={1}>
+                            {tag}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
                   <Pressable
                     onPress={() => {
@@ -672,11 +688,14 @@ const styles = StyleSheet.create({
   buyText: { color: hud.onAccent, fontWeight: "800", fontSize: 15 },
   herd: { flexDirection: "row", gap: 4, alignItems: "flex-end" },
   facts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: glass.row },
+  fact: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: glass.row },
   factText: { color: glass.text, fontSize: 12, fontWeight: "700" },
   iconText: { fontSize: 18 },
   animalRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row },
-  animalText: { flex: 1, gap: 1 },
+  animalText: { flex: 1, gap: 3 },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  tag: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: glass.row },
+  tagText: { color: glass.muted, fontSize: 12, fontWeight: "700" },
   renameBox: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   newRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 16, borderWidth: 2, borderStyle: "dashed", borderColor: glass.edge },
   input: { flex: 1, height: 38, paddingHorizontal: 12, borderRadius: 12, backgroundColor: glass.rowPressed, color: glass.text, fontSize: 15, fontWeight: "700" },

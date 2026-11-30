@@ -87,10 +87,17 @@ for (const size of SIZES) {
     // The arcade's games show your place beside your best.
     await page.goto(`${BASE}/world?sheet=arcade`);
     await id("world-arcade").waitFor();
+    await page.getByTestId("games-open-runner-place").waitFor({ timeout: 20_000 }).catch(() => {});
+    await expect("the arcade's Mystic Man card shows your best at its top right (2,050)", text("games-open-runner-best").then((t) => t === "2,050"));
+    await expect("and your place under it, on its own line (31st)", text("games-open-runner-place").then((t) => t === "31st"));
+    await expect("an unplayed game's card shows no score", (async () => (await page.getByTestId("games-open-shooter-best").count()) === 0)());
+    const cardsBox = async (game) => page.getByTestId(`games-open-${game}`).boundingBox();
+    const [first, second] = [await cardsBox("shooter"), await cardsBox("runner")];
     await expect(
-      "the arcade's Mystic Man row shows your place beside your best (Best 2,050 · 31st)",
-      page.getByTestId("games-open-runner").getByText(/Best 2,050 · 31st/).first().waitFor({ timeout: 20_000 }).then(() => true, () => false)
+      "the games sit two to a row, the same width",
+      first !== null && second !== null && Math.abs(first.y - second.y) < 2 && second.x > first.x + first.width - 1 && Math.abs(first.width - second.width) < 2
     );
+    await expect("a card is at least 44pt tall", first !== null && first.height >= 44);
 
     // The trophy turns the panel over to the hub, and the World stays behind.
     await id("games-open-leaderboard").click();
@@ -127,7 +134,7 @@ for (const size of SIZES) {
     await expect("the Leaderboard opens on the hub", seen("leaderboard-hub"));
     await expect("the hub has no board open", (async () => (await page.getByTestId("leaderboard-logos").count()) === 0)());
     await page.getByTestId("leaderboard-hub-leader-runner").getByText(/5,000/).first().waitFor({ timeout: 20_000 }).catch(() => {});
-    await expect("Mystic Man's row names its leader and their score", text("leaderboard-hub-leader-runner").then((t) => /\S+.* · 5,000/.test(t)));
+    await expect("Mystic Man's row names its leader and their score", Promise.all([text("leaderboard-hub-leader-runner"), text("leaderboard-hub-leader-score-runner")]).then(([who, score]) => /\S/.test(who) && !who.includes("·") && score === "5,000"));
     await page.getByTestId("leaderboard-hub-place-runner").getByText(/You/).first().waitFor({ timeout: 20_000 }).catch(() => {});
     await expect("Mystic Man's row gives your place (You: 31st)", text("leaderboard-hub-place-runner").then((t) => t === "You: 31st"));
     await expect("Sky Shooter's row says you've no score yet", text("leaderboard-hub-place-shooter").then((t) => t === "No score yet"));
