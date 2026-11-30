@@ -53,6 +53,8 @@ export type SnakesState = {
   obstacles: Obstacle[];
   /** The step a golden pumpkin was eaten on, and where: the "Nice!". */
   nice: { cell: number; step: number } | null;
+  /** What the last bite was and where, and the step it was on: drawn until the head reaches it. */
+  ate: { cell: number; kind: Produce | "golden" | "snail"; step: number } | null;
 };
 
 export const cellX = (cell: number) => cell % COLS;
@@ -252,6 +254,7 @@ export const newSnakes = (seed: number): SnakesState => {
     slowUntil: -Infinity,
     obstacles: [],
     nice: null,
+    ate: null,
   };
   // The first bite is on the middle row ahead, a few squares off: the way you're already going.
   state.food = { cell: cellAt(Math.floor(COLS / 2) + 3, cellY(body[0])), kind: pickProduce(state), until: Infinity };
@@ -309,23 +312,42 @@ export const tick = (state: SnakesState): SnakesState => {
   const tail = state.body[state.body.length - 1];
   next.body = eats ? [ahead, ...state.body] : [ahead, ...state.body.slice(0, -1)];
   next.from = { head, tail };
-  if (!eats) return next;
+  // Produce that had nowhere to go when it was last eaten gets another try each step.
+  if (!eats) return next.food.cell < 0 ? restock(next) : next;
 
   next.bites = state.bites + 1;
   if (ahead === next.golden?.cell) {
     next.score += SNAKES.golden.points;
     next.golden = null;
     next.nice = { cell: ahead, step: next.steps };
+    next.ate = { cell: ahead, kind: "golden", step: next.steps };
   } else if (ahead === next.snail?.cell) {
     next.score += SNAKES.snail.points;
     next.snail = null;
     next.slowUntil = time + SNAKES.snail.slow;
+    next.ate = { cell: ahead, kind: "snail", step: next.steps };
   } else {
     next.score += SNAKES.food.points;
+    next.ate = { cell: ahead, kind: next.food.kind, step: next.steps };
     next.food = { cell: -1, kind: next.food.kind, until: Infinity };
   }
   if (next.body.length >= CELLS) return { ...next, over: true, end: { kind: "full" } };
   return afterBite(next, time);
+};
+
+/**
+ * New produce, if it's been eaten, somewhere free. With nowhere free the
+ * garden is full and the run ends, unless a golden pumpkin or a snail is
+ * still out: the snake can eat it, or it goes and frees its square.
+ */
+const restock = (state: SnakesState): SnakesState => {
+  if (state.food.cell >= 0) return state;
+  const cell = freeSquareForFood(state);
+  if (cell >= 0) {
+    state.food = { cell, kind: pickProduce(state), until: Infinity };
+    return state;
+  }
+  return state.golden || state.snail ? state : { ...state, over: true, end: { kind: "full" } };
 };
 
 /** After a bite: new produce if it was eaten, maybe a special, and the garden's next obstacle. */
@@ -338,11 +360,8 @@ const afterBite = (state: SnakesState, time: number): SnakesState => {
       state.obstacles = [...state.obstacles, { cell, kind, at: time }];
     }
   }
-  if (state.food.cell < 0) {
-    const cell = freeSquareForFood(state);
-    if (cell < 0) return { ...state, over: true, end: { kind: "full" } };
-    state.food = { cell, kind: pickProduce(state), until: Infinity };
-  }
+  const stocked = restock(state);
+  if (stocked.over) return stocked;
   if (!state.golden && state.bites >= g.after && time - state.goldenAt >= g.gap && random(state) < g.chance) {
     const cell = freeSquareForFood(state);
     if (cell >= 0) {

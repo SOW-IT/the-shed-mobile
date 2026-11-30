@@ -263,19 +263,36 @@ const useBlink = (blinking: boolean, calm: boolean) => {
   return opacity;
 };
 
+const GoldenShape = () => (
+  <>
+    <Ball x={H} y={H + 2} r={11} fill={sc.golden} squash={0.82} />
+    <Ball x={H - 4} y={H + 2} r={4} fill={sc.goldenDark} ink={0} squash={1.9} />
+    <Ball x={H + 4} y={H + 2} r={4} fill={sc.goldenDark} ink={0} squash={1.9} />
+    <Ball x={H} y={H + 2} r={4} fill={sc.golden} ink={0} squash={2.1} />
+    <Ball x={H - 5} y={H - 1} r={2.5} fill={sc.goldenLight} ink={0} />
+    <View style={[styles.abs, { left: H - 1.5, top: H - 10, width: 3, height: 5, borderRadius: 1, backgroundColor: farm.stem }]} />
+    <Sparkle x={H + 10} y={H - 9} />
+    <Sparkle x={H - 11} y={H + 9} small />
+  </>
+);
+
+const SnailShape = () => (
+  <>
+    <View style={[styles.abs, { left: 3, top: H + 3, width: 22, height: 7, borderRadius: 4, backgroundColor: sc.snail, borderWidth: INK, borderColor: garden.ink }]} />
+    <View style={[styles.abs, { left: 20, top: H - 3, width: 2, height: 7, backgroundColor: garden.ink, transform: [{ rotate: "20deg" }] }]} />
+    <View style={[styles.abs, { left: 23, top: H - 5, width: 3, height: 3, borderRadius: 2, backgroundColor: garden.ink }]} />
+    <Ball x={H - 2} y={H} r={9} fill={sc.shell} />
+    <Ball x={H - 1} y={H + 1} r={5} fill={sc.shellLight} ink={1} />
+    <Ball x={H} y={H + 1.5} r={2} fill={sc.shell} ink={0} />
+  </>
+);
+
 const GoldenPiece = memo(function GoldenPiece({ cell, blinking, calm }: { cell: number; blinking: boolean; calm: boolean }) {
   const opacity = useBlink(blinking, calm);
   return (
     <PopIn cell={cell} calm={calm} testID="snakes-golden">
       <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
-        <Ball x={H} y={H + 2} r={11} fill={sc.golden} squash={0.82} />
-        <Ball x={H - 4} y={H + 2} r={4} fill={sc.goldenDark} ink={0} squash={1.9} />
-        <Ball x={H + 4} y={H + 2} r={4} fill={sc.goldenDark} ink={0} squash={1.9} />
-        <Ball x={H} y={H + 2} r={4} fill={sc.golden} ink={0} squash={2.1} />
-        <Ball x={H - 5} y={H - 1} r={2.5} fill={sc.goldenLight} ink={0} />
-        <View style={[styles.abs, { left: H - 1.5, top: H - 10, width: 3, height: 5, borderRadius: 1, backgroundColor: farm.stem }]} />
-        <Sparkle x={H + 10} y={H - 9} />
-        <Sparkle x={H - 11} y={H + 9} small />
+        <GoldenShape />
       </Animated.View>
     </PopIn>
   );
@@ -296,12 +313,7 @@ const SnailPiece = memo(function SnailPiece({ cell, blinking, calm }: { cell: nu
   return (
     <PopIn cell={cell} calm={calm} testID="snakes-snail">
       <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
-        <View style={[styles.abs, { left: 3, top: H + 3, width: 22, height: 7, borderRadius: 4, backgroundColor: sc.snail, borderWidth: INK, borderColor: garden.ink }]} />
-        <View style={[styles.abs, { left: 20, top: H - 3, width: 2, height: 7, backgroundColor: garden.ink, transform: [{ rotate: "20deg" }] }]} />
-        <View style={[styles.abs, { left: 23, top: H - 5, width: 3, height: 3, borderRadius: 2, backgroundColor: garden.ink }]} />
-        <Ball x={H - 2} y={H} r={9} fill={sc.shell} />
-        <Ball x={H - 1} y={H + 1} r={5} fill={sc.shellLight} ink={1} />
-        <Ball x={H} y={H + 1.5} r={2} fill={sc.shell} ink={0} />
+        <SnailShape />
       </Animated.View>
     </PopIn>
   );
@@ -553,6 +565,23 @@ const useStepProgress = (state: SnakesState, still: boolean) => {
   return progress;
 };
 
+/**
+ * What was just eaten, left where it was until the head gets there (a bite
+ * happens as the step starts; the head takes the step to slide in), then gone.
+ */
+const Eaten = ({ ate, p, n }: { ate: NonNullable<SnakesState["ate"]>; p: Animated.Value; n: number }) => {
+  const opacity = p.interpolate({ inputRange: [n - 1, n - 0.25, n], outputRange: [1, 1, 0], extrapolate: "clamp" });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      testID="snakes-eaten"
+      style={[styles.abs, { left: cellX(ate.cell) * CELL, top: cellY(ate.cell) * CELL, width: CELL, height: CELL, opacity }]}
+    >
+      {ate.kind === "golden" ? <GoldenShape /> : ate.kind === "snail" ? <SnailShape /> : PRODUCE_SHAPES[ate.kind]()}
+    </Animated.View>
+  );
+};
+
 const Items = memo(function Items({ state, calm }: { state: SnakesState; calm: boolean }) {
   const { food, golden, snail, time } = state;
   const blinking = (item: Item | null, blinks: number) => item !== null && timeLeft(item, time) <= blinks;
@@ -585,13 +614,16 @@ export const SnakesStage = ({
   /** A preview: the step held part way, nothing moving. */
   still?: boolean;
 }) => {
-  const calm = useBatterySaver();
+  // A preview is a still picture: nothing pops in, blinks or floats, whatever the setting.
+  const saver = useBatterySaver();
+  const calm = saver || still;
   const p = useStepProgress(state, still);
   // The field as big as the board's width allows, in the middle of its height.
   const scale = Math.min(width / OUTER.width, height / OUTER.height);
   const top = (height - OUTER.height * scale) / 2;
   const left = (width - OUTER.width * scale) / 2;
   const nice = state.nice && state.steps - state.nice.step < SNAKES.niceSteps ? state.nice : null;
+  const ate = state.ate && state.ate.step === state.steps && !state.over ? state.ate : null;
   return (
     <View pointerEvents="none" testID="snakes-board" style={{ width, height, backgroundColor: sc.lawn, overflow: "visible" }}>
       <Beyond height={height} top={top} />
@@ -600,6 +632,7 @@ export const SnakesStage = ({
         <Hedge />
         <View style={[styles.abs, { left: HEDGE, top: HEDGE, ...FIELD }]}>
           <Items state={state} calm={calm} />
+          {ate ? <Eaten key={ate.step} ate={ate} p={p} n={state.steps} /> : null}
           <Snake state={state} p={p} look={look} trail={trail} />
           {nice ? <Nice key={nice.step} cell={nice.cell} calm={calm} /> : null}
         </View>

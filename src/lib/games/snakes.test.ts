@@ -154,6 +154,45 @@ describe("eating and growing", () => {
   });
 });
 
+describe("a nearly full garden", () => {
+  /** The head at the top left heading right into produce, and the snake on every other square but `open`. */
+  const packed = (open: number[]): SnakesState => {
+    const head = cellAt(0, 0);
+    const food = cellAt(1, 0);
+    const body = [head];
+    for (let cell = 0; cell < COLS * ROWS; cell++) if (cell !== head && cell !== food && !open.includes(cell)) body.push(cell);
+    return { ...quiet(), body, dir: "right", food: { cell: food, kind: "tomato", until: Infinity } };
+  };
+
+  test("with nowhere left for produce, the run ends: the garden is full", () => {
+    const s = tick(packed([]));
+    expect(s.over).toBe(true);
+    expect(s.end).toEqual({ kind: "full" });
+  });
+
+  test("but not while a golden pumpkin is still out: it can be eaten, or it goes and frees its square", () => {
+    // The only open square is just past the produce, where a golden pumpkin is about to go.
+    const golden = cellAt(2, 0);
+    const s = tick({ ...packed([golden]), golden: { cell: golden, until: SNAKES.pace.first * 1.5 } });
+    expect(s.over).toBe(false);
+    expect(s.food.cell).toBe(-1);
+    // It goes before the next step, the head moves into its square without eating, and the
+    // tail moves on: the produce that had nowhere to go now does.
+    const next = tick(s);
+    expect(next.golden).toBeNull();
+    expect(next.over).toBe(false);
+    expect(next.food.cell).toBeGreaterThanOrEqual(0);
+    expect(next.body).not.toContain(next.food.cell);
+  });
+
+  test("a bite is remembered with where it was and what it was, for drawing it until the head arrives", () => {
+    const s = tick({ ...quiet(), food: { cell: cellAt(4, MID), kind: "carrot", until: Infinity } });
+    expect(s.ate).toEqual({ cell: cellAt(4, MID), kind: "carrot", step: 1 });
+    const golden = tick({ ...quiet(), golden: { cell: cellAt(4, MID), until: 9 } });
+    expect(golden.ate).toEqual({ cell: cellAt(4, MID), kind: "golden", step: 1 });
+  });
+});
+
 describe("what ends the run", () => {
   test("the hedge: running off the field ends it, the snake where it was", () => {
     const s = advanceTo(quiet(), 60);

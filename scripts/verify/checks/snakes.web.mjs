@@ -70,6 +70,18 @@ const until = async (ok, ms = 8000) => {
   return ok();
 };
 
+/** True once the head is where it was a moment ago, twice running: the slide under way has finished. */
+const stillHead = (page) => {
+  let last = null;
+  let same = 0;
+  return until(async () => {
+    const now = await head(page);
+    same = last && Math.abs(now.x - last.x) < 0.5 && Math.abs(now.y - last.y) < 0.5 ? same + 1 : 0;
+    last = now;
+    return same >= 2;
+  }, 5000);
+};
+
 await run("play", { width: 390, height: 844 }, async (page) => {
   await page.goto(`${BASE}/games`);
   await id(page, "games-open-snakes").click();
@@ -137,9 +149,10 @@ await run("play", { width: 390, height: 844 }, async (page) => {
   // The back button pauses and asks.
   await page.getByRole("button", { name: "Back to the games" }).click();
   await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
-  // The step already under way finishes its slide; then nothing moves.
-  await pause(400);
+  // The step already under way finishes its slide; once the head has stopped, nothing moves.
+  await expect(page, "the snake comes to rest while the dialog is up", stillHead(page));
   const paused = await head(page);
+  // Watched for a while: still where it stopped.
   await pause(800);
   await expect(page, "the snake waits while the dialog is up", Math.abs((await head(page)).x - paused.x) < square * 0.2);
   await page.getByText("Continue", { exact: true }).first().click();
