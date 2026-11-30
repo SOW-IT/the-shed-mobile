@@ -9,7 +9,11 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "../check-deploy-or
 const WORKFLOW = join(dirname(fileURLToPath(import.meta.url)), "../../.github/workflows/deploy-order.yml");
 
 let repo;
-afterEach(() => rmSync(repo, { recursive: true, force: true }));
+// The workflow test makes no repo, so it can run on its own (-t) too.
+afterEach(() => {
+  if (repo) rmSync(repo, { recursive: true, force: true });
+  repo = undefined;
+});
 
 const git = (...args) =>
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
