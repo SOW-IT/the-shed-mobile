@@ -5,8 +5,9 @@
 // half of the board and sliding across the middle, a second finger taking
 // over from the first, the leave dialog pausing the run, the BEST line crossed once, the
 // fall-off ending, Space not restarting while you're still mashing, the
-// leaderboard and back, a tap steering within a few frames, and a tall
-// phone and a wide desktop window. The run that ends plays itself
+// leaderboard and back, a tap steering within a few frames, a tall
+// phone and a wide desktop window, and the dashed strokes' contrast with the
+// page from day through dusk to night. The run that ends plays itself
 // (?autoplay=, test builds only), a practice run that isn't saved.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -505,12 +506,69 @@ await run("climb", { width: 390, height: 844 }, async (page) => {
   }
 });
 
+// The dashed strokes from day, through dusk into night (Hop at a height,
+// ?preview=at4500): a one-bounce platform's inked dashes in their chalk rim,
+// a track's and the BEST line's edged dashes. A still frame on the page's
+// own clock, stood still, so it is the same picture every run. Each stroke's
+// contrast with the page behind it is read off the drawn colours and must
+// reach 3:1 (DASH_CONTRAST_FLOOR, which hopDashes.test.ts walks height by
+// height). Read these: at every height the dotted outline is easy to see.
+const OUTLINE_HEIGHTS = [1000, 4000, 4300, 4500, 4700, 5000, 6500];
+const rgb = (css) => (css.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+const luminance = (css) => {
+  const [r, g, b] = rgb(css).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+for (const [size, viewport] of [["se", { width: 375, height: 667 }], ["promax", { width: 430, height: 932 }]]) {
+  await run(`outline-${size}`, viewport, async (page) => {
+    await page.clock.install();
+    const readings = [];
+    for (const height of OUTLINE_HEIGHTS) {
+      await page.goto(`${BASE}/games/hop?preview=at${height}`);
+      await id(page, "hop-scene").waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+      await drawn(page);
+      const drawnColours = await page.evaluate(() => {
+        const scene = document.querySelector('[data-testid="hop-scene"]');
+        const paper = getComputedStyle(scene.firstElementChild).backgroundColor;
+        const oneBounce = scene.querySelector('[data-testid="hop-platform-oneBounce"] > div');
+        const ring = oneBounce?.firstElementChild;
+        const bestDash = scene.querySelector('[data-testid="hop-best-line"] > div');
+        return {
+          paper,
+          rim: oneBounce ? getComputedStyle(oneBounce).borderTopColor : null,
+          dash: ring ? getComputedStyle(ring).borderTopColor : null,
+          dashed: ring ? getComputedStyle(ring).borderTopStyle : null,
+          best: bestDash ? getComputedStyle(bestDash).backgroundColor : null,
+          bestEdge: bestDash ? getComputedStyle(bestDash).borderTopColor : null,
+        };
+      });
+      const { paper, rim, dash, dashed, best, bestEdge } = drawnColours;
+      await expect(page, `${size} at ${height}: a one-bounce platform drawn with a dashed ring (${dashed})`, rim !== null && dashed === "dashed");
+      if (rim === null || best === null) continue;
+      const outline = Math.max(contrast(rim, paper), contrast(dash, paper));
+      const line = Math.max(contrast(best, paper), contrast(bestEdge, paper));
+      readings.push(`${height} ${outline.toFixed(2)}/${line.toFixed(2)}`);
+      await expect(page, `${size} at ${height}: the dotted outline stands out from the page (${outline.toFixed(2)}:1 on ${paper})`, outline >= 3);
+      await expect(page, `${size} at ${height}: the BEST line stands out from the page (${line.toFixed(2)}:1 on ${paper})`, line >= 3);
+      await page.screenshot({ path: `${OUT}/hop-outline-${size}-at${height}.png` });
+      await page.clock.resume();
+    }
+    console.log(`Hop outline ${size}, height outline/BEST contrast: ${readings.join(", ")}`);
+  });
+}
+
 await browser.close();
 
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora; Hop's leaderboard has v2 and v1 (legacy) tabs."
+    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora; the dotted outline and BEST line stand out at every height from day through dusk to night, on a small and a big phone; Hop's leaderboard has v2 and v1 (legacy) tabs."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
