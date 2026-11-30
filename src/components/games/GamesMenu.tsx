@@ -274,7 +274,7 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
         <Text style={styles.cardTitle} numberOfLines={2}>
           {card.title}
         </Text>
-        {card.playing}
+        {card.playing ? <View style={styles.cardPlaying}>{card.playing}</View> : null}
       </Pressable>
     </Animated.View>
   );
@@ -486,12 +486,15 @@ const styles = StyleSheet.create({
   statusText: { fontSize: 12, color: glass.text, fontWeight: "800" },
   gridRow: { flexDirection: "row", gap: 6 },
   cardSlot: { flex: 1, flexBasis: 0 },
-  card: { flex: 1, minHeight: 96, gap: 8, padding: 10, borderRadius: 16, backgroundColor: glass.row },
+  card: { flex: 1, minHeight: 88, gap: 8, padding: 10, borderRadius: 16, backgroundColor: glass.row },
   cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 6 },
   figures: { flexShrink: 1, alignItems: "flex-end" },
   cardBest: { fontFamily: fonts.display, fontSize: 16, color: glass.text, fontVariant: ["tabular-nums"] },
   cardPlace: { fontSize: 12.5, color: glass.muted, fontWeight: "800" },
-  cardTitle: { marginTop: "auto", fontFamily: fonts.display, fontSize: 16, color: glass.text },
+  // Right under the icon, so the names in a row line up whatever else a card holds.
+  cardTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
+  // Who's playing sinks to the card's foot.
+  cardPlaying: { marginTop: "auto" },
   waiting: { fontSize: 12.5, lineHeight: 17, color: glass.muted, fontWeight: "600", paddingHorizontal: 6, paddingTop: 4 },
   notice: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.card, ...ink },
   noticeText: { fontFamily: fonts.display, fontSize: 14, color: hud.forest },

@@ -133,7 +133,7 @@ for (const size of SIZES) {
     await page.goto(`${BASE}/games/leaderboard`);
     await expect("the Leaderboard opens on the hub", seen("leaderboard-hub"));
     await expect("the hub has no board open", (async () => (await page.getByTestId("leaderboard-logos").count()) === 0)());
-    await page.getByTestId("leaderboard-hub-leader-runner").getByText(/5,000/).first().waitFor({ timeout: 20_000 }).catch(() => {});
+    await page.getByTestId("leaderboard-hub-leader-score-runner").getByText(/5,000/).first().waitFor({ timeout: 20_000 }).catch(() => {});
     await expect("Mystic Man's row names its leader and their score", Promise.all([text("leaderboard-hub-leader-runner"), text("leaderboard-hub-leader-score-runner")]).then(([who, score]) => /\S/.test(who) && !who.includes("·") && score === "5,000"));
     await page.getByTestId("leaderboard-hub-place-runner").getByText(/You/).first().waitFor({ timeout: 20_000 }).catch(() => {});
     await expect("Mystic Man's row gives your place (You: 31st)", text("leaderboard-hub-place-runner").then((t) => t === "You: 31st"));
@@ -221,7 +221,7 @@ for (const size of SIZES) {
       if (!ok) failures.push(`${size.name}, signed out: ${what}`);
     };
     note("the hub lists the games", await page2.getByTestId("leaderboard-hub-runner").first().isVisible());
-    note("the hub names Mystic Man's leader", /5,000/.test((await page2.getByTestId("leaderboard-hub-leader-runner").first().textContent()) ?? ""));
+    note("the hub names Mystic Man's leader", /5,000/.test((await page2.getByTestId("leaderboard-hub-leader-score-runner").first().textContent()) ?? ""));
     note("the hub says scores need an account", await page2.getByText("Sign in and your scores go on the leaderboard.").first().isVisible());
     note("no row gives a place", (await page2.locator('[data-testid^="leaderboard-hub-place-"]').count()) === 0);
   } catch (error) {
