@@ -28,3 +28,26 @@ export const maestroTestFlags = (port) => ["--no-reinstall-driver", "--driver-ho
 
 /** The XCTest runner app Maestro installs on the simulator. */
 export const DRIVER_BUNDLE_ID = "dev.mobile.maestro-driver-iosUITests.xctrunner";
+
+/**
+ * MAESTRO_OPTS (JVM options the maestro launcher passes on) with Java's temp
+ * folder moved to `dir`, so every temp folder Maestro makes, including each
+ * driver's `maestro_xctestrunner_xcodebuild_output*` (up to 2.8 GB), lands
+ * where the run can remove it. The launcher splits MAESTRO_OPTS on spaces.
+ */
+export const maestroOpts = (existing, dir) => {
+  if (/\s/.test(dir)) throw new Error(`Maestro's temp folder can't have spaces in its path: ${dir}`);
+  return [existing?.trim(), `-Djava.io.tmpdir=${dir}`].filter(Boolean).join(" ");
+};
+
+/** 1536 → "1.5 KB", 2.8e9 → "2.6 GB" (binary units, one decimal). */
+export const formatBytes = (bytes) => {
+  const units = ["bytes", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return unit === 0 ? `${value} bytes` : `${value.toFixed(1)} ${units[unit]}`;
+};

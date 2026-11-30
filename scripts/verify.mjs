@@ -10,7 +10,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stableFrames.mjs";
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
-import { DRIVER_BUNDLE_ID, maestroTestFlags } from "./lib/maestroDriver.mjs";
+import { DRIVER_BUNDLE_ID, formatBytes, maestroOpts, maestroTestFlags } from "./lib/maestroDriver.mjs";
 import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks } from "./lib/verifyChecks.mjs";
@@ -342,6 +342,7 @@ const takePorts = (args) => {
 process.on("exit", () => {
   releaseLock();
   releasePorts();
+  for (const dir of maestroTmps) rmSync(dir, { recursive: true, force: true });
 });
 
 // Each step ends as pass, fail or warn (a soft step's failure). A failing
@@ -349,6 +350,8 @@ process.on("exit", () => {
 // tree, ports, a backend); lint, knip, typecheck and unit tests fail the run
 // but let the screens run too (`keepGoing`), so one run reports everything.
 const steps = [];
+// Disk the run gave back, one line each, for the summary.
+const cleanup = [];
 const step = async (name, fn, { soft = false, keepGoing = false } = {}) => {
   const started = Date.now();
   log(`▶ ${name}`);
@@ -745,8 +748,25 @@ const stopDriver = async (udid) => {
       // Already gone.
     }
   }
-  if (pids.length > 0) await sleep(2000);
+  // xcodebuild writes its .xcresult as it stops; wait for it before the
+  // phase deletes Maestro's temp folder.
+  for (let waited = 0; waited < 30_000 && pids.some(alive); waited += 500) await sleep(500);
   spawnSync("xcrun", ["simctl", "terminate", udid, DRIVER_BUNDLE_ID], { timeout: 20_000 });
+};
+
+// Maestro's temp files (each driver's xcodebuild output, up to 2.8 GB with its
+// .xcresult, and the xctestrun it writes) go in a folder of this run's
+// (maestroDriver.mjs), not $TMPDIR, where nothing removed them: 80 of them
+// filled the disk on 30 Nov 2026. Removed when the phase ends, on exit, and
+// by the next run's reset of .verify/run if this one is killed outright.
+const maestroTmps = new Set();
+const kilobytes = (dir) => Number(spawnSync("du", ["-sk", dir], { encoding: "utf8" }).stdout.split("\t")[0]) || 0;
+const removeMaestroTmp = (dir) => {
+  if (!existsSync(dir)) return 0;
+  const size = kilobytes(dir) * 1024;
+  rmSync(dir, { recursive: true, force: true });
+  maestroTmps.delete(dir);
+  return size;
 };
 
 // Async, because the frame server answers the flow from this process.
@@ -773,6 +793,10 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
 
 const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], repeat = 1) => {
   requireFreePort(PORTS.metro);
+  const maestroTmp = join(work, "maestro-tmp");
+  mkdirSync(maestroTmp, { recursive: true });
+  maestroTmps.add(maestroTmp);
+  const maestroEnv = { ...ENV, MAESTRO_OPTS: maestroOpts(ENV.MAESTRO_OPTS, maestroTmp) };
   const metroLog = join(work, "logs/metro.log");
   let frames;
   start("metro", "npx", ["expo", "start", "--dev-client", "--port", String(PORTS.metro), ...CLEAR_METRO], {
@@ -793,7 +817,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     await stopStrayMaestro(udid);
     sh("xcrun", ["simctl", "status_bar", udid, "override", ...STATUS_BAR]);
     const result = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), flowFile, "--test-output-dir", join(work, "maestro"), "-e", `FRAMES_URL=${frames.url}`], {
-      cwd: work, env: ENV, timeout: 20 * 60_000,
+      cwd: work, env: maestroEnv, timeout: 20 * 60_000,
     });
     writeFileSync(join(work, "logs/maestro.log"), `${result.stdout}\n${result.stderr}`);
     const shots = readdirSync(out).filter((f) => f.endsWith(".png") && !f.endsWith(".frame.png")).length;
@@ -805,7 +829,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
       runOne: async ({ name, file }, attempt) => {
         mkdirSync(join(out, "checks"), { recursive: true });
         const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
-          cwd: work, env: ENV, timeout: CHECK_LIMIT_SECONDS * 1000,
+          cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
         });
         const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
         writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
@@ -821,6 +845,13 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID]);
     await stopRecorded("metro");
     await stopDriver(udid);
+    try {
+      const freed = removeMaestroTmp(maestroTmp);
+      cleanup.push(`${label}: removed ${formatBytes(freed)} of Maestro's temp files (xcodebuild output)`);
+      log(cleanup.at(-1));
+    } catch (error) {
+      log(`couldn't remove Maestro's temp files in ${relative(ROOT, maestroTmp)}: ${error?.message ?? error}`);
+    }
     // Still inside the simulator lock (simAttachments.mjs says why).
     try {
       const removed = clearTestAttachments(join(homedir(), "Library/Developer/CoreSimulator/Devices", udid, "data"));
@@ -1042,7 +1073,7 @@ const main = async () => {
     // A CI checkout is detached; GitHub names the PR's branch.
     commit, dirty, branch: process.env.GITHUB_HEAD_REF || git("rev-parse", "--abbrev-ref", "HEAD"), base: args.base, mergeBase,
     startedAt: startedAt.toISOString(), finishedAt: finishedAt.toISOString(), seconds: Math.round((finishedAt - startedAt) / 1000),
-    repeat: args.repeat, changed: files, plan, coverage, steps, checks: checkResults, screens: screenResults,
+    repeat: args.repeat, changed: files, plan, coverage, steps, checks: checkResults, screens: screenResults, cleanup,
   };
   report.verdict = failed ? "fail" : runVerdict(report);
   writeFileSync(join(artifacts, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
