@@ -47,15 +47,20 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
 - **Accounts**: Google and Apple sign-in through Convex Auth, delete account
   from Profile, push notifications and the in-app bell.
 - **Games** (`src/components/games/`, `convex/gameScores.ts`, rules in
-  `shared/games.ts`): three endless mini-games that work offline, opened from
-  the offline screen or three taps on the version at the foot of Profile, with
-  a per-game leaderboard ([ADR 0020](docs/adr/0020-offline-games-leaderboard-keeps-each-best.md)).
+  `shared/games.ts`): eight arcade games that work offline (`GAME_IDS`),
+  opened from the offline screen, Games, the World's arcade or three taps on
+  the version at the foot of Profile, each with a leaderboard whose top three
+  are paid in SOW coins (`shared/coins.ts`,
+  [ADR 0020](docs/adr/0020-offline-games-leaderboard-keeps-each-best.md)), plus
+  Café Games offline: the Café's table games on one phone, or against the bot.
 - **Devotionals** (`src/components/devotionals/`, `convex/devotionals.ts`, rules
   in `shared/devotionals.ts` and `shared/bible.ts`): private daily devotionals
   with one or more passages picked from book, chapter and verse lists (or typed) and
   validated against the Protestant canon, separate notes and prayer
   points, month and week history views, and immediate local saves with online
-  sync.
+  sync. Devotional groups share each member's progress at the lower of the
+  group's and their own sharing level, with pokes and an 8 pm reminder
+  (`convex/devotionalGroups.ts`).
 - **Shed World, the Garden** (`/world`, `src/world/`, `convex/world.ts`, rules
   in `shared/world.ts` and `shared/worldPath.ts`): an online world, reached from
   Games, where signed-in people walk around obstacles by tapping, highlight
@@ -65,13 +70,16 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   and a lectern you stand behind facing the room, where a second tap opens them
   too, with an open-book presence icon; a Library off the Garden with armchairs
   and a reading table), and chat in bubbles over their heads, 20 to a room. Drawn with plain
-  views (no GL), one write per tap, chat kept 15 minutes, with high fives,
+  views (no GL), one write per tap, chat kept an hour (`CHAT_TTL_MS`), with high fives,
   emotes, a character editor, mute, block, report and a list view
   ([ADR 0021](docs/adr/0021-shed-world-garden-without-gl.md)). The Café has
   two 4-player Hong Kong mahjong tables (`convex/mahjong.ts`, rules and bots
   in `shared/mahjong/`, the table in `src/world/mahjong/`) played for SOW
   coins, with bots, watching and taking over a bot mid-hand
-  ([ADR 0023](docs/adr/0023-hk-mahjong-tables.md)).
+  ([ADR 0023](docs/adr/0023-hk-mahjong-tables.md)), and one-on-one Café
+  table games (`convex/cafeGames.ts`, `shared/cafeGames.ts`). Each person has
+  a home to decorate (`convex/worldHome.ts`) and a backyard farm of crops and
+  animals (`convex/farm.ts`, `convex/animals.ts`), paid for in SOW coins.
 - **Releases**: over-the-air updates (`expo-updates`, applied by restarting
   the app the next time it comes back from the background), an update
   prompt driven by `appUpdatePolicy` (recommended and minimum store versions
@@ -215,7 +223,7 @@ npx convex run churches:locateAll '{}'
 
 ## CI/CD
 
-Eleven workflows, in `.github/workflows/`:
+Thirteen workflows, in `.github/workflows/`:
 
 | Workflow | File | Trigger |
 | --- | --- | --- |
@@ -230,7 +238,7 @@ Eleven workflows, in `.github/workflows/`:
 | Convex usage check | `convex-usage.yml` | Sundays 22:00 UTC, Monday morning in Sydney (and by hand; **dry_run** prints the Chat card instead of posting it) → reads the whole team's usage for this billing period (from `CONVEX_BILLING_DAY`, default the 4th) with `CONVEX_ACCESS_TOKEN`, and production file storage with `CONVEX_DEPLOY_KEY`. Posts to Google Chat when database bandwidth or file storage passes `CONVEX_USAGE_WARN_RATIO` (default 0.7) of the plan (`CONVEX_PLAN_DB_BANDWIDTH_GB` and `CONVEX_PLAN_FILE_STORAGE_GB`, default 1 each; set these repository variables to the team's real plan), or bandwidth is on track to exceed it (`scripts/convex-usage-alert.mjs`). The run fails, with the reason and the secret to add in the job summary, when it can't read usage, or when it finds a warning and `GOOGLE_CHAT_WEBHOOK_URL` isn't set. Convex has no documented team usage API: it reads the dashboard's usage query, and the Deployment API's beta `get_current_usage` (which takes a deploy key) answered 404 on this deployment in Nov 2026 |
 | EAS Staging (nightly) | `eas-staging-auto.yml` | daily at 17:00 UTC (04:00 AEDT, 03:00 AEST), and by hand → keeps the staging app able to take over-the-air updates. Runs the fingerprint check for the **staging** profile, **iOS only**, and builds and submits staging iOS (as EAS Staging would) only when `main`'s native fingerprint differs from the last finished staging store build, or there is none to compare with (`scripts/eas-staging-auto.mjs`, `scripts/lib/easStagingAuto.mjs`). Otherwise it exits quietly, since EAS Update already sends every merge to the staging channel. It never builds while a staging iOS build is queued or running, never rebuilds a matching build whose submission didn't finish (it says so in the summary instead), and stops once this calendar month (UTC) has seen 12 iOS builds across every profile, leaving room under Expo's free-plan 15 for production. The summary logs that count. It posts to Google Chat when it builds, when a build fails, when the cap holds a needed build back, and when the check itself breaks. A match posts nothing. Never production, Android or `eas update`. By hand it defaults to **dry run** (decide and report, print the Chat card, never build); **pretend_changed** treats iOS as changed so a dry run walks the build path. A run from another branch never builds |
 | EAS Staging | `eas-staging.yml` | **manual only**. Builds and submits the staging app. A platform whose native code hasn't changed since its last store build gets the commit over the air (`eas update`) instead, or is skipped if it already has it |
-| EAS Production | `eas-production.yml` | **manual only**. Builds and submits the production app. A platform whose native code hasn't changed since its last store build gets the commit over the air (`eas update`, from `main` only) instead, or is skipped if it already has it. Then posts the result (version, build numbers, commit, links) to Google Chat (`.github/scripts/eas-production-chat.sh`) |
+| EAS Production | `eas-production.yml` | **manual only**. Builds and submits the production app. A platform whose native code hasn't changed since its last store build gets the commit over the air (`eas update`, from `main` only) instead, or is skipped if it already has it. Then posts the result (version, build numbers, commit, links) to Google Chat (`scripts/chat-notify.mjs eas-production`) |
 | Release version | `release-version.yml` | every push to `main` (and by hand), one run at a time → when the pushed commit didn't raise the version itself, gives `main` its next version (a patch, or the minor or major a `changelog.d` note asks for with `bump:`) in `package.json`, both `package-lock.json` version lines and `app.json`, turns the merged `changelog.d/*.md` notes (or each merge's title, when it wrote none) into a `## [x.y.z] - date` section of `CHANGELOG.md`, deletes those notes, and pushes `chore(release): x.y.z` (`scripts/release-version.mjs`). A commit that set its own version keeps it; merges it overtook before they were numbered, and notes left in `changelog.d/`, go into its section in the same kind of commit. That push runs it again, which finds nothing to do and starts the deploys for the numbered commit. Then posts each merged pull request with the version it shipped in to Google Chat (`.github/scripts/pr-merged-chat.sh`). Pushes with the `RELEASE_DEPLOY_KEY` deploy key (or `RELEASE_PUSH_TOKEN`), because `GITHUB_TOKEN` can't pass `main`'s required `ci` check and its pushes start no workflows. Without either, it posts the merge and stops with a notice, and the merge deploys with the version it has |
 
 A merge to `main` therefore runs **Release version** → **Convex Deploy
