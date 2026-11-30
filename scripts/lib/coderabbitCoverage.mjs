@@ -50,7 +50,10 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
     ? coveringReview({
         head,
         headFiles,
-        reviewed: [...new Set([...reviewedShas, ...greptileShas])].slice(0, 10).map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) })),
+        // A review of the head always counts; only older commits are capped at ten compares.
+        reviewed: [...new Set([...reviewedShas, ...greptileShas])]
+          .filter((sha, i) => sha === head || i < 10)
+          .map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) })),
       })
     : null;
   const covered = found && { ...found, by: reviewer(found.commit) };

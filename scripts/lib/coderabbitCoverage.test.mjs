@@ -41,6 +41,23 @@ describe("loadCoverage", () => {
     expect(byComment.reviewedShas).toEqual([]);
   });
 
+  it("counts Greptile's review of the head behind ten older CodeRabbit reviews", () => {
+    const older = Array.from({ length: 10 }, (_, i) => String(i).repeat(40));
+    const otherFiles = [{ filename: "src/app/index.tsx", status: "modified", sha: "blob-old", changes: 400 }];
+    const coverage = load(
+      fakeGh({
+        files: bigFiles,
+        reviews: [
+          ...older.map((commit, i) => ({ id: i, login: "coderabbitai[bot]", at: `2026-11-30T0${i}:00:00Z`, commit, body: "" })),
+          { id: 99, login: "greptile-apps[bot]", at: "2026-11-30T12:00:00Z", commit: HEAD, body: "" },
+        ],
+        compare: Object.fromEntries(older.map((sha) => [sha, otherFiles])),
+      }),
+    );
+    expect(coverage.covered).toEqual({ commit: HEAD, how: "reviewed head", by: "Greptile" });
+    expect(coverage.reviewOwed).toBe(false);
+  });
+
   it("names CodeRabbit when both reviewed the same commit", () => {
     const both = load(
       fakeGh({
