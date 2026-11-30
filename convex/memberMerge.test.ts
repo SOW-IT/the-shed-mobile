@@ -502,7 +502,7 @@ describe("merging a member into staff", () => {
         removeId: dup,
         keep: { staffEmail: "nobody@sow.org.au" },
       })
-    ).toEqual({ blocked: "Staff profile not found." });
+    ).toEqual({ blocked: "We couldn't find a staff profile for that person." });
   });
 });
 

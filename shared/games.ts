@@ -1,7 +1,7 @@
 // The offline mini-games' ids, score limits and the queue of scores waiting
 // to go on the leaderboard. The app and the backend both read these, so a
 // score the app saves is one the server accepts.
-export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "slicer"] as const;
+export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export const isGameId = (value: string): value is GameId =>
@@ -32,6 +32,10 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
     title: "Garden Dash",
     blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes and take the corners, up to jump, down to slide. Trip twice and they catch you.",
   },
+  crossing: {
+    title: "Crossing",
+    blurb: "Tap to hop forward, swipe to hop sideways or back. A tree in the way, or water with a lily pad beside it, and a tap hops you diagonally. Time your hops past the tractors and mowers, ride the planks, and mind the garden train. Keep getting further, or Josh K. will move you on.",
+  },
   slicer: {
     title: "Slicer",
     blurb: "Swipe fast across the Garden's produce to slice it. Three or more in one swipe is a combo. Let three fall, or slice a beehive or Josh K.'s gnome, and you're out of lives.",
@@ -53,6 +57,8 @@ export const CURRENT_GAME_VERSION: Record<GameId, GameVersion> = {
   hop: 3,
   // Garden Dash starts on a v2 board, so its coins wait for 10 players (PAYOUT_MIN_ENTRIES).
   chase: 2,
+  // And so does Crossing.
+  crossing: 2,
   // Slicer too.
   slicer: 2,
 };
@@ -65,6 +71,7 @@ export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
   glider: [3, 2],
   hop: [3, 2],
   chase: [2],
+  crossing: [2],
   slicer: [2],
 };
 
@@ -114,6 +121,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     hop: { perSecond: 0, max: 0 },
     // And so did Garden Dash, and Slicer.
     chase: { perSecond: 0, max: 0 },
+    // And Crossing.
+    crossing: { perSecond: 0, max: 0 },
     slicer: { perSecond: 0, max: 0 },
   },
   2: {
@@ -130,6 +139,10 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     // points for each coin, laid no closer than one per coin spacing. Both
     // bounded by its tuning (src/lib/games/chaseTuning.ts, checked by its tests).
     chase: { perSecond: 120, max: 3_000_000 },
+    // Crossing: a point a row, a hop at a time, and a coin's points
+    // on at most every row; the cap is that pace for the longest run allowed
+    // (src/lib/games/crossingTuning.ts, checked by its tests).
+    crossing: { perSecond: 30, max: 650_000 },
     // Slicer: every point is a piece sliced or a combo's bonus, and pieces
     // can't be tossed faster than its waves and frenzies toss them
     // (src/lib/games/slicer.ts, the bound checked by its tests).
@@ -147,6 +160,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     hop: { perSecond: 700, max: 15_000_000 },
     // Garden Dash and Slicer have no v3.
     chase: { perSecond: 0, max: 0 },
+    // Nor has Crossing.
+    crossing: { perSecond: 0, max: 0 },
     slicer: { perSecond: 0, max: 0 },
   },
 };
@@ -269,7 +284,7 @@ export const parseQueue = (saved: string): QueuedScore[] => {
 
 export type LocalBests = Record<GameId, number>;
 
-export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, slicer: 0 };
+export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0 };
 
 /**
  * Saves bests with the reset and version each was made under, so a later reset
@@ -298,7 +313,7 @@ export const parseBests = (saved: string): LocalBests => {
       if (savedVersion !== CURRENT_GAME_VERSION[game]) return 0;
       return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
     };
-    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), slicer: best("slicer") };
+    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer") };
   } catch {
     return { ...NO_BESTS };
   }

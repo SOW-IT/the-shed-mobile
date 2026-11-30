@@ -367,7 +367,7 @@ describe("approving, declining and completing", () => {
     expect((await getRequest(t, id)).status).toBe("DECLINED");
     await t.run((ctx) => ctx.db.delete("designRequests", id));
     await expect(henry.mutation(api.designRequests.approve, { id })).rejects.toThrow(
-      /not found/
+      /couldn't find/
     );
   });
 
@@ -575,10 +575,10 @@ describe("comments", () => {
 
     await t.run((ctx) => ctx.db.delete("designRequests", id));
     await expect(rachel.mutation(api.designRequestComments.add, { id, body: "Hi" })).rejects.toThrow(
-      /not found/
+      /couldn't find/
     );
     await expect(rachel.mutation(api.designRequestComments.markRead, { id })).rejects.toThrow(
-      /not found/
+      /couldn't find/
     );
   });
 });

@@ -481,8 +481,8 @@ export const NavMenu = ({
                 .then(() => router.replace(HOME_LINKS.signedOut))
                 .catch(() => {
                   notify(
-                    "Sign-out failed",
-                    "Something went wrong signing you out. Please try again.",
+                    "Couldn't sign you out",
+                    "You're still signed in. Please try again, and check your connection if it keeps happening.",
                   );
                 });
             }}

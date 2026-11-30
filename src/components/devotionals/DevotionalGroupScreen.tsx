@@ -592,7 +592,7 @@ export const DevotionalGroupScreen = ({
           </View>
 
           {day === undefined ? (
-            <Muted>Loading...</Muted>
+            <Muted>Loading…</Muted>
           ) : day === null ? (
             <Muted>Select a day in the group range.</Muted>
           ) : (
@@ -700,7 +700,7 @@ export const DevotionalGroupScreen = ({
         onInvite={() => setInviteOpen(true)}
         onRemoveMember={async (email) => {
           await removeMember({ groupId, email });
-          setToast({ text: "Removed" });
+          setToast({ text: "Removed from the group" });
         }}
         onDeleteGroup={async () => {
           await removeGroup({ groupId });

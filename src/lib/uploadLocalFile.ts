@@ -7,6 +7,14 @@ type LocalUploadSource = {
   mimeType?: string | null;
 };
 
+/** The upload itself failed (not reading the file), so a caller can name the file that didn't go. */
+export class UploadFailedError extends Error {
+  constructor() {
+    super("The upload didn't finish. Check your connection and try again.");
+    this.name = "UploadFailedError";
+  }
+}
+
 const mimeFromUri = (uri: string): string | null => {
   const path = uri.split("?")[0]?.toLowerCase() ?? "";
   if (path.endsWith(".png")) return "image/png";
@@ -48,7 +56,7 @@ export async function uploadLocalFileToUrl(
       headers: { "Content-Type": contentType },
       body: blob,
     });
-    if (!response.ok) throw new Error("Upload failed");
+    if (!response.ok) throw new UploadFailedError();
     const { storageId } = (await response.json()) as { storageId: Id<"_storage"> };
     return storageId;
   }
@@ -64,14 +72,14 @@ export async function uploadLocalFileToUrl(
     headers: { "Content-Type": contentType },
   });
   if (result.status < 200 || result.status >= 300) {
-    throw new Error("Upload failed");
+    throw new UploadFailedError();
   }
   let storageId: Id<"_storage"> | undefined;
   try {
     storageId = (JSON.parse(result.body) as { storageId?: Id<"_storage"> }).storageId;
   } catch {
-    throw new Error("Upload failed");
+    throw new UploadFailedError();
   }
-  if (!storageId) throw new Error("Upload failed");
+  if (!storageId) throw new UploadFailedError();
   return storageId;
 }

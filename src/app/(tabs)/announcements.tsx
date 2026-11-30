@@ -491,7 +491,7 @@ export default function AnnouncementsScreen() {
         onConfirm={() => {
           if (!cancelTarget) return;
           void cancel({ id: cancelTarget.id })
-            .then(() => showToast("Cancelled"))
+            .then(() => showToast("Announcement cancelled"))
             .catch((e: unknown) => setError(errorMessage(e)));
         }}
         onClose={() => setCancelTarget(null)}

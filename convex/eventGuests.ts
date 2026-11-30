@@ -38,7 +38,7 @@ export const listByEvent = query({
 
 const cleanGuestName = (name: string): string => {
   const trimmed = name.trim().replace(/\s+/g, " ");
-  if (!trimmed) throw new ConvexError("A guest's name is required.");
+  if (!trimmed) throw new ConvexError("Enter the guest's name.");
   if (trimmed.length > EVENT_GUEST_NAME_MAX) {
     throw new ConvexError(`Keep a guest's name under ${EVENT_GUEST_NAME_MAX} characters.`);
   }
@@ -51,7 +51,7 @@ export const add = mutation({
   handler: async (ctx, { eventId, name }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     const event = await ctx.db.get("events", eventId);
-    if (!event) throw new ConvexError("Event not found.");
+    if (!event) throw new ConvexError("We couldn't find that event. It may have been deleted.");
     const trimmed = cleanGuestName(name);
     const existing = await ctx.db
       .query("eventGuests")

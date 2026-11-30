@@ -214,9 +214,9 @@ export const GroupSettingsSheet = ({
           message={
             confirmRemove?.pending
               ? `${confirmRemove.name} won't be able to join this group.`
-              : `${confirmRemove?.name ?? "This person"} will lose access to this group immediately.`
+              : `${confirmRemove?.name ?? "This person"} will lose access to this group straight away.`
           }
-          confirmLabel={confirmRemove?.pending ? "Cancel invite" : "Remove"}
+          confirmLabel={confirmRemove?.pending ? "Cancel invite" : "Remove member"}
           onConfirm={() => {
             if (confirmRemove) void runRemove(confirmRemove.email);
           }}

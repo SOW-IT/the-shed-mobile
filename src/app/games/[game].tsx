@@ -6,6 +6,7 @@ import { isPatternKind, practiceStart } from "@/lib/games/runner";
 import { isGliderPreview } from "@/lib/games/glider";
 import { isHopPreview } from "@/lib/games/hop";
 import { isChasePreview } from "@/lib/games/chase";
+import { isCrossingPreview } from "@/lib/games/crossing";
 import { isSlicerPreview } from "@/lib/games/slicer";
 import { isGameId } from "@shared/games";
 import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter, usePreventRemove } from "expo-router";
@@ -24,12 +25,14 @@ export default function GameScreen() {
   const hopScene = testBuild && preview && isHopPreview(preview) ? preview : undefined;
   // Garden Dash on one too (?preview=stumble).
   const chaseScene = testBuild && game === "chase" && preview && isChasePreview(preview) ? preview : undefined;
+  // And Crossing (?preview=water).
+  const crossingScene = testBuild && game === "crossing" && preview && isCrossingPreview(preview) ? preview : undefined;
   // And Slicer (?preview=combo).
   const slicerScene = testBuild && game === "slicer" && preview && isSlicerPreview(preview) ? preview : undefined;
   // And a Slicer practice run that opens with tomatoes hanging still (?hang=1), for checks to slice.
   const hangStart = testBuild && game === "slicer" && hang === "1";
   const startScore = testBuild ? practiceStart(start) : undefined;
-  // And Hop, Garden Dash or Slicer on a practice run that plays itself and ends (?autoplay=600), for checks.
+  // And Hop, Garden Dash, Crossing or Slicer on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // The leaderboard opens on top of the game; the game waits behind it.
   const [focused, setFocused] = useState(true);
@@ -71,6 +74,7 @@ export default function GameScreen() {
       scene={scene}
       hopScene={hopScene}
       chaseScene={chaseScene}
+      crossingScene={crossingScene}
       slicerScene={slicerScene}
       hang={hangStart}
       autoplay={autoplayTo}

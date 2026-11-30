@@ -231,6 +231,6 @@ describe("a year's own role titles", () => {
         email: CARA,
         assignments: [{ role: "Department Lead", department: "Marketing" }],
       })
-    ).rejects.toThrow(`Roles must be among the roles available for ${YEAR}.`);
+    ).rejects.toThrow(`Pick roles from the ${YEAR} list.`);
   });
 });

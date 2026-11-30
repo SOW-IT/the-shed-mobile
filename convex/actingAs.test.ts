@@ -713,7 +713,7 @@ describe("acting as Marketing staff", () => {
     ).rejects.toThrow(/can comment on this form/);
     await expect(
       admin.mutation(api.comments.add, { requestId: requests.marketingHod, body: "Hi" })
-    ).rejects.toThrow(/Request not found/);
+    ).rejects.toThrow(/couldn't find that request/);
   });
 
   test("still lets the admin approve what they really approve", async () => {
@@ -778,7 +778,7 @@ describe("acting as other roles", () => {
         requestId: requests.financeHead,
         step: "financeHead",
       })
-    ).rejects.toThrow(/not the approver/);
+    ).rejects.toThrow(/waiting on someone else/);
     await expect(
       asUser(t, ADMIN).mutation(api.requests.pay, { requestId: requests.pay, paidAmount: 50 })
     ).rejects.toThrow();
@@ -818,7 +818,7 @@ describe("acting as other roles", () => {
     );
     await expect(
       asUser(t, ADMIN).mutation(api.requests.approve, { requestId: requests.hod, step: "hod" })
-    ).rejects.toThrow(/not the approver/);
+    ).rejects.toThrow(/waiting on someone else/);
   });
 
   test("All event requests follow the role: ordinary staff see only their department's", async () => {

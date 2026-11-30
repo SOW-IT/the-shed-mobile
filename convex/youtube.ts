@@ -30,12 +30,12 @@ export const importPlaylist = action({
   handler: async (ctx, { link }) => {
     // Our YouTube API key's quota is for SHED users, not anyone with the URL.
     if (!(await getAuthUserId(ctx))) {
-      throw new ConvexError("You must be signed in.");
+      throw new ConvexError("Please sign in to do this.");
     }
     const apiKey = env("YOUTUBE_API_KEY");
 
     if (!apiKey) {
-      throw new ConvexError("YouTube API key is not configured.");
+      throw new ConvexError("YouTube isn't set up for The SHED yet. Let an admin know.");
     }
 
     // Validate and extract playlist ID.
@@ -61,7 +61,7 @@ export const importPlaylist = action({
     }
 
     if (!playlistId || !/^[a-zA-Z0-9_-]+$/.test(playlistId)) {
-      throw new ConvexError("Invalid YouTube playlist ID.");
+      throw new ConvexError("That doesn't look like a YouTube playlist link.");
     }
 
     const endpoint = new URL(
@@ -78,12 +78,12 @@ export const importPlaylist = action({
     if (!response.ok) {
       if (response.status === 403 || response.status === 404) {
         throw new ConvexError(
-          "This playlist is unavailable. Check that it is public and the YouTube API is enabled.",
+          "Couldn't open that playlist. Check that it's public, then try again.",
         );
       }
 
       throw new ConvexError(
-        `YouTube playlist request failed (${response.status}).`,
+        `Couldn't get that playlist from YouTube (error ${response.status}). Try again in a moment.`,
       );
     }
 

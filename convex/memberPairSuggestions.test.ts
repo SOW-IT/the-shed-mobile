@@ -285,10 +285,10 @@ describe("suggested member pairs", () => {
     const b = await s.onCampus("Hana Doe");
     expect(await s.t.query(api.memberPairSuggestions.list, {})).toBeNull();
     const stranger = asUser(s.t, "nobody@sow.org.au");
-    await expect(stranger.query(api.memberPairSuggestions.list, {})).rejects.toThrow(/No role/);
+    await expect(stranger.query(api.memberPairSuggestions.list, {})).rejects.toThrow(/doesn't have a role/);
     await expect(
       stranger.mutation(api.memberPairSuggestions.dismiss, { memberA: a, memberB: b })
-    ).rejects.toThrow(/No role/);
+    ).rejects.toThrow(/doesn't have a role/);
     expect(Array.isArray(await s.leader.query(api.memberPairSuggestions.list, {}))).toBe(true);
     await s.leader.mutation(api.memberPairSuggestions.dismiss, { memberA: a, memberB: b });
     expect(await s.rows()).toEqual([

@@ -34,6 +34,7 @@ const GAME_LINES: Record<GameId, string> = {
   glider: "Swoop over the hills before dark.",
   hop: "Bounce up the page as high as you can.",
   chase: "Run the garden paths. Josh K., Wilfred T. and Josh Q. are after you.",
+  crossing: "Hop across the garden, past tractors, mowers and the garden train.",
   slicer: "Swipe to slice the Garden's produce. Mind the bees.",
 };
 

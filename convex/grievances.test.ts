@@ -359,7 +359,7 @@ describe("handling", () => {
     await t.run((ctx) => ctx.db.delete("grievances", id));
     await expect(
       asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA })
-    ).rejects.toThrow("Grievance not found.");
+    ).rejects.toThrow("We couldn't find that grievance.");
     expect(await asUser(t, HANA).query(api.grievances.timeline, { id })).toBeNull();
   });
 });

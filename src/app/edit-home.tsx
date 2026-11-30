@@ -234,7 +234,7 @@ function Editor({
         visible={confirmReset}
         title={`Restore ${label}?`}
         message="This replaces everyone's view of this tab with the built-in content. Your edits to it will be lost."
-        confirmLabel="Restore"
+        confirmLabel="Restore tab"
         onConfirm={() => void onReset()}
         onClose={() => setConfirmReset(false)}
       />
@@ -242,7 +242,7 @@ function Editor({
         visible={confirmDiscard}
         title="Discard changes?"
         message="You have unsaved changes to this tab."
-        confirmLabel="Discard"
+        confirmLabel="Discard changes"
         onConfirm={() => {
           setConfirmDiscard(false);
           onDone();

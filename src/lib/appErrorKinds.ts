@@ -3,6 +3,9 @@ const CHUNK_LOAD_FAILED = /^Loading module \S+ failed\./;
 const CHUNK_INCOMPLETE = /did not finish registering its modules/;
 const HTML_AS_SCRIPT = /Unexpected token '<'|Unexpected token <|expected expression, got '<'/;
 const CHUNK_PATH = "/_expo/static/js/";
+// What the Convex client throws when a function fails with anything but a ConvexError:
+// "[CONVEX M(requests:approve)] [Request ID: 1a2b] Server Error". Nobody can act on that.
+const SERVER_FAILURE = /^\[CONVEX [QMA]\(/;
 
 const NETWORK_MESSAGES = new Set([
   "Failed to fetch",
@@ -19,6 +22,7 @@ const NETWORK_MESSAGES = new Set([
 
 export const NETWORK_ERROR_TEXT =
   "Couldn't connect to The SHED. Check your internet connection and try again.";
+export const SERVER_ERROR_TEXT = "Something went wrong on our side. Please try again.";
 export const RELOAD_NEEDED_TEXT =
   "This part of The SHED couldn't load. Check your connection, then reload the page.";
 
@@ -69,5 +73,6 @@ export const isNetworkError = (error: unknown): boolean => {
 export const friendlyErrorText = (error: unknown): string | null => {
   if (isNetworkError(error)) return NETWORK_ERROR_TEXT;
   if (isStaleReleaseError(error)) return RELOAD_NEEDED_TEXT;
+  if (SERVER_FAILURE.test(messageOf(error) ?? "")) return SERVER_ERROR_TEXT;
   return null;
 };

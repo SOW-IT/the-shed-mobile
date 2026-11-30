@@ -30,6 +30,7 @@ run("npx expo export --platform web -c", {
   env: {
     EXPO_PUBLIC_CONVEX_URL: DEV_CONVEX_URL,
     EXPO_PUBLIC_APP_VARIANT: "staging",
+    WEB_GRANULAR_CHUNKS: "1",
     EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_WEB_KEY_DEV ?? "",
   },
 });

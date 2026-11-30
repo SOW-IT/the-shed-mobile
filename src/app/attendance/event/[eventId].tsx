@@ -1004,7 +1004,11 @@ export default function EventAttendanceScreen() {
         onBack={() => backOr(router, "/attendance")}
       >
         {isAuthenticated ? (
-          <EmptyState icon="lock-closed-outline" title="Event not found" />
+          <EmptyState
+            icon="lock-closed-outline"
+            title="Event not found"
+            message="It may have been deleted, or it isn't one you can see."
+          />
         ) : (
           <SignInPrompt what="event" />
         )}

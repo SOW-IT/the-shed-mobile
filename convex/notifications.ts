@@ -52,7 +52,7 @@ export const markRead = mutation({
     const { email } = await requireProfile(ctx);
     const notification = await ctx.db.get("notifications", args.id);
     if (!notification || notification.userEmail !== email) {
-      throw new ConvexError("Notification not found.");
+      throw new ConvexError("We couldn't find that notification.");
     }
     if (!notification.read) {
       await ctx.db.patch("notifications", args.id, { read: true });

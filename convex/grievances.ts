@@ -140,7 +140,7 @@ async function requireHandler(ctx: Ctx): Promise<string> {
 
 async function requireOpen(ctx: Ctx, id: Id<"grievances">): Promise<Grievance> {
   const grievance = await ctx.db.get("grievances", id);
-  if (!grievance) throw new ConvexError("Grievance not found.");
+  if (!grievance) throw new ConvexError("We couldn't find that grievance.");
   if (!isOpenGrievance(grievance.status)) {
     throw new ConvexError("This grievance is already closed.");
   }

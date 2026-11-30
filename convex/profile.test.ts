@@ -175,7 +175,7 @@ describe("profile.setChurch", () => {
     });
     await expect(
       signedIn(t, ghostId, "ghost@sow.org.au").mutation(api.profile.setChurch, { churchId: null })
-    ).rejects.toThrow(/signed in/);
+    ).rejects.toThrow(/sign in/);
   });
 });
 

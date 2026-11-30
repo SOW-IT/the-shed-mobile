@@ -29,8 +29,18 @@ const withMaps = (config) => {
   };
 };
 
+// The web export splits its code into per-route chunks and loads only the
+// chunks a page needs, instead of one shared chunk every page loads with
+// most of the app in it. Only the web build sets WEB_GRANULAR_CHUNKS
+// (vercel.json, scripts/deploy-web*.mjs): left out of the native config, it
+// keeps the native fingerprint, so phones still take over-the-air updates.
+const withWebChunking = (config) =>
+  process.env.WEB_GRANULAR_CHUNKS === "1"
+    ? { ...config, experiments: { ...config.experiments, chunking: { mode: "granular" } } }
+    : config;
+
 module.exports = ({ config: base }) => {
-  const config = withMaps(base);
+  const config = withWebChunking(withMaps(base));
   const googleServicesFile = IS_STAGING
     ? undefined
     : resolveGoogleServicesFile();
