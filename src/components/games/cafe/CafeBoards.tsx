@@ -705,10 +705,10 @@ const useSowing = (board: CafeBoard, calm: boolean) => {
     const id = setTimeout(() => setSeen((now) => (now.key === key ? { key, step: now.step + 1 } : now)), sowStepMs(frames));
     return () => clearTimeout(id);
   }, [step, frames, key]);
-  if (!play || step >= frames) return { cells: board.cells, landing: null as number | null, from: null as number | null };
+  if (!play || step >= frames) return { cells: board.cells, landing: null as number | null, sowing: false };
   const cells = step === 0 ? board.before!.map((count, i) => (i === board.last ? 0 : count)) : play.frames[step - 1];
   const landing = step === 0 ? null : step <= play.path.length ? play.path[step - 1] : storeOf(play.mover);
-  return { cells, landing, from: board.last ?? null };
+  return { cells, landing, sowing: true };
 };
 
 const isStore = (index: number) => index === storeOf(1) || index === storeOf(2);
@@ -752,12 +752,15 @@ const PitWell = ({ layout, index, count, owner, landing, legal, turn, cap, dim, 
   );
 };
 
-const Mancala = ({ board, side, canMove, onMove, size, calm, winner, names, near = "a" }: BoardProps) => {
+const Mancala = ({ board, side, canMove: allowed, onMove, size, calm, winner, names, near = "a" }: BoardProps) => {
   const c = useCafeTheme();
   const layout = mancalaLayout(size, near);
   const shape = layoutFor("mancala", size, near);
   const pick = (x: number, y: number) => moveAt(shape, board, x, y);
-  const { cells, landing } = useSowing(board, calm);
+  const { cells, landing, sowing } = useSowing(board, calm);
+  // No move while the last sowing is still being shown: the counts on the
+  // board must be the ones the move will sow.
+  const canMove = allowed && !sowing;
   const turnMark = board.turn === "a" ? 1 : 2;
   const inner = layout.pad;
   const ownerOfIndex = (index: number): Side => (index <= storeOf(1) ? "a" : "b");
