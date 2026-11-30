@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  animalCard,
+  animalStatus,
   animalFor,
   animalLabel,
   animalNudge,
@@ -211,21 +211,21 @@ describe("kept feedings", () => {
 
 describe("cards and labels", () => {
   test("a young hungry cow", () => {
-    expect(animalCard(cow([]), day(1) + HOUR)).toBe("Daisy · hungry · day 2 of 5");
+    expect(animalStatus(cow([]), day(1) + HOUR)).toEqual(["Hungry", "Day 2 of 5"]);
     expect(animalLabel(cow([]), day(1) + HOUR)).toBe("Daisy, cow, hungry, day 2 of 5");
   });
 
   test("a grown cow with milk ready, one that's fed, and one that wandered off", () => {
     const grown = cow([...everyDay(1, 4), day(5) + HOUR]);
-    expect(animalCard({ ...grown, name: "Bessie" }, day(5) + 2 * HOUR)).toBe("Bessie · milk ready");
+    expect(animalStatus(grown, day(5) + 2 * HOUR)).toEqual(["Milk ready"]);
     expect(animalLabel({ ...grown, name: "Bessie" }, day(5) + 2 * HOUR)).toBe("Bessie, cow, milk ready");
-    expect(animalCard({ ...grown, name: "Bessie", collectedAt: day(5) + 3 * HOUR }, day(5) + 4 * HOUR)).toBe("Bessie · fed");
-    expect(animalCard(cow([]), day(3))).toBe("Daisy · wandered off");
+    expect(animalStatus({ ...grown, collectedAt: day(5) + 3 * HOUR }, day(5) + 4 * HOUR)).toEqual(["Fed"]);
+    expect(animalStatus(cow([]), day(3))).toEqual(["Wandered off"]);
   });
 
   test("a hen with an egg, and an unknown kind", () => {
     const grown = hen([...everyDay(1, 3), day(4) + HOUR]);
-    expect(animalCard(grown, day(4) + 2 * HOUR)).toBe("Henrietta · egg ready");
+    expect(animalStatus(grown, day(4) + 2 * HOUR)).toEqual(["Egg ready"]);
     expect(animalLabel({ kind: "goat", name: "G", boughtAt: AT, feedings: [] }, AT)).toBe("G, animal, day 1 of 4");
   });
 });

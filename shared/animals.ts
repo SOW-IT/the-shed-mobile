@@ -166,12 +166,20 @@ export const keptFeedings = <F extends Feeding>(animal: { kind: string; boughtAt
 export const stageLabel = (kind: string, stage: 0 | 1 | 2) => (isAnimal(kind) ? ANIMALS[kind].stages[stage] : "Animal");
 
 const readyWords = (kind: string) => (kind === "cow" ? "milk ready" : "egg ready");
+const kindReady = (kind: string) => (kind === "cow" ? "Milk ready" : "Egg ready");
+const MOOD_WORDS: Record<Exclude<Mood, "fed" | "gone">, string> = { hungry: "Hungry", frail: "Frail" };
 
-export const animalCard = (animal: AnimalTimes & { name: string }, at: number): string => {
+/** How an animal is doing, a value each (shown as tags, never joined into one line): "Hungry", "Day 2 of 5". */
+export const animalStatus = (animal: AnimalTimes, at: number): string[] => {
   const l = life(animal, at);
   const days = growDaysOf(animal.kind);
-  if (l.mood === "gone") return `${animal.name} · wandered off`;
-  return [animal.name, ...(l.mood === "fed" ? [] : [l.mood]), ...(l.ready ? [readyWords(animal.kind)] : []), ...(l.grown ? [] : [`day ${l.day} of ${days}`]), ...(l.mood === "fed" && !l.ready && l.grown ? ["fed"] : [])].join(" · ");
+  if (l.mood === "gone") return ["Wandered off"];
+  return [
+    ...(l.mood === "fed" ? [] : [MOOD_WORDS[l.mood]]),
+    ...(l.ready ? [kindReady(animal.kind)] : []),
+    ...(l.grown ? [] : [`Day ${l.day} of ${days}`]),
+    ...(l.mood === "fed" && !l.ready && l.grown ? ["Fed"] : []),
+  ];
 };
 
 export const animalLabel = (animal: AnimalTimes & { name: string }, at: number): string => {

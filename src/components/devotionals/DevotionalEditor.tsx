@@ -65,7 +65,7 @@ const formatHeadingDate = (key: string) => {
 const headingEyebrow = (key: string, today: string) => {
   if (key === today) return "Today's devotional";
   const year = key.slice(0, 4);
-  return year === today.slice(0, 4) ? "Devotional" : `Devotional · ${year}`;
+  return year === today.slice(0, 4) ? "Devotional" : `${year} devotional`;
 };
 
 const SectionHeading = ({ icon, title }: { icon: ComponentProps<typeof Ionicons>["name"]; title: string }) => {

@@ -242,7 +242,7 @@ export const plantCard = (plant: PlantTimes, at: number): string => {
   const now = Math.max(at, plant.plantedAt);
   const g = growth(plant, now);
   const status = g.stage === "ripe" ? "ready" : g.stage === "dead" ? "died" : timeLeft((g.readyAt ?? now) - now);
-  return [cropLabel(plant.crop), status, ...(g.wilts > 0 ? [`wilted ${g.wilts}×`] : [])].join(" · ");
+  return [cropLabel(plant.crop), status, ...(g.wilts > 0 ? [`wilted ${g.wilts}×`] : [])].join(", ");
 };
 
 export const sellPrice = (crop: CropId, wilts: number) => Math.floor((CROPS[crop].sell * (MAX_WILTS + 1 - wilts)) / (MAX_WILTS + 1));
@@ -258,7 +258,11 @@ export const parseStack = (key: string): { crop: CropId; wilts: number } | null 
 
 const WILT_WORDS = ["", "once", "twice"] as const;
 
-export const stackLabel = (crop: CropId, wilts: number) => (wilts === 0 ? CROPS[crop].label : `${CROPS[crop].label} · wilted ${WILT_WORDS[wilts]}`);
+/** "Wilted once", or null for a crop that never wilted: a line of its own under the crop's name. */
+export const wiltLine = (wilts: number): string | null => (wilts === 0 ? null : `Wilted ${WILT_WORDS[wilts]}`);
+
+/** A crop stack said aloud: "Tomato, wilted once". */
+export const stackLabel = (crop: CropId, wilts: number) => (wilts === 0 ? CROPS[crop].label : `${CROPS[crop].label}, wilted ${WILT_WORDS[wilts]}`);
 
 type Stack = { key: string; crop: CropId; wilts: number; count: number; price: number };
 
@@ -296,6 +300,7 @@ export const nudgeText = ({ thirsty, ready }: Pick<Nudge, "thirsty" | "ready">) 
   [
     ...(thirsty > 0 ? [`${thirsty} plant${thirsty === 1 ? " needs" : "s need"} water`] : []),
     ...(ready > 0 ? [`${ready} ready to harvest`] : []),
+    // eslint-disable-next-line copy/no-dot-separator -- the farm push notification's one line, joined again in convex/farm.ts; a notification can't lay values out, so its words change in a backend PR of their own
   ].join(" · ");
 
 export const farmPushDay = (ms: number): string | null => {

@@ -257,15 +257,32 @@ const Zoom = ({ seat, index, name, hand, lastDiscard, width, concealed, meldSeat
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="mahjong-zoom-backdrop" />
       <View style={styles.result}>
         <View style={[styles.zoomHead, styles.zoomHeadPad]}>
-          <Text style={[styles.resultTitle, styles.zoomTitle]} accessibilityRole="header" numberOfLines={1}>
-            {`${name} · ${windBadge(seat.wind)}${index === hand.dealer ? " · dealer" : ""}`}
+          <Text
+            style={[styles.resultTitle, styles.zoomTitle]}
+            accessibilityRole="header"
+            accessibilityLabel={`${name}, ${windWords(seat.wind)}${index === hand.dealer ? ", dealer" : ""}`}
+            numberOfLines={1}
+          >
+            {name}
           </Text>
+          <Text style={styles.zoomTag} accessibilityElementsHidden importantForAccessibility="no">
+            {windBadge(seat.wind)}
+          </Text>
+          {index === hand.dealer ? (
+            <Text style={styles.zoomTag} accessibilityElementsHidden importantForAccessibility="no">
+              Dealer
+            </Text>
+          ) : null}
           <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" testID="mahjong-zoom-close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
             <Ionicons name="close" size={18} color={m.text} />
           </Pressable>
         </View>
         <ScrollView style={styles.zoomScroll} contentContainerStyle={styles.zoomBody}>
-          <Text style={styles.resultNote}>{`${concealed} ${concealed === 1 ? "tile" : "tiles"} in hand · ${seat.melds.length === 0 ? "nothing shown" : `${seat.melds.length} shown`} · ${shown.length} let go`}</Text>
+          <View style={styles.zoomFacts}>
+            <Text style={styles.resultNote}>{`${concealed} ${concealed === 1 ? "tile" : "tiles"} in hand`}</Text>
+            <Text style={styles.resultNote}>{seat.melds.length === 0 ? "Nothing shown" : `${seat.melds.length} shown`}</Text>
+            <Text style={styles.resultNote}>{`${shown.length} let go`}</Text>
+          </View>
           {seat.melds.length > 0 ? <Text style={styles.zoomLabel}>Shown</Text> : null}
           <SeatMelds melds={seat.melds} size={Math.round(width * 0.8)} turn={0} calm seat={meldSeat} wrap testID="mahjong-zoom-melds" />
           <Text style={styles.zoomLabel}>Let go</Text>
@@ -411,7 +428,14 @@ const Actions = ({ hand, mySeat, choices, focus, busy, size, onFocus, onMove }: 
   if (stage.kind === "turn" && stage.seat === mySeat && (mine.win || mine.kongs.length > 0)) {
     return (
       <View style={styles.actionRow} testID="mahjong-turn-actions">
-        {mine.win ? <Chip label={`Hu · ${mine.win.faan} faan`} tone="win" size={size} onPress={() => onMove({ kind: "win" })} testID="mahjong-self-win" /> : null}
+        {mine.win ? (
+          <Chip tone="win" size={size} onPress={() => onMove({ kind: "win" })} testID="mahjong-self-win" a11y={`Hu, ${mine.win.faan} faan`}>
+            <View style={styles.huRow}>
+              <Text style={[styles.actionText, TONE.win.text, { fontSize: Math.round(size * 0.38) }]}>Hu</Text>
+              <Text style={[styles.huFaan, TONE.win.text, { fontSize: Math.round(size * 0.3) }]}>{`${mine.win.faan} faan`}</Text>
+            </View>
+          </Chip>
+        ) : null}
         {mine.kongs.map((kind) => (
           <Chip key={kind} tone="claim" size={size} onPress={() => onMove({ kind: "kong", tileKind: kind })} testID={`mahjong-kong-${kind}`} a11y={`Kong ${tileLabel(kind * 4)}`}>
             <View style={styles.chowTiles}>
@@ -681,9 +705,17 @@ const ResultCard = ({
                   </View>
                 );
               })}
-              <View style={[styles.faanRow, styles.faanTotal]}>
-                <Text style={styles.faanEn}>{`${result.faan} faan · ${result.points} points · ${minFaan === 0 ? "chicken hands win here" : `${minFaan} faan to win`}`}</Text>
+              <View style={[styles.faanRow, styles.faanTotal]} testID="mahjong-faan-total">
+                <Text style={styles.faanZh} />
+                <Text style={styles.faanEn}>Total</Text>
+                <Text style={styles.faanValue}>{`${result.faan} faan`}</Text>
               </View>
+              <View style={styles.faanRow} testID="mahjong-points">
+                <Text style={styles.faanZh} />
+                <Text style={styles.faanEn}>Points</Text>
+                <Text style={styles.faanValue}>{`${result.points}`}</Text>
+              </View>
+              <Text style={styles.resultNote}>{minFaan === 0 ? "Chicken hands win at this table." : `${minFaan} faan to win at this table.`}</Text>
             </View>
           </>
         ) : (
@@ -697,8 +729,11 @@ const ResultCard = ({
                 <Text style={styles.transferName} numberOfLines={1}>
                   {names[i]}
                 </Text>
-                <Text style={[styles.transferCoins, settled.deltas[i] > 0 ? styles.up : settled.deltas[i] < 0 ? styles.down : null]}>
-                  {forCoins ? `${coinsWords(points[i])} pts · ${coinsWords(settled.deltas[i])} 🪙` : coinsWords(settled.deltas[i])}
+                {forCoins ? (
+                  <Text style={[styles.transferCoins, styles.transferPoints]}>{`${coinsWords(points[i])} pts`}</Text>
+                ) : null}
+                <Text style={[styles.transferCoins, forCoins && styles.transferPoints, settled.deltas[i] > 0 ? styles.up : settled.deltas[i] < 0 ? styles.down : null]}>
+                  {forCoins ? `${coinsWords(settled.deltas[i])} 🪙` : coinsWords(settled.deltas[i])}
                 </Text>
               </View>
             ))}
@@ -871,7 +906,8 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   );
   const riverProps = (i: number) => ({ seat: hand.seats[i], index: i, name: names[i], lastDiscard, from: stage.kind === "claim" && stage.from === i, calm, onOpen: setZoomed });
   const intro_ = stage.kind === "intro";
-  const title = `${isMahjongTable(table) ? MAHJONG_TABLE_NAMES[table] : "Mahjong"} · ${roundWords(hand.roundWind)} · Hand ${handNo} · ${turnSeconds}s/${claimSeconds}s`;
+  const title = isMahjongTable(table) ? MAHJONG_TABLE_NAMES[table] : "Mahjong";
+  const subtitle = `${roundWords(hand.roundWind)}, hand ${handNo}`;
   const timerWho = stage.kind === "claim" ? (choices ? "Claim?" : "Claims") : active === null ? "" : active === mySeat ? "You" : names[active];
   const headerBottom = top + 38;
   return (
@@ -892,9 +928,14 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
       </Text>
       <View ref={column} style={[styles.column, { width: layout.width }]}>
         <View style={[styles.header, { paddingTop: top }]}>
-          <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
-            {title}
-          </Text>
+          <View style={styles.titleBlock} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${subtitle}`}>
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text style={styles.subtitle} numberOfLines={1} testID="mahjong-round">
+              {subtitle}
+            </Text>
+          </View>
           {mySeat === null ? (
             <View style={styles.watchPill} testID="mahjong-watch-pill">
               <Ionicons name="eye" size={13} color={m.text} />
@@ -1029,7 +1070,9 @@ const styles = StyleSheet.create({
   screen: { backgroundColor: m.felt, alignItems: "center" },
   column: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: PAD + 4, paddingBottom: 6 },
-  title: { flex: 1, fontFamily: fonts.display, fontSize: 15, color: m.text },
+  titleBlock: { flex: 1 },
+  title: { fontFamily: fonts.display, fontSize: 15, lineHeight: 18, color: m.text },
+  subtitle: { fontSize: 11.5, lineHeight: 14, fontWeight: "700", color: m.muted },
   watchPill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: m.chip },
   watchText: { fontFamily: fonts.display, fontSize: 13, color: m.text },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: m.chip },
@@ -1095,6 +1138,8 @@ const styles = StyleSheet.create({
   zoomBody: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
   zoomLabel: { fontSize: 12, fontWeight: "800", color: m.muted, textTransform: "uppercase", letterSpacing: 0.6 },
   zoomTitle: { flex: 1, textAlign: "left" },
+  zoomTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: "hidden", fontSize: 13, fontWeight: "800", color: m.text, backgroundColor: m.chip },
+  zoomFacts: { gap: 2 },
   zoomTiles: { flexDirection: "row", flexWrap: "wrap", gap: RIVER_GAP, justifyContent: "center" },
   mine: { gap: MINE_GAP, paddingHorizontal: PAD },
   mineTop: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
@@ -1139,6 +1184,10 @@ const styles = StyleSheet.create({
   transfer: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   transferName: { flex: 1, fontSize: 14, fontWeight: "700", color: m.text },
   transferCoins: { fontFamily: fonts.display, fontSize: 15, color: m.muted, fontVariant: ["tabular-nums"] },
+  // Points and coins in columns of their own, so each lines up down the list.
+  transferPoints: { minWidth: 64, textAlign: "right" },
+  huRow: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+  huFaan: { fontWeight: "700", opacity: 0.85 },
   resultButtons: { flexDirection: "row", gap: 8, justifyContent: "center", flexWrap: "wrap" },
   optionsScrim: { backgroundColor: glass.scrim },
   optionsPanel: { position: "absolute", borderRadius: 24, backgroundColor: Platform.OS === "web" ? glass.panel : glass.panelSolid, borderWidth: 1.5, borderColor: glass.edge, paddingTop: 12, overflow: "hidden", transformOrigin: "top right" },

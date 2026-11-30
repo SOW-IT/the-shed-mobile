@@ -216,10 +216,16 @@ export const NoticeBoardPanel = ({
                   <Pin colour={pinOf(i)} />
                   {n.title ? <Text style={styles.noteTitle}>{n.title}</Text> : null}
                   <Text style={styles.noteBody}>{n.text}</Text>
-                  <Text style={styles.meta}>
-                    {authorOf(n.authorName)} · {compactAgo(n.at)}
-                    {n.editedAt ? " · edited" : ""}
-                  </Text>
+                  {/* Who wrote it on the left; when, and whether it's been edited, on the right. */}
+                  <View style={styles.metaRow}>
+                    <Text style={[styles.meta, styles.metaWho]} numberOfLines={1}>
+                      {authorOf(n.authorName)}
+                    </Text>
+                    <View style={styles.metaWhen}>
+                      <Text style={styles.meta}>{compactAgo(n.at)}</Text>
+                      {n.editedAt ? <Text style={styles.meta}>Edited</Text> : null}
+                    </View>
+                  </View>
                   {canPin ? (
                     <View style={styles.actions}>
                       {removing === n.id ? (
@@ -371,6 +377,9 @@ const styles = StyleSheet.create({
   pinShine: { position: "absolute", top: 2, left: 3, width: 4, height: 4, borderRadius: 2, backgroundColor: board.pinShine },
   noteTitle: { fontFamily: fonts.display, fontSize: 17, color: board.ink, letterSpacing: -0.2 },
   noteBody: { fontSize: 15, lineHeight: 21, color: board.ink },
+  metaRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  metaWho: { flex: 1 },
+  metaWhen: { alignItems: "flex-end" },
   meta: { fontSize: 12, color: board.muted, fontWeight: "600" },
   actions: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   textButton: { paddingHorizontal: 10, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: board.frameDark },
