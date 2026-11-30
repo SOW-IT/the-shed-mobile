@@ -60,9 +60,17 @@ for (const size of SIZES) {
       await page.screenshot({ path: `${OUT}/arcade-cards-${size.name}-${scheme}.png` });
 
       // Who's playing, in words, newest name first.
-      await expect("five in Hop: one name and the count", text("games-playing-hop-line").then((t) => /^\S+ and 4 others( are playing)?$/.test(t)));
-      await expect("two in Mystic Man: both names", text("games-playing-runner-line").then((t) => /^\S+ and \S+( are playing)?$/.test(t)));
-      await expect("one in Swoop: their name", text("games-playing-glider-line").then((t) => /^\S+( is playing)?$/.test(t)));
+      await expect("five in Hop: one name and the count of the rest", text("games-playing-hop-line").then((t) => / and 4 others( are playing)?$| \+4$/.test(t)));
+      await expect("two in Mystic Man: both names, or one and a count", text("games-playing-runner-line").then((t) => / and | \+1$/.test(t)));
+      await expect("one in Swoop: their name", text("games-playing-glider-line").then((t) => t.length > 0 && !/ and | \+/.test(t)));
+      // The sentence is shortened to fit; a name is never cut off with an ellipsis.
+      for (const game of ["hop", "runner", "glider"]) {
+        const cut = await page.evaluate((testId) => {
+          const el = document.querySelector(`[data-testid="${testId}"]`);
+          return el ? el.scrollWidth > el.clientWidth + 1 : true;
+        }, `games-playing-${game}-line`);
+        await expect(`${game}: who's playing fits its card without an ellipsis`, !cut);
+      }
       await expect("nobody in Flap: no playing row", page.getByTestId("games-playing-flappy").count().then((n) => n === 0));
       // The card still says the whole sentence aloud.
       await expect("Hop's card says who's playing in its label", id("games-open-hop").getAttribute("aria-label").then((t) => /others are playing/.test(t ?? "")));

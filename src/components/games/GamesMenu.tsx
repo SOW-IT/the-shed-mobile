@@ -2,7 +2,7 @@ import { useOffline } from "@/hooks/useOffline";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
 import { bestFigures } from "@/lib/games/leaderboardHub";
-import { cardPlayingLine, fittingLine } from "@/lib/games/playingCard";
+import { cardPlayingLines, fittingLine } from "@/lib/games/playingCard";
 import { menuBack, type LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
@@ -143,7 +143,7 @@ const BADGE = 28;
 const BADGE_OUT = 8;
 
 /** About how wide a character of the playing line is, to choose the sentence that fits. */
-const PLAYING_CHAR = 6.4;
+const PLAYING_CHAR = 7;
 
 /**
  * Who's in a game right now: up to three World faces overlapping, the newest
@@ -153,7 +153,7 @@ const PLAYING_CHAR = 6.4;
 const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (name: string) => string; testID: string }) => {
   const art = useAvatarArt(entry.players.some((p) => p.look !== null));
   const [room, setRoom] = useState(0);
-  const line = cardPlayingLine(entry.players.map((p) => nameOf(p.name)), entry.count, entry.more);
+  const lines = cardPlayingLines(entry.players.map((p) => nameOf(p.name)), entry.count, entry.more);
   const shown = entry.players.slice(0, PLAYING_SHOWN);
   return (
     <View style={styles.playing} testID={testID} importantForAccessibility="no-hide-descendants">
@@ -168,14 +168,14 @@ const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (nam
           </View>
         ))}
       </View>
-      {line ? (
+      {lines.length > 0 ? (
         <Text
           style={styles.playingText}
           numberOfLines={1}
           onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
           testID={`${testID}-line`}
         >
-          {room > 0 ? fittingLine(line, room, PLAYING_CHAR) : line.short}
+          {room > 0 ? fittingLine(lines, room, PLAYING_CHAR) : lines.at(-1)}
         </Text>
       ) : null}
     </View>
