@@ -57,7 +57,10 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Leave this game?"
     timeout: 10000
-- tapOn: "Continue"
+# Tap outside the card to play on. ("Continue" also names the dialog's
+# full-screen backdrop, and Maestro taps that in its middle, on the card.)
+- tapOn:
+    point: "50%, 3%"
 - extendedWaitUntil:
     notVisible: "Leave this game?"
     timeout: 10000
