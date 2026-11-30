@@ -85,12 +85,13 @@ try {
   page.setDefaultTimeout(TIMEOUT_MS);
   await signIn(page);
   await run(page, async ({ id, shows, expect, tap, text, turnSays }) => {
-    // The games need a connection the first time ("The games didn't load"),
-    // so open them once online, as anyone playing offline already has.
-    await page.goto(`${BASE}/games`);
-    await id("games-open-cafe").waitFor();
+    // The offline games are fetched a moment after the app is up
+    // (usePreloadOfflineGames); go offline before that and they "didn't
+    // load". So wait for them to arrive, then go offline.
+    const gamesLoaded = page.waitForResponse((response) => response.url().includes("OfflineGames") && response.ok(), { timeout: 120_000 });
+    await page.goto(`${BASE}/`);
+    await gamesLoaded;
     // Offline, Café Games opens from the offline games list.
-    await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
     await page.context().setOffline(true);
     // The app notices the connection go, and offers the offline games.
     await id("offline-pill").waitFor({ timeout: 30_000 });
