@@ -99,11 +99,12 @@ const SAFE_NAME = /^[\w-]+$/;
  *
  * - The sweep: on a PR the Web sweep opens the same routes as these screens
  *   (planSweep plans from the same map), as all four roles, after only. When
- *   these screens open every route the sweep would, they're opened as all
- *   four roles too and stand in for it (`coversSweep`): the Web sweep's
- *   jobs don't run, and the Web sweep check reads these shards' after pass
- *   (sweepVerdict). The same screens open either way, in fewer jobs: before,
- *   each was opened as 2 roles before and after, then as 4 by the sweep.
+ *   these screens open every route the sweep would, their after pass opens
+ *   them as all four roles (verify --all-roles) and stands in for it
+ *   (`coversSweep`): the Web sweep's jobs don't run, and the Web sweep check
+ *   reads these shards' after pass (sweepVerdict). A route then opens 6
+ *   times (2 roles before, 4 after) where it opened 8 (2 before, 2 after,
+ *   4 in the sweep), in fewer jobs.
  *
  * Each shard is one `node scripts/verify.mjs` with `args`. The CI job has
  * already run lint, typecheck and the unit tests, so every shard skips them.
@@ -134,8 +135,10 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [] }) => {
   const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", ...args].join(" ") });
 
   // Screens. The first shard also compares the native fingerprint.
-  const roles = plan.tier === "full" || coversSweep ? 4 : 2;
-  const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil((plan.routes.length * roles) / SCREENS_PER_SHARD)) : 0;
+  // Screens a route opens in a job: its roles before, and after (all four when it stands in for the sweep).
+  const before = plan.tier === "full" ? 4 : 2;
+  const after = plan.tier === "full" || coversSweep ? 4 : 2;
+  const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil((plan.routes.length * (before + after)) / (2 * SCREENS_PER_SHARD))) : 0;
   for (let i = 1; i <= screenShards; i++) {
     const skip = i === 1 ? "static,checks" : "static,checks,fingerprint";
     add(`screens-${i}`, screenShards === 1 ? "screens" : `screens ${i} of ${screenShards}`, [
@@ -143,7 +146,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [] }) => {
     ]);
   }
   const canary = screenShards === 0 && tooling.length > 0 && map.areas[CANARY_AREA] ? CANARY_AREA : null;
-  if (coversSweep) reasons.push(`the screens open every route the Web sweep would, as all four roles, so they stand in for its jobs`);
+  if (coversSweep) reasons.push(`the screens open every route the Web sweep would, the after pass as all four roles, so they stand in for its jobs`);
   if (canary) {
     reasons.push(`no screens in the diff: rendering ${canary} before and after to exercise verify`);
     add("screens-1", `screens, ${canary}`, ["--only", canary, "--before", "--skip", "static,checks"]);

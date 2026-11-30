@@ -168,10 +168,10 @@ describe("the screens standing in for the Web sweep", () => {
     return planCiVerify({ changed, map, webChecks, sweepRoutes: sweep.run ? sweep.routes : [] });
   };
 
-  test("an app change: the same routes as the sweep, so all four roles, in jobs sized for them", () => {
+  test("an app change: the same routes as the sweep, so the after pass opens all four roles, in jobs sized for them", () => {
     const result = withSweep(["src/games/Hop.tsx"]);
     expect(result.coversSweep).toBe(true);
-    // 42 routes as four roles is 168 screens a phase: seven slices of 24, capped at six.
+    // 42 routes as 2 roles before and 4 after is 252 screens: six jobs of about 48 (two passes of 24).
     expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.args)).toEqual(
       Array.from({ length: 6 }, (_, i) => `--no-ios --before --skip static,checks${i === 0 ? "" : ",fingerprint"} --all-roles --route-shard ${i + 1}/6`)
     );
