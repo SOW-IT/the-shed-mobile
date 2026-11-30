@@ -28,12 +28,17 @@ const AREAS = [
 ];
 
 /** The sensitive areas one file touches, as "<area> (<file>)". */
-export const sensitiveReasons = (file) =>
-  isAppCode(file.filename)
+const DEPLOY_CHAIN =
+  /^(\.github\/workflows\/(release-version|convex-deploy(-dev)?|eas-[\w-]+|deploy-web[\w-]*)\.yml|scripts\/(release-version|deploy-web(-dev)?|eas-[\w-]+)\.mjs|scripts\/lib\/(releaseVersion|eas\w+)\.mjs)$/;
+
+export const sensitiveReasons = (file) => {
+  if (DEPLOY_CHAIN.test(file.filename) && !TEST.test(file.filename)) return [`the deploy chain (${file.filename})`];
+  return isAppCode(file.filename)
     ? AREAS.filter((area) => area.path.test(file.filename) || (area.patch && file.patch && area.patch.test(file.patch))).map(
         (area) => `${area.reason} (${file.filename})`,
       )
     : [];
+};
 
 const lineCount = (file) => file.changes ?? (file.additions ?? 0) + (file.deletions ?? 0);
 

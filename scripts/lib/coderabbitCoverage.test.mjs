@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { gateStatus, loadCoverage, overrideFromLabels } from "./coderabbitCoverage.mjs";
+
+const HEAD = "a".repeat(40);
+const OLD = "b".repeat(40);
+
+const fakeGh = ({ comments = [], reviews = [], files = [], compare = {} }) => (args) => {
+  const path = args[0] === "api" ? args.find((a) => a.startsWith("repos/")) : "";
+  if (path.includes("/issues/")) return JSON.stringify(comments);
+  if (path.includes("/reviews")) return JSON.stringify(reviews);
+  if (path.includes("/files")) return JSON.stringify(files);
+  const sha = path.match(/compare\/[^.]+\.\.\.(\w+)/)?.[1];
+  if (sha && compare[sha]) return JSON.stringify(compare[sha]);
+  throw new Error(`unexpected gh call: ${args.join(" ")}`);
+};
+
+const bigFiles = [{ filename: "src/app/index.tsx", status: "modified", sha: "blob-1", changes: 400 }];
+const load = (gh, override = null) => loadCoverage({ gh, owner: "o", repo: "r", number: "1", head: HEAD, base: "main", override });
+
+describe("loadCoverage", () => {
+  it("owes a review on a big PR CodeRabbit hasn't reviewed", () => {
+    const coverage = load(fakeGh({ files: bigFiles }));
+    expect(coverage.size.big).toBe(true);
+    expect(coverage.covered).toBeNull();
+    expect(coverage.reviewOwed).toBe(true);
+  });
+
+  it("is covered by a review of the head", () => {
+    const coverage = load(fakeGh({ files: bigFiles, reviews: [{ id: 1, login: "coderabbitai[bot]", at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" }] }));
+    expect(coverage.covered).toEqual({ commit: HEAD, how: "reviewed head" });
+    expect(coverage.reviewOwed).toBe(false);
+  });
+
+  it("is covered by a review of an earlier commit with the same app changes", () => {
+    const coverage = load(
+      fakeGh({
+        files: bigFiles,
+        reviews: [{ id: 1, login: "coderabbitai[bot]", at: "2026-11-30T00:00:00Z", commit: OLD, body: "" }],
+        compare: { [OLD]: bigFiles },
+      }),
+    );
+    expect(coverage.covered).toEqual({ commit: OLD, how: "same app and Convex changes" });
+  });
+
+  it("ignores reviews by anyone else", () => {
+    const coverage = load(fakeGh({ files: bigFiles, reviews: [{ id: 1, login: "kimchankwon", at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" }] }));
+    expect(coverage.reviewOwed).toBe(true);
+  });
+
+  it("owes nothing on a small PR, or one labelled not-big", () => {
+    expect(load(fakeGh({ files: [{ filename: "src/a.ts", status: "modified", sha: "x", changes: 20 }] })).reviewOwed).toBe(false);
+    expect(load(fakeGh({ files: bigFiles }), false).reviewOwed).toBe(false);
+  });
+});
+
+describe("overrideFromLabels", () => {
+  it("reads the big and not-big labels", () => {
+    expect(overrideFromLabels(["big"])).toBe(true);
+    expect(overrideFromLabels([{ name: "not-big" }])).toBe(false);
+    expect(overrideFromLabels(["deploy-order-ok"])).toBeNull();
+    expect(overrideFromLabels(["big", "not-big"])).toBe(true);
+  });
+});
+
+describe("gateStatus", () => {
+  const size = (big, reasons = []) => ({ big, lines: 40, reasons, overridden: false });
+
+  it("passes a PR that isn't big", () => {
+    expect(gateStatus({ size: size(false), covered: null })).toEqual({ state: "success", description: "Not a big PR, no review needed (40 changed lines of app or Convex code)" });
+  });
+
+  it("waits on a big PR with no covering review", () => {
+    expect(gateStatus({ size: size(true, ["the Convex schema (convex/schema.ts)"]), covered: null })).toEqual({
+      state: "pending",
+      description: "Big PR, waiting for a CodeRabbit review of this head (the Convex schema (convex/schema.ts))",
+    });
+  });
+
+  it("passes a big PR whose head or app changes were reviewed", () => {
+    expect(gateStatus({ size: size(true, ["x"]), covered: { commit: HEAD, how: "reviewed head" } }).state).toBe("success");
+    expect(gateStatus({ size: size(true, ["x"]), covered: { commit: OLD, how: "same app and Convex changes" } }).description).toBe(
+      "Big PR, covered by the review of bbbbbbb (same app and Convex changes)",
+    );
+  });
+
+  it("keeps the description within GitHub's 140 characters", () => {
+    const long = gateStatus({ size: size(true, Array.from({ length: 10 }, (_, i) => `auth or permissions (convex/somewhere${i}.ts)`)), covered: null });
+    expect(long.description.length).toBe(140);
+    expect(long.description.endsWith("...")).toBe(true);
+  });
+});

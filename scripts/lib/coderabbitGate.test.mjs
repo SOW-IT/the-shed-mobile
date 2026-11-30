@@ -49,6 +49,30 @@ describe("sensitiveReasons", () => {
     expect(sensitiveReasons(file("scripts/backup-storage-files.mjs"))).toEqual([]);
     expect(sensitiveReasons(file("src/components/AccessibilityLabel.tsx"))).toEqual([]);
   });
+
+  it("counts the release and deploy workflows and their scripts (#616, #624)", () => {
+    for (const path of [
+      ".github/workflows/release-version.yml",
+      ".github/workflows/convex-deploy.yml",
+      ".github/workflows/convex-deploy-dev.yml",
+      ".github/workflows/eas-update.yml",
+      ".github/workflows/eas-staging-auto.yml",
+      ".github/workflows/deploy-web-dev.yml",
+      "scripts/release-version.mjs",
+      "scripts/deploy-web-dev.mjs",
+      "scripts/eas-update-report.mjs",
+      "scripts/lib/releaseVersion.mjs",
+      "scripts/lib/easStagingAuto.mjs",
+    ]) {
+      expect(sensitiveReasons(file(path)), path).toEqual([`the deploy chain (${path})`]);
+    }
+  });
+
+  it("leaves CI, verify and their tests out of the deploy chain", () => {
+    for (const path of [".github/workflows/ci.yml", ".github/workflows/deploy-order.yml", "scripts/verify.mjs", "scripts/lib/releaseVersion.test.mjs", "scripts/lib/easStagingAuto.test.mjs"]) {
+      expect(sensitiveReasons(file(path)), path).toEqual([]);
+    }
+  });
 });
 
 describe("assessSize", () => {
