@@ -8,13 +8,13 @@ export const isGameId = (value: string): value is GameId =>
   (GAME_IDS as readonly string[]).includes(value);
 
 /**
- * Every game the backend keeps scores and players for. A game's backend can
- * go out before the game (AGENTS.md, "Backend first"): a merge publishes the
- * app over the air a few minutes before the production backend deploys. Then
- * this list holds it ahead of GAME_IDS, as it did Slicer's (#673); today it's
- * the same games. Nothing on screen reads this list.
+ * Every game the backend keeps scores and players for: the games above, and
+ * Snakes, whose backend goes out before the game. A merge publishes the app
+ * over the air a few minutes before the production backend deploys
+ * (AGENTS.md, "Backend first"), so the server must take Snakes' scores
+ * before any phone can send one. Nothing on screen reads this list.
  */
-export const SCORE_GAME_IDS = [...GAME_IDS] as const;
+export const SCORE_GAME_IDS = [...GAME_IDS, "snakes"] as const;
 export type ScoreGameId = (typeof SCORE_GAME_IDS)[number];
 
 export const isScoreGameId = (value: string): value is ScoreGameId =>
@@ -53,6 +53,10 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
     title: "Slicer",
     blurb: "Swipe fast across the Garden's produce to slice it. Three or more in one swipe is a combo. Each piece that falls, and each beehive or Josh K.'s gnome you slice, costs a life; lose all three and the run ends. Best sideways.",
   },
+  snakes: {
+    title: "Snakes",
+    blurb: "Swipe to turn. Eat the Garden's produce to grow longer, and don't run into the hedge or yourself.",
+  },
 };
 
 export const GAME_VERSIONS = [1, 2, 3] as const;
@@ -74,6 +78,8 @@ export const CURRENT_GAME_VERSION: Record<ScoreGameId, GameVersion> = {
   crossing: 2,
   // And Slicer.
   slicer: 2,
+  // And Snakes.
+  snakes: 2,
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
@@ -86,6 +92,7 @@ export const BOARD_VERSIONS: Record<ScoreGameId, readonly GameVersion[]> = {
   chase: [2],
   crossing: [2],
   slicer: [2],
+  snakes: [2],
 };
 
 /**
@@ -138,6 +145,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     crossing: { perSecond: 0, max: 0 },
     // Slicer came after v1.
     slicer: { perSecond: 0, max: 0 },
+    // And Snakes.
+    snakes: { perSecond: 0, max: 0 },
   },
   2: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -161,6 +170,11 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     // can't be tossed faster than its waves and frenzies toss them (its
     // wave generator's tests derive the bound, wave by wave).
     slicer: { perSecond: 80, max: 2_000_000 },
+    // Snakes: one bite a step at most, at the fastest pace, and every bite
+    // grows the snake a square, so a run can't take more bites than the
+    // field has squares (its tuning, src/lib/games/snakesTuning.ts, checked
+    // by its tests, comes with the game).
+    snakes: { perSecond: 200, max: 15_000 },
   },
   3: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -177,6 +191,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     // Nor has Crossing.
     crossing: { perSecond: 0, max: 0 },
     slicer: { perSecond: 0, max: 0 },
+    // Nor Snakes.
+    snakes: { perSecond: 0, max: 0 },
   },
 };
 
