@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.60] - 2026-11-30
+
+### Fixed
+- "Backend first" checks what a PR adds against main as it is now, not main as it was when the PR opened. Before, a backend-first pair that landed on main in the meantime (Slicer's score value, say) failed every open PR whose checkout included it, as it did on #672.
+
 ## [2.14.59] - 2026-11-30
 
 ### Changed
