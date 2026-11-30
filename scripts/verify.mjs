@@ -10,7 +10,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stableFrames.mjs";
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
-import { DRIVER_BUNDLE_ID, MAESTRO_TEST_FLAGS } from "./lib/maestroDriver.mjs";
+import { DRIVER_BUNDLE_ID, maestroTestFlags } from "./lib/maestroDriver.mjs";
 import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks } from "./lib/verifyChecks.mjs";
@@ -78,8 +78,8 @@ any run on main.
 iOS steps go one at a time on this Mac: a run waits while another worktree's
 run has the simulator, then carries on by itself. Start it and let it wait;
 don't poll for other runs. Web steps don't wait: each run picks free ports
-(VERIFY_CONVEX_PORT, VERIFY_CONVEX_SITE_PORT, VERIFY_METRO_PORT and
-VERIFY_WEB_PORT fix them).`;
+(VERIFY_CONVEX_PORT, VERIFY_CONVEX_SITE_PORT, VERIFY_METRO_PORT,
+VERIFY_MAESTRO_DRIVER_PORT and VERIFY_WEB_PORT fix them).`;
 
 const choice = (flags, name) => {
   if (flags.has(name) && flags.has(`no-${name}`)) throw new Error(`--${name} and --no-${name} both given`);
@@ -147,6 +147,9 @@ const PORT_ROLES = [
   { name: "convexSite", variable: "VERIFY_CONVEX_SITE_PORT", preferred: 3271 },
   { name: "web", variable: "VERIFY_WEB_PORT", preferred: 8192, web: true },
   { name: "metro", variable: "VERIFY_METRO_PORT", preferred: 8092, ios: true },
+  // Maestro's driver; a fixed port is how the next `maestro test` finds the
+  // one already running (maestroDriver.mjs). Maestro's own default is 22087.
+  { name: "maestroDriver", variable: "VERIFY_MAESTRO_DRIVER_PORT", preferred: 22187, ios: true },
 ];
 let PORTS = null;
 const BUNDLE_ID = "au.org.sow.theshed";
@@ -789,7 +792,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     frames = await startFrameServer(out);
     await stopStrayMaestro(udid);
     sh("xcrun", ["simctl", "status_bar", udid, "override", ...STATUS_BAR]);
-    const result = await runMaestro(["--device", udid, "test", ...MAESTRO_TEST_FLAGS, flowFile, "--test-output-dir", join(work, "maestro"), "-e", `FRAMES_URL=${frames.url}`], {
+    const result = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), flowFile, "--test-output-dir", join(work, "maestro"), "-e", `FRAMES_URL=${frames.url}`], {
       cwd: work, env: ENV, timeout: 20 * 60_000,
     });
     writeFileSync(join(work, "logs/maestro.log"), `${result.stdout}\n${result.stderr}`);
@@ -801,7 +804,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
       label, platform: "ios", checks, repeat, screens,
       runOne: async ({ name, file }, attempt) => {
         mkdirSync(join(out, "checks"), { recursive: true });
-        const check = await runMaestro(["--device", udid, "test", ...MAESTRO_TEST_FLAGS, file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
+        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
           cwd: work, env: ENV, timeout: CHECK_LIMIT_SECONDS * 1000,
         });
         const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);

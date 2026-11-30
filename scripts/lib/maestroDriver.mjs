@@ -13,7 +13,10 @@
 // verify can't fix Apple's race, but it can stop the driver less often: with
 // --no-reinstall-driver Maestro reuses a driver that is already running and
 // leaves it running when it exits, so a phase's flow, its checks and their
-// repeats share one driver, stopped once at the end of the phase.
+// repeats share one driver, stopped once at the end of the phase. Maestro
+// looks for a running driver only on the port it was given, and picks a
+// random one each run unless told, so every call in a run gets the same
+// --driver-host-port (hidden in `maestro test --help`, but in 2.6.1).
 //
 // Not longer than a phase: Xcode screen-records the whole driver session
 // (Maestro's xctestrun sets PreferredScreenCaptureFormat = screenRecording),
@@ -21,7 +24,7 @@
 // running between runs would grow that file without bound.
 
 /** Flags for every `maestro test` verify runs, after the `test` subcommand. */
-export const MAESTRO_TEST_FLAGS = ["--no-reinstall-driver"];
+export const maestroTestFlags = (port) => ["--no-reinstall-driver", "--driver-host-port", String(port)];
 
 /** The XCTest runner app Maestro installs on the simulator. */
 export const DRIVER_BUNDLE_ID = "dev.mobile.maestro-driver-iosUITests.xctrunner";

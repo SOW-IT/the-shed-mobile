@@ -424,9 +424,10 @@ simulator lock at that point, so such a process is always stale
 (`scripts/lib/strayMaestro.mjs`). One was found on 24 Nov 2026, attached for
 about five hours.
 
-Every `maestro test` runs with `--no-reinstall-driver`, so the phase's flow,
-its checks and their repeats share one Maestro driver, and the phase stops it
-once at the end (`scripts/lib/maestroDriver.mjs`). Stopping a driver turns
+Every `maestro test` runs with `--no-reinstall-driver` and the run's own
+`--driver-host-port` (`VERIFY_MAESTRO_DRIVER_PORT`, from 22187 up), so the
+phase's flow, its checks and their repeats share one Maestro driver, and the
+phase stops it once at the end (`scripts/lib/maestroDriver.mjs`). Stopping a driver turns
 the simulator's Automation Mode off, and about one time in 40 that crashes
 the simulator's SpringBoard inside Apple's XCTAutomationSupport, which macOS
 shows as "SpringBoard quit unexpectedly". All 19 SpringBoard crash reports
