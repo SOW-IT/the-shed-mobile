@@ -7,7 +7,20 @@ export type GameId = (typeof GAME_IDS)[number];
 export const isGameId = (value: string): value is GameId =>
   (GAME_IDS as readonly string[]).includes(value);
 
-export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
+/**
+ * Every game the backend keeps scores and players for: the games above, and
+ * Slicer, whose backend goes out before the game. A merge publishes the app
+ * over the air a few minutes before the production backend deploys
+ * (AGENTS.md, "Backend first"), so the server must take Slicer's scores
+ * before any phone can send one. Nothing on screen reads this list.
+ */
+export const SCORE_GAME_IDS = [...GAME_IDS, "slicer"] as const;
+export type ScoreGameId = (typeof SCORE_GAME_IDS)[number];
+
+export const isScoreGameId = (value: string): value is ScoreGameId =>
+  (SCORE_GAME_IDS as readonly string[]).includes(value);
+
+export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = {
   shooter: {
     title: "Sky Shooter",
     blurb: "Drag to fly. Your plane fires on its own. Dodge everything.",
@@ -36,6 +49,10 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
     title: "Crossing",
     blurb: "Tap to hop forward, swipe to hop sideways or back. A tree in the way, or water with a lily pad beside it, and a tap hops you diagonally. Time your hops past the tractors and mowers, ride the planks, and mind the garden train. Keep getting further, or Josh K. will move you on.",
   },
+  slicer: {
+    title: "Slicer",
+    blurb: "Swipe fast across the Garden's produce to slice it. Three or more in one swipe is a combo. Each piece that falls, and each beehive or Josh K.'s gnome you slice, costs a life; lose all three and the run ends. Best sideways.",
+  },
 };
 
 export const GAME_VERSIONS = [1, 2, 3] as const;
@@ -45,7 +62,7 @@ export type GameVersion = (typeof GAME_VERSIONS)[number];
  * Current playable version for each mini-game, as stored: Swoop moved to v3,
  * and so did Hop (players call it Hop v2, VERSION_NAMES); others stay on v2.
  */
-export const CURRENT_GAME_VERSION: Record<GameId, GameVersion> = {
+export const CURRENT_GAME_VERSION: Record<ScoreGameId, GameVersion> = {
   shooter: 2,
   runner: 2,
   flappy: 2,
@@ -55,10 +72,12 @@ export const CURRENT_GAME_VERSION: Record<GameId, GameVersion> = {
   chase: 2,
   // And so does Crossing.
   crossing: 2,
+  // And Slicer.
+  slicer: 2,
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
-export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
+export const BOARD_VERSIONS: Record<ScoreGameId, readonly GameVersion[]> = {
   shooter: [2, 1],
   runner: [2, 1],
   flappy: [2, 1],
@@ -66,6 +85,7 @@ export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
   hop: [3, 2],
   chase: [2],
   crossing: [2],
+  slicer: [2],
 };
 
 /**
@@ -75,7 +95,7 @@ export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
  * the new version first, and a phone's first new-version runs aren't turned
  * away (and dropped from its queue).
  */
-export const NEWEST_SCORED_VERSION: Record<GameId, GameVersion> = { ...CURRENT_GAME_VERSION };
+export const NEWEST_SCORED_VERSION: Record<ScoreGameId, GameVersion> = { ...CURRENT_GAME_VERSION };
 
 export const isGameVersion = (value: unknown): value is GameVersion =>
   (GAME_VERSIONS as readonly unknown[]).includes(value);
@@ -85,11 +105,11 @@ export const isGameVersion = (value: unknown): value is GameVersion =>
  * on stored v2, so to players that's v1 and its stored v3 is v2. The stored
  * numbers never change, so saved scores and boards keep their place.
  */
-const VERSION_NAMES: Partial<Record<GameId, Partial<Record<GameVersion, string>>>> = {
+const VERSION_NAMES: Partial<Record<ScoreGameId, Partial<Record<GameVersion, string>>>> = {
   hop: { 2: "v1", 3: "v2" },
 };
 
-export const versionLabel = (game: GameId, version: GameVersion): string => {
+export const versionLabel = (game: ScoreGameId, version: GameVersion): string => {
   const name = VERSION_NAMES[game]?.[version] ?? `v${version}`;
   return version === CURRENT_GAME_VERSION[game] ? name : `${name} (legacy)`;
 };
@@ -101,7 +121,7 @@ export const versionOf = (version: GameVersion | undefined): GameVersion => vers
  * and the most a run can score at all. The server turns away a score above
  * either, so a typo'd or tampered score can't top the leaderboard.
  */
-export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: number; max: number }>> = {
+export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: number; max: number }>> = {
   1: {
     shooter: { perSecond: 1000, max: 5_000_000 },
     runner: { perSecond: 200, max: 2_000_000 },
@@ -116,6 +136,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     chase: { perSecond: 0, max: 0 },
     // And Crossing.
     crossing: { perSecond: 0, max: 0 },
+    // Slicer came after v1.
+    slicer: { perSecond: 0, max: 0 },
   },
   2: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -135,6 +157,10 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     // on at most every row; the cap is that pace for the longest run allowed
     // (src/lib/games/crossingTuning.ts, checked by its tests).
     crossing: { perSecond: 30, max: 650_000 },
+    // Slicer: every point is a piece sliced or a combo's bonus, and pieces
+    // can't be tossed faster than its waves and frenzies toss them (its
+    // wave generator's tests derive the bound, wave by wave).
+    slicer: { perSecond: 80, max: 2_000_000 },
   },
   3: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -150,6 +176,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     chase: { perSecond: 0, max: 0 },
     // Nor has Crossing.
     crossing: { perSecond: 0, max: 0 },
+    slicer: { perSecond: 0, max: 0 },
   },
 };
 
@@ -158,7 +185,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
  * published, and a best a phone saved before it no longer counts, so old
  * scores don't come back from phones that were offline at the time.
  */
-export const SCORES_RESET_AT: Partial<Record<GameId, number>> = {
+export const SCORES_RESET_AT: Partial<Record<ScoreGameId, number>> = {
   // 2.12.17: Mystic Man got faster, so the old scores were cleared.
   runner: 1_795_429_500_000,
 };
@@ -187,7 +214,7 @@ export type QueuedScore = {
 type Submitted = Omit<QueuedScore, "account">;
 
 /** A run as the server checks it, which may be Hop's before the app has it. */
-type ScoreEntry = Omit<QueuedScore, "game"> & { game: GameId };
+type ScoreEntry = Omit<QueuedScore, "game"> & { game: ScoreGameId };
 
 const sameOwner = (a: QueuedScore, b: QueuedScore) => (a.account ?? null) === (b.account ?? null);
 
@@ -197,7 +224,7 @@ export const submittableFor = (queue: readonly QueuedScore[], account: string): 
 /** Why a score can't go on the leaderboard, or null when it can. */
 export const scoreProblem = (entry: ScoreEntry, now: number): string | null => {
   if (!RUN_ID_PATTERN.test(entry.runId)) return "That run has no usable id.";
-  if (!isGameId(entry.game)) return "That isn't one of the games.";
+  if (!isScoreGameId(entry.game)) return "That isn't one of the games.";
   if (entry.version !== undefined && (!isGameVersion(entry.version) || entry.version > NEWEST_SCORED_VERSION[entry.game])) {
     return "That isn't a version of the game.";
   }
