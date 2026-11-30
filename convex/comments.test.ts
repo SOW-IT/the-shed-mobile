@@ -260,7 +260,7 @@ describe("add", () => {
     await asUser(t, RACHEL).mutation(api.requests.cancel, { requestId: id });
     await expect(
       asUser(t, RACHEL).mutation(api.comments.add, { requestId: id, body: "hi" })
-    ).rejects.toThrow(/Request not found/);
+    ).rejects.toThrow(/couldn't find that request/);
   });
 
   test("a comment reaches the owner, the requester and past approvers, never its author", async () => {
@@ -501,7 +501,7 @@ describe("toggleReaction + list grouping", () => {
     const [comment] = (await asUser(t, RACHEL).query(api.comments.list, { requestId: id }))!;
     await expect(
       asUser(t, OSCAR).mutation(api.comments.toggleReaction, { commentId: comment.id, emoji: "👍" })
-    ).rejects.toThrow(/Comment not found/);
+    ).rejects.toThrow(/couldn't find that comment/);
     await t.run(async (ctx) => {
       expect(await ctx.db.query("commentReactions").take(10)).toHaveLength(0);
     });
@@ -526,7 +526,7 @@ describe("toggleReaction + list grouping", () => {
     );
     await expect(
       asUser(t, RACHEL).mutation(api.comments.toggleReaction, { commentId: comment.id, emoji: "👍" })
-    ).rejects.toThrow(/Comment not found/);
+    ).rejects.toThrow(/couldn't find that comment/);
   });
 });
 

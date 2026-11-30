@@ -427,7 +427,7 @@ export const ReviewList = ({
               }`
             : undefined
         }
-        confirmLabel="Approve"
+        confirmLabel="Approve request"
         destructive={false}
         onConfirm={() => {
           if (approveTarget) void handleApprove(approveTarget.request, approveTarget.step);

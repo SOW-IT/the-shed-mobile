@@ -100,7 +100,7 @@ export const AdminsCard = () => {
         visible={removing !== null}
         title={`Remove ${removing?.name ?? ""} as an admin?`}
         message="They'll lose Admin and the admin views straight away."
-        confirmLabel="Remove"
+        confirmLabel="Remove admin"
         onConfirm={() => {
           if (removing) void change(chosenEmails.filter((email) => email !== removing.email));
         }}

@@ -145,7 +145,7 @@ function SpotifyConnectionCard() {
               ]}
             >
               {!spotify.ready
-                ? "Checking connection..."
+                ? "Checking connection…"
                 : spotify.connected
                   ? "Connected"
                   : "Not connected"}
@@ -182,7 +182,7 @@ function SpotifyConnectionCard() {
               ]}
             >
               {spotify.connecting
-                ? "Connecting..."
+                ? "Connecting…"
                 : spotify.connected
                   ? "Disconnect"
                   : "Connect"}
@@ -196,7 +196,7 @@ function SpotifyConnectionCard() {
         visible={confirmingDisconnect}
         title="Disconnect Spotify?"
         message="You'll need to connect again to import playlists."
-        confirmLabel="Disconnect"
+        confirmLabel="Disconnect Spotify"
         onConfirm={() => void disconnect()}
         onClose={() => setConfirmingDisconnect(false)}
       />

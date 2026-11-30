@@ -574,14 +574,14 @@ export const ensureForStaff = mutation({
   handler: async (ctx, { staffEmail, staffYear }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     if (!canonicalEmailKey(staffEmail)) {
-      throw new ConvexError("Staff email is required.");
+      throw new ConvexError("Enter their staff email.");
     }
     const profile = await assignedProfileForEmail(
       ctx,
       staffEmail,
       staffYear ?? staffYearForDate(new Date())
     );
-    if (!profile) throw new ConvexError("Staff profile not found.");
+    if (!profile) throw new ConvexError("We couldn't find a staff profile for that person.");
     return await linkOrCreateMember(ctx, profile, actorEmail);
   },
 });
@@ -625,7 +625,7 @@ export const create = mutation({
   handler: async (ctx, { name, email, metadata, churchId }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     const trimmed = capitalizeMemberName(name.trim());
-    if (!trimmed) throw new ConvexError("Name is required.");
+    if (!trimmed) throw new ConvexError("Enter a name.");
     if (canonicalEmailKey(email)) {
       const staff = await latestStaffProfile(ctx, email);
       if (staff) {
@@ -665,7 +665,7 @@ export const update = mutation({
   handler: async (ctx, { memberId, name, email, personalEmail, metadata, staffYear, churchId }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     const row = await ctx.db.get("attendanceMembers", memberId);
-    if (!row) throw new ConvexError("Member not found.");
+    if (!row) throw new ConvexError("We couldn't find that member. They may have been removed or merged.");
     const profileYear = staffYear ?? staffYearForDate(new Date());
     const profile = await staffProfileOfMember(ctx, memberId, profileYear);
     if (profile) {
@@ -674,7 +674,7 @@ export const update = mutation({
         throw new ConvexError(NOT_PERSONAL(personal));
       }
       const staffName = profileOwnName(profile) ?? personName(name);
-      if (!staffName) throw new ConvexError("Name is required.");
+      if (!staffName) throw new ConvexError("Enter a name.");
       const fields = await allMetadataFields(ctx);
       const staffMetadata = memberOwnMetadata(fields, metadata, row.metadata);
       if (
@@ -706,7 +706,7 @@ export const update = mutation({
       if (staff) throw new ConvexError(staffEmailMessage(staff));
     }
     const trimmed = capitalizeMemberName(name.trim());
-    if (!trimmed) throw new ConvexError("Name is required.");
+    if (!trimmed) throw new ConvexError("Enter a name.");
     const ownEmail = email?.trim().toLowerCase() || undefined;
     if (ownEmail && (await isStaffAddress(ctx, ownEmail))) {
       throw new ConvexError(NOT_PERSONAL(ownEmail));
@@ -918,7 +918,7 @@ const resolveMergePair = async (
       : { kind: "member", row: keepRow };
   } else {
     const profile = await staffProfileForEmail(ctx, keepArg.staffEmail, profileYear);
-    if (!profile) return { blocked: "Staff profile not found." };
+    if (!profile) return { blocked: "We couldn't find a staff profile for that person." };
     const linked = await knownMemberId(ctx, profile);
     keep = {
       kind: "staff",

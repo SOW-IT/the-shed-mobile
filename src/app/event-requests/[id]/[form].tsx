@@ -416,8 +416,8 @@ export default function EventSubFormScreen() {
         visible={confirmReopen}
         title={`Reopen the ${label} form?`}
         message="It goes back to being filled in, and will need approving again. The event won't count as approved until it is."
-        confirmLabel="Reopen"
-        cancelLabel="Keep It"
+        confirmLabel="Reopen form"
+        cancelLabel="Keep it"
         onConfirm={() => void run(() => reopen({ id: event._id, form: kind }))}
         onClose={() => setConfirmReopen(false)}
       />
@@ -428,7 +428,7 @@ export default function EventSubFormScreen() {
         message={`${andList(current.nudgeNames)} ${current.nudgeNames.length === 1 ? "gets" : "get"} a push and an email asking them to ${
           current.status === "CHANGES_REQUESTED" ? "make the changes and resubmit" : "fill in and submit"
         } the ${label} form. Once a day.`}
-        confirmLabel="Send Reminder"
+        confirmLabel="Send reminder"
         destructive={false}
         onConfirm={() =>
           void run(

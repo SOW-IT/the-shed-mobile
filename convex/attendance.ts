@@ -527,17 +527,17 @@ export const signIn = mutation({
   handler: async (ctx, { eventId, email, memberId: memberArg }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     const event = await ctx.db.get("events", eventId);
-    if (!event) throw new ConvexError("Event not found.");
+    if (!event) throw new ConvexError("We couldn't find that event. It may have been deleted.");
     if (!!email === !!memberArg) {
-      throw new ConvexError("Provide either email or memberId.");
+      throw new ConvexError("Pick one person to sign in.");
     }
     const year = eventStaffYear(event.dateStart);
     let memberId: Id<"attendanceMembers">;
     if (email) {
       const lower = email.trim().toLowerCase();
-      if (!lower) throw new ConvexError("A person's email is required.");
+      if (!lower) throw new ConvexError("Enter the person's email.");
       const staff = await staffMemberForEmail(ctx, lower, year, actorEmail);
-      if (!staff) throw new ConvexError("Staff profile not found.");
+      if (!staff) throw new ConvexError("We couldn't find a staff profile for that person.");
       memberId = staff.memberId;
     } else {
       memberId = memberArg!;
@@ -557,7 +557,7 @@ export async function signInMember(
   const eventId = event._id;
   const year = eventStaffYear(event.dateStart);
   const member = await ctx.db.get("attendanceMembers", memberId);
-  if (!member) throw new ConvexError("Member not found.");
+  if (!member) throw new ConvexError("We couldn't find that member. They may have been removed or merged.");
   const existing = await ctx.db
     .query("attendance")
     .withIndex("by_event_and_member", (q) =>
@@ -594,7 +594,7 @@ export const updateRecord = mutation({
   handler: async (ctx, { attendanceId, notes, signInTime }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     const row = await ctx.db.get("attendance", attendanceId);
-    if (!row) throw new ConvexError("Attendance record not found.");
+    if (!row) throw new ConvexError("We couldn't find that sign-in. It may have been removed.");
     if (
       signInTime !== undefined &&
       (!Number.isFinite(signInTime) || Number.isNaN(new Date(signInTime).getTime()))
@@ -651,7 +651,7 @@ export const signOut = mutation({
   handler: async (ctx, { eventId, email, memberId: memberArg }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     if (!!email === !!memberArg) {
-      throw new ConvexError("Provide either email or memberId.");
+      throw new ConvexError("Pick one person to sign out.");
     }
     const event = await ctx.db.get("events", eventId);
     const year = event ? eventStaffYear(event.dateStart) : staffYearForDate(new Date());

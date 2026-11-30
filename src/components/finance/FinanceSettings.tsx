@@ -285,7 +285,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
             ? `${nameOf(removing.fromEmail)} → ${nameOf(removing.toEmail)}: the delegate can no longer act for the approver in ${year}.`
             : undefined
         }
-        confirmLabel="Remove"
+        confirmLabel="Remove delegation"
         onConfirm={() => {
           if (removing) void run(() => removeDelegation({ id: removing.id }));
         }}

@@ -222,10 +222,10 @@ describe("suggested merges", () => {
     const alex = await s.member("Alex Morgan");
     expect(await s.t.query(api.mergeSuggestions.list, {})).toBeNull();
     const stranger = asUser(s.t, "nobody@sow.org.au");
-    await expect(stranger.query(api.mergeSuggestions.list, {})).rejects.toThrow(/No role/);
+    await expect(stranger.query(api.mergeSuggestions.list, {})).rejects.toThrow(/doesn't have a role/);
     await expect(
       stranger.mutation(api.mergeSuggestions.dismiss, { staffEmail: ALEX, memberId: alex })
-    ).rejects.toThrow(/No role/);
+    ).rejects.toThrow(/doesn't have a role/);
     expect(Array.isArray(await s.leader.query(api.mergeSuggestions.list, {}))).toBe(true);
     await s.leader.mutation(api.mergeSuggestions.dismiss, { staffEmail: ALEX, memberId: alex });
   });
@@ -235,7 +235,7 @@ describe("suggested merges", () => {
     const alex = await s.member("Alex Morgan");
     await expect(
       s.admin.mutation(api.mergeSuggestions.dismiss, { staffEmail: "nobody@sow.org.au", memberId: alex })
-    ).rejects.toThrow(/Staff profile not found/);
+    ).rejects.toThrow(/couldn't find a staff profile/);
     await s.t.run((ctx) => ctx.db.delete("attendanceMembers", alex));
     await expect(
       s.admin.mutation(api.mergeSuggestions.dismiss, { staffEmail: ALEX, memberId: alex })

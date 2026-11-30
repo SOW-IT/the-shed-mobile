@@ -107,7 +107,7 @@ describe("legacy import matching", () => {
     });
     await expect(
       admin.mutation(api.attendance.signIn, { eventId, memberId })
-    ).rejects.toThrow("Member not found");
+    ).rejects.toThrow("couldn't find that member");
   });
 
   test("a member whose email has no matching profile shows as a plain member", async () => {
@@ -855,7 +855,7 @@ describe("validation + permissions", () => {
     ).rejects.toThrow(/at least one sub-group/i);
     await expect(
       createEvent(leader, { name: "X", dateStart: dateEnd, dateEnd: dateStart })
-    ).rejects.toThrow(/can't be before/i);
+    ).rejects.toThrow(/can't end before/i);
     await expect(
       createEvent(leader, { name: "X", dateStart, dateEnd, subgroups: ["Hogwarts"] })
     ).rejects.toThrow(/Unknown sub-group/i);
@@ -871,7 +871,7 @@ describe("validation + permissions", () => {
         dateEnd,
         subgroups: [USYD],
       })
-    ).rejects.toThrow(/No role\/department assigned/i);
+    ).rejects.toThrow(/doesn't have a role or department/i);
   });
 
   test("an outsider (no staff profile) can't read roll-call data", async () => {
@@ -903,10 +903,10 @@ describe("validation + permissions", () => {
     const eventId = await createEvent(leader);
     await expect(
       leader.mutation(api.attendance.signIn, { eventId, email: "   " })
-    ).rejects.toThrow(/email is required/i);
+    ).rejects.toThrow(/Enter (their staff|the person's) email/i);
     await expect(
       leader.mutation(api.attendance.signIn, { eventId })
-    ).rejects.toThrow(/either email or memberId/i);
+    ).rejects.toThrow(/Pick one person/i);
   });
 
   test("create rejects invalid tags and accepts valid ones", async () => {
@@ -936,7 +936,7 @@ describe("validation + permissions", () => {
     });
     await expect(
       createEvent(leader, { name: "Deleted tag", tagIds: [temp._id] })
-    ).rejects.toThrow(/no longer exist/i);
+    ).rejects.toThrow(/have been deleted/i);
   });
 });
 
@@ -970,7 +970,7 @@ describe("guards + edge cases", () => {
     ).resolves.toBeNull();
     await expect(
       leader.mutation(api.attendance.signIn, { eventId, email: LEADER })
-    ).rejects.toThrow(/Event not found/i);
+    ).rejects.toThrow(/couldn't find that event/i);
   });
 
   test("signing out someone who isn't signed in is a no-op", async () => {
@@ -998,10 +998,10 @@ describe("guards + edge cases", () => {
     const memberId = await leader.mutation(api.attendanceMembers.create, { name: "G" });
     await expect(
       leader.mutation(api.attendance.signOut, { eventId })
-    ).rejects.toThrow(/either email or memberId/i);
+    ).rejects.toThrow(/Pick one person/i);
     await expect(
       leader.mutation(api.attendance.signOut, { eventId, email: STAFF, memberId })
-    ).rejects.toThrow(/either email or memberId/i);
+    ).rejects.toThrow(/Pick one person/i);
   });
 
   test("signIn and signOut by memberId", async () => {
@@ -1060,7 +1060,7 @@ describe("guards + edge cases", () => {
         dateEnd,
         subgroups: [USYD],
       })
-    ).rejects.toThrow(/Event not found/i);
+    ).rejects.toThrow(/couldn't find that event/i);
   });
 
   test("deleting a tag removes it from any events that reference it", async () => {
@@ -1396,7 +1396,7 @@ describe("staff sign-in and sign-out by email", () => {
     for (const email of ["nobody@sow.org.au", "idle@sow.org.au", "old@sow.org.au"]) {
       await expect(
         leader.mutation(api.attendance.signIn, { eventId, email })
-      ).rejects.toThrow("Staff profile not found.");
+      ).rejects.toThrow("We couldn't find a staff profile for that person.");
     }
     expect(await leader.query(api.attendance.listByEvent, { eventId })).toEqual([]);
   });

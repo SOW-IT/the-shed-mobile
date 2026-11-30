@@ -41,7 +41,11 @@ export default function AnnouncementScreen() {
   if (announcement === null) {
     return (
       <Screen title="Announcement" onBack={back}>
-        <EmptyState icon="megaphone-outline" title="Announcement not found" />
+        <EmptyState
+          icon="megaphone-outline"
+          title="Announcement not found"
+          message="It may have been removed, or it isn't one you can see."
+        />
       </Screen>
     );
   }

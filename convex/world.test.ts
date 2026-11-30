@@ -94,7 +94,7 @@ const lastSeenOf = (t: T, memberId: Id<"worldMembers">) =>
 describe("join and leave", () => {
   test("only a signed-in person can come in", async () => {
     const t = newConvex();
-    await expect(t.mutation(api.world.join, {})).rejects.toThrow(/signed in/);
+    await expect(t.mutation(api.world.join, {})).rejects.toThrow(/sign in/);
   });
 
   test("joining makes a room, a member, a state and a presence mark, and starts the sweeper", async () => {
@@ -876,7 +876,7 @@ describe("everyone on staff who isn't here", () => {
     await staff(t, Array.from({ length: 70 }, (_, i) => ({ email: `s${i}@sow.org.au`, name: `S${i}` })));
     expect((await anna.query(api.world.offlineStaff, { paginationOpts: { numItems: 500, cursor: null } })).page).toHaveLength(50);
     expect((await anna.query(api.world.offlineStaff, { paginationOpts: { numItems: 0, cursor: null } })).page).toHaveLength(1);
-    await expect(t.query(api.world.offlineStaff, { paginationOpts: { numItems: 5, cursor: null } })).rejects.toThrow(/signed in/);
+    await expect(t.query(api.world.offlineStaff, { paginationOpts: { numItems: 5, cursor: null } })).rejects.toThrow(/sign in/);
   });
 
   test("anyone on staff can be poked, even if they've never been here, within the same limits", async () => {
@@ -1185,7 +1185,7 @@ describe("character editor", () => {
     for (const bad of [{ ...look, skin: 12 }, { ...look, hat: -1 }, { ...look, shirt: 1.5 }, { ...look, accessory: 8 }, { ...look, eyeY: 7 }, { ...look, mouthTilt: -1 }, { ...look, pants: 4 }, { ...look, favourite: 18 }, { ...look, backdrop: 10 }, { ...look, sleeves: 3 }, { ...look, shirt: CUSTOM_COLOUR * 2 }, { ...look, hairColour: customColour(0x3a9ad9) }]) {
       await expect(anna.mutation(api.world.saveLook, { look: bad })).rejects.toThrow(/doesn't exist/);
     }
-    await expect(t.mutation(api.world.saveLook, { look })).rejects.toThrow(/signed in/);
+    await expect(t.mutation(api.world.saveLook, { look })).rejects.toThrow(/sign in/);
   });
 
   test("keeps a chosen background colour", async () => {

@@ -467,7 +467,7 @@ const MusicRequestSheetContent = ({
       );
 
       if (!response.ok) {
-        throw new Error("Could not retrieve YouTube video information.");
+        throw new Error("Couldn't get that video's details from YouTube. Check the link and try again.");
       }
 
       const data: {
@@ -668,8 +668,8 @@ const MusicRequestSheetContent = ({
               title={
                 submitting
                   ? prefill
-                    ? "Saving..."
-                    : "Submitting..."
+                    ? "Saving…"
+                    : "Submitting…"
                   : prefill
                     ? "Save Changes"
                     : addsDirectly
@@ -726,7 +726,7 @@ const MusicRequestSheetContent = ({
           />
           {spotifySearch.searching ? (
             <Text style={[typography.caption, { color: t.muted }]}>
-              Searching Spotify...
+              Searching Spotify…
             </Text>
           ) : null}
           {spotifySearch.shown?.error ? (
@@ -811,10 +811,10 @@ const MusicRequestSheetContent = ({
             title={
               isPlaylist
                 ? importingPlaylist
-                  ? "Importing..."
+                  ? "Importing…"
                   : "Import playlist"
                 : fetchingSpotify
-                  ? "Finding song..."
+                  ? "Finding song…"
                   : "Autofill song"
             }
             icon={isPlaylist ? "download-outline" : "search-outline"}
@@ -901,7 +901,7 @@ const MusicRequestSheetContent = ({
                   ]}
                 >
                   {!spotifyPlaylist.ready
-                    ? "Checking Spotify connection..."
+                    ? "Checking Spotify connection…"
                     : spotifyPlaylist.connected
                       ? "Spotify connected"
                       : "Spotify not connected"}

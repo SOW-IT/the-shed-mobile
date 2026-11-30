@@ -597,7 +597,7 @@ describe("scheduling", () => {
       /already gone out/
     );
     await t.run((ctx) => ctx.db.delete("announcements", id));
-    await expect(admin.mutation(api.announcements.cancel, { id })).rejects.toThrow(/not found/);
+    await expect(admin.mutation(api.announcements.cancel, { id })).rejects.toThrow(/couldn't find/);
   });
 
   test("one scheduled across the 1 October rollover goes to the year its sender chose from", async () => {

@@ -6,5 +6,6 @@ export const gameIdValidator = v.union(
   v.literal("flappy"),
   v.literal("glider"),
   v.literal("hop"),
-  v.literal("chase")
+  v.literal("chase"),
+  v.literal("crossing")
 );

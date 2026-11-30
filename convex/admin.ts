@@ -473,7 +473,7 @@ const assertRolesAllowed = async (
   for (const role of roles) {
     if (!allowed.has(role)) {
       throw new ConvexError(
-        `Roles must be among the roles available for ${year}.`,
+        `Pick roles from the ${year} list.`,
       );
     }
   }
@@ -509,7 +509,7 @@ const assertNotPureRoleReduction = (
     currentRoles.some((r) => !submittedRoles.includes(r));
   if (isPureReduction) {
     throw new ConvexError(
-      "Roles can only be removed from users who hold a Head of Department or Head of Division position.",
+      "Roles can only be removed from people who are a Head of Department or Head of Division.",
     );
   }
 };
@@ -976,7 +976,7 @@ export const upsertDivision = mutation({
     await requireAdmin(ctx);
     assertManagedYear(args.year);
     const name = args.name.trim();
-    if (!name) throw new ConvexError("Division name is required.");
+    if (!name) throw new ConvexError("Enter a name for the division.");
     const headEmail = args.headEmail?.trim().toLowerCase() || undefined;
     const existing = await ctx.db
       .query("divisions")
@@ -1021,7 +1021,7 @@ export const updateDivision = mutation({
     assertManagedYear(args.year);
     const oldName = args.oldName.trim();
     const newName = args.newName.trim();
-    if (!newName) throw new ConvexError("Division name is required.");
+    if (!newName) throw new ConvexError("Enter a name for the division.");
     const headEmail = args.headEmail?.trim().toLowerCase() || undefined;
 
     const existing = await ctx.db
@@ -1030,7 +1030,7 @@ export const updateDivision = mutation({
         q.eq("year", args.year).eq("name", oldName),
       )
       .unique();
-    if (!existing) throw new ConvexError(`Division "${oldName}" not found.`);
+    if (!existing) throw new ConvexError(`We couldn't find the division "${oldName}". It may have been renamed or deleted.`);
 
     const oldHeadEmail = existing.headEmail;
     assertRenamable("division", oldName, newName);
@@ -1128,7 +1128,7 @@ export const upsertUniversity = mutation({
     await requireAdmin(ctx);
     assertManagedYear(args.year);
     const name = args.name.trim();
-    if (!name) throw new ConvexError("University name is required.");
+    if (!name) throw new ConvexError("Enter a name for the university.");
     const existing = await ctx.db
       .query("universities")
       .withIndex("by_year_and_name", (q) =>
@@ -1148,7 +1148,7 @@ export const updateUniversity = mutation({
     assertManagedYear(args.year);
     const oldName = args.oldName.trim();
     const newName = args.newName.trim();
-    if (!newName) throw new ConvexError("University name is required.");
+    if (!newName) throw new ConvexError("Enter a name for the university.");
 
     const existing = await ctx.db
       .query("universities")
@@ -1156,7 +1156,7 @@ export const updateUniversity = mutation({
         q.eq("year", args.year).eq("name", oldName),
       )
       .unique();
-    if (!existing) throw new ConvexError(`University "${oldName}" not found.`);
+    if (!existing) throw new ConvexError(`We couldn't find the university "${oldName}". It may have been renamed or deleted.`);
 
     if (newName !== oldName) {
       const conflict = await ctx.db
@@ -1220,7 +1220,7 @@ export const upsertRole = mutation({
     await requireAdmin(ctx);
     assertManagedYear(args.year);
     const name = args.name.trim();
-    if (!name) throw new ConvexError("Role name is required.");
+    if (!name) throw new ConvexError("Enter a name for the role.");
     const existing = await ctx.db
       .query("roles")
       .withIndex("by_year_and_name", (q) =>
@@ -1239,7 +1239,7 @@ export const updateRole = mutation({
     assertManagedYear(args.year);
     const oldName = args.oldName.trim();
     const newName = args.newName.trim();
-    if (!newName) throw new ConvexError("Role name is required.");
+    if (!newName) throw new ConvexError("Enter a name for the role.");
     if (isSystemRole(oldName) || isSystemRole(newName)) {
       throw new ConvexError(
         "This role is managed by the app and can't be renamed.",
@@ -1252,7 +1252,7 @@ export const updateRole = mutation({
         q.eq("year", args.year).eq("name", oldName),
       )
       .unique();
-    if (!existing) throw new ConvexError(`Role "${oldName}" not found.`);
+    if (!existing) throw new ConvexError(`We couldn't find the role "${oldName}". It may have been renamed or deleted.`);
 
     if (newName !== oldName) {
       const conflict = await ctx.db
@@ -1338,7 +1338,7 @@ export const upsertDepartment = mutation({
     await requireAdmin(ctx);
     assertManagedYear(args.year);
     const name = args.name.trim();
-    if (!name) throw new ConvexError("Department name is required.");
+    if (!name) throw new ConvexError("Enter a name for the department.");
     const division = await ctx.db
       .query("divisions")
       .withIndex("by_year_and_name", (q) =>
@@ -1454,7 +1454,7 @@ export const updateDepartment = mutation({
     assertManagedYear(args.year);
     const oldName = args.oldName.trim();
     const newName = args.newName.trim();
-    if (!newName) throw new ConvexError("Department name is required.");
+    if (!newName) throw new ConvexError("Enter a name for the department.");
 
     const divisionDoc = await ctx.db
       .query("divisions")
@@ -1470,7 +1470,7 @@ export const updateDepartment = mutation({
 
     const headEmail = args.headEmail?.trim().toLowerCase() || undefined;
     const existing = await getDepartment(ctx, args.year, oldName);
-    if (!existing) throw new ConvexError(`Department "${oldName}" not found.`);
+    if (!existing) throw new ConvexError(`We couldn't find the department "${oldName}". It may have been renamed or deleted.`);
 
     const oldHeadEmail = existing.headEmail;
     assertRenamable("department", oldName, newName);
@@ -1736,7 +1736,7 @@ export const setDirectorThreshold = mutation({
     );
     assertManagedYear(args.year);
     if (!(args.amount > 0)) {
-      throw new ConvexError("The threshold must be a positive amount.");
+      throw new ConvexError("Enter a threshold above $0.");
     }
     const settings = await getYearSettings(ctx, args.year);
     if (settings) {
@@ -1762,7 +1762,7 @@ export const setEventDirectorThreshold = mutation({
     );
     assertManagedYear(args.year);
     if (!(args.amount > 0)) {
-      throw new ConvexError("The threshold must be a positive amount.");
+      throw new ConvexError("Enter a threshold above $0.");
     }
     const settings = await getYearSettings(ctx, args.year);
     if (settings) {
@@ -1823,7 +1823,7 @@ export const addDelegation = mutation({
     const fromEmail = args.fromEmail.trim().toLowerCase();
     const toEmail = args.toEmail.trim().toLowerCase();
     if (!fromEmail.includes("@") || !toEmail.includes("@")) {
-      throw new ConvexError("Pick valid people.");
+      throw new ConvexError("Pick both people from the list.");
     }
     if (fromEmail === toEmail) {
       throw new ConvexError("Pick two different people.");

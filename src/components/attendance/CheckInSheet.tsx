@@ -532,7 +532,7 @@ export function CheckInSheet({
         visible={confirmOff}
         title="Turn off self check-in?"
         message="The code stops working. Turning it on again makes a new one."
-        confirmLabel="Turn off"
+        confirmLabel="Turn off check-in"
         onConfirm={() => void act("disable", () => disable({ eventId }))}
         onClose={() => setConfirmOff(false)}
       />

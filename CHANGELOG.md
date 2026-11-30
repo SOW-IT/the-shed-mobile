@@ -8,6 +8,32 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.44] - 2026-11-30
+
+### Added
+- Crossing, a new arcade game: hop across the World's garden one square at a time, for ever. Tap to hop forward; swipe left, right or back to hop that way (arrow keys on the web). With a tree, rock or planter in the way, or open water ahead and a lily pad beside it, a tap hops you diagonally to the free square or the pad instead (toward the middle of the board when both sides will do). Tap while a vehicle or the train is in front of you and you hop into it. Cross garden paths between tractors with trailers, excavators, the garden ute, barrow carts and ride-on mowers; cross water on drifting planks and logs, which carry you along, and on lily pads, which stay put; and mind the fast lane, where a bell light flashes before the garden train rushes through. Trees, rocks and planters block some squares of the grass between. It gets harder the further you go, with a clear step up by row 20 and a steep climb to the hardest by row 160: longer rivers (up to six rows of water), faster and shorter planks and logs, faster and closer traffic, more trees in the way, and less grass between. Your score is the furthest row you reach, plus 2 for each coin you land on. Keep getting further: go seven seconds without a new point (hopping side to side or back and forth doesn't count), or fall off the back of the screen, and Josh K. rides over on his mower and shoos you off the lawn. A warning and his mower at the edge of the board come first. Hop as yourself, Sij or the Original gardener (remembered between runs). It has its own leaderboard, and pays coins for the top 3 once 10 people have a score.
+
+## [2.14.43] - 2026-11-30
+
+### Changed
+- **Error messages, confirmations and loading labels read in one voice.** About 140 messages were reworded to say what happened and what to do next: "Request not found." is now "We couldn't find that request. It may have been removed.", "BSB is required." is "Enter the BSB.", and the Spotify and YouTube errors say whether to try again or check the link.
+- **Confirmation buttons name what they do.** "Remove", "Delete" and "Discard" became "Remove pairing", "Delete entry", "Discard changes" and so on, in sentence case ("Cancel request", not "Cancel Request"), and every confirmation title is a question.
+
+### Fixed
+- **A failed save no longer shows the server's internal error text.** A message like `[CONVEX M(requests:approve)] [Request ID: …] Server Error` is now "Something went wrong on our side. Please try again.", and the crash screen says what to do instead of printing the raw error.
+
+## [2.14.42] - 2026-11-30
+
+### Changed
+- **The web app loads about a fifth less code before its first screen.** The
+  web build now splits shared code by screen and each page loads only what it
+  uses, instead of one shared file of 2.8 MB that every page loaded. The home
+  page goes from 4.0 MB of JavaScript to 3.3 MB (1,078 KB to 850 KB over the
+  wire). The phone apps are unchanged.
+- **The games for playing offline load once the app is up**, not before its
+  first screen. If the connection drops before they've loaded, a note says so
+  with a Try again button, in place of an error.
+
 ## [2.14.41] - 2026-11-30
 
 ### Fixed

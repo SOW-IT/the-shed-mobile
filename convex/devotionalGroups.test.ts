@@ -68,12 +68,12 @@ describe("devotional groups", () => {
     });
     expect(annaId).toBeTruthy();
 
-    await expect(t.query(api.devotionalGroups.mySummary, { today: "2026-11-25" })).rejects.toThrow(/signed in/);
-    await expect(t.query(api.devotionalGroups.mySharingContext, {})).rejects.toThrow(/signed in/);
-    await expect(t.query(api.devotionalGroups.getGroup, { groupId, today: "2026-11-25" })).rejects.toThrow(/signed in/);
-    await expect(t.query(api.devotionalGroups.monthProgress, { groupId, year: 2026, month: 11 })).rejects.toThrow(/signed in/);
-    await expect(t.query(api.devotionalGroups.dayDetail, { groupId, date: "2026-11-25" })).rejects.toThrow(/signed in/);
-    await expect(t.query(api.devotionalGroups.searchInvitableUsers, { groupId })).rejects.toThrow(/signed in/);
+    await expect(t.query(api.devotionalGroups.mySummary, { today: "2026-11-25" })).rejects.toThrow(/sign in/);
+    await expect(t.query(api.devotionalGroups.mySharingContext, {})).rejects.toThrow(/sign in/);
+    await expect(t.query(api.devotionalGroups.getGroup, { groupId, today: "2026-11-25" })).rejects.toThrow(/sign in/);
+    await expect(t.query(api.devotionalGroups.monthProgress, { groupId, year: 2026, month: 11 })).rejects.toThrow(/sign in/);
+    await expect(t.query(api.devotionalGroups.dayDetail, { groupId, date: "2026-11-25" })).rejects.toThrow(/sign in/);
+    await expect(t.query(api.devotionalGroups.searchInvitableUsers, { groupId })).rejects.toThrow(/sign in/);
     await expect(
       t.mutation(api.devotionalGroups.create, {
         name: "Test",
@@ -81,7 +81,7 @@ describe("devotional groups", () => {
         endDate: "2026-11-30",
         sharingLevel: "count",
       })
-    ).rejects.toThrow(/signed in/);
+    ).rejects.toThrow(/sign in/);
   });
 
   test("enforces privacy for non-members, pending invitees, removal and deletion", async () => {
@@ -680,7 +680,7 @@ describe("devotional groups", () => {
 
     await expect(
       anna.query(api.devotionalGroups.monthProgress, { groupId: g1, year: 2026, month: 13 })
-    ).rejects.toThrow(/Invalid month/);
+    ).rejects.toThrow(/Pick a valid month/);
     expect(await anna.query(api.devotionalGroups.dayDetail, { groupId: g1, date: "bad-date" })).toBeNull();
 
     await expect(
@@ -694,11 +694,11 @@ describe("devotional groups", () => {
     ).rejects.toThrow(/name/);
 
     await expect(anna.mutation(api.devotionalGroups.invite, { groupId: g1, email: ANNA })).rejects.toThrow(/someone else/);
-    await expect(anna.mutation(api.devotionalGroups.invite, { groupId: g1, email: "ghost@sow.org.au" })).rejects.toThrow(/account/);
+    await expect(anna.mutation(api.devotionalGroups.invite, { groupId: g1, email: "ghost@sow.org.au" })).rejects.toThrow(/hasn't joined The SHED/);
     await expect(anna.mutation(api.devotionalGroups.invite, { groupId: g1, email: BEN })).rejects.toThrow(/already/);
-    await expect(ben.mutation(api.devotionalGroups.respondInvite, { groupId: g1, accept: true })).rejects.toThrow(/Invite not found/);
+    await expect(ben.mutation(api.devotionalGroups.respondInvite, { groupId: g1, accept: true })).rejects.toThrow(/couldn't find that invite/);
     await expect(anna.mutation(api.devotionalGroups.removeMember, { groupId: g1, email: ANNA })).rejects.toThrow(/Delete the group/);
-    await expect(anna.mutation(api.devotionalGroups.removeMember, { groupId: g1, email: DAN })).rejects.toThrow(/Member not found/);
+    await expect(anna.mutation(api.devotionalGroups.removeMember, { groupId: g1, email: DAN })).rejects.toThrow(/isn't in this group any more/);
     await expect(asUser(t, DAN).mutation(api.devotionalGroups.leave, { groupId: g1 })).rejects.toThrow(/aren't in this group/);
 
     await t.mutation(api.notifications.markReadForDevotionalGroup, { groupId: g2 });
@@ -724,12 +724,12 @@ describe("devotional groups", () => {
         endDate: "2026-12-31",
         sharingLevel: "count",
       })
-    ).rejects.toThrow(/Group not found/);
-    await expect(anna.mutation(api.devotionalGroups.removeGroup, { groupId: g2 })).rejects.toThrow(/Group not found/);
-    await expect(anna.mutation(api.devotionalGroups.invite, { groupId: g2, email: BEN })).rejects.toThrow(/Group not found/);
-    await expect(ben.mutation(api.devotionalGroups.respondInvite, { groupId: g2, accept: true })).rejects.toThrow(/Group not found/);
-    await expect(anna.mutation(api.devotionalGroups.removeMember, { groupId: g2, email: BEN })).rejects.toThrow(/Group not found/);
-    await expect(ben.mutation(api.devotionalGroups.leave, { groupId: g2 })).rejects.toThrow(/Group not found/);
+    ).rejects.toThrow(/couldn't find that group/);
+    await expect(anna.mutation(api.devotionalGroups.removeGroup, { groupId: g2 })).rejects.toThrow(/couldn't find that group/);
+    await expect(anna.mutation(api.devotionalGroups.invite, { groupId: g2, email: BEN })).rejects.toThrow(/couldn't find that group/);
+    await expect(ben.mutation(api.devotionalGroups.respondInvite, { groupId: g2, accept: true })).rejects.toThrow(/couldn't find that group/);
+    await expect(anna.mutation(api.devotionalGroups.removeMember, { groupId: g2, email: BEN })).rejects.toThrow(/couldn't find that group/);
+    await expect(ben.mutation(api.devotionalGroups.leave, { groupId: g2 })).rejects.toThrow(/couldn't find that group/);
   });
 });
 
@@ -1173,7 +1173,7 @@ describe("deleting a group", () => {
     await expect(ben.mutation(api.devotionalGroups.removeGroup, { groupId })).rejects.toThrow(/Only the group owner/);
     await expect(asUser(t, CARA).mutation(api.devotionalGroups.removeGroup, { groupId })).rejects.toThrow(/Only the group owner/);
     await expect(asUser(t, DAN).mutation(api.devotionalGroups.removeGroup, { groupId })).rejects.toThrow(/Only the group owner/);
-    await expect(t.mutation(api.devotionalGroups.removeGroup, { groupId })).rejects.toThrow(/signed in/);
+    await expect(t.mutation(api.devotionalGroups.removeGroup, { groupId })).rejects.toThrow(/sign in/);
     expect(await groupRows()).toEqual(before);
   });
 
@@ -1256,7 +1256,7 @@ describe("past groups", () => {
     ).toEqual({ page: [], isDone: true, continueCursor: "" });
     await expect(
       t.query(api.devotionalGroups.pastGroups, { today: "2026-11-25", paginationOpts: { numItems: 10, cursor: null } })
-    ).rejects.toThrow(/signed in/);
+    ).rejects.toThrow(/sign in/);
   });
 
   test("a joined member sees the group move to past, and editing the end date moves it back", async () => {
@@ -1338,7 +1338,7 @@ describe("devotional group poke", () => {
     await anna.mutation(api.devotionalGroups.invite, { groupId, email: CARA });
 
     // Unauthenticated
-    await expect(t.mutation(api.devotionalGroups.poke, { groupId, today: TODAY })).rejects.toThrow(/signed in/);
+    await expect(t.mutation(api.devotionalGroups.poke, { groupId, today: TODAY })).rejects.toThrow(/sign in/);
     // Non-member & pending invitee
     await expect(dan.mutation(api.devotionalGroups.poke, { groupId, today: TODAY })).rejects.toThrow(/aren't in this group/);
     await expect(cara.mutation(api.devotionalGroups.poke, { groupId, today: TODAY })).rejects.toThrow(/aren't in this group/);
@@ -1397,7 +1397,7 @@ describe("devotional group poke", () => {
     // Missing group
     await anna.mutation(api.devotionalGroups.removeGroup, { groupId: futureGroup });
     await expect(anna.mutation(api.devotionalGroups.poke, { groupId: futureGroup, today: TODAY })).rejects.toThrow(
-      /Group not found/
+      /couldn't find that group/
     );
   });
 

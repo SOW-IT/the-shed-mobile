@@ -22,6 +22,7 @@ import { useRestartHold } from "@/hooks/useRestartHold";
 import { GuideSheet } from "@/components/ui/GuideSheet";
 import {
   getLocalFileSizeBytes,
+  UploadFailedError,
   uploadLocalFileToUrl,
 } from "@/lib/uploadLocalFile";
 import {
@@ -467,8 +468,8 @@ const ReceiptSheet = ({
         try {
           storageId = await uploadLocalFileToUrl(uploadUrl, asset);
         } catch (e) {
-          if (e instanceof Error && e.message === "Upload failed") {
-            throw new Error(`Upload of ${asset.name} failed`);
+          if (e instanceof UploadFailedError) {
+            throw new Error(`${asset.name} didn't upload. Check your connection and try again.`);
           }
           throw e;
         }
@@ -519,7 +520,7 @@ const ReceiptSheet = ({
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setError("Photo library access is needed to attach receipt photos.");
+        setError("The SHED needs access to your photos to attach receipts. Allow it in Settings, then try again.");
         return;
       }
       const result = await withRestartHeld(() =>
@@ -742,13 +743,13 @@ const ReceiptSheet = ({
       <ErrorBanner message={error} />
       <ConfirmDialog
         visible={confirmExceeds !== null}
-        title="Receipt exceeds request"
+        title="Receipt is more than the request"
         message={
           confirmExceeds && request
-            ? `Your $${formatAmount(confirmExceeds.total)} receipt exceeds the requested $${formatAmount(request.amount)}. You'll be paid up to the requested amount.`
+            ? `Your $${formatAmount(confirmExceeds.total)} receipt is more than the $${formatAmount(request.amount)} you asked for. You'll be paid up to the amount you asked for.`
             : undefined
         }
-        confirmLabel="Submit Anyway"
+        confirmLabel="Submit anyway"
         destructive={false}
         onConfirm={() => void send()}
         onClose={() => setConfirmExceeds(null)}
@@ -919,16 +920,16 @@ export const MyRequests = ({
                       ? () =>
                           setConfirm({
                             title: "Delete request?",
-                            message: `Your declined $${formatAmount(request.amount)} request ("${request.description}") will be permanently deleted.`,
-                            confirmLabel: "Delete",
+                            message: `Your declined $${formatAmount(request.amount)} request ("${request.description}") will be deleted for good.`,
+                            confirmLabel: "Delete request",
                             onConfirm: () => void runOn(deleteDeclined, request._id),
                           })
                       : !requestCompleted(request)
                       ? () =>
                           setConfirm({
                             title: "Cancel request?",
-                            message: `Your $${formatAmount(request.amount)} request ("${request.description}") and its approvals will be permanently deleted.`,
-                            confirmLabel: "Cancel Request",
+                            message: `Your $${formatAmount(request.amount)} request ("${request.description}") and its approvals will be deleted for good.`,
+                            confirmLabel: "Cancel request",
                             onConfirm: () => void runOn(cancel, request._id),
                           })
                       : undefined
@@ -960,8 +961,8 @@ export const MyRequests = ({
                       onNudge={(r) =>
                         setConfirm({
                           title: "Send a nudge?",
-                          message: `Reminds whoever needs to action "${r.description}". Once a day.`,
-                          confirmLabel: "Send Nudge",
+                          message: `We'll remind whoever needs to act on "${r.description}". You can do this once a day.`,
+                          confirmLabel: "Send nudge",
                           destructive: false,
                           onConfirm: () => void runOn(sendNudge, r._id),
                         })
