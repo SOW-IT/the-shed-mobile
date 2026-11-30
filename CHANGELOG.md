@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.49] - 2026-11-30
+
+### Changed
+- **Greptile reviews are manual only.** A new `.greptile/config.json` stops Greptile reviewing PRs by itself, keeps each review at the 1-credit tier, skips bot PRs and generated files, and tells it what this repo cares about. AGENTS.md describes when Greptile and CodeRabbit are asked.
+- **`pr-status` counts open Greptile threads**, alongside CodeRabbit's, before it says a PR is done.
+
 ## [2.14.48] - 2026-11-30
 
 ### Added
