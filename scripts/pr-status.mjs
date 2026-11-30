@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Where a PR stands for the pr-shepherd loop:
 //   node scripts/pr-status.mjs <number> [--json] [--ack <id>,...] [--big | --not-big]
-// Exit 0 when CI is green, no CodeRabbit thread is open, and a big PR's app
+// Exit 0 when CI is green, no CodeRabbit or Greptile thread is open, and a big PR's app
 // and Convex changes have had a CodeRabbit review (scripts/lib/coderabbitGate.mjs);
 // 1 otherwise.
 import { execFileSync } from "node:child_process";
@@ -42,13 +42,15 @@ for (let after = null; ; ) {
   after = page.pageInfo.endCursor;
 }
 const isRabbit = (login) => /coderabbit/i.test(login ?? "");
+// Greptile (AGENTS.md) is asked by hand too; its threads block DONE the same way.
+const isReviewer = (login) => isRabbit(login) || /greptile/i.test(login ?? "");
 const openThreads = threads
-  .filter((t) => !t.isResolved && isRabbit(t.comments.nodes[0]?.author?.login))
+  .filter((t) => !t.isResolved && isReviewer(t.comments.nodes[0]?.author?.login))
   .map((t) => ({
     id: t.id,
     where: `${t.path}:${t.line ?? "?"}`,
     outdated: t.isOutdated,
-    repliedByUs: t.comments.nodes.some((c) => !isRabbit(c.author?.login)),
+    repliedByUs: t.comments.nodes.some((c) => !isReviewer(c.author?.login)),
     url: t.comments.nodes[0].url,
     summary: t.comments.nodes[0].body.replace(/<[^>]+>/g, "").split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("_")) ?? "",
   }));
@@ -138,7 +140,7 @@ if (process.argv.includes("--json")) {
   }
   if (skipped) console.log(`CodeRabbit skipped the review: ${skipped}`);
   if (limited) console.log(`CodeRabbit is rate limited; ask again after ${coderabbit.rateLimited.retryAfter} with "@coderabbitai review"`);
-  console.log(`CodeRabbit: ${reviewedHead ? "has reviewed" : "has not reviewed"} head ${status.head}; ${openThreads.length} open thread(s)`);
+  console.log(`CodeRabbit: ${reviewedHead ? "has reviewed" : "has not reviewed"} head ${status.head}; ${openThreads.length} open CodeRabbit or Greptile thread(s)`);
   const why = size.reasons.length > 0 ? size.reasons.join("; ") : `${size.lines} changed lines of app or Convex code, nothing sensitive`;
   if (!size.big) console.log(`  review not required: not a big PR (${why})`);
   else if (covered?.how === "reviewed head") console.log(`  review required (big PR: ${why}); done on head ${status.head}`);
@@ -149,6 +151,6 @@ if (process.argv.includes("--json")) {
   }
   if (reviewOwed && !limited && !skipped) console.log('  request "@coderabbitai review" (one request at a time across PRs; see AGENTS.md)');
   for (const t of openThreads) console.log(`  ${t.outdated ? "(outdated) " : ""}${t.repliedByUs ? "(replied) " : ""}${t.where} ${t.summary.slice(0, 100)}\n    ${t.url}\n    thread ${t.id}`);
-  console.log(done ? `DONE: CI green, nothing open from CodeRabbit${size.big ? ", review covers the head" : ""}` : "NOT DONE");
+  console.log(done ? `DONE: CI green, nothing open from CodeRabbit or Greptile${size.big ? ", review covers the head" : ""}` : "NOT DONE");
 }
 process.exit(done ? 0 : 1);

@@ -85,8 +85,10 @@ section into the next number, so nothing is lost.
 ## The loop
 
 Repeat until `pr-status` exits 0 and the verification gate passes.
-`pr-status` exit 0 means CI is green, no CodeRabbit threads are open, and,
-for a big PR, a CodeRabbit review covers the head.
+`pr-status` exit 0 means CI is green, no CodeRabbit or Greptile threads are
+open, and, for a big PR, a CodeRabbit review covers the head. It doesn't
+check that a PR over 400 app lines has had its Greptile review (AGENTS.md →
+Greptile reviews), so check that yourself.
 
 1. **CI.** `gh pr checks <number> --watch`. For each failure, read
    `gh run view <run-id> --log-failed`, reproduce it locally, and fix the
