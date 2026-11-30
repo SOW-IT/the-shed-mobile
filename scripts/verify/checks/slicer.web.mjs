@@ -262,21 +262,27 @@ await run("late-wave", async (page) => {
   await page.goto(`${BASE}/games/slicer?wave=50`);
   await ready(page);
   await page.keyboard.press(" ");
-  let most = 0;
-  let hazards = 0;
-  let shot = false;
-  for (let i = 0; i < 40 && !shot; i++) {
-    await page.waitForTimeout(100);
-    const now = await pieces(page);
-    most = Math.max(most, now);
-    hazards = Math.max(hazards, await page.locator('[data-testid="slicer-piece-hive"], [data-testid="slicer-piece-gnome"]').count());
-    if (now >= 8 && hazards > 0) {
-      await page.screenshot({ path: `${OUT}/slicer-late-wave.png` });
-      await hudShows(page, "late wave");
-      shot = true;
-    }
+  // Wait for the sky to fill, keeping the most seen at once for the verdict.
+  const filled = await page
+    .waitForFunction(
+      () => {
+        const seen = (window.__slicerSeen ??= { most: 0, hazards: 0 });
+        const now = document.querySelectorAll('[data-testid^="slicer-piece-"]').length;
+        const hazards = document.querySelectorAll('[data-testid="slicer-piece-hive"], [data-testid="slicer-piece-gnome"]').length;
+        seen.most = Math.max(seen.most, now);
+        seen.hazards = Math.max(seen.hazards, hazards);
+        return now >= 8 && hazards > 0;
+      },
+      null,
+      { timeout: 4_000, polling: 50 }
+    )
+    .then(() => true, () => false);
+  if (filled) {
+    await page.screenshot({ path: `${OUT}/slicer-late-wave.png` });
+    await hudShows(page, "late wave");
   }
-  await expect(page, `a late wave fills the sky (${most} pieces in the air at once, ${hazards} hazards)`, most >= 8 && hazards > 0);
+  const { most, hazards } = await page.evaluate(() => window.__slicerSeen ?? { most: 0, hazards: 0 });
+  await expect(page, `a late wave fills the sky (${most} pieces in the air at once, ${hazards} hazards)`, filled);
 });
 
 await run("late-wave-frames", async (page) => {
@@ -289,7 +295,9 @@ await run("late-wave-frames", async (page) => {
   await page.goto(`${BASE}/games/slicer?wave=50&autoplay=100000`);
   await ready(page);
   await page.keyboard.press(" ");
-  await page.waitForTimeout(12_000);
+  // It logs every 5 s: wait for two, the second over a busy stretch.
+  const logged = (n) => frames.length >= n ? Promise.resolve() : page.waitForEvent("console", { predicate: () => frames.length >= n, timeout: 15_000 });
+  await logged(1).then(() => logged(2)).catch(() => {});
   await page.screenshot({ path: `${OUT}/slicer-late-wave-autoplay.png` });
   console.log(`late wave frames (headless, for reference): ${frames.join(" | ") || "none logged"}`);
 });
