@@ -15,18 +15,11 @@ import { MahjongLobby } from "./MahjongLobby";
 import { MahjongTable } from "./MahjongTable";
 import { botSeatUnder } from "./tap";
 import { useTableClock } from "./clock";
-import type { Mahjong, MahjongMine } from "./useMahjong";
+import { inLobbyAt, playingAtTable } from "./sat";
+import type { Mahjong } from "./useMahjong";
 
 const { hud } = worldColours;
 type Person = { memberId: string; isMe: boolean; seat?: string; look: Look; say?: { text: string; at: number }; act?: { emote: string; at: number } };
-
-/** Whether the lobby is open for you: seated at a table that hasn't started. */
-export const inLobbyAt = (mine: MahjongMine | null, mySeat: string | undefined) => mine !== null && mine.phase === "lobby" && mySeat === mahjongSeatId(mine.table as MahjongTableId, mine.mySeat);
-
-export const playingAtTable = (mine: MahjongMine | null, mySeat: string | undefined) => {
-  if (mine === null || mine.phase === "lobby" || mine.hand === null) return false;
-  return mine.phase === "ended" || mySeat === mahjongSeatId(mine.table as MahjongTableId, mine.mySeat);
-};
 
 /** A glass card over the World, like the arcade's panel: a face, a line, and buttons. */
 const Card = ({
@@ -82,6 +75,7 @@ const Card = ({
 export const MahjongLayer = ({
   mahjong,
   people,
+  sat,
   muted,
   serverNow,
   top,
@@ -99,6 +93,8 @@ export const MahjongLayer = ({
 }: {
   mahjong: Mahjong;
   people: readonly Person[];
+  /** The seat you're sitting on: your seat once you've walked there and sat, not while you're on the way. */
+  sat: string | undefined;
   muted: ReadonlySet<string>;
   serverNow: () => number;
   top: number;
@@ -116,7 +112,6 @@ export const MahjongLayer = ({
   chatLog: React.ReactNode;
 }) => {
   const { mine, tables } = mahjong;
-  const me = people.find((p) => p.isMe);
   const lookOf = (memberId: string | null) => (memberId ? (people.find((p) => p.memberId === memberId)?.look ?? null) : null);
   const say = (problem: string | null) => {
     if (problem) onNote(problem);
@@ -125,10 +120,11 @@ export const MahjongLayer = ({
   const playM = useMutation(api.mahjong.play);
   const againM = useMutation(api.mahjong.again);
   const mySeatId = mine ? mahjongSeatId(mine.table as MahjongTableId, mine.mySeat) : null;
-  const seatedHere = mine !== null && me?.seat === mySeatId;
-  const inLobby = inLobbyAt(mine, me?.seat);
-  const playing = playingAtTable(mine, me?.seat);
-  const gotUp = mine !== null && mine.phase === "playing" && !seatedHere && mahjong.inCafe;
+  // Heading back to your seat closes "A bot is playing your seat" as you set off; the table itself waits for the sit.
+  const headingHere = mine !== null && people.find((p) => p.isMe)?.seat === mySeatId;
+  const inLobby = inLobbyAt(mine, sat);
+  const playing = playingAtTable(mine, sat);
+  const gotUp = mine !== null && mine.phase === "playing" && !headingHere && mahjong.inCafe;
   const watched = useQuery(api.mahjong.watching, watch && !playing ? { tableId: watch } : "skip");
   const watching = !playing && watch !== null && watched ? watched : null;
   const goneNoted = useRef<string | null>(null);
@@ -159,7 +155,7 @@ export const MahjongLayer = ({
   useEffect(() => {
     if (needsMe && typing.current) Keyboard.dismiss();
   }, [needsMe]);
-  const bot = mine === null ? botSeatUnder(tables, me?.seat) : null;
+  const bot = mine === null ? botSeatUnder(tables, sat) : null;
   const [dismissed, setDismissed] = useState<string | null>(null);
   const botKey = bot ? `${bot.tableId}:${bot.seat}` : null;
   if (botKey === null && dismissed !== null) setDismissed(null);

@@ -123,6 +123,32 @@ const toCafe = async (who) => {
   await who.page.waitForTimeout(1500);
 };
 
+/**
+ * Watches, frame by frame on the page's own clock, for the moment this
+ * person sits (their marker reads "You, sitting") and the moment the lobby
+ * appears, and how many frames went by before the sit. Start it before the tap.
+ */
+const watchSit = ({ page }) =>
+  page.evaluate(() => {
+    const seen = { satAt: null, lobbyAt: null, framesBeforeSit: 0 };
+    window.__mahjongSit = seen;
+    const frame = () => {
+      const now = performance.now();
+      const label = document.querySelector('[data-testid="world-me"]')?.getAttribute("aria-label") ?? "";
+      if (document.querySelector('[data-testid="mahjong-lobby"]') && seen.lobbyAt === null) seen.lobbyAt = now;
+      if (/sitting/.test(label)) seen.satAt ??= now;
+      else if (seen.satAt === null) seen.framesBeforeSit++;
+      if (seen.lobbyAt === null || seen.satAt === null) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+/** Whether the lobby came after the sit: tap, walk, sit, then the menu (a frame's grace for the two to land together). */
+const lobbyFollowedSit = ({ page }) =>
+  page
+    .waitForFunction(() => window.__mahjongSit?.lobbyAt != null && window.__mahjongSit?.satAt != null, null, { timeout: 30_000 })
+    .then(() => page.evaluate(() => window.__mahjongSit))
+    .then((seen) => seen.framesBeforeSit > 3 && seen.lobbyAt >= seen.satAt - 50, () => false);
+
 const seat = (who, place) => who.page.getByRole("button", { name: `Mahjong Table 1, ${place} seat`, exact: true }).first();
 const sitAt = async (who, place) => {
   const target = seat(who, place);
@@ -225,9 +251,11 @@ try {
   await id(host, "world-arcade-close").click();
   await gone(host, "world-arcade");
 
-  // The host sits: the lobby, built like the arcade's list.
+  // The host sits: the lobby, built like the arcade's list. It opens as they sit, not on the tap that sends them walking.
+  await watchSit(host);
   await sitAt(host, "East");
   await expect(host, "sitting at an empty table opens its lobby", appears(host, "mahjong-lobby"));
+  await expect(host, "the lobby opens as the host sits, after the walk over, not on the tap", lobbyFollowedSit(host));
   // The lobby opens under the chat log, so the log stays readable, and its Start button is on screen.
   await expect(
     host,
