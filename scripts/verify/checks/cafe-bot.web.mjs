@@ -87,10 +87,12 @@ try {
   await run(page, async ({ id, shows, expect, tap, text, turnSays }) => {
     // The offline games are fetched a moment after the app is up
     // (usePreloadOfflineGames); go offline before that and they "didn't
-    // load". So wait for them to arrive, then go offline.
-    const gamesLoaded = page.waitForResponse((response) => response.url().includes("OfflineGames") && response.ok(), { timeout: 120_000 });
+    // load". So wait until they've fully downloaded (requestfinished, not
+    // just the response's headers), then go offline.
+    const gamesLoaded = page.waitForEvent("requestfinished", { predicate: (request) => request.url().includes("OfflineGames"), timeout: 120_000 });
     await page.goto(`${BASE}/`);
-    await gamesLoaded;
+    const response = await (await gamesLoaded).response();
+    if (!response?.ok()) throw new Error(`the offline games didn't download (${response?.status() ?? "no response"})`);
     // Offline, Café Games opens from the offline games list.
     await page.context().setOffline(true);
     // The app notices the connection go, and offers the offline games.

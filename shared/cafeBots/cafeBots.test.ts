@@ -4,7 +4,7 @@ import { CAFE_BOT_NAME, cafeBotMove, hasCafeBot } from ".";
 import { bestOrSlip, pickOf } from "./common";
 import { boxesClosedBy } from "./dotsAndBoxes";
 import { FIVE_BOT_SLIP, fiveWinAt } from "./fiveInARow";
-import { FOUR_BOT_DEPTH, FOUR_BOT_SLIP, fourWinAt } from "./fourInARow";
+import { FOUR_BOT_DEPTH, FOUR_BOT_SLIP, fourColumnScores, fourWinAt } from "./fourInARow";
 import { TIC_TAC_TOE_BOT_SLIP, ticTacToeWinAt } from "./ticTacToe";
 
 const seeded = (seed: number) => {
@@ -200,9 +200,37 @@ describe("Four in a Row", () => {
     expect(FOUR_BOT_DEPTH).toBeGreaterThanOrEqual(4);
     const best = cafeBotMove("fourInARow", newBoard("fourInARow"), "a", noSlip);
     expect(best).toBe(3);
-    // A tie-break roll per column, then the roll for a slip.
-    const rolls = [...Array.from({ length: 7 }, () => 0.5), FOUR_BOT_SLIP / 2];
-    expect(cafeBotMove("fourInARow", newBoard("fourInARow"), "a", () => rolls.shift() ?? 0.5)).not.toBe(3);
+    // Every roll under FOUR_BOT_SLIP, so it slips.
+    expect(cafeBotMove("fourInARow", newBoard("fourInARow"), "a", () => FOUR_BOT_SLIP / 2)).not.toBe(3);
+  });
+
+  test("its best and second-best columns are the best two of a full search", () => {
+    // The search cuts columns short once they can't beat the second best;
+    // what it picks must still be what searching every column in full gives.
+    let checked = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const random = seeded(seed);
+      let position = newBoard("fourInARow");
+      for (let moves = 4 + (seed % 17); moves > 0; moves--) {
+        const result = applyMove("fourInARow", position, position.turn, randomMove("fourInARow", position, random) ?? 0);
+        if (!result.ok || result.winner !== undefined) break;
+        position = result.board;
+      }
+      const mark = position.turn === "a" ? 1 : 2;
+      if (fourWinAt(position.cells, 1) !== null || fourWinAt(position.cells, 2) !== null) continue;
+      const scores = fourColumnScores(position.cells, mark);
+      const ranked = scores.filter((score): score is number => score !== null).sort((p, q) => q - p);
+      if (ranked.length < 2) continue;
+      const scoreOf = (column: number | null) => (column === null ? null : scores[column]);
+      expect(scoreOf(cafeBotMove("fourInARow", position, position.turn, noSlip))).toBe(ranked[0]);
+      // A slip takes the second best, unless that loses at once.
+      const slipped = scoreOf(cafeBotMove("fourInARow", position, position.turn, seeded(seed * 31)));
+      const slipTo = cafeBotMove("fourInARow", position, position.turn, () => 0);
+      expect([ranked[0], ranked[1]]).toContain(slipped);
+      expect(scoreOf(slipTo)).toBe(ranked[1] > -50_000 ? ranked[1] : ranked[0]);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(50);
   });
 });
 

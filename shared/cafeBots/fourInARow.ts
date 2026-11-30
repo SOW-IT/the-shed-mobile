@@ -129,16 +129,35 @@ export const fourInARowBot: CafeBot = (board, side, random) => {
   if (now !== null) return now;
   // Only the best two columns need exact scores (the best, and the one it
   // slips to), so each column is searched only as far as it takes to tell
-  // whether it beats the second best so far.
+  // whether it beats the second best so far. A column that doesn't is only
+  // bounded (its score is at most the second best), so it's ranked below
+  // that, and the random tie-break (under 1, as scores are whole numbers)
+  // only orders columns whose scores are exact.
   const scored: { move: number; score: number }[] = [];
+  const exact: number[] = [];
   let second = -Infinity;
   for (const column of ORDER) {
     const played = drop(cells, column, mark);
     if (!played) continue;
     const score = -search(cells, otherMark(mark), FOUR_BOT_DEPTH - 1, -Infinity, -second);
     cells[played.index] = 0;
-    scored.push({ move: column, score: score + random() });
-    second = scored.map((s) => s.score).sort((p, q) => q - p)[1] ?? -Infinity;
+    if (score > second) {
+      scored.push({ move: column, score: score + random() / 2 });
+      exact.push(score);
+      second = exact.sort((p, q) => q - p)[1] ?? -Infinity;
+    } else scored.push({ move: column, score: score - 1 / 2 });
   }
   return bestOrSlip(scored, FOUR_BOT_SLIP, random, LOSES);
+};
+
+/** Each column's exact score for `mark` to drop in, searched in full (for the tests); null when it's full. */
+export const fourColumnScores = (cells: readonly number[], mark: Mark) => {
+  const board = [...cells];
+  return Array.from({ length: W }, (_, column) => {
+    const played = drop(board, column, mark);
+    if (!played) return null;
+    const score = -search(board, otherMark(mark), FOUR_BOT_DEPTH - 1, -Infinity, Infinity);
+    board[played.index] = 0;
+    return score;
+  });
 };
