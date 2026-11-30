@@ -109,8 +109,8 @@ shards and only some routes: to repeat one of its shards, pass the same
 sweep and verify" job's summary lists both).
 
 On most pull requests the sweep's own jobs don't run: Verify web's screen
-jobs open the same routes as all four roles (`--all-roles`) and stand in for
-them, and the Web sweep check passes when each of those jobs' after pass did
+jobs open the same routes, their after pass as all four roles
+(`--all-roles`), and stand in for them, and the Web sweep check passes when each of those jobs' after pass did
 (`node scripts/verify-ci.mjs sweep`, see "Verify web in CI"). The sweep's
 jobs still run on a PR that changes the sweep's own scripts (it then sweeps
 every screen, more than Verify web renders), in the merge queue and on every
@@ -162,11 +162,13 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
    - *screens* jobs render the touched areas' routes **before** (the base)
      **and after**, and judge each pair (see "Visual verdicts"). When those
      routes are every route the Web sweep would open (any PR that doesn't
-     change the sweep's own scripts), they're opened as all four roles
-     (`--all-roles`) and the after pass is the PR's sweep: the sweep's own
-     jobs don't run. Otherwise they're opened as signed out and admin (four
-     roles for a core change). More than 24 screens a pass are sliced across
-     up to six jobs (`--route-shard i/n`).
+     change the sweep's own scripts), the after pass opens them as all four
+     roles (`--all-roles`) and is the PR's sweep: the sweep's own jobs don't
+     run. The before pass stays signed out and admin (four roles for a core
+     change), and the after-only roles' screens are "new". A route opens 6
+     times instead of 8 (2 before, 2 after, 4 in the sweep). More than 24
+     screens a pass are sliced across up to six jobs (`--route-shard i/n`), a
+     screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
      (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
      seven minutes each, the longest first. Up to six jobs.
