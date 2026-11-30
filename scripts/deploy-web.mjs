@@ -11,7 +11,7 @@ const run = (command, options = {}) =>
   });
 
 run("npx expo export --platform web -c", {
-  env: { EXPO_PUBLIC_CONVEX_URL: PROD_CONVEX_URL },
+  env: { EXPO_PUBLIC_CONVEX_URL: PROD_CONVEX_URL, WEB_GRANULAR_CHUNKS: "1" },
 });
 cpSync("web", "dist", { recursive: true });
 run("npx vercel deploy . --prod --yes", {
