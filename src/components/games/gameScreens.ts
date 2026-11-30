@@ -7,6 +7,7 @@ import type { HopPreview } from "@/lib/games/hop";
 import type { ChasePreview } from "@/lib/games/chase";
 import type { CrossingPreview } from "@/lib/games/crossing";
 import type { SlicerPreview } from "@/lib/games/slicer";
+import type { SnakesPreview } from "@/lib/games/snakes";
 import { ChaseGame } from "./ChaseGame";
 import { CrossingGame } from "./CrossingGame";
 import { FlappyGame } from "./FlappyGame";
@@ -15,6 +16,7 @@ import { HopGame } from "./HopGame";
 import { RunnerGame } from "./RunnerGame";
 import { ShooterGame } from "./ShooterGame";
 import { SlicerGame } from "./SlicerGame";
+import { SnakesGame } from "./SnakesGame";
 
 type GameScreenProps = {
   onExit: () => void;
@@ -40,7 +42,9 @@ type GameScreenProps = {
   hang?: boolean;
   /** Test builds only: a Slicer practice run that starts at this wave and logs its frame times. */
   slicerWave?: number;
-  /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash, Crossing and Slicer). */
+  /** Test builds only: a still moment of a Snakes run. */
+  snakesScene?: SnakesPreview;
+  /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash, Crossing, Slicer and Snakes). */
   autoplay?: number;
   /**
    * Test builds only: a Garden Dash practice run for the checks. `corners`
@@ -59,4 +63,5 @@ export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {
   chase: ChaseGame,
   crossing: CrossingGame,
   slicer: SlicerGame,
+  snakes: SnakesGame,
 };

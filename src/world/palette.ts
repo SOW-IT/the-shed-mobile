@@ -435,6 +435,49 @@ export const crossing = {
   tagText: "#1F3A33",
 } as const;
 
+/**
+ * Snakes: the garden snake, the hedge round its patch of lawn, the golden
+ * pumpkin, the snail and the obstacles. The lawn and the produce are the
+ * Garden's own (garden, farm.crops).
+ */
+export const snakes = {
+  lawn: worldColours.lawn,
+  lawnAlt: "#A1D184",
+  body: "#3B9FB0",
+  bodyLight: "#6FC0CC",
+  belly: "#B5E3E8",
+  eye: "#FFFEF8",
+  pupil: "#1F3A33",
+  tongue: "#E0514F",
+  cheek: "rgba(244, 166, 184, 0.75)",
+  hedge: "#4E8F57",
+  hedgeLight: "#64A86B",
+  hedgeDark: "#3B7445",
+  hedgeShine: "rgba(255, 255, 255, 0.16)",
+  golden: "#F6C744",
+  goldenLight: "#FFE9A8",
+  goldenDark: "#D99A2B",
+  sparkle: "#FFFFFF",
+  shell: "#C9894A",
+  shellLight: "#E9B77A",
+  snail: "#CFC6AE",
+  rock: "#B9B6A8",
+  rockLight: "#D6D3C7",
+  rockDark: "#8F8C80",
+  pot: "#C9603A",
+  potRim: "#E07A50",
+  soil: "#6E462C",
+  plant: "#5FA066",
+  straw: "#E9C46A",
+  post: "#9A6B4A",
+  coat: "#5B7FA6",
+  hat: "#D9A35F",
+  face: "#F1D9A6",
+  bloom: ["#F4A6B8", "#F6D365", "#FFFFFF", "#F08A6C"],
+  nice: "#FFFEF8",
+  niceEdge: "#B07A10",
+} as const;
+
 export const chase = {
   duskSky: "#F1B98A",
   nightSky: "#232B4A",
