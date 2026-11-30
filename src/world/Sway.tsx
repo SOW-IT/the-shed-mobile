@@ -61,10 +61,11 @@ export const Sway = memo(function Sway({
 const ambientSeconds = (at: number) => (Math.floor(at / AMBIENT_FRAME_MS) * AMBIENT_FRAME_MS) / 1000;
 
 /**
- * Someone in the water paddles in place: their arms stroke on a clock of
- * their own, at the ambient rate, so only their avatar draws again, not the
- * stage. While `live` is off (they're walking, or the World is still) it
- * draws at the stage's `t`.
+ * Something in the water moving in place: someone paddling (their arms
+ * stroke) or the beach ball floating (it bobs). It moves on a clock of its
+ * own, at the ambient rate, so only it draws again, not the stage. While
+ * `live` is off (walking, rolling, or the World is still) it draws at the
+ * stage's `t`.
  */
 export const Paddle = ({ live, t, serverNow, children }: { live: boolean; t: number; serverNow: () => number; children: (t: number) => ReactNode }) => {
   const [own, setOwn] = useState(() => ambientSeconds(serverNow()));

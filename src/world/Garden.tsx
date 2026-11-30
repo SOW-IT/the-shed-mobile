@@ -815,7 +815,16 @@ export const Garden = ({
   }
   if (rolled) {
     const ground = cam.project([rolled.x, 0, rolled.z]);
-    actors.push({ depth: ground.depth, key: "ball", node: <BeachBall ball={rolled} cam={cam} t={t} /> });
+    // Floating in the sea it bobs on a clock of its own (Paddle), as someone paddling does, so only the ball redraws.
+    actors.push({
+      depth: ground.depth,
+      key: "ball",
+      node: (
+        <Paddle live={rolled.floating && !rolled.rolling && !saver && !paused} t={t} serverNow={serverNow}>
+          {(ballT) => <BeachBall ball={rolled} cam={cam} t={ballT} />}
+        </Paddle>
+      ),
+    });
   }
   if (highlighted) {
     const pulse = saver ? 1 : 0.94 + 0.08 * Math.sin(t * 4);
