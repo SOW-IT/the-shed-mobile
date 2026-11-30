@@ -41,6 +41,18 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
       </View>
     );
   }
+  if (kind === "reversi") {
+    // A disc caught mid-turn: half one colour, half the other.
+    const disc = size - 6;
+    return (
+      <View style={[styles.glyph, styles.centre, { width: size, height: size, backgroundColor: c.fiveWoodTop, borderRadius: 4 }]}>
+        <View style={[styles.glyphRow, { width: disc, height: disc, borderRadius: disc / 2 }]}>
+          <View style={[styles.glyphHalf, { backgroundColor: c.a.fill }]} />
+          <View style={[styles.glyphHalf, { backgroundColor: c.b.fill }]} />
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[styles.glyphBox, { width: size, height: size, borderColor: c.a.fill }]}>
       <View style={[styles.glyphFill, { backgroundColor: c.a.box }]} />
@@ -51,11 +63,11 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
   );
 };
 
-export const GameTiles = ({ onPick, testPrefix }: { onPick: (kind: string) => void; testPrefix: string }) => {
+export const GameTiles = ({ onPick, testPrefix, only }: { onPick: (kind: string) => void; testPrefix: string; only?: (kind: CafeGameKind) => boolean }) => {
   const c = useCafeTheme();
   return (
     <View style={styles.tiles}>
-      {CAFE_GAME_ORDER.map((kind) => (
+      {CAFE_GAME_ORDER.filter((kind) => only?.(kind) ?? true).map((kind) => (
         <Pressable
           key={kind}
           onPress={() => onPick(kind)}
@@ -80,6 +92,8 @@ const styles = StyleSheet.create({
   tile: { flexGrow: 1, flexBasis: "40%", flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 11, paddingHorizontal: 9, borderRadius: 16, borderWidth: 1 },
   tileText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 13.5, letterSpacing: -0.2 },
   glyph: { flexDirection: "row", flexWrap: "wrap", overflow: "hidden" },
+  glyphRow: { flexDirection: "row", overflow: "hidden" },
+  glyphHalf: { flex: 1 },
   glyphX: { fontSize: 10, fontWeight: "900", lineHeight: 11 },
   glyphBox: { borderWidth: 2, borderRadius: 3 },
   glyphFill: { flex: 1, margin: 2, borderRadius: 2 },

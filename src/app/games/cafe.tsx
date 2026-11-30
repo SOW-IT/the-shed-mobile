@@ -1,10 +1,11 @@
 import { CafeTableGames } from "@/components/games/CafeTableGames";
 import { backOr } from "@/lib/goBack";
-import { useNavigation, usePreventRemove, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 
 export default function CafeGamesScreen() {
   const router = useRouter();
+  const { preview } = useLocalSearchParams<{ preview?: string }>();
   const navigation = useNavigation();
   // The browser's back and the iOS swipe back are held, always, and asked
   // about in the screen's own dialog, the same as its back button.
@@ -24,5 +25,5 @@ export default function CafeGamesScreen() {
   const onStay = useCallback(() => {
     held.current = null;
   }, []);
-  return <CafeTableGames onExit={exit} guard={{ asks, onStay }} />;
+  return <CafeTableGames onExit={exit} guard={{ asks, onStay }} preview={preview} />;
 }

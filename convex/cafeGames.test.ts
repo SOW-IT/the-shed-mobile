@@ -748,3 +748,50 @@ describe("spectating", () => {
     expect(await eve.who.mutation(api.cafeGames.watch, { gameId, visit: "tab-1" })).toEqual({ ok: false, reason: "That game's over." });
   });
 });
+
+describe("Reversi", () => {
+  // A real game where the tenth move leaves the second player with nowhere to go.
+  const PASSING = [26, 18, 44, 25, 24, 45, 46, 32, 9, 16];
+
+  test("starts on the usual four, flips on the server, and turns away moves that flip nothing", async () => {
+    const { t, anna, ben, cara, gameId } = await startGame("reversi");
+    expect((await boardOf(t, gameId)).board.cells).toEqual(newBoard("reversi").cells);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 0 })).toEqual({ ok: false, reason: "That doesn't turn any over." });
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 27 })).toEqual({ ok: false, reason: "You can't go there." });
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 64 })).toEqual({ ok: false, reason: "You can't go there." });
+    expect(await ben.who.mutation(api.cafeGames.move, { gameId, move: 19 })).toEqual({ ok: false, reason: "It's not your turn." });
+    expect(await cara.who.mutation(api.cafeGames.move, { gameId, move: 19 })).toEqual({ ok: false, reason: "That isn't your game." });
+    expect((await boardOf(t, gameId)).moves).toBe(0);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 19 })).toEqual({ ok: true });
+    const { board } = (await anna.who.query(api.cafeGames.mine, {}))!.game!;
+    expect(board).toMatchObject({ turn: "b", last: 19, flipped: [27] });
+    expect(board.cells[27]).toBe(1);
+  });
+
+  test("a player with no move is passed over, and both see the note", async () => {
+    const { t, anna, ben, gameId } = await startGame("reversi");
+    for (const move of PASSING) {
+      const { board } = await boardOf(t, gameId);
+      const who = board.turn === "a" ? anna : ben;
+      expect(await who.who.mutation(api.cafeGames.move, { gameId, move })).toEqual({ ok: true });
+    }
+    const { board } = await boardOf(t, gameId);
+    expect(board.passed).toBeDefined();
+    expect(board.turn).not.toBe(board.passed);
+    expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.board.passed).toBe(board.passed);
+    expect((await ben.who.query(api.cafeGames.mine, {}))?.game?.result).toBeUndefined();
+  });
+
+  test("the clock plays a legal square for whoever's turn it is, and the game goes on", async () => {
+    const { t, anna, gameId } = await startGame("reversi");
+    later(CAFE_TURN_MS);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: 0 });
+    const row = await boardOf(t, gameId);
+    expect(row.moves).toBe(1);
+    expect([19, 26, 37, 44]).toContain(row.board.last);
+    expect(row.board).toMatchObject({ turn: "b", missed: { a: 1, b: 0 } });
+    expect(row.board.cells.filter((cell) => cell === 1)).toHaveLength(4);
+    expect(row.turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
+    expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.result).toBeUndefined();
+  });
+});

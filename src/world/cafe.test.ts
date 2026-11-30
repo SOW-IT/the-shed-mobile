@@ -12,6 +12,7 @@ import {
   lowTimeDelay,
   lowTimeLevel,
   LOW_TIME_MS,
+  passWords,
   shownChallenge,
   turnEdge,
   turnStarts,
@@ -168,5 +169,15 @@ describe("bubbles over the players", () => {
     expect(freshSay(say, 8999, 8000)).toBe("gg");
     expect(freshSay(say, 9000, 8000)).toBeNull();
     expect(freshSay(say, 500, 8000)).toBe("gg");
+  });
+});
+
+describe("passWords", () => {
+  const names = { a: "Anna", b: "Ben" };
+  test("says who had no move and who goes again, to each player and to watchers", () => {
+    expect(passWords(undefined, "a", names)).toBeNull();
+    expect(passWords("b", "a", names)).toBe("Ben has no move, so you go again.");
+    expect(passWords("a", "a", names)).toBe("You have no move, so Ben goes again.");
+    expect(passWords("a", null, names)).toBe("Anna has no move, so Ben goes again.");
   });
 });

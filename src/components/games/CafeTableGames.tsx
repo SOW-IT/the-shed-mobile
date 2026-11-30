@@ -1,8 +1,26 @@
-import { CAFE_GAMES, boxesWon, isCafeGameKind, type Side } from "@shared/cafeGames";
+import { CAFE_BOT_NAME, CAFE_GAMES, cafeScore, hasCafeBot, isCafeGameKind, type Side } from "@shared/cafeGames";
 import { ConfirmDialog, Screen } from "@/components/ui";
 import { fonts } from "@/theme";
 import { storedValue } from "@/lib/deviceStorage";
-import { cleanName, DEFAULT_NAMES, localResultWords, localTurnWords, NAME_MAX, playLocal, rematchLocal, restoreNames, startLocal, type LocalCafeGame, type LocalNames } from "@/lib/games/cafeLocal";
+import {
+  BOT_THINK_MS,
+  botsTurn,
+  cleanName,
+  DEFAULT_NAMES,
+  localPassWords,
+  localResultWords,
+  localTurnWords,
+  NAME_MAX,
+  playBot,
+  playLocal,
+  previewGame,
+  rematchLocal,
+  restoreNames,
+  shownNames,
+  startLocal,
+  type LocalCafeGame,
+  type LocalNames,
+} from "@/lib/games/cafeLocal";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
@@ -22,7 +40,7 @@ const useNames = () => {
   return [names, namesStore.set] as const;
 };
 
-const Name = ({ side, names, onRename, align }: { side: Side; names: LocalNames; onRename: (side: Side, name: string) => void; align: "start" | "end" }) => {
+const Name = ({ side, names, onRename, align, fixed }: { side: Side; names: LocalNames; onRename: (side: Side, name: string) => void; align: "start" | "end"; fixed: boolean }) => {
   const c = useCafeTheme();
   const [draft, setDraft] = useState<string | null>(null);
   const end = align === "end";
@@ -30,6 +48,13 @@ const Name = ({ side, names, onRename, align }: { side: Side; names: LocalNames;
     if (draft !== null) onRename(side, cleanName(draft, DEFAULT_NAMES[side]));
     setDraft(null);
   };
+  if (fixed) {
+    return (
+      <Text style={[styles.name, { color: c.text }, end && styles.alignEnd]} numberOfLines={1} testID={`cafe-local-name-${side}`}>
+        {names[side]}
+      </Text>
+    );
+  }
   if (draft !== null) {
     return (
       <TextInput
@@ -65,6 +90,7 @@ const Plate = ({
   onRename,
   calm,
   idle = false,
+  bot = false,
 }: {
   side: Side;
   names: LocalNames;
@@ -74,6 +100,7 @@ const Plate = ({
   onRename: (side: Side, name: string) => void;
   calm: boolean;
   idle?: boolean;
+  bot?: boolean;
 }) => {
   const c = useCafeTheme();
   const end = side === "b";
@@ -91,14 +118,14 @@ const Plate = ({
         <CafePiece side={side} size={26} />
       </View>
       <View style={[styles.plateText, end && styles.plateTextEnd]}>
-        <Name side={side} names={names} onRename={onRename} align={end ? "end" : "start"} />
+        <Name side={side} names={names} onRename={onRename} align={end ? "end" : "start"} fixed={bot} />
         <View style={[styles.subRow, end && styles.subRowEnd]}>
           {boxes !== null ? (
             <View style={[styles.scorePill, { backgroundColor: c.scoreBg }]}>
               <Text style={[styles.scoreText, { color: c.text }]}>{boxes}</Text>
             </View>
           ) : null}
-          {active ? <Text style={[styles.yourGo, { color: c[side].turn }]}>Your go</Text> : null}
+          {active ? <Text style={[styles.yourGo, { color: c[side].turn }]}>{bot ? "Thinking" : "Your go"}</Text> : null}
         </View>
       </View>
     </Reanimated.View>
@@ -143,10 +170,11 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const { width, height } = useWindowDimensions();
   const live = game.winner === null;
   const turn = game.board.turn;
-  const dots = game.kind === "dotsAndBoxes";
   const boardSize = Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
   const winner = game.winner !== null && game.winner !== "draw" ? game.winner : null;
-  const boxes = (side: Side) => (dots ? boxesWon(game.board.boxes, side) : null);
+  const boxes = (side: Side) => cafeScore(game.kind, game.board, side);
+  const scored = boxes("a") !== null;
+  const passNote = localPassWords(game, names);
   return (
     <View style={[styles.sheet, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID="cafe-local-game">
       <View style={styles.head}>
@@ -156,9 +184,9 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
         </Text>
       </View>
       <View style={styles.versus}>
-        <Plate side="a" names={names} active={live && turn === "a"} winner={winner === "a"} boxes={boxes("a")} onRename={onRename} calm={calm} />
+        <Plate side="a" names={names} active={live && turn === "a"} winner={winner === "a"} boxes={boxes("a")} onRename={onRename} calm={calm} bot={game.bot === "a"} />
         <Text style={[styles.vs, { color: c.faint }]}>vs</Text>
-        <Plate side="b" names={names} active={live && turn === "b"} winner={winner === "b"} boxes={boxes("b")} onRename={onRename} calm={calm} />
+        <Plate side="b" names={names} active={live && turn === "b"} winner={winner === "b"} boxes={boxes("b")} onRename={onRename} calm={calm} bot={game.bot === "b"} />
       </View>
       {live ? (
         <View style={[styles.passBar, { backgroundColor: c.activeBg, borderColor: c.activeEdge }]}>
@@ -168,12 +196,17 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
           </Text>
         </View>
       ) : null}
-      <CafeBoardView kind={game.kind} board={game.board} side={turn} canMove={live} onMove={onMove} size={boardSize} calm={calm} winner={winner} />
+      {passNote ? (
+        <Text style={[styles.passNote, { color: c.muted }]} accessibilityLiveRegion="polite" testID="cafe-local-pass">
+          {passNote}
+        </Text>
+      ) : null}
+      <CafeBoardView kind={game.kind} board={game.board} side={turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} calm={calm} winner={winner} />
       {game.winner !== null ? (
         <EndCard
           title={localResultWords(game.winner, names)}
           win={winner !== null}
-          score={dots ? `${boxesWon(game.board.boxes, "a")}–${boxesWon(game.board.boxes, "b")}` : null}
+          score={scored ? `${boxes("a")}–${boxes("b")}` : null}
           onRematch={onRematch}
           onPicker={onPicker}
           calm={calm}
@@ -223,17 +256,61 @@ const useLeaveAsk = (guard: CafeBackGuard | undefined) => {
   return { asking, ask, stay };
 };
 
-export const CafeTableGames = ({ onExit, guard }: { onExit: () => void; guard?: CafeBackGuard }) => {
+/** Plays the bot's go, after a moment, whenever it comes round. */
+const useBot = (game: LocalCafeGame | null, setGame: (update: (current: LocalCafeGame | null) => LocalCafeGame | null) => void) => {
+  const due = game !== null && botsTurn(game);
+  const board = game?.board;
+  useEffect(() => {
+    if (!due) return;
+    const id = setTimeout(() => setGame((current) => (current ? playBot(current) : current)), BOT_THINK_MS);
+    return () => clearTimeout(id);
+  }, [due, board, setGame]);
+};
+
+const Opponent = ({ vsBot, onChange }: { vsBot: boolean; onChange: (vsBot: boolean) => void }) => {
   const c = useCafeTheme();
-  const [names, setNames] = useNames();
-  const [game, setGame] = useState<LocalCafeGame | null>(null);
+  const options = [
+    { bot: false, label: "Pass the phone", testID: "cafe-local-vs-friend" },
+    { bot: true, label: `Play ${CAFE_BOT_NAME}`, testID: "cafe-local-vs-bot" },
+  ];
+  return (
+    <View style={[styles.segments, { backgroundColor: c.tile, borderColor: c.tileEdge }]} accessibilityRole="radiogroup">
+      {options.map((option) => {
+        const on = option.bot === vsBot;
+        return (
+          <Pressable
+            key={option.testID}
+            onPress={() => onChange(option.bot)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={option.label}
+            testID={option.testID}
+            style={({ pressed }) => [styles.segment, on && { backgroundColor: c.primary }, pressed && !on && { backgroundColor: c.tilePressed }]}
+          >
+            <Text style={[styles.segmentText, { color: on ? c.onPrimary : c.text }]} numberOfLines={1}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
+export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void; guard?: CafeBackGuard; preview?: string }) => {
+  const c = useCafeTheme();
+  const [saved, setNames] = useNames();
+  const [game, setGame] = useState<LocalCafeGame | null>(() => previewGame(preview));
+  const [vsBot, setVsBot] = useState(() => game?.bot !== undefined);
   const [round, setRound] = useState(0);
   const leaveAsk = useLeaveAsk(guard);
-  const rename = (side: Side, name: string) => setNames({ ...names, [side]: name });
+  useBot(game, setGame);
+  const names = shownNames(game ?? (vsBot ? { bot: "b" } : null), saved);
+  const rename = (side: Side, name: string) => setNames({ ...saved, [side]: name });
   const pick = (kind: string) => {
     if (!isCafeGameKind(kind)) return;
     setRound((n) => n + 1);
-    setGame(startLocal(kind));
+    setGame(startLocal(kind, "a", vsBot && hasCafeBot(kind) ? "b" : undefined));
   };
   const leave = () => {
     if (game) setGame(null);
@@ -268,10 +345,11 @@ export const CafeTableGames = ({ onExit, guard }: { onExit: () => void; guard?: 
           <View style={styles.versus}>
             <Plate side="a" names={names} active={false} winner={false} boxes={null} onRename={rename} calm idle />
             <Text style={[styles.vs, { color: c.faint }]}>vs</Text>
-            <Plate side="b" names={names} active={false} winner={false} boxes={null} onRename={rename} calm idle />
+            <Plate side="b" names={names} active={false} winner={false} boxes={null} onRename={rename} calm idle bot={vsBot} />
           </View>
-          <Text style={[styles.lead, { color: c.muted }]}>Pass the phone between turns.</Text>
-          <GameTiles testPrefix="cafe-local" onPick={pick} />
+          <Opponent vsBot={vsBot} onChange={setVsBot} />
+          <Text style={[styles.lead, { color: c.muted }]}>{vsBot ? `${CAFE_BOT_NAME}, the Café's bot, plays these games.` : "Pass the phone between turns."}</Text>
+          <GameTiles testPrefix="cafe-local" onPick={pick} only={vsBot ? hasCafeBot : undefined} />
         </View>
       )}
     </Screen>
@@ -302,6 +380,10 @@ const styles = StyleSheet.create({
   passBar: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 40, borderRadius: 20, borderWidth: 1.5 },
   passText: { fontFamily: fonts.display, fontSize: 16 },
   lead: { fontSize: 13, fontWeight: "600" },
+  passNote: { textAlign: "center", fontSize: 13, fontWeight: "700" },
+  segments: { flexDirection: "row", padding: 3, gap: 3, borderRadius: 24, borderWidth: 1 },
+  segment: { flex: 1, minHeight: 44, borderRadius: 21, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  segmentText: { fontFamily: fonts.display, fontSize: 14, letterSpacing: -0.15 },
   endCard: { gap: 12, padding: 14, borderRadius: 20, borderWidth: 1 },
   resultRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   star: { fontSize: 20 },

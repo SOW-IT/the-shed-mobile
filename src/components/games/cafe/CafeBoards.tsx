@@ -1,5 +1,6 @@
 import { boxEdges, DOTS_BOXES, DOTS_LINES, dotLine, dropRow, type CafeBoard, type CafeGameKind, type Side, type Winner } from "@shared/cafeGames";
-import { crossOf, dotsLayout, fiveLayout, fourLayout, layoutFor, moveAt, ticTacToeLayout, TRAY_BORDER } from "@/lib/games/cafePick";
+import { flipsFor, legalMoves } from "@shared/cafeReversi";
+import { crossOf, dotsLayout, fiveLayout, fourLayout, layoutFor, moveAt, reversiLayout, ticTacToeLayout, TRAY_BORDER } from "@/lib/games/cafePick";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
@@ -513,11 +514,130 @@ const FiveInARow = ({ board, side, canMove, onMove, size, calm, names }: BoardPr
   );
 };
 
+const FLIP_MS = 240;
+const FLIP_STEP_MS = 55;
+
+/**
+ * A disc turning over: it narrows to its edge showing the old colour, and
+ * widens again showing the new one. Further discs turn a beat later, so the
+ * flip runs out from the disc just played. Under less motion it's just the
+ * new colour.
+ */
+const FlipDisc = ({ side, size, order, play, calm }: { side: Side; size: number; order: number; play: boolean; calm: boolean }) => {
+  const p = useEntrance(play, calm, (v) => v.set(withDelay(90 + order * FLIP_STEP_MS, withTiming(1, { duration: FLIP_MS, easing: Easing.inOut(Easing.quad) }))));
+  const turn = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.max(0.06, Math.abs(1 - 2 * p.get())) }] }));
+  const before = useAnimatedStyle(() => ({ opacity: p.get() < 0.5 ? 1 : 0 }));
+  const after = useAnimatedStyle(() => ({ opacity: p.get() < 0.5 ? 0 : 1 }));
+  if (!play || calm) return <CafePiece side={side} size={size} />;
+  return (
+    <Animated.View style={[{ width: size, height: size }, turn]}>
+      <Animated.View style={[StyleSheet.absoluteFill, before]}>
+        <CafePiece side={side === "a" ? "b" : "a"} size={size} />
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, after]}>
+        <CafePiece side={side} size={size} />
+      </Animated.View>
+    </Animated.View>
+  );
+};
+
+const markOfSide = (side: Side) => (side === "a" ? 1 : 2);
+const REVERSI_DOTS = [
+  [2, 2],
+  [2, 6],
+  [6, 2],
+  [6, 6],
+] as const;
+
+const Reversi = ({ board, side, canMove, onMove, size, calm, winner, names }: BoardProps) => {
+  const c = useCafeTheme();
+  const { pad, cell, n, span, disc } = reversiLayout(size);
+  const pick = pickerFor("reversi", board, size);
+  const legal = canMove ? new Set(legalMoves(board.cells, markOfSide(board.turn))) : new Set<number>();
+  const flipped = board.flipped ?? [];
+  const last = board.last;
+  const away = (index: number) => (last === undefined ? 0 : Math.max(Math.abs((index % n) - (last % n)), Math.abs(Math.floor(index / n) - Math.floor(last / n))));
+  const winMark = winner === "a" ? 1 : winner === "b" ? 2 : 0;
+  const centre = (index: number) => ({ x: pad + (index % n) * cell + cell / 2, z: pad + Math.floor(index / n) * cell + cell / 2 });
+  return (
+    <BoardTouch
+      enabled={canMove}
+      pick={pick}
+      onMove={onMove}
+      style={[styles.tray, { padding: pad, backgroundColor: c.rim, borderColor: c.rim }]}
+      testID="cafe-board-reversi"
+      preview={(index) => (
+        <>
+          <View style={[styles.reversiHover, { left: pad + (index % n) * cell, top: pad + Math.floor(index / n) * cell, width: cell, height: cell, borderColor: c[board.turn].fill }]} />
+          <Ghost left={centre(index).x} top={centre(index).z} size={disc}>
+            <CafePiece side={board.turn} size={disc} />
+          </Ghost>
+          {flipsFor(board.cells, index, markOfSide(board.turn)).map((spot) => (
+            <View key={`turns-${spot}`} style={[styles.at, { left: centre(spot).x, top: centre(spot).z }]}>
+              <View style={[styles.turnsRing, { width: disc + 4, height: disc + 4, borderRadius: disc, marginLeft: -(disc + 4) / 2, marginTop: -(disc + 4) / 2, borderColor: c[board.turn].fill }]} />
+            </View>
+          ))}
+        </>
+      )}
+    >
+      <View pointerEvents="none" style={styles.fiveInset}>
+        <Wood radius={15} top={c.fiveWoodTop} base={c.fiveWood} />
+      </View>
+      <View style={{ width: span, height: span }}>
+        {Array.from({ length: n - 1 }, (_, i) => (
+          <View key={`h-${i}`} pointerEvents="none" style={[styles.gridLine, { backgroundColor: c.fiveGrid, left: 0, right: 0, top: (i + 1) * cell - 0.5, height: 1 }]} />
+        ))}
+        {Array.from({ length: n - 1 }, (_, i) => (
+          <View key={`v-${i}`} pointerEvents="none" style={[styles.gridLine, { backgroundColor: c.fiveGrid, top: 0, bottom: 0, left: (i + 1) * cell - 0.5, width: 1 }]} />
+        ))}
+        {REVERSI_DOTS.map(([row, col]) => (
+          <View key={`dot-${row}-${col}`} pointerEvents="none" style={[styles.star, { backgroundColor: c.fiveGrid, left: col * cell - 2.6, top: row * cell - 2.6 }]} />
+        ))}
+        {spots(board.cells).map(({ mark, index }) => {
+          const who = sideOfMark(mark);
+          const open = legal.has(index);
+          return (
+            <Pressable
+              key={index}
+              onPress={() => onMove(index)}
+              disabled={!open}
+              accessibilityRole="button"
+              accessibilityLabel={`Row ${Math.floor(index / n) + 1}, column ${(index % n) + 1}, ${owner(mark, side, names)}${open ? ", you can play here" : ""}`}
+              testID={`cafe-square-${index}`}
+              style={[styles.point, { left: (index % n) * cell, top: Math.floor(index / n) * cell, width: cell, height: cell }]}
+            >
+              {who ? (
+                <Dimmed dim={winMark !== 0 && mark !== winMark} calm={calm}>
+                  {index === last ? (
+                    <Pop play calm={calm}>
+                      <CafePiece side={who} size={disc} />
+                    </Pop>
+                  ) : (
+                    <FlipDisc key={last} side={who} size={disc} order={away(index)} play={flipped.includes(index)} calm={calm} />
+                  )}
+                </Dimmed>
+              ) : open ? (
+                <View style={[styles.hint, { width: cell * 0.26, height: cell * 0.26, borderRadius: cell, backgroundColor: c[board.turn].fill }]} testID={`cafe-hint-${index}`} />
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      {winMark === 0 && last !== undefined ? (
+        <View pointerEvents="none" style={[styles.at, { left: centre(last).x, top: centre(last).z }]}>
+          <LastRing size={disc + 4} />
+        </View>
+      ) : null}
+    </BoardTouch>
+  );
+};
+
 const BOARDS: Record<CafeGameKind, (props: BoardProps) => React.JSX.Element> = {
   fourInARow: FourInARow,
   ticTacToe: TicTacToe,
   dotsAndBoxes: DotsAndBoxes,
   fiveInARow: FiveInARow,
+  reversi: Reversi,
 };
 
 export const CafeBoardView = ({ kind, ...props }: BoardProps & { kind: CafeGameKind }) => {
@@ -565,4 +685,7 @@ const styles = StyleSheet.create({
   gridLine: { position: "absolute" },
   star: { position: "absolute", width: 5.2, height: 5.2, borderRadius: 2.6 },
   point: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  hint: { opacity: 0.3 },
+  reversiHover: { position: "absolute", borderWidth: 2.5, borderRadius: 6, opacity: 0.7 },
+  turnsRing: { position: "absolute", left: 0, top: 0, borderWidth: 2, opacity: 0.8 },
 });
