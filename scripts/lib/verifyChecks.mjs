@@ -92,3 +92,21 @@ export const parseQuarantine = (json, checkExists) => {
     return { check: entry.check, platform: entry.platform, owner: entry.owner, reason: entry.reason, since: entry.since };
   });
 };
+
+const opensWorld = (route) => route === "/world" || route.startsWith("/world?");
+
+/**
+ * What verify opens, and as whom, before the web checks when it skips the
+ * route screens (CI's check jobs do): Metro builds each screen's code the
+ * first time it's asked for, and the checks' 60 s waits counted that build.
+ * Signed out, `/` builds the app. When a check's area opens the World, a
+ * signed-in `/world` too: its chunk and its server render took 76 and 82 s
+ * on a busy Mac, and arcade-podium failed 2 of 3 runs on that (page.goto,
+ * then the Games list stuck on the splash). The sweep builds the World with
+ * no clock running when a signed-in role opens it (scripts/sweep.mjs).
+ */
+export const warmUpFor = (checks, map) => {
+  const names = new Set(checks.map(({ name }) => name));
+  const world = Object.values(map.areas).some((area) => (area.checks ?? []).some((name) => names.has(name)) && (area.routes ?? []).some(opensWorld));
+  return world ? { routes: [map.smoke[0], "/world"], roles: ["out", "admin"] } : { routes: [map.smoke[0]], roles: ["out"] };
+};

@@ -13,7 +13,7 @@ import { clearTestAttachments } from "./lib/simAttachments.mjs";
 import { DRIVER_BUNDLE_ID, formatBytes, maestroOpts, maestroTestFlags } from "./lib/maestroDriver.mjs";
 import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
-import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks } from "./lib/verifyChecks.mjs";
+import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
 import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
@@ -545,9 +545,10 @@ const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat
     let screens;
     if (skipRoutes) {
       // The checks don't wait for Metro's first bundle the way the sweep
-      // does, so one signed-out screen is opened first and its result is
-      // dropped (another job opens the routes).
-      const warm = sweep([MAP.smoke[0]], ["out"], join(work, "warm-up"));
+      // does, so the screens they need built are opened first and the
+      // results dropped (another job opens the routes): warmUpFor.
+      const warmUp = warmUpFor(checks, MAP);
+      const warm = sweep(warmUp.routes, warmUp.roles, join(work, "warm-up"));
       writeFileSync(join(work, "logs/warm-up.log"), `${warm.stdout}\n${warm.stderr}`);
       screens = { failed: false, text: "route screens not opened (--skip routes)" };
     } else {
