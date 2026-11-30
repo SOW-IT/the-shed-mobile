@@ -4,3 +4,4 @@
 - On a core change, the "Verify shard (screens N of …)" jobs no longer run into their 30-minute limit: screens go into up to 6 shards instead of 4.
 - The sweep seed stops a `convex import` that hangs after 2 minutes and tries once more, with a message saying so.
 - The Crossing check counts a coin picked up on its first hops. Before, a coin on row 2 (about one run in five) scored 4 where it wanted 2, and its wait outlasted the seven idle seconds that end a run, so every later step failed.
+- The Hop check's touch-screen steering is three short pieces, each on a run of its own, and a piece whose every try falls off says so. Before, one long piece fell off in all three tries about one run in three and reported the fallen run's readings as broken steering.

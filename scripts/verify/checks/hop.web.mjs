@@ -98,12 +98,15 @@ const freshRun = async (page) => {
 
 /**
  * A steering check on a new run, on the stood-still clock (frames). Steering
- * off the first platform can miss every other one and fall off, so a run
- * that ends partway is tried again: half a second more play shows it, since
- * falling off ends a run in 0.45 s (HOP.dyingSeconds).
+ * off the first platform can miss every other one and fall off, and a run
+ * that's falling ignores steering, so a run that ends partway is tried again:
+ * half a second more play shows it, since falling off ends a run in 0.45 s
+ * (HOP.dyingSeconds). Keep each piece short so most runs stay up. If every
+ * try falls, that's the failure: its readings are of a run that had ended.
  */
 const steering = async (page, label, steps) => {
   let notes = [];
+  let fell = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     await freshRun(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
@@ -114,7 +117,13 @@ const steering = async (page, label, steps) => {
     } finally {
       await page.clock.resume();
     }
-    if (!(await id(page, "game-over").isVisible().catch(() => false))) break;
+    fell = await id(page, "game-over").isVisible().catch(() => false);
+    if (!fell) break;
+  }
+  if (fell) {
+    const readings = notes.map(([what]) => what).join("; ");
+    await expect(page, `phone ${label}: fell off in all 3 tries, so the steering couldn't be judged (last try: ${readings})`, false);
+    return;
   }
   for (const [what, ok] of notes) await expect(page, `phone ${label}: ${what}`, ok);
 };
@@ -314,6 +323,8 @@ await run("phone-touch", { width: 390, height: 844 }, async (page) => {
     await page.evaluate(() => window.__hopTouchSeen);
     await drawn(page);
   };
+  // Three short pieces, each on a run of its own: one long one steered far
+  // enough off the platforms to fall in every try about one run in three.
   await steering(page, "touch screen", async (note) => {
     const board = await id(page, "hop-scene").boundingBox();
     const y = board.y + board.height * 0.7;
@@ -331,16 +342,32 @@ await run("phone-touch", { width: 390, height: 844 }, async (page) => {
     await frames(page, 20);
     const slid = await playerX(page);
     note(`sliding the finger across the middle steers right (${heldLeft.toFixed(0)} → ${slid.toFixed(0)})`, moved(heldLeft, slid) > 30);
-    // A second finger on the other half takes over while the first is still down; lifting it hands straight back.
+    await finger("touchEnd", []);
+    await page.screenshot({ path: `${OUT}/hop-touch-screen.png` });
+  });
+  // A second finger on the other half takes over while the first is still down; lifting it hands straight back.
+  await steering(page, "touch screen, two fingers", async (note) => {
+    const board = await id(page, "hop-scene").boundingBox();
+    const y = board.y + board.height * 0.7;
+    await finger("touchStart", [[board.x + board.width * 0.8, y]]);
+    await frames(page, 12);
+    const right = await playerX(page);
     await finger("touchMove", [[board.x + board.width * 0.8, y], [board.x + board.width * 0.2, y]]);
     await frames(page, 18);
     const second = await playerX(page);
-    note(`a second finger on the left half, the first still down on the right, goes left (${slid.toFixed(0)} → ${second.toFixed(0)})`, moved(slid, second) < -30);
+    note(`a second finger on the left half, the first still down on the right, goes left (${right.toFixed(0)} → ${second.toFixed(0)})`, moved(right, second) < -30);
     await finger("touchEnd", [[board.x + board.width * 0.2, y, 1]]);
     await frames(page, 18);
     const handedBack = await playerX(page);
     note(`lifting the second finger goes straight back right (${second.toFixed(0)} → ${handedBack.toFixed(0)})`, moved(second, handedBack) > 30);
-    // Holding right, tapping left three times: left for each tap, right again after.
+    await finger("touchEnd", []);
+  });
+  // Holding right, tapping left three times: left for each tap, right again after.
+  await steering(page, "touch screen, taps", async (note) => {
+    const board = await id(page, "hop-scene").boundingBox();
+    const y = board.y + board.height * 0.7;
+    await finger("touchStart", [[board.x + board.width * 0.8, y]]);
+    await frames(page, 6);
     let taps = 0;
     const readings = [];
     for (let i = 0; i < 3; i++) {
@@ -349,14 +376,13 @@ await run("phone-touch", { width: 390, height: 844 }, async (page) => {
       await frames(page, 7);
       const during = await playerX(page);
       await finger("touchEnd", [[board.x + board.width * 0.2, y, 1]]);
-      await frames(page, 11);
+      await frames(page, 7);
       const after = await playerX(page);
       readings.push([from, during, after].map((x) => x.toFixed(0)).join(" → "));
       if (moved(from, during) < 0 && moved(during, after) > 0) taps++;
     }
     note(`holding right, each of three taps on the left goes left, then back right (${taps} of 3: ${readings.join(", ")})`, taps === 3);
     await finger("touchEnd", []);
-    await page.screenshot({ path: `${OUT}/hop-touch-screen.png` });
   });
 }, { hasTouch: true, isMobile: true });
 

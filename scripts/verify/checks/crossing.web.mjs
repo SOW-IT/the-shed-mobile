@@ -162,7 +162,15 @@ await run("play", async (page) => {
   await page.screenshot({ path: `${OUT}/crossing-game-over.png` });
   const detail = await id(page, "game-over-detail").textContent();
   await expect(page, `the game-over card says Josh moved you on for getting no further (${detail})`, /any further.*Josh K\. rode over on his mower/.test(detail ?? ""));
-  await expect(page, "the final score is the furthest row", (await id(page, "game-final-score").textContent()) === "2");
+  // Nothing after the tap went forward, so the furthest row is 2: the score is that and the coins
+  // picked up on the way (the hops sideways can land on one), and the card agrees with the header.
+  const final = Number(await id(page, "game-final-score").textContent());
+  const shown = await score(page);
+  await expect(
+    page,
+    `the final score is the furthest row, and its coins (${final}, ${shown} in the header, ${tapped} after the tap)`,
+    final === shown && final >= (tapped ?? 2) && (final - 2) % COIN_POINTS === 0
+  );
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await expect(page, "Go back comes back to the Games list", id(page, "games-open-crossing").waitFor({ timeout: 20_000 }).then(() => true, () => false));
 });
