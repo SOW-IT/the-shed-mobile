@@ -17,7 +17,9 @@ export const gameIds = (source = readFileSync("shared/games.ts", "utf8")) => {
 
 const yaml = (value) => JSON.stringify(value);
 
-const shot = (name) => [`- takeScreenshot: ${yaml(`\${OUT}/${name}`)}`];
+// Relative to Maestro's --test-output-dir: newer Maestro refuses a
+// screenshot path outside it.
+const shot = (name) => [`- takeScreenshot: ${yaml(name)}`];
 
 const noErrors = () => ["- assertNotVisible:", `    text: ${ERRORS}`];
 
@@ -92,11 +94,16 @@ export const smokeFlow = ({ games, secret, missing = {} }) => {
 };
 
 /** Screenshots wider than tall: the old build turned to landscape, which it can't. */
-export const landscapeShots = (dir) =>
-  readdirSync(dir)
+/** Every screenshot under dir (Maestro may put them in a folder per run). */
+export const screenshots = (dir) =>
+  readdirSync(dir, { recursive: true })
+    .map(String)
     .filter((name) => name.endsWith(".png"))
-    .filter((name) => {
-      const { width, height } = PNG.sync.read(readFileSync(join(dir, name)));
-      return width > height;
-    });
+    .sort();
+
+export const landscapeShots = (dir) =>
+  screenshots(dir).filter((name) => {
+    const { width, height } = PNG.sync.read(readFileSync(join(dir, name)));
+    return width > height;
+  });
 

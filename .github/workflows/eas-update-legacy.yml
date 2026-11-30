@@ -274,7 +274,8 @@ jobs:
 
       - name: Install Maestro
         run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          # The version verify uses on the Mac (docs/verification.md).
+          curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.6.1 bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Open the app, sign in, Home, the World and each game
@@ -283,9 +284,9 @@ jobs:
           mkdir -p legacy-smoke
           node scripts/legacy-smoke.mjs flow legacy-smoke/flow.yaml
           xcrun simctl spawn "$SIM_UDID" log stream --level error --predicate 'process == "TheSHED"' > legacy-smoke/device.log 2>&1 &
-          maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml -e OUT="$PWD/legacy-smoke" \
+          maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml --test-output-dir legacy-smoke/shots \
             --format junit --output legacy-smoke/report.xml --debug-output legacy-smoke/maestro
-          node scripts/legacy-smoke.mjs check legacy-smoke
+          node scripts/legacy-smoke.mjs check legacy-smoke/shots
 
       - name: Keep the screenshots and logs
         if: always()

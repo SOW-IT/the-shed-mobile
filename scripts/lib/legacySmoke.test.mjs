@@ -1,9 +1,9 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 import { describe, expect, test } from "vitest";
-import { gameIds, landscapeShots, smokeFlow } from "./legacySmoke.mjs";
+import { gameIds, landscapeShots, screenshots, smokeFlow } from "./legacySmoke.mjs";
 
 describe("gameIds", () => {
   test("reads every game from shared/games.ts", () => {
@@ -23,7 +23,7 @@ describe("smokeFlow", () => {
     expect(flow).toContain("      id: world-title");
     for (const game of ["hop", "glider"]) {
       expect(flow).toContain(`    id: "games-open-${game}"`);
-      expect(flow).toContain(`- takeScreenshot: "\${OUT}/`);
+      expect(flow).toMatch(new RegExp(`- takeScreenshot: "\\d+-game-${game}"`));
     }
     expect(flow.match(/- tapOn: "Back to the games"/g)).toHaveLength(2);
     expect(flow.match(/something went wrong/g).length).toBeGreaterThanOrEqual(6);
@@ -41,8 +41,10 @@ describe("landscapeShots", () => {
   test("names the screenshots wider than tall", () => {
     const dir = mkdtempSync(join(tmpdir(), "legacy-smoke-"));
     writeFileSync(join(dir, "01-start.png"), png(10, 20));
-    writeFileSync(join(dir, "05-game-glider.png"), png(20, 10));
+    mkdirSync(join(dir, "run"));
+    writeFileSync(join(dir, "run", "05-game-glider.png"), png(20, 10));
     writeFileSync(join(dir, "notes.txt"), "not a screenshot");
-    expect(landscapeShots(dir)).toEqual(["05-game-glider.png"]);
+    expect(screenshots(dir)).toEqual(["01-start.png", join("run", "05-game-glider.png")]);
+    expect(landscapeShots(dir)).toEqual([join("run", "05-game-glider.png")]);
   });
 });

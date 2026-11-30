@@ -9,7 +9,7 @@
 //   check <dir>   fail when a screenshot is landscape (the old build can't
 //                 turn, so a game that asks to must stay upright)
 import { readFileSync, writeFileSync } from "node:fs";
-import { gameIds, landscapeShots, smokeFlow } from "./lib/legacySmoke.mjs";
+import { gameIds, landscapeShots, screenshots, smokeFlow } from "./lib/legacySmoke.mjs";
 
 /**
  * Per game, what must not show on a build without the native feature
@@ -26,10 +26,15 @@ if (command === "flow" && target) {
   writeFileSync(target, smokeFlow({ games: gameIds(), secret: process.env.SWEEP_E2E_SECRET || "sweep-only-secret", missing: fallbacks() }));
   console.log(`Wrote ${target}`);
 } else if (command === "check" && target) {
+  const taken = screenshots(target);
+  if (taken.length === 0) {
+    console.log(`::error title=No screenshots::The smoke run left no screenshots in ${target}, so it can't say the app stayed upright.`);
+    process.exit(1);
+  }
   const wide = landscapeShots(target);
   for (const name of wide) console.log(`::error title=Landscape on the older build::${name} is landscape; the older build has no rotation, so the game must stay upright there.`);
   if (wide.length > 0) process.exit(1);
-  console.log("Every screenshot is upright.");
+  console.log(`All ${taken.length} screenshots are upright.`);
 } else {
   console.error("Usage: node scripts/legacy-smoke.mjs flow <file> | check <screenshot dir>");
   process.exit(1);
