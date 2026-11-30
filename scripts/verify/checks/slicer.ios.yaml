@@ -39,14 +39,28 @@ appId: au.org.sow.theshed
 - assertVisible:
     id: game-score
     text: "0"
-- takeScreenshot:
-    path: "${OUT}/check-slicer-hud-back"
+- assertScreenshot:
+    path: slicer-refs/hud-back.png
+    thresholdPercentage: 95
     cropOn:
-      label: "Back to the games"
-- takeScreenshot:
-    path: "${OUT}/check-slicer-hud-score"
+      text: "Back to the games"
+- assertScreenshot:
+    path: slicer-refs/hud-score.png
+    thresholdPercentage: 95
     cropOn:
       id: game-score
+# Back works mid-run (the tomatoes hang until they're cut, so the run is
+# still on): it pauses and asks, and Continue plays on.
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 10000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    notVisible: "Leave this game?"
+    timeout: 10000
 # Slicer is played sideways: on a phone held upright the board is turned a
 # quarter turn, its top at the screen's right. The tomatoes hang across the
 # board at 45% of its height, so down the screen at about 48% of its width
@@ -66,13 +80,6 @@ appId: au.org.sow.theshed
     timeout: 5000
 - assertNotVisible:
     id: slicer-piece-tomato
-# Back works mid-run: it pauses and asks, and Continue plays on.
-- tapOn: "Back to the games"
-- extendedWaitUntil:
-    visible: "Leave this game?"
-    timeout: 5000
-- tapOn: "Continue"
-- assertNotVisible: "Leave this game?"
 # Left alone now, three pieces fall: the practice run ends.
 - extendedWaitUntil:
     visible:
