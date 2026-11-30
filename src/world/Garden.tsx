@@ -28,6 +28,7 @@ import {
   type Walk,
 } from "@shared/world";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
@@ -1090,8 +1091,16 @@ export const Garden = ({
               style={[styles.padLabel, stoodOn ? pad.beside : { left: pad.left, top: pad.top }]}
               testID={stoodOn ? `world-pad-label-beside-${pad.to}` : undefined}
             >
-              <Text style={styles.padLabelText} numberOfLines={1}>
-                {here > 0 ? `${PLACE_TITLES[pad.to]} · ${here}` : PLACE_TITLES[pad.to]}
+              <Text style={styles.padLabelText} numberOfLines={1} accessibilityLabel={here > 0 ? `${PLACE_TITLES[pad.to]}, ${here} here` : undefined}>
+                {PLACE_TITLES[pad.to]}
+                {/* How many are there: a person, then the number, after the place's name. */}
+                {here > 0 ? (
+                  <>
+                    {"  "}
+                    <Ionicons name="person" size={10} color={places.padLabelText} />
+                    {here}
+                  </>
+                ) : null}
               </Text>
             </View>
           );

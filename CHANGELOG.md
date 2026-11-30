@@ -8,6 +8,23 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.65] - 2026-11-30
+
+### Fixed
+- Hop: a one-bounce platform's dotted outline no longer fades into the page as day turns to night, around 4,500. Its dark dashes now sit inside a thin chalk rim, so one or the other always stands out, by day, through dusk and at night.
+- Hop: the BEST line and moving platforms' tracks are easier to see at every height. Each dash is a little bigger, drawn at full strength, and edged in ink by day and chalk by night.
+
+## [2.14.64] - 2026-11-30
+
+### Changed
+- The Arcade is a grid of cards, two games a row. Each card shows the game's name, with your best score at its top right and your place on that game's leaderboard under it. The long descriptions under the names have gone. The Games screen outside the World has the same grid, with Café Games as a card.
+- Values are no longer strung along one line with dots. The leaderboard's leader and score, the mahjong lobby's seats and rules, the mahjong table's header, tile counts, faan total and payouts, the Shop's and farm's Buy and Sell buttons, the pen's animals, the farm cards, the notice board, the World's title and portal labels, devotional groups and the admin activity line each lay their values out on lines, in columns or beside an icon.
+
+## [2.14.63] - 2026-11-30
+
+### Changed
+- The backend can now deal and referee Memory Match at the Café tables, a game coming next, so it works the moment it reaches a phone (a merge updates phones a few minutes before the backend). The server keeps where each picture lies and only ever sends the cards that are face up. Nothing changes in the app yet.
+
 ## [2.14.62] - 2026-11-30
 
 ### Fixed

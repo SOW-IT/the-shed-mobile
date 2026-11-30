@@ -90,9 +90,10 @@ export const Intro = ({ dice, breakAt, dealer, dealerName, until, now, calm }: {
         ))}
       </View>
       {landed ? (
-        <Text style={styles.introText} accessibilityLabel={`The dice say ${total}. ${dealerName} ${dealerName === "You" ? "deal" : "deals"}.`}>
-          {`${total} · ${dealerName} ${dealerName === "You" ? "deal" : "deals"}`}
-        </Text>
+        <View style={styles.introWords} accessible accessibilityLabel={`The dice say ${total}. ${dealerName} ${dealerName === "You" ? "deal" : "deals"}.`}>
+          <Text style={styles.introTotal}>{`${total}`}</Text>
+          <Text style={styles.introText}>{`${dealerName} ${dealerName === "You" ? "deal" : "deals"}`}</Text>
+        </View>
       ) : null}
     </View>
   );
@@ -104,7 +105,9 @@ const styles = StyleSheet.create({
   dice: { flexDirection: "row", gap: 8, zIndex: 2 },
   die: { backgroundColor: m.tile, borderWidth: 1, borderColor: m.tileEdge, borderBottomWidth: 3, borderBottomColor: m.tileSide },
   pip: { position: "absolute" },
-  introText: { marginTop: 8, fontFamily: fonts.display, fontSize: 13, color: m.text, textAlign: "center", zIndex: 2 },
+  introWords: { marginTop: 8, alignItems: "center", zIndex: 2 },
+  introTotal: { fontFamily: fonts.display, fontSize: 20, color: m.text, textAlign: "center", fontVariant: ["tabular-nums"] },
+  introText: { fontFamily: fonts.display, fontSize: 13, color: m.text, textAlign: "center" },
   wall: { position: "absolute", left: 0, top: 0, width: 150, height: 150 },
   wallSide: { position: "absolute", flexDirection: "row", gap: 2 },
   wallSideTall: { flexDirection: "column" },

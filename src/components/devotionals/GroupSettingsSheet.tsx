@@ -91,9 +91,8 @@ export const GroupSettingsSheet = ({
             </View>
             <View style={styles.summaryText}>
               <Text style={[typography.headline, { color: t.text }]}>{group.name}</Text>
-              <Muted>
-                {formatGroupDateRange(group.startDate, group.endDate)} · {SHARING_LEVEL_LABELS[group.sharingLevel]}
-              </Muted>
+              <Muted>{formatGroupDateRange(group.startDate, group.endDate)}</Muted>
+              <Muted>Sharing: {SHARING_LEVEL_LABELS[group.sharingLevel]}</Muted>
               {group.isOwner ? null : <Muted>Run by {group.ownerName}</Muted>}
             </View>
           </View>
@@ -125,7 +124,7 @@ export const GroupSettingsSheet = ({
 
           <View style={styles.section}>
             <Text style={[typography.headline, { color: t.text }]}>
-              Members · {group.members.length}
+              {group.members.length === 1 ? "1 member" : `${group.members.length} members`}
             </Text>
             {group.members.map((member) => (
               <View
@@ -159,7 +158,7 @@ export const GroupSettingsSheet = ({
           {group.isOwner && group.pendingInvites.length > 0 ? (
             <View style={styles.section}>
               <Text style={[typography.headline, { color: t.text }]}>
-                Waiting to join · {group.pendingInvites.length}
+                {group.pendingInvites.length} waiting to join
               </Text>
               {group.pendingInvites.map((invite) => (
                 <View

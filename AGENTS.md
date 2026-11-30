@@ -43,6 +43,15 @@ that context in `docs/context/`, and use its terms in code, copy and PRs.
 Submitting a reimbursement request needs a Head for its department, a Finance
 Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only).
 
+## No separators between values
+
+Don't string values along one line with a middle dot ("Best 4,210 · 3rd"),
+and don't swap it for a bullet, pipe, dash or slash: Daniel finds it reads as
+machine-made. Lay the values out: a line or a column each, a label and its
+value, an icon beside a number, or leave out the one nobody needs. Ordinary
+sentences keep their commas. Lint (`copy/no-dot-separator`) catches the dot and
+the bullet in `src/` and `shared/`.
+
 ## Feature workflow
 
 1. **Clarify first** — ask the user about anything unclear (scope, UX, edge
