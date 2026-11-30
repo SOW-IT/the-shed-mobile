@@ -213,8 +213,11 @@ await run("scribble", async (page) => {
   await page.mouse.up();
   await painted(page);
   await page.screenshot({ path: `${OUT}/slicer-scribbled.png` });
+  // A point for each of the three (a combo would add three more). Not a count
+  // of the pieces left: once the three are cut, the first wave's toss is on
+  // its way up.
   const combo = await page.getByText(/in one swipe/).count();
-  await expect(page, `a zigzag without lifting cuts all three, for no combo (${await pieces(page)} tomatoes left, score ${await score(page)}, ${combo} combo callouts)`, (await pieces(page)) === 0 && (await score(page)) === 3 && combo === 0);
+  await expect(page, `a zigzag without lifting cuts all three, for no combo (score ${await score(page)}, ${combo} combo callouts)`, (await score(page)) === 3 && combo === 0);
 });
 
 await run("miss-three", async (page) => {
