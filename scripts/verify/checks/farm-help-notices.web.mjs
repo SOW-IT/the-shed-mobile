@@ -221,6 +221,9 @@ try {
   await clickMiddle(coop);
   expect("tapping the coop opened nothing", await shown(offer, 20_000));
   await page.waitForTimeout(800);
+  // An unbuilt coop's offer quotes what an egg sells for (7 coins since farming paid 1.25 times more).
+  const offerText = (await id("world-building-offer").count()) > 0 ? await id("world-building-offer").innerText() : null;
+  expect(`the coop's offer doesn't say an egg sells for 7 (${offerText})`, offerText === null || /Egg\D{0,6}7\b/.test(offerText));
   await shot("coop");
   await page.mouse.click(8, 420);
   await gone(offer);

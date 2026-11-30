@@ -50,11 +50,11 @@ export const farmWindowIndex = (origin: number, at: number): number => {
 
 export const CROPS = {
   lettuce: { label: "Lettuce", days: 1, seed: 3, sell: 4 },
-  carrot: { label: "Carrot", days: 2, seed: 8, sell: 11 },
-  strawberry: { label: "Strawberry", days: 3, seed: 14, sell: 19 },
-  tomato: { label: "Tomato", days: 4, seed: 25, sell: 32 },
-  pumpkin: { label: "Pumpkin", days: 5, seed: 40, sell: 52 },
-  watermelon: { label: "Watermelon", days: 7, seed: 60, sell: 80 },
+  carrot: { label: "Carrot", days: 2, seed: 8, sell: 12 },
+  strawberry: { label: "Strawberry", days: 3, seed: 14, sell: 20 },
+  tomato: { label: "Tomato", days: 4, seed: 25, sell: 34 },
+  pumpkin: { label: "Pumpkin", days: 5, seed: 40, sell: 55 },
+  watermelon: { label: "Watermelon", days: 7, seed: 60, sell: 85 },
 } as const;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
