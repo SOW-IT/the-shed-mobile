@@ -13,7 +13,7 @@ export type ReversiLayout = { pad: number; cell: number; n: number; span: number
 /** Mancala stands on end: `near`'s pits run down the left and into their store at the bottom, the other's up the right into theirs at the top. */
 export type MancalaLayout = { pad: number; gap: number; colW: number; pitH: number; storeH: number; width: number; height: number; near: Side };
 
-/** Memory Match's cards: four across, six down, a little wider than tall so the grid fits a small phone. */
+/** Memory Match's cards: four across, six down. */
 export type MemoryLayout = { pad: number; gap: number; cardW: number; cardH: number; width: number; height: number };
 
 export const fourLayout = (size: number): FourLayout => {
@@ -50,11 +50,17 @@ export const reversiLayout = (size: number): ReversiLayout => {
   return { pad, cell, n, span: cell * n, disc: Math.round(cell * 0.8) };
 };
 
-export const memoryLayout = (size: number): MemoryLayout => {
+/**
+ * The cards take the width; they're a little wider than tall, and shorter
+ * still when the screen has only `room` for the board's height, but never
+ * under 44pt either way.
+ */
+export const memoryLayout = (size: number, room = Infinity): MemoryLayout => {
   const pad = 8;
   const gap = 6;
-  const cardW = Math.min(84, Math.floor((size - pad * 2 - TRAY_BORDER * 2 - gap * (MEMORY_COLS - 1)) / MEMORY_COLS));
-  const cardH = Math.max(44, Math.round(cardW * 0.86));
+  const cardW = Math.max(44, Math.min(84, Math.floor((size - pad * 2 - TRAY_BORDER * 2 - gap * (MEMORY_COLS - 1)) / MEMORY_COLS)));
+  const fits = Math.floor((room - pad * 2 - TRAY_BORDER * 2 - gap * (MEMORY_ROWS - 1)) / MEMORY_ROWS);
+  const cardH = Math.max(44, Math.min(Math.round(cardW * 0.9), fits));
   return { pad, gap, cardW, cardH, width: cardW * MEMORY_COLS + gap * (MEMORY_COLS - 1), height: cardH * MEMORY_ROWS + gap * (MEMORY_ROWS - 1) };
 };
 
@@ -136,6 +142,13 @@ export const reversiSquareAt = (layout: ReversiLayout, x: number, y: number) => 
   return slotAt(y - inner, layout.cell, layout.n) * layout.n + slotAt(x - inner, layout.cell, layout.n);
 };
 
+/** Memory Match: how long two cards that don't match stay face up before they turn back (under less motion too). */
+export const MEMORY_PEEK_MS = 1_300;
+
+/** Memory Match: the last turn's two cards didn't match, and are face down again. */
+export const mismatchShown = (board: { cells: readonly number[]; flipped?: readonly number[]; faces?: readonly number[] }) =>
+  board.flipped !== undefined && board.faces !== undefined && board.faces.length === 2 && board.faces[0] !== board.faces[1] && board.flipped.every((card) => board.cells[card] === 0);
+
 /** The card under a finger (relative to the board's outer edge); a finger in a gap takes the nearer card. */
 export const memoryCardAt = (layout: MemoryLayout, x: number, y: number) => {
   const inner = TRAY_BORDER + layout.pad;
@@ -183,9 +196,10 @@ export type CafeLayout =
   | { kind: "mancala"; layout: MancalaLayout }
   | { kind: "memoryMatch"; layout: MemoryLayout };
 
-export const layoutFor = (kind: CafeGameKind, size: number, near: Side = "a"): CafeLayout => {
+/** `room` is the height the screen has for the board (Memory Match's cards shorten to fit it). */
+export const layoutFor = (kind: CafeGameKind, size: number, near: Side = "a", room = Infinity): CafeLayout => {
   if (kind === "mancala") return { kind, layout: mancalaLayout(size, near) };
-  if (kind === "memoryMatch") return { kind, layout: memoryLayout(size) };
+  if (kind === "memoryMatch") return { kind, layout: memoryLayout(size, room) };
   if (kind === "fourInARow") return { kind, layout: fourLayout(size) };
   if (kind === "ticTacToe") return { kind, layout: ticTacToeLayout(size) };
   if (kind === "dotsAndBoxes") return { kind, layout: dotsLayout(size) };

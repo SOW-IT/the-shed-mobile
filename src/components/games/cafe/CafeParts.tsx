@@ -63,6 +63,19 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
       </View>
     );
   }
+  if (kind === "memoryMatch") {
+    // Two cards: one face down, one turned over to show a sunflower.
+    const w = size * 0.5;
+    const h = size * 0.72;
+    return (
+      <View style={[styles.glyphCards, { width: size, height: size }]}>
+        <View style={[styles.glyphCard, { width: w, height: h, backgroundColor: c.rim, borderColor: c.peg, transform: [{ rotate: "-10deg" }] }]} />
+        <View style={[styles.glyphCard, styles.centre, { width: w, height: h, marginLeft: -w * 0.22, backgroundColor: c.tttTile, borderColor: c.tttTileEdge, transform: [{ rotate: "8deg" }] }]}>
+          <Text style={{ fontSize: w * 0.62 }}>🌻</Text>
+        </View>
+      </View>
+    );
+  }
   if (kind === "reversi") {
     // A disc caught mid-turn: half one colour, half the other.
     const disc = size - 6;
@@ -116,6 +129,8 @@ const styles = StyleSheet.create({
   glyph: { flexDirection: "row", flexWrap: "wrap", overflow: "hidden" },
   glyphBoard: { flexDirection: "row", flexWrap: "wrap", alignContent: "center", justifyContent: "center", gap: 1, padding: 2, borderRadius: 5, borderWidth: 1 },
   glyphRow: { flexDirection: "row", overflow: "hidden" },
+  glyphCards: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  glyphCard: { borderRadius: 3, borderWidth: 1 },
   glyphHalf: { flex: 1 },
   glyphX: { fontSize: 10, fontWeight: "900", lineHeight: 11 },
   glyphBox: { borderWidth: 2, borderRadius: 3 },
