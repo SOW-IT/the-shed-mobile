@@ -17,7 +17,12 @@
       ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "The SHED doesn't ask for your location. The Churches map only shows where churches are."
+        "NSLocationWhenInUseUsageDescription": "The SHED doesn't ask for your location. The Churches map only shows where churches are.",
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
       }
     },
     "android": {
@@ -70,6 +75,12 @@
       "expo-apple-authentication",
       "expo-sharing",
       "expo-status-bar",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
       [
         "expo-image-picker",
         {

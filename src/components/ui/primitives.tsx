@@ -87,6 +87,14 @@ export const FadeInView = ({
 
 const modalTouches = Platform.OS === "web" ? undefined : touchBoundary;
 
+/**
+ * A modal allows every orientation: which one the app is in is the
+ * orientation lock's to say (upright, or landscape in a sideways game). One
+ * that allowed only portrait, opened over a game in landscape, would turn
+ * the phone upright under it.
+ */
+const ANY_ORIENTATION = ["portrait", "landscape-left", "landscape-right"] as const;
+
 export const FastModal = ({
   visible,
   onRequestClose,
@@ -121,7 +129,7 @@ export const FastModal = ({
   }, [visible, opacity]);
   if (!mounted) return null;
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onRequestClose}>
+    <Modal visible transparent animationType="none" onRequestClose={onRequestClose} supportedOrientations={ANY_ORIENTATION}>
       <Animated.View style={{ flex: 1, opacity }} {...modalTouches}>
         {children}
       </Animated.View>

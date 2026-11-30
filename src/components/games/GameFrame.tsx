@@ -203,9 +203,10 @@ export const GameFrame = ({
   onLeaderboard?: () => void;
   guard?: LeaveGuard;
   /**
-   * Set when the game is drawn turned sideways: the device's safe area, in
-   * the game's own directions. The frame pads by these instead of measuring,
-   * and asks to leave in place rather than in a modal.
+   * Set by the sideways games (see Sideways): the device's safe area, in the
+   * game's own directions when it's drawn turned. The frame pads by these
+   * instead of measuring, and asks to leave in place rather than in a modal
+   * (a modal is its own window, which is wrong over a game turned sideways).
    */
   insets?: { top: number; right: number; bottom: number; left: number };
   /** A still preview board, for screenshots: nothing over it. */

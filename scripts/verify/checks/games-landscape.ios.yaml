@@ -1,0 +1,175 @@
+appId: au.org.sow.theshed
+---
+# The sideways games turn the phone to landscape, and nothing else does.
+# Mystic Man, Swoop and Slicer each open in landscape (the start card), are
+# turned over to the other landscape side (the game follows), show a moment
+# mid-run, end, and Go back to the Games list upright. Then the phone is
+# laid on its side over ordinary screens, which stay upright.
+# Screenshots only: read them. In every game shot the board fills a wide
+# window, the Back button, score and best are clear of the notch and the
+# home bar, and nothing is drawn turned. Every other shot is upright.
+- setOrientation: PORTRAIT
+# Mystic Man: the start card, both ways round, mid-run, game over.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-runner
+    timeout: 30000
+- tapOn:
+    id: games-open-runner
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-runner-start"
+- setOrientation: LANDSCAPE_RIGHT
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-runner-start-flipped"
+- setOrientation: LANDSCAPE_LEFT
+- openLink: "theshedmobile://games/runner?preview=double"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-runner-midrun"
+- openLink: "theshedmobile://games/runner"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-landscape-runner-over"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-runner
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-runner-back-upright"
+# Swoop.
+- tapOn:
+    id: games-open-glider
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-glider-start"
+- setOrientation: LANDSCAPE_RIGHT
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-glider-start-flipped"
+- setOrientation: LANDSCAPE_LEFT
+- openLink: "theshedmobile://games/glider?preview=dive"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-glider-midrun"
+- openLink: "theshedmobile://games/glider?start=200"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-landscape-glider-over"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-glider
+    timeout: 20000
+# Slicer, whose swipes start anywhere: mid-run it plays itself.
+- tapOn:
+    id: games-open-slicer
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-slicer-start"
+- setOrientation: LANDSCAPE_RIGHT
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-slicer-start-flipped"
+- setOrientation: LANDSCAPE_LEFT
+- openLink: "theshedmobile://games/slicer?autoplay=40"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 60000
+- tapOn:
+    point: "50%, 90%"
+- extendedWaitUntil:
+    visible:
+      id: slicer-piece-tomato
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-landscape-slicer-midrun"
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-landscape-slicer-over"
+# Leaving mid-run by a link (as a tapped notification would) turns it upright too.
+- openLink: "theshedmobile://games/slicer"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 60000
+- openLink: "theshedmobile://notifications"
+- extendedWaitUntil:
+    visible: "Notifications"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-link-away-upright"
+# The phone on its side over ordinary screens: they stay upright.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-runner
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-sideways-games-list"
+- openLink: "theshedmobile://games/leaderboard?game=runner"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-sideways-leaderboard"
+- openLink: "theshedmobile://games/hop"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-sideways-hop"
+- openLink: "theshedmobile://home"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-sideways-home"
+- openLink: "theshedmobile://calendar"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-landscape-sideways-calendar"
+- setOrientation: PORTRAIT
