@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.51] - 2026-11-30
+
+### Changed
+- The backend now accepts saved scores and "who's playing" rows for Snakes, a game coming next, so testing it on the staging app can't stop the next deploy. Nothing changes in the app yet.
+
 ## [2.14.50] - 2026-11-30
 
 ### Fixed
