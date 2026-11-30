@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { GAME_IDS } from "../../../shared/games";
-import { bestLine, coinsWaiting, gameBeside, placeFor, placeLine, positionLabel } from "./leaderboardHub";
+import { bestLine, coinsWaiting, logoScrollX, placeFor, placeLine } from "./leaderboardHub";
 
 const places = [
   { game: "runner" as const, score: 4_210, rank: 3 },
@@ -57,18 +57,19 @@ describe("a board's coins", () => {
   });
 });
 
-describe("moving between boards", () => {
-  test("steps to the game either side, stopping at the ends, for however many games there are", () => {
-    const first = GAME_IDS[0];
-    const last = GAME_IDS[GAME_IDS.length - 1];
-    expect(gameBeside(first, -1)).toBeNull();
-    expect(gameBeside(first, 1)).toBe(GAME_IDS[1]);
-    expect(gameBeside(last, 1)).toBeNull();
-    expect(gameBeside(last, -1)).toBe(GAME_IDS[GAME_IDS.length - 2]);
+describe("the row of game logos", () => {
+  const [size, gap, pad] = [44, 4, 8];
+  const content = pad * 2 + GAME_IDS.length * size + (GAME_IDS.length - 1) * gap;
+  test("doesn't scroll when every logo fits", () => {
+    for (const game of GAME_IDS) expect(logoScrollX(game, content + 100, size, gap, pad)).toBe(0);
   });
-
-  test("says where a board sits among them", () => {
-    expect(positionLabel(GAME_IDS[0])).toBe(`1 of ${GAME_IDS.length}`);
-    expect(positionLabel(GAME_IDS[2])).toBe(`3 of ${GAME_IDS.length}`);
+  test("keeps the first at the start and the last at the end when they don't fit", () => {
+    expect(logoScrollX(GAME_IDS[0], 100, size, gap, pad)).toBe(0);
+    expect(logoScrollX(GAME_IDS[GAME_IDS.length - 1], 100, size, gap, pad)).toBe(content - 100);
+  });
+  test("puts a middle game's logo in the middle of the row", () => {
+    const game = GAME_IDS[2];
+    const x = logoScrollX(game, 100, size, gap, pad);
+    expect(x + 50).toBe(pad + 2 * (size + gap) + size / 2);
   });
 });
