@@ -7,6 +7,7 @@ import { isGliderPreview } from "@/lib/games/glider";
 import { isHopPreview } from "@/lib/games/hop";
 import { isChasePreview } from "@/lib/games/chase";
 import { isCrossingPreview } from "@/lib/games/crossing";
+import { isSnakesPreview } from "@/lib/games/snakes";
 import { isGameId } from "@shared/games";
 import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter, usePreventRemove } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -33,8 +34,10 @@ export default function GameScreen() {
   const chaseScene = testBuild && game === "chase" && preview && isChasePreview(preview) ? preview : undefined;
   // And Crossing (?preview=water).
   const crossingScene = testBuild && game === "crossing" && preview && isCrossingPreview(preview) ? preview : undefined;
+  // And Snakes (?preview=long).
+  const snakesScene = testBuild && game === "snakes" && preview && isSnakesPreview(preview) ? preview : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
-  // And Hop, Garden Dash or Crossing on a practice run that plays itself and ends (?autoplay=600), for checks.
+  // And Hop, Garden Dash, Crossing or Snakes on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // And Garden Dash on a practice run for the checks: the corners left to the
   // driver (?drill=corners), a first stretch with nothing on it for the
@@ -86,6 +89,7 @@ export default function GameScreen() {
       hopScene={hopScene}
       chaseScene={chaseScene}
       crossingScene={crossingScene}
+      snakesScene={snakesScene}
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
       startScore={startScore}

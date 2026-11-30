@@ -1,7 +1,7 @@
 // The offline mini-games' ids, score limits and the queue of scores waiting
 // to go on the leaderboard. The app and the backend both read these, so a
 // score the app saves is one the server accepts.
-export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing"] as const;
+export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "snakes"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export const isGameId = (value: string): value is GameId =>
@@ -32,6 +32,10 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
     title: "Garden Dash",
     blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes, up to jump, down to slide. Where the paving changes colour before a corner, swipe the way it turns; on the green, it's perfect. Trip twice and they catch you.",
   },
+  snakes: {
+    title: "Snakes",
+    blurb: "Swipe to turn. Eat the Garden's produce to grow longer, and don't run into the hedge or yourself.",
+  },
   crossing: {
     title: "Crossing",
     blurb: "Tap to hop forward, swipe to hop sideways or back. A tree in the way, or water with a lily pad beside it, and a tap hops you diagonally. Time your hops past the tractors and mowers, ride the planks, and mind the garden train. Keep getting further, or Josh K. will move you on.",
@@ -55,6 +59,8 @@ export const CURRENT_GAME_VERSION: Record<GameId, GameVersion> = {
   chase: 2,
   // And so does Crossing.
   crossing: 2,
+  // And Snakes.
+  snakes: 2,
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
@@ -66,6 +72,7 @@ export const BOARD_VERSIONS: Record<GameId, readonly GameVersion[]> = {
   hop: [3, 2],
   chase: [2],
   crossing: [2],
+  snakes: [2],
 };
 
 /**
@@ -116,6 +123,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     chase: { perSecond: 0, max: 0 },
     // And Crossing.
     crossing: { perSecond: 0, max: 0 },
+    // And Snakes.
+    snakes: { perSecond: 0, max: 0 },
   },
   2: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -135,6 +144,10 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     // on at most every row; the cap is that pace for the longest run allowed
     // (src/lib/games/crossingTuning.ts, checked by its tests).
     crossing: { perSecond: 30, max: 650_000 },
+    // Snakes: one bite a step at most, at the fastest pace, and every bite
+    // grows the snake a square, so a run can't take more bites than the
+    // field has squares (src/lib/games/snakesTuning.ts, checked by its tests).
+    snakes: { perSecond: 200, max: 15_000 },
   },
   3: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -150,6 +163,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<GameId, { perSecond: numbe
     chase: { perSecond: 0, max: 0 },
     // Nor has Crossing.
     crossing: { perSecond: 0, max: 0 },
+    // Nor Snakes.
+    snakes: { perSecond: 0, max: 0 },
   },
 };
 
@@ -271,7 +286,7 @@ export const parseQueue = (saved: string): QueuedScore[] => {
 
 export type LocalBests = Record<GameId, number>;
 
-export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0 };
+export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, snakes: 0 };
 
 /**
  * Saves bests with the reset and version each was made under, so a later reset
@@ -300,7 +315,7 @@ export const parseBests = (saved: string): LocalBests => {
       if (savedVersion !== CURRENT_GAME_VERSION[game]) return 0;
       return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
     };
-    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing") };
+    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), snakes: best("snakes") };
   } catch {
     return { ...NO_BESTS };
   }

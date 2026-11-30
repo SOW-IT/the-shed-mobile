@@ -37,6 +37,7 @@ const BORDERED: Record<GameId, readonly string[]> = {
   hop: ["iPhone SE", "iPad portrait", "desktop"],
   chase: ["iPhone SE", "iPad portrait", "desktop"],
   crossing: ["iPhone SE", "iPad portrait", "desktop"],
+  snakes: ["iPhone SE", "iPad portrait", "desktop"],
 };
 
 describe("each game shows the same distance ahead on every screen, only bigger or smaller", () => {

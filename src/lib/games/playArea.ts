@@ -16,6 +16,7 @@ export const GAME_VIEWS: Record<GameId, ViewRule> = {
   hop: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
   chase: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
   crossing: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
+  snakes: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

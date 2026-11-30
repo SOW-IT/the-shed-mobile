@@ -144,7 +144,7 @@ describe("In the app", () => {
     expect(after.people[0]).not.toHaveProperty("playing");
   });
 
-  test("a game this backend doesn't have yet (a staging app's row on dev) reads as no game", async () => {
+  test("a Snakes row from the staging app reads as playing Snakes, now the game is here", async () => {
     const t = newConvex();
     await staff(t, [
       { email: ANNA, name: "Anna" },
@@ -156,11 +156,9 @@ describe("In the app", () => {
       await ctx.db.insert("gameScores", { email: BEN, game: "snakes", score: 40, runId: "run-ben-snakes", durationMs: 60_000, playedAt: Date.now(), updatedAt: Date.now(), version: 2 });
     });
     const list = await asUser(t, ANNA).query(api.world.inApp, { limit: OFFLINE_FIRST, tick: 0 });
-    expect(list.people).toMatchObject([{ name: "Ben" }]);
-    expect(list.people[0]).not.toHaveProperty("playing");
-    expect(await asUser(t, ANNA).query(api.gamePlayers.nowPlaying, {})).toEqual([]);
-    expect(await asUser(t, BEN).query(api.gameScores.myBests, { current: true })).toEqual({ email: BEN, bests: [] });
-    expect(await asUser(t, BEN).query(api.gameScores.myPlaces, {})).toEqual([]);
+    expect(list.people).toMatchObject([{ name: "Ben", playing: "snakes" }]);
+    expect(await asUser(t, ANNA).query(api.gamePlayers.nowPlaying, {})).toMatchObject([{ game: "snakes", count: 1 }]);
+    expect(await asUser(t, BEN).query(api.gameScores.myBests, { current: true })).toEqual({ email: BEN, bests: [{ game: "snakes", score: 40 }] });
   });
 
   test("someone past the first page by last seen but with a newer heartbeat still makes the first page", async () => {
