@@ -37,8 +37,6 @@ const moduleOf = (path) => path.replace(/^convex\//, "").replace(/\.ts$/, "");
 
 const exportedFunctions = (lines) => new Set(lines.map((line) => line.match(PUBLIC_BUILDER)?.[1]).filter(Boolean));
 
-const literalsIn = (lines) => new Set(lines.flatMap((line) => [...line.matchAll(LITERAL)].map((m) => m[1])));
-
 const occurrences = (lines) => {
   const counts = new Map();
   for (const line of lines) for (const match of line.matchAll(LITERAL)) counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
