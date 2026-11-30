@@ -14,7 +14,7 @@ import { useCallback, useRef, useState } from "react";
 
 export default function GameScreen() {
   const router = useRouter();
-  const { game, preview, start, autoplay, drill, slow, hang } = useLocalSearchParams<{
+  const { game, preview, start, autoplay, drill, slow, hang, wave } = useLocalSearchParams<{
     game: string;
     preview?: string;
     start?: string;
@@ -22,6 +22,7 @@ export default function GameScreen() {
     drill?: string;
     slow?: string;
     hang?: string;
+    wave?: string;
   }>();
   // Test builds can open Mystic Man on a still board of chosen obstacles
   // (?preview=double,hang), or Swoop on a still moment of a run
@@ -39,6 +40,8 @@ export default function GameScreen() {
   const slicerScene = testBuild && game === "slicer" && preview && isSlicerPreview(preview) ? preview : undefined;
   // And a Slicer practice run that opens with tomatoes hanging still (?hang=1), for checks to slice.
   const hangStart = testBuild && game === "slicer" && hang === "1";
+  // And a Slicer practice run from a late wave (?wave=50), timing its frames, for checks.
+  const slicerWave = testBuild && game === "slicer" ? practiceStart(wave) : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
   // And Hop, Garden Dash, Crossing or Slicer on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
@@ -94,6 +97,7 @@ export default function GameScreen() {
       crossingScene={crossingScene}
       slicerScene={slicerScene}
       hang={hangStart}
+      slicerWave={slicerWave}
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
       startScore={startScore}

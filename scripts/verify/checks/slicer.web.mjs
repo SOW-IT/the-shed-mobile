@@ -28,7 +28,7 @@ const OUT = arg("out") ?? "check-slicer";
 const TIMEOUT_MS = 60_000;
 // Left alone, three pieces fall within the first few waves.
 const RUN_MS = 60_000;
-const PREVIEWS = ["start", "midwave", "combo", "hazard", "over"];
+const PREVIEWS = ["start", "midwave", "combo", "hazard", "late", "over"];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -255,6 +255,45 @@ await run("autoplay", async (page) => {
   await expect(page, "a self-playing run isn't saved", page.getByText("Practice run. Not saved.").first().isVisible());
 });
 
+await run("late-wave", async (page) => {
+  // A practice run from wave 50 (test builds), left alone: its first wave
+  // fills the sky with produce among hives and gnomes, and the score and Back
+  // are still seen.
+  await page.goto(`${BASE}/games/slicer?wave=50`);
+  await ready(page);
+  await page.keyboard.press(" ");
+  let most = 0;
+  let hazards = 0;
+  let shot = false;
+  for (let i = 0; i < 40 && !shot; i++) {
+    await page.waitForTimeout(100);
+    const now = await pieces(page);
+    most = Math.max(most, now);
+    hazards = Math.max(hazards, await page.locator('[data-testid="slicer-piece-hive"], [data-testid="slicer-piece-gnome"]').count());
+    if (now >= 8 && hazards > 0) {
+      await page.screenshot({ path: `${OUT}/slicer-late-wave.png` });
+      await hudShows(page, "late wave");
+      shot = true;
+    }
+  }
+  await expect(page, `a late wave fills the sky (${most} pieces in the air at once, ${hazards} hazards)`, most >= 8 && hazards > 0);
+});
+
+await run("late-wave-frames", async (page) => {
+  // The same from wave 50, playing itself: the frame times it logs, with the
+  // cut halves and juice of a busy wave (headless, so for reference only).
+  const frames = [];
+  page.on("console", (message) => {
+    if (message.text().includes("[slicer frames]")) frames.push(message.text());
+  });
+  await page.goto(`${BASE}/games/slicer?wave=50&autoplay=100000`);
+  await ready(page);
+  await page.keyboard.press(" ");
+  await page.waitForTimeout(12_000);
+  await page.screenshot({ path: `${OUT}/slicer-late-wave-autoplay.png` });
+  console.log(`late wave frames (headless, for reference): ${frames.join(" | ") || "none logged"}`);
+});
+
 await run("previews", async (page) => {
   for (const preview of PREVIEWS) {
     await page.goto(`${BASE}/games/slicer?preview=${preview}`);
@@ -274,7 +313,7 @@ for (const error of consoleErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Slicer: the score and Back seen during a run (landscape and turned), Back mid-run by touch, circles that cut nothing past the first bend, the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, every preview, and a swipe down a phone held upright slicing across the turned board."
+    ? "Slicer: the score and Back seen during a run (landscape, turned and on a late wave), a late wave full of produce and hazards, Back mid-run by touch, circles that cut nothing past the first bend, the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, every preview, and a swipe down a phone held upright slicing across the turned board."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -48,9 +48,14 @@ export const SLICER = {
    * the air on the landscape board (staging feedback: 700 fell too fast).
    */
   gravity: 220,
-  /** The pace rises with each wave to this much faster. */
+  /**
+   * The pace rises with each wave, quickly to `brisk` (wave 13), then slowly
+   * on to `maxSpeed` (wave 53).
+   */
   speedStep: 0.035,
-  maxSpeed: 1.45,
+  brisk: 1.45,
+  lateSpeedStep: 0.005,
+  maxSpeed: 1.65,
   /** A blade segment slower than this (board pixels a second) doesn't cut. */
   minBladeSpeed: 380,
   /** Nor does a stroke until the finger has moved this far: a tap never slices. */
@@ -76,8 +81,13 @@ export const SLICER = {
   comboEach: 1,
   /** How long the blade's trail takes to fade (seconds). */
   trailSeconds: 0.14,
-  /** Between waves, at the start and at the fastest. */
+  /**
+   * Between waves, at the start and at the fastest (from wave `gapWaves` on).
+   * Never under 0.35 s: closer, a late wave could pay faster than the
+   * server's 80 points a second. Later waves get busier inside instead.
+   */
   waveGap: [0.9, 0.35] as const,
+  gapWaves: 20,
   /** A watering can's frenzy: how long, and a toss this often (seconds of game time). */
   frenzySeconds: 3,
   frenzyEvery: 0.2,
@@ -95,6 +105,12 @@ export const SLICER = {
    * (staging feedback).
    */
   clearWindow: 0.6,
+  /**
+   * A player can make a straight swipe this often (real seconds: lift, aim,
+   * swipe). Each wave can be cleared one piece a swipe at this pace, each
+   * cut at a moment it's clear of every hazard (swipeable).
+   */
+  swipeEvery: 0.25,
   /**
    * A cut throws its halves apart, across the swipe, and drags them along it
    * (board px/s at the fastest cut, SLICER.fastCut, and a quarter of that at
@@ -115,12 +131,14 @@ export const SLICER = {
 const TRAIL = 12;
 /** Half a callout's widest, so it stays on the board. */
 const CALLOUT_HALF = 105;
-const ITEM_POOL = 24;
-const HALF_POOL = 48;
-const DROP_POOL = 96;
+// Sized for the busiest late wave plus a frenzy: no pool runs dry, and a frame
+// still allocates nothing.
+const ITEM_POOL = 32;
+const HALF_POOL = 64;
+const DROP_POOL = 128;
 const CALLOUT_POOL = 4;
 const STROKE_POOL = 2;
-const MAX_TOSSES = 16;
+const MAX_TOSSES = 18;
 
 export type Item = {
   key: string;
@@ -288,13 +306,29 @@ export const newSlicer = (width: number, height: number, seed: number): SlicerSt
 // ---------------------------------------------------------------- waves
 
 /** How much faster than the start wave `wave` plays. */
-export const speedAt = (wave: number) => Math.min(SLICER.maxSpeed, 1 + SLICER.speedStep * wave);
+export const speedAt = (wave: number) => {
+  const early = 1 + SLICER.speedStep * wave;
+  if (early <= SLICER.brisk) return early;
+  const brisk = (SLICER.brisk - 1) / SLICER.speedStep;
+  return Math.min(SLICER.maxSpeed, SLICER.brisk + SLICER.lateSpeedStep * (wave - brisk));
+};
 
-/** Required produce in a wave. */
-export const produceCount = (wave: number) => Math.min(6, 1 + Math.floor((wave + 1) / 2));
+/**
+ * Required produce in a wave: one or two at a time for the first waves,
+ * six by wave 9, then one more every five waves, to twelve by wave 39.
+ */
+export const produceCount = (wave: number) => (wave < 10 ? Math.min(6, 1 + Math.floor((wave + 1) / 2)) : Math.min(12, 6 + Math.floor((wave - 9) / 5)));
 
-const hazardTries = (wave: number) => (wave < 2 ? 0 : wave < 8 ? 1 : 2);
-const hazardChance = (wave: number) => Math.min(0.7, 0.2 + 0.05 * wave);
+/** Chances at a hazard in a wave (none in the first two), and the chance of each. */
+export const hazardTries = (wave: number) => (wave < 2 ? 0 : wave < 6 ? 1 : wave < 14 ? 2 : wave < 26 ? 3 : wave < 40 ? 4 : 5);
+const hazardChance = (wave: number) => Math.min(0.85, 0.2 + 0.04 * wave);
+
+/** How far apart a wave's tosses go up (game seconds): one at a time at first, then quicker bunches. */
+const tossSpacing = (rng: Rng, wave: number) => {
+  if (wave < 4) return 0.45;
+  const k = Math.min(1, (wave - 4) / 36);
+  return between(rng, 0.08, 0.32 - 0.12 * k);
+};
 
 export type WaveToss = { at: number; kind: ItemKind; x: number; vx: number; vy: number; required: boolean; r: number };
 export type Wave = { tosses: WaveToss[]; speed: number };
@@ -338,7 +372,9 @@ const randomToss = (rng: Rng, kind: ItemKind, wave: number, width: number, heigh
   // Trickier arcs as the waves go on: wider drifts across the board. On a
   // wide board the drift is held to what the height allows, so nothing
   // flies sideways faster than it could be followed.
-  const drift = Math.min(width, 1.4 * height) * Math.min(0.75, 0.22 + 0.045 * wave);
+  // Wider still after wave 12, slowly, to 0.95 by wave 32.
+  const share = wave <= 12 ? Math.min(0.75, 0.22 + 0.045 * wave) : Math.min(0.95, 0.76 + 0.01 * (wave - 12));
+  const drift = Math.min(width, 1.4 * height) * share;
   const xEnd = Math.min(width - edge, Math.max(edge, x + between(rng, -drift, drift)));
   const apexY = Math.max(SLICER.topClear + r, height * between(rng, apex[0], apex[1]));
   return { at, kind, required, ...aimed(kind, x, xEnd, apexY, height) };
@@ -377,7 +413,64 @@ export const longestClear = (toss: WaveToss, hazards: readonly WaveToss[], heigh
 export const clearOfHazards = (wave: Wave, height: number): boolean => {
   const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
   if (hazards.length === 0) return true;
-  return wave.tosses.filter((toss) => !isHazard(toss.kind)).every((toss) => longestClear(toss, hazards, height, wave.speed, SLICER.clearWindow) >= SLICER.clearWindow);
+  return wave.tosses.filter((toss) => !isHazard(toss.kind)).every((toss) => longestClear(toss, hazards, height, wave.speed, SLICER.clearWindow, 1 / 60) >= SLICER.clearWindow);
+};
+
+/**
+ * Whether one straight swipe every SLICER.swipeEvery, each cutting a single
+ * piece, can cut every piece of produce (and any special) in a wave while it
+ * is on the board and clear of every hazard: the piece that leaves soonest is
+ * cut first. More pieces at once is harder, never impossible.
+ */
+export const swipeable = (wave: Wave, height: number): boolean => swipePlan(wave, height) !== null;
+
+/**
+ * The plan behind swipeable(): for each piece of produce and special, in the
+ * order of `wave.tosses`, the moment (real seconds from the wave's start) one
+ * straight swipe cuts it; or null when no such plan exists.
+ */
+export const swipePlan = (wave: Wave, height: number, step = 1 / 30): Map<WaveToss, number> | null => {
+  const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
+  // Each piece's clear stretches, in real seconds: [start, end, start, end, ...].
+  const windows: { toss: WaveToss; spans: number[]; last: number }[] = [];
+  for (const toss of wave.tosses) {
+    if (isHazard(toss.kind)) continue;
+    const [from, to] = visibleSpan(toss);
+    const spans: number[] = [];
+    if (hazards.length === 0) spans.push(toss.at + from, toss.at + to);
+    else {
+      let open = -1;
+      for (let t = from; t <= to + 1e-9; t += step) {
+        const here = tossAt(toss, t, height);
+        const clear = hazards.every((hazard) => {
+          const since = toss.at + t - hazard.at;
+          if (since < 0) return true;
+          const there = tossAt(hazard, since, height);
+          return Math.hypot(here.x - there.x, here.y - there.y) >= toss.r + hazard.r + SLICER.hazardClear;
+        });
+        if (clear && open < 0) open = toss.at + t;
+        if (!clear && open >= 0) {
+          spans.push(open, toss.at + t - step);
+          open = -1;
+        }
+      }
+      if (open >= 0) spans.push(open, toss.at + to);
+    }
+    if (spans.length === 0) return null;
+    for (let i = 0; i < spans.length; i++) spans[i] /= wave.speed;
+    windows.push({ toss, spans, last: spans[spans.length - 1] });
+  }
+  windows.sort((a, b) => a.last - b.last);
+  const plan = new Map<WaveToss, number>();
+  let free = 0;
+  for (const { toss, spans } of windows) {
+    let at = -1;
+    for (let i = 0; i < spans.length && at < 0; i += 2) if (spans[i + 1] >= free) at = Math.max(free, spans[i]);
+    if (at < 0) return null;
+    plan.set(toss, at);
+    free = at + SLICER.swipeEvery;
+  }
+  return plan;
 };
 
 /**
@@ -391,22 +484,33 @@ export const makeWave = (rng: Rng, wave: number, width: number, height: number):
   const count = produceCount(wave);
   const tosses: WaveToss[] = [];
   // Early waves go one at a time; later ones in quick bunches.
-  const spacing = wave < 4 ? 0.45 : between(rng, 0.08, 0.32);
-  for (let i = 0; i < count; i++) tosses.push(randomToss(rng, pick(rng, PRODUCE), wave, width, height, i * spacing, true));
+  const spacing = tossSpacing(rng, wave);
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    const toss = randomToss(rng, pick(rng, PRODUCE), wave, width, height, at, true);
+    tosses.push(toss);
+    // A bunch too tight to clear one swipe at a time waits a little.
+    while (!swipeable({ tosses, speed }, height)) toss.at += 0.05;
+    at = toss.at + spacing;
+  }
+  const span = at;
   // Specials, now and then: never in the first two waves, one at most.
   if (wave >= 2) {
     const roll = random(rng);
-    const at = between(rng, 0, count * spacing);
-    if (roll < 0.05) tosses.push(randomToss(rng, "golden", wave, width, height, at, false));
-    else if (roll < 0.1) tosses.push(randomToss(rng, "can", wave, width, height, at, false));
+    const kind = roll < 0.05 ? "golden" : roll < 0.1 ? "can" : null;
+    if (kind) {
+      const special = randomToss(rng, kind, wave, width, height, between(rng, 0, span), false);
+      tosses.push(special);
+      while (!swipeable({ tosses, speed }, height)) special.at += 0.05;
+    }
   }
   for (let i = 0; i < hazardTries(wave); i++) {
     if (random(rng) >= hazardChance(wave)) continue;
     const kind = pick(rng, HAZARDS);
     for (let attempt = 0; attempt < 24; attempt++) {
-      const hazard = randomToss(rng, kind, wave, width, height, between(rng, 0, count * spacing + 0.2), false);
+      const hazard = randomToss(rng, kind, wave, width, height, between(rng, 0, span + 0.2), false);
       const tried: Wave = { tosses: [...tosses, hazard], speed };
-      if (clearOfHazards(tried, height)) {
+      if (clearOfHazards(tried, height) && swipeable(tried, height)) {
         tosses.push(hazard);
         break;
       }
@@ -826,7 +930,7 @@ export const stepSlicer = (state: SlicerState, dt: number): SlicerState => {
   // The next wave, once this one is over.
   if (state.pendingCount === 0 && flying === 0 && state.clock >= state.frenzyUntil) {
     if (state.nextWaveAt < 0) {
-      const k = Math.min(1, state.wave / 20);
+      const k = Math.min(1, state.wave / SLICER.gapWaves);
       state.nextWaveAt = state.time + SLICER.waveGap[0] + (SLICER.waveGap[1] - SLICER.waveGap[0]) * k;
     } else if (state.time >= state.nextWaveAt) {
       queueWave(state);
@@ -893,6 +997,13 @@ export const autoStepTo =
  * across the middle of the board, for a check to slice in one swipe. They
  * never fall; the waves start once they're sliced.
  */
+/** Test builds: a run that starts at wave `wave`, to see (and time) a late wave. */
+export const fromWave = (state: SlicerState, wave: number): SlicerState => {
+  state.wave = Math.max(0, Math.floor(wave));
+  state.speed = speedAt(state.wave);
+  return state;
+};
+
 export const HANG_Y = 0.45;
 export const hangingStart = (state: SlicerState): SlicerState => {
   for (const x of [0.25, 0.5, 0.75]) {
@@ -908,7 +1019,7 @@ export const hangingStart = (state: SlicerState): SlicerState => {
 
 // ---------------------------------------------------------------- previews
 
-export const SLICER_PREVIEWS = ["start", "midwave", "combo", "hazard", "over"] as const;
+export const SLICER_PREVIEWS = ["start", "midwave", "combo", "hazard", "late", "over"] as const;
 export type SlicerPreview = (typeof SLICER_PREVIEWS)[number];
 export const isSlicerPreview = (value: string): value is SlicerPreview => (SLICER_PREVIEWS as readonly string[]).includes(value);
 
@@ -998,6 +1109,29 @@ export const previewSlicer = (preview: SlicerPreview, width: number, height: num
     place(state, "tomato", 0.25, 0.62);
     place(state, "pumpkin", 0.75, 0.6);
     swipeAcross(state, [[0.3, 0.3], [0.45, 0.4], [0.6, 0.5]]);
+    settle(state);
+    return state;
+  }
+  if (preview === "late") {
+    // Wave 50: a sky full of produce, two hives and a gnome among it, a
+    // straight swipe through three, and their halves and juice flying.
+    state.wave = 50;
+    state.score = 1240;
+    state.lives = 2;
+    place(state, "tomato", 0.12, 0.62);
+    place(state, "strawberry", 0.24, 0.3);
+    place(state, "lettuce", 0.36, 0.55);
+    place(state, "carrot", 0.47, 0.36);
+    place(state, "watermelon", 0.6, 0.66);
+    place(state, "pumpkin", 0.72, 0.42);
+    place(state, "tomato", 0.84, 0.28);
+    place(state, "strawberry", 0.9, 0.7);
+    place(state, "carrot", 0.3, 0.8);
+    place(state, "lettuce", 0.66, 0.18);
+    place(state, "hive", 0.52, 0.16, false);
+    place(state, "hive", 0.18, 0.84, false);
+    place(state, "gnome", 0.8, 0.86, false);
+    swipeAcross(state, [[0.05, 0.6], [0.25, 0.58], [0.42, 0.56], [0.6, 0.54]]);
     settle(state);
     return state;
   }

@@ -38,6 +38,8 @@ type GameScreenProps = {
   slicerScene?: SlicerPreview;
   /** Test builds only: a Slicer practice run that opens with tomatoes hanging still. */
   hang?: boolean;
+  /** Test builds only: a Slicer practice run that starts at this wave and logs its frame times. */
+  slicerWave?: number;
   /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash, Crossing and Slicer). */
   autoplay?: number;
   /**

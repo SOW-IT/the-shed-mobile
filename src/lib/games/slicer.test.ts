@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { SCORE_LIMITS } from "../../../shared/games";
 import {
   autoStepTo,
@@ -8,6 +8,10 @@ import {
   boardPoint,
   clearOfHazards,
   cutPush,
+  fromWave,
+  hazardTries,
+  swipePlan,
+  swipeable,
   longestClear,
   HANG_Y,
   hangingStart,
@@ -261,6 +265,9 @@ describe("specials", () => {
   });
 });
 
+/** Every wave to 40, then the late ones: 50, 60, 80 and 100. */
+const WAVES = [...Array.from({ length: 41 }, (_, i) => i), 50, 60, 80, 100];
+
 /** Waves for every seed and wave number, on every board: made once, shared by the tests. */
 let made: { width: number; height: number; wave: number; made: Wave }[] | null = null;
 const allWaves = () => {
@@ -269,7 +276,7 @@ const allWaves = () => {
   for (const { width, height } of BOARDS) {
     for (let seed = 1; seed <= 60; seed++) {
       const rng = { seed };
-      for (let wave = 0; wave <= 40; wave++) made.push({ width, height, wave, made: makeWave(rng, wave, width, height) });
+      for (const wave of WAVES) made.push({ width, height, wave, made: makeWave(rng, wave, width, height) });
     }
   }
   return made;
@@ -314,6 +321,11 @@ const reachableClearOfHazards = (made: Wave, height: number) => {
       return false;
     });
 };
+
+// 8,100 waves on three boards: made once, before the tests that read them.
+beforeAll(() => {
+  allWaves();
+}, 180_000);
 
 describe("the wave generator is fair", () => {
   test("every piece of produce is on the board long enough to slice, inside its edges and below the lives", () => {
@@ -373,8 +385,12 @@ describe("the wave generator is fair", () => {
       expect(produceCount(wave)).toBeGreaterThanOrEqual(produceCount(wave - 1));
       expect(speedAt(wave)).toBeGreaterThanOrEqual(speedAt(wave - 1));
     }
-    expect(produceCount(20)).toBe(6);
-    expect(speedAt(40)).toBe(SLICER.maxSpeed);
+    expect(produceCount(9)).toBe(6);
+    expect(produceCount(20)).toBe(8);
+    expect(produceCount(39)).toBe(12);
+    expect(speedAt(13)).toBeCloseTo(SLICER.brisk);
+    expect(speedAt(30)).toBeGreaterThan(speedAt(20));
+    expect(speedAt(100)).toBe(SLICER.maxSpeed);
     const stats = (from: number, to: number) => {
       let tosses = 0;
       let hazards = 0;
@@ -467,6 +483,103 @@ describe("previews", () => {
     const over = previewSlicer("over", W, 700);
     expect(over.over).toBe(true);
     expect(over.lives).toBe(0);
+  });
+});
+
+describe("late waves stay fair with straight swipes", () => {
+  /**
+   * The generator's plan, checked apart from how it was made: every piece of
+   * produce and special has a cut planned, the cuts are at least
+   * SLICER.swipeEvery apart, and at each one the piece is wholly on the
+   * board and some straight swipe across it (tried every 15 degrees) misses
+   * every hazard's hit circle.
+   */
+  const planHolds = (wave: Wave, height: number) => {
+    const plan = swipePlan(wave, height);
+    if (!plan) return "no plan";
+    const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
+    const pieces = wave.tosses.filter((toss) => !isHazard(toss.kind));
+    if (pieces.some((toss) => !plan.has(toss))) return "a piece with no cut planned";
+    const times = [...plan.values()].sort((a, b) => a - b);
+    for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] < SLICER.swipeEvery - 1e-9) return "two cuts too close";
+    for (const [toss, time] of plan) {
+      const t = time * wave.speed - toss.at;
+      const here = tossAt(toss, t, height);
+      if (t < 0 || here.y > height - toss.r + 1e-6) return `${toss.kind} cut off the board`;
+      const reach = toss.r + 60;
+      const clear = SWIPE_ANGLES.some((angle) => {
+        const ux = Math.cos(angle) * reach;
+        const uy = Math.sin(angle) * reach;
+        return hazards.every((hazard) => {
+          const since = toss.at + t - hazard.at;
+          if (since < 0) return true;
+          const at = tossAt(hazard, since, height);
+          return !segmentHitsCircle(here.x - ux, here.y - uy, here.x + ux, here.y + uy, at.x, at.y, hazard.r);
+        });
+      });
+      if (!clear) return `${toss.kind} has no straight swipe clear of the hazards at its cut`;
+    }
+    return "ok";
+  };
+
+  test.each([5, 20, 50, 100])("wave %i: one straight swipe a piece, cuts every piece before it falls, clear of the hazards", (number) => {
+    let hazards = 0;
+    const fails: string[] = [];
+    for (const { wave, height, made } of allWaves()) {
+      if (wave !== number) continue;
+      hazards += made.tosses.filter((toss) => isHazard(toss.kind)).length;
+      expect(swipeable(made, height)).toBe(true);
+      expect(clearOfHazards(made, height)).toBe(true);
+      expect(reachableClearOfHazards(made, height)).toBe(true);
+      const holds = planHolds(made, height);
+      if (holds !== "ok") fails.push(holds);
+    }
+    expect(fails).toEqual([]);
+    if (number >= 20) expect(hazards).toBeGreaterThan(180);
+  });
+
+  test("the climb: more produce, more hazards, closer waves, all the way to wave 100", () => {
+    const placed = (number: number) => {
+      const waves = allWaves().filter(({ wave }) => wave === number);
+      const count = (pick: (toss: Wave["tosses"][number]) => boolean) => waves.reduce((sum, { made }) => sum + made.tosses.filter(pick).length, 0) / waves.length;
+      return { produce: count((toss) => toss.required), hazards: count((toss) => isHazard(toss.kind)) };
+    };
+    const rows = [0, 2, 5, 10, 20, 30, 40, 50, 100].map((wave) => ({ wave, ...placed(wave), tries: hazardTries(wave), speed: speedAt(wave) }));
+    // Gentle at first: one piece at a time, no hazards.
+    expect(rows[0]).toMatchObject({ produce: 1, hazards: 0 });
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].produce).toBeGreaterThanOrEqual(rows[i - 1].produce);
+      expect(rows[i].tries).toBeGreaterThanOrEqual(rows[i - 1].tries);
+    }
+    // Still climbing where the old ramp had stopped (wave 13 to 20).
+    const at = (wave: number) => rows.find((row) => row.wave === wave)!;
+    expect(at(40).produce).toBeGreaterThan(at(20).produce);
+    expect(at(40).hazards).toBeGreaterThan(at(20).hazards);
+    expect(at(50).speed).toBeGreaterThan(at(20).speed);
+    expect(at(100).produce).toBe(12);
+  });
+
+  test("a late run never runs a pool dry, and still adds nothing to the state", () => {
+    for (const seed of [1, 2, 3]) {
+      const state = fromWave(newSlicer(L.width, L.height, seed), 50);
+      const sizes = () => [state.items.length, state.halves.length, state.drops.length, state.pending.length];
+      const before = sizes();
+      const step = autoStepTo(Number.POSITIVE_INFINITY);
+      let most = { items: 0, halves: 0, drops: 0 };
+      for (let i = 0; i < 60 * 90 && !state.over; i++) {
+        step(state, 1 / 60);
+        most = {
+          items: Math.max(most.items, active(state).length),
+          halves: Math.max(most.halves, state.halves.filter((half) => half.active).length),
+          drops: Math.max(most.drops, state.drops.filter((drop) => drop.active).length),
+        };
+      }
+      expect(sizes()).toEqual(before);
+      expect(state.wave).toBeGreaterThan(55);
+      expect(most.items).toBeLessThan(state.items.length);
+      expect(most.halves).toBeLessThan(state.halves.length);
+      expect(most.drops).toBeLessThan(state.drops.length);
+    }
   });
 });
 
