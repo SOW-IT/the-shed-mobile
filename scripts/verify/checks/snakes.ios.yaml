@@ -27,10 +27,11 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-snakes-start"
 - tapOn:
     id: character-original
-# A swipe up below the card starts the run and is its first turn.
+# A swipe up on the lawn below the card starts the run and is its first
+# turn. (Above the bottom edge, where a dev build's error toast would sit.)
 - swipe:
-    start: "50%, 92%"
-    end: "50%, 80%"
+    start: "50%, 80%"
+    end: "50%, 70%"
     duration: 150
 - assertNotVisible:
     id: character-picker-snakes
@@ -72,7 +73,7 @@ appId: au.org.sow.theshed
     visible: "Swipe to start"
     timeout: 120000
 - tapOn:
-    point: "50%, 92%"
+    point: "50%, 80%"
     retryTapIfNoChange: false
 - takeScreenshot: "${OUT}/check-snakes-autoplay"
 - extendedWaitUntil:
