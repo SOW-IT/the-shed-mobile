@@ -623,7 +623,7 @@ const Scene = ({ state, look }: { state: HopState; look: Look | null }) => {
 
 type Touch = { identifier?: string | number; pageX: number };
 
-/** Hop: bounce up the page, steering left and right. */
+/** Hop: bounce up the page, steering left and right. (CI probe for #685: an app-only diff; never merged.) */
 export const HopGame = ({
   onExit,
   onLeaderboard,
