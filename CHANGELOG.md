@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.54] - 2026-11-30
+
+### Changed
+- The backend now takes scores, leaderboards, coins and "who's playing" for Slicer, a game coming next, so the game works the moment it reaches a phone (a merge updates phones a few minutes before the backend). It also lets the dev backend keep the Slicer score saved while testing it on the staging app. Nothing changes in the app yet.
+
 ## [2.14.53] - 2026-11-30
 
 ### Added
