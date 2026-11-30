@@ -1,0 +1,4 @@
+### Fixed
+- **Verify builds the World before its web checks when it skips the route screens** (CI's check jobs do). It used to open only a signed-out home screen first, so the first check to open the World waited for Metro to build it (76 seconds on a busy Mac) inside its own 60-second waits. arcade-podium failed 2 of 3 runs on that.
+- **A screen that says "You're offline" now fails verify's route pass and the web sweep.** It's the app's screen for a backend it can't reach. An iOS route pass whose backend had stopped passed all 145 screens, every one of them offline.
+- **Verify runs one at a time per checkout.** A run starts by stopping what the last run in its checkout left running, so a second run started beside a first stopped the first's backend. A second run now refuses and names the run that's going. A run in another worktree still runs alongside.
