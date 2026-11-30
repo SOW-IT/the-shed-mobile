@@ -9,6 +9,10 @@ on:
         description: "Post to Google Chat even when nothing is near a limit"
         type: boolean
         default: false
+      dry_run:
+        description: "Print the Chat card instead of posting it"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,4 +45,5 @@ jobs:
           CONVEX_PLAN_FILE_STORAGE_GB: ${{ vars.CONVEX_PLAN_FILE_STORAGE_GB }}
           CONVEX_USAGE_WARN_RATIO: ${{ vars.CONVEX_USAGE_WARN_RATIO }}
           CONVEX_BILLING_DAY: ${{ vars.CONVEX_BILLING_DAY }}
-        run: node scripts/convex-usage-alert.mjs
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node scripts/convex-usage-alert.mjs $DRY_RUN

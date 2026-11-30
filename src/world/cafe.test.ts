@@ -14,6 +14,7 @@ import {
   LOW_TIME_MS,
   passWords,
   shownChallenge,
+  sowWords,
   turnEdge,
   turnStarts,
   turnWords,
@@ -179,5 +180,22 @@ describe("passWords", () => {
     expect(passWords("b", "a", names)).toBe("Ben has no move, so you go again.");
     expect(passWords("a", "a", names)).toBe("You have no move, so Ben goes again.");
     expect(passWords("a", null, names)).toBe("Anna has no move, so Ben goes again.");
+  });
+});
+
+describe("sowWords", () => {
+  const names = { a: "Anna", b: "Ben" };
+  const start = [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0];
+  test("says when the last stone landed in the store, or captured, to each player and to watchers", () => {
+    const again = { cells: [4, 4, 0, 5, 5, 5, 1, 4, 4, 4, 4, 4, 4, 0], before: start, last: 2 };
+    expect(sowWords(again, "a", names)).toBe("Last stone in your store: you go again.");
+    expect(sowWords(again, "b", names)).toBe("Last stone in Anna's store: Anna goes again.");
+    expect(sowWords(again, null, names)).toBe("Last stone in Anna's store: Anna goes again.");
+    const before = [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 5, 0, 1, 0];
+    const capture = { cells: [0, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 1, 0], before, last: 1 };
+    expect(sowWords(capture, "a", names)).toBe("You captured 6 stones.");
+    expect(sowWords(capture, "b", names)).toBe("Anna captured 6 stones.");
+    expect(sowWords({ cells: start }, "a", names)).toBeNull();
+    expect(sowWords({ cells: [4, 4, 4, 0, 5, 5, 1, 5, 4, 4, 4, 4, 4, 0], before: start, last: 3 }, "a", names)).toBeNull();
   });
 });

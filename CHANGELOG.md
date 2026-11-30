@@ -8,6 +8,28 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.53] - 2026-11-30
+
+### Added
+- **Mancala at the Café tables.** A seventh one-on-one table game, by Kalah rules: six pits a side with four stones each and a store for each player, on a wooden board that stands on end with your pits nearest you. Tap or hold a pit to see where its stones will fall, then let go to sow them counter-clockwise (skipping the other player's store), a stone at a time (instantly under less motion), with a count on every pit. A last stone in your store gives you another turn, a last stone in an empty pit of yours captures it and the pit across, and when one side runs out the other player takes what's left. Most stones wins, and a draw is possible. When the turn timer runs out, a random pit is sown for you. Cinna plays it offline too: it goes for extra turns and captures, but now and then takes its second choice.
+
+## [2.14.52] - 2026-11-30
+
+### Changed
+- **A PR can't send phones a call the backend doesn't have yet.** The new Backend first check fails a PR that adds a Convex function, or a new value to a validator, that its own app code already uses, because the over-the-air update reaches phones a few minutes before prod Convex deploys. The Convex part goes in its own PR, merged first.
+- **Big PRs can't slip through without a CodeRabbit review.** A Review gate status on each PR stays pending until a big PR's head has a review, and changes to the release and deploy workflows now count as big.
+- **The nightly review can look back at what PR reviews missed.** `scripts/review-retro.mjs` and the `review-retro` skill list big PRs merged unreviewed, fixes that went back over another recent PR's code, Backend first misses and unanswered review threads, so recurring gaps become checks.
+
+## [2.14.51] - 2026-11-30
+
+### Changed
+- The backend now accepts saved scores and "who's playing" rows for Snakes, a game coming next, so testing it on the staging app can't stop the next deploy. Nothing changes in the app yet.
+
+## [2.14.50] - 2026-11-30
+
+### Fixed
+- The weekly Convex usage check now says why it failed. It has failed every week since it was added because the repository has no `CONVEX_ACCESS_TOKEN` secret. The job summary now names that secret, where to create it and where to add it. A usage warning with no Google Chat webhook now fails the run instead of passing without telling anyone. Runs by hand can tick **dry run** to print the Chat card.
+
 ## [2.14.49] - 2026-11-30
 
 ### Changed

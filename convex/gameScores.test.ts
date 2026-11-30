@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import { HUB_RANK_LIMIT, LEADERBOARD_SIZE, MAX_PAGE_SIZE, RANK_LIMIT, RESET_BATCH } from "./gameScores";
 import { asUser, newConvex, YEAR, type T } from "../test/convexFixture";
-import { CURRENT_GAME_VERSION, GAME_IDS, MAX_RUN_MS, MAX_SCORES_PER_SUBMIT, type GameId } from "../shared/games";
+import { CURRENT_GAME_VERSION, GAME_IDS, MAX_RUN_MS, MAX_SCORES_PER_SUBMIT, type GameId, type ScoreGameId } from "../shared/games";
 import { boardOf, PAYOUT_MIN_ENTRIES } from "../shared/coins";
 import type { Beaten } from "../shared/leaderboard";
 import { lookFor, withHeight } from "../shared/world";
@@ -13,7 +13,7 @@ const CARA = "cara@sow.org.au";
 const DAN = "dan@sow.org.au";
 const EVE = "eve@sow.org.au";
 
-const run = (runId: string, score: number, game: GameId = "runner") => ({
+const run = (runId: string, score: number, game: ScoreGameId = "runner") => ({
   runId,
   game,
   score,
@@ -26,7 +26,7 @@ const bests = (t: T) =>
     (await ctx.db.query("gameScores").collect()).map((row) => [row.email, row.game, row.score, row.runId])
   );
 
-const v2 = (runId: string, score: number, game: GameId = "runner") => ({ ...run(runId, score, game), version: 2 });
+const v2 = (runId: string, score: number, game: ScoreGameId = "runner") => ({ ...run(runId, score, game), version: 2 });
 
 const player = (i: number) => `player${i}@sow.org.au`;
 
@@ -51,6 +51,26 @@ describe("Garden Dash", () => {
     expect(result.coins).toEqual([]);
     expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "chase", version: 2 })).toEqual({ score: 900, rank: 1 });
     expect((await t.query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top.map((row) => row.score)).toEqual([900]);
+  });
+});
+
+describe("Slicer", () => {
+  test("its v2 board takes scores, turns away a v1 run and one too quick to be real, and pays nothing until 10 people have a score", async () => {
+    const t = newConvex();
+    expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toBeNull();
+    expect((await t.query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top).toEqual([]);
+    const anna = asUser(t, ANNA);
+    const result = await anna.mutation(api.gameScores.submitScores, {
+      scores: [v2("run-anna-slicer", 240, "slicer"), { ...run("run-anna-slicer1", 240, "slicer"), version: 1 }, v2("run-anna-slicerfast", 9_000, "slicer")],
+    });
+    expect(result.accepted).toEqual(["run-anna-slicer"]);
+    expect(result.rejected).toEqual([
+      { runId: "run-anna-slicer1", reason: "That score is over the game's limit." },
+      { runId: "run-anna-slicerfast", reason: "That score is too high for how long the run lasted." },
+    ]);
+    expect(result.coins).toEqual([]);
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toEqual({ score: 240, rank: 1 });
+    expect((await t.query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top.map((row) => row.score)).toEqual([240]);
   });
 });
 
@@ -91,22 +111,6 @@ describe("Crossing", () => {
     );
     expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 25, place: 1 }]);
     expect(await send(BEN, "run-ben-b", 260)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1, again: true }]);
-  });
-});
-
-describe("Slicer", () => {
-  test("its v2 board takes scores, reads signed out, and pays nothing until 10 people have a score", async () => {
-    const t = newConvex();
-    expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toBeNull();
-    expect((await t.query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top).toEqual([]);
-    const anna = asUser(t, ANNA);
-    const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-slicer", 240, "slicer"), { ...run("run-anna-slicer1", 240, "slicer"), version: 1 }],
-    });
-    expect(result.accepted).toEqual(["run-anna-slicer"]);
-    expect(result.rejected.map((r) => r.runId)).toEqual(["run-anna-slicer1"]);
-    expect(result.coins).toEqual([]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toEqual({ score: 240, rank: 1 });
   });
 });
 

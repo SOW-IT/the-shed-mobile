@@ -1,3 +1,4 @@
+import { legalPits, mancalaBotMove, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
 import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiBotMove, reversiStart } from "./cafeReversi";
 import { SEATS } from "./world";
 
@@ -7,9 +8,10 @@ export const CAFE_GAMES = {
   dotsAndBoxes: { label: "Dots and Boxes", icon: "🔲" },
   fiveInARow: { label: "Five in a Row", icon: "⚫" },
   reversi: { label: "Reversi", icon: "⚪" },
+  mancala: { label: "Mancala", icon: "🪨" },
 } as const;
 export type CafeGameKind = keyof typeof CAFE_GAMES;
-export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi"];
+export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala"];
 export const isCafeGameKind = (value: unknown): value is CafeGameKind => typeof value === "string" && Object.hasOwn(CAFE_GAMES, value);
 export const CAFE_PLACE = "cafe";
 
@@ -39,6 +41,8 @@ export type CafeBoard = {
   flipped?: number[];
   /** Reversi: who had no move after the last one, so the other went again. */
   passed?: Side;
+  /** Mancala: the pits and stores before the last move, so the sowing can be shown again stone by stone. */
+  before?: number[];
 };
 
 const GRIDS = {
@@ -78,7 +82,7 @@ const boxesBeside = (line: number) => {
 };
 
 const cellsOf = (kind: CafeGameKind) =>
-  kind === "reversi" ? reversiStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
+  kind === "reversi" ? reversiStart() : kind === "mancala" ? mancalaStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
 
 export const newBoard = (kind: CafeGameKind): CafeBoard => ({
   cells: cellsOf(kind),
@@ -183,9 +187,19 @@ const playDisc = (board: CafeBoard, side: Side, move: number): MoveResult => {
   return { ok: true, board: next, winner: played.winner === 0 ? "draw" : sideOfMark(played.winner) };
 };
 
+const sow = (board: CafeBoard, side: Side, pit: number): MoveResult => {
+  const played = playMancala(board.cells, pit, markOf(side));
+  if (!played) return refuse(ownsPit(markOf(side), pit) ? "That pit's empty." : "That isn't your pit.");
+  const { missed } = fresh(board, side);
+  const next: CafeBoard = { cells: played.cells, boxes: board.boxes, turn: sideOfMark(played.next), missed, last: pit, before: [...board.cells] };
+  if (played.winner === undefined) return { ok: true, board: next };
+  return { ok: true, board: next, winner: played.winner === 0 ? "draw" : sideOfMark(played.winner) };
+};
+
 export const applyMove = (kind: CafeGameKind, board: CafeBoard, side: Side, move: number): MoveResult => {
   if (board.turn !== side) return refuse("It's not your turn.");
   if (!Number.isInteger(move) || move < 0) return refuse("You can't go there.");
+  if (kind === "mancala") return sow(board, side, move);
   if (kind === "reversi") return move < REVERSI_SIZE * REVERSI_SIZE ? playDisc(board, side, move) : refuse("You can't go there.");
   if (kind === "fourInARow") {
     if (move >= GRIDS.fourInARow.width) return refuse("You can't go there.");
@@ -221,6 +235,23 @@ const timeOutReversi = (board: CafeBoard, random: () => number): TimedOut => {
   return { board: { ...played.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: played.winner, why: "played" };
 };
 
+// Mancala's clock sows a random pit of that player's that has stones. It
+// always has one: the game ends as soon as either side is empty.
+const timeOutMancala = (board: CafeBoard, random: () => number): TimedOut => {
+  const side = board.turn;
+  const open = legalPits(board.cells, markOf(side));
+  if (open.length === 0) return { board, winner: storeWinner(board.cells), why: "played" };
+  const played = sow(board, side, pickOf(open, random));
+  if (!played.ok) return { board, winner: storeWinner(board.cells), why: "played" };
+  return { board: { ...played.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: played.winner, why: "played" };
+};
+
+const storeWinner = (cells: readonly number[]): Winner => {
+  const a = storeCount(cells, 1);
+  const b = storeCount(cells, 2);
+  return a > b ? "a" : b > a ? "b" : "draw";
+};
+
 const discWinner = (cells: readonly number[]): Winner => {
   const a = discCount(cells, 1);
   const b = discCount(cells, 2);
@@ -228,10 +259,11 @@ const discWinner = (cells: readonly number[]): Winner => {
 };
 
 // When the clock runs out, Dots and Boxes draws a random free line for that
-// player, and scores it like any other line, and Reversi plays a random legal
-// square; the other games pass the turn.
+// player, and scores it like any other line, Reversi plays a random legal
+// square, and Mancala sows a random pit; the other games pass the turn.
 export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => number = Math.random): TimedOut => {
   if (kind === "reversi") return timeOutReversi(board, random);
+  if (kind === "mancala") return timeOutMancala(board, random);
   if (kind !== "dotsAndBoxes") {
     const missed = missTurn(board);
     return missed.lost ? { board: missed.board, winner: missed.board.turn, why: "timeout" } : { board: missed.board, why: "timeout" };
@@ -244,13 +276,18 @@ export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => numb
   return { board: { ...drawn.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: drawn.winner, why: "played" };
 };
 
-/** The running score a game shows beside each name (boxes, discs), or null for a game without one. */
-export const cafeScore = (kind: CafeGameKind, board: Pick<CafeBoard, "cells" | "boxes">, side: Side): number | null =>
-  kind === "dotsAndBoxes" ? boxesWon(board.boxes, side) : kind === "reversi" ? discCount(board.cells, markOf(side)) : null;
+/** The running score a game shows beside each name (boxes, discs, stones in the store), or null for a game without one. */
+export const cafeScore = (kind: CafeGameKind, board: Pick<CafeBoard, "cells" | "boxes">, side: Side): number | null => {
+  if (kind === "dotsAndBoxes") return boxesWon(board.boxes, side);
+  if (kind === "reversi") return discCount(board.cells, markOf(side));
+  if (kind === "mancala") return storeCount(board.cells, markOf(side));
+  return null;
+};
 
 /** The games Cinna, the cafe's bot, can play offline, and its move in each; null when it has none. */
 const BOTS: Partial<Record<CafeGameKind, (board: CafeBoard, side: Side, random: () => number) => number | null>> = {
   reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
+  mancala: (board, side, random) => mancalaBotMove(board.cells, markOf(side), random),
 };
 export const CAFE_BOT_NAME = "Cinna";
 export const hasCafeBot = (kind: CafeGameKind) => BOTS[kind] !== undefined;

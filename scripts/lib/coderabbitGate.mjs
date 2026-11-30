@@ -28,12 +28,19 @@ const AREAS = [
 ];
 
 /** The sensitive areas one file touches, as "<area> (<file>)". */
-export const sensitiveReasons = (file) =>
-  isAppCode(file.filename)
+const DEPLOY_CHAIN =
+  /^(\.github\/workflows\/(release-version|convex-deploy(-dev)?|eas-[\w-]+|deploy-web[\w-]*)\.yml|\.github\/scripts\/.+|scripts\/(release-version|deploy-web(-dev)?|eas-[\w-]+|chat-notify)\.mjs|scripts\/lib\/(releaseVersion|eas\w+|chat\w+)\.mjs)$/;
+
+export const isDeployChain = (path) => DEPLOY_CHAIN.test(path) && !TEST.test(path);
+
+export const sensitiveReasons = (file) => {
+  if (isDeployChain(file.filename)) return [`the deploy chain (${file.filename})`];
+  return isAppCode(file.filename)
     ? AREAS.filter((area) => area.path.test(file.filename) || (area.patch && file.patch && area.patch.test(file.patch))).map(
         (area) => `${area.reason} (${file.filename})`,
       )
     : [];
+};
 
 const lineCount = (file) => file.changes ?? (file.additions ?? 0) + (file.deletions ?? 0);
 
@@ -60,7 +67,8 @@ export const assessSize = (files, override = null) => {
  * @param {ChangedFile[]} files
  */
 export const codeFingerprint = (files) => {
-  const code = files.filter((f) => isAppCode(f.filename) || (f.previous_filename && isAppCode(f.previous_filename)));
+  const reviewed = (path) => isAppCode(path) || isDeployChain(path);
+  const code = files.filter((f) => reviewed(f.filename) || (f.previous_filename && reviewed(f.previous_filename)));
   return (code.length > 0 ? code : files)
     .map((f) => `${f.status} ${f.previous_filename ? `${f.previous_filename} -> ` : ""}${f.filename} ${f.sha ?? ""}`)
     .sort()

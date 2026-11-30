@@ -8,6 +8,8 @@ import {
   enqueueScore,
   GAME_IDS,
   isGameId,
+  isScoreGameId,
+  SCORE_GAME_IDS,
   MAX_RUN_MS,
   MAX_SCORE_AGE_MS,
   NEWEST_SCORED_VERSION,
@@ -104,7 +106,7 @@ describe("versions", () => {
 
   test("Swoop uses v3 and v2 (legacy), while the other games stay on v2 and v1 (legacy)", () => {
     expect(CURRENT_GAME_VERSION).toEqual({ shooter: 2, runner: 2, flappy: 2, glider: 3, hop: 3, chase: 2, crossing: 2, slicer: 2 });
-    // Garden Dash and Slicer start on v2 with no legacy board.
+    // Garden Dash starts on v2 with no legacy board.
     expect(BOARD_VERSIONS.chase).toEqual([2]);
     expect(BOARD_VERSIONS.slicer).toEqual([2]);
     expect(scoreProblem(entry({ game: "slicer", version: 1 }), NOW)).toMatch(/over the game.s limit/);
@@ -415,5 +417,21 @@ describe("queued runs on a shared phone", () => {
   test("a saved queue keeps who each run belongs to", () => {
     const annas = entry({ runId: "run-anna-1", account: ANNA });
     expect(parseQueue(JSON.stringify([annas, { ...annas, runId: "run-bad-1", account: 7 }]))).toEqual([annas]);
+  });
+});
+
+describe("Slicer's scores", () => {
+  test("the server takes Slicer's scores, and the screens list it", () => {
+    expect(SCORE_GAME_IDS).toEqual(GAME_IDS);
+    expect(isScoreGameId("slicer")).toBe(true);
+    expect(isGameId("slicer")).toBe(true);
+    expect(BOARD_VERSIONS.slicer).toEqual([2]);
+    expect(NEWEST_SCORED_VERSION.slicer).toBe(2);
+    const slicer = (overrides: Partial<Omit<QueuedScore, "game">>) => ({ ...entry(overrides), game: "slicer" as const });
+    expect(scoreProblem(slicer({ version: 2, score: 240, durationMs: 60_000 }), NOW)).toBeNull();
+    expect(scoreProblem(slicer({ version: 1 }), NOW)).toMatch(/over the game.s limit/);
+    expect(scoreProblem(slicer({ version: 3 }), NOW)).toMatch(/isn't a version/);
+    expect(scoreProblem(slicer({ version: 2, score: 100 + 80 * 60 + 1, durationMs: 60_000 }), NOW)).toMatch(/too high for how long/);
+    expect(scoreProblem({ ...entry(), game: "nope" as "slicer" }, NOW)).toMatch(/isn't one of the games/);
   });
 });
