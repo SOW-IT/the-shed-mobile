@@ -1,14 +1,17 @@
 appId: au.org.sow.theshed
 ---
-# The sideways games turn the phone to landscape, and nothing else does.
-# Mystic Man, Swoop and Slicer each open in landscape (the start card), are
-# turned over to the other landscape side (the game follows), show a moment
-# mid-run, end, and Go back to the Games list upright. Then the phone is
-# laid on its side over ordinary screens, which stay upright.
-# Screenshots only: read them. In every game shot the board fills a wide
-# window, the Back button, score and best are clear of the notch and the
-# home bar, and nothing is drawn turned. Every other shot is upright.
-- setOrientation: PORTRAIT
+# The sideways games turn the phone to landscape, and leaving them turns it
+# back upright. Mystic Man, Swoop and Slicer each open in landscape (the
+# start card), show a moment mid-run, end, and Go back to the Games list
+# upright; a link away mid-game comes back upright too.
+# Screenshots only: read them. The simulator saves every frame in portrait
+# pixels, so a game in landscape looks turned in the file: what shows it is
+# landscape is the home bar, a short bar along the long left or right edge
+# instead of the bottom. The Back button, score and best stay clear of the
+# Dynamic Island and the home bar. Every other shot is upright.
+# Turning the device itself (Maestro's setOrientation, baguette, the
+# Simulator's Rotate menu) doesn't turn apps on this Mac's simulator, Safari
+# included, so following a flipped phone is checked on a phone.
 # Mystic Man: the start card, both ways round, mid-run, game over.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
@@ -24,11 +27,6 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-runner-start"
-- setOrientation: LANDSCAPE_RIGHT
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-runner-start-flipped"
-- setOrientation: LANDSCAPE_LEFT
 - openLink: "theshedmobile://games/runner?preview=double"
 - extendedWaitUntil:
     visible:
@@ -69,11 +67,6 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-glider-start"
-- setOrientation: LANDSCAPE_RIGHT
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-glider-start-flipped"
-- setOrientation: LANDSCAPE_LEFT
 - openLink: "theshedmobile://games/glider?preview=dive"
 - extendedWaitUntil:
     visible:
@@ -110,11 +103,6 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-slicer-start"
-- setOrientation: LANDSCAPE_RIGHT
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: "${OUT}/check-landscape-slicer-start-flipped"
-- setOrientation: LANDSCAPE_LEFT
 - openLink: "theshedmobile://games/slicer?autoplay=40"
 - extendedWaitUntil:
     visible: "Tap to start"
@@ -143,7 +131,7 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-link-away-upright"
-# The phone on its side over ordinary screens: they stay upright.
+# Ordinary screens after the games: upright.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
@@ -172,4 +160,3 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-sideways-calendar"
-- setOrientation: PORTRAIT
