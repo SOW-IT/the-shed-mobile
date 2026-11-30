@@ -121,6 +121,9 @@ const scrollToStart = async (who) => {
   // It shows once the live page has come in.
   if (!(await earlier.waitFor({ timeout: HEAR_MS }).then(() => true, () => false))) return [];
   const shut = await lineCount(who);
+  // It sits at the top of the last hour's lines, out of sight when they fill the log: up to it first.
+  await scrollLogUp(who);
+  await who.page.waitForFunction(() => document.querySelector('[data-testid="world-chat-log"]').scrollTop < 30, null, { timeout: 8_000 }).catch(() => {});
   await clickMiddle(who.page, earlier);
   await who.page.waitForFunction((n) => document.querySelectorAll('[data-testid="world-chat-line"], [data-testid="world-chat-system"]').length > n, shut, { timeout: 8_000 }).catch(() => {});
   const counts = [shut, await lineCount(who)];
