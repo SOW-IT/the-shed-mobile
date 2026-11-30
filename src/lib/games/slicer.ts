@@ -1,0 +1,843 @@
+// Slicer: produce from the Garden is tossed up from below in arcs and falls
+// back down; a fast swipe across a piece slices it in two. Let produce fall
+// unsliced and you lose one of three lives; slice a beehive or Josh K.'s
+// garden gnome and you lose one too. Three or more in one swipe is a combo.
+//
+// The state is mutated in place, and everything that comes and goes (pieces
+// in the air, cut halves, juice, the blade's trail, callouts) lives in pools
+// made once per run, so a frame allocates nothing. Every step is a function
+// of the state and its seed, so tests can replay a run.
+
+import { random } from "./random";
+
+export type ProduceKind = "lettuce" | "tomato" | "carrot" | "strawberry" | "pumpkin" | "watermelon";
+export type SpecialKind = "golden" | "can";
+export type HazardKind = "hive" | "gnome";
+export type ItemKind = ProduceKind | SpecialKind | HazardKind;
+
+const PRODUCE: readonly ProduceKind[] = ["lettuce", "tomato", "carrot", "strawberry", "pumpkin", "watermelon"];
+const HAZARDS: readonly HazardKind[] = ["hive", "gnome"];
+
+export const isHazard = (kind: ItemKind): kind is HazardKind => kind === "hive" || kind === "gnome";
+
+/**
+ * Each kind's size (its hit circle's radius, board pixels), its points, and
+ * how high it flies: the apex as a share of the board's height from the
+ * top, lowest and highest. Small things are worth more and fly higher;
+ * the watermelon is big, heavy and low.
+ */
+export const KINDS: Record<ItemKind, { r: number; points: number; apex: readonly [number, number] }> = {
+  lettuce: { r: 30, points: 1, apex: [0.2, 0.42] },
+  tomato: { r: 26, points: 1, apex: [0.15, 0.4] },
+  carrot: { r: 24, points: 2, apex: [0.12, 0.35] },
+  strawberry: { r: 19, points: 3, apex: [0.1, 0.3] },
+  pumpkin: { r: 36, points: 2, apex: [0.3, 0.5] },
+  watermelon: { r: 42, points: 2, apex: [0.35, 0.55] },
+  // The golden pumpkin: rare, and worth a lot.
+  golden: { r: 34, points: 25, apex: [0.15, 0.3] },
+  // Josh K.'s watering can: a frenzy, a burst of produce from both sides.
+  can: { r: 28, points: 5, apex: [0.18, 0.35] },
+  hive: { r: 30, points: 0, apex: [0.15, 0.45] },
+  gnome: { r: 30, points: 0, apex: [0.15, 0.45] },
+};
+
+export const SLICER = {
+  lives: 3,
+  /** Board pixels per second², at the start's pace. */
+  gravity: 700,
+  /** The pace rises with each wave to this much faster. */
+  speedStep: 0.035,
+  maxSpeed: 1.45,
+  /** A blade segment slower than this (board pixels a second) doesn't cut. */
+  minBladeSpeed: 380,
+  /** Nor does a stroke until the finger has moved this far: a tap never slices. */
+  minTravel: 18,
+  /** Slices this close together (seconds) in one stroke are one swipe. */
+  comboGap: 0.28,
+  comboMin: 3,
+  /** A combo of n pays n more points. */
+  comboEach: 1,
+  /** How long the blade's trail takes to fade (seconds). */
+  trailSeconds: 0.14,
+  /** Between waves, at the start and at the fastest. */
+  waveGap: [0.9, 0.35] as const,
+  /** A watering can's frenzy: how long, and a toss this often (seconds of game time). */
+  frenzySeconds: 3,
+  frenzyEvery: 0.2,
+  /** The edge pieces keep clear of, beyond their own size. */
+  margin: 8,
+  /** Nothing flies up behind the lives row. */
+  topClear: 40,
+  /** Required produce is on screen for at least this long (real seconds). */
+  minVisible: 0.75,
+  /** Room left between a hazard and a piece of produce, beyond both their sizes. */
+  hazardClear: 40,
+  /** And for this long, at least, so there's time to slice it there (real seconds). */
+  clearWindow: 0.25,
+  /** Juice drops per slice (the board draws fewer with less animation on). */
+  drops: 7,
+} as const;
+
+const TRAIL = 12;
+/** Half a callout's widest, so it stays on the board. */
+const CALLOUT_HALF = 105;
+const ITEM_POOL = 24;
+const HALF_POOL = 48;
+const DROP_POOL = 96;
+const CALLOUT_POOL = 4;
+const STROKE_POOL = 2;
+const MAX_TOSSES = 16;
+
+export type Item = {
+  key: string;
+  active: boolean;
+  kind: ItemKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  angle: number;
+  spin: number;
+  /** Costs a life if it falls unsliced. */
+  required: boolean;
+  /** A hazard that's been hit: it tumbles away and can't be hit again. */
+  hit: boolean;
+  /** Test builds: hangs where it is until it's sliced. */
+  still: boolean;
+};
+
+export type Half = {
+  key: string;
+  active: boolean;
+  kind: ItemKind;
+  side: 0 | 1;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  /** Degrees: the cut's direction, then the spin since. */
+  angle: number;
+  spin: number;
+};
+
+export type Drop = { key: string; active: boolean; kind: ItemKind; x: number; y: number; vx: number; vy: number; life: number; size: number };
+
+type TrailPoint = { x: number; y: number; at: number };
+
+export type Stroke = {
+  key: string;
+  /** The touch's id while a finger is down, else null (its trail still fades). */
+  touch: number | null;
+  points: TrailPoint[];
+  /** Where the next point goes, and how many are in use. */
+  head: number;
+  count: number;
+  lastX: number;
+  lastY: number;
+  /** The input clock (seconds) at the last point, for the blade's speed. */
+  lastT: number;
+  travel: number;
+  /** Slices in this swipe so far, and the game time of the last. */
+  chain: number;
+  chainAt: number;
+};
+
+export type CalloutTone = "combo" | "golden" | "frenzy" | "hazard" | "miss";
+export type Callout = { key: string; active: boolean; text: string; tone: CalloutTone; x: number; y: number; life: number };
+
+/** A toss waiting to go, in game time. */
+type Toss = { at: number; kind: ItemKind; x: number; vx: number; vy: number; required: boolean };
+
+export type SlicerEnd = "misses" | "hive" | "gnome";
+
+export type SlicerState = {
+  over: boolean;
+  score: number;
+  /** Real seconds since the run began (the run's length the server checks). */
+  time: number;
+  /** Game seconds: real time at the wave's pace. */
+  clock: number;
+  seed: number;
+  width: number;
+  height: number;
+  lives: number;
+  wave: number;
+  nextWaveAt: number;
+  pending: Toss[];
+  pendingCount: number;
+  items: Item[];
+  halves: Half[];
+  drops: Drop[];
+  strokes: Stroke[];
+  callouts: Callout[];
+  frenzyUntil: number;
+  frenzyNext: number;
+  frenzySide: number;
+  end: SlicerEnd | null;
+  /** Counters the screen reads for haptics: each goes up when it happens. */
+  sliced: number;
+  hazardsHit: number;
+  missed: number;
+  combos: number;
+  best: number;
+};
+
+const pool = <T>(count: number, make: (i: number) => T): T[] => Array.from({ length: count }, (_, i) => make(i));
+
+export const newSlicer = (width: number, height: number, seed: number): SlicerState => ({
+  over: false,
+  score: 0,
+  time: 0,
+  clock: 0,
+  seed,
+  width,
+  height,
+  lives: SLICER.lives,
+  wave: 0,
+  nextWaveAt: 0.5,
+  pending: pool(MAX_TOSSES, () => ({ at: 0, kind: "tomato", x: 0, vx: 0, vy: 0, required: false })),
+  pendingCount: 0,
+  items: pool(ITEM_POOL, (i) => ({ key: `item-${i}`, active: false, kind: "tomato", x: 0, y: 0, vx: 0, vy: 0, r: 0, angle: 0, spin: 0, required: false, hit: false, still: false })),
+  halves: pool(HALF_POOL, (i) => ({ key: `half-${i}`, active: false, kind: "tomato", side: 0, x: 0, y: 0, vx: 0, vy: 0, r: 0, angle: 0, spin: 0 })),
+  drops: pool(DROP_POOL, (i) => ({ key: `drop-${i}`, active: false, kind: "tomato", x: 0, y: 0, vx: 0, vy: 0, life: 0, size: 0 })),
+  strokes: pool(STROKE_POOL, (i) => ({
+    key: `stroke-${i}`,
+    touch: null,
+    points: pool(TRAIL, () => ({ x: 0, y: 0, at: -1 })),
+    head: 0,
+    count: 0,
+    lastX: 0,
+    lastY: 0,
+    lastT: 0,
+    travel: 0,
+    chain: 0,
+    chainAt: 0,
+  })),
+  callouts: pool(CALLOUT_POOL, (i) => ({ key: `callout-${i}`, active: false, text: "", tone: "combo", x: 0, y: 0, life: 0 })),
+  frenzyUntil: 0,
+  frenzyNext: 0,
+  frenzySide: 0,
+  end: null,
+  sliced: 0,
+  hazardsHit: 0,
+  missed: 0,
+  combos: 0,
+  best: 0,
+});
+
+// ---------------------------------------------------------------- waves
+
+/** How much faster than the start wave `wave` plays. */
+export const speedAt = (wave: number) => Math.min(SLICER.maxSpeed, 1 + SLICER.speedStep * wave);
+
+/** Required produce in a wave. */
+export const produceCount = (wave: number) => Math.min(6, 1 + Math.floor((wave + 1) / 2));
+
+const hazardTries = (wave: number) => (wave < 2 ? 0 : wave < 8 ? 1 : 2);
+const hazardChance = (wave: number) => Math.min(0.7, 0.2 + 0.05 * wave);
+
+export type WaveToss = { at: number; kind: ItemKind; x: number; vx: number; vy: number; required: boolean; r: number };
+export type Wave = { tosses: WaveToss[]; speed: number };
+
+type Rng = { seed: number };
+const between = (rng: Rng, low: number, high: number) => low + random(rng) * (high - low);
+const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(random(rng) * list.length))];
+
+/**
+ * A toss from below the board that peaks at `apexY` (from the top) and lands
+ * at `xEnd`: its start and its speed. Gravity is the game's, in game time.
+ */
+const aimed = (kind: ItemKind, x: number, xEnd: number, apexY: number, height: number) => {
+  const r = KINDS[kind].r;
+  const rise = height + r - apexY;
+  const vy = -Math.sqrt(2 * SLICER.gravity * rise);
+  const flight = (2 * -vy) / SLICER.gravity;
+  return { x, vx: (xEnd - x) / flight, vy, r };
+};
+
+/** Where a toss is `t` game seconds after it goes up. */
+export const tossAt = (toss: { x: number; vx: number; vy: number; r: number }, t: number, height: number) => ({
+  x: toss.x + toss.vx * t,
+  y: height + toss.r + toss.vy * t + 0.5 * SLICER.gravity * t * t,
+});
+
+/** Game seconds a toss is on the board, wholly above its bottom edge. */
+const visibleSpan = (toss: { vy: number; r: number }): [number, number] => {
+  // y(t) = H + r + vy t + g t²/2 ≤ H - r  ⇔  g t²/2 + vy t + 2r ≤ 0.
+  const g = SLICER.gravity;
+  const disc = toss.vy * toss.vy - 4 * (g / 2) * (2 * toss.r);
+  if (disc <= 0) return [0, 0];
+  const root = Math.sqrt(disc);
+  return [(-toss.vy - root) / g, (-toss.vy + root) / g];
+};
+
+const randomToss = (rng: Rng, kind: ItemKind, wave: number, width: number, height: number, at: number, required: boolean): WaveToss => {
+  const { r, apex } = KINDS[kind];
+  const edge = r + SLICER.margin;
+  const x = between(rng, edge, width - edge);
+  // Trickier arcs as the waves go on: wider drifts across the board.
+  const drift = width * Math.min(0.75, 0.22 + 0.045 * wave);
+  const xEnd = Math.min(width - edge, Math.max(edge, x + between(rng, -drift, drift)));
+  const apexY = Math.max(SLICER.topClear + r, height * between(rng, apex[0], apex[1]));
+  return { at, kind, required, ...aimed(kind, x, xEnd, apexY, height) };
+};
+
+/** When each toss of a wave has room to be sliced, clear of the wave's hazards (game seconds, sampled). */
+export const clearOfHazards = (wave: Wave, height: number, step = 1 / 120): boolean => {
+  const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
+  const need = SLICER.clearWindow * wave.speed;
+  return wave.tosses
+    .filter((toss) => toss.required)
+    .every((toss) => {
+      const [from, to] = visibleSpan(toss);
+      let run = 0;
+      for (let t = from; t <= to; t += step) {
+        const here = tossAt(toss, t, height);
+        const clear = hazards.every((hazard) => {
+          const since = toss.at + t - hazard.at;
+          if (since < 0) return true;
+          const there = tossAt(hazard, since, height);
+          return Math.hypot(here.x - there.x, here.y - there.y) >= toss.r + hazard.r + SLICER.hazardClear;
+        });
+        run = clear ? run + step : 0;
+        if (run >= need) return true;
+      }
+      return false;
+    });
+};
+
+/**
+ * The tosses of wave `wave`: its produce, now and then a special, and from
+ * the third wave on, hazards. Every piece of produce is on the board long
+ * enough to slice (SLICER.minVisible), and a hazard that would leave one with
+ * no clear moment to slice it is tossed elsewhere, or not at all.
+ */
+export const makeWave = (rng: Rng, wave: number, width: number, height: number): Wave => {
+  const speed = speedAt(wave);
+  const count = produceCount(wave);
+  const tosses: WaveToss[] = [];
+  // Early waves go one at a time; later ones in quick bunches.
+  const spacing = wave < 4 ? 0.45 : between(rng, 0.08, 0.32);
+  for (let i = 0; i < count; i++) tosses.push(randomToss(rng, pick(rng, PRODUCE), wave, width, height, i * spacing, true));
+  // Specials, now and then: never in the first two waves, one at most.
+  if (wave >= 2) {
+    const roll = random(rng);
+    const at = between(rng, 0, count * spacing);
+    if (roll < 0.05) tosses.push(randomToss(rng, "golden", wave, width, height, at, false));
+    else if (roll < 0.1) tosses.push(randomToss(rng, "can", wave, width, height, at, false));
+  }
+  for (let i = 0; i < hazardTries(wave); i++) {
+    if (random(rng) >= hazardChance(wave)) continue;
+    const kind = pick(rng, HAZARDS);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const hazard = randomToss(rng, kind, wave, width, height, between(rng, 0, count * spacing + 0.2), false);
+      const tried: Wave = { tosses: [...tosses, hazard], speed };
+      if (clearOfHazards(tried, height)) {
+        tosses.push(hazard);
+        break;
+      }
+    }
+  }
+  return { tosses: tosses.sort((a, b) => a.at - b.at), speed };
+};
+
+/** Real seconds the produce of a toss is wholly on the board. */
+export const visibleSeconds = (toss: WaveToss, speed: number) => {
+  const [from, to] = visibleSpan(toss);
+  return (to - from) / speed;
+};
+
+// ---------------------------------------------------------------- the run
+
+const free = <T extends { active: boolean }>(list: readonly T[]): T | null => {
+  for (const slot of list) if (!slot.active) return slot;
+  return null;
+};
+
+const launch = (state: SlicerState, toss: { kind: ItemKind; x: number; vx: number; vy: number; required: boolean }): Item | null => {
+  const slot = free(state.items);
+  if (!slot) return null;
+  slot.active = true;
+  slot.kind = toss.kind;
+  slot.r = KINDS[toss.kind].r;
+  slot.x = toss.x;
+  slot.y = state.height + slot.r;
+  slot.vx = toss.vx;
+  slot.vy = toss.vy;
+  slot.angle = random(state) * 360;
+  slot.spin = (random(state) - 0.5) * 240;
+  slot.required = toss.required;
+  slot.hit = false;
+  slot.still = false;
+  return slot;
+};
+
+const queueWave = (state: SlicerState) => {
+  const wave = makeWave(state, state.wave, state.width, state.height);
+  state.pendingCount = 0;
+  for (const toss of wave.tosses) {
+    if (state.pendingCount >= state.pending.length) break;
+    const slot = state.pending[state.pendingCount++];
+    slot.at = state.clock + toss.at;
+    slot.kind = toss.kind;
+    slot.x = toss.x;
+    slot.vx = toss.vx;
+    slot.vy = toss.vy;
+    slot.required = toss.required;
+  }
+};
+
+const say = (state: SlicerState, text: string, tone: CalloutTone, x: number, y: number) => {
+  let slot = free(state.callouts);
+  if (!slot) {
+    // The oldest gives way.
+    slot = state.callouts[0];
+    for (const callout of state.callouts) if (callout.life < slot.life) slot = callout;
+  }
+  slot.active = true;
+  slot.text = text;
+  slot.tone = tone;
+  // Kept clear of the edges: a callout is up to CALLOUT_HALF either side.
+  slot.x = Math.min(state.width - CALLOUT_HALF, Math.max(CALLOUT_HALF, x));
+  slot.y = Math.min(state.height - 40, Math.max(SLICER.topClear + 20, y));
+  slot.life = 1;
+};
+
+const loseLife = (state: SlicerState, why: SlicerEnd) => {
+  if (state.over) return;
+  state.lives = Math.max(0, state.lives - 1);
+  if (state.lives === 0) {
+    state.over = true;
+    state.end = why;
+  }
+};
+
+const splash = (state: SlicerState, item: Item, count: number) => {
+  for (let i = 0; i < count; i++) {
+    const drop = free(state.drops);
+    if (!drop) return;
+    const a = random(state) * Math.PI * 2;
+    const speed = 80 + random(state) * 220;
+    drop.active = true;
+    drop.kind = item.kind;
+    drop.x = item.x;
+    drop.y = item.y;
+    drop.vx = item.vx * 0.3 + Math.cos(a) * speed;
+    drop.vy = item.vy * 0.3 + Math.sin(a) * speed;
+    drop.life = 1;
+    drop.size = 4 + random(state) * 6;
+  }
+};
+
+const cutInTwo = (state: SlicerState, item: Item, dx: number, dy: number) => {
+  const length = Math.hypot(dx, dy) || 1;
+  // Apart, across the cut.
+  const nx = -dy / length;
+  const ny = dx / length;
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  for (const side of [0, 1] as const) {
+    const half = free(state.halves);
+    if (!half) return;
+    const away = side === 0 ? -1 : 1;
+    half.active = true;
+    half.kind = item.kind;
+    half.side = side;
+    half.r = item.r;
+    half.x = item.x + nx * away * item.r * 0.3;
+    half.y = item.y + ny * away * item.r * 0.3;
+    half.vx = item.vx * 0.6 + nx * away * 120;
+    half.vy = Math.min(item.vy, 0) * 0.4 + ny * away * 120 - 60;
+    half.angle = angle;
+    half.spin = away * (90 + random(state) * 120);
+  }
+};
+
+/** What slicing one item does. `dx, dy` is the blade's direction. */
+const sliceItem = (state: SlicerState, item: Item, dx: number, dy: number, stroke: Stroke | null) => {
+  if (isHazard(item.kind)) {
+    // Knocked away, tumbling.
+    item.hit = true;
+    item.vx = dx >= 0 ? 160 : -160;
+    item.vy = Math.min(item.vy, 0) * 0.3 - 180;
+    item.spin = dx >= 0 ? 540 : -540;
+    state.hazardsHit++;
+    say(state, item.kind === "hive" ? "Bzzz! Leave the bees be" : "Not Josh's gnome!", "hazard", item.x, item.y - item.r - 40);
+    splash(state, item, 6);
+    loseLife(state, item.kind);
+    return;
+  }
+  item.active = false;
+  state.sliced++;
+  state.score += KINDS[item.kind].points;
+  cutInTwo(state, item, dx, dy);
+  splash(state, item, SLICER.drops);
+  if (item.kind === "golden") say(state, `Golden pumpkin +${KINDS.golden.points}`, "golden", item.x, item.y - 40);
+  if (item.kind === "can") {
+    say(state, "Frenzy!", "frenzy", state.width / 2, state.height * 0.3);
+    state.frenzyUntil = state.clock + SLICER.frenzySeconds;
+    state.frenzyNext = state.clock;
+  }
+  if (stroke) {
+    stroke.chain++;
+    stroke.chainAt = state.time;
+  }
+};
+
+const endCombo = (state: SlicerState, stroke: Stroke) => {
+  const n = stroke.chain;
+  stroke.chain = 0;
+  if (n < SLICER.comboMin) return;
+  const bonus = n * SLICER.comboEach;
+  state.score += bonus;
+  state.combos++;
+  state.best = Math.max(state.best, n);
+  say(state, `${n} in one swipe! +${bonus}`, "combo", stroke.lastX, stroke.lastY - 50);
+};
+
+/** Distance from (px, py) to the segment from (ax, ay) to (bx, by). */
+export const segmentDistance = (ax: number, ay: number, bx: number, by: number, px: number, py: number) => {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length2 = dx * dx + dy * dy;
+  const k = length2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length2));
+  return Math.hypot(ax + dx * k - px, ay + dy * k - py);
+};
+
+/** Whether a blade segment cuts a circle. */
+export const segmentHitsCircle = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, r: number) =>
+  segmentDistance(ax, ay, bx, by, cx, cy) <= r;
+
+const strokeOf = (state: SlicerState, touch: number) => state.strokes.find((stroke) => stroke.touch === touch) ?? null;
+
+const addPoint = (state: SlicerState, stroke: Stroke, x: number, y: number) => {
+  const point = stroke.points[stroke.head];
+  point.x = x;
+  point.y = y;
+  point.at = state.time;
+  stroke.head = (stroke.head + 1) % stroke.points.length;
+  stroke.count = Math.min(stroke.points.length, stroke.count + 1);
+};
+
+/** A finger (or the mouse) goes down at (x, y). `t` is the input clock in seconds. */
+export const bladeDown = (state: SlicerState, touch: number, x: number, y: number, t: number) => {
+  if (state.over || strokeOf(state, touch)) return;
+  // A free stroke, else the one whose trail is oldest.
+  let stroke = state.strokes.find((s) => s.touch === null && s.chain === 0) ?? state.strokes.find((s) => s.touch === null);
+  if (!stroke) return;
+  if (stroke.chain > 0) endCombo(state, stroke);
+  stroke.touch = touch;
+  stroke.count = 0;
+  stroke.head = 0;
+  stroke.travel = 0;
+  stroke.lastX = x;
+  stroke.lastY = y;
+  stroke.lastT = t;
+  addPoint(state, stroke, x, y);
+};
+
+/**
+ * The finger moves to (x, y). A segment that's fast enough, once the stroke
+ * has gone far enough, slices whatever it crosses.
+ */
+export const bladeMove = (state: SlicerState, touch: number, x: number, y: number, t: number) => {
+  const stroke = strokeOf(state, touch);
+  if (!stroke || state.over) return;
+  const dx = x - stroke.lastX;
+  const dy = y - stroke.lastY;
+  const length = Math.hypot(dx, dy);
+  if (length < 0.5) return;
+  const seconds = Math.max(1 / 1000, t - stroke.lastT);
+  stroke.travel += length;
+  const cutting = stroke.travel >= SLICER.minTravel && length / seconds >= SLICER.minBladeSpeed;
+  if (cutting) {
+    for (const item of state.items) {
+      if (item.active && !item.hit && segmentHitsCircle(stroke.lastX, stroke.lastY, x, y, item.x, item.y, item.r)) sliceItem(state, item, dx, dy, stroke);
+      if (state.over) break;
+    }
+  }
+  stroke.lastX = x;
+  stroke.lastY = y;
+  stroke.lastT = t;
+  addPoint(state, stroke, x, y);
+};
+
+/** The finger lifts: its swipe's combo, if any, is counted. */
+export const bladeUp = (state: SlicerState, touch: number) => {
+  const stroke = strokeOf(state, touch);
+  if (!stroke) return;
+  endCombo(state, stroke);
+  stroke.touch = null;
+};
+
+/** Every finger lifts (the touch was cancelled, or the screen lost it). */
+export const bladesUp = (state: SlicerState) => {
+  for (const stroke of state.strokes) if (stroke.touch !== null) bladeUp(state, stroke.touch);
+};
+
+const frenzyToss = (state: SlicerState) => {
+  const kind = PRODUCE[Math.floor(random(state) * PRODUCE.length) % PRODUCE.length];
+  const r = KINDS[kind].r;
+  const fromLeft = state.frenzySide++ % 2 === 0;
+  const edge = r + SLICER.margin;
+  const x = fromLeft ? edge + random(state) * state.width * 0.2 : state.width - edge - random(state) * state.width * 0.2;
+  const xEnd = fromLeft ? state.width * (0.55 + random(state) * 0.3) : state.width * (0.15 + random(state) * 0.3);
+  const apexY = Math.max(SLICER.topClear + r, state.height * (0.15 + random(state) * 0.25));
+  launch(state, { kind, required: false, ...aimed(kind, x, Math.min(state.width - edge, Math.max(edge, xEnd)), apexY, state.height) });
+};
+
+/** One step of `dt` real seconds. */
+export const stepSlicer = (state: SlicerState, dt: number): SlicerState => {
+  if (state.over) return state;
+  state.time += dt;
+  const speed = speedAt(state.wave);
+  const gdt = dt * speed;
+  state.clock += gdt;
+  const g = SLICER.gravity;
+
+  // Tosses due.
+  let kept = 0;
+  for (let i = 0; i < state.pendingCount; i++) {
+    const toss = state.pending[i];
+    if (toss.at <= state.clock) launch(state, toss);
+    else {
+      if (kept !== i) Object.assign(state.pending[kept], toss);
+      kept++;
+    }
+  }
+  state.pendingCount = kept;
+
+  // A frenzy tosses produce from both sides.
+  if (state.clock < state.frenzyUntil) {
+    while (state.frenzyNext <= state.clock) {
+      frenzyToss(state);
+      state.frenzyNext += SLICER.frenzyEvery;
+    }
+  }
+
+  // The pieces fly; one that falls unsliced off the bottom is a miss.
+  let flying = 0;
+  for (const item of state.items) {
+    if (!item.active) continue;
+    if (item.still) {
+      flying++;
+      continue;
+    }
+    item.vy += g * gdt;
+    item.x += item.vx * gdt;
+    item.y += item.vy * gdt;
+    item.angle += item.spin * gdt;
+    if (item.vy > 0 && item.y > state.height + item.r) {
+      item.active = false;
+      if (item.required) {
+        state.missed++;
+        say(state, "Missed", "miss", item.x, state.height - 50);
+        loseLife(state, "misses");
+        if (state.over) return state;
+      }
+      continue;
+    }
+    flying++;
+  }
+
+  for (const half of state.halves) {
+    if (!half.active) continue;
+    half.vy += g * gdt;
+    half.x += half.vx * gdt;
+    half.y += half.vy * gdt;
+    half.angle += half.spin * gdt;
+    if (half.y > state.height + half.r * 2) half.active = false;
+  }
+  for (const drop of state.drops) {
+    if (!drop.active) continue;
+    drop.vy += g * 0.6 * gdt;
+    drop.x += drop.vx * gdt;
+    drop.y += drop.vy * gdt;
+    drop.life -= dt * 1.6;
+    if (drop.life <= 0) drop.active = false;
+  }
+  for (const callout of state.callouts) {
+    if (!callout.active) continue;
+    callout.life -= dt / 1.1;
+    callout.y -= 24 * dt;
+    if (callout.life <= 0) callout.active = false;
+  }
+  // A swipe that's gone quiet counts its combo.
+  for (const stroke of state.strokes) {
+    if (stroke.chain > 0 && state.time - stroke.chainAt > SLICER.comboGap) endCombo(state, stroke);
+  }
+
+  // The next wave, once this one is over.
+  if (state.pendingCount === 0 && flying === 0 && state.clock >= state.frenzyUntil) {
+    if (state.nextWaveAt < 0) {
+      const k = Math.min(1, state.wave / 20);
+      state.nextWaveAt = state.time + SLICER.waveGap[0] + (SLICER.waveGap[1] - SLICER.waveGap[0]) * k;
+    } else if (state.time >= state.nextWaveAt) {
+      queueWave(state);
+      state.wave++;
+      state.nextWaveAt = -1;
+    }
+  }
+  return state;
+};
+
+/** The blade's trail: each stroke's points, newest last, with how faded each is (1 fresh, 0 gone). */
+export const trailOf = (state: SlicerState, stroke: Stroke, into: { x: number; y: number; fade: number }[]) => {
+  let n = 0;
+  for (let i = stroke.count; i > 0; i--) {
+    const point = stroke.points[(stroke.head - i + stroke.points.length) % stroke.points.length];
+    const age = state.time - point.at;
+    if (age > SLICER.trailSeconds || point.at < 0) continue;
+    const slot = into[n++];
+    slot.x = point.x;
+    slot.y = point.y;
+    slot.fade = 1 - age / SLICER.trailSeconds;
+  }
+  return n;
+};
+
+export const TRAIL_POINTS = TRAIL;
+
+// ---------------------------------------------------------------- self-play
+
+/**
+ * Test builds: a run that plays itself, slicing each piece of produce (and
+ * any special) once it's well on the board and never a hazard, until the
+ * score reaches `target`. Then it stops, and three pieces fall.
+ */
+export const autoStepTo =
+  (target: number) =>
+  (state: SlicerState, dt: number): SlicerState => {
+    stepSlicer(state, dt);
+    if (state.over || state.score >= target) return state;
+    for (const item of state.items) {
+      if (!item.active || isHazard(item.kind)) continue;
+      if (item.y < state.height * 0.75 && item.vy > -200) sliceItem(state, item, 1, -0.3, null);
+    }
+    return state;
+  };
+
+/**
+ * Test builds: a practice run that opens with three tomatoes hanging still
+ * across the middle of the board, for a check to slice in one swipe. They
+ * never fall; the waves start once they're sliced.
+ */
+export const HANG_Y = 0.45;
+export const hangingStart = (state: SlicerState): SlicerState => {
+  for (const x of [0.25, 0.5, 0.75]) {
+    const item = launch(state, { kind: "tomato", x: x * state.width, vx: 0, vy: 0, required: false });
+    if (!item) continue;
+    item.y = HANG_Y * state.height;
+    item.still = true;
+    item.spin = 0;
+    item.angle = 0;
+  }
+  return state;
+};
+
+// ---------------------------------------------------------------- previews
+
+export const SLICER_PREVIEWS = ["start", "midwave", "combo", "hazard", "over"] as const;
+export type SlicerPreview = (typeof SLICER_PREVIEWS)[number];
+export const isSlicerPreview = (value: string): value is SlicerPreview => (SLICER_PREVIEWS as readonly string[]).includes(value);
+
+const place = (state: SlicerState, kind: ItemKind, x: number, y: number, required = true) => {
+  const item = launch(state, { kind, x: x * state.width, vx: 0, vy: -100, required });
+  if (item) item.y = y * state.height;
+};
+
+const swipeAcross = (state: SlicerState, points: readonly (readonly [number, number])[]) => {
+  const touch = 99;
+  let t = 0;
+  bladeDown(state, touch, points[0][0] * state.width, points[0][1] * state.height, t);
+  for (const [x, y] of points.slice(1)) {
+    t += 0.02;
+    bladeMove(state, touch, x * state.width, y * state.height, t);
+  }
+};
+
+/**
+ * A preview's moment, a breath after the swipe: the halves apart and the
+ * juice flying, the blade's trail still showing, nothing else moved.
+ */
+const settle = (state: SlicerState) => {
+  const dt = 0.07;
+  for (const half of state.halves) {
+    if (!half.active) continue;
+    half.x += half.vx * dt;
+    half.y += half.vy * dt;
+    half.angle += half.spin * dt;
+  }
+  for (const drop of state.drops) {
+    if (!drop.active) continue;
+    drop.x += drop.vx * dt;
+    drop.y += drop.vy * dt;
+  }
+  for (const item of state.items) {
+    if (item.active && item.hit) {
+      item.x += item.vx * dt;
+      item.y += item.vy * dt;
+      item.angle += item.spin * dt;
+    }
+  }
+};
+
+/** A still moment of a run, for screenshots: the same every time. */
+export const previewSlicer = (preview: SlicerPreview, width: number, height: number): SlicerState => {
+  const state = newSlicer(width, height, 7);
+  state.nextWaveAt = Number.POSITIVE_INFINITY;
+  state.time = 1;
+  if (preview === "start") {
+    place(state, "tomato", 0.3, 0.55);
+    place(state, "watermelon", 0.68, 0.7);
+    return state;
+  }
+  if (preview === "midwave") {
+    state.wave = 6;
+    state.score = 42;
+    place(state, "pumpkin", 0.22, 0.42);
+    place(state, "strawberry", 0.5, 0.25);
+    place(state, "carrot", 0.78, 0.5);
+    place(state, "lettuce", 0.62, 0.72);
+    place(state, "hive", 0.36, 0.66, false);
+    swipeAcross(state, [[0.3, 0.86], [0.55, 0.78], [0.7, 0.74]]);
+    settle(state);
+    return state;
+  }
+  if (preview === "combo") {
+    state.wave = 9;
+    state.score = 118;
+    place(state, "tomato", 0.2, 0.45);
+    place(state, "carrot", 0.4, 0.42);
+    place(state, "strawberry", 0.6, 0.4);
+    place(state, "lettuce", 0.8, 0.38);
+    place(state, "golden", 0.5, 0.7, false);
+    swipeAcross(state, [[0.06, 0.48], [0.25, 0.45], [0.45, 0.42], [0.65, 0.4], [0.9, 0.37]]);
+    const stroke = state.strokes[0];
+    endCombo(state, stroke);
+    state.strokes[0].touch = null;
+    settle(state);
+    return state;
+  }
+  if (preview === "hazard") {
+    state.wave = 5;
+    state.score = 27;
+    state.lives = 2;
+    place(state, "gnome", 0.5, 0.45, false);
+    place(state, "tomato", 0.25, 0.62);
+    place(state, "pumpkin", 0.75, 0.6);
+    swipeAcross(state, [[0.3, 0.3], [0.45, 0.4], [0.6, 0.5]]);
+    settle(state);
+    return state;
+  }
+  // Over: the last life lost to a missed piece.
+  state.wave = 7;
+  state.score = 64;
+  state.lives = 0;
+  state.over = true;
+  state.end = "misses";
+  say(state, "Missed", "miss", width * 0.4, height - 50);
+  place(state, "watermelon", 0.7, 0.8);
+  return state;
+};

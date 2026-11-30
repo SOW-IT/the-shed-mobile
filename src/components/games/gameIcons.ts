@@ -10,4 +10,5 @@ export const GAME_ICONS: Record<GameId, keyof typeof Ionicons.glyphMap> = {
   glider: "partly-sunny",
   hop: "arrow-up-circle",
   chase: "leaf",
+  slicer: "nutrition",
 };

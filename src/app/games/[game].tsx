@@ -6,13 +6,14 @@ import { isPatternKind, practiceStart } from "@/lib/games/runner";
 import { isGliderPreview } from "@/lib/games/glider";
 import { isHopPreview } from "@/lib/games/hop";
 import { isChasePreview } from "@/lib/games/chase";
+import { isSlicerPreview } from "@/lib/games/slicer";
 import { isGameId } from "@shared/games";
 import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter, usePreventRemove } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 
 export default function GameScreen() {
   const router = useRouter();
-  const { game, preview, start, autoplay } = useLocalSearchParams<{ game: string; preview?: string; start?: string; autoplay?: string }>();
+  const { game, preview, start, autoplay, hang } = useLocalSearchParams<{ game: string; preview?: string; start?: string; autoplay?: string; hang?: string }>();
   // Test builds can open Mystic Man on a still board of chosen obstacles
   // (?preview=double,hang), or Swoop on a still moment of a run
   // (?preview=dive), or Hop on one (?preview=spring), for screenshots. Never
@@ -23,8 +24,12 @@ export default function GameScreen() {
   const hopScene = testBuild && preview && isHopPreview(preview) ? preview : undefined;
   // Garden Dash on one too (?preview=stumble).
   const chaseScene = testBuild && game === "chase" && preview && isChasePreview(preview) ? preview : undefined;
+  // And Slicer (?preview=combo).
+  const slicerScene = testBuild && game === "slicer" && preview && isSlicerPreview(preview) ? preview : undefined;
+  // And a Slicer practice run that opens with tomatoes hanging still (?hang=1), for checks to slice.
+  const hangStart = testBuild && game === "slicer" && hang === "1";
   const startScore = testBuild ? practiceStart(start) : undefined;
-  // And Hop or Garden Dash on a practice run that plays itself and ends (?autoplay=600), for checks.
+  // And Hop, Garden Dash or Slicer on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // The leaderboard opens on top of the game; the game waits behind it.
   const [focused, setFocused] = useState(true);
@@ -66,6 +71,8 @@ export default function GameScreen() {
       scene={scene}
       hopScene={hopScene}
       chaseScene={chaseScene}
+      slicerScene={slicerScene}
+      hang={hangStart}
       autoplay={autoplayTo}
       startScore={startScore}
       guard={{ onPlayingChange: setPlaying, leaveAsks, onStay }}

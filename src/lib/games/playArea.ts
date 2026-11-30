@@ -15,6 +15,7 @@ export const GAME_VIEWS: Record<GameId, ViewRule> = {
   glider: { locked: "width", size: 760, aspects: [1.25, 1.95], scenery: [1.25, 2.35] },
   hop: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
   chase: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
+  slicer: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

@@ -1,0 +1,369 @@
+// Slicer's board: the Garden's sky over its hedge and lawn, the produce in
+// the air, the halves of what's been cut, the juice, the blade's trail and
+// the lives. The game loads it on demand, so the World's drawing stays out
+// of the app's startup.
+//
+// The run's state is mutated in place each frame, so the board reads every
+// slot of every pool afresh ("use no memo"), and each slot is drawn by a
+// small memoised view with plain-number props: a slot that didn't move
+// doesn't render again, and an empty slot draws nothing.
+
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { fonts } from "@/theme";
+import { memo, type ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type SlicerState } from "@/lib/games/slicer";
+import { slicer as sc } from "./palette";
+import { useBatterySaver } from "./settings";
+
+const HEDGE = 46;
+const LAWN = 34;
+/** With less animation on, one juice drop in this many is drawn. */
+const CALM_DROP_SHARE = 3;
+
+const tone = (kind: ItemKind) => sc.produce[kind];
+
+const Circle = ({ size, colour, left, top, children }: { size: number; colour: string; left: number; top: number; children?: ReactNode }) => (
+  <View style={{ position: "absolute", left, top, width: size, height: size, borderRadius: size / 2, backgroundColor: colour, overflow: "hidden" }}>{children}</View>
+);
+
+const Oval = ({ w, h, colour, left, top, rotate = 0 }: { w: number; h: number; colour: string; left: number; top: number; rotate?: number }) => (
+  <View style={{ position: "absolute", left, top, width: w, height: h, borderRadius: Math.min(w, h) / 2, backgroundColor: colour, transform: [{ rotate: `${rotate}deg` }] }} />
+);
+
+/** A leafy top: a stem and two leaves, centred at (cx, top). */
+const Leaves = ({ cx, top, size }: { cx: number; top: number; size: number }) => (
+  <>
+    <Oval w={size * 0.9} h={size * 0.42} colour={sc.leaf} left={cx - size * 0.85} top={top} rotate={-24} />
+    <Oval w={size * 0.9} h={size * 0.42} colour={sc.leafLight} left={cx - size * 0.05} top={top} rotate={24} />
+    <View style={{ position: "absolute", left: cx - size * 0.08, top: top - size * 0.35, width: size * 0.16, height: size * 0.5, borderRadius: size * 0.08, backgroundColor: sc.stem }} />
+  </>
+);
+
+/** One piece, drawn in a 2r box (a carrot pokes out top and bottom). */
+const Art = memo(function Art({ kind, r }: { kind: ItemKind; r: number }) {
+  const d = r * 2;
+  const t = tone(kind);
+  switch (kind) {
+    case "tomato":
+      return (
+        <>
+          <Circle size={d} colour={t.fruit} left={0} top={0}>
+            <Circle size={r * 0.6} colour={t.light} left={r * 0.35} top={r * 0.35} />
+          </Circle>
+          <Leaves cx={r} top={-r * 0.08} size={r * 0.7} />
+        </>
+      );
+    case "strawberry":
+      return (
+        <>
+          <View style={{ position: "absolute", left: r * 0.1, top: r * 0.05, width: r * 1.8, height: r * 2, borderTopLeftRadius: r * 0.9, borderTopRightRadius: r * 0.9, borderBottomLeftRadius: r * 0.9, borderBottomRightRadius: r * 0.9, backgroundColor: t.fruit, overflow: "hidden" }}>
+            <Circle size={r * 0.5} colour={t.light} left={r * 0.3} top={r * 0.35} />
+            {SEED_SPOTS.map((spot) => (
+              <View key={spot.key} style={{ position: "absolute", left: spot.x * r, top: spot.y * r, width: r * 0.16, height: r * 0.22, borderRadius: r * 0.08, backgroundColor: sc.seeds }} />
+            ))}
+          </View>
+          <Leaves cx={r} top={-r * 0.2} size={r * 0.8} />
+        </>
+      );
+    case "lettuce":
+      return (
+        <Circle size={d} colour={t.dark} left={0} top={0}>
+          <Circle size={d * 0.82} colour={t.fruit} left={r * 0.18} top={r * 0.1} />
+          <Circle size={d * 0.5} colour={t.light} left={r * 0.5} top={r * 0.3} />
+          <Oval w={r * 0.18} h={r * 1.2} colour={t.light} left={r * 0.91} top={r * 0.75} />
+        </Circle>
+      );
+    case "carrot":
+      return (
+        <>
+          <View style={{ position: "absolute", left: r * 0.45, top: -r * 0.2, width: r * 1.1, height: r * 2.3, borderTopLeftRadius: r * 0.55, borderTopRightRadius: r * 0.55, borderBottomLeftRadius: r * 0.5, borderBottomRightRadius: r * 0.5, backgroundColor: t.fruit, overflow: "hidden" }}>
+            <View style={{ position: "absolute", left: r * 0.15, top: r * 0.7, width: r * 0.45, height: r * 0.08, backgroundColor: t.dark }} />
+            <View style={{ position: "absolute", left: r * 0.5, top: r * 1.3, width: r * 0.45, height: r * 0.08, backgroundColor: t.dark }} />
+            <View style={{ position: "absolute", left: r * 0.12, top: r * 0.2, width: r * 0.22, height: r * 1.6, borderRadius: r * 0.11, backgroundColor: t.light }} />
+          </View>
+          <Oval w={r * 0.3} h={r * 0.9} colour={sc.leaf} left={r * 0.62} top={-r * 0.95} rotate={-20} />
+          <Oval w={r * 0.3} h={r * 0.9} colour={sc.leafLight} left={r * 0.85} top={-r * 1.05} rotate={0} />
+          <Oval w={r * 0.3} h={r * 0.9} colour={sc.leaf} left={r * 1.08} top={-r * 0.95} rotate={20} />
+        </>
+      );
+    case "pumpkin":
+    case "golden":
+      return (
+        <>
+          <View style={{ position: "absolute", left: -r * 0.08, top: r * 0.12, width: d * 1.04, height: d * 0.88, borderRadius: r * 0.88, backgroundColor: t.fruit, overflow: "hidden" }}>
+            <Oval w={r * 0.7} h={d * 0.88} colour={t.dark} left={r * 0.12} top={0} />
+            <Oval w={r * 0.7} h={d * 0.88} colour={t.dark} left={r * 1.3} top={0} />
+            <Oval w={r * 0.9} h={d * 0.88} colour={t.fruit} left={r * 0.6} top={0} />
+            <Oval w={r * 0.25} h={r * 0.7} colour={t.light} left={r * 0.72} top={r * 0.25} />
+          </View>
+          <View style={{ position: "absolute", left: r * 0.86, top: -r * 0.05, width: r * 0.28, height: r * 0.4, borderRadius: r * 0.08, backgroundColor: kind === "golden" ? t.dark : sc.stem }} />
+          {kind === "golden" ? (
+            <>
+              <Circle size={r * 0.3} colour={sc.sparkle} left={-r * 0.15} top={0} />
+              <Circle size={r * 0.22} colour={sc.sparkle} left={d * 0.95} top={r * 0.5} />
+              <Circle size={r * 0.18} colour={sc.sparkle} left={r * 0.4} top={d * 0.95} />
+            </>
+          ) : null}
+        </>
+      );
+    case "watermelon":
+      return (
+        <Circle size={d} colour={t.fruit} left={0} top={0}>
+          {MELON_STRIPES.map((stripe) => (
+            <Oval key={stripe.key} w={r * 0.32} h={d * 1.1} colour={sc.stripe1} left={stripe.x * r} top={-r * 0.05} rotate={stripe.tilt} />
+          ))}
+          <Circle size={r * 0.55} colour={t.light} left={r * 0.35} top={r * 0.3} />
+        </Circle>
+      );
+    case "can":
+      return (
+        <>
+          <View style={{ position: "absolute", left: r * 0.85, top: r * 0.55, width: r * 1.2, height: r * 0.22, borderRadius: r * 0.11, backgroundColor: t.dark, transform: [{ rotate: "-35deg" }] }} />
+          <Circle size={r * 0.5} colour={t.dark} left={r * 1.7} top={r * 0.05} />
+          <View style={{ position: "absolute", left: r * 0.15, top: r * 0.05, width: r * 1.0, height: r * 0.9, borderRadius: r * 0.45, borderWidth: r * 0.16, borderColor: t.dark }} />
+          <View style={{ position: "absolute", left: 0, top: r * 0.5, width: r * 1.35, height: r * 1.35, borderRadius: r * 0.25, backgroundColor: t.fruit }}>
+            <View style={{ position: "absolute", left: r * 0.15, top: r * 0.15, width: r * 0.25, height: r * 1.0, borderRadius: r * 0.12, backgroundColor: t.light }} />
+          </View>
+        </>
+      );
+    case "hive":
+      return (
+        <>
+          {HIVE_BANDS.map((band) => (
+            <View
+              key={band.key}
+              style={{ position: "absolute", left: r * (1 - band.w), top: band.y * r, width: band.w * d, height: r * 0.5, borderRadius: r * 0.25, backgroundColor: band.light ? t.light : t.fruit, borderWidth: 1, borderColor: t.dark }}
+            />
+          ))}
+          <View style={{ position: "absolute", left: r * 0.72, top: r * 1.45, width: r * 0.56, height: r * 0.4, borderTopLeftRadius: r * 0.28, borderTopRightRadius: r * 0.28, backgroundColor: sc.hiveDoor }} />
+          <Bee x={-r * 0.35} y={r * 0.2} size={r * 0.42} />
+          <Bee x={d * 0.92} y={r * 0.7} size={r * 0.36} />
+        </>
+      );
+    case "gnome":
+      return (
+        <>
+          <View style={{ position: "absolute", left: r * 0.3, top: r * 1.45, width: r * 1.4, height: r * 0.6, borderRadius: r * 0.25, backgroundColor: tone("gnome").fruit }} />
+          <View style={{ position: "absolute", left: r * 0.45, top: -r * 0.45, width: 0, height: 0, borderLeftWidth: r * 0.55, borderRightWidth: r * 0.55, borderBottomWidth: r * 1.15, borderLeftColor: "transparent", borderRightColor: "transparent", borderBottomColor: sc.gnomeHat }} />
+          <Circle size={r * 0.85} colour={sc.gnomeSkin} left={r * 0.58} top={r * 0.55} />
+          <Circle size={r * 0.24} colour={sc.gnomeHat} left={r * 0.88} top={r * 0.9} />
+          <View style={{ position: "absolute", left: r * 0.4, top: r * 1.0, width: r * 1.2, height: r * 0.75, borderBottomLeftRadius: r * 0.6, borderBottomRightRadius: r * 0.6, backgroundColor: sc.gnomeBeard }} />
+        </>
+      );
+  }
+});
+
+const SEED_SPOTS = [
+  { key: "a", x: 0.4, y: 0.95 },
+  { key: "b", x: 0.95, y: 0.8 },
+  { key: "c", x: 1.3, y: 1.15 },
+  { key: "d", x: 0.75, y: 1.45 },
+  { key: "e", x: 1.15, y: 0.45 },
+];
+const MELON_STRIPES = [
+  { key: "a", x: 0.15, tilt: 18 },
+  { key: "b", x: 0.85, tilt: 0 },
+  { key: "c", x: 1.5, tilt: -18 },
+];
+const HIVE_BANDS = [
+  { key: "a", y: 1.4, w: 0.95, light: false },
+  { key: "b", y: 1.0, w: 0.88, light: true },
+  { key: "c", y: 0.6, w: 0.74, light: false },
+  { key: "d", y: 0.22, w: 0.54, light: true },
+];
+
+const Bee = ({ x, y, size }: { x: number; y: number; size: number }) => (
+  <View style={{ position: "absolute", left: x, top: y, width: size, height: size * 0.7, borderRadius: size * 0.35, backgroundColor: sc.beeBand, borderWidth: size * 0.12, borderColor: sc.bee }} />
+);
+
+const Piece = memo(function Piece({ kind, r, x, y, angle, testID }: { kind: ItemKind; r: number; x: number; y: number; angle: number; testID?: string }) {
+  return (
+    <View testID={testID} pointerEvents="none" style={[styles.piece, { width: r * 2, height: r * 2, transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
+      <Art kind={kind} r={r} />
+    </View>
+  );
+});
+
+/** One half of a cut piece: its skin round the outside, its inside showing. */
+const HalfPiece = memo(function HalfPiece({ kind, r, x, y, angle, side }: { kind: ItemKind; r: number; x: number; y: number; angle: number; side: 0 | 1 }) {
+  const t = tone(kind);
+  const d = r * 2;
+  return (
+    <View pointerEvents="none" style={[styles.piece, { width: d, height: d, transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
+      <View style={{ position: "absolute", left: 0, top: side === 0 ? 0 : r, width: d, height: r, overflow: "hidden" }}>
+        <Circle size={d} colour={t.fruit} left={0} top={side === 0 ? 0 : -r}>
+          <Circle size={d * 0.82} colour={t.flesh} left={r * 0.18} top={r * 0.18} />
+          {kind === "watermelon" ? (
+            <>
+              <Oval w={r * 0.12} h={r * 0.2} colour={sc.melonSeed} left={r * 0.6} top={side === 0 ? r * 0.6 : r * 1.25} />
+              <Oval w={r * 0.12} h={r * 0.2} colour={sc.melonSeed} left={r * 1.3} top={side === 0 ? r * 0.55 : r * 1.3} />
+            </>
+          ) : null}
+        </Circle>
+      </View>
+    </View>
+  );
+});
+
+const Drop = memo(function Drop({ kind, x, y, size, life }: { kind: ItemKind; x: number; y: number; size: number; life: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.drop, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone(kind).flesh, opacity: Math.max(0, Math.min(1, life * 1.5)), transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 }] }]}
+    />
+  );
+});
+
+const Segment = memo(function Segment({ ax, ay, bx, by, width, edge }: { ax: number; ay: number; bx: number; by: number; width: number; edge: boolean }) {
+  const length = Math.hypot(bx - ax, by - ay) + width;
+  const angle = Math.atan2(by - ay, bx - ax);
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.segment,
+        {
+          width: length,
+          height: width,
+          borderRadius: width / 2,
+          backgroundColor: edge ? sc.bladeEdge : sc.blade,
+          transform: [{ translateX: (ax + bx) / 2 - length / 2 }, { translateY: (ay + by) / 2 - width / 2 }, { rotate: `${angle}rad` }],
+        },
+      ]}
+    />
+  );
+});
+
+// Scratch room for one stroke's trail, made once.
+const TRAIL_SCRATCH = Array.from({ length: TRAIL_POINTS }, () => ({ x: 0, y: 0, fade: 0 }));
+const SEGMENT_KEYS = Array.from({ length: TRAIL_POINTS }, (_, i) => `seg-${i}`);
+
+const Trail = ({ state, stroke }: { state: SlicerState; stroke: SlicerState["strokes"][number] }) => {
+  "use no memo";
+  const n = trailOf(state, stroke, TRAIL_SCRATCH);
+  if (n < 2) return null;
+  const out: ReactNode[] = [];
+  for (let i = 1; i < n; i++) {
+    const a = TRAIL_SCRATCH[i - 1];
+    const b = TRAIL_SCRATCH[i];
+    const width = 3 + 9 * b.fade;
+    out.push(<Segment key={`${stroke.key}-${SEGMENT_KEYS[i]}-edge`} ax={a.x} ay={a.y} bx={b.x} by={b.y} width={width + 6} edge />);
+    out.push(<Segment key={`${stroke.key}-${SEGMENT_KEYS[i]}`} ax={a.x} ay={a.y} bx={b.x} by={b.y} width={width} edge={false} />);
+  }
+  return <>{out}</>;
+};
+
+const Callout = memo(function Callout({ text, tone: kind, x, y, life }: { text: string; tone: CalloutTone; x: number; y: number; life: number }) {
+  const colours = sc.callout[kind];
+  const grow = 0.85 + 0.15 * Math.min(1, (1 - life) * 6);
+  return (
+    <View pointerEvents="none" style={[styles.callout, { opacity: Math.min(1, life * 2.5), transform: [{ translateX: x - 110 }, { translateY: y - 18 }, { scale: grow }] }]} testID={`slicer-callout-${kind}`}>
+      <View style={[styles.calloutPill, { backgroundColor: colours.bg }]}>
+        <Text style={[styles.calloutText, { color: colours.text }]} numberOfLines={1}>
+          {text}
+        </Text>
+      </View>
+    </View>
+  );
+});
+
+const LIFE_KEYS = Array.from({ length: SLICER.lives }, (_, i) => `life-${i}`);
+
+const Lives = memo(function Lives({ lives }: { lives: number }) {
+  return (
+    <View style={styles.lives} pointerEvents="none" testID="slicer-lives" accessibilityLabel={`${lives} ${lives === 1 ? "life" : "lives"} left`}>
+      {LIFE_KEYS.map((key, i) => (
+        <View key={key} style={styles.life} testID={i < lives ? "slicer-life" : "slicer-life-lost"}>
+          <Ionicons name={i < lives ? "leaf" : "leaf-outline"} size={20} color={i < lives ? sc.life : sc.lifeLost} />
+        </View>
+      ))}
+    </View>
+  );
+});
+
+const CLOUDS = [
+  { key: "a", x: 0.1, y: 0.1, w: 96 },
+  { key: "b", x: 0.62, y: 0.2, w: 120 },
+  { key: "c", x: 0.32, y: 0.36, w: 72 },
+];
+const FENCE_KEYS = Array.from({ length: 24 }, (_, i) => `post-${i}`);
+const BLOOM_SPOTS = Array.from({ length: 14 }, (_, i) => ({ key: `bloom-${i}`, x: (i * 0.37) % 1, y: 0.2 + ((i * 0.53) % 0.6), colour: sc.blooms[i % sc.blooms.length] }));
+
+/** The Garden behind it all: sky, clouds, a picket fence, the hedge and the lawn. */
+const Backdrop = memo(function Backdrop({ width, height }: { width: number; height: number }) {
+  const hedgeTop = height - HEDGE - LAWN;
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: sc.sky }]}>
+      <View style={[styles.skyLow, { top: hedgeTop - 160, height: 200, backgroundColor: sc.skyLow }]} />
+      {CLOUDS.map((cloud) => (
+        <View key={cloud.key} style={[styles.cloud, { left: cloud.x * width, top: cloud.y * height, width: cloud.w, backgroundColor: sc.cloud }]} />
+      ))}
+      <View style={[styles.fenceRail, { top: hedgeTop - 30, backgroundColor: sc.fence }]} />
+      <View style={[styles.fenceRail, { top: hedgeTop - 14, backgroundColor: sc.fence }]} />
+      <View style={[styles.fence, { top: hedgeTop - 40 }]}>
+        {FENCE_KEYS.map((key) => (
+          <View key={key} style={[styles.post, { backgroundColor: sc.fence, borderColor: sc.fenceShade }]} />
+        ))}
+      </View>
+      <View style={[styles.hedge, { top: hedgeTop, height: HEDGE, backgroundColor: sc.hedge }]}>
+        {BLOOM_SPOTS.map((bloom) => (
+          <View key={bloom.key} style={[styles.bloom, { left: bloom.x * width, top: bloom.y * HEDGE, backgroundColor: bloom.colour }]} />
+        ))}
+      </View>
+      <View style={[styles.lawn, { top: height - LAWN, height: LAWN, backgroundColor: sc.lawn }]}>
+        <View style={[styles.stripe, { backgroundColor: sc.stripe }]} />
+      </View>
+    </View>
+  );
+});
+
+/** The board for this moment of a run. */
+export const SlicerStage = ({ state, width, height }: { state: SlicerState; width: number; height: number }) => {
+  // The pools are the same arrays every frame, changed in place, so the
+  // React Compiler mustn't keep last frame's list of them.
+  "use no memo";
+  const calm = useBatterySaver();
+  return (
+    <View pointerEvents="none" style={[styles.board, { width, height }]} testID="slicer-board">
+      <Backdrop width={width} height={height} />
+      {state.halves.map((half) =>
+        half.active ? <HalfPiece key={half.key} kind={half.kind} r={half.r} x={half.x} y={half.y} angle={half.angle} side={half.side} /> : null
+      )}
+      {state.items.map((item) =>
+        item.active ? <Piece key={item.key} testID={`slicer-piece-${item.kind}`} kind={item.kind} r={item.r} x={item.x} y={item.y} angle={item.angle} /> : null
+      )}
+      {state.drops.map((drop, i) =>
+        drop.active && (!calm || i % CALM_DROP_SHARE === 0) ? <Drop key={drop.key} kind={drop.kind} x={drop.x} y={drop.y} size={drop.size} life={drop.life} /> : null
+      )}
+      {state.strokes.map((stroke) => (
+        <Trail key={stroke.key} state={state} stroke={stroke} />
+      ))}
+      {state.callouts.map((callout) =>
+        callout.active ? <Callout key={callout.key} text={callout.text} tone={callout.tone} x={callout.x} y={callout.y} life={callout.life} /> : null
+      )}
+      <Lives lives={state.lives} />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  board: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  piece: { position: "absolute", left: 0, top: 0 },
+  drop: { position: "absolute", left: 0, top: 0 },
+  segment: { position: "absolute", left: 0, top: 0 },
+  skyLow: { position: "absolute", left: 0, right: 0, opacity: 0.6 },
+  cloud: { position: "absolute", height: 28, borderRadius: 14 },
+  fence: { position: "absolute", left: -6, right: -6, flexDirection: "row", gap: 10 },
+  fenceRail: { position: "absolute", left: 0, right: 0, height: 6 },
+  post: { width: 12, height: 44, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1 },
+  hedge: { position: "absolute", left: 0, right: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  bloom: { position: "absolute", width: 8, height: 8, borderRadius: 4 },
+  lawn: { position: "absolute", left: 0, right: 0 },
+  stripe: { height: 8, opacity: 0.9, marginTop: 10 },
+  callout: { position: "absolute", left: 0, top: 0, width: 220, alignItems: "center" },
+  calloutPill: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
+  calloutText: { fontFamily: fonts.display, fontSize: 18 },
+  lives: { position: "absolute", left: 8, top: 8, flexDirection: "row", gap: 4, padding: 4, borderRadius: 16, backgroundColor: sc.lifeRing },
+  life: { width: 22, height: 22, alignItems: "center", justifyContent: "center" },
+});

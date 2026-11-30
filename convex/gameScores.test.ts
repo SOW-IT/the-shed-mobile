@@ -54,6 +54,22 @@ describe("Garden Dash", () => {
   });
 });
 
+describe("Slicer", () => {
+  test("its v2 board takes scores, reads signed out, and pays nothing until 10 people have a score", async () => {
+    const t = newConvex();
+    expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toBeNull();
+    expect((await t.query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top).toEqual([]);
+    const anna = asUser(t, ANNA);
+    const result = await anna.mutation(api.gameScores.submitScores, {
+      scores: [v2("run-anna-slicer", 240, "slicer"), { ...run("run-anna-slicer1", 240, "slicer"), version: 1 }],
+    });
+    expect(result.accepted).toEqual(["run-anna-slicer"]);
+    expect(result.rejected.map((r) => r.runId)).toEqual(["run-anna-slicer1"]);
+    expect(result.coins).toEqual([]);
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toEqual({ score: 240, rank: 1 });
+  });
+});
+
 describe("versions", () => {
   test("a run with no version lands on the v1 board, as older apps send it, and a v2 run on the v2 board", async () => {
     const t = newConvex();

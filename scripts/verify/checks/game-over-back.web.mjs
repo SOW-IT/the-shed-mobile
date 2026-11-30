@@ -3,7 +3,8 @@
 // list, start a run and don't touch it until it's over, then the card's
 // Go back button comes back to the Games list. A practice start (?start=)
 // makes Sky Shooter and Swoop end sooner; Hop plays itself (?autoplay=);
-// Garden Dash left alone runs into something.
+// Garden Dash left alone runs into something; Slicer left alone lets
+// three pieces fall.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -31,6 +32,9 @@ const GAMES = [
   // Left alone, Garden Dash runs into the first thing in your way. Its
   // course loads on first use, and a tap before then doesn't start it.
   { game: "chase", start: "", ready: /to start/ },
+  // Left alone, Slicer lets three pieces of produce fall. Its board loads
+  // on first use, like Garden Dash's.
+  { game: "slicer", start: "", ready: /to start/ },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -96,7 +100,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop and Garden Dash each end, show a Go back button on the card, and come back to the Games list."
+    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash and Slicer each end, show a Go back button on the card, and come back to the Games list."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

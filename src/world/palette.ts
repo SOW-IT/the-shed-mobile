@@ -396,6 +396,65 @@ export const chase = {
   tagText: "#1F3A33",
 } as const;
 
+/**
+ * Slicer: the Garden's sky, hedge and lawn, its crops in the farm's own
+ * colours (farm.crops), what's inside each when it's cut, Josh K.'s
+ * watering can, the golden pumpkin, a beehive and Josh's garden gnome.
+ */
+export const slicer = {
+  sky: garden.sky,
+  skyLow: garden.skyLow,
+  cloud: "rgba(255, 255, 255, 0.75)",
+  hedge: garden.hedge,
+  hedgeLight: garden.canopyLight,
+  lawn: garden.lawn,
+  stripe: garden.stripe,
+  fence: garden.pave,
+  fenceShade: garden.stone,
+  blooms: garden.blooms,
+  ink: garden.ink,
+  stem: farm.stem,
+  leaf: farm.leaf,
+  leafLight: farm.leafLight,
+  /** Each piece's skin, its light and dark, and its inside (and juice) once cut. */
+  produce: {
+    lettuce: { ...farm.crops.lettuce, flesh: "#DDF2B8" },
+    tomato: { ...farm.crops.tomato, flesh: "#F47F6C" },
+    carrot: { ...farm.crops.carrot, flesh: "#F6B06A" },
+    strawberry: { ...farm.crops.strawberry, flesh: "#F7B3B0" },
+    pumpkin: { ...farm.crops.pumpkin, flesh: "#F9D29A" },
+    watermelon: { ...farm.crops.watermelon, flesh: "#F2626B" },
+    golden: { fruit: "#F6C744", light: "#FFE9A8", dark: "#C9962A", flesh: "#FFF1B8" },
+    can: { fruit: farm.can, light: "#8FB8DA", dark: farm.canDark, flesh: farm.dropLight },
+    hive: { fruit: "#E9B44C", light: "#F6D37A", dark: "#B9822E", flesh: "#F6D365" },
+    gnome: { fruit: "#3E6FB0", light: "#6B93C9", dark: "#2B4F80", flesh: "#F0C7A5" },
+  },
+  seeds: "#FFF6C9",
+  melonSeed: "#2A1F1F",
+  stripe1: "#2E6B40",
+  hiveDoor: "#5E3A26",
+  bee: "#2B2A26",
+  beeBand: "#F6D365",
+  gnomeHat: "#D9503F",
+  gnomeBeard: "#FFFEF8",
+  gnomeSkin: "#F0C7A5",
+  sparkle: "#FFF6C9",
+  /** The blade: a bright cream streak with a soft green edge. */
+  blade: "#FFFEF8",
+  bladeEdge: "rgba(126, 194, 119, 0.55)",
+  /** The lives: a sprout, and one that's wilted. */
+  life: farm.leafLight,
+  lifeLost: "rgba(31, 58, 51, 0.25)",
+  lifeRing: "rgba(255, 254, 248, 0.85)",
+  callout: {
+    combo: { bg: "#1D4A41", text: "#F5F3E3" },
+    golden: { bg: "#B07A10", text: "#FFFEF8" },
+    frenzy: { bg: "#41698C", text: "#FFFEF8" },
+    hazard: { bg: "#C9603A", text: "#FFFFFF" },
+    miss: { bg: "rgba(31, 58, 51, 0.72)", text: "#F5F3E3" },
+  },
+} as const;
+
 /** The heads-up display over the garden: cream, forest and terracotta. */
 export const hud = worldColours.hud;
 
