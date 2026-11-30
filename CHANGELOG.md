@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.80] - 2026-12-01
+
+### Changed
+- The mahjong table's lobby (and the table, and the take-over card) opens as your character sits down, not when you tap the seat: the World stays clear while you walk over.
+
 ## [2.14.79] - 2026-12-01
 
 ### Fixed
