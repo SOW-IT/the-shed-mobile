@@ -27,7 +27,22 @@ const absent = (entry) =>
   entry.startsWith("id:") ? ["- assertNotVisible:", `    id: ${yaml(entry.slice(3))}`] : ["- assertNotVisible:", `    text: ${yaml(entry)}`];
 
 export const smokeFlow = ({ games, secret, missing = {} }) => {
-  const link = (path) => `- openLink: ${yaml(`${SCHEME}://${path}`)}`;
+  // On a freshly erased simulator iOS asks "Open in “The SHED”?" for a link
+  // to the app's own scheme, and the link waits behind it. Say Open when it
+  // asks; once allowed it usually stops asking.
+  const link = (path) =>
+    [
+      `- openLink: ${yaml(`${SCHEME}://${path}`)}`,
+      "- extendedWaitUntil:",
+      '    visible: "Open"',
+      "    timeout: 3000",
+      "    optional: true",
+      "- runFlow:",
+      "    when:",
+      '      visible: "Open"',
+      "    commands:",
+      '      - tapOn: "Open"',
+    ].join("\n");
   const lines = [
     `appId: ${BUNDLE_ID}`,
     "---",
@@ -49,6 +64,8 @@ export const smokeFlow = ({ games, secret, missing = {} }) => {
     "    timeout: 30000",
     "- waitForAnimationToEnd:",
     "    timeout: 5000",
+    // Signed in: the wait above can pass while a dialog hides the screen.
+    '- assertNotVisible: "Sign in"',
     ...shot("02-home"),
     ...noErrors(),
     link("world"),

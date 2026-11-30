@@ -20,6 +20,9 @@ describe("smokeFlow", () => {
     expect(flow).toMatch(/^appId: au\.org\.sow\.theshed\n---\n- launchApp:/);
     expect(flow).toContain('- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=s3cret"');
     expect(flow).toContain('- openLink: "theshedmobile://home"');
+    // Each link says Open when iOS asks first.
+    expect(flow.match(/- openLink:/g).length).toBe(flow.match(/- tapOn: "Open"/g).length);
+    expect(flow).toContain('- assertNotVisible: "Sign in"');
     expect(flow).toContain("      id: world-title");
     for (const game of ["hop", "glider"]) {
       expect(flow).toContain(`    id: "games-open-${game}"`);
