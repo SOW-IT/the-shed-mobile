@@ -10,7 +10,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stableFrames.mjs";
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
-import { strayMaestro } from "./lib/strayMaestro.mjs";
+import { DRIVER_BUNDLE_ID, MAESTRO_TEST_FLAGS } from "./lib/maestroDriver.mjs";
+import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
@@ -729,6 +730,22 @@ const stopStrayMaestro = async (udid) => {
   }
 };
 
+// The phase's one Maestro driver (maestroDriver.mjs): stop its xcodebuild,
+// then the runner app, the order Maestro uses itself. Before the attachments
+// are cleared, so the driver's screen recording is closed and its space freed.
+const stopDriver = async (udid) => {
+  const pids = maestroDrivers(spawnSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8" }).stdout ?? "", udid);
+  for (const pid of pids) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+  if (pids.length > 0) await sleep(2000);
+  spawnSync("xcrun", ["simctl", "terminate", udid, DRIVER_BUNDLE_ID], { timeout: 20_000 });
+};
+
 // Async, because the frame server answers the flow from this process.
 const runMaestro = (args, opts) => new Promise((resolve, reject) => {
   const child = spawn("maestro", args, { ...opts, stdio: ["ignore", "pipe", "pipe"] });
@@ -772,7 +789,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     frames = await startFrameServer(out);
     await stopStrayMaestro(udid);
     sh("xcrun", ["simctl", "status_bar", udid, "override", ...STATUS_BAR]);
-    const result = await runMaestro(["--device", udid, "test", flowFile, "--test-output-dir", join(work, "maestro"), "-e", `FRAMES_URL=${frames.url}`], {
+    const result = await runMaestro(["--device", udid, "test", ...MAESTRO_TEST_FLAGS, flowFile, "--test-output-dir", join(work, "maestro"), "-e", `FRAMES_URL=${frames.url}`], {
       cwd: work, env: ENV, timeout: 20 * 60_000,
     });
     writeFileSync(join(work, "logs/maestro.log"), `${result.stdout}\n${result.stderr}`);
@@ -784,7 +801,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
       label, platform: "ios", checks, repeat, screens,
       runOne: async ({ name, file }, attempt) => {
         mkdirSync(join(out, "checks"), { recursive: true });
-        const check = await runMaestro(["--device", udid, "test", file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
+        const check = await runMaestro(["--device", udid, "test", ...MAESTRO_TEST_FLAGS, file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
           cwd: work, env: ENV, timeout: CHECK_LIMIT_SECONDS * 1000,
         });
         const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
@@ -800,6 +817,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     spawnSync("xcrun", ["simctl", "status_bar", udid, "clear"]);
     spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID]);
     await stopRecorded("metro");
+    await stopDriver(udid);
     // Still inside the simulator lock (simAttachments.mjs says why).
     try {
       const removed = clearTestAttachments(join(homedir(), "Library/Developer/CoreSimulator/Devices", udid, "data"));

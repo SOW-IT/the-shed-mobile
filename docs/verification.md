@@ -424,6 +424,17 @@ simulator lock at that point, so such a process is always stale
 (`scripts/lib/strayMaestro.mjs`). One was found on 24 Nov 2026, attached for
 about five hours.
 
+Every `maestro test` runs with `--no-reinstall-driver`, so the phase's flow,
+its checks and their repeats share one Maestro driver, and the phase stops it
+once at the end (`scripts/lib/maestroDriver.mjs`). Stopping a driver turns
+the simulator's Automation Mode off, and about one time in 40 that crashes
+the simulator's SpringBoard inside Apple's XCTAutomationSupport, which macOS
+shows as "SpringBoard quit unexpectedly". All 19 SpringBoard crash reports
+from 27 to 30 Nov 2026 came within a second of a driver stopping, out of 832
+stops; when each `maestro test` stopped its own driver, a run stopped one
+per flow. The driver isn't kept between runs because Xcode screen-records
+its whole session into testmanagerd's attachments, about 6 MB a minute.
+
 ### Runs at the same time
 
 Several worktrees and tmux sessions on this Mac can run verify at once.
