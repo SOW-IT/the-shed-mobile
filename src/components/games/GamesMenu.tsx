@@ -2,11 +2,12 @@ import { useOffline } from "@/hooks/useOffline";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
 import { bestFigures } from "@/lib/games/leaderboardHub";
+import { menuBack, type LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
@@ -17,13 +18,12 @@ import { CoinCounter } from "./CoinCounter";
 import { GoldCoin } from "./GoldCoin";
 import { useAvatarArt, usePreloadAvatarArt } from "./GameCharacter";
 import { FocusedStatusBar } from "./FocusedStatusBar";
+import { LeaderboardScreen } from "./LeaderboardMenu";
 import { OnlineBanner } from "./OnlineBanner";
 import { GAME_ICONS } from "./gameIcons";
 import { useNowPlaying, type NowPlaying } from "./usePlayingNow";
 
 const { hud, glass, gold } = worldColours;
-
-type GamesTarget = GameId | "leaderboard";
 
 /** The World's panels let the garden show through, blurred, on the web. */
 const blurBehind = (Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {}) as unknown as ViewStyle;
@@ -97,6 +97,8 @@ export const GamesPanelHeader = ({
   icon = "game-controller",
   onBack,
   backLabel = "Go back",
+  titleTestID,
+  backTestID = "games-panel-back",
 }: {
   title: string;
   children?: ReactNode;
@@ -105,6 +107,8 @@ export const GamesPanelHeader = ({
   /** A back arrow in place of the badge, for a panel showing a page under its first. */
   onBack?: () => void;
   backLabel?: string;
+  titleTestID?: string;
+  backTestID?: string;
 }) => (
   <Animated.View style={[styles.header, style]}>
     {onBack ? (
@@ -112,7 +116,7 @@ export const GamesPanelHeader = ({
         onPress={onBack}
         accessibilityRole="button"
         accessibilityLabel={backLabel}
-        testID="games-panel-back"
+        testID={backTestID}
         style={({ pressed }) => [styles.panelBack, pressed && styles.pressed]}
       >
         <View style={styles.glassRound}>
@@ -124,7 +128,7 @@ export const GamesPanelHeader = ({
         <Ionicons name={icon} size={18} color={hud.onAccent} />
       </View>
     )}
-    <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+    <Text style={styles.title} accessibilityRole="header" numberOfLines={1} testID={titleTestID}>
       {title}
     </Text>
     <View style={styles.grow} />
@@ -373,7 +377,8 @@ export const GamesNotice = ({ children, testID }: { children: ReactNode; testID?
 /**
  * The Games list on its own screen, dressed like the World: its chips along
  * the top (back, your coins, the leaderboard) and the games in a glass panel
- * over the garden's sky.
+ * over the garden's sky. The leaderboard turns the screen over to the same
+ * menu as the World's arcade, and it stays there under a game played from it.
  */
 export const GamesMenu = ({
   onOpen,
@@ -381,7 +386,7 @@ export const GamesMenu = ({
   intro,
   onGarden,
 }: {
-  onOpen: (target: GamesTarget | "cafe") => void;
+  onOpen: (target: GameId | "cafe") => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
@@ -392,6 +397,21 @@ export const GamesMenu = ({
   const garden = onGarden && !offline ? onGarden : undefined;
   const online = useWorldOnline(!!garden);
   const nameOf = useSavedNames();
+  const [board, setBoard] = useState<LeaderboardView | null>(null);
+  if (board !== null) {
+    return (
+      <LeaderboardScreen
+        view={board}
+        onView={setBoard}
+        onBack={() => {
+          const back = menuBack(board);
+          setBoard(back === "out" ? null : back);
+        }}
+        backLabel={board === "hub" ? "Back to the Games list" : "Back to the leaderboard"}
+        onPlay={onOpen}
+      />
+    );
+  }
   return (
     <View style={styles.screen} testID="games-menu">
       {/* The page is daylight in both themes, like the World. */}
@@ -418,7 +438,7 @@ export const GamesMenu = ({
             </Pressable>
           ) : null}
           <View style={styles.grow} />
-          <GamesActions onLeaderboard={() => onOpen("leaderboard")} />
+          <GamesActions onLeaderboard={() => setBoard("hub")} />
         </View>
         {intro}
         <View style={[styles.panel, blurBehind]}>

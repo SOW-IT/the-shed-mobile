@@ -1,4 +1,5 @@
 import { GAME_SCREENS } from "@/components/games/gameScreens";
+import { useInGameLeaderboard } from "@/components/games/useInGameLeaderboard";
 import { useMarkPlaying } from "@/components/games/usePlayingNow";
 import { backOr } from "@/lib/goBack";
 import { E2E_BUILD } from "@/env";
@@ -91,10 +92,17 @@ export default function GameScreen() {
   }, []);
   // On the Games list as playing this game while it's in front.
   useMarkPlaying(isGameId(game) ? game : null, focused);
+  // Another game's Play takes this one's place, so back from it still lands where this one was opened from.
+  const leaderboard = useInGameLeaderboard(isGameId(game) ? game : null, {
+    onLeave: exit,
+    onPlayOther: (next) => router.replace({ pathname: "/games/[game]", params: { game: next } }),
+  });
   if (!isGameId(game)) return <Redirect href="/games" />;
   const Game = GAME_SCREENS[game];
   return (
+    <>
     <Game
+      key={leaderboard.run}
       active={focused}
       preview={previewKinds.length ? previewKinds : undefined}
       scene={scene}
@@ -111,7 +119,9 @@ export default function GameScreen() {
       startScore={startScore}
       guard={{ onPlayingChange: setPlaying, leaveAsks, onStay }}
       onExit={exit}
-      onLeaderboard={() => router.push({ pathname: "/games/leaderboard", params: { game } })}
+      onLeaderboard={leaderboard.open}
     />
+    {leaderboard.overlay}
+    </>
   );
 }

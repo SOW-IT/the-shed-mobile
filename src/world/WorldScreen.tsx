@@ -1593,10 +1593,10 @@ export const WorldScreen = ({
         // The panel covers the coins under the title on a narrow phone.
         coins={!coinsBeside}
         nameOf={worldName}
-        onOpen={(game) => {
-          setArcadeOpen(false);
-          onGame(game);
-        }}
+        // The panel stays open under the game, so leaving the game (its Back,
+        // the game-over card's, the browser's) comes back to it as you left
+        // it: the games, scrolled where they were, or the board you played from.
+        onOpen={onGame}
         onClose={() => setArcadeOpen(false)}
       />
       <CafePicker person={picking} look={picking ? (world.people.find((p) => p.memberId === picking.memberId)?.look ?? null) : null} top={insets.top + TOP_BAR_GAP} onPick={challengeTo} onClose={() => setPicking(null)} />

@@ -431,14 +431,14 @@ await run("phone-run", { width: 390, height: 844 }, async (page) => {
   const final = Number((await id(page, "game-final-score").textContent())?.replace(/,/g, ""));
   await expect(page, `phone: the run climbed past its target before falling off (${final})`, final >= 500);
 
+  // The game-over card's Leaderboard shows the arcade's menu over the game, on Hop's board, and its Play starts a new run.
   await page.getByRole("button", { name: "Leaderboard" }).click();
-  await page.waitForURL(/\/games\/leaderboard/);
   await id(page, "leaderboard-page-hop").waitFor();
+  await expect(page, "phone: the leaderboard opens over the game, not on a route of its own", (async () => /\/games\/hop/.test(page.url()) && (await id(page, "leaderboard-screen").isVisible()))());
   await page.screenshot({ path: `${OUT}/hop-leaderboard.png` });
-  await page.goBack();
-  await id(page, "game-over").waitFor();
-  await page.keyboard.press(" ");
-  await expect(page, "phone: Space starts again after the leaderboard", startCard(page).waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await id(page, "leaderboard-play").click();
+  await expect(page, "phone: Play on the leaderboard starts a new run", startCard(page).waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await expect(page, "phone: and the leaderboard has gone", id(page, "leaderboard-screen").isHidden());
 });
 
 await run("wide", { width: 1280, height: 720 }, async (page) => {

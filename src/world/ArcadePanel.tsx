@@ -1,8 +1,8 @@
 import { GameRows, GamesActions, GamesPanelHeader } from "@/components/games/GamesMenu";
-import { LeaderboardBoards, LeaderboardHub, PlayButton } from "@/components/games/Leaderboard";
-import { useAppTheme } from "@/theme";
+import { LeaderboardMenu } from "@/components/games/LeaderboardMenu";
+import { menuBack } from "@/lib/games/leaderboardMenu";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { GAME_IDS, GAME_INFO, type GameId } from "@shared/games";
+import { GAME_IDS, type GameId } from "@shared/games";
 import { useState } from "react";
 import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
@@ -12,7 +12,8 @@ import { glass } from "./palette";
 /**
  * The arcade's games as a panel over the World, like Settings. Nothing
  * covers the rest of the screen, so the World keeps going behind it: you can
- * still walk, chat and tap people. Picking a game goes into it. The trophy
+ * still walk, chat and tap people. Picking a game goes into it, and the panel
+ * waits under the game, so leaving it comes back here as you left it. The trophy
  * turns the panel over to the leaderboard (the hub, then a game's board),
  * the same components as the leaderboard's screen, without leaving the World.
  */
@@ -39,7 +40,6 @@ export const ArcadePanel = ({
 }) => {
   const overlay = useOverlayClock(open, GAME_IDS.length + 2);
   const { width, height } = useWindowDimensions();
-  const t = useAppTheme();
   // The games, the leaderboard's hub, or one game's board.
   const [view, setView] = useState<"games" | "hub" | GameId>("games");
   // Each opening starts on the games; it changes on opening, not closing, so the panel doesn't flip as it leaves.
@@ -88,26 +88,18 @@ export const ArcadePanel = ({
             </SharpScrollView>
           </>
         ) : (
-          <>
-            <GamesPanelHeader
-              title={board ? GAME_INFO[view].title : "Leaderboard"}
-              onBack={() => setView(board ? "hub" : "games")}
-              backLabel={board ? "Back to the leaderboard" : "Back to the arcade"}
-            >
-              {board ? <PlayButton game={view} onPlay={onOpen} glassy /> : null}
-              {close}
-            </GamesPanelHeader>
-            {/* The leaderboard is drawn in the app's theme, so it sits on a sheet of the app's background inside the glass. */}
-            <View style={[styles.sheet, { backgroundColor: t.background }, board && styles.fill]} testID="world-arcade-leaderboard">
-              {board ? (
-                <LeaderboardBoards game={view} onGame={setView} />
-              ) : (
-                <SharpScrollView style={styles.scroll} contentContainerStyle={styles.hub}>
-                  <LeaderboardHub onGame={setView} />
-                </SharpScrollView>
-              )}
-            </View>
-          </>
+          <LeaderboardMenu
+            view={view}
+            onView={setView}
+            onBack={() => {
+              const back = menuBack(view);
+              setView(back === "out" ? "games" : back);
+            }}
+            backLabel={board ? "Back to the leaderboard" : "Back to the arcade"}
+            onPlay={onOpen}
+            extra={close}
+            sheetTestID="world-arcade-leaderboard"
+          />
         )}
       </Animated.View>
     </View>
@@ -135,7 +127,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },
   rows: { paddingBottom: 10 },
-  fill: { flex: 1 },
-  sheet: { flexShrink: 1, marginHorizontal: 8, marginBottom: 8, borderRadius: 18, overflow: "hidden" },
-  hub: { padding: 12 },
 });
