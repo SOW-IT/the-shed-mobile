@@ -42,7 +42,9 @@ export const summary = query({
     }
     const queues =
       lens.kind !== "self" || (await mayReviewReimbursements(ctx, caller.email, caller.year))
-        ? await reviewQueues(ctx, caller, await unpaidRequestsAcrossYears(ctx, caller.year), lens)
+        ? await reviewQueues(ctx, caller, await unpaidRequestsAcrossYears(ctx, caller.year), lens, {
+            waitingSince: false,
+          })
         : null;
     const waiting = (rows: { waiting: boolean }[]) => rows.filter((r) => r.waiting).length;
     const mine = await mineTabRequests(ctx, caller.email, caller.year);

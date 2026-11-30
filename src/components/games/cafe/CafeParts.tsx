@@ -12,6 +12,15 @@ const GLYPH_PIECES: readonly { id: string; side: Side }[] = [
   { id: "br", side: "a" },
 ];
 
+const GLYPH_PITS: readonly { id: string; stone: Side | null }[] = [
+  { id: "1", stone: "a" },
+  { id: "2", stone: null },
+  { id: "3", stone: "b" },
+  { id: "4", stone: "b" },
+  { id: "5", stone: "a" },
+  { id: "6", stone: null },
+];
+
 export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: number }) => {
   const c = useCafeTheme();
   const unit = size / 2;
@@ -38,6 +47,19 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
         <View style={[styles.centre, { width: unit, height: unit }]}>
           <View style={{ width: unit - 3, height: unit - 3, borderRadius: unit, borderWidth: 2, borderColor: c.b.fill }} />
         </View>
+      </View>
+    );
+  }
+  if (kind === "mancala") {
+    // A little wooden board: two rows of three pits, a few with stones in.
+    const pit = (size - 8) / 3;
+    return (
+      <View style={[styles.glyphBoard, { width: size, height: size, backgroundColor: c.wood, borderColor: c.rim }]}>
+        {GLYPH_PITS.map(({ id, stone }) => (
+          <View key={id} style={[styles.centre, { width: pit, height: pit, borderRadius: pit / 2, backgroundColor: c.hole }]}>
+            {stone ? <Dot colour={c[stone].hi} size={pit * 0.5} /> : null}
+          </View>
+        ))}
       </View>
     );
   }
@@ -92,6 +114,7 @@ const styles = StyleSheet.create({
   tile: { flexGrow: 1, flexBasis: "40%", flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 11, paddingHorizontal: 9, borderRadius: 16, borderWidth: 1 },
   tileText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 13.5, letterSpacing: -0.2 },
   glyph: { flexDirection: "row", flexWrap: "wrap", overflow: "hidden" },
+  glyphBoard: { flexDirection: "row", flexWrap: "wrap", alignContent: "center", justifyContent: "center", gap: 1, padding: 2, borderRadius: 5, borderWidth: 1 },
   glyphRow: { flexDirection: "row", overflow: "hidden" },
   glyphHalf: { flex: 1 },
   glyphX: { fontSize: 10, fontWeight: "900", lineHeight: 11 },

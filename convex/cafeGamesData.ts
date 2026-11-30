@@ -12,6 +12,7 @@ export const cafeBoardValidator = v.object({
   line: v.optional(v.array(v.number())),
   flipped: v.optional(v.array(v.number())),
   passed: v.optional(cafeSideValidator),
+  before: v.optional(v.array(v.number())),
 });
 
 export const cafeResultValidator = v.object({

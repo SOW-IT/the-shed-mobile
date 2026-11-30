@@ -1,0 +1,97 @@
+appId: au.org.sow.theshed
+---
+# Slicer on a phone, by touch, held sideways: the start card, a practice run (test builds
+# only) that opens with three tomatoes hanging across the middle, sliced in
+# one finger swipe for a combo, then a real run left alone until three
+# pieces fall and the game-over card, and Go back to the Games list.
+# Read the screenshots: the garden, the produce, the cut halves and juice,
+# the blade's trail, the wilted leaves and the card.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-slicer
+    timeout: 30000
+- tapOn:
+    id: games-open-slicer
+# The board loads on first use (a while on a dev build): the card says so
+# until a tap can start the run.
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-slicer-start"
+# The practice start: a tap starts it, and a tap doesn't slice.
+- openLink: "theshedmobile://games/slicer?hang=1"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 60000
+- tapOn:
+    point: "50%, 90%"
+- extendedWaitUntil:
+    visible:
+      id: slicer-piece-tomato
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-slicer-hanging"
+# Slicer is played sideways: on a phone held upright the board is turned a
+# quarter turn, its top at the screen's right. The tomatoes hang across the
+# board at 45% of its height, so down the screen at about 48% of its width
+# (an iPhone's board is 340 high under a 53pt score bar, at scale 1). One
+# fast swipe down the screen goes across the board, through all three.
+- swipe:
+    start: "48%, 8%"
+    end: "48%, 94%"
+    duration: 250
+- takeScreenshot: "${OUT}/check-slicer-sliced"
+# Three tomatoes and the combo's three: 6. (The combo's callout is gone in
+# a second, quicker than a check can be sure to see it.)
+- extendedWaitUntil:
+    visible:
+      id: game-score
+      text: "6"
+    timeout: 5000
+- assertNotVisible:
+    id: slicer-piece-tomato
+# Left alone now, three pieces fall: the practice run ends.
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 90000
+- extendedWaitUntil:
+    visible: "Practice run. Not saved."
+    timeout: 5000
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-slicer
+    timeout: 20000
+# A real run, untouched: each piece that falls wilts a leaf, and three end it.
+- tapOn:
+    id: games-open-slicer
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 60000
+- tapOn:
+    point: "50%, 90%"
+- extendedWaitUntil:
+    visible:
+      id: slicer-life-lost
+    timeout: 60000
+- takeScreenshot: "${OUT}/check-slicer-missed"
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 90000
+- extendedWaitUntil:
+    visible: ".*last life went on a piece that fell.*"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-slicer-game-over"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-slicer
+    timeout: 20000
+- assertNotVisible:
+    id: game-over

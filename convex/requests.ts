@@ -925,11 +925,17 @@ export async function mayReviewReimbursements(
   return false;
 }
 
+/**
+ * `waitingSince: false` is for callers that only count rows or collect their ids:
+ * it skips the latest-event lookup each row needs for its waiting time and order,
+ * and leaves waitingSince at the request's creation time.
+ */
 export async function reviewQueues(
   ctx: Ctx,
   caller: CallerContext,
   open: Doc<"requests">[],
-  lens: Lens
+  lens: Lens,
+  { waitingSince = true }: { waitingSince?: boolean } = {}
 ): Promise<ReviewQueues> {
   const { email, year } = caller;
   const approversFor = makeApproverResolver(ctx);
@@ -949,7 +955,7 @@ export async function reviewQueues(
   const readyToPay: ReviewRow[] = [];
   const row = async (request: Doc<"requests">, canAct: boolean): Promise<ReviewRow> => ({
     ...request,
-    waitingSince: await lastMovementAt(ctx, request),
+    waitingSince: waitingSince ? await lastMovementAt(ctx, request) : request._creationTime,
     canAct,
     waiting: lens.kind === "as" || canAct,
   });
@@ -1032,7 +1038,7 @@ export const reviewed = query({
     const lens = await lensFor(ctx, caller);
     if (lens.kind === "as") return [];
     const open = await unpaidRequestsAcrossYears(ctx, caller.year);
-    const queues = await reviewQueues(ctx, caller, open, lens);
+    const queues = await reviewQueues(ctx, caller, open, lens, { waitingSince: false });
     const seen = new Set<Id<"requests">>(
       Object.values(queues).flatMap((rows) => rows.filter((r) => r.canAct).map((r) => r._id))
     );

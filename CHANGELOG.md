@@ -8,6 +8,48 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.58] - 2026-11-30
+
+### Fixed
+- The Hop check's steering parts play on the page's own clock, a frame at a time, so they pass the same on a busy CI runner as on a quiet Mac. Before, a slow runner's long frames turned fixed waits into several times the play they meant, and "letting go stops you" and "holding d moves you right" failed now and then.
+- On a core change, the "Verify shard (screens N of …)" jobs no longer run into their 30-minute limit: screens go into up to 6 shards instead of 4.
+- The sweep seed stops a `convex import` that hangs after 2 minutes and tries once more, with a message saying so.
+- The Crossing check counts a coin picked up on its first hops. Before, a coin on row 2 (about one run in five) scored 4 where it wanted 2, and its wait outlasted the seven idle seconds that end a run, so every later step failed.
+- The Hop check's touch-screen steering is three short pieces, each on a run of its own, and a piece whose every try falls off says so. Before, one long piece fell off in all three tries about one run in three and reported the fallen run's readings as broken steering.
+- The Hop check seeds the page's `Math.random`, so its runs have the same platforms every time. With the clock stepped as well, it plays out the same on every machine. Before, a random layout made a steering piece fall off in all three tries about one run in ten.
+
+## [2.14.57] - 2026-11-30
+
+### Changed
+- The backend now takes scores, leaderboards, coins and "who's playing" for Snakes, a game coming next, so the game works the moment it reaches a phone (a merge updates phones a few minutes before the backend). Nothing changes in the app yet.
+
+## [2.14.56] - 2026-11-30
+
+### Changed
+- **Comment badges, the Reviewed list, "Waiting on you" and your own profile read far less from the database.** Unread comment counts come from one read of the newest comments instead of two lookups per request, the Reviewed list and home summary skip a per-request lookup they never used, and your own profile no longer reads your sessions for a "Last online" it doesn't show. Nothing on screen changes; it cuts the Convex database bandwidth these use on every app open.
+
+## [2.14.55] - 2026-11-30
+
+### Added
+- Slicer, a new arcade game played sideways, like Mystic Man: the Garden's produce (lettuce, tomatoes, carrots, strawberries, pumpkins and watermelons) is tossed up into the sky in big, slow arcs, and a fast swipe slices it in two with a splash of its own colour. A tap or a slow drag doesn't cut. Three or more in one swipe is a combo with bonus points; a golden pumpkin is worth 25, and Josh K.'s watering can starts a frenzy of produce from both sides. Each piece you let fall, and each beehive (brown and buzzing with bees, so you can't mistake it) or Josh K.'s garden gnome you slice, costs one of your three lives, shown as leaves; lose all three and the run is over. Cut halves are a little smaller than the whole piece and fly apart with the speed of your swipe, then fade, so the screen stays clear. The whole screen is sky, with drifting clouds and far-off treetops. Each wave tosses more, faster and in wider arcs, with more hazards, but every piece can always be reached clear of them. Two fingers slice at once, phones tap lightly on each slice, and less animation draws less juice. It has its own leaderboard, and pays coins for the top 3 once 10 people have a score.
+
+## [2.14.54] - 2026-11-30
+
+### Changed
+- The backend now takes scores, leaderboards, coins and "who's playing" for Slicer, a game coming next, so the game works the moment it reaches a phone (a merge updates phones a few minutes before the backend). It also lets the dev backend keep the Slicer score saved while testing it on the staging app. Nothing changes in the app yet.
+
+## [2.14.53] - 2026-11-30
+
+### Added
+- **Mancala at the Café tables.** A seventh one-on-one table game, by Kalah rules: six pits a side with four stones each and a store for each player, on a wooden board that stands on end with your pits nearest you. Tap or hold a pit to see where its stones will fall, then let go to sow them counter-clockwise (skipping the other player's store), a stone at a time (instantly under less motion), with a count on every pit. A last stone in your store gives you another turn, a last stone in an empty pit of yours captures it and the pit across, and when one side runs out the other player takes what's left. Most stones wins, and a draw is possible. When the turn timer runs out, a random pit is sown for you. Cinna plays it offline too: it goes for extra turns and captures, but now and then takes its second choice.
+
+## [2.14.52] - 2026-11-30
+
+### Changed
+- **A PR can't send phones a call the backend doesn't have yet.** The new Backend first check fails a PR that adds a Convex function, or a new value to a validator, that its own app code already uses, because the over-the-air update reaches phones a few minutes before prod Convex deploys. The Convex part goes in its own PR, merged first.
+- **Big PRs can't slip through without a CodeRabbit review.** A Review gate status on each PR stays pending until a big PR's head has a review, and changes to the release and deploy workflows now count as big.
+- **The nightly review can look back at what PR reviews missed.** `scripts/review-retro.mjs` and the `review-retro` skill list big PRs merged unreviewed, fixes that went back over another recent PR's code, Backend first misses and unanswered review threads, so recurring gaps become checks.
+
 ## [2.14.51] - 2026-11-30
 
 ### Changed
