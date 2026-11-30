@@ -46,6 +46,8 @@ type GameScreenProps = {
    * clock at that fraction of its speed, for a driver slower than a thumb.
    */
   chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
+  /** Test builds only: a Garden Dash run that times its frames. */
+  chaseMeter?: boolean;
 };
 
 export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {

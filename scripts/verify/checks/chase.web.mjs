@@ -9,7 +9,10 @@
 // (?drill=corners, test builds only: obstacles are dodged for you and the
 // corners are yours), a run that plays itself (?autoplay=, never saved) to
 // its end, and each still preview (?preview=) at an iPhone SE's size and a
-// Pro Max's.
+// Pro Max's, with the picture reaching the bottom of the screen. The corners
+// play on the page's own clock, stepped a frame at a time (as hop.web.mjs
+// does), so a busy runner's slow frames can't carry the run past the clean
+// stretch between seeing it and swiping.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -55,6 +58,31 @@ const expect = async (page, what, ok) => {
 };
 
 const id = (page, testId) => page.getByTestId(testId).first();
+
+// The page's clock, stood still between steps and moved on 16 ms at a time,
+// one frame: the run sees the same play however busy the machine is.
+const FRAME_MS = 16;
+/** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
+const drawn = (page) =>
+  page.evaluate(() => new Promise((done) => {
+    const post = (left) => {
+      if (left === 0) return done();
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => post(left - 1);
+      channel.port2.postMessage(0);
+    };
+    post(2);
+  }));
+/** Frames of play on the stood-still clock until `ok` holds (or `most` frames pass); whether it held. */
+const framesUntil = async (page, ok, most) => {
+  for (let i = 0; i < most; i++) {
+    if (await ok()) return true;
+    await page.clock.runFor(FRAME_MS * 4);
+    await drawn(page);
+  }
+  return ok();
+};
+const attached = (page, testId) => () => page.getByTestId(testId).count().then((n) => n > 0);
 /** The start card once the course has loaded and a key can start the run. */
 const ready = (page) => page.getByText(/press an arrow, to start/).first().waitFor({ timeout: 120_000 });
 /** Until the runner stops moving across the board: two looks a tenth of a second apart, the same. */
@@ -104,7 +132,7 @@ await run("play", async (page) => {
 
   // The back button pauses and asks.
   await page.getByRole("button", { name: "Back to the games" }).click();
-  await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().isVisible());
+  await expect(page, "leaving a run asks first", page.getByText("Leave this game?").first().waitFor({ timeout: 5000 }).then(() => true, () => false));
   await page.getByText("Continue", { exact: true }).first().click();
 
   // Left alone, the run ends: the hug, then Go back to the Games list.
@@ -168,35 +196,43 @@ await run("lanes", async (page) => {
 });
 
 await run("corners", async (page) => {
-  // Obstacles are dodged for you; the corners are yours.
+  // Obstacles are dodged for you; the corners are yours. On the page's clock.
+  await page.clock.install();
   await page.goto(`${BASE}/games/chase?drill=corners`);
   await id(page, "game-play-area").waitFor();
   await ready(page);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ArrowUp");
-  // The first corner: its zone shows the way to swipe. Wait for the clean moment, then turn.
-  await id(page, "chase-turn-cue").waitFor({ timeout: 30_000 });
-  await page.screenshot({ path: `${OUT}/chase-turn-zone.png` });
-  const way = (await id(page, "chase-turn-left").count()) > 0 ? "Left" : "Right";
-  await expect(page, "the first corner goes one way", Promise.all([id(page, "chase-turn-left").count(), id(page, "chase-turn-right").count()]).then(([l, r]) => l + r === 1));
-  await id(page, "chase-turn-clean").waitFor({ state: "attached", timeout: 10_000 });
-  await page.keyboard.press(`Arrow${way}`);
-  await page.getByText("Nice!", { exact: true }).first().waitFor({ timeout: 5000 });
-  await page.screenshot({ path: `${OUT}/chase-clean-turn.png` });
-  await expect(page, "a turn swiped in the zone's clean stretch is a clean turn", id(page, "chase-clean").isVisible());
-  await id(page, "chase-turn-cue").waitFor({ state: "hidden", timeout: 5000 });
-  await expect(page, "the run carries on round the corner", id(page, "game-over").count().then((n) => n === 0));
-  // (Keeping your lane round a corner is a unit test: here the drill's dodging can move you off it straight after.)
-  const turned = Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
-  // The second corner, with no swipe at all: into the hedge, and the hug.
-  await id(page, "chase-turn-cue").waitFor({ timeout: 30_000 });
-  await id(page, "game-over").waitFor({ timeout: 20_000 });
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `${OUT}/chase-missed-corner.png` });
-  const detail = await id(page, "game-over-detail").textContent();
-  await expect(page, `a corner with no swipe ends the run (${detail})`, /missed the turn/.test(detail ?? "") && /group hug/.test(detail ?? ""));
-  const final = Number((await id(page, "game-final-score").textContent()).replace(/,/g, ""));
-  await expect(page, `the run went on between the corners (${turned} → ${final})`, final > turned + 20);
-  await expect(page, "a drill isn't saved", page.getByText("Practice run. Not saved.").first().isVisible());
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  try {
+    // The first corner: its zone shows the way to swipe. Step to the clean moment, then turn.
+    await expect(page, "the run reaches its first corner's zone", framesUntil(page, attached(page, "chase-turn-cue"), 400));
+    await page.screenshot({ path: `${OUT}/chase-turn-zone.png` });
+    const way = (await id(page, "chase-turn-left").count()) > 0 ? "Left" : "Right";
+    await expect(page, "the first corner goes one way", Promise.all([id(page, "chase-turn-left").count(), id(page, "chase-turn-right").count()]).then(([l, r]) => l + r === 1));
+    await expect(page, "the zone comes to its clean stretch", framesUntil(page, attached(page, "chase-turn-clean"), 100));
+    await page.keyboard.press(`Arrow${way}`);
+    await expect(page, "a turn swiped in the zone's clean stretch is a clean turn", framesUntil(page, attached(page, "chase-clean"), 30));
+    await page.screenshot({ path: `${OUT}/chase-clean-turn.png` });
+    await expect(page, "the cue goes once round the corner", framesUntil(page, () => attached(page, "chase-turn-cue")().then((on) => !on), 60));
+    await expect(page, "the run carries on round the corner", id(page, "game-over").count().then((n) => n === 0));
+    // (Keeping your lane round a corner is a unit test: here the drill's dodging can move you off it straight after.)
+    const turned = Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
+    // The next corner, with no swipe at all: into the hedge, and the hug.
+    await expect(page, "the run reaches the next corner", framesUntil(page, attached(page, "chase-turn-cue"), 600));
+    await expect(page, "the corner left alone ends the run", framesUntil(page, attached(page, "game-over"), 200));
+    await page.clock.runFor(1000);
+    await drawn(page);
+    await page.screenshot({ path: `${OUT}/chase-missed-corner.png` });
+    const detail = await id(page, "game-over-detail").textContent();
+    await expect(page, `a corner with no swipe ends the run (${detail})`, /missed the turn/.test(detail ?? "") && /group hug/.test(detail ?? ""));
+    const final = Number((await id(page, "game-final-score").textContent()).replace(/,/g, ""));
+    await expect(page, `the run went on between the corners (${turned} → ${final})`, final > turned + 20);
+    await expect(page, "a drill isn't saved", page.getByText("Practice run. Not saved.").first().isVisible());
+  } finally {
+    await page.clock.resume();
+  }
 });
 
 await run("autoplay", async (page) => {
@@ -238,8 +274,10 @@ await run("previews", async (page) => {
       await id(page, "chase-player").waitFor();
       await page.waitForTimeout(600);
       await page.screenshot({ path: `${OUT}/chase-${phone}-${preview}.png` });
-      const [runner, area] = await Promise.all([id(page, "chase-player").boundingBox(), id(page, "game-play-area").boundingBox()]);
+      const [runner, area, board] = await Promise.all([id(page, "chase-player").boundingBox(), id(page, "game-play-area").boundingBox(), id(page, "chase-board").boundingBox()]);
       await expect(page, `${preview} on ${phone}: the runner is on the board`, !!runner && !!area && runner.x + runner.width / 2 > area.x && runner.x + runner.width / 2 < area.x + area.width);
+      // The picture goes all the way down: the board's foot is the screen's bottom edge.
+      await expect(page, `${preview} on ${phone}: the picture reaches the bottom of the screen (${board ? Math.round(board.y + board.height) : "?"} of ${viewport.height})`, !!board && board.y + board.height >= viewport.height - 1);
     }
   }
 });
