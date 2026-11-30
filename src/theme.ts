@@ -1,3 +1,4 @@
+// TEMPORARY (#672): a comment-only change, so CI plans a core change and its screen shards can be timed. Reverted in the next commit.
 import { Platform, TextStyle, useColorScheme, ViewStyle } from "react-native";
 
 export const USE_NATIVE_DRIVER = Platform.OS !== "web";
