@@ -1,17 +1,25 @@
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import {
   autoStepTo,
+  clearFirstStretch,
+  inTurnWindow,
   newChase,
   ORIGINAL_RUNNER,
   previewChase,
   stepChase,
+  straightOnStep,
   swipe,
+  turnCue,
   warned,
   type ChaseEnd,
   type ChasePreview,
   type ChaseState,
   type Swipe,
+  type Way,
+  type ChaseWorld,
+  worldAt,
 } from "@/lib/games/chase";
+import { touchDown, touchMove } from "@/lib/games/chaseTouch";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
@@ -19,13 +27,17 @@ import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { hapticSelect } from "@/components/ui";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 
 const c = fixedColours.games.chase;
 const PHONE_BOARD = { width: GAME_VIEWS.chase.size, height: 700 };
-/** A finger moving this far (board pixels) is a swipe. */
-const SWIPE_MIN = 22;
+/** How long a clean turn's cue stays up, and its flash over the board. */
+const CLEAN_CUE_SECONDS = 0.9;
+const CLEAN_FLASH_SECONDS = 0.3;
+/** The corner drill's course (test builds only): its first corner turns right. */
+const CORNER_DRILL_SEED = 1;
 
 const KEYS: Record<string, Swipe> = {
   ArrowLeft: "left",
@@ -50,14 +62,95 @@ const CHASERS: readonly { name: string; look: Look }[] = [
 
 const ENDINGS: Record<ChaseEnd["kind"], string> = {
   gap: "Splash! You missed the jump over the stream.",
+  pit: "Whoops! You fell in a pit.",
   branch: "Bonk! A low branch. Swipe down to slide under.",
   wall: "You ran into a hedge.",
-  corner: "You missed the turn.",
+  corner: "You missed the turn and met the hedge.",
   stumble: "You tripped twice.",
 };
 
 const endLine = (end: ChaseEnd | null) =>
-  end ? `${ENDINGS[end.kind]} Josh K., Wilfred T. and Josh Q. caught you for a group hug.` : null;
+  end ? `${ENDINGS[end.kind]} Josh K., Wilfred T. and Josh Q. ${end.kind === "pit" ? "pulled you out" : "caught you"} for a group hug.` : null;
+
+const WAY_NAMES: Record<Way, string> = { [-1]: "left", 0: "straight", 1: "right" };
+
+/**
+ * Nothing to see while you're in a turn zone: the paving's colour is the
+ * cue. These markers say which ways the path goes, and when it's the clean
+ * moment, for the checks and for screen readers.
+ */
+const TurnCue = ({ state }: { state: ChaseState }) => {
+  const cue = turnCue(state);
+  if (!cue) return null;
+  return (
+    <View style={styles.cue} pointerEvents="none" testID="chase-turn-cue">
+      {cue.exits.map(({ way }) => (
+        <View key={way} style={styles.laneMark} testID={`chase-turn-${WAY_NAMES[way]}`} accessibilityLabel={way === 0 ? "Straight on" : `The path turns ${WAY_NAMES[way]}`} />
+      ))}
+      {cue.clean && cue.queued === 0 ? <View style={styles.laneMark} testID="chase-turn-clean" /> : null}
+    </View>
+  );
+};
+
+/** Entering a new world: its name, briefly, over the board. */
+const WORLD_NAMES: Record<ChaseWorld, string> = { garden: "The Garden", forest: "The Forest", farm: "The Farm" };
+const WORLD_SECONDS = 1.8;
+const WorldBanner = ({ state }: { state: ChaseState }) => {
+  const world = worldAt(state.segments[0].from);
+  // Just past the junction where the world changed: the first moments along the new world's first stretch.
+  const entered = state.passed !== null && worldAt(state.passed.from) !== world;
+  if (!entered || state.end || state.s > state.speed * WORLD_SECONDS) return null;
+  return (
+    <View style={styles.worldRow} pointerEvents="none">
+      <Text style={styles.world} testID="chase-world">
+        {WORLD_NAMES[world]}
+      </Text>
+    </View>
+  );
+};
+
+/** A clean turn, and only a clean turn: a flash over the board, and "Nice!". (Its points go on the score.) */
+const CleanCue = ({ state }: { state: ChaseState }) => {
+  const since = state.cleanAt === null ? Infinity : state.time - state.cleanAt;
+  if (since > CLEAN_CUE_SECONDS || state.end) return null;
+  return (
+    <>
+      {since < CLEAN_FLASH_SECONDS ? <View pointerEvents="none" style={[styles.flash, { opacity: 0.18 * (1 - since / CLEAN_FLASH_SECONDS) }]} /> : null}
+      <View style={styles.cleanRow} pointerEvents="none">
+        <Text style={styles.clean} testID="chase-clean">
+          Nice!
+        </Text>
+      </View>
+    </>
+  );
+};
+
+/** How to play, in words: no arrows anywhere in the game. */
+const HOW_TO: readonly { label: string; how: string; zone?: boolean }[] = [
+  { label: "Lanes", how: "swipe sideways" },
+  { label: "Jump", how: "swipe up" },
+  { label: "Slide", how: "swipe down" },
+  { label: "Turn on the colour", how: "swipe the way it bends", zone: true },
+];
+
+/** How to play, on the start card: each move in plain words, and the turn zone's colours, warm to the perfect green. */
+const HowTo = () => (
+  <View style={styles.howTo} pointerEvents="none" testID="chase-how-to">
+    {HOW_TO.map((item) => (
+      <View key={item.label} style={styles.howItem}>
+        {item.zone ? (
+          <View style={styles.howZone}>
+            {c.zone.map((colour) => (
+              <View key={colour} style={[styles.howSwatch, { backgroundColor: colour }]} />
+            ))}
+          </View>
+        ) : null}
+        <Text style={styles.howLabel}>{item.label}</Text>
+        <Text style={styles.howWhat}>{item.how}</Text>
+      </View>
+    ))}
+  </View>
+);
 
 type StageModule = typeof import("@/world/ChaseStage");
 type Stage = StageModule["ChaseStage"];
@@ -106,8 +199,12 @@ const useStageLoad = () => {
 const StageSlot = ({ stage: LoadedStage, ...props }: StageProps & { stage: Stage | null }) =>
   LoadedStage ? <LoadedStage {...props} /> : <View style={[styles.loadingBoard, { width: props.width, height: props.height }]} />;
 
+const LANE_NAMES = ["left", "middle", "right"] as const;
+
 const Pills = ({ state }: { state: ChaseState }) => (
   <View style={styles.pills} pointerEvents="none">
+    {/* Which lane you're heading for, for the checks: nothing to see. */}
+    <View style={styles.laneMark} testID={`chase-lane-${LANE_NAMES[state.lane + 1]}`} />
     <View style={styles.pill} testID="chase-coins">
       <View style={styles.coinDot} />
       <Text style={styles.pillText}>{state.coins.toLocaleString()}</Text>
@@ -127,6 +224,7 @@ export const ChaseGame = ({
   guard,
   chaseScene,
   autoplay,
+  chaseDrill,
 }: {
   onExit: () => void;
   onLeaderboard?: () => void;
@@ -136,6 +234,8 @@ export const ChaseGame = ({
   chaseScene?: ChasePreview;
   /** Test builds only: a practice run that plays itself to this score, then misses a corner. */
   autoplay?: number;
+  /** Test builds only: a practice run with the corners left to you, or in slow motion. */
+  chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
 }) => {
   const session = useGameSession<ChaseState>("chase");
   const picked = useGameLook("chase");
@@ -146,23 +246,30 @@ export const ChaseGame = ({
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => (chaseScene ? previewChase(chaseScene) : newChase(1)), [chaseScene]);
-  const latest = useLatest({ session, still: !!chaseScene, autoplay, stage, stageFailed, retryStage });
+  const practice = !!autoplay || !!chaseDrill;
+  const latest = useLatest({ session, still: !!chaseScene, practice, lanes: !!chaseDrill?.lanes, cornerDrill: !!chaseDrill?.corners, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
 
-  const step = useMemo(() => (autoplay ? autoStepTo(autoplay) : stepChase), [autoplay]);
-  useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt, step)));
+  const step = useMemo(() => (autoplay ? autoStepTo(autoplay) : chaseDrill?.corners ? straightOnStep : stepChase), [autoplay, chaseDrill?.corners]);
+  // A drill's slow motion. In the corner drill it's only in the turn zones,
+  // where the driver has to swipe in time; between corners the run goes at speed.
+  const slow = chaseDrill?.slow ?? 1;
+  const corners = !!chaseDrill?.corners;
+  useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt * (corners && !inTurnWindow(state) ? 1 : slow), step)));
 
   const start = () => {
-    const { session: current, still, autoplay: auto, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
+    const { session: current, still, practice: unsaved, lanes, cornerDrill, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
     if (current.phase !== "ready" || still) return;
     // Not before the course can be drawn: a tap after a failed load tries it again.
     if (!ready) {
       if (failed) retry();
       return;
     }
-    // A run that plays itself is never saved.
-    current.begin(newChase(newSeed()), !!auto);
+    // A run that plays itself, or a drill, is never saved.
+    // The corner drill is always the same course, so a check knows which way its first corner turns.
+    const seed = cornerDrill ? CORNER_DRILL_SEED : newSeed();
+    current.begin(lanes ? clearFirstStretch(newChase(seed)) : newChase(seed), unsaved);
   };
 
   const move = (way: Swipe) => {
@@ -170,31 +277,33 @@ export const ChaseGame = ({
     setRun((state) => (state ? swipe(state, way) : state));
   };
 
-  // A touch: where it went down, and whether it has swiped since. After a
-  // swipe the same finger can swipe again from where it is.
-  const [touch] = useState(() => ({ x: 0, y: 0 }));
+  // One touch, one action (chaseTouch.ts): a finger that has swiped, or that
+  // started the run, does nothing more until it lifts and comes down again.
+  const [finger] = useState(() => ({ touch: touchDown(0, 0, true) }));
   const hands = useLatest({ start, move });
   const [responder] = useState(() => {
-    const down = (event: GestureResponderEvent) => {
-      touch.x = event.nativeEvent.pageX;
-      touch.y = event.nativeEvent.pageY;
-    };
+    const page = (event: GestureResponderEvent) => [event.nativeEvent.pageX, event.nativeEvent.pageY] as const;
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
       onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
       onPanResponderGrant: (event) => {
+        const starting = latest.current.session.phase !== "playing";
         hands.current.start();
-        down(event);
+        finger.touch = touchDown(...page(event), starting);
       },
       onPanResponderMove: (event) => {
-        const dx = event.nativeEvent.pageX - touch.x;
-        const dy = event.nativeEvent.pageY - touch.y;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
-        hands.current.move(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down");
-        down(event);
+        const moved = touchMove(finger.touch, ...page(event));
+        finger.touch = moved.touch;
+        if (moved.swipe) hands.current.move(moved.swipe);
       },
     });
   });
+
+  // A clean turn is felt as well as seen.
+  const cleanAt = run?.cleanAt ?? null;
+  useEffect(() => {
+    if (cleanAt !== null && !chaseScene) hapticSelect();
+  }, [cleanAt, chaseScene]);
 
   useWebKeys(
     (key, down, event) => {
@@ -248,6 +357,7 @@ export const ChaseGame = ({
             picture={(pick, loaded) => <loaded.CharacterHead look={pick} size={34} />}
             original={art ? <art.CharacterHead look={ORIGINAL_RUNNER} size={34} /> : <View style={styles.loading} />}
           />
+          <HowTo />
           <Text style={styles.after} pointerEvents="none">
             On your heels
           </Text>
@@ -261,7 +371,14 @@ export const ChaseGame = ({
       onLeaderboard={onLeaderboard}
     >
       <StageSlot stage={stage} state={scene} width={width} height={height} look={look} />
-      {phase === "playing" || chaseScene ? <Pills state={scene} /> : null}
+      {phase === "playing" || chaseScene ? (
+        <>
+          <CleanCue state={scene} />
+          {chaseScene ? null : <WorldBanner state={scene} />}
+          <TurnCue state={scene} />
+          <Pills state={scene} />
+        </>
+      ) : null}
     </GameFrame>
   );
 };
@@ -288,4 +405,26 @@ const styles = StyleSheet.create({
   warn: { backgroundColor: c.warn },
   pillText: { fontFamily: fonts.display, fontSize: 15, color: c.pillText },
   coinDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.coin },
+  laneMark: { position: "absolute", left: 0, top: 0, width: 2, height: 2 },
+  cue: { position: "absolute", left: 0, top: 0, width: 2, height: 2 },
+  worldRow: { position: "absolute", left: 0, right: 0, top: "22%", alignItems: "center" },
+  world: { fontFamily: fonts.display, fontSize: 24, color: c.pillText, backgroundColor: c.pill, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.lg, overflow: "hidden" },
+  flash: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: c.flash },
+  cleanRow: { position: "absolute", left: 0, right: 0, top: "30%", alignItems: "center" },
+  clean: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+    color: c.cueInk,
+    backgroundColor: c.cueClean,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    borderRadius: radius.lg,
+    overflow: "hidden",
+  },
+  howTo: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs, marginTop: spacing.sm, maxWidth: 300 },
+  howItem: { alignItems: "center", paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.md, backgroundColor: c.pill, minWidth: 92 },
+  howZone: { flexDirection: "row", gap: 2, marginBottom: 2 },
+  howSwatch: { width: 14, height: 8, borderRadius: 2 },
+  howLabel: { ...typography.caption, fontSize: 12, fontFamily: fonts.display, color: fixedColours.games.text, textAlign: "center" },
+  howWhat: { ...typography.caption, fontSize: 11, color: fixedColours.games.text, opacity: 0.8, textAlign: "center" },
 });

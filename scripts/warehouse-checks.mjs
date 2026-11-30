@@ -5,6 +5,7 @@ import { postToChat } from "./lib/chatCards.mjs";
 import { warehouseMessage } from "./lib/chatMessages.mjs";
 import { jsonPayload } from "./lib/convexExportToBigQuery.mjs";
 import { REPORT_VIEWS } from "./lib/convexWarehouseReports.mjs";
+import { compareWarehouse } from "./lib/warehouseChecks.mjs";
 
 const arg = (name, fallback) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -18,7 +19,6 @@ const location = arg("location", process.env.BQ_LOCATION || "australia-southeast
 const bucket = arg("bucket", process.env.GCS_BACKUP_BUCKET || "");
 const statePath = arg("state", "warehouse-checks-latest.json");
 const DROP_RATIO = Number(process.env.WAREHOUSE_DROP_RATIO || 0.2);
-const NEVER_EMPTY = ["users", "staffProfiles", "events", "attendance", "attendanceMembers", "requests"];
 const stateObject = bucket ? `gs://${bucket}/convex/production/checks/latest.json` : null;
 
 const sh = (cmd, args, allowFail = false) => {
@@ -63,25 +63,15 @@ const run = async () => {
   const counts = rowCounts();
   const views = viewsPresent();
   const previous = previousState();
-  const problems = [];
-
-  for (const table of NEVER_EMPTY) {
-    if (!(table in counts)) problems.push(`table ${table} is missing from ${dataset}`);
-    else if (counts[table] === 0) problems.push(`table ${table} has no rows`);
-  }
-  if (previous?.counts) {
-    for (const [table, before] of Object.entries(previous.counts)) {
-      const after = counts[table];
-      if (after === undefined) {
-        problems.push(`table ${table} was in the last run's snapshot and is gone`);
-      } else if (before > 0 && after < before * (1 - DROP_RATIO)) {
-        problems.push(`table ${table} fell from ${before} to ${after} rows`);
-      }
-    }
-  }
-  for (const view of REPORT_VIEWS) {
-    if (!views.has(view.name)) problems.push(`report view ${view.name} is missing from ${warehouse}`);
-  }
+  const { problems, notes } = compareWarehouse({
+    counts,
+    previousCounts: previous?.counts,
+    views,
+    reportViews: REPORT_VIEWS,
+    dataset,
+    warehouse,
+    dropRatio: DROP_RATIO,
+  });
 
   const summary = [
     `${Object.keys(counts).length} tables in ${dataset}, ${views.size} views in ${warehouse}.`,
@@ -91,19 +81,23 @@ const run = async () => {
   ].join("\n");
   console.log(summary);
 
-  if (problems.length === 0) {
-    saveState({ checkedAt: new Date().toISOString(), counts });
+  for (const note of notes) console.log(`Note (not a problem): ${note.text}`);
+  // A passing run moves the baseline on, so a log that shrank is compared
+  // with this week next time, not with the week before it shrank.
+  if (problems.length === 0) saveState({ checkedAt: new Date().toISOString(), counts });
+  if (problems.length > 0) {
+    console.log(`Warehouse checks found ${problems.length} problem(s):\n${problems.map((p) => `- ${p.text}`).join("\n")}`);
+  } else {
     console.log("Warehouse checks passed.");
-    return;
   }
-  const text = `Warehouse checks found ${problems.length} problem(s):\n${problems.map((p) => `- ${p}`).join("\n")}`;
-  console.log(text);
-  await postToChat({
-    post: warehouseMessage({ problems, dataset, runUrl: process.env.RUN_URL }),
-    dryRun: process.argv.includes("--dry-run"),
-    what: "the warehouse check problems",
-  });
-  process.exit(2);
+  if (problems.length > 0 || notes.length > 0) {
+    await postToChat({
+      post: warehouseMessage({ problems, notes, dataset, runUrl: process.env.RUN_URL }),
+      dryRun: process.argv.includes("--dry-run"),
+      what: problems.length > 0 ? "the warehouse check problems" : "the warehouse check notes",
+    });
+  }
+  if (problems.length > 0) process.exit(2);
 };
 
 run().catch((error) => {

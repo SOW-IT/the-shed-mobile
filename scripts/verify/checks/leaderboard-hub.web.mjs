@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The leaderboard hub, at an iPhone SE's size and a Pro Max's: the Leaderboard
 // opens on one list of every game (its leader, your place, and whether its
-// coins are paying yet), a row opens that game's board, a swipe or the step
-// buttons move between games, and back is the hub. The same hub and boards
+// coins are paying yet), a row opens that game's board, a swipe or a tap on a
+// game's logo moves between games, and back is the hub. The same hub and boards
 // open inside the World's arcade panel from its trophy, with the World still
 // behind. Signed out, the hub says scores need an account and gives no place.
 //
@@ -111,8 +111,9 @@ for (const size of SIZES) {
     await expect("the panel with a board fits the screen", fits());
     await settle();
     await shot("5-arcade-board");
-    await id("leaderboard-next").click();
-    await expect("the panel's next step opens Flap's board", seen("leaderboard-page-flappy"));
+    await expect("the panel shows the row of game logos", seen("leaderboard-logos"));
+    await id("leaderboard-logo-flappy").click();
+    await expect("tapping Flap's logo in the panel opens Flap's board", seen("leaderboard-page-flappy"));
     await id("games-panel-back").click();
     await expect("back from a board in the panel is the hub", seen("leaderboard-hub"));
     await id("games-panel-back").click();
@@ -124,7 +125,7 @@ for (const size of SIZES) {
     // The screen: the hub's rows.
     await page.goto(`${BASE}/games/leaderboard`);
     await expect("the Leaderboard opens on the hub", seen("leaderboard-hub"));
-    await expect("the hub has no board open", (async () => (await page.getByTestId("leaderboard-position").count()) === 0)());
+    await expect("the hub has no board open", (async () => (await page.getByTestId("leaderboard-logos").count()) === 0)());
     await page.getByTestId("leaderboard-hub-leader-runner").getByText(/5,000/).first().waitFor({ timeout: 20_000 }).catch(() => {});
     await expect("Mystic Man's row names its leader and their score", text("leaderboard-hub-leader-runner").then((t) => /\S+.* · 5,000/.test(t)));
     await page.getByTestId("leaderboard-hub-place-runner").getByText(/You/).first().waitFor({ timeout: 20_000 }).catch(() => {});
@@ -135,12 +136,15 @@ for (const size of SIZES) {
     await expect("a board with 10 players has no waiting mark", (async () => (await page.getByTestId("leaderboard-hub-waiting-runner").count()) === 0)());
     await expect("no sideways scroll on the hub", page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 
-    // A row opens the board; the title is the game, and the position replaces the tabs.
+    // A row opens the board; the title is the game, and the row of logos lights its own.
     await id("leaderboard-hub-runner").click();
     await expect("a hub row opens that game's board", seen("leaderboard-page-runner"));
     await expect("the board's link is the game's", page.waitForURL(/game=runner/, { timeout: 10_000 }).then(() => true, () => false));
     await expect("the title is the game", text("leaderboard-title").then((t) => t === "Mystic Man"));
-    await expect("the position says 2 of the games", text("leaderboard-position").then((t) => /^2 of \d+$/.test(t.trim())));
+    const lit = (game) => page.getByTestId(`leaderboard-logo-${game}`).getAttribute("aria-selected").then((v) => v === "true");
+    await expect("Mystic Man's logo is the lit one", lit("runner"));
+    await expect("the other logos aren't lit", lit("shooter").then((on) => !on));
+    await expect("each logo is named for its game's leaderboard", page.getByTestId("leaderboard-logo-flappy").getAttribute("aria-label").then((v) => v === "Flap leaderboard"));
     await expect("the board keeps its podium", seen("leaderboard-podium", 30_000));
 
     // A swipe left is the next game; a swipe right comes back.
@@ -164,16 +168,23 @@ for (const size of SIZES) {
     const swiped = await seen("leaderboard-page-flappy");
     await expect(`a swipe left opens the next game's board (Flap); the page heard ${await heard()}`, swiped);
     await expect("the title follows the swipe", text("leaderboard-title").then((t) => t === "Flap"));
-    await expect("the position follows the swipe", text("leaderboard-position").then((t) => /^3 of \d+$/.test(t.trim())));
+    await expect("the lit logo follows the swipe", lit("flappy"));
     await settle();
     await shot("6-swiped");
     await swipe(w * 0.15, w * 0.85);
     await expect("a swipe right goes back a game", seen("leaderboard-page-runner"));
-    // The step buttons, for where there's no swiping.
-    await id("leaderboard-previous").click();
-    await expect("the previous step opens Sky Shooter's board", seen("leaderboard-page-shooter"));
-    await expect("the first game has no previous step", id("leaderboard-previous").isDisabled());
-    for (const button of ["leaderboard-previous", "leaderboard-next", "leaderboard-back"]) {
+    // A tap on a logo jumps straight to that game, however far along it is.
+    await id("leaderboard-logo-shooter").click();
+    await expect("tapping Sky Shooter's logo opens its board", seen("leaderboard-page-shooter"));
+    await expect("the title follows the tap", text("leaderboard-title").then((t) => t === "Sky Shooter"));
+    await expect("and so does the lit logo", lit("shooter"));
+    await id("leaderboard-logo-hop").click();
+    await expect("tapping Hop's logo opens its board", seen("leaderboard-page-hop"));
+    await expect("the link follows the tap", page.waitForURL(/game=hop/, { timeout: 10_000 }).then(() => true, () => false));
+    const logoBox = await id("leaderboard-logo-hop").boundingBox();
+    await expect("the lit logo is on screen", logoBox !== null && logoBox.x >= 0 && logoBox.x + logoBox.width <= size.viewport.width);
+    await expect("no sideways scroll on a board", page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    for (const button of [...(await page.getByTestId(/^leaderboard-logo-/).evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")))), "leaderboard-back"]) {
       const box = await id(button).boundingBox();
       await expect(`${button} is a 44pt target (${Math.round(box?.width ?? 0)}×${Math.round(box?.height ?? 0)})`, box !== null && box.width >= 44 && box.height >= 44);
     }
