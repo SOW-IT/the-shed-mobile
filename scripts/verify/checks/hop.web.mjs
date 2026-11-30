@@ -297,8 +297,23 @@ await run("phone-touch", { width: 390, height: 844 }, async (page) => {
   const cdp = await page.context().newCDPSession(page);
   // Each point is [x, y] (its place in the list is its id) or [x, y, id].
   // A touchEnd listing points lifts just those; with none it lifts them all.
-  const finger = (type, points) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y, id], i) => ({ x, y, id: id ?? i })) });
+  // Touch listeners are passive, so the browser answers before the page has
+  // handled the touch: each waits until the page has seen it, or the clock
+  // could step frames first.
+  const finger = async (type, points) => {
+    await page.evaluate(() => {
+      window.__hopTouchSeen = new Promise((done) => {
+        const seen = () => {
+          for (const name of ["touchstart", "touchmove", "touchend", "touchcancel"]) window.removeEventListener(name, seen, true);
+          done();
+        };
+        for (const name of ["touchstart", "touchmove", "touchend", "touchcancel"]) window.addEventListener(name, seen, true);
+      });
+    });
+    await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y, id], i) => ({ x, y, id: id ?? i })) });
+    await page.evaluate(() => window.__hopTouchSeen);
+    await drawn(page);
+  };
   await steering(page, "touch screen", async (note) => {
     const board = await id(page, "hop-scene").boundingBox();
     const y = board.y + board.height * 0.7;

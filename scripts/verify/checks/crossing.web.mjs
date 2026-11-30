@@ -67,7 +67,17 @@ const until = async (page, ok, ms = 8000) => {
   }
   return ok();
 };
-const scoreIs = (page, wanted) => until(page, async () => (await score(page)) === wanted);
+/** A coin's points (crossingTuning.ts, coinPoints). Rows past the start can hold one, so a hop forward scores 1 or 1 + this. */
+const COIN_POINTS = 2;
+/** A hop forward from `from` points: one row, and the coin on it if there was one. Resolves to the new score, or null. */
+const hoppedForward = async (page, from) => {
+  let now = null;
+  const ok = await until(page, async () => {
+    now = await score(page);
+    return now === from + 1 || now === from + 1 + COIN_POINTS;
+  });
+  return ok ? now : null;
+};
 /** A hop that doesn't change the score or where you are across: long enough for it to land. */
 const settle = (page) => page.waitForTimeout(1200);
 
@@ -93,7 +103,8 @@ await run("play", async (page) => {
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ArrowUp");
   await expect(page, "a key starts the run", id(page, "character-picker-crossing").waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false));
-  await expect(page, "the key that starts the run is its first hop", scoreIs(page, 1));
+  const first = await hoppedForward(page, 0);
+  await expect(page, "the key that starts the run is its first hop", first !== null);
 
   // One touch, one hop: a tap is a hop forward, a point. (The two rows
   // after the start are grass: sideways and back there are safe.)
@@ -101,13 +112,16 @@ await run("play", async (page) => {
   const y = area.y + area.height * 0.6;
   const x = area.x + area.width * 0.3;
   await page.mouse.click(x, y);
-  await expect(page, "a tap hops forward one row, a point", scoreIs(page, 2));
+  // Before #672 this wanted exactly 2, and a coin on row 2 (about 1 run in 5) made it 4: the wait
+  // ran past the 7 seconds without progress that end a run, and every step after failed.
+  const tapped = await hoppedForward(page, first ?? 1);
+  await expect(page, `a tap hops forward one row, a point or a coin's more (${first} → ${tapped})`, tapped !== null);
   await settle(page);
-  await expect(page, `a tap is one hop, not two (score ${await score(page)})`, (await score(page)) === 2);
+  await expect(page, `a tap is one hop, not two (score ${await score(page)})`, (await score(page)) === tapped);
   const middle = await playerX(page);
   await page.keyboard.press("ArrowDown");
   await settle(page);
-  await expect(page, "hopping back keeps the furthest row as the score", (await score(page)) === 2);
+  await expect(page, "hopping back keeps the furthest row as the score", (await score(page)) === tapped);
   await page.keyboard.press("ArrowLeft");
   await expect(page, "ArrowLeft hops one square left", hoppedOne(middle, -1));
   await settle(page);

@@ -87,8 +87,8 @@ describe("planCiVerify", () => {
     const result = plan(["src/theme.ts"]);
     expect(result.tier).toBe("full");
     expect(result.checks.map((check) => check.name)).toEqual(["hop", "coins", "mahjong", "pews"]);
-    // Capped at 8 (MAX_SCREEN_SHARDS): at 4 a core change ran past the job's 30 minutes (#662).
-    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).length).toBe(8);
+    // Capped at 6 (MAX_SCREEN_SHARDS): at 4 a core change ran past the job's 30 minutes (#662).
+    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).length).toBe(6);
   });
 
   test("a changed check runs three times in a job of its own, with no screens", () => {
