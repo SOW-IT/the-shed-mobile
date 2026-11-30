@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.68] - 2026-11-30
+
+### Changed
+- **The backyard's evening notification reads as one sentence.** It used to join its parts with dots ("2 plants need water · 3 ready to harvest"). Now it says "2 plants need water and 3 are ready to harvest", with commas and "and" when the animals have news too. The lint rule against dot separators no longer has an exception.
+
+## [2.14.67] - 2026-11-30
+
+### Changed
+- CI starts fewer jobs for each PR. Lint, typecheck, knip, Expo versions and every unit test run in the one `ci` job, where they were seven jobs. The Web sweep and Verify web are planned in one job, where they were two. On a PR, Verify web's screen jobs open the PR's screens as all four roles and stand in for the Sweep screens jobs, so each route opens 6 times where it opened 8, in fewer jobs. Behaviour checks are packed into jobs of about seven minutes.
+- The sweep and Verify web's screens split across up to 6 jobs, one limit for both (it was 4), and CI's slow setup steps have their own time limits, so a stall fails in minutes.
+
+## [2.14.66] - 2026-11-30
+
+### Changed
+- The World's chat is kept for a week instead of an hour, ready for the log to page back through it. A room keeps up to 150 lines from any one hour, so a busy week isn't cut short, and lines older than a week are cleared in batches. Speech bubbles still last as they did.
+
 ## [2.14.65] - 2026-11-30
 
 ### Fixed

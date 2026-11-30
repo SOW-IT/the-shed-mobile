@@ -77,6 +77,19 @@ describe("shardScreens", () => {
     expect(shardScreens(["out", "leader"], ["/a"], { index: 2, total: 2 })).toEqual([{ role: "leader", routes: ["/a"] }]);
   });
 
+  test("a screen goes to the same shard whichever roles a run opens, so before and after pairs meet (verify --all-roles)", () => {
+    for (let index = 1; index <= 3; index++) {
+      const shard = { index, total: 3 };
+      const before = shardScreens(["out", "admin"], routes, shard);
+      const after = shardScreens(roles, routes, shard);
+      for (const { role, routes: picked } of before) expect(after.find((pass) => pass.role === role)?.routes, `${role} in ${index}/3`).toEqual(picked);
+    }
+  });
+
+  test("takes sweep.mjs's [name, email] roles as well as names", () => {
+    expect(shardScreens([["admin", "a@x"]], ["/a", "/b", "/c", "/d"], { index: 1, total: 4 })).toEqual([{ role: ["admin", "a@x"], routes: ["/b"] }]);
+  });
+
   test("one shard of one is the whole sweep", () => {
     expect(shardScreens(roles, routes, { index: 1, total: 1 })).toEqual(roles.map((role) => ({ role, routes })));
   });

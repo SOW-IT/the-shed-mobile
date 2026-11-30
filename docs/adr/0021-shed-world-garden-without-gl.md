@@ -285,14 +285,15 @@ home also invites them in. An offline invite is the same push with
 
 Coins live on `worldWallets` (balance, what you own, today's earnings) with
 every change in `coinLedger`. Since 2.12.49 games pay only for a top-3 place
-on the game's leaderboard (1st 50, 2nd 25, 3rd 10, `PLACE_COINS`), when a run
+on the game's leaderboard (1st 30, 2nd 20, 3rd 10, `PLACE_COINS`; 50, 25 and
+10 until 2.14.63, and what those paid still counts), when a run
 becomes your best and lands you there. The board is the one the app shows:
 one per game for everyone, not per staff year, named by the game's last
 reset (`boardOf`), so a wipe starts a new board. A board pays a place at most
-once and a climb pays the difference, so it pays one person at most 50 in
+once and a climb pays the difference, so it pays one person at most 30 in
 all; each payout's ledger row carries its `place` and `board`. A run pays
 once, by run id, and a resent run gets the same answer. With every board
-capped at 50 a person, the old daily cap had nothing left to limit and went.
+capped at 30 a person, the old daily cap had nothing left to limit and went.
 Before 2.12.49 runs paid 10 or 20 coins for passing a score; those ledger
 rows have no board and count against none. The phone queues each game's best
 unpublished run, the only run that could pay. Buying reads the wallet on the
@@ -308,7 +309,7 @@ What each new action writes:
 | `travel` to a home | as any travel, plus the home room the first time | the act bucket |
 | `buy` | 2: wallet, ledger (3 with the wallet made on first use) | once per tap |
 | `placeItem`, `moveItem`, `removeItem`, `setWallpaper` | 1: the home row, bucket included (2 the first time, making it) | 6 at once, one a second after |
-| A paying run in `submitScores` | 2: wallet, ledger (a run already paid writes nothing) | 50 coins a person per game board, ever |
+| A paying run in `submitScores` | 2: wallet, ledger (a run already paid writes nothing) | 30 coins a person per game board, ever |
 
 A player decorating flat out writes at most 60 documents a minute, and
 decorating replaces walking, so it doesn't add to the 152 above.
