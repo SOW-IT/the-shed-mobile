@@ -30,7 +30,7 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
   },
   chase: {
     title: "Garden Dash",
-    blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes and take the corners, up to jump, down to slide. Trip twice and they catch you.",
+    blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes, up to jump, down to slide. Where the paving changes colour before a corner, swipe the way it turns; on the green, it's perfect. Trip twice and they catch you.",
   },
   crossing: {
     title: "Crossing",

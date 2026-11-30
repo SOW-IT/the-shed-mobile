@@ -14,7 +14,15 @@ import { useCallback, useRef, useState } from "react";
 
 export default function GameScreen() {
   const router = useRouter();
-  const { game, preview, start, autoplay, hang } = useLocalSearchParams<{ game: string; preview?: string; start?: string; autoplay?: string; hang?: string }>();
+  const { game, preview, start, autoplay, drill, slow, hang } = useLocalSearchParams<{
+    game: string;
+    preview?: string;
+    start?: string;
+    autoplay?: string;
+    drill?: string;
+    slow?: string;
+    hang?: string;
+  }>();
   // Test builds can open Mystic Man on a still board of chosen obstacles
   // (?preview=double,hang), or Swoop on a still moment of a run
   // (?preview=dive), or Hop on one (?preview=spring), for screenshots. Never
@@ -34,6 +42,15 @@ export default function GameScreen() {
   const startScore = testBuild ? practiceStart(start) : undefined;
   // And Hop, Garden Dash, Crossing or Slicer on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
+  // And Garden Dash on a practice run for the checks: the corners left to the
+  // driver (?drill=corners), a first stretch with nothing on it for the
+  // lane checks (?drill=lanes), in slow motion (?slow=0.2; in the corner
+  // drill, only in the turn zones).
+  const slowTo = Number(slow);
+  const chaseDrill =
+    testBuild && game === "chase" && (drill === "corners" || drill === "lanes" || slow !== undefined)
+      ? { corners: drill === "corners", lanes: drill === "lanes", slow: Number.isFinite(slowTo) && slowTo > 0 && slowTo <= 1 ? slowTo : 1 }
+      : undefined;
   // The leaderboard opens on top of the game; the game waits behind it.
   const [focused, setFocused] = useState(true);
   useFocusEffect(
@@ -78,6 +95,7 @@ export default function GameScreen() {
       slicerScene={slicerScene}
       hang={hangStart}
       autoplay={autoplayTo}
+      chaseDrill={chaseDrill}
       startScore={startScore}
       guard={{ onPlayingChange: setPlaying, leaveAsks, onStay }}
       onExit={exit}

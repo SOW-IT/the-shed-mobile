@@ -2,33 +2,50 @@ import { describe, expect, test } from "vitest";
 import { CURRENT_GAME_VERSION, SCORE_LIMITS, scoreProblem } from "../../../shared/games";
 import { isValidLook, JOSH_QUEK, WILFRED } from "../../../shared/world";
 import {
+  afterCorner,
   airTime,
   autopilot,
   autoStep,
+  autoStepEarly,
   autoStepTo,
+  chainGap,
+  clearFirstStretch,
   CHASE_PREVIEWS,
   hitAt,
+  inCleanWindow,
   inTurnWindow,
   isChasePreview,
   jumpLead,
+  lanePitLength,
+  lateRoom,
   makeSegment,
+  outOf,
+  outsOf,
   maxPointsPerSecond,
   newChase,
   occupiedLanes,
+  pathHalf,
   previewChase,
   rowSpacing,
+  scoreOf,
   segmentEnd,
   skyAt,
   slideLead,
   speedAt,
   stepChase,
   swipe,
+  turnCue,
+  turnsOf,
   turnWindow,
   warned,
+  waysOf,
   type ChaseState,
+  type Exit,
   type Row,
   type Segment,
+  type Way,
 } from "./chase";
+import { CLEAN_TURN, cleanWindow, readSideways, turnQuality } from "./chaseCorners";
 import { CHASE } from "./chaseTuning";
 
 const DT = 1 / 60;
@@ -67,6 +84,15 @@ describe("speed", () => {
     expect(speedAt(CHASE.speed.rise * 3)).toBeGreaterThan(CHASE.speed.top - 1);
   });
 
+  test("a run is fast within the first 45 seconds: most of the way to its top speed", () => {
+    const { start, top } = CHASE.speed;
+    const at30 = run(newChase(4), 30, autoStep);
+    const at45 = run(at30, 15, autoStep);
+    expect(at30.end).toBeNull();
+    expect(at30.speed).toBeGreaterThan(start + (top - start) * 0.55);
+    expect(at45.speed).toBeGreaterThan(start + (top - start) * 0.75);
+  });
+
   test("a run speeds up as it goes", () => {
     const later = run(newChase(4), 20, autoStep);
     expect(later.over).toBe(false);
@@ -76,9 +102,8 @@ describe("speed", () => {
 
 describe("the track", () => {
   const segmentsOf = (seed: number, count: number) => {
-    const rng = { seed };
-    const out: Segment[] = [];
-    for (let i = 0; i < count; i++) out.push(makeSegment(rng, i, out[i - 1] ?? null));
+    const out: Segment[] = [makeSegment(seed)];
+    while (out.length < count) out.push(outOf(out[out.length - 1], out[out.length - 1].turn));
     return out;
   };
 
@@ -86,34 +111,165 @@ describe("the track", () => {
     expect(segmentsOf(9, 6)).toEqual(segmentsOf(9, 6));
   });
 
-  test("segments join end to start, turning a quarter at each corner", () => {
+  test("segments join end to start, turning a quarter at each corner (or none, straight on)", () => {
     const segs = segmentsOf(3, 12);
     for (let i = 1; i < segs.length; i++) {
       const end = segmentEnd(segs[i - 1]);
       expect(segs[i].x).toBeCloseTo(end.x);
       expect(segs[i].z).toBeCloseTo(end.z);
       expect(segs[i].heading).toBe(segs[i - 1].heading + segs[i - 1].turn);
+      expect(segs[i].entry).toBe(segs[i - 1].turn);
       expect(segs[i].from).toBeCloseTo(segs[i - 1].from + segs[i - 1].length);
     }
+  });
+
+  test("corners come every few seconds at every speed, and the path winds: never three corners the same way", () => {
+    const { minSeconds, maxSeconds } = CHASE.segment;
+    for (let seed = 1; seed <= 20; seed++) {
+      const segs = segmentsOf(seed, 40);
+      segs.slice(1).forEach((seg, i) => {
+        const seconds = seg.length / speedAt(seg.from);
+        expect(seconds).toBeGreaterThan(minSeconds - 0.2);
+        expect(seconds).toBeLessThan(maxSeconds + 0.2);
+        const before = segs[i];
+        const corner = (s: Segment) => s.exits.length === 1;
+        if (i > 0 && corner(seg) && corner(before) && corner(segs[i - 1]) && before.turn === segs[i - 1].turn) expect(seg.turn).not.toBe(before.turn);
+      });
+    }
+  });
+
+  test("junctions: mostly corners, with T-junctions, three-ways and side forks; never two splits in a row, none at the start", () => {
+    const shapes = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const segs = segmentsOf(seed, 30);
+      expect(segs[0].exits.length).toBe(1);
+      expect(segs[1].exits.length).toBe(1);
+      segs.forEach((seg, i) => {
+        const ways = waysOf(seg);
+        shapes.add(ways.join());
+        expect(ways).toContain(seg.turn);
+        expect([...ways].sort((a, b) => a - b)).toEqual(ways);
+        if (i > 0 && seg.exits.length > 1) expect(segs[i - 1].exits.length).toBe(1);
+        // A split's ways differ: one has more coins on it, another more in your way.
+        const flavours = seg.exits.map((exit) => exit.flavour);
+        if (seg.exits.length === 1) expect(flavours).toEqual(["plain"]);
+        else {
+          expect(flavours.filter((f) => f === "coins").length).toBe(1);
+          expect(flavours.filter((f) => f === "rough").length).toBe(1);
+        }
+      });
+    }
+    expect([...shapes].sort()).toEqual(["-1", "-1,0", "-1,0,1", "-1,1", "0,1", "1"]);
+  });
+
+  test("a coins branch has more coins on it than a rough one, and a rough one more in the way", () => {
+    const totals = { coins: { coins: 0, rows: 0, length: 0 }, rough: { coins: 0, rows: 0, length: 0 }, plain: { coins: 0, rows: 0, length: 0 } };
+    // Every way out of each junction along the path as laid, twelve junctions a seed.
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const parent of segmentsOf(seed, 12)) {
+        for (const seg of outsOf(parent)) {
+          totals[seg.flavour].coins += seg.coins.length;
+          totals[seg.flavour].rows += seg.rows.length;
+          totals[seg.flavour].length += seg.length;
+        }
+      }
+    }
+    const per = (f: keyof typeof totals, what: "coins" | "rows") => totals[f][what] / totals[f].length;
+    expect(per("coins", "coins")).toBeGreaterThan(per("rough", "coins") * 2);
+    expect(per("rough", "rows")).toBeGreaterThan(per("coins", "rows"));
   });
 
   test("every row leaves a way through, spaced far enough apart to reach it, and clear of corners", () => {
     for (let seed = 1; seed <= 40; seed++) {
       for (const seg of segmentsOf(seed, 15)) {
-        expect(seg.rows[0]?.s ?? Infinity).toBeGreaterThanOrEqual(seg.id === 0 ? CHASE.runUp : CHASE.afterCorner);
+        expect(seg.rows[0]?.s ?? Infinity).toBeGreaterThanOrEqual(seg.id === 0 ? CHASE.runUp : afterCorner(speedAt(seg.from)));
+        expect(seg.zone).toBe(turnWindow(speedAt(seg.from + seg.length)));
         seg.rows.forEach((r, i) => {
-          // A wall never fills all three lanes; gaps and branches have their own way through.
+          // A wall never fills all three lanes; streams and branches have their own way through.
           if (r.kind === "wall") expect(r.lanes.filter(Boolean).length).toBeLessThan(3);
           const speed = speedAt(seg.from + r.s);
           const next = seg.rows[i + 1];
-          if (next) expect(next.s - r.s).toBeGreaterThanOrEqual(rowSpacing(speed) - 1e-9);
-          expect(r.s + r.length).toBeLessThan(seg.length - turnWindow(speedAt(seg.from + seg.length)));
+          // A reaction's run from one row's start to the next, and from a long pit's end. A chain's
+          // next link is closer: a beat to land, slide or change lanes after this one ends.
+          if (next && !next.chain) expect(next.s - r.s).toBeGreaterThanOrEqual(rowSpacing(speed) - 1e-9);
+          if (next && !next.chain) expect(next.s - (r.s + r.length)).toBeGreaterThanOrEqual(rowSpacing(speed) - CHASE.obstacles.gap.length - 1e-9);
+          if (next?.chain) expect(next.s - (r.s + r.length)).toBeGreaterThanOrEqual(chainGap(speed, "jump") - 1e-9);
+          // Nothing in the turn zone, or the half second's run before it.
+          expect(r.s + r.length).toBeLessThan(seg.length - seg.zone - speed * 0.4);
         });
-        // A gap can always be jumped from where the autopilot takes off.
-        for (const gap of seg.rows.filter((r) => r.kind === "gap")) {
+        // A stream, or a pit across the path, can always be jumped from where the autopilot takes off.
+        for (const gap of seg.rows.filter((r) => r.kind === "gap" || (r.kind === "pit" && r.lanes.every(Boolean)))) {
           const speed = speedAt(seg.from + gap.s);
+          expect(gap.length).toBe(CHASE.obstacles[gap.kind].length);
           expect(speed * airTime() - jumpLead(speed)).toBeGreaterThan(gap.length);
         }
+        // A pit in some lanes leaves a lane, and is too long to jump: you go round.
+        for (const pit of seg.rows.filter((r) => r.kind === "pit" && r.lanes.includes(false))) {
+          const speed = speedAt(seg.from + pit.s);
+          expect(pit.lanes.filter(Boolean).length).toBeLessThan(3);
+          expect(pit.length).toBe(lanePitLength(speed));
+          expect(pit.length - 2 * CHASE.obstacles.pit.forgive).toBeGreaterThan(speed * (1 + CLEAN_TURN.boost) * airTime());
+        }
+      }
+    }
+  });
+
+  test("chains: none until every kind of row has come on its own, then more and longer as the run goes on, and the autopilot gets through them", () => {
+    const early = { chained: 0, rows: 0 };
+    const late = { chained: 0, rows: 0, longest: 0 };
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const seg of segmentsOf(seed, 40)) {
+        let run = 0;
+        for (const r of seg.rows) {
+          const d = seg.from + r.s;
+          if (d < CHASE.chains.from) expect(r.chain).toBeUndefined();
+          const bucket = d < 1500 ? early : late;
+          bucket.rows++;
+          if (r.chain) bucket.chained++;
+          run = r.chain ? run + 1 : 0;
+          late.longest = Math.max(late.longest, run);
+          if (r.chain) kinds.add(r.kind);
+        }
+      }
+    }
+    expect(early.chained / early.rows).toBeLessThan(late.chained / late.rows);
+    expect(late.longest).toBeGreaterThanOrEqual(2);
+    expect([...kinds].sort()).toEqual(["branch", "fence", "wall"]);
+    // Through chains at every speed: far enough that they're long and fast.
+    for (let seed = 1; seed <= 12; seed++) {
+      let state = newChase(seed);
+      while (state.distance < 5000 && state.end === null) state = autoStep(state, DT);
+      expect({ seed, end: state.end, stumbled: state.stumbledAt }).toEqual({ seed, end: null, stumbled: null });
+    }
+  });
+
+  test("each kind of chain can be passed at every speed, tight as the generator lays it: over then under, round then over, under then round", () => {
+    /** The distance run at which the run's speed is `speed`. */
+    const distanceFor = (speed: number) =>
+      speed >= CHASE.speed.top ? 1e6 : -CHASE.speed.rise * Math.log(1 - (speed - CHASE.speed.start) / (CHASE.speed.top - CHASE.speed.start));
+    const at = 30;
+    const patterns: { name: string; first: Row; next: (end: number, speed: number) => Row }[] = [
+      { name: "jump then slide", first: row("fence", at), next: (end, v) => ({ ...row("branch", end + chainGap(v, "slide")), id: 900, chain: true }) },
+      { name: "stream then slide", first: row("gap", at), next: (end, v) => ({ ...row("branch", end + chainGap(v, "slide")), id: 900, chain: true }) },
+      { name: "lane change then jump", first: row("wall", at, [false, true, true]), next: (end, v) => ({ ...row("fence", end + chainGap(v, "jump")), id: 900, chain: true }) },
+      { name: "slide then lane change", first: row("branch", at), next: (end, v) => ({ ...row("wall", end + chainGap(v, "dodge"), [false, true, false]), id: 900, chain: true }) },
+    ];
+    for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top - 0.01]) {
+      for (const { name, first, next } of patterns) {
+        const second = next(first.s + first.length, speed);
+        // Starting in the middle lane, a reaction's run before the first row.
+        let state = onRows([first, second], { s: at - rowSpacing(speed), distance: distanceFor(speed), lane: 0, laneX: 0 });
+        for (let i = 0; i < 60 * 6 && state.end === null && state.s < second.s + second.length + 2; i++) state = autoStep(state, DT);
+        expect({ speed, name, end: state.end?.kind ?? null, stumbled: state.stumbledAt }).toEqual({ speed, name, end: null, stumbled: null });
+      }
+    }
+  });
+
+  test("a chain never runs into a turn zone: its last link ends before the clear run-up to the corner", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const seg of segmentsOf(seed, 40)) {
+        for (const r of seg.rows.filter((x) => x.chain)) expect(r.s + r.length).toBeLessThan(seg.length - seg.zone);
       }
     }
   });
@@ -125,25 +281,166 @@ describe("the track", () => {
           expect(CHASE.lanes).toContain(coin.lane);
           const inside = seg.rows.find((r) => r.kind !== "gap" && coin.s > r.s - CHASE.half && coin.s < r.s + r.length + CHASE.half);
           expect(inside).toBeUndefined();
+          // And never in a turn zone, where a swipe is a turn.
+          expect(coin.s).toBeLessThan(seg.length - seg.zone);
         }
       }
     }
   });
 
-  test("a careful player can always get through: the autopilot runs far on every seed without a trip", () => {
+  test("some coin lines cross to the next lane, with room to change lanes", () => {
+    let crossings = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const seg of segmentsOf(seed, 10)) {
+        const line = [...seg.coins].filter((coin) => coin.y === CHASE.coins.lift).sort((a, b) => a.s - b.s);
+        line.slice(1).forEach((coin, i) => {
+          const before = line[i];
+          if (coin.s - before.s > 12 || coin.lane === before.lane) return;
+          crossings++;
+          expect(Math.abs(coin.lane - before.lane)).toBe(1);
+          expect(coin.s - before.s).toBeGreaterThanOrEqual(speedAt(seg.from + coin.s) * 0.18);
+        });
+      }
+    }
+    expect(crossings).toBeGreaterThan(5);
+  });
+
+  /** A run that takes a way of its own at every split: the path as laid, or the nth other way. */
+  const choosing = (pick: number, step: (s: ChaseState, dt: number) => ChaseState) => (state: ChaseState, dt: number) => {
+    const seg = state.segments[0];
+    const turns = turnsOf(seg);
+    if (seg.exits.length > 1 && state.turnQueued === 0 && inCleanWindow(state)) {
+      const ways = waysOf(seg);
+      const way = ways[(seg.id + pick) % ways.length];
+      if (way === 0) return stepChase(state, dt);
+      if (turns.includes(way)) return stepChase(swipe(state, way < 0 ? "left" : "right"), dt);
+    }
+    if (seg.exits.length > 1 && inTurnWindow(state)) return stepChase(state, dt);
+    return step(state, dt);
+  };
+
+  test("a careful player can always get through: the autopilot runs far on every seed without a trip, turning clean or early", () => {
     for (let seed = 1; seed <= 30; seed++) {
-      let state = newChase(seed);
-      while (state.distance < 3000 && !state.over && state.end === null) state = autoStep(state, DT);
-      expect({ seed, end: state.end, stumbled: state.stumbledAt }).toEqual({ seed, end: null, stumbled: null });
-      expect(state.distance).toBeGreaterThanOrEqual(3000);
+      for (const step of [autoStep, autoStepEarly]) {
+        let state = newChase(seed);
+        while (state.distance < 3000 && !state.over && state.end === null) state = step(state, DT);
+        expect({ seed, end: state.end, stumbled: state.stumbledAt }).toEqual({ seed, end: null, stumbled: null });
+        expect(state.distance).toBeGreaterThanOrEqual(3000);
+      }
     }
   });
 
-  test("the autopilot also gets through at top speed", () => {
+  test("every branch is passable: whichever way a run goes at each split, it gets through", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const pick of [0, 1, 2]) {
+        let state = newChase(seed);
+        const step = choosing(pick, autoStep);
+        const headings = new Set<number>();
+        while (state.distance < 4000 && state.end === null) {
+          state = step(state, DT);
+          headings.add(state.segments[0].heading);
+        }
+        expect({ seed, pick, end: state.end, stumbled: state.stumbledAt }).toEqual({ seed, pick, end: null, stumbled: null });
+        expect(headings.size).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  test("the autopilot also gets through at top speed, in a clean turn's burst", () => {
     let state = newChase(77);
-    while (state.distance < 9000 && state.end === null) state = autoStep(state, DT);
+    let bursts = 0;
+    while (state.distance < 9000 && state.end === null) {
+      state = autoStep(state, DT);
+      if (state.speed > CHASE.speed.top) bursts++;
+    }
     expect(state.end).toBeNull();
+    expect(state.stumbledAt).toBeNull();
     expect(state.speed).toBeGreaterThan(CHASE.speed.top - 1);
+    expect(bursts).toBeGreaterThan(60);
+  });
+
+  test("the world ahead never changes at a turn: what was laid past a corner, and down every way of a split, is what's there after it", () => {
+    /** Every segment within `reach` of a point `from` along a segment, down every way out, by id. */
+    const tree = (seg: Segment, from: number, reach: number, out = new Map<number, Segment>()) => {
+      out.set(seg.id, seg);
+      const left = reach - (seg.length - from);
+      if (left > 0) for (const next of outsOf(seg)) tree(next, 0, left, out);
+      return out;
+    };
+    let corners = 0;
+    const splits = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const pick of [0, 1, 2]) {
+        let state = newChase(seed);
+        const step = choosing(pick, autoStep);
+        // The ways taken so far, to lay the path again from nothing but the seed.
+        const taken: Way[] = [];
+        while (state.distance < 2500 && state.end === null) {
+          const before = state;
+          state = step(state, DT);
+          if (state.segments[0].id === before.segments[0].id) continue;
+          const junction = before.segments[0];
+          const way = state.segments[0].entry;
+          taken.push(way);
+          // Everything in sight down every way before the junction (and further), and after it.
+          const ahead = tree(junction, before.s, CHASE.drawAhead * 1.5);
+          const now = tree(state.segments[0], state.s, CHASE.drawAhead);
+          for (const [id, seg] of now) if (ahead.has(id)) expect(seg).toEqual(ahead.get(id));
+          // Down the way taken, nothing that was in sight is missing.
+          for (const [id, seg] of tree(state.segments[0], state.s, CHASE.drawAhead - (junction.length - before.s) - 1)) expect(ahead.get(id)).toEqual(seg);
+          // And laid again from the seed and the ways taken alone, the path is the same.
+          let fresh = makeSegment(seed);
+          for (const w of taken) fresh = makeSegment(seed, fresh, w);
+          expect(fresh).toEqual(state.segments[0]);
+          expect(state.segments[0].entry).toBe(state.segments[0].heading - junction.heading);
+          // The ways not taken are still what they were, for the look back.
+          expect(state.passed?.others).toEqual(outsOf(junction).filter((seg) => seg.entry !== way));
+          if (junction.exits.length === 1) corners++;
+          else splits.add(`${waysOf(junction).join()}>${way}`);
+        }
+        expect(state.end).toBeNull();
+      }
+    }
+    expect(corners).toBeGreaterThan(100);
+    // Each way of each kind of split was taken: left and right at a T, all three at a three-way, both at each side fork.
+    expect([...splits].sort()).toEqual(["-1,0,1>-1", "-1,0,1>0", "-1,0,1>1", "-1,0>-1", "-1,0>0", "-1,1>-1", "-1,1>1", "0,1>0", "0,1>1"]);
+  });
+
+  test("the corner drill's course (seed 1, in ChaseGame) turns right at its first corner, which the iOS check swipes for", () => {
+    expect(waysOf(newChase(1).segments[0])).toEqual([1]);
+  });
+
+  test("a test build's lane drill clears the first stretch, and only that", () => {
+    const start = newChase(3);
+    const drill = clearFirstStretch(start);
+    expect(drill.segments[0].rows).toEqual([]);
+    expect(drill.segments[0].coins).toEqual([]);
+    expect(drill.segments.slice(1)).toEqual(start.segments.slice(1));
+    expect(start.segments[0].rows.length).toBeGreaterThan(0);
+  });
+
+  test("the same seed and the same choices give the same run", () => {
+    const play = () => {
+      let state = newChase(21);
+      const step = choosing(1, autoStep);
+      while (state.distance < 1500 && state.end === null) state = step(state, DT);
+      return state;
+    };
+    expect(play()).toEqual(play());
+  });
+
+  test("there's fair warning of every corner: its zone is a second's run or so, at every speed", () => {
+    for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top]) {
+      expect(turnWindow(speed) / speed).toBeGreaterThanOrEqual(CHASE.turnSeconds);
+      // And all of it is drawn well before you reach it.
+      expect(CHASE.drawAhead).toBeGreaterThan(turnWindow(speed) + speed);
+      // The clean stretch is as long to hit at top speed as at the start.
+      expect(cleanWindow(speed) / speed).toBeGreaterThanOrEqual(CLEAN_TURN.seconds);
+      expect(cleanWindow(speed)).toBeLessThan(turnWindow(speed));
+      // A late turn is made on the corner's paving, short of the hedge.
+      expect(lateRoom(speed)).toBeLessThan(pathHalf());
+      expect(lateRoom(speed)).toBeGreaterThan(1);
+    }
   });
 });
 
@@ -180,6 +477,44 @@ describe("hits", () => {
     expect(hitAt({ laneX: 0, y: 0, slideFor: 0, hit: [] }, [gap], 6, 6.2)?.kind).toBe("crash");
     expect(hitAt({ laneX: 0, y: 0.4, slideFor: 0, hit: [] }, [gap], 6, 6.2)).toBeNull();
     expect(hitAt({ laneX: 0, y: 0, slideFor: 0, hit: [] }, [gap], 5, 5.1)).toBeNull();
+  });
+
+  test("a pit in your lane drops you in; you run past one in the next lane, and jump a short one", () => {
+    const pit = { ...row("pit", 5, [false, true, false]), length: 9 };
+    const on = { y: 0, slideFor: 0, hit: [] };
+    expect(hitAt({ ...on, laneX: 0 }, [pit], 7, 7.2)?.kind).toBe("crash");
+    expect(hitAt({ ...on, laneX: 1 }, [pit], 7, 7.2)).toBeNull();
+    // Your feet are in the lane you're nearest: most of the way out of its lane, you're out.
+    expect(hitAt({ ...on, laneX: 0.4 }, [pit], 7, 7.2)?.kind).toBe("crash");
+    expect(hitAt({ ...on, laneX: 0.6 }, [pit], 7, 7.2)).toBeNull();
+    // Its edges forgive a foot, and you can be over it in the air.
+    expect(hitAt({ ...on, laneX: 0 }, [pit], 5, 5.1)).toBeNull();
+    expect(hitAt({ ...on, laneX: 0, y: 0.5 }, [pit], 7, 7.2)).toBeNull();
+  });
+
+  test("falling in a pit ends the run: you drop out of sight and they gather round", () => {
+    let state = run(onRows([row("pit", 4)]), 0.6);
+    expect(state.end?.kind).toBe("pit");
+    const { score } = state;
+    state = run(state, 3);
+    expect(state.over).toBe(true);
+    expect(state.y).toBe(-CHASE.obstacles.pit.depth);
+    expect(state.score).toBe(score);
+    expect(state.chaserGap).toBeLessThan(0.5);
+  });
+
+  test("a jump from the autopilot's lead clears a pit across the path at every speed", () => {
+    for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top * (1 + CLEAN_TURN.boost)]) {
+      const at = 30;
+      // The run's own speed: far enough along for it, and in a clean turn's burst for the fastest case.
+      const boosted = speed > CHASE.speed.top;
+      const base = boosted ? CHASE.speed.top : speed;
+      const distance = base >= CHASE.speed.top ? 1e6 : -CHASE.speed.rise * Math.log(1 - (base - CHASE.speed.start) / (CHASE.speed.top - CHASE.speed.start));
+      let jumper = swipe(onRows([row("pit", at)], { s: at - jumpLead(speed), distance, boostUntil: boosted ? 1e9 : 0 }), "up");
+      for (let i = 0; i < 90 && jumper.end === null && jumper.s < at + CHASE.obstacles.pit.length + 1; i++) jumper = stepChase(jumper, DT);
+      expect({ speed, end: jumper.end }).toEqual({ speed, end: null });
+      expect(jumper.s).toBeGreaterThan(at + CHASE.obstacles.pit.length);
+    }
   });
 
   test("a fast step can't pass through a wall", () => {
@@ -223,19 +558,25 @@ describe("stumble, then caught", () => {
   });
 
   test("a stumble long after the last is forgiven: they'd dropped back", () => {
-    const far = CHASE.chasers.recover * CHASE.speed.start + 30;
+    const far = (CHASE.chasers.recover + 2) * speedAt(400) + 30;
     let state = onRows([row("fence", 4), row("fence", far)]);
-    state = run(state, (far + 4) / CHASE.speed.start);
-    expect(state.stumbledAt).not.toBeNull();
+    for (let i = 0; i < 60 * 60 && state.s < far - 1 && state.end === null; i++) state = stepChase(state, DT);
     expect(state.end).toBeNull();
+    expect(state.s).toBeGreaterThanOrEqual(far - 1);
+    const first = state.stumbledAt;
+    expect(first).not.toBeNull();
+    expect(warned(state)).toBe(false);
     expect(state.chaserGap).toBeGreaterThan(CHASE.chasers.close);
+    state = run(state, 0.3);
+    expect(state.stumbledAt).not.toBe(first);
+    expect(state.end).toBeNull();
   });
 
   test("a crash is caught straight away, and nothing moves you after", () => {
     let state = run(onRows([row("wall", 4, [false, true, false])]), 1);
     expect(state.end?.kind).toBe("wall");
     // The score is for where you stopped, not the step before.
-    expect(state.score).toBe(Math.floor(state.distance) + state.coins * CHASE.coins.points);
+    expect(state.score).toBe(scoreOf(state));
     const { distance, score } = state;
     expect(swipe(state, "left")).toBe(state);
     state = run(state, 0.5);
@@ -252,39 +593,162 @@ describe("stumble, then caught", () => {
 });
 
 describe("corners", () => {
-  const nearCorner = (back: number) => {
-    const base = onRows([]);
-    const seg = { ...base.segments[0], length: 60 };
-    return { ...base, segments: [seg, ...base.segments.slice(1)], s: seg.length - back };
+  const exitsFor = (ways: readonly Way[]): Exit[] => ways.map((way) => ({ way, flavour: "plain" as const }));
+
+  /** A state `back` units before a junction with these ways out, the path ahead laid along the first. */
+  const nearJunction = (back: number, ways: readonly Way[] = [1]): ChaseState => {
+    const base = newChase(1);
+    const seg: Segment = { ...base.segments[0], length: 60, rows: [], coins: [], exits: exitsFor(ways), turn: ways[0] };
+    return { ...base, time: 10, chaserGap: CHASE.chasers.far, segments: [seg, outOf(seg, ways[0])], s: seg.length - back };
   };
+  /** The id of the first stretch of a way out of nearJunction's junction. */
+  const idOf = (way: Way) => makeSegment(1, newChase(1).segments[0], way).id;
 
-  test("a swipe the corner's way in the window turns there; the run carries on along the next segment", () => {
-    const state = nearCorner(4);
-    const way = state.segments[0].turn < 0 ? "left" : "right";
-    expect(inTurnWindow(state)).toBe(true);
-    const queued = swipe(state, way);
-    expect(queued.turnQueued).toBe(state.segments[0].turn);
-    expect(queued.lane).toBe(state.lane);
-    const after = run(queued, 1);
+  test("the rule: in the zone the first swipe a way the path goes is the turn, any other is a lane change; past the corner it's late", () => {
+    const zone = { inZone: true, past: false, queued: false };
+    expect(readSideways({ ...zone, open: true })).toBe("turn");
+    expect(readSideways({ ...zone, open: false })).toBe("lane");
+    expect(readSideways({ ...zone, open: true, queued: true })).toBe("lane");
+    expect(readSideways({ inZone: false, past: false, open: true, queued: false })).toBe("lane");
+    expect(readSideways({ inZone: true, past: true, open: true, queued: false })).toBe("late");
+    expect(readSideways({ inZone: true, past: true, open: false, queued: false })).toBe("none");
+    expect(turnQuality(2, 5)).toBe("clean");
+    expect(turnQuality(8, 5)).toBe("plain");
+  });
+
+  test("a swipe the corner's way in the zone turns there, in the same lane; the run carries on along the next segment", () => {
+    const state = swipe(nearJunction(40), "left");
+    expect(state.lane).toBe(-1);
+    const inZone = run(state, (40 - state.segments[0].zone + 1) / state.speed);
+    expect(inTurnWindow(inZone)).toBe(true);
+    expect(turnCue(inZone)).toEqual({ exits: inZone.segments[0].exits, clean: false, queued: 0 });
+    const queued = swipe(inZone, "right");
+    expect(queued.turnQueued).toBe(1);
+    expect(queued.lane).toBe(-1);
+    expect(turnCue(queued)?.queued).toBe(1);
+    const after = run(queued, 2);
     expect(after.end).toBeNull();
-    expect(after.segments[0].id).toBe(state.segments[1].id);
+    expect(after.segments[0].id).toBe(idOf(1));
+    expect(after.lane).toBe(-1);
+    expect(after.laneX).toBe(-1);
+    expect(after.stumbledAt).toBeNull();
     expect(after.camHeading).toBeCloseTo(after.segments[0].heading);
+    expect(after.passed?.exits.map((exit) => exit.way)).toEqual([1]);
+    expect(turnCue(after)).toBeNull();
   });
 
-  test("not turning runs you into the hedge", () => {
-    const after = run(nearCorner(4), 1);
+  test("the turn steps you sideways on the ground, and that's eased out: no jump on screen", () => {
+    const before = swipe(swipe(nearJunction(0.05), "left"), "right");
+    const turned = stepChase(before, DT);
+    expect(turned.segments[0].id).toBe(idOf(1));
+    // Where you are drawn (the ground point plus the slip) moved a step's run, not a lane's width.
+    const drawn = (s: ChaseState): [number, number] => {
+      const seg = s.segments[0];
+      const a = (seg.heading * Math.PI) / 2;
+      const lat = s.laneX * CHASE.laneWidth;
+      return [seg.x + Math.sin(a) * s.s + Math.cos(a) * lat + s.slip[0], seg.z - Math.cos(a) * s.s + Math.sin(a) * lat + s.slip[1]];
+    };
+    const [x0, z0] = drawn(before);
+    const [x1, z1] = drawn(turned);
+    expect(Math.hypot(x1 - x0, z1 - z0)).toBeLessThan(before.speed * DT * 2 + 0.3);
+    const later = run(turned, 0.6);
+    expect(Math.hypot(later.slip[0], later.slip[1])).toBeLessThan(0.01);
+  });
+
+  test("a turn swiped in the clean stretch is clean: points, and a short burst of speed; earlier in the zone it just turns", () => {
+    const early = nearJunction(nearJunction(0).segments[0].zone - 0.5);
+    expect(inCleanWindow(early)).toBe(false);
+    const plain = run(swipe(early, "right"), 2.5);
+    expect(plain.segments[0].id).toBe(idOf(1));
+    expect(plain.cleanTurns).toBe(0);
+    expect(plain.cleanAt).toBeNull();
+    expect(plain.score).toBe(scoreOf(plain));
+
+    const late = nearJunction(2);
+    expect(inCleanWindow(late)).toBe(true);
+    expect(turnCue(late)?.clean).toBe(true);
+    const queued = swipe(late, "right");
+    expect(queued.turnClean).toBe(true);
+    const clean = run(queued, 0.5);
+    expect(clean.cleanTurns).toBe(1);
+    expect(clean.cleanAt).not.toBeNull();
+    expect(clean.speed).toBeCloseTo(speedAt(clean.distance) * (1 + CLEAN_TURN.boost), 1);
+    expect(clean.score).toBe(Math.floor(clean.distance) + CLEAN_TURN.points);
+    const settled = run(clean, CLEAN_TURN.boostSeconds);
+    expect(settled.speed).toBeLessThan(speedAt(settled.distance) + 0.01);
+  });
+
+  test("not turning runs you across the corner into the hedge", () => {
+    const start = nearJunction(4);
+    const after = run(start, 1);
     expect(after.end?.kind).toBe("corner");
-    expect(after.s).toBe(after.segments[0].length);
-    expect(after.score).toBe(Math.floor(after.distance) + after.coins * CHASE.coins.points);
+    expect(after.s).toBeCloseTo(after.segments[0].length + lateRoom(start.speed), 1);
+    expect(after.score).toBe(scoreOf(after));
   });
 
-  test("before the window, or the other way, a swipe changes lanes", () => {
-    const early = nearCorner(50);
+  test("a swipe just past the corner still turns you, late, with a stumble; a second trip then and they catch you", () => {
+    let past = nearJunction(0.2);
+    while (past.s < past.segments[0].length) past = stepChase(past, DT);
+    expect(past.end).toBeNull();
+    // The wrong way does nothing there.
+    expect(swipe(past, "left")).toBe(past);
+    const turned = swipe(past, "right");
+    expect(turned.segments[0].id).toBe(idOf(1));
+    expect(turned.stumbledAt).toBe(past.time);
+    expect(warned(turned)).toBe(true);
+    expect(turned.cleanTurns).toBe(0);
+    expect(turned.end).toBeNull();
+    const again = swipe({ ...past, warnedUntil: past.time + 1 }, "right");
+    expect(again.end?.kind).toBe("stumble");
+  });
+
+  test("before the zone, or a way the corner doesn't go, a swipe changes lanes", () => {
+    const early = nearJunction(50);
     expect(inTurnWindow(early)).toBe(false);
-    expect(swipe(early, "left").lane).toBe(-1);
-    const late = nearCorner(4);
-    const other = late.segments[0].turn < 0 ? "right" : "left";
-    expect(swipe(late, other).turnQueued).toBe(0);
+    expect(turnCue(early)).toBeNull();
+    expect(swipe(early, "right").lane).toBe(1);
+    expect(swipe(early, "right").turnQueued).toBe(0);
+    const late = nearJunction(4);
+    const other = swipe(late, "left");
+    expect(other.turnQueued).toBe(0);
+    expect(other.lane).toBe(-1);
+    // Once the turn is swiped, a second swipe the same way is a lane change.
+    const twice = swipe(swipe(late, "right"), "right");
+    expect(twice.turnQueued).toBe(1);
+    expect(twice.lane).toBe(1);
+  });
+
+  test("at a T-junction you pick with your swipe, and the path goes on that way", () => {
+    for (const [way, id, heading] of [["right", idOf(1), 1], ["left", idOf(-1), -1]] as const) {
+      const after = run(swipe(nearJunction(3, [1, -1]), way), 1);
+      expect(after.end).toBeNull();
+      expect(after.segments[0].id).toBe(id);
+      expect(after.segments[0].heading).toBe(heading);
+      expect(after.segments.length).toBeGreaterThanOrEqual(3);
+      // The way not taken is still there to draw behind you.
+      expect(after.passed?.others.map((other) => other.id)).toEqual([way === "right" ? idOf(-1) : idOf(1)]);
+      expect(after.passed?.exits.map((exit) => exit.way)).toEqual([1, -1]);
+    }
+    // No swipe there is the hedge.
+    expect(run(nearJunction(3, [1, -1]), 1).end?.kind).toBe("corner");
+  });
+
+  test("at a three-way or a side fork, no swipe goes straight on, in your lane", () => {
+    let straight = swipe(nearJunction(30, [0, -1, 1]), "left");
+    for (let i = 0; i < 60 * 10 && straight.segments[0].id !== idOf(0) && straight.end === null; i++) straight = stepChase(straight, DT);
+    expect(straight.end).toBeNull();
+    expect(straight.segments[0].id).toBe(idOf(0));
+    expect(straight.segments[0].heading).toBe(0);
+    expect(straight.lane).toBe(-1);
+    expect(straight.cleanTurns).toBe(0);
+    expect(straight.turnedAt).toBeNull();
+    const left = run(swipe(nearJunction(3, [0, -1, 1]), "left"), 1);
+    expect(left.segments[0].heading).toBe(-1);
+    expect(left.segments[0].id).toBe(idOf(-1));
+    // A side fork goes one way only: a swipe the other way is a lane change, and you run straight on.
+    const fork = run(swipe(nearJunction(3, [0, 1]), "left"), 1);
+    expect(fork.segments[0].heading).toBe(0);
+    expect(fork.lane).toBe(-1);
   });
 });
 
@@ -295,6 +759,12 @@ describe("moves", () => {
     expect(state.lane).toBe(-1);
     state = run(state, 0.5);
     expect(state.laneX).toBe(-1);
+  });
+
+  test("one swipe is one lane", () => {
+    const state = onRows([], { lane: -1, laneX: -1 });
+    expect(swipe(state, "right").lane).toBe(0);
+    expect(swipe(swipe(state, "right"), "right").lane).toBe(1);
   });
 
   test("a jump goes up and comes down in its air time; you can't jump again in the air", () => {
@@ -336,6 +806,7 @@ describe("scoring", () => {
     expect(maxPointsPerSecond()).toBeLessThanOrEqual(limit.perSecond);
     let state = newChase(11);
     while (state.distance < 4000 && state.end === null) state = autoStep(state, DT);
+    expect(state.cleanTurns).toBeGreaterThan(5);
     expect(state.score / state.time).toBeLessThanOrEqual(maxPointsPerSecond());
     const entry = { runId: "abcdefgh12", game: "chase" as const, version: CURRENT_GAME_VERSION.chase, score: state.score, durationMs: state.time * 1000, playedAt: Date.now() };
     expect(scoreProblem(entry, Date.now())).toBeNull();
@@ -362,7 +833,23 @@ describe("autoplay and previews", () => {
     expect(previewChase("stumble").stumbledAt).not.toBeNull();
     expect(previewChase("jump").y).toBeGreaterThan(1);
     expect(previewChase("slide").slideFor).toBeGreaterThan(0);
-    expect(inTurnWindow(previewChase("corner"))).toBe(true);
+    const corner = previewChase("corner");
+    expect(inTurnWindow(corner)).toBe(true);
+    expect(corner.turnQueued).toBe(0);
+    expect(previewChase("fork").segments[0].exits.length).toBe(2);
+    expect(previewChase("threeway").segments[0].exits.length).toBe(3);
+    expect(turnCue(previewChase("fork"))?.queued).toBe(0);
+    const clean = previewChase("clean");
+    expect(clean.time - (clean.cleanAt ?? 0)).toBeLessThan(0.4);
+    const turning = previewChase("turning");
+    expect(Math.abs(turning.camHeading - turning.segments[0].heading)).toBeGreaterThan(0.1);
+    const late = previewChase("late");
+    expect(late.stumbledAt).not.toBeNull();
+    expect(late.end).toBeNull();
+    expect(previewChase("missed").end?.kind).toBe("corner");
+    expect(previewChase("pit").end).toBeNull();
+    expect(previewChase("fell").end?.kind).toBe("pit");
+    expect(previewChase("fast").speed).toBeGreaterThan(CHASE.speed.top - 2);
     expect(skyAt(previewChase("dusk").distance).dusk).toBe(1);
     expect(skyAt(previewChase("night").distance).night).toBe(1);
     const caught = previewChase("caught");
