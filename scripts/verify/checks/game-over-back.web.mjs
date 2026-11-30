@@ -4,7 +4,8 @@
 // Go back button comes back to the Games list. A practice start (?start=)
 // makes Sky Shooter and Swoop end sooner; Hop plays itself (?autoplay=);
 // Garden Dash left alone runs into something, Crossing left standing
-// is moved on by Josh, and Slicer left alone lets three pieces fall.
+// is moved on by Josh, Slicer left alone lets three pieces fall, and the
+// snake in Snakes left alone runs into the hedge.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -39,6 +40,9 @@ const GAMES = [
   // Left alone, Slicer lets three pieces of produce fall. Its board loads
   // on first use, like Garden Dash's.
   { game: "slicer", start: "", ready: /to start/ },
+  // Left alone, the snake runs into the hedge. Its garden loads on first
+  // use too, and the tap goes below the character picker.
+  { game: "snakes", start: "", ready: /to start/, tapAt: 0.97 },
 ];
 
 mkdirSync(OUT, { recursive: true });
