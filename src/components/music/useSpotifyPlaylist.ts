@@ -23,12 +23,15 @@ const discovery = {
 export function useSpotifyPlaylist() {
   const clientId = useQuery(api.spotifyConnections.getClientId);
   const connect = async () => {
+    if (clientId === "") {
+      throw new Error("Spotify isn't set up for The SHED yet. Let an admin know.");
+    }
     if (!clientId) {
-      throw new Error("Spotify configuration is not ready.");
+      throw new Error("Spotify isn't ready yet. Try again in a moment.");
     }
 
     if (!request) {
-      throw new Error("Spotify login is not ready.");
+      throw new Error("Spotify isn't ready yet. Try again in a moment.");
     }
 
     setConnecting(true);

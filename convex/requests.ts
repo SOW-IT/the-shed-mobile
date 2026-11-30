@@ -412,7 +412,7 @@ export const submit = mutation({
   handler: async (ctx, args) => {
     const { email, year, profile } = await requireProfile(ctx);
     if (!Number.isFinite(args.amount) || !(args.amount > 0)) {
-      throw new ConvexError("Amount must be a positive number.");
+      throw new ConvexError("Enter an amount above $0.");
     }
     if (args.amount > MAX_REQUEST_AMOUNT) {
       throw new ConvexError(
@@ -1136,7 +1136,7 @@ async function authorizeStep(
     !request ||
     (reqYear !== caller.year && reqYear !== caller.year - 1)
   ) {
-    throw new ConvexError("Request not found.");
+    throw new ConvexError("We couldn't find that request. It may have been removed.");
   }
   if (requestDeclined(request)) {
     throw new ConvexError("This request has been declined and is closed.");
@@ -1203,10 +1203,10 @@ async function authorizeStep(
 
   const check = stepChecks[step];
   if (!check.allowed) {
-    throw new ConvexError("You are not the approver for this step.");
+    throw new ConvexError("This step is waiting on someone else, so you can't approve it.");
   }
   if (!check.ready) {
-    throw new ConvexError("This request is not waiting on that step.");
+    throw new ConvexError("This request isn't waiting on that step.");
   }
   return { request, approvers, currentApprovers };
 }
@@ -1243,7 +1243,7 @@ export const decline = mutation({
     const caller = await requireProfile(ctx);
     const reason = args.reason.trim();
     if (!reason) {
-      throw new ConvexError("Please give a reason for declining. The requester will be notified with it.");
+      throw new ConvexError("Please give a reason for declining. The requester will be told it.");
     }
     const { request, approvers } = await authorizeStep(
       ctx,
@@ -1470,7 +1470,7 @@ export const nudge = mutation({
   handler: async (ctx, args) => {
     const caller = await requireProfile(ctx);
     const request = await ctx.db.get("requests", args.requestId);
-    if (!request) throw new ConvexError("Request not found.");
+    if (!request) throw new ConvexError("We couldn't find that request. It may have been removed.");
     if (requestCompleted(request)) throw new ConvexError("This request is already completed.");
 
     const recent = await ctx.db
@@ -1485,8 +1485,8 @@ export const nudge = mutation({
     }
 
     const to = await actionOwnerEmail(ctx, request);
-    if (!to) throw new ConvexError("No one to nudge right now.");
-    if (to === caller.email) throw new ConvexError("This request is currently waiting on you.");
+    if (!to) throw new ConvexError("There's no one to nudge right now.");
+    if (to === caller.email) throw new ConvexError("This request is waiting on you, so there's no one to nudge.");
 
     if (!(await nudgeParticipantEmails(ctx, request)).has(caller.email)) {
       throw new ConvexError("Only the requester or an approver on this request can nudge it.");
@@ -1815,10 +1815,10 @@ export const submitReceipt = mutation({
     let attachmentCount = 0;
     for (const recipient of args.recipients) {
       if (!recipient.accountName.trim()) {
-        throw new ConvexError("Every recipient needs an account name.");
+        throw new ConvexError("Enter an account name for every recipient.");
       }
       if (!/^\d+$/.test(recipient.bsb) || !/^\d+$/.test(recipient.accountNumber)) {
-        throw new ConvexError("BSB and account number must be digits only.");
+        throw new ConvexError("Use digits only for the BSB and account number.");
       }
       const attachments = recipient.attachments ?? [];
       if (attachments.length > MAX_ATTACHMENTS_PER_RECIPIENT) {
@@ -1836,7 +1836,7 @@ export const submitReceipt = mutation({
           );
         }
         const metadata = await ctx.db.system.get("_storage", attachment.storageId);
-        if (!metadata) throw new ConvexError("One or more receipt files were not uploaded.");
+        if (!metadata) throw new ConvexError("Some receipt files didn't upload. Attach them again.");
         if (metadata.size > MAX_RECEIPT_FILE_BYTES) {
           throw new ConvexError(`Receipt files must be ${MAX_RECEIPT_FILE_BYTES / (1024 * 1024)}MB or smaller.`);
         }
@@ -1850,7 +1850,7 @@ export const submitReceipt = mutation({
         (r) => !Number.isFinite(r.amount) || !(r.amount > 0) || r.amount > MAX_REQUEST_AMOUNT
       )
     ) {
-      throw new ConvexError("Every recipient amount must be a positive number.");
+      throw new ConvexError("Enter an amount above $0 for every recipient.");
     }
     if (attachmentCount > MAX_RECEIPT_ATTACHMENTS) {
       throw new ConvexError(`A receipt can have at most ${MAX_RECEIPT_ATTACHMENTS} attachments.`);
@@ -1955,7 +1955,7 @@ export const pay = mutation({
       !(args.paidAmount > 0) ||
       args.paidAmount > MAX_REQUEST_AMOUNT
     ) {
-      throw new ConvexError("The paid amount must be a positive number.");
+      throw new ConvexError("Enter the amount paid, above $0.");
     }
     const request = await ctx.db.get("requests", args.requestId);
     const reqYear = request ? requestStaffYear(request) : null;
@@ -1963,7 +1963,7 @@ export const pay = mutation({
       !request ||
       (reqYear !== caller.year && reqYear !== caller.year - 1)
     ) {
-      throw new ConvexError("Request not found.");
+      throw new ConvexError("We couldn't find that request. It may have been removed.");
     }
     const approvers = await financeApprovers(ctx, reqYear!);
     const currentApprovers =
@@ -1984,7 +1984,7 @@ export const pay = mutation({
       );
     }
     if (request.receipt === undefined || request.paid !== false) {
-      throw new ConvexError("This request is not awaiting payment.");
+      throw new ConvexError("This request isn't waiting to be paid.");
     }
     const comment = args.comment?.trim() || undefined;
     await ctx.db.patch("requests", args.requestId, {

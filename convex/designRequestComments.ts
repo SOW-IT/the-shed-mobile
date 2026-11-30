@@ -33,7 +33,7 @@ export const add = mutation({
     const caller = await requireProfile(ctx);
     const body = commentBody(args.body);
     const request = await ctx.db.get("designRequests", args.id);
-    if (!request) throw new ConvexError("Design request not found.");
+    if (!request) throw new ConvexError("We couldn't find that design request. It may have been removed.");
     if (!(await accessTo(ctx, caller, request)).canComment) {
       throw new ConvexError(
         "Only the requester and the design team can comment on a design request."
@@ -100,7 +100,7 @@ export const markRead = mutation({
   handler: async (ctx, args) => {
     const { email } = await requireProfile(ctx);
     if (!(await ctx.db.get("designRequests", args.id))) {
-      throw new ConvexError("Design request not found.");
+      throw new ConvexError("We couldn't find that design request. It may have been removed.");
     }
     const newest = await ctx.db
       .query("designRequestComments")

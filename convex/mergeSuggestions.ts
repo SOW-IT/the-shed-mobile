@@ -159,7 +159,7 @@ export const dismiss = mutation({
   handler: async (ctx, { staffEmail, memberId }) => {
     const { email: actorEmail } = await requireProfile(ctx);
     const profile = await latestStaffProfile(ctx, staffEmail);
-    if (!profile) throw new ConvexError("Staff profile not found.");
+    if (!profile) throw new ConvexError("We couldn't find a staff profile for that person.");
     const staffKey = canonicalEmailKey(profile.email)!;
     const member = await ctx.db.get("attendanceMembers", memberId);
     if (!member) throw new ConvexError("That member no longer exists.");

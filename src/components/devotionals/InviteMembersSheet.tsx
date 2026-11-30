@@ -257,7 +257,7 @@ export const InviteMembersSheet = ({
             <EmptyState
               icon="people-outline"
               title="No one to invite yet"
-              message="People show up here once they've signed in to The Shed."
+              message="People show up here once they've signed in to The SHED."
             />
           )
         ) : null}

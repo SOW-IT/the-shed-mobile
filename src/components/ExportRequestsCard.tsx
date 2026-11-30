@@ -80,7 +80,7 @@ export const ExportRequestsCard = ({ currentYear }: { currentYear: number }) => 
         message={`Every request for staff ${
           selected.length === 1 ? "year" : "years"
         } ${chosenLabel}, as a CSV.`}
-        confirmLabel="Download"
+        confirmLabel="Download CSV"
         destructive={false}
         onConfirm={() => void download()}
         onClose={() => setConfirmOpen(false)}

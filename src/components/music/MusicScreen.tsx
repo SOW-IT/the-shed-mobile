@@ -265,7 +265,7 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
             : undefined
         }
         confirmLabel={
-          pendingDelete?.status === "APPROVED" ? "Remove" : "Delete"
+          pendingDelete?.status === "APPROVED" ? "Remove song" : "Delete request"
         }
         onConfirm={() => {
           if (pendingDelete) void deleteRequest(pendingDelete);

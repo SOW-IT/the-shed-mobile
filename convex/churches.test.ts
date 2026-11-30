@@ -116,10 +116,10 @@ describe("who can add and edit churches", () => {
     expect(await pia.mutation(api.churches.add, { name: "Abba Church" })).toEqual(expect.any(String));
 
     expect((await gus.query(api.churches.list, {})).map((c) => c.name)).toEqual(["Abba Church", "Grace Church"]);
-    await expect(gus.mutation(api.churches.add, { name: "Gus Church" })).rejects.toThrow("No role/department assigned");
+    await expect(gus.mutation(api.churches.add, { name: "Gus Church" })).rejects.toThrow("doesn't have a role or department");
     await expect(
       gus.mutation(api.churches.update, { churchId: grace, name: "Renamed", address: "" })
-    ).rejects.toThrow("No role/department assigned");
+    ).rejects.toThrow("doesn't have a role or department");
     await sam.mutation(api.profile.setChurch, { churchId: grace });
     const forGus = await gus.query(api.churches.directory, {});
     expect(forGus.map((d) => [d.church.name, d.people.map((p) => p.name), d.peopleCount])).toEqual([

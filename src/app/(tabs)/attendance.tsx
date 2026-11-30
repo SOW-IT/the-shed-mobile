@@ -294,7 +294,7 @@ export default function AttendanceScreen() {
       />
       <ConfirmDialog
         visible={confirmSaveTags}
-        title="Save tags"
+        title="Save tags?"
         message="Changes apply across all events that use them."
         confirmLabel="Save tags"
         destructive={false}
@@ -303,7 +303,7 @@ export default function AttendanceScreen() {
       />
       <ConfirmDialog
         visible={confirmSaveMeta}
-        title="Save metadata"
+        title="Save metadata?"
         message="Updates the fields shown for every member."
         confirmLabel="Save metadata"
         destructive={false}
@@ -312,7 +312,7 @@ export default function AttendanceScreen() {
       />
       <ConfirmDialog
         visible={confirmRevertTags}
-        title="Discard changes"
+        title="Discard changes?"
         message="Your unsaved tag changes will be lost."
         confirmLabel="Discard changes"
         onConfirm={tagsSave.revert}
@@ -320,7 +320,7 @@ export default function AttendanceScreen() {
       />
       <ConfirmDialog
         visible={confirmRevertMeta}
-        title="Discard changes"
+        title="Discard changes?"
         message="Your unsaved metadata changes will be lost."
         confirmLabel="Discard changes"
         onConfirm={metaSave.revert}

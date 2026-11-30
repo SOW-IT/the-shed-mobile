@@ -538,7 +538,7 @@ describe("the Finance form", () => {
     ).rejects.toThrow(/Only admins or the Finance Head/);
     await expect(
       asUser(t, FIONA).mutation(api.admin.setEventDirectorThreshold, { year: YEAR, amount: 0 })
-    ).rejects.toThrow(/positive/);
+    ).rejects.toThrow(/above \$0/);
     await asUser(t, FIONA).mutation(api.admin.setEventDirectorThreshold, { year: YEAR, amount: 9000 });
     await asUser(t, ADMIN).mutation(api.admin.setEventDirectorThreshold, { year: YEAR, amount: 10000 });
     const structure = await asUser(t, ADMIN).query(api.directory.yearStructure, { year: YEAR });
@@ -661,7 +661,7 @@ describe("going ahead", () => {
     });
     await expect(submitMarketing(t, id)).rejects.toThrow(/missing a form/);
     await t.run(async (ctx) => ctx.db.delete("eventRequests", id));
-    await expect(submitMarketing(t, id)).rejects.toThrow(/not found/);
+    await expect(submitMarketing(t, id)).rejects.toThrow(/couldn't find/);
   });
 });
 

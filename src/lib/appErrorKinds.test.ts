@@ -8,6 +8,7 @@ import {
   isUnknownModuleError,
   NETWORK_ERROR_TEXT,
   RELOAD_NEEDED_TEXT,
+  SERVER_ERROR_TEXT,
 } from "./appErrorKinds";
 
 const asyncRequireError = (url: string) => {
@@ -116,6 +117,11 @@ describe("friendlyErrorText", () => {
   test("explains a network failure and a page that needs a reload in plain words", () => {
     expect(friendlyErrorText(new TypeError("Failed to fetch"))).toBe(NETWORK_ERROR_TEXT);
     expect(friendlyErrorText(asyncRequireError("/_expo/static/js/web/a.js"))).toBe(RELOAD_NEEDED_TEXT);
+  });
+
+  test("hides the function name and request id of a server failure", () => {
+    const failure = new Error("[CONVEX M(requests:approve)] [Request ID: 1a2b3c] Server Error");
+    expect(friendlyErrorText(failure)).toBe(SERVER_ERROR_TEXT);
   });
 
   test("leaves every other error to the caller", () => {

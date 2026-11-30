@@ -249,7 +249,7 @@ export async function canNudge(
 
 export async function requireEvent(ctx: Ctx, id: Id<"eventRequests">) {
   const event = await ctx.db.get("eventRequests", id);
-  if (!event) throw new ConvexError("Event request not found.");
+  if (!event) throw new ConvexError("We couldn't find that event request. It may have been removed.");
   return event;
 }
 

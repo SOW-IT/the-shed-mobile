@@ -106,13 +106,13 @@ describe("attendance tags", () => {
         tags: [{ name: "   " }],
         deleteIds: [],
       })
-    ).rejects.toThrow(/needs a name/i);
+    ).rejects.toThrow(/Give every (tag|field) a name/i);
     await expect(
       leader.mutation(api.attendanceTags.saveAll, {
         tags: [{ name: "Dup" }, { name: "dup" }],
         deleteIds: [],
       })
-    ).rejects.toThrow(/Duplicate tag/i);
+    ).rejects.toThrow(/twice/i);
   });
 
   test("inserting a name that already exists in the catalogue is rejected", async () => {
@@ -252,10 +252,10 @@ describe("attendance tags in two lists", () => {
         tags: [{ name: "Mega", list: "weeklies" }, { name: "MEGA", list: "weeklies" }],
         deleteIds: [],
       })
-    ).rejects.toThrow('Duplicate tag "MEGA" in Weeklies.');
+    ).rejects.toThrow('Weeklies has "MEGA" twice.');
     await expect(
       leader.mutation(api.attendanceTags.saveAll, { tags: [{ name: "Social" }, { name: "social" }], deleteIds: [] })
-    ).rejects.toThrow('Duplicate tag "social" in Other events.');
+    ).rejects.toThrow('Other events has "social" twice.');
     await expect(
       leader.mutation(api.attendanceTags.saveAll, { tags: [{ name: " PPN ", list: "weeklies" }], deleteIds: [] })
     ).rejects.toThrow('Weeklies already has a tag named "PPN".');
@@ -468,7 +468,7 @@ describe("attendance metadata", () => {
         ],
         deleteIds: [],
       })
-    ).rejects.toThrow(/Duplicate metadata field/i);
+    ).rejects.toThrow(/Two fields are called/i);
     await expect(
       leader.mutation(api.attendanceMetadata.saveAll, {
         fields: [
@@ -477,7 +477,7 @@ describe("attendance metadata", () => {
         ],
         deleteIds: [],
       })
-    ).rejects.toThrow(/Duplicate metadata field "other information"/i);
+    ).rejects.toThrow(/Two fields are called "other information"/i);
 
     await leader.mutation(api.attendanceMetadata.saveAll, {
       fields: updated
@@ -630,7 +630,7 @@ describe("metadata saveAll edge cases", () => {
         fields: [],
         deleteIds: [yearField._id],
       })
-    ).rejects.toThrow(/Cannot delete locked/i);
+    ).rejects.toThrow(/built-in field/i);
   });
 
   test("deleting a custom field strips its value from members that have it", async () => {
@@ -685,6 +685,6 @@ describe("metadata saveAll edge cases", () => {
         ],
         deleteIds: [],
       })
-    ).rejects.toThrow(/Cannot remove locked value/i);
+    ).rejects.toThrow(/built-in value/i);
   });
 });

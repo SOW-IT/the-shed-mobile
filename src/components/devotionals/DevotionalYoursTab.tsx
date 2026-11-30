@@ -347,7 +347,7 @@ export const DevotionalYoursTab = () => {
         </View>
       )}
 
-      {monthRows === undefined ? <Muted>Loading...</Muted> : null}
+      {monthRows === undefined ? <Muted>Loading…</Muted> : null}
     </View>
   );
 };

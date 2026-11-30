@@ -200,7 +200,7 @@ describe("updateAccount", () => {
         bsb: "1",
         accountNumber: "2",
       })
-    ).rejects.toThrow(/Account name is required/);
+    ).rejects.toThrow(/Enter the account name/);
     await expect(
       asUser(t, RACHEL).mutation(api.bankAccounts.updateAccount, {
         id: account.id,
@@ -208,7 +208,7 @@ describe("updateAccount", () => {
         bsb: "   ",
         accountNumber: "2",
       })
-    ).rejects.toThrow(/BSB is required/);
+    ).rejects.toThrow(/Enter the BSB/);
     await expect(
       asUser(t, RACHEL).mutation(api.bankAccounts.updateAccount, {
         id: account.id,
@@ -216,7 +216,7 @@ describe("updateAccount", () => {
         bsb: "1",
         accountNumber: "   ",
       })
-    ).rejects.toThrow(/Account number is required/);
+    ).rejects.toThrow(/Enter the account number/);
   });
 });
 
@@ -246,28 +246,28 @@ describe("addAccount", () => {
         bsb: "1",
         accountNumber: "2",
       })
-    ).rejects.toThrow(/signed in/);
+    ).rejects.toThrow(/sign in/);
     await expect(
       asUser(t, RACHEL).mutation(api.bankAccounts.addAccount, {
         accountName: "   ",
         bsb: "1",
         accountNumber: "2",
       })
-    ).rejects.toThrow(/Account name is required/);
+    ).rejects.toThrow(/Enter the account name/);
     await expect(
       asUser(t, RACHEL).mutation(api.bankAccounts.addAccount, {
         accountName: "Rachel",
         bsb: "   ",
         accountNumber: "2",
       })
-    ).rejects.toThrow(/BSB is required/);
+    ).rejects.toThrow(/Enter the BSB/);
     await expect(
       asUser(t, RACHEL).mutation(api.bankAccounts.addAccount, {
         accountName: "Rachel",
         bsb: "1",
         accountNumber: "   ",
       })
-    ).rejects.toThrow(/Account number is required/);
+    ).rejects.toThrow(/Enter the account number/);
   });
 
   test("defaults to non-preferred; only re-prefers when makePreferred is set", async () => {
@@ -379,7 +379,7 @@ describe("remove", () => {
 
     await expect(
       t.mutation(api.bankAccounts.remove, { id: accountId })
-    ).rejects.toThrow(/signed in/);
+    ).rejects.toThrow(/sign in/);
 
     await asUser(t, RACHEL).mutation(api.bankAccounts.remove, { id: accountId });
     expect(await asUser(t, RACHEL).query(api.bankAccounts.listMine, {})).toEqual([]);

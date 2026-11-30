@@ -235,7 +235,7 @@ export const saveAll = mutation({
       const row = await ctx.db.get("attendanceMetadata", id);
       if (!row) continue;
       if (LOCKED_FIELD_KEYS.has(row.key)) {
-        throw new ConvexError(`Cannot delete locked metadata field "${row.key}".`);
+        throw new ConvexError(`"${row.key}" is a built-in field, so it can't be deleted.`);
       }
       for (const member of members) {
         if (!member.metadata?.[id]) continue;
@@ -278,7 +278,7 @@ export const saveAll = mutation({
     const keys = new Set<string>();
     for (const field of fields) {
       const rawKey = field.key.trim();
-      if (!rawKey) throw new ConvexError("Every metadata field needs a name.");
+      if (!rawKey) throw new ConvexError("Give every field a name.");
       const lk = rawKey.toLowerCase();
       const key =
         lk === CAMPUS_FIELD_KEY.toLowerCase() ? CAMPUS_FIELD_KEY :
@@ -288,7 +288,7 @@ export const saveAll = mutation({
         lk === LEGACY_NOTES_FIELD_KEY.toLowerCase() ? OTHER_INFO_FIELD_KEY :
         rawKey;
       if (keys.has(key.toLowerCase())) {
-        throw new ConvexError(`Duplicate metadata field "${key}".`);
+        throw new ConvexError(`Two fields are called "${key}". Give each one a different name.`);
       }
       keys.add(key.toLowerCase());
 
@@ -317,7 +317,7 @@ export const saveAll = mutation({
         for (const locked of lockedValues ?? []) {
           if (!lockedValuePresent(values, locked)) {
             throw new ConvexError(
-              `Cannot remove locked value "${locked}" from ${key}.`
+              `"${locked}" is a built-in value of ${key}, so it can't be removed.`
             );
           }
         }

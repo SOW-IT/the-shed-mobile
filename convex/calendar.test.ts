@@ -283,7 +283,7 @@ const entry = (over: Record<string, unknown> = {}) => ({
 describe("calendar entries", () => {
   test("anyone with a role adds one; it's checked and listed with who can change it", async () => {
     const { t } = await setupWithStaff();
-    await expect(t.mutation(api.calendar.addEntry, entry())).rejects.toThrow("You must be signed in");
+    await expect(t.mutation(api.calendar.addEntry, entry())).rejects.toThrow("Please sign in to do this");
     const add = (over: Record<string, unknown>) => asUser(t, STAFF).mutation(api.calendar.addEntry, entry(over));
     await expect(add({ name: "  " })).rejects.toThrow("Give it a name.");
     await expect(add({ dateEnd: NOW + 3 * DAY })).rejects.toThrow("It has to end after it starts.");

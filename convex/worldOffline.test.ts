@@ -63,7 +63,7 @@ describe("the offline list", () => {
     expect(list.more).toBe(false);
     expect(list.people[0].lastOnlineAt).toEqual(expect.closeTo(PINNED_NOW - 5 * MINUTE, -2));
     expect(list.people.find((p) => p.name === "Amy")!.lastOnlineAt).toBeNull();
-    await expect(t.query(api.world.offlineRecent, { limit: 10 })).rejects.toThrow(/signed in/);
+    await expect(t.query(api.world.offlineRecent, { limit: 10 })).rejects.toThrow(/sign in/);
   });
 
   test("starts at 10 and says there are more; Show all brings the rest, up to the cap", async () => {
