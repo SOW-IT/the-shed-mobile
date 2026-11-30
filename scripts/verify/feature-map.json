@@ -13,6 +13,7 @@
     ".prettierignore",
     "eslint.config.js",
     ".coderabbit.yaml",
+    ".greptile/**",
     "knip.jsonc",
     "skills-lock.json",
     "vitest.config.ts",
