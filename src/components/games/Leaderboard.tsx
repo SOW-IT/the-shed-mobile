@@ -303,7 +303,7 @@ const GameLogos = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => v
             onPress={() => onGame(id)}
             accessibilityRole="tab"
             accessibilityLabel={`${GAME_INFO[id].title} leaderboard`}
-            accessibilityState={{ selected: on }}
+            aria-selected={on}
             testID={`leaderboard-logo-${id}`}
             style={({ pressed }) => [styles.logo, !on && styles.logoOff, pressed && styles.pressed]}
           >
