@@ -131,17 +131,6 @@ try {
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
     return id("world-arcade").waitFor({ timeout: 20_000 }).then(() => true, () => false);
   };
-  /**
-   * Somewhere on the lawn a few steps to your right, to walk to. Never on the
-   * arcade's games: with more games the panel reaches further, and a tap on a
-   * row would open that game instead (Snakes' row did, #670).
-   */
-  const awayFrom = async (me, stage) => {
-    const point = { x: me.x + me.width / 2 + stage.width * 0.35, y: me.y + me.height / 2 - 60 };
-    const panel = await id("world-arcade").boundingBox().catch(() => null);
-    const onPanel = panel && point.x >= panel.x && point.x <= panel.x + panel.width && point.y >= panel.y && point.y <= panel.y + panel.height;
-    return onPanel ? { x: point.x, y: Math.max(stage.y + 20, panel.y - 30) } : point;
-  };
   await expect("tapping the arcade walks you there and opens its games", tapArcade());
   await page.waitForTimeout(1_000);
   await page.screenshot({ path: `${OUT}/arcade-in-range.png` });
@@ -168,7 +157,29 @@ try {
     return true;
   });
   await expect("by the arcade, its games are open before the tap away", takingTaps);
-  const away = await awayFrom(me, farStage);
+  // Where to tap to walk away: on the lawn, clear of the open games list
+  // (which grows with each game; an eighth reached the old spot) and above
+  // the band under the chat bar (it takes touches before the ground does).
+  // Measured once the list has finished opening (it grows in from 94%).
+  const awayPoint = async (from) => {
+    const wantedX = from.x + from.width / 2 + farStage.width * 0.35;
+    const wantedY = from.y + from.height / 2 - 60;
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('[data-testid="world-arcade"]');
+      if (panel === null) return true;
+      const style = getComputedStyle(panel);
+      return style.opacity === "1" && (style.transform === "none" || style.transform === "matrix(1, 0, 0, 1, 0, 0)");
+    }, null, { timeout: 10_000 }).catch(() => {});
+    const panel = await id("world-arcade").boundingBox().catch(() => null);
+    if (!panel) return { x: wantedX, y: wantedY };
+    const band = await id("world-under-chat").boundingBox().catch(() => null);
+    const floor = (band ? band.y : farStage.y + farStage.height) - 24;
+    const below = Math.max(wantedY, panel.y + panel.height + 24);
+    if (below <= floor) return { x: wantedX, y: below };
+    // No room below the list: beside it, on the right.
+    return { x: Math.min(farStage.x + farStage.width - 24, Math.max(wantedX, panel.x + panel.width + 24)), y: Math.min(wantedY, floor) };
+  };
+  const away = await awayPoint(me);
   await page.mouse.click(away.x, away.y);
   await expect("walking away from the arcade closes its games", id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
   const closedIn = await page.evaluate(() => window.__arcadeClose.gone - window.__arcadeClose.tap);
@@ -181,10 +192,10 @@ try {
   // beside the arcade has its panel close on the first walk ("the arcade stays open while you walk"
   // failed one run in three when this check ran three times in a row).
   const end = await id("world-me").boundingBox();
-  const leave = await awayFrom(end, farStage);
-  await page.mouse.click(leave.x, leave.y);
+  const last = await awayPoint(end);
+  await page.mouse.click(last.x, last.y);
   // The server has where the walk ends as it starts, so there's nothing more to wait for.
-  await id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).catch(() => {});
+  await expect("walking away again closes the games", id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
   await page.screenshot({ path: `${OUT}/failed-error.png` }).catch(() => {});

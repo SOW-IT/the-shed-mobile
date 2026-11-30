@@ -549,6 +549,71 @@ export const chase = {
   tagText: "#1F3A33",
 } as const;
 
+/**
+ * Slicer: the Garden's sky, hedge and lawn, its crops in the farm's own
+ * colours (farm.crops), what's inside each when it's cut, Josh K.'s
+ * watering can, the golden pumpkin, a beehive and Josh's garden gnome.
+ */
+export const slicer = {
+  /**
+   * All sky, edge to edge (staging feedback: no ground): a soft gradient,
+   * from a deeper blue overhead to the Garden's pale horizon, in bands.
+   */
+  sky: garden.sky,
+  skyTop: "#B4DCE8",
+  skyHorizon: "#E6F4EE",
+  skyLow: garden.skyLow,
+  cloud: "rgba(255, 255, 255, 0.82)",
+  cloudFar: "rgba(255, 255, 255, 0.5)",
+  cloudShade: "rgba(178, 208, 222, 0.45)",
+  /** Far-off treetops on the horizon: pale, so they read as distance, not a floor. */
+  treesFar: "rgba(126, 194, 119, 0.22)",
+  treesNear: "rgba(95, 160, 102, 0.26)",
+  ink: garden.ink,
+  stem: farm.stem,
+  leaf: farm.leaf,
+  leafLight: farm.leafLight,
+  /** Each piece's skin, its light and dark, and its inside (and juice) once cut. */
+  produce: {
+    lettuce: { ...farm.crops.lettuce, flesh: "#DDF2B8" },
+    tomato: { ...farm.crops.tomato, flesh: "#F47F6C" },
+    carrot: { ...farm.crops.carrot, flesh: "#F6B06A" },
+    strawberry: { ...farm.crops.strawberry, flesh: "#F7B3B0" },
+    pumpkin: { ...farm.crops.pumpkin, flesh: "#F9D29A" },
+    watermelon: { ...farm.crops.watermelon, flesh: "#F2626B" },
+    golden: { fruit: "#F6C744", light: "#FFE9A8", dark: "#C9962A", flesh: "#FFF1B8" },
+    can: { fruit: farm.can, light: "#8FB8DA", dark: farm.canDark, flesh: farm.dropLight },
+    // A dark honey-brown skep: no piece of produce is brown (the old honey yellow was too like the golden pumpkin).
+    hive: { fruit: "#8A5A2B", light: "#B07A43", dark: "#4A2C16", flesh: "#F6D365" },
+    gnome: { fruit: "#3E6FB0", light: "#6B93C9", dark: "#2B4F80", flesh: "#F0C7A5" },
+  },
+  seeds: "#FFF6C9",
+  melonSeed: "#2A1F1F",
+  stripe1: "#2E6B40",
+  hiveDoor: "#24150B",
+  beeWing: "rgba(255, 255, 255, 0.85)",
+  bee: "#2B2A26",
+  beeBand: "#F6D365",
+  gnomeHat: "#D9503F",
+  gnomeBeard: "#FFFEF8",
+  gnomeSkin: "#F0C7A5",
+  sparkle: "#FFF6C9",
+  /** The blade: a bright cream streak with a soft green edge. */
+  blade: "#FFFEF8",
+  bladeEdge: "rgba(126, 194, 119, 0.55)",
+  /** The lives: a sprout, and one that's wilted. */
+  life: farm.leafLight,
+  lifeLost: "rgba(31, 58, 51, 0.25)",
+  lifeRing: "rgba(255, 254, 248, 0.85)",
+  callout: {
+    combo: { bg: "#1D4A41", text: "#F5F3E3" },
+    golden: { bg: "#B07A10", text: "#FFFEF8" },
+    frenzy: { bg: "#41698C", text: "#FFFEF8" },
+    hazard: { bg: "#C9603A", text: "#FFFFFF" },
+    miss: { bg: "rgba(31, 58, 51, 0.72)", text: "#F5F3E3" },
+  },
+} as const;
+
 /** The heads-up display over the garden: cream, forest and terracotta. */
 export const hud = worldColours.hud;
 

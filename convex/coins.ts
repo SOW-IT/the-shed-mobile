@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
 import { boardOf, coinDay, PLACE_COINS, placePayout, rewinPayout, START_COINS } from "../shared/coins";
-import type { GameId, GameVersion } from "../shared/games";
+import type { ScoreGameId, GameVersion } from "../shared/games";
 import { Ctx, optionalEmail } from "./model";
 
 export const walletOf = (ctx: Ctx, email: string) =>
@@ -59,7 +59,7 @@ const credit = async (ctx: MutationCtx, email: string, coins: number, now: numbe
 export const awardPlace = async (
   ctx: MutationCtx,
   email: string,
-  run: { runId: string; game: GameId; version?: GameVersion },
+  run: { runId: string; game: ScoreGameId; version?: GameVersion },
   place: number,
   now: number
 ): Promise<RunPayout | null> => {
@@ -81,7 +81,7 @@ export const awardPlace = async (
 export const awardRewin = async (
   ctx: MutationCtx,
   email: string,
-  run: { runId: string; game: GameId; version?: GameVersion },
+  run: { runId: string; game: ScoreGameId; version?: GameVersion },
   now: number
 ): Promise<RunPayout | null> => {
   const board = boardOf(run.game, run.version);

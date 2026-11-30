@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.55] - 2026-11-30
+
+### Added
+- Slicer, a new arcade game played sideways, like Mystic Man: the Garden's produce (lettuce, tomatoes, carrots, strawberries, pumpkins and watermelons) is tossed up into the sky in big, slow arcs, and a fast swipe slices it in two with a splash of its own colour. A tap or a slow drag doesn't cut. Three or more in one swipe is a combo with bonus points; a golden pumpkin is worth 25, and Josh K.'s watering can starts a frenzy of produce from both sides. Each piece you let fall, and each beehive (brown and buzzing with bees, so you can't mistake it) or Josh K.'s garden gnome you slice, costs one of your three lives, shown as leaves; lose all three and the run is over. Cut halves are a little smaller than the whole piece and fly apart with the speed of your swipe, then fade, so the screen stays clear. The whole screen is sky, with drifting clouds and far-off treetops. Each wave tosses more, faster and in wider arcs, with more hazards, but every piece can always be reached clear of them. Two fingers slice at once, phones tap lightly on each slice, and less animation draws less juice. It has its own leaderboard, and pays coins for the top 3 once 10 people have a score.
+
+## [2.14.54] - 2026-11-30
+
+### Changed
+- The backend now takes scores, leaderboards, coins and "who's playing" for Slicer, a game coming next, so the game works the moment it reaches a phone (a merge updates phones a few minutes before the backend). It also lets the dev backend keep the Slicer score saved while testing it on the staging app. Nothing changes in the app yet.
+
 ## [2.14.53] - 2026-11-30
 
 ### Added

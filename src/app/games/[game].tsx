@@ -7,6 +7,7 @@ import { isGliderPreview } from "@/lib/games/glider";
 import { isHopPreview } from "@/lib/games/hop";
 import { isChasePreview } from "@/lib/games/chase";
 import { isCrossingPreview } from "@/lib/games/crossing";
+import { isSlicerPreview } from "@/lib/games/slicer";
 import { isSnakesPreview } from "@/lib/games/snakes";
 import { isGameId } from "@shared/games";
 import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter, usePreventRemove } from "expo-router";
@@ -14,13 +15,14 @@ import { useCallback, useRef, useState } from "react";
 
 export default function GameScreen() {
   const router = useRouter();
-  const { game, preview, start, autoplay, drill, slow } = useLocalSearchParams<{
+  const { game, preview, start, autoplay, drill, slow, hang } = useLocalSearchParams<{
     game: string;
     preview?: string;
     start?: string;
     autoplay?: string;
     drill?: string;
     slow?: string;
+    hang?: string;
   }>();
   // Test builds can open Mystic Man on a still board of chosen obstacles
   // (?preview=double,hang), or Swoop on a still moment of a run
@@ -34,10 +36,14 @@ export default function GameScreen() {
   const chaseScene = testBuild && game === "chase" && preview && isChasePreview(preview) ? preview : undefined;
   // And Crossing (?preview=water).
   const crossingScene = testBuild && game === "crossing" && preview && isCrossingPreview(preview) ? preview : undefined;
+  // And Slicer (?preview=combo).
+  const slicerScene = testBuild && game === "slicer" && preview && isSlicerPreview(preview) ? preview : undefined;
+  // And a Slicer practice run that opens with tomatoes hanging still (?hang=1), for checks to slice.
+  const hangStart = testBuild && game === "slicer" && hang === "1";
   // And Snakes (?preview=long).
   const snakesScene = testBuild && game === "snakes" && preview && isSnakesPreview(preview) ? preview : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
-  // And Hop, Garden Dash, Crossing or Snakes on a practice run that plays itself and ends (?autoplay=600), for checks.
+  // And Hop, Garden Dash, Crossing, Slicer or Snakes on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // And Garden Dash on a practice run for the checks: the corners left to the
   // driver (?drill=corners), a first stretch with nothing on it for the
@@ -89,6 +95,8 @@ export default function GameScreen() {
       hopScene={hopScene}
       chaseScene={chaseScene}
       crossingScene={crossingScene}
+      slicerScene={slicerScene}
+      hang={hangStart}
       snakesScene={snakesScene}
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
