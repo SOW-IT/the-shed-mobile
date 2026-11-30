@@ -69,7 +69,9 @@ export const SLICER = {
    * ...and a stroke whose path runs this far (board px) from where it began
    * to cut, without getting SLICER.aimTravel away, is going round in tight
    * circles, not swiping: it's blunt as well. A half circle across 28 px is
-   * about 44 px of path, so arcs get their aim long before this.
+   * about 44 px of path, so arcs get their aim long before this. Once the
+   * direction is set, the same goes for a path this long that never gets
+   * SLICER.headingStep from the last heading read.
    */
   aimPath: 56,
   /**
@@ -211,6 +213,8 @@ export type Stroke = {
   startY: number;
   stepX: number;
   stepY: number;
+  /** How far it had travelled when the heading was last read at (stepX, stepY). */
+  stepTravel: number;
   /** The swipe's direction (a unit vector), or 0, 0 until it has gone SLICER.aimTravel. */
   aimX: number;
   aimY: number;
@@ -297,6 +301,7 @@ export const newSlicer = (width: number, height: number, seed: number): SlicerSt
     startY: 0,
     stepX: 0,
     stepY: 0,
+    stepTravel: 0,
     aimX: 0,
     aimY: 0,
     blunt: false,
@@ -765,6 +770,7 @@ const staysStraight = (stroke: Stroke, x: number, y: number) => {
     stroke.aimY = ay / far;
     stroke.stepX = x;
     stroke.stepY = y;
+    stroke.stepTravel = stroke.travel;
     return true;
   }
   // The heading since the last step, or this segment's if it alone is long enough.
@@ -775,11 +781,13 @@ const staysStraight = (stroke: Stroke, x: number, y: number) => {
     hx = x - stroke.lastX;
     hy = y - stroke.lastY;
     step = Math.hypot(hx, hy);
-    if (step < SLICER.headingStep) return true;
+    // Too short to read a heading: fine, unless it's circling on the spot.
+    if (step < SLICER.headingStep) return stroke.travel - stroke.stepTravel < SLICER.aimPath;
   }
   if ((hx * stroke.aimX + hy * stroke.aimY) / step < MAX_TURN_COS) return false;
   stroke.stepX = x;
   stroke.stepY = y;
+  stroke.stepTravel = stroke.travel;
   return true;
 };
 
