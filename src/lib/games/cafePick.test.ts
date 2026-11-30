@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DOTS_BOXES, dropRow, newBoard } from "../../../shared/cafeGames";
-import { columnAt, crossOf, dotsLayout, fiveLayout, fivePointAt, fourLayout, layoutFor, lineEnds, mancalaLayout, mancalaPitAt, mancalaSpot, moveAt, nearestLine, reversiLayout, reversiSquareAt, ticTacToeCellAt, sowingMs, sowStepMs, ticTacToeLayout, TRAY_BORDER } from "./cafePick";
+import { columnAt, crossOf, dotsLayout, fiveLayout, fivePointAt, fourLayout, layoutFor, lineEnds, mancalaLayout, mancalaPitAt, mancalaSpot, memoryCardAt, memoryLayout, moveAt, nearestLine, reversiLayout, reversiSquareAt, ticTacToeCellAt, sowingMs, sowStepMs, ticTacToeLayout, TRAY_BORDER } from "./cafePick";
 
 const SIZE = 360;
 const H_LINES = (DOTS_BOXES + 1) * DOTS_BOXES;
@@ -208,5 +208,33 @@ describe("mancala", () => {
     expect(sowStepMs(40)).toBe(70);
     expect(sowingMs(4)).toBe(680);
     expect(sowingMs(12)).toBeLessThanOrEqual(2000);
+  });
+});
+
+describe("memory match", () => {
+  const layout = memoryLayout(SIZE);
+  const inner = TRAY_BORDER + layout.pad;
+  const xOf = (col: number) => inner + col * (layout.cardW + layout.gap) + layout.cardW / 2;
+  const yOf = (row: number) => inner + row * (layout.cardH + layout.gap) + layout.cardH / 2;
+
+  test("four cards across and six down, each a full touch target, fitting the board", () => {
+    expect(layout.cardW).toBeGreaterThanOrEqual(44);
+    expect(layout.cardH).toBeGreaterThanOrEqual(44);
+    expect(layout.width + inner * 2).toBeLessThanOrEqual(SIZE);
+    expect(memoryLayout(240).cardH).toBeGreaterThanOrEqual(44);
+  });
+
+  test("a finger picks the card under it, or the nearer one in a gap, and only a face-down card is a move", () => {
+    expect(memoryCardAt(layout, xOf(0), yOf(0))).toBe(0);
+    expect(memoryCardAt(layout, xOf(3), yOf(5))).toBe(23);
+    expect(memoryCardAt(layout, xOf(1), yOf(2))).toBe(9);
+    expect(memoryCardAt(layout, inner + layout.cardW + 1, yOf(0))).toBe(0);
+    expect(memoryCardAt(layout, inner + layout.cardW + layout.gap - 1, yOf(0))).toBe(1);
+    expect(memoryCardAt(layout, -1, yOf(0))).toBeNull();
+    expect(memoryCardAt(layout, xOf(0), inner * 2 + layout.height + 1)).toBeNull();
+    const shape = layoutFor("memoryMatch", SIZE);
+    const board = newBoard("memoryMatch");
+    expect(moveAt(shape, board, xOf(2), yOf(1))).toBe(6);
+    expect(moveAt(shape, { ...board, cells: board.cells.map((_, i) => (i === 6 ? 4 : 0)) }, xOf(2), yOf(1))).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { DOTS_BOXES, DOTS_LINES, dotLine, dropRow, gridOf, type CafeBoard, type CafeGameKind, type Side } from "../../../shared/cafeGames";
 import { firstPit, MANCALA_PITS, ownsPit, storeOf } from "../../../shared/cafeMancala";
+import { MEMORY_COLS, MEMORY_ROWS } from "../../../shared/cafeMemory";
 import { flipsFor, REVERSI_SIZE } from "../../../shared/cafeReversi";
 
 export const TRAY_BORDER = 2.5;
@@ -11,6 +12,9 @@ export type FiveLayout = { pad: number; cell: number; n: number; span: number; s
 export type ReversiLayout = { pad: number; cell: number; n: number; span: number; disc: number };
 /** Mancala stands on end: `near`'s pits run down the left and into their store at the bottom, the other's up the right into theirs at the top. */
 export type MancalaLayout = { pad: number; gap: number; colW: number; pitH: number; storeH: number; width: number; height: number; near: Side };
+
+/** Memory Match's cards: four across, six down, a little wider than tall so the grid fits a small phone. */
+export type MemoryLayout = { pad: number; gap: number; cardW: number; cardH: number; width: number; height: number };
 
 export const fourLayout = (size: number): FourLayout => {
   const { width, height } = gridOf("fourInARow");
@@ -44,6 +48,14 @@ export const reversiLayout = (size: number): ReversiLayout => {
   const pad = 10;
   const cell = Math.min(52, Math.floor((size - pad * 2 - TRAY_BORDER * 2) / n));
   return { pad, cell, n, span: cell * n, disc: Math.round(cell * 0.8) };
+};
+
+export const memoryLayout = (size: number): MemoryLayout => {
+  const pad = 8;
+  const gap = 6;
+  const cardW = Math.min(84, Math.floor((size - pad * 2 - TRAY_BORDER * 2 - gap * (MEMORY_COLS - 1)) / MEMORY_COLS));
+  const cardH = Math.max(44, Math.round(cardW * 0.86));
+  return { pad, gap, cardW, cardH, width: cardW * MEMORY_COLS + gap * (MEMORY_COLS - 1), height: cardH * MEMORY_ROWS + gap * (MEMORY_ROWS - 1) };
 };
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
@@ -124,6 +136,14 @@ export const reversiSquareAt = (layout: ReversiLayout, x: number, y: number) => 
   return slotAt(y - inner, layout.cell, layout.n) * layout.n + slotAt(x - inner, layout.cell, layout.n);
 };
 
+/** The card under a finger (relative to the board's outer edge); a finger in a gap takes the nearer card. */
+export const memoryCardAt = (layout: MemoryLayout, x: number, y: number) => {
+  const inner = TRAY_BORDER + layout.pad;
+  if (!within(x, y, inner * 2 + layout.width, inner * 2 + layout.height)) return null;
+  const half = layout.gap / 2;
+  return slotAt(y - inner + half, layout.cardH + layout.gap, MEMORY_ROWS) * MEMORY_COLS + slotAt(x - inner + half, layout.cardW + layout.gap, MEMORY_COLS);
+};
+
 export const lineEnds = (layout: DotsLayout, index: number) => {
   const { dir, row, col } = dotLine(index);
   const from = { x: layout.pad + col * layout.step, y: layout.pad + row * layout.step };
@@ -160,10 +180,12 @@ export type CafeLayout =
   | { kind: "dotsAndBoxes"; layout: DotsLayout }
   | { kind: "fiveInARow"; layout: FiveLayout }
   | { kind: "reversi"; layout: ReversiLayout }
-  | { kind: "mancala"; layout: MancalaLayout };
+  | { kind: "mancala"; layout: MancalaLayout }
+  | { kind: "memoryMatch"; layout: MemoryLayout };
 
 export const layoutFor = (kind: CafeGameKind, size: number, near: Side = "a"): CafeLayout => {
   if (kind === "mancala") return { kind, layout: mancalaLayout(size, near) };
+  if (kind === "memoryMatch") return { kind, layout: memoryLayout(size) };
   if (kind === "fourInARow") return { kind, layout: fourLayout(size) };
   if (kind === "ticTacToe") return { kind, layout: ticTacToeLayout(size) };
   if (kind === "dotsAndBoxes") return { kind, layout: dotsLayout(size) };
@@ -177,6 +199,7 @@ const spotAt = (shape: CafeLayout, x: number, y: number) => {
   if (shape.kind === "dotsAndBoxes") return nearestLine(shape.layout, x, y);
   if (shape.kind === "reversi") return reversiSquareAt(shape.layout, x, y);
   if (shape.kind === "mancala") return mancalaPitAt(shape.layout, x, y);
+  if (shape.kind === "memoryMatch") return memoryCardAt(shape.layout, x, y);
   return fivePointAt(shape.layout, x, y);
 };
 
