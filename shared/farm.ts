@@ -296,12 +296,15 @@ export const farmNudge = (plants: readonly PlantTimes[], since: number, now: num
   return { thirsty, ready, due: thirsty > 0 || fresh > 0 };
 };
 
-export const nudgeText = ({ thirsty, ready }: Pick<Nudge, "thirsty" | "ready">) =>
-  [
-    ...(thirsty > 0 ? [`${thirsty} plant${thirsty === 1 ? " needs" : "s need"} water`] : []),
-    ...(ready > 0 ? [`${ready} ready to harvest`] : []),
-    // eslint-disable-next-line copy/no-dot-separator -- the farm push notification's one line, joined again in convex/farm.ts; a notification can't lay values out, so its words change in a backend PR of their own
-  ].join(" · ");
+/** The farm push's plant clauses: "2 plants need water", then "3 are ready to harvest" ("3 ready to harvest" alone). */
+export const nudgeText = ({ thirsty, ready }: Pick<Nudge, "thirsty" | "ready">): string[] => [
+  ...(thirsty > 0 ? [`${thirsty} plant${thirsty === 1 ? " needs" : "s need"} water`] : []),
+  ...(ready > 0 ? [thirsty > 0 ? `${ready} ${ready === 1 ? "is" : "are"} ready to harvest` : `${ready} ready to harvest`] : []),
+];
+
+/** Clauses as one plain sentence for a notification: "a", "a and b", "a, b and c". */
+export const pushSentence = (clauses: readonly string[]): string =>
+  clauses.length <= 1 ? (clauses[0] ?? "") : `${clauses.slice(0, -1).join(", ")} and ${clauses[clauses.length - 1]}`;
 
 export const farmPushDay = (ms: number): string | null => {
   const { date, hour } = sydneyDateTime(ms);

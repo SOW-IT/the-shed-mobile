@@ -13,6 +13,7 @@ import {
   MAX_SEED_BUY,
   MAX_SEEDS_EACH,
   nudgeText,
+  pushSentence,
   PLOT_COUNT,
   plotPrice,
   stackKey,
@@ -303,7 +304,7 @@ const remindBatch = async (ctx: MutationCtx, day: string, cursor: string | null,
     const animals = animalNudge(await animalsOf(ctx, row.owner), since, now);
     if (!nudge.due && !animals.due) continue;
     await ctx.db.patch("worldFarms", row._id, { pushedDay: day, pushedAt: now });
-    const body = [nudgeText(nudge), ...animalNudgeText(animals)].filter((part) => part !== "").join(" · ");
+    const body = pushSentence([...nudgeText(nudge), ...animalNudgeText(animals)]);
     await ctx.scheduler.runAfter(0, internal.push.send, { to: row.owner, title: "Your backyard", body, url: "/world" });
     sent++;
   }
