@@ -109,22 +109,27 @@ CI and `verify` are green and no CodeRabbit threads are left open.
 
 ## Greptile reviews
 
-Greptile is a second reviewer, and it is manual only too:
-`.greptile/config.json` sets `"autoReview": []`, so nothing reviews a PR by
-itself. A review starts only from a PR comment that mentions `@greptileai`
-(e.g. `@greptileai review this PR`). Each completed review spends a credit
-(`"effort": "base"` is 1 credit; the plan has 150 a cycle, renewing on the
-30th), so a comment that names a higher tier (`plus` is 3, `apex` is 10)
-costs more.
+Greptile is a second reviewer for big PRs, and it is meant to be manual
+only. `.greptile/config.json` sets `"autoReview": []`, and the Greptile
+dashboard's own auto-review setting must be off too: the config alone did
+not stop a review when #666 opened. A review starts from a PR comment that
+mentions `@greptileai` (e.g. `@greptileai review this PR`). Each completed
+review spends a credit (`"effort": "base"` is 1; the plan has 150 a cycle,
+renewing on the 30th), and a comment that names a higher tier (`plus` is 3,
+`apex` is 10) costs more.
 
-- PRs with more than 400 changed app lines get both Greptile and
-  CodeRabbit. Smaller ones get CodeRabbit only, when its slot is free.
+- Greptile is asked only for PRs with more than 400 changed app or Convex
+  lines (counted as in CodeRabbit reviews above). Those PRs get CodeRabbit
+  as well. The CodeRabbit rules above still decide CodeRabbit on every PR.
 - When the orchestrator runs the agents, only it asks either reviewer. An
   agent never comments `@greptileai` or `@coderabbitai`: it says it is ready
   for review and waits.
 - Greptile reads the config from the PR's branch, so a branch cut from `main`
-  before the file existed gets the dashboard defaults. Merge `main` in first.
+  before the file existed doesn't have it. Merge `main` in first.
 - Treat its threads like CodeRabbit's: fix or answer each, then resolve it.
+  `node scripts/pr-status.mjs` counts open Greptile threads as well, but it
+  can't tell whether a big PR has had its Greptile review. Check that
+  yourself before marking the PR ready.
 
 ## This Mac
 
