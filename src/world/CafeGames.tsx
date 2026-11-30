@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
-import { CAFE_CHALLENGE_MS, CAFE_GAME_ORDER, CAFE_GAMES, CAFE_TURN_MS, boxesWon, isCafeGameKind, otherSide, recordScore, type CafeBoard, type Side } from "@shared/cafeGames";
+import { CAFE_CHALLENGE_MS, CAFE_GAME_ORDER, CAFE_GAMES, CAFE_TURN_MS, cafeScore, isCafeGameKind, otherSide, recordScore, type CafeBoard, type Side } from "@shared/cafeGames";
 import { BUBBLE_MS, type Look } from "@shared/world";
 import { fonts } from "@/theme";
 import { useQuery } from "convex/react";
@@ -28,6 +28,7 @@ import {
   LOW_TIME_MS,
   lowTimeDelay,
   lowTimeLevel,
+  passWords,
   rematchWords,
   resultWords,
   secondsLeft,
@@ -644,9 +645,9 @@ const CafeSheet = ({
   const boardSize = Math.max(240, Math.min(sheetWidth - 32, room - 300));
   const result = game.result ? (watching ? watcherResultWords(game.result, names) : resultWords(game.result, mine, them)) : null;
   const turn = watching ? watcherTurnWords(game.board.turn, names) : turnWords(game.board.turn, mine, them);
-  const dots = kind === "dotsAndBoxes";
-  const myBoxes = boxesWon(game.board.boxes, mine);
-  const theirBoxes = boxesWon(game.board.boxes, theirs);
+  const myBoxes = kind ? cafeScore(kind, game.board, mine) : null;
+  const theirBoxes = kind ? cafeScore(kind, game.board, theirs) : null;
+  const passNote = live ? passWords(game.board.passed, side, names) : null;
   const winner = game.result && game.result.winner !== "draw" ? game.result.winner : null;
   const closable = ended || watching;
   const swipe = useSwipeToClose(closable, () => {
@@ -679,6 +680,9 @@ const CafeSheet = ({
   useEffect(() => {
     if (resultSaid) announce(resultSaid);
   }, [resultSaid]);
+  useEffect(() => {
+    if (passNote) announce(passNote);
+  }, [passNote]);
   if (!mounted || !kind) return null;
   const walkedOut = game.result?.why === "abandoned" || game.result?.why === "left";
   const rematch = watching || walkedOut ? null : game.left ? `${them} left` : rematchWords(game.rematch, mine, them);
@@ -739,9 +743,9 @@ const CafeSheet = ({
               </View>
             </View>
             <View style={styles.versus}>
-              <Player name={names[mine]} look={looks[mine]} side={mine} boxes={dots ? myBoxes : null} end={false} active={leftTurn} winner={winner === mine} calm={calm} testID={watching ? "cafe-plate-a" : "cafe-plate-me"} />
+              <Player name={names[mine]} look={looks[mine]} side={mine} boxes={myBoxes} end={false} active={leftTurn} winner={winner === mine} calm={calm} testID={watching ? "cafe-plate-a" : "cafe-plate-me"} />
               <Text style={[styles.vs, { color: c.faint }]}>vs</Text>
-              <Player name={them} look={looks[theirs]} side={theirs} boxes={dots ? theirBoxes : null} end active={live && !leftTurn} winner={winner === theirs} calm={calm} testID={watching ? "cafe-plate-b" : "cafe-plate-them"} />
+              <Player name={them} look={looks[theirs]} side={theirs} boxes={theirBoxes} end active={live && !leftTurn} winner={winner === theirs} calm={calm} testID={watching ? "cafe-plate-b" : "cafe-plate-them"} />
               <Said text={said[mine]} end={false} maxWidth={Math.floor((sheetWidth - 32) * (said[theirs] ? SAID_HALF : SAID_WIDE))} testID={watching ? "cafe-plate-a-said" : "cafe-plate-me-said"} />
               <Said text={said[theirs]} end maxWidth={Math.floor((sheetWidth - 32) * (said[mine] ? SAID_HALF : SAID_WIDE))} testID={watching ? "cafe-plate-b-said" : "cafe-plate-them-said"} />
             </View>
@@ -755,6 +759,11 @@ const CafeSheet = ({
                   <Text style={[styles.seconds, { color: c.secs }]} accessibilityLabel={`${seconds} seconds left`} testID="cafe-seconds">{`${seconds}s`}</Text>
                 </View>
                 <TurnBar endsAt={game.turnEndsAt} side={game.board.turn} now={now} serverNow={serverNow} calm={calm} />
+                {passNote ? (
+                  <Text style={[styles.passNote, { color: c.muted }]} accessibilityLiveRegion="polite" testID="cafe-pass">
+                    {passNote}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
             {live && !watching && (game.away || awayFromCafe) ? (
@@ -778,7 +787,7 @@ const CafeSheet = ({
                     <Text style={[styles.resultTitle, { color: c.text }]} numberOfLines={1}>
                       {result.title}
                     </Text>
-                    {dots ? (
+                    {myBoxes !== null && theirBoxes !== null ? (
                       <View style={[styles.scorePill, { backgroundColor: c.scoreBg }]}>
                         <Text style={[styles.scoreText, { color: c.text }]}>{`${myBoxes}–${theirBoxes}`}</Text>
                       </View>
@@ -1053,6 +1062,7 @@ const styles = StyleSheet.create({
   scorePill: { minWidth: 20, paddingVertical: 1, paddingHorizontal: 6, borderRadius: 8, alignItems: "center" },
   scoreText: { fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
   turnStrip: { gap: 6 },
+  passNote: { textAlign: "center", fontSize: 13, fontWeight: "700" },
   turnRow: { flexDirection: "row", alignItems: "center", gap: 6, height: 20 },
   turnDot: { width: 7, height: 7, borderRadius: 3.5 },
   turnText: { flex: 1, fontFamily: fonts.display, fontSize: 14 },

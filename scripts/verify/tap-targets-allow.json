@@ -45,6 +45,11 @@
     "reason": "TODO: the game character picker's choices are 37pt wide."
   },
   {
+    "pattern": "^cafe-square-\\d+$",
+    "routes": ["/games/cafe?preview=reversi", "/games/cafe?preview=reversi-pass", "/games/cafe?preview=reversi-end"],
+    "reason": "Reversi's 64 squares can't each be 44pt on a phone (27pt on an iPhone SE). The board is one touch surface: a finger aims with a ghost disc and the discs it would turn, and the move is placed on lift, as in Five in a Row."
+  },
+  {
     "pattern": "^(games-open-leaderboard|cafe-local-name-[ab])$",
     "reason": "TODO: the games menu's Leaderboard button (36pt, 30pt in the World's arcade) and the Cafe's player names (18pt)."
   },

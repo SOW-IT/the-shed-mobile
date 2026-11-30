@@ -1,4 +1,5 @@
 import { DOTS_BOXES, DOTS_LINES, dotLine, dropRow, gridOf, type CafeBoard, type CafeGameKind } from "../../../shared/cafeGames";
+import { flipsFor, REVERSI_SIZE } from "../../../shared/cafeReversi";
 
 export const TRAY_BORDER = 2.5;
 
@@ -6,6 +7,7 @@ export type FourLayout = { pad: number; cell: number; disc: number; width: numbe
 export type TicTacToeLayout = { pad: number; gap: number; cell: number; pitch: number };
 export type DotsLayout = { pad: number; step: number; span: number };
 export type FiveLayout = { pad: number; cell: number; n: number; span: number; stone: number };
+export type ReversiLayout = { pad: number; cell: number; n: number; span: number; disc: number };
 
 export const fourLayout = (size: number): FourLayout => {
   const { width, height } = gridOf("fourInARow");
@@ -34,6 +36,13 @@ export const fiveLayout = (size: number): FiveLayout => {
   return { pad, cell, n, span: cell * n, stone: Math.round(cell * 0.84) };
 };
 
+export const reversiLayout = (size: number): ReversiLayout => {
+  const n = REVERSI_SIZE;
+  const pad = 10;
+  const cell = Math.min(52, Math.floor((size - pad * 2 - TRAY_BORDER * 2) / n));
+  return { pad, cell, n, span: cell * n, disc: Math.round(cell * 0.8) };
+};
+
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 const within = (x: number, y: number, outerWidth: number, outerHeight: number) => x >= 0 && y >= 0 && x <= outerWidth && y <= outerHeight;
@@ -56,6 +65,13 @@ export const ticTacToeCellAt = (layout: TicTacToeLayout, x: number, y: number) =
 };
 
 export const fivePointAt = (layout: FiveLayout, x: number, y: number) => {
+  const inner = TRAY_BORDER + layout.pad;
+  const outer = inner * 2 + layout.span;
+  if (!within(x, y, outer, outer)) return null;
+  return slotAt(y - inner, layout.cell, layout.n) * layout.n + slotAt(x - inner, layout.cell, layout.n);
+};
+
+export const reversiSquareAt = (layout: ReversiLayout, x: number, y: number) => {
   const inner = TRAY_BORDER + layout.pad;
   const outer = inner * 2 + layout.span;
   if (!within(x, y, outer, outer)) return null;
@@ -96,12 +112,14 @@ export type CafeLayout =
   | { kind: "fourInARow"; layout: FourLayout }
   | { kind: "ticTacToe"; layout: TicTacToeLayout }
   | { kind: "dotsAndBoxes"; layout: DotsLayout }
-  | { kind: "fiveInARow"; layout: FiveLayout };
+  | { kind: "fiveInARow"; layout: FiveLayout }
+  | { kind: "reversi"; layout: ReversiLayout };
 
 export const layoutFor = (kind: CafeGameKind, size: number): CafeLayout => {
   if (kind === "fourInARow") return { kind, layout: fourLayout(size) };
   if (kind === "ticTacToe") return { kind, layout: ticTacToeLayout(size) };
   if (kind === "dotsAndBoxes") return { kind, layout: dotsLayout(size) };
+  if (kind === "reversi") return { kind, layout: reversiLayout(size) };
   return { kind, layout: fiveLayout(size) };
 };
 
@@ -109,13 +127,15 @@ const spotAt = (shape: CafeLayout, x: number, y: number) => {
   if (shape.kind === "fourInARow") return columnAt(shape.layout, x, y);
   if (shape.kind === "ticTacToe") return ticTacToeCellAt(shape.layout, x, y);
   if (shape.kind === "dotsAndBoxes") return nearestLine(shape.layout, x, y);
+  if (shape.kind === "reversi") return reversiSquareAt(shape.layout, x, y);
   return fivePointAt(shape.layout, x, y);
 };
 
-export const moveAt = (shape: CafeLayout, board: Pick<CafeBoard, "cells">, x: number, y: number) => {
+export const moveAt = (shape: CafeLayout, board: Pick<CafeBoard, "cells"> & Partial<Pick<CafeBoard, "turn">>, x: number, y: number) => {
   const spot = spotAt(shape, x, y);
   if (spot === null) return null;
   if (shape.kind === "fourInARow") return dropRow(board.cells, spot) === null ? null : spot;
+  if (shape.kind === "reversi") return flipsFor(board.cells, spot, board.turn === "b" ? 2 : 1).length > 0 ? spot : null;
   return board.cells[spot] === 0 ? spot : null;
 };
 
