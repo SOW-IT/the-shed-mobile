@@ -1,5 +1,5 @@
 import { GameRows, GamesActions, GamesPanelHeader } from "@/components/games/GamesMenu";
-import { LeaderboardBoards, LeaderboardHub } from "@/components/games/Leaderboard";
+import { LeaderboardBoards, LeaderboardHub, PlayButton } from "@/components/games/Leaderboard";
 import { useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { GAME_IDS, GAME_INFO, type GameId } from "@shared/games";
@@ -94,12 +94,13 @@ export const ArcadePanel = ({
               onBack={() => setView(board ? "hub" : "games")}
               backLabel={board ? "Back to the leaderboard" : "Back to the arcade"}
             >
+              {board ? <PlayButton game={view} onPlay={onOpen} glassy /> : null}
               {close}
             </GamesPanelHeader>
             {/* The leaderboard is drawn in the app's theme, so it sits on a sheet of the app's background inside the glass. */}
             <View style={[styles.sheet, { backgroundColor: t.background }, board && styles.fill]} testID="world-arcade-leaderboard">
               {board ? (
-                <LeaderboardBoards game={view} onGame={setView} onPlay={onOpen} />
+                <LeaderboardBoards game={view} onGame={setView} />
               ) : (
                 <SharpScrollView style={styles.scroll} contentContainerStyle={styles.hub}>
                   <LeaderboardHub onGame={setView} />

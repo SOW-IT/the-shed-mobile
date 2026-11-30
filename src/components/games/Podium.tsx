@@ -11,15 +11,16 @@ import { useAvatarArt, type AvatarArt } from "./GameCharacter";
 import { useSavedNames } from "./useSavedNames";
 
 const p = fixedColours.games.podium;
-const FIGURE = { width: 76, height: 94 };
-const STEP_MAX = 64;
+// Small, so the board's list starts high on the screen: the list is what people come for.
+const FIGURE = { width: 46, height: 57 };
+const STEP_MAX = 30;
 const BOUNCE_MS = 520;
 /** Each place starts its bounce a little after the last, so they don't move as one. */
 const STAGGER_MS = 170;
 const SPARKS = [
-  { x: -34, y: 8, size: 12, at: 0 },
-  { x: 32, y: 0, size: 10, at: 0.4 },
-  { x: 22, y: 34, size: 9, at: 0.7 },
+  { x: -21, y: 4, size: 9, at: 0 },
+  { x: 20, y: 0, size: 8, at: 0.4 },
+  { x: 14, y: 21, size: 7, at: 0.7 },
 ];
 
 /**
@@ -66,14 +67,14 @@ const Step = ({
   const shade = step.order - 1;
   const name = entry ? nameOf(entry.name) : "";
   const look = entry ? (entry.look ?? withHeight(lookFor(entry.id), entry.id)) : null;
-  const lift = clock.interpolate({ inputRange: [0, 1], outputRange: [0, -8] });
+  const lift = clock.interpolate({ inputRange: [0, 1], outputRange: [0, -5] });
   const shadowScale = clock.interpolate({ inputRange: [0, 1], outputRange: [1, 0.78] });
   return (
     <View style={styles.column} testID={`podium-step-${step.order}`}>
       {entry && look ? (
         <>
           <View style={styles.header}>
-            <Text style={[typography.label, styles.name, { color: t.text }, entry.isMe && styles.me]} numberOfLines={1}>
+            <Text style={[typography.caption, styles.name, { color: t.text }, entry.isMe && styles.me]} numberOfLines={1}>
               {entry.isMe ? `${name} (you)` : name}
             </Text>
             <Text style={[typography.caption, styles.score, { color: t.muted }]} numberOfLines={1}>
@@ -111,7 +112,7 @@ const Step = ({
         </>
       ) : null}
       <View
-        style={[styles.step, { height: Math.round(STEP_MAX * step.height) + 18, backgroundColor: p.steps[shade], borderColor: p.edges[shade] }]}
+        style={[styles.step, { height: Math.round(STEP_MAX * step.height) + 14, backgroundColor: p.steps[shade], borderColor: p.edges[shade] }]}
         accessible={entry !== null}
         accessibilityLabel={entry ? `${ordinal(entry.rank)}: ${name}, ${entry.score.toLocaleString()}` : undefined}
       >
@@ -148,26 +149,26 @@ export const Podium = ({ game, version = CURRENT_GAME_VERSION[game] }: { game: G
 };
 
 const styles = StyleSheet.create({
-  podium: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: spacing.sm, paddingTop: spacing.md },
-  column: { flex: 1, maxWidth: 124, alignItems: "center" },
-  header: { alignItems: "center", marginBottom: spacing.xs + 2, maxWidth: "100%" },
-  stage: { width: FIGURE.width, height: FIGURE.height, alignItems: "center", justifyContent: "flex-end", marginBottom: -4, zIndex: 1 },
+  podium: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: spacing.sm, paddingTop: spacing.xs },
+  column: { flex: 1, maxWidth: 110, alignItems: "center" },
+  header: { alignItems: "center", marginBottom: 2, maxWidth: "100%" },
+  stage: { width: FIGURE.width, height: FIGURE.height, alignItems: "center", justifyContent: "flex-end", marginBottom: -3, zIndex: 1 },
   loadingSlot: { width: FIGURE.width, height: FIGURE.height },
-  shadow: { position: "absolute", bottom: -1, width: 32, height: 8, borderRadius: 4, backgroundColor: p.shadow },
+  shadow: { position: "absolute", bottom: -1, width: 22, height: 6, borderRadius: 3, backgroundColor: p.shadow },
   sparks: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center" },
   spark: { position: "absolute", top: 4, color: p.spark },
-  name: { maxWidth: "100%" },
+  name: { maxWidth: "100%", fontWeight: "700" },
   score: { fontVariant: ["tabular-nums"] },
   me: { fontWeight: "800" },
   step: {
     alignSelf: "stretch",
     alignItems: "center",
     justifyContent: "flex-start",
-    paddingTop: 6,
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
+    paddingTop: 3,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
     borderWidth: 2,
     borderBottomWidth: 0,
   },
-  number: { ...typography.title, color: p.number },
+  number: { ...typography.headline, color: p.number },
 });

@@ -35,7 +35,9 @@ const onScreen = (text, timeout) =>
     .waitForFunction(
       (wanted) =>
         [...document.querySelectorAll("div, span")].some((el) => {
-          if (el.childElementCount > 0 || el.textContent?.trim() !== wanted) return false;
+          // A leaf whose text is it, or a button named it (Play shows "Play" and is named "Play Mystic Man").
+          const named = el.getAttribute("aria-label") === wanted;
+          if (!named && (el.childElementCount > 0 || el.textContent?.trim() !== wanted)) return false;
           const box = el.getBoundingClientRect();
           return box.width > 0 && box.left >= 0 && box.right <= window.innerWidth + 1;
         }),

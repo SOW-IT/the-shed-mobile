@@ -118,6 +118,35 @@ for (const size of SIZES) {
     await expect("the panel with a board fits the screen", fits());
     await settle();
     await shot("5-arcade-board");
+    // The list is what you came for: Play sits in the title bar, the podium is small and your best is one row.
+    const play = await id("leaderboard-play").boundingBox();
+    await expect("Play is in the panel's title bar, a 44pt target", play !== null && play.height >= 44 && play.width >= 44);
+    await expect("Play says which game it starts", id("leaderboard-play").getAttribute("aria-label").then((name) => name === "Play Mystic Man"));
+    await page.getByTestId("leaderboard-mine-place").waitFor({ timeout: 20_000 }).catch(() => {});
+    await expect("your best is one slim row: the score (2,050)", text("leaderboard-mine-score").then((t) => t === "2,050"));
+    await expect("and your place as an ordinal (31st)", text("leaderboard-mine-place").then((t) => t === "31st"));
+    const rowsInView = () =>
+      page.evaluate(() => {
+        const sheet = document.querySelector('[data-testid="world-arcade-leaderboard"]')?.getBoundingClientRect();
+        if (!sheet) return 0;
+        return [...document.querySelectorAll('[data-testid="leaderboard-row"]')].filter((row) => {
+          const box = row.getBoundingClientRect();
+          return box.height > 0 && box.left >= sheet.left - 1 && box.right <= sheet.right + 1 && box.top >= sheet.top && box.bottom <= sheet.bottom + 1;
+        }).length;
+      });
+    const wanted = size.name === "se" ? 3 : 5;
+    const seen_ = await rowsInView();
+    await expect(`at least ${wanted} of the list's rows show without scrolling (${seen_})`, seen_ >= wanted);
+    if (size.name === "pro-max") {
+      // An iPhone 17 Pro's screen, for the four rows the board promises there.
+      await page.setViewportSize({ width: 402, height: 874 });
+      await settle();
+      const onPro = await rowsInView();
+      await shot("5b-arcade-board-pro");
+      await expect(`at least 4 rows show on a Pro-size screen (${onPro})`, onPro >= 4);
+      await page.setViewportSize(size.viewport);
+      await settle();
+    }
     await expect("the panel shows the row of game logos", seen("leaderboard-logos"));
     await id("leaderboard-logo-flappy").click();
     await expect("tapping Flap's logo in the panel opens Flap's board", seen("leaderboard-page-flappy"));
