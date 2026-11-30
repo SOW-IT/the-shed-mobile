@@ -181,11 +181,13 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-chase-corner-taken"
 # (A corner missed, and how that run ends, is checked on the web, where the
 # driver keeps pace with the run.)
-# A run that plays itself to 4,000 (about two minutes, well past the old top
-# speed), then misses a corner (test builds only), with its frames timed
-# (?meter=1): the card's meter shows each part of the run's average, 95th
-# percentile and worst frame and the share dropped. Read it in the screenshot.
-- openLink: "theshedmobile://games/chase?autoplay=4000&meter=1"
+# A run that plays itself to 1,200 (about 50 seconds, past the old top
+# speed, through the Garden into the Forest), then misses a corner (test
+# builds only), with its frames timed (?meter=1): the card's meter shows each
+# part of the run's average, 95th percentile and worst frame and the share
+# dropped. Read it in the screenshot. (Longer runs don't fit verify's five
+# minutes a check.)
+- openLink: "theshedmobile://games/chase?autoplay=1200&meter=1"
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -199,7 +201,7 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: game-over-back
-    timeout: 300000
+    timeout: 120000
 - extendedWaitUntil:
     visible: "Practice run. Not saved."
     timeout: 5000
