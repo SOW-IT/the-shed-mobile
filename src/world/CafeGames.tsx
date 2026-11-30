@@ -760,7 +760,7 @@ const CafeSheet = ({
                 </View>
                 <TurnBar endsAt={game.turnEndsAt} side={game.board.turn} now={now} serverNow={serverNow} calm={calm} />
                 {passNote ? (
-                  <Text style={[styles.passNote, { color: c.muted }]} testID="cafe-pass">
+                  <Text style={[styles.passNote, { color: c.muted }]} accessibilityLiveRegion="polite" testID="cafe-pass">
                     {passNote}
                   </Text>
                 ) : null}

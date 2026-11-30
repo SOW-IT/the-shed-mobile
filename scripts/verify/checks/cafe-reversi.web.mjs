@@ -79,6 +79,9 @@ try {
 
   const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(TIMEOUT_MS);
+  // Cinna replies on a timer (BOT_THINK_MS); the clock is held around the
+  // move so "Cinna's turn" can't pass before it's looked for.
+  await page.clock.install();
   await signIn(page);
   await run(page, async ({ id, shows, expect, tap, text, turnSays }) => {
     await page.goto(`${BASE}/games/cafe`);
@@ -93,9 +96,12 @@ try {
     // A square that flips nothing does nothing.
     await tap("cafe-square-0");
     await expect("bot: a square that flips nothing is ignored", Promise.resolve((await text("cafe-local-turn")) === "Your turn"));
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
     await tap("cafe-square-19");
-    await expect("bot: after my move it's Cinna's", turnSays("Cinna's turn", 1_000));
+    await expect("bot: after my move it's Cinna's", turnSays("Cinna's turn"));
+    await page.clock.runFor(2_000);
     await expect("bot: Cinna replies", turnSays("Your turn"));
+    await page.clock.resume();
     await page.screenshot({ path: `${OUT}/bot-replied.png` });
     await page.getByRole("button", { name: "Go back", exact: true }).first().click();
     await expect("bot: Back mid-game asks first", shows(page.getByText("This game ends if you leave.").first()));
