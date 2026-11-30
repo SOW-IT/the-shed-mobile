@@ -1,4 +1,11 @@
 appId: au.org.sow.theshed
+# This flow tells Maestro the device is sideways while a game is open. Upright
+# at the start and at the end, even when a step fails, so the next flow on the
+# shared simulator reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 # The sideways games turn the phone to landscape, and leaving them turns it
 # back upright. Mystic Man, Swoop and Slicer each open in landscape (the
@@ -14,7 +21,6 @@ appId: au.org.sow.theshed
 # screen. That doesn't turn the app: on this Mac's simulator nothing turns
 # apps (Safari included), so following a flipped phone, and ordinary screens
 # staying upright with the phone on its side, are checked on a phone.
-- setOrientation: PORTRAIT
 # Mystic Man.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
@@ -128,9 +134,10 @@ appId: au.org.sow.theshed
     timeout: 120000
 - takeScreenshot: "${OUT}/check-landscape-slicer-over"
 # Leaving by a link (as a tapped notification would) turns it upright too.
-- openLink: "theshedmobile://games/slicer"
+# (Mystic Man: a link to Slicer, already open, would keep its game-over card.)
+- openLink: "theshedmobile://games/runner"
 - extendedWaitUntil:
-    visible: "Tap to start"
+    visible: ".*to start.*"
     timeout: 60000
 - openLink: "theshedmobile://notifications"
 - setOrientation: PORTRAIT

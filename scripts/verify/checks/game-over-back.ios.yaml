@@ -1,4 +1,11 @@
 appId: au.org.sow.theshed
+# This flow tells Maestro the device is sideways while a game is open. Upright
+# at the start and at the end, even when a step fails, so the next flow on the
+# shared simulator reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 # Every arcade game's game-over card: start a run, leave it alone until it
 # ends, then the card's Go back button comes back to the Games list. A
