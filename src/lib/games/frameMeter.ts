@@ -6,7 +6,7 @@
 /** A frame at 60 a second. Longer than this and frames were dropped. */
 const FRAME_MS = 1000 / 60;
 
-export type FrameMeter = { frames: Map<string, number[]>; last: number | null };
+type FrameMeter = { frames: Map<string, number[]>; last: number | null };
 
 export const newFrameMeter = (): FrameMeter => ({ frames: new Map(), last: null });
 
@@ -28,7 +28,7 @@ export const pauseMeter = (meter: FrameMeter) => {
   meter.last = null;
 };
 
-export type FrameStats = { group: string; frames: number; average: number; p95: number; worst: number; dropped: number };
+type FrameStats = { group: string; frames: number; average: number; p95: number; worst: number; dropped: number };
 
 /** Each group's frames: the average and 95th-percentile frame time, the worst, and the share of frames dropped. */
 export const frameStats = (meter: FrameMeter): FrameStats[] =>
