@@ -103,11 +103,29 @@ appId: au.org.sow.theshed
           notVisible:
             id: world-arcade-close
           timeout: 5000
-- tapOn: "Mahjong Table 2, East seat"
+# Tap, walk, sit, then the lobby: the tap only sends you walking, and the lobby opens as you sit. The shot on the way
+# over should show the World with nothing over it; it's taken only while the walk is still going, and the order itself
+# is asserted on web, frame by frame, where a sit that lands mid-check can't flake it.
+- tapOn:
+    text: "Mahjong Table 2, East seat"
+    waitToSettleTimeoutMs: 300
+- runFlow:
+    when:
+      visible:
+        id: world-me
+        text: "You"
+    commands:
+      - takeScreenshot: "${OUT}/check-mahjong-walking"
 - extendedWaitUntil:
     visible:
       id: mahjong-lobby
     timeout: 30000
+# The lobby is up, so you've sat: your marker says so.
+- extendedWaitUntil:
+    visible:
+      id: world-me
+      text: "You, sitting"
+    timeout: 2000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-mahjong-lobby"
