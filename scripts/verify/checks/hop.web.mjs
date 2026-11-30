@@ -46,8 +46,35 @@ const expect = async (page, what, ok) => {
 };
 
 const id = (page, testId) => page.getByTestId(testId).first();
+
+// The steering parts play on the page's own clock, stood still between
+// steps: Playwright's fake clock moves it on 16 ms at a time, one frame, so
+// a check sees the same play however busy the machine is. On a real clock a
+// busy runner's frames are up to 100 ms (the game's cap, useGameLoop), so a
+// fixed wait or a count of real frames was anything up to six times the play
+// it meant, and the screen could still show a state from frames before.
+const FRAME_MS = 16;
+/** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
+const drawn = (page) =>
+  page.evaluate(() => new Promise((done) => {
+    const post = (left) => {
+      if (left === 0) return done();
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => post(left - 1);
+      channel.port2.postMessage(0);
+    };
+    // Twice: a render can queue its effects behind it.
+    post(2);
+  }));
+/** n frames of play on the stood-still clock, and the screen drawn. */
+const frames = async (page, n) => {
+  await page.clock.runFor(n * FRAME_MS);
+  await drawn(page);
+};
+
 /** Where the character's middle is on screen (the copy on the board, when it's drawn twice at the seam). */
 const playerX = async (page) => {
+  await drawn(page);
   const boxes = await Promise.all((await page.getByTestId("hop-player").all()).map((el) => el.boundingBox()));
   const board = await id(page, "hop-scene").boundingBox();
   const inside = boxes.filter(Boolean).find((box) => box.x + box.width / 2 >= board.x && box.x + box.width / 2 <= board.x + board.width);
@@ -70,15 +97,23 @@ const freshRun = async (page) => {
 };
 
 /**
- * A steering check on a new run. Steering off the first platform can miss
- * every other one and fall off, so a run that ends partway is tried again.
+ * A steering check on a new run, on the stood-still clock (frames). Steering
+ * off the first platform can miss every other one and fall off, so a run
+ * that ends partway is tried again: half a second more play shows it, since
+ * falling off ends a run in 0.45 s (HOP.dyingSeconds).
  */
 const steering = async (page, label, steps) => {
   let notes = [];
   for (let attempt = 0; attempt < 3; attempt++) {
     await freshRun(page);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
     notes = [];
-    await steps((what, ok) => notes.push([what, ok]));
+    try {
+      await steps((what, ok) => notes.push([what, ok]));
+      await frames(page, 32);
+    } finally {
+      await page.clock.resume();
+    }
     if (!(await id(page, "game-over").isVisible().catch(() => false))) break;
   }
   for (const [what, ok] of notes) await expect(page, `phone ${label}: ${what}`, ok);
@@ -97,6 +132,7 @@ const withBest = async (page) => {
 };
 
 await run("phone", { width: 390, height: 844 }, async (page) => {
+  await page.clock.install();
   await withBest(page);
   await id(page, "games-open-hop").click();
   await page.waitForURL(/\/games\/hop/);
@@ -118,30 +154,30 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
   await steering(page, "keys", async (note) => {
     const start = await playerX(page);
     await page.keyboard.down("ArrowLeft");
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     note("← starts the run", await startCard(page).isHidden());
     const left = await playerX(page);
     note(`holding ← moves you left (${start.toFixed(0)} → ${left.toFixed(0)})`, moved(start, left) < -40);
     await page.screenshot({ path: `${OUT}/hop-steer-left.png` });
     await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const over = await playerX(page);
     note(`pressing → while still holding ← goes right (${left.toFixed(0)} → ${over.toFixed(0)})`, moved(left, over) > 30);
     await page.keyboard.up("ArrowRight");
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const back = await playerX(page);
     note(`letting go of → goes straight back to ← (${over.toFixed(0)} → ${back.toFixed(0)})`, moved(over, back) < -30);
     await page.keyboard.down("ArrowRight");
     await page.keyboard.up("ArrowLeft");
     const stillRight = await playerX(page);
-    await page.waitForTimeout(400);
+    await frames(page, 24);
     const right = await playerX(page);
     note(`letting go of the older ← leaves → steering right (${stillRight.toFixed(0)} → ${right.toFixed(0)})`, moved(stillRight, right) > 30);
     // The window losing focus lets go of a held key whose release it won't see.
     await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-    await page.waitForTimeout(450);
+    await frames(page, 27);
     const blurred = await playerX(page);
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     const afterBlur = await playerX(page);
     note(`a lost focus stops the steering (${blurred.toFixed(0)} → ${afterBlur.toFixed(0)})`, Math.abs(moved(blurred, afterBlur)) < 6);
     await page.keyboard.up("ArrowRight");
@@ -150,31 +186,27 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
   // A tap counts straight away: the frame after pressing, you're already moving that way, turning round included.
   // Short pieces, each on a run of its own: steering off the first platform
   // falls off, and a run that ends partway is tried again.
-  const frames = (n) => page.evaluate((count) => new Promise((done) => {
-    const tick = (left) => (left === 0 ? done() : requestAnimationFrame(() => tick(left - 1)));
-    tick(count);
-  }), n);
   const go = async () => {
     await page.keyboard.press(" ");
-    await page.waitForTimeout(400);
+    await frames(page, 25);
   };
   await steering(page, "instant", async (note) => {
     await go();
     const before = await playerX(page);
     await page.keyboard.down("ArrowLeft");
-    await frames(3);
+    await frames(page, 3);
     const tapped = await playerX(page);
     note(`a tap of ← moves you left within three frames (${before.toFixed(1)} → ${tapped.toFixed(1)})`, moved(before, tapped) < -3);
     await page.keyboard.up("ArrowLeft");
     await page.keyboard.down("ArrowRight");
-    await frames(3);
+    await frames(page, 3);
     const turned = await playerX(page);
     note(`→ straight after turns you round within three frames (${tapped.toFixed(1)} → ${turned.toFixed(1)})`, moved(tapped, turned) > 3);
     await page.keyboard.up("ArrowRight");
     // Letting go mid-air is almost a dead stop: a few units at most, then still.
-    await frames(3);
+    await frames(page, 3);
     const released = await playerX(page);
-    await frames(6);
+    await frames(page, 6);
     const after = await playerX(page);
     note(`letting go of → mid-air stops you almost dead (${released.toFixed(1)} → ${after.toFixed(1)})`, Math.abs(moved(released, after)) < 3);
   });
@@ -185,12 +217,12 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
     for (const [key, sign] of [["ArrowLeft", -1], ["ArrowRight", 1], ["a", -1], ["d", 1]]) {
       const from = await playerX(page);
       await page.keyboard.down(key);
-      await frames(10);
+      await frames(page, 10);
       const held = await playerX(page);
       await page.keyboard.up(key);
-      await frames(4);
+      await frames(page, 4);
       const stopped = await playerX(page);
-      await frames(6);
+      await frames(page, 6);
       const still = await playerX(page);
       note(`holding ${key} moves you ${sign < 0 ? "left" : "right"} (${from.toFixed(0)} → ${held.toFixed(0)})`, moved(from, held) * sign > 30);
       note(`letting go of ${key} stops you (${stopped.toFixed(1)} → ${still.toFixed(1)})`, Math.abs(moved(stopped, still)) < 3);
@@ -204,7 +236,7 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
       const key = i % 2 === 0 ? "ArrowLeft" : "ArrowRight";
       const from = await playerX(page);
       await page.keyboard.down(key);
-      await frames(2);
+      await frames(page, 2);
       const to = await playerX(page);
       await page.keyboard.up(key);
       // Strictly the way pressed: a missing reading (NaN) counts as wrong too.
@@ -221,12 +253,17 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
     const before = await playerX(page);
     await page.mouse.move(board.x + board.width * 0.2, y);
     await page.mouse.down();
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     note("holding a half starts the run", await startCard(page).isHidden());
     const heldLeft = await playerX(page);
     note(`holding the left half steers left (${before.toFixed(0)} → ${heldLeft.toFixed(0)})`, moved(before, heldLeft) < -30);
-    await page.mouse.move(board.x + board.width * 0.8, y, { steps: 4 });
-    await page.waitForTimeout(400);
+    // A frame for each step of the slide: on the stood-still clock, moves
+    // in one frame share a timestamp, and PanResponder keeps only the first.
+    for (const share of [0.35, 0.5, 0.65, 0.8]) {
+      await page.mouse.move(board.x + board.width * share, y);
+      await frames(page, 1);
+    }
+    await frames(page, 20);
     const slid = await playerX(page);
     note(`sliding to the right half steers right (${heldLeft.toFixed(0)} → ${slid.toFixed(0)})`, moved(heldLeft, slid) > 30);
     await page.mouse.up();
@@ -255,6 +292,7 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
 
 // The same on a touch screen, with real touch events rather than a mouse.
 await run("phone-touch", { width: 390, height: 844 }, async (page) => {
+  await page.clock.install();
   await withBest(page);
   const cdp = await page.context().newCDPSession(page);
   // Each point is [x, y] (its place in the list is its id) or [x, y, id].
@@ -266,36 +304,42 @@ await run("phone-touch", { width: 390, height: 844 }, async (page) => {
     const y = board.y + board.height * 0.7;
     const before = await playerX(page);
     await finger("touchStart", [[board.x + board.width * 0.2, y]]);
-    await page.waitForTimeout(350);
+    await frames(page, 21);
     note("a finger on a half starts the run", await startCard(page).isHidden());
     const heldLeft = await playerX(page);
     note(`a finger on the left half steers left (${before.toFixed(0)} → ${heldLeft.toFixed(0)})`, moved(before, heldLeft) < -30);
-    for (const share of [0.35, 0.5, 0.65, 0.8]) await finger("touchMove", [[board.x + board.width * share, y]]);
-    await page.waitForTimeout(400);
+    // A frame for each step of the slide, as in the mouse's.
+    for (const share of [0.35, 0.5, 0.65, 0.8]) {
+      await finger("touchMove", [[board.x + board.width * share, y]]);
+      await frames(page, 1);
+    }
+    await frames(page, 20);
     const slid = await playerX(page);
     note(`sliding the finger across the middle steers right (${heldLeft.toFixed(0)} → ${slid.toFixed(0)})`, moved(heldLeft, slid) > 30);
     // A second finger on the other half takes over while the first is still down; lifting it hands straight back.
     await finger("touchMove", [[board.x + board.width * 0.8, y], [board.x + board.width * 0.2, y]]);
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const second = await playerX(page);
     note(`a second finger on the left half, the first still down on the right, goes left (${slid.toFixed(0)} → ${second.toFixed(0)})`, moved(slid, second) < -30);
     await finger("touchEnd", [[board.x + board.width * 0.2, y, 1]]);
-    await page.waitForTimeout(300);
+    await frames(page, 18);
     const handedBack = await playerX(page);
     note(`lifting the second finger goes straight back right (${second.toFixed(0)} → ${handedBack.toFixed(0)})`, moved(second, handedBack) > 30);
     // Holding right, tapping left three times: left for each tap, right again after.
     let taps = 0;
+    const readings = [];
     for (let i = 0; i < 3; i++) {
       const from = await playerX(page);
       await finger("touchMove", [[board.x + board.width * 0.8, y], [board.x + board.width * 0.2, y]]);
-      await page.waitForTimeout(120);
+      await frames(page, 7);
       const during = await playerX(page);
       await finger("touchEnd", [[board.x + board.width * 0.2, y, 1]]);
-      await page.waitForTimeout(180);
+      await frames(page, 11);
       const after = await playerX(page);
+      readings.push([from, during, after].map((x) => x.toFixed(0)).join(" → "));
       if (moved(from, during) < 0 && moved(during, after) > 0) taps++;
     }
-    note(`holding right, each of three taps on the left goes left, then back right (${taps} of 3)`, taps === 3);
+    note(`holding right, each of three taps on the left goes left, then back right (${taps} of 3: ${readings.join(", ")})`, taps === 3);
     await finger("touchEnd", []);
     await page.screenshot({ path: `${OUT}/hop-touch-screen.png` });
   });
