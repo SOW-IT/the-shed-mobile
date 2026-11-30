@@ -5,6 +5,7 @@
 // report.json files into one report (docs/verification.md, "Verify web in
 // CI"). Node built-ins only: the plan job runs before `npm ci`.
 import { matchesGlob } from "node:path";
+import { MAX_SHARDS } from "./sweepShards.mjs";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
 import { planVerification } from "./verifyPlan.mjs";
 
@@ -45,21 +46,22 @@ const CANARY_AREA = "home";
  */
 const CHECK_SECONDS = { mahjong: 180, hop: 170, "game-over-back": 70, "coins-rewin": 70, "backyard-chat": 60 };
 const USUAL_CHECK_SECONDS = 40;
-/** What one shard's checks should add up to, in those seconds. A runner is about half as fast. */
-const SHARD_SECONDS = 150;
+/**
+ * What one shard's checks should add up to, in those seconds. At 150 a full
+ * run made 6 check jobs of 4.6 min (median of 547 jobs, 30 Nov), about
+ * 2.5 min of it the same setup in each: a runner gets through about 240 of
+ * these seconds in the other 2. At 420 there are about 4 jobs of 7 min, still
+ * inside the screen jobs' time, with two job starts fewer.
+ */
+const SHARD_SECONDS = 420;
 const MAX_CHECK_SHARDS = 6;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
 
 /** Screens one shard opens per phase; it opens them twice, before and after. */
 const SCREENS_PER_SHARD = 24;
-/**
- * At most this many screen shards. With 4, a core change (132 routes, four
- * roles) gave each shard 132 screens a phase, about 13 to 15 minutes each on
- * a runner, and the before and after together ran into the job's 30-minute
- * limit (#662). With 6 a shard has at most 88 a phase, about 23 minutes in all.
- */
-const MAX_SCREEN_SHARDS = 6;
+/** At most this many screen shards: the sweep's own limit (sweepShards.mjs). */
+const MAX_SCREEN_SHARDS = MAX_SHARDS;
 
 const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;
@@ -95,12 +97,22 @@ const SAFE_NAME = /^[\w-]+$/;
  *   signed out and admin (four roles for a core change), with the visual
  *   verdict. A change to verify's code alone renders one small area.
  *
+ * - The sweep: on a PR the Web sweep opens the same routes as these screens
+ *   (planSweep plans from the same map), as all four roles, after only. When
+ *   these screens open every route the sweep would, their after pass opens
+ *   them as all four roles (verify --all-roles) and stands in for it
+ *   (`coversSweep`): the Web sweep's jobs don't run, and the Web sweep check
+ *   reads these shards' after pass (sweepVerdict). A route then opens 6
+ *   times (2 roles before, 4 after) where it opened 8 (2 before, 2 after,
+ *   4 in the sweep), in fewer jobs.
+ *
  * Each shard is one `node scripts/verify.mjs` with `args`. The CI job has
  * already run lint, typecheck and the unit tests, so every shard skips them.
- * @param {{ changed: string[], map: import("./verifyPlan.mjs").FeatureMap, webChecks: string[] }} input webChecks: the names that have a checks/<name>.web.mjs
+ * @param {{ changed: string[], map: import("./verifyPlan.mjs").FeatureMap, webChecks: string[], sweepRoutes?: string[] }} input webChecks: the names that have a checks/<name>.web.mjs; sweepRoutes: what the Web sweep would open
  */
-export const planCiVerify = ({ changed, map, webChecks }) => {
+export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [] }) => {
   const plan = planVerification({ changed, map, unattended: true });
+  const coversSweep = sweepRoutes.length > 0 && plan.routes.length > 0 && sweepRoutes.every((route) => plan.routes.includes(route));
   const tooling = changed.filter((file) => VERIFY_TOOLING.some((glob) => matchesGlob(file, glob)));
   const everything = plan.tier === "full" || tooling.length > 0;
   const inMap = (name) => Object.values(map.areas).some((area) => (area.checks ?? []).includes(name));
@@ -123,15 +135,18 @@ export const planCiVerify = ({ changed, map, webChecks }) => {
   const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", ...args].join(" ") });
 
   // Screens. The first shard also compares the native fingerprint.
-  const roles = plan.tier === "full" ? 4 : 2;
-  const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil((plan.routes.length * roles) / SCREENS_PER_SHARD)) : 0;
+  // Screens a route opens in a job: its roles before, and after (all four when it stands in for the sweep).
+  const before = plan.tier === "full" ? 4 : 2;
+  const after = plan.tier === "full" || coversSweep ? 4 : 2;
+  const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil((plan.routes.length * (before + after)) / (2 * SCREENS_PER_SHARD))) : 0;
   for (let i = 1; i <= screenShards; i++) {
     const skip = i === 1 ? "static,checks" : "static,checks,fingerprint";
     add(`screens-${i}`, screenShards === 1 ? "screens" : `screens ${i} of ${screenShards}`, [
-      "--before", "--skip", skip, ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
+      "--before", "--skip", skip, ...(coversSweep ? ["--all-roles"] : []), ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
     ]);
   }
   const canary = screenShards === 0 && tooling.length > 0 && map.areas[CANARY_AREA] ? CANARY_AREA : null;
+  if (coversSweep) reasons.push(`the screens open every route the Web sweep would, the after pass as all four roles, so they stand in for its jobs`);
   if (canary) {
     reasons.push(`no screens in the diff: rendering ${canary} before and after to exercise verify`);
     add("screens-1", `screens, ${canary}`, ["--only", canary, "--before", "--skip", "static,checks"]);
@@ -154,7 +169,29 @@ export const planCiVerify = ({ changed, map, webChecks }) => {
     routes: canary ? unique([...map.smoke, ...map.areas[canary].routes]) : plan.routes,
     checks: [...once.map((name) => ({ name, repeat: 1 })), ...changedChecks.map((name) => ({ name, repeat: CHANGED_CHECK_REPEAT }))],
     shards,
+    coversSweep,
   };
+};
+
+/**
+ * The Web sweep's verdict on a PR whose verify screens stood in for it
+ * (planCiVerify's coversSweep): every screen shard left a report, and its
+ * after pass over the route screens passed. That pass is scripts/sweep.mjs
+ * on the PR's code as all four roles, the run the sweep's own jobs make:
+ * a broken screen, a console error or a small tap target fails it. The
+ * before pass and the visual verdict are Verify web's, not the sweep's.
+ * @param {{ shards: { id: string, name: string }[], reports: Record<string, object | null> }} input reports: by shard id
+ */
+export const sweepVerdict = ({ shards, reports }) => {
+  const screens = shards.filter((shard) => shard.id.startsWith("screens-"));
+  const problems = screens.flatMap((shard) => {
+    const report = reports[shard.id] ?? null;
+    if (!report) return [`${shard.name}: no report (the job crashed, was cancelled or timed out)`];
+    const after = (report.steps ?? []).find((step) => step.name === "after: web");
+    if (!after) return [`${shard.name}: the after pass never ran (${(report.steps ?? []).filter((step) => step.status === "fail").map((step) => step.name).join(", ") || "no step failed"})`];
+    return after.status === "pass" ? [] : [`${shard.name}: ${after.detail || after.status}`];
+  });
+  return { pass: screens.length > 0 && problems.length === 0, screens: screens.length, problems };
 };
 
 /** Markdown for the plan job's summary and log. */

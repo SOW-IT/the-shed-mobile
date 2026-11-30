@@ -6,12 +6,16 @@
 //   node scripts/verify-ci.mjs summary --dir <downloaded artifacts> --out <dir>
 //     Merges each shard's report.json into one report and a job summary;
 //     exits 1 unless every planned shard passed.
+//   node scripts/verify-ci.mjs sweep --dir <downloaded artifacts>
+//     The Web sweep's verdict on a PR whose screen shards stood in for its
+//     jobs: exits 1 unless each screen shard's after pass passed.
 //
 // Node built-ins only: both run without `npm ci`.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedAgainst, resolveDiffBase } from "./lib/diffFiles.mjs";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify } from "./lib/verifyCi.mjs";
+import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, sweepVerdict } from "./lib/verifyCi.mjs";
+import { planSweep } from "./lib/verifyPlan.mjs";
 
 const [command, ...rest] = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -33,11 +37,32 @@ const plan = () => {
   const diffBase = resolveDiffBase(base);
   if (!diffBase) throw new Error(`could not resolve the diff base (${base})`);
   const { files, bumped } = changedAgainst(diffBase, map);
-  const result = planCiVerify({ changed: files, map, webChecks });
+  // What the Web sweep would open for this diff (scripts/sweep-plan.mjs plans the same).
+  const sweep = planSweep({ changed: files, map });
+  const result = planCiVerify({ changed: files, map, webChecks, sweepRoutes: sweep.run ? sweep.routes : [] });
   say(formatCiPlan(result, { bumped, base: `${base} @ ${diffBase.slice(0, 7)}` }));
   const output = arg("github-output", process.env.GITHUB_OUTPUT || null);
-  if (output) appendFileSync(output, `run=${result.run}\nshards=${JSON.stringify(result.shards)}\n`);
+  if (output) appendFileSync(output, `run=${result.run}\nshards=${JSON.stringify(result.shards)}\ncovers-sweep=${result.coversSweep}\n`);
   return 0;
+};
+
+const readReports = (dir, shards) =>
+  Object.fromEntries(
+    shards.map(({ id }) => {
+      const file = join(dir, `verify-web-${id}`, "report.json");
+      return [id, existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null];
+    }),
+  );
+
+const sweepCommand = () => {
+  const shards = JSON.parse(process.env.VERIFY_SHARDS ?? "[]");
+  const verdict = sweepVerdict({ shards, reports: readReports(arg("dir", "verify-shards"), shards) });
+  say(
+    verdict.pass
+      ? `# Web sweep: passed\n\nVerify web's ${verdict.screens} screen shard(s) opened this PR's screens as all four roles (scripts/sweep.mjs), so the sweep's own jobs didn't run.`
+      : `# Web sweep: failed\n\nVerify web's screen shards stood in for the sweep's jobs, and their after pass didn't pass:\n\n${verdict.problems.map((line) => `- ${line}`).join("\n") || "- no screen shard ran"}`,
+  );
+  return verdict.pass ? 0 : 1;
 };
 
 const summary = () => {
@@ -54,12 +79,7 @@ const summary = () => {
     return 0;
   }
   const shards = JSON.parse(process.env.VERIFY_SHARDS ?? "[]");
-  const reports = Object.fromEntries(
-    shards.map(({ id }) => {
-      const file = join(dir, `verify-web-${id}`, "report.json");
-      return [id, existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null];
-    }),
-  );
+  const reports = readReports(dir, shards);
   // GitHub's result for the shard jobs together: one that failed after
   // writing a passing report (its upload, say) still fails the check.
   const jobs = process.env.VERIFY_SHARD_RESULT ?? "success";
@@ -72,9 +92,9 @@ const summary = () => {
   return report.verdict === "pass" ? 0 : 1;
 };
 
-const commands = { plan, summary };
+const commands = { plan, summary, sweep: sweepCommand };
 if (!commands[command]) {
-  console.error("usage: node scripts/verify-ci.mjs plan [--base <ref>] | summary --dir <artifacts> --out <dir>");
+  console.error("usage: node scripts/verify-ci.mjs plan [--base <ref>] | summary --dir <artifacts> --out <dir> | sweep --dir <artifacts>");
   process.exit(2);
 }
 process.exit(commands[command]());
