@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.79] - 2026-12-01
+
+### Fixed
+- Slicer: the blade cuts wherever you drag again, for as long as your finger is down: circles, scribbles, back and forth. Only a roughly straight swipe earns "N in one swipe": when the path bends, the next straight stretch counts from nothing, so a scribble through five things scores five slices and no combo. The trail follows your finger round the bend.
+
 ## [2.14.78] - 2026-12-01
 
 ### Changed
