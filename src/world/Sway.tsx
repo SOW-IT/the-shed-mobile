@@ -23,6 +23,8 @@ export const useSwayClock = (live: boolean): SharedValue<number> => {
   return clock;
 };
 
+const STILL_FRAME: SwayFrame = { width: 0, height: 0, footX: 0, footY: 0, s: 0, up: 0, bodyHeight: 0 };
+
 /**
  * One avatar, drawn at rest, breathing and swaying on the clock. Its view
  * covers the stage, like the avatar's own parts, so it changes nothing about
@@ -42,7 +44,9 @@ export const Sway = memo(function Sway({
   frame: SwayFrame;
   children: ReactNode;
 }) {
-  const { width, height, footX, footY, s, up, bodyHeight } = frame;
+  // Someone walking (no weight) keeps the same numbers every frame, so their
+  // style isn't built again as they move.
+  const { width, height, footX, footY, s, up, bodyHeight } = weight > 0 ? frame : STILL_FRAME;
   const style = useAnimatedStyle(
     () => ({ transform: swayTransform(clock.value, seed, weight, { width, height, footX, footY, s, up, bodyHeight }) }),
     [seed, weight, width, height, footX, footY, s, up, bodyHeight]
