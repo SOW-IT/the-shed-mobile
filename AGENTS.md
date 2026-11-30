@@ -131,6 +131,21 @@ renewing on the 30th), and a comment that names a higher tier (`plus` is 3,
   can't tell whether a big PR has had its Greptile review. Check that
   yourself before marking the PR ready.
 
+## Database bandwidth
+
+Database bandwidth (the bytes functions and exports read from the database)
+is the Convex usage this app goes over first (3.25 GB on production from 4 to
+30 Nov 2026), so:
+
+- Each `npx convex export --prod` reads the whole production database (about
+  10.5 MiB, Nov 2026). The weekly `convex-backup.yml` is the only scheduled
+  export. Don't export production by hand, or run the `convex-backup` or
+  `convex-migrate-rehearse` drills against it, unless asked.
+- An index probe costs bytes even when it finds nothing, so a query that looks
+  something up for every row of a list (every request, every member) costs
+  more than one range read over the table. `convex/bandwidthReadCost.test.ts`
+  and `convex/memberReadCost.test.ts` pin the busiest ones.
+
 ## This Mac
 
 - `.env.local` points at the shared Convex **dev** deployment

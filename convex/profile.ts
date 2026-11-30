@@ -105,7 +105,10 @@ export const get = query({
       name: user?.name ?? dirUser?.name ?? anyProfile?.name ?? null,
       photo: await photoUrl(ctx, user, dirUser),
       church: church ? viewOf(church) : null,
-      lastOnlineAt: seesPrivate ? await lastOnlineAt(ctx, email) : null,
+      // Your own profile shows "Synced from Google" in this place, never "Last online".
+      // Reading it anyway made each of your own heartbeats and token refreshes rerun
+      // this query, reading up to 20 sessions and their refresh tokens each time.
+      lastOnlineAt: seesPrivate && !isMe ? await lastOnlineAt(ctx, email) : null,
       hasSignedIn: seesPrivate ? await hasSignedIn(ctx, email) : null,
       serviceHistory: serviceHistory.map((h) => ({
         year: h.year,
