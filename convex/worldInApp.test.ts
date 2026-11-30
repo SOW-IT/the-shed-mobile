@@ -144,7 +144,7 @@ describe("In the app", () => {
     expect(after.people[0]).not.toHaveProperty("playing");
   });
 
-  test("a game this backend doesn't have yet (a staging app's row on dev) reads as no game", async () => {
+  test("a game the app doesn't list yet (Snakes, its backend ahead of the game) reads as no game", async () => {
     const t = newConvex();
     await staff(t, [
       { email: ANNA, name: "Anna" },
