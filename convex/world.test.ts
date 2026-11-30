@@ -9,8 +9,10 @@ import {
   ASK_MS,
   BUCKETS,
   CHAT_LOG_SIZE,
+  CHAT_KEEP_MS,
   CHAT_ROOM_CAP,
-  CHAT_TTL_MS,
+  CHAT_ROOM_CAP_MS,
+  SAY_KEEP_MS,
   DUEL_AGAIN_MS,
   DUEL_FIRST_MS,
   DUEL_PICK_CHANGES,
@@ -1329,7 +1331,7 @@ describe("report", () => {
 });
 
 describe("sweep", () => {
-  test("removes people gone quiet, old lines and a room's extra lines, and keeps running while anyone's there", async () => {
+  test("removes people gone quiet and old lines, and keeps running while anyone's there", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const ben = asUser(t, BEN);
@@ -1343,7 +1345,7 @@ describe("sweep", () => {
           email: ANNA,
           name: "anna",
           text: `line ${i}`,
-          at: Date.now() - CHAT_TTL_MS + 5 * 60_000 + i,
+          at: Date.now() - CHAT_KEEP_MS + 5 * 60_000 + i,
         });
       }
       // An old line, and an orphaned presence mark.
@@ -1366,7 +1368,8 @@ describe("sweep", () => {
     let all = await rows(t);
     expect(all.members.map((m) => m.email)).toEqual([BEN]);
     expect(all.presence).toHaveLength(1);
-    expect(all.chat).toHaveLength(CHAT_ROOM_CAP);
+    // The room's cap is kept as lines arrive, not by the sweep: it only ages lines out.
+    expect(all.chat.filter((line) => line.text.startsWith("line "))).toHaveLength(CHAT_ROOM_CAP + 3);
     expect(all.chat.some((line) => line.text === "old")).toBe(false);
     // Ben is still here, so the next sweep is booked.
     expect(all.meta[0].sweepAt).toEqual(near(Date.now() + SWEEP_EVERY_MS));
@@ -1383,7 +1386,7 @@ describe("sweep", () => {
     expect(all.rooms).toEqual([]);
     // Their rate limits are kept a while, so one more run is booked for when they expire.
     expect(all.meta[0].sweepAt).toBeGreaterThan(Date.now() + SWEEP_EVERY_MS);
-    later(THROTTLE_KEEP_MS + CHAT_TTL_MS);
+    later(THROTTLE_KEEP_MS + CHAT_KEEP_MS);
     await t.mutation(internal.world.sweep, {});
     expect((await rows(t)).meta[0].sweepAt).toBeUndefined();
 
@@ -1444,19 +1447,27 @@ describe("review fixes", () => {
     expect(await anna.mutation(api.world.join, {})).toMatchObject({ instance: 1 });
   });
 
-  test("a room never holds more than CHAT_ROOM_CAP lines, even between sweeps", async () => {
+  test("a room keeps at most CHAT_ROOM_CAP lines from the last hour, and its older lines stay", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const a = await anna.mutation(api.world.join, {});
+    const now = Date.now();
     await t.run(async (ctx) => {
+      for (let i = 0; i < 40; i++) {
+        await ctx.db.insert("worldChat", { roomId: a.roomId, memberId: a.memberId, email: ANNA, name: "anna", text: `yesterday ${i}`, at: now - 24 * 60 * 60_000 + i });
+      }
       for (let i = 0; i < CHAT_ROOM_CAP + 3; i++) {
-        await ctx.db.insert("worldChat", { roomId: a.roomId, memberId: a.memberId, email: ANNA, name: "anna", text: `${i}`, at: Date.now() - 1000 + i });
+        await ctx.db.insert("worldChat", { roomId: a.roomId, memberId: a.memberId, email: ANNA, name: "anna", text: `${i}`, at: now - 1000 + i });
       }
     });
     await anna.mutation(api.world.say, { text: "newest" });
     const chat = (await rows(t)).chat;
-    expect(chat).toHaveLength(CHAT_ROOM_CAP);
+    const lastHour = chat.filter((line) => line.at > Date.now() - CHAT_ROOM_CAP_MS);
+    expect(lastHour).toHaveLength(CHAT_ROOM_CAP);
     expect(chat.some((line) => line.text === "newest")).toBe(true);
+    // The oldest of the hour went first.
+    expect(lastHour.some((line) => line.text === "0")).toBe(false);
+    expect(chat.filter((line) => line.text.startsWith("yesterday"))).toHaveLength(40);
   });
 
   test("a report keeps the reported person's lines however busy the room was after", async () => {
@@ -1478,23 +1489,23 @@ describe("review fixes", () => {
     expect(report.lines.map((l) => l.at)).toEqual([...report.lines.map((l) => l.at)].sort((x, y) => x - y));
   });
 
-  test("the chat log leaves out lines past the TTL before the sweeper runs", async () => {
+  test("the chat log leaves out lines past CHAT_KEEP_MS before the sweeper runs", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const a = await anna.mutation(api.world.join, {});
     await anna.mutation(api.world.say, { text: "old news" });
-    later(CHAT_TTL_MS + 1000);
+    later(CHAT_KEEP_MS + 1000);
     await anna.mutation(api.world.heartbeat, {});
     expect(await anna.query(api.world.chatLog, { roomId: a.roomId })).toEqual([]);
   });
 
-  test("a line on a state row is cleared after the chat TTL", async () => {
+  test("a line on a state row is cleared after SAY_KEEP_MS", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const { memberId } = await anna.mutation(api.world.join, {});
     await anna.mutation(api.world.say, { text: "hello" });
     // Anna stays (heartbeats) past the TTL.
-    for (let i = 0; i <= Math.ceil(CHAT_TTL_MS / (PRESENCE_TTL_MS - 1000)); i++) {
+    for (let i = 0; i <= Math.ceil(SAY_KEEP_MS / (PRESENCE_TTL_MS - 1000)); i++) {
       later(PRESENCE_TTL_MS - 1000);
       await anna.mutation(api.world.heartbeat, {});
     }
@@ -1503,16 +1514,18 @@ describe("review fixes", () => {
     expect(await anna.query(api.world.state, { memberId })).not.toHaveProperty("say");
   });
 
-  test("state leaves out a line past the chat TTL before the sweeper clears it", async () => {
+  test("state leaves out a line past SAY_KEEP_MS before the sweeper clears it, though the log keeps it", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const { memberId } = await anna.mutation(api.world.join, {});
     await anna.mutation(api.world.say, { text: "hello" });
     expect((await anna.query(api.world.state, { memberId }))!.say).toMatchObject({ text: "hello" });
-    later(CHAT_TTL_MS + 1000);
+    later(SAY_KEEP_MS + 1000);
     await anna.mutation(api.world.heartbeat, {});
     expect((await stateRow(t, memberId))!.say).toMatchObject({ text: "hello" });
     expect((await anna.query(api.world.state, { memberId }))!.say).toBeUndefined();
+    const { roomId } = (await t.run((ctx) => ctx.db.get("worldMembers", memberId)))!;
+    expect(said((await anna.query(api.world.chatLog, { roomId }))!).map((line) => line.text)).toEqual(["hello"]);
   });
 
   test("more expired lines on state rows than one batch are cleared in follow-up runs", async () => {
@@ -1520,7 +1533,7 @@ describe("review fixes", () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     await anna.mutation(api.world.join, {});
-    const long = Date.now() - CHAT_TTL_MS - 1000;
+    const long = Date.now() - SAY_KEEP_MS - 1000;
     await t.run(async (ctx) => {
       const { roomId, look } = (await ctx.db.query("worldMembers").first())!;
       const { _id, _creationTime, ...state } = (await ctx.db.query("worldState").first())!;
@@ -1612,14 +1625,14 @@ describe("review fixes", () => {
     expect(said((await anna.query(api.world.chatLog, { roomId: a.roomId }))!)).toMatchObject([{ text: "older but fine" }]);
   });
 
-  test("a report leaves out lines already past the chat TTL", async () => {
+  test("a report leaves out lines the log no longer keeps", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const ben = asUser(t, BEN);
     await anna.mutation(api.world.join, {});
     const b = await ben.mutation(api.world.join, {});
     await ben.mutation(api.world.say, { text: "long ago" });
-    later(CHAT_TTL_MS + 1000);
+    later(CHAT_KEEP_MS + 1000);
     await ben.mutation(api.world.heartbeat, {});
     await anna.mutation(api.world.heartbeat, {});
     await anna.mutation(api.world.report, { memberId: b.memberId, reason: "Mean" });
@@ -2266,30 +2279,33 @@ describe("chat log pages", () => {
     expect(await all(1000)).toHaveLength(6);
   });
 
-  test("a split older than an hour still leaves out lines past the chat TTL", async () => {
+  test("a split older than a week still leaves out lines past CHAT_KEEP_MS", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const a = await anna.mutation(api.world.join, {});
     const now = Date.now();
-    await seed(t, a, [now - 61 * 60_000, now - 1000]);
+    await seed(t, a, [now - CHAT_KEEP_MS - 60_000, now - 1000]);
     const lines = said((await anna.query(api.world.chatLog, { roomId: a.roomId, after: 0 }))!);
     expect(lines.map((line) => line.text)).toEqual([`at ${now - 1000}`]);
   });
 });
 
-describe("an hour of chat", () => {
-  test("a line from 59 minutes ago is still in the log, and one from 61 minutes ago is not", async () => {
+describe("a week of chat", () => {
+  test("a line from 6 days 23 hours ago is still in the log, and one from 7 days 1 hour ago is not", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const a = await anna.mutation(api.world.join, {});
+    const day = 24 * 60 * 60_000;
     await t.run(async (ctx) => {
-      await ctx.db.insert("worldChat", { roomId: a.roomId, memberId: a.memberId, email: ANNA, name: "anna", text: "59 minutes", at: Date.now() - 59 * 60_000 });
       await ctx.db.insert("worldChat", { roomId: a.roomId, memberId: a.memberId, email: ANNA, name: "anna", text: "61 minutes", at: Date.now() - 61 * 60_000 });
+      await ctx.db.insert("worldChat", { roomId: a.roomId, memberId: a.memberId, email: ANNA, name: "anna", text: "6d23h", at: Date.now() - 7 * day + 60 * 60_000 });
+      await ctx.db.insert("worldChat", { roomId: a.roomId, memberId: a.memberId, email: ANNA, name: "anna", text: "7d1h", at: Date.now() - 7 * day - 60 * 60_000 });
     });
     const texts = said((await anna.query(api.world.chatLog, { roomId: a.roomId }))!).map((line) => line.text);
-    expect(texts).toContain("59 minutes");
-    expect(texts).not.toContain("61 minutes");
-    expect(CHAT_TTL_MS).toBe(60 * 60_000);
+    expect(texts).toEqual(["61 minutes", "6d23h"]);
+    expect(CHAT_KEEP_MS).toBe(7 * day);
+    // The speech bubble's source on the state row still lasts an hour.
+    expect(SAY_KEEP_MS).toBe(60 * 60_000);
   });
 
   test("chatLog honors an optional limit and clamps it", async () => {

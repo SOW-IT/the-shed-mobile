@@ -6,8 +6,11 @@ import { paginationOptsValidator, paginationResultValidator } from "convex/serve
 import {
   ASK_MS,
   CHAT_LOG_SIZE,
+  CHAT_KEEP_MS,
+  CHAT_PAGE,
   CHAT_ROOM_CAP,
-  CHAT_TTL_MS,
+  CHAT_ROOM_CAP_MS,
+  SAY_KEEP_MS,
   cleanLine,
   cleanPoke,
   MAX_SAY_LENGTH,
@@ -265,11 +268,16 @@ const speakerOf = (member: Doc<"worldMembers">): Speaker => ({
   name: member.name,
 });
 
+/**
+ * Adds a line, keeping the room within CHAT_ROOM_CAP lines from the last
+ * CHAT_ROOM_CAP_MS: only that hour is read, however long the room's week of
+ * lines is.
+ */
 const addChatLine = async (ctx: MutationCtx, speaker: Speaker, line: ChatLine, now: number) => {
   await ctx.db.insert("worldChat", { ...speaker, at: now, ...line });
   const lines = await ctx.db
     .query("worldChat")
-    .withIndex("by_roomId_and_at", (q) => q.eq("roomId", speaker.roomId))
+    .withIndex("by_roomId_and_at", (q) => q.eq("roomId", speaker.roomId).gt("at", now - CHAT_ROOM_CAP_MS))
     .order("desc")
     .take(CHAT_ROOM_CAP + 5);
   for (const row of lines.slice(CHAT_ROOM_CAP)) await ctx.db.delete("worldChat", row._id);
@@ -1061,8 +1069,7 @@ export const say = mutation({
     const token = spend("say", state, now);
     if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
     await ctx.db.patch("worldState", state._id, { say: { text, at: now }, typing: undefined, sayBucket: token.bucket });
-    // Keep the room within CHAT_ROOM_CAP lines as each one arrives. What's
-    // said in a backyard reaches the whole World; at home it stays in.
+    // What's said in a backyard reaches the whole World; at home it stays in.
     await addChatLine(ctx, speakerOf(member), placeOf(member) === BACKYARD ? { text, toWorld: true } : { text }, now);
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, serverNow: now };
@@ -1434,7 +1441,7 @@ export const pings = query({
 });
 
 const withoutOldSay = <Row extends { say?: { at: number } }>(row: Row | null) =>
-  row?.say && Date.now() - row.say.at >= CHAT_TTL_MS ? { ...row, say: undefined } : row;
+  row?.say && Date.now() - row.say.at >= SAY_KEEP_MS ? { ...row, say: undefined } : row;
 
 /**
  * One member's walk, emote and line. Each phone subscribes once per person,
@@ -1475,33 +1482,67 @@ export const state = query({
   },
 });
 
-/** The room's latest lines, newest first, for the list view. */
+/** Rows a chatLog run reads at most, skipping lines it can't show. */
 const CHAT_SCAN = 2000;
+/** Rows a chatPage run reads at most; past it, the page ends early and says where to go on. */
+const CHAT_PAGE_SCAN = 500;
 
+const chatLineValidator = v.object({
+  id: v.id("worldChat"),
+  memberId: v.id("worldMembers"),
+  name: v.string(),
+  text: v.string(),
+  at: v.number(),
+  isMe: v.boolean(),
+  place: v.optional(v.string()),
+  here: v.boolean(),
+  kind: v.optional(v.union(v.literal("join"), v.literal("leave"))),
+});
+
+/** Where an older page starts: just before this line (by time, then by when it was written). */
+const chatCursorValidator = v.object({ at: v.number(), id: v.id("worldChat") });
+
+/**
+ * The line a member in `roomId` may see for a row, or null: a private
+ * place's lines stay in their room (unless said to the World from a
+ * backyard), and no one blocked either way is shown. The live log and older
+ * pages both go through this, so paging back shows nothing the log hides.
+ */
+const chatReader = async (ctx: Ctx, roomId: Id<"worldRooms">, me: Doc<"worldMembers">) => {
+  const isBlocked = await loadBlockFilter(ctx, me.email);
+  const hidden = new Map<string, boolean>();
+  const where = placeOf(me);
+  return async (row: Doc<"worldChat">) => {
+    if (isPrivatePlace(row.place) && row.toWorld !== true && row.roomId !== roomId) return null;
+    if (!hidden.has(row.email)) hidden.set(row.email, await isBlocked(row.email));
+    if (hidden.get(row.email)) return null;
+    return {
+      id: row._id,
+      memberId: row.memberId,
+      name: row.name,
+      text: row.text,
+      at: row.at,
+      isMe: row.email === me.email,
+      place: row.place,
+      here: row.place === undefined || isPrivatePlace(row.place) ? row.roomId === roomId : row.place === where,
+      kind: row.kind,
+    };
+  };
+};
+
+/**
+ * The room's latest lines, newest first: the live end of the log. `after`
+ * keeps it to the lines since then, so a new line re-reads only those.
+ */
 export const chatLog = query({
   args: { roomId: v.id("worldRooms"), limit: v.optional(v.number()), after: v.optional(v.number()), before: v.optional(v.number()) },
-  returns: v.union(
-    v.null(),
-    v.array(
-      v.object({
-        id: v.id("worldChat"),
-        memberId: v.id("worldMembers"),
-        name: v.string(),
-        text: v.string(),
-        at: v.number(),
-        isMe: v.boolean(),
-        place: v.optional(v.string()),
-        here: v.boolean(),
-        kind: v.optional(v.union(v.literal("join"), v.literal("leave"))),
-      })
-    )
-  ),
+  returns: v.union(v.null(), v.array(chatLineValidator)),
   handler: async (ctx, { roomId, limit, after, before }) => {
     const me = await meIn(ctx, roomId);
     if (!me) return null;
     const cap = limit === undefined || !Number.isFinite(limit) ? CHAT_LOG_SIZE : Math.min(CHAT_LOG_SIZE, Math.max(1, Math.floor(limit)));
-    const isBlocked = await loadBlockFilter(ctx, me.email);
-    const oldest = Date.now() - CHAT_TTL_MS;
+    const see = await chatReader(ctx, roomId, me);
+    const oldest = Date.now() - CHAT_KEEP_MS;
     const rows = ctx.db
       .query("worldChat")
       .withIndex("by_at", (q) => {
@@ -1510,26 +1551,55 @@ export const chatLog = query({
       })
       .order("desc");
     const lines = [];
-    const hidden = new Map<string, boolean>();
     let scanned = 0;
     for await (const row of rows) {
       if (lines.length === cap || scanned++ === CHAT_SCAN) break;
-      if (isPrivatePlace(row.place) && row.toWorld !== true && row.roomId !== roomId) continue;
-      if (!hidden.has(row.email)) hidden.set(row.email, await isBlocked(row.email));
-      if (hidden.get(row.email)) continue;
-      lines.push({
-        id: row._id,
-        memberId: row.memberId,
-        name: row.name,
-        text: row.text,
-        at: row.at,
-        isMe: row.email === me.email,
-        place: row.place,
-        here: row.place === undefined || isPrivatePlace(row.place) ? row.roomId === roomId : row.place === placeOf(me),
-        kind: row.kind,
-      });
+      const line = await see(row);
+      if (line) lines.push(line);
     }
     return lines;
+  },
+});
+
+/**
+ * Up to CHAT_PAGE lines from before `before`, newest first, back to
+ * CHAT_KEEP_MS ago. The app fetches it once per page as the log is scrolled
+ * up, never as a subscription, so new lines don't re-run it. `next` is where
+ * the page after this one starts, or null at the start of the week's chat.
+ */
+export const chatPage = query({
+  args: { roomId: v.id("worldRooms"), before: chatCursorValidator },
+  returns: v.union(v.null(), v.object({ lines: v.array(chatLineValidator), next: v.union(v.null(), chatCursorValidator) })),
+  handler: async (ctx, { roomId, before }) => {
+    const me = await meIn(ctx, roomId);
+    if (!me) return null;
+    const oldest = Date.now() - CHAT_KEEP_MS;
+    if (before.at <= oldest) return { lines: [], next: null };
+    const see = await chatReader(ctx, roomId, me);
+    // Lines written in the same millisecond as the cursor's come first, the
+    // ones written before it; then everything older.
+    const from = await ctx.db.get("worldChat", before.id);
+    const same = ctx.db
+      .query("worldChat")
+      .withIndex("by_at", (q) => (from?.at === before.at ? q.eq("at", before.at).lt("_creationTime", from._creationTime) : q.eq("at", before.at)))
+      .order("desc");
+    const older = ctx.db
+      .query("worldChat")
+      .withIndex("by_at", (q) => q.gt("at", oldest).lt("at", before.at))
+      .order("desc");
+    const lines = [];
+    let scanned = 0;
+    let last: Doc<"worldChat"> | null = null;
+    for (const rows of [same, older]) {
+      for await (const row of rows) {
+        if (lines.length === CHAT_PAGE || scanned === CHAT_PAGE_SCAN) return { lines, next: last && { at: last.at, id: last._id } };
+        scanned++;
+        last = row;
+        const line = await see(row);
+        if (line && line.id !== before.id) lines.push(line);
+      }
+    }
+    return { lines, next: null };
   },
 });
 
@@ -2050,7 +2120,7 @@ const saidLines = async (rows: AsyncIterable<Doc<"worldChat">>, count: number) =
 
 /**
  * Reports someone, copying their recent lines and the room's around them, so
- * the report outlives the 15-minute chat.
+ * the report outlives the week the chat keeps.
  */
 export const report = mutation({
   args: { memberId: v.id("worldMembers"), reason: v.string() },
@@ -2079,16 +2149,16 @@ export const report = mutation({
       ctx.db
         .query("worldChat")
         .withIndex("by_roomId_and_email_and_at", (q) =>
-          q.eq("roomId", other.roomId).eq("email", other.email).gt("at", now - CHAT_TTL_MS)
+          q.eq("roomId", other.roomId).eq("email", other.email).gt("at", now - CHAT_KEEP_MS)
         )
         .order("desc"),
       REPORT_OWN_LINES
     );
-    // Only lines still inside the chat TTL, as the room would see them.
+    // Only lines still in the log, as the room would see them.
     const context = await saidLines(
       ctx.db
         .query("worldChat")
-        .withIndex("by_roomId_and_at", (q) => q.eq("roomId", other.roomId).gt("at", now - CHAT_TTL_MS))
+        .withIndex("by_roomId_and_at", (q) => q.eq("roomId", other.roomId).gt("at", now - CHAT_KEEP_MS))
         .order("desc"),
       REPORT_CONTEXT_LINES
     );
@@ -2111,11 +2181,14 @@ export const report = mutation({
 /** Chat lines deleted per run; a full batch schedules another run straight away. */
 const CHAT_PURGE_BATCH = 200;
 
-/** Deletes chat lines past CHAT_TTL_MS. Says whether more may be left. */
+/**
+ * Deletes chat lines past CHAT_KEEP_MS, oldest first, a batch at a time by
+ * the `by_at` index. Says whether more may be left.
+ */
 const purgeOldChat = async (ctx: MutationCtx, now: number) => {
   const old = await ctx.db
     .query("worldChat")
-    .withIndex("by_at", (q) => q.lt("at", now - CHAT_TTL_MS))
+    .withIndex("by_at", (q) => q.lt("at", now - CHAT_KEEP_MS))
     .take(CHAT_PURGE_BATCH);
   for (const row of old) await ctx.db.delete("worldChat", row._id);
   return old.length === CHAT_PURGE_BATCH;
@@ -2134,7 +2207,7 @@ export const purgeChat = internalMutation({
 const clearOldSays = async (ctx: MutationCtx, now: number) => {
   const oldSay = await ctx.db
     .query("worldState")
-    .withIndex("by_say_at", (q) => q.gt("say.at", 0).lt("say.at", now - CHAT_TTL_MS))
+    .withIndex("by_say_at", (q) => q.gt("say.at", 0).lt("say.at", now - SAY_KEEP_MS))
     .take(SWEEP_BATCH);
   for (const row of oldSay) await ctx.db.patch("worldState", row._id, { say: undefined });
   return oldSay.length === SWEEP_BATCH;
@@ -2157,7 +2230,7 @@ const nextSweep = async (ctx: MutationCtx, now: number): Promise<number | undefi
   if ((await ctx.db.query("worldPresence").first()) !== null) return now + SWEEP_EVERY_MS;
   const chat = await ctx.db.query("worldChat").withIndex("by_at").first();
   const kept = await ctx.db.query("worldThrottle").withIndex("by_at").first();
-  const due = [chat && chat.at + CHAT_TTL_MS, kept && kept.at + THROTTLE_KEEP_MS].filter((at): at is number => typeof at === "number");
+  const due = [chat && chat.at + CHAT_KEEP_MS, kept && kept.at + THROTTLE_KEEP_MS].filter((at): at is number => typeof at === "number");
   if (due.length === 0) return undefined;
   return Math.max(Math.min(...due) + 1000, now + SWEEP_EVERY_MS);
 };
@@ -2183,18 +2256,12 @@ export const sweep = internalMutation({
         await leaveWorld(ctx, member);
       } else await ctx.db.delete("worldPresence", presence._id);
     }
+    // Each room's cap is kept as lines arrive (addChatLine), so the sweep
+    // only ages lines out: reading every room's week each run would cost
+    // far more than the lines do.
     if (await purgeOldChat(ctx, now)) await ctx.scheduler.runAfter(0, internal.world.purgeChat, {});
-    const rooms = await ctx.db.query("worldRooms").take(ROOM_SCAN);
-    for (const room of rooms) {
-      const lines = await ctx.db
-        .query("worldChat")
-        .withIndex("by_roomId_and_at", (q) => q.eq("roomId", room._id))
-        .order("desc")
-        .take(CHAT_ROOM_CAP + SWEEP_BATCH);
-      for (const row of lines.slice(CHAT_ROOM_CAP)) await ctx.db.delete("worldChat", row._id);
-    }
     // A line someone said long ago stays on their state row until they say
-    // another; take it off once it's past the chat TTL.
+    // another; take it off once it's past SAY_KEEP_MS.
     if (await clearOldSays(ctx, now)) await ctx.scheduler.runAfter(0, internal.world.clearSays, {});
     const oldThrottles = await ctx.db
       .query("worldThrottle")
