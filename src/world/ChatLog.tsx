@@ -20,6 +20,15 @@ const END_SLACK = 6;
 const PAD = 2;
 const MOST = LINE_HEIGHT * SHOWN_LINES;
 const FADE_HEIGHT = 18;
+/**
+ * At the newest line the box is only as tall as the last hour's lines, and
+ * at least QUIET_LINES: a quiet World's log shrinks to a strip and stops
+ * covering the World (the backyard's coop sits under a full box on a
+ * laptop). It's still a scroll box: scrolling it up loads earlier chat, and
+ * while you read back it's its full height.
+ */
+const QUIET_MS = 60 * 60_000;
+const QUIET_LINES = 2;
 
 const fitWhole = (heights: readonly number[], most = MOST) => {
   let total = 0;
@@ -69,8 +78,8 @@ export const ChatLog = ({
   const format = { times: times === "on", names };
   const [now, setNow] = useState(serverNow);
   const nextExpiry = (log ?? []).reduce<number | null>((soonest, line) => {
-    const gone = line.at + CHAT_KEEP_MS;
-    return gone > now && (soonest === null || gone < soonest) ? gone : soonest;
+    const gone = [line.at + QUIET_MS, line.at + CHAT_KEEP_MS].find((at) => at > now);
+    return gone !== undefined && (soonest === null || gone < soonest) ? gone : soonest;
   }, null);
   useEffect(() => {
     if (nextExpiry === null) return;
@@ -109,6 +118,10 @@ export const ChatLog = ({
     fetchedAt.current = log.length;
     loadOlder();
   }, [preview, ended, loading, log, lines.length, shownLines, loadOlder]);
+  // Reading older lines (scrolled up from the newest): the box is its full height.
+  const [back, setBack] = useState(false);
+  const recent = lines.filter((line) => now - line.at < QUIET_MS).length + (status ? 1 : 0);
+  const boxLines = back || preview ? shownLines : Math.min(shownLines, Math.max(QUIET_LINES, recent));
   // New lines while you're reading older ones don't pull the log down;
   // a cue says they're there. Your own line takes you down to it.
   const newest = lines[lines.length - 1];
@@ -119,6 +132,7 @@ export const ChatLog = ({
       atEnd.current = true;
       scroller.current?.scrollToEnd({ animated: true });
       setUnseen(false);
+      setBack(false);
     } else if (!atEnd.current) setUnseen(true);
   }, [newest?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- only when a newer line arrives
   // A preview pages back by itself, then shows the top of what it loaded.
@@ -134,6 +148,7 @@ export const ChatLog = ({
   const toEnd = () => {
     atEnd.current = true;
     setUnseen(false);
+    setBack(false);
     scroller.current?.scrollToEnd({ animated: true });
   };
   const showing = new Set(["status", ...lines.map((line) => line.id)]);
@@ -151,12 +166,13 @@ export const ChatLog = ({
   const type = text === 1 ? null : { fontSize: Math.round(13.5 * text * 2) / 2, lineHeight };
   const shown = fitWhole(
     [...(status ? [heights.status ?? lineHeight] : []), ...lines.map((line) => heights[line.id] ?? lineHeight)],
-    lineHeight * shownLines
+    lineHeight * boxLines
   );
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_SLACK;
     if (atEnd.current && unseen) setUnseen(false);
+    if (back === atEnd.current) setBack(!atEnd.current);
     // Reaching the top of the log fetches the next older page, every time, until the week runs out.
     const atTop = reachedTop({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height }, END_SLACK);
     if (atTop && !preview && !ended) loadOlder();
