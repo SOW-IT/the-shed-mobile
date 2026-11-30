@@ -48,6 +48,8 @@ export const summaryMarkdown = (report) => {
       );
     }
   }
+  const cleanup = report.cleanup ?? [];
+  if (cleanup.length > 0) lines.push("", "Disk given back:", "", ...cleanup.map((line) => `- ${line}`));
   return `${lines.join("\n")}\n`;
 };
 
