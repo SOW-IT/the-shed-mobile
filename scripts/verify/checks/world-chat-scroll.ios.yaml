@@ -1,0 +1,87 @@
+appId: au.org.sow.theshed
+---
+# The World's chat log pages back through the week as you scroll it: in the
+# Garden, "earlier chat" opens the log, and a finger dragged down on it
+# (scrolling it up) loads the next 20 older lines each time it reaches the
+# top, until "start of the week's chat". The seed holds 75 lines of history (scripts/lib/sweepSeedData.mjs,
+# chatHistoryRows), so that's four pages. The drag is on the log itself: the
+# World behind it keeps its own touches.
+#
+# Each capped tap or swipe in the World costs Maestro about 14 s (see
+# backyard-chat.ios.yaml), so this stays narrow: to the Garden, scroll to
+# the start, a screenshot before, on the way and at the start.
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+# The check before may have stopped anywhere (a backyard, the menu still
+# open over the log): to the Garden, with the menu shut.
+- runFlow:
+    when:
+      notVisible:
+        id: world-title
+        text: ".*Garden.*"
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: world-menu-settings
+          commands:
+            - runFlow: flows/open-world-menu.yaml
+      - tapOn:
+          id: world-menu-garden
+          waitToSettleTimeoutMs: 2000
+      - extendedWaitUntil:
+          visible:
+            id: world-title
+            text: ".*Garden.*"
+          timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: world-menu-settings
+    commands:
+      - tapOn:
+          id: world-menu-close
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-chat-log
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-world-chat-scroll-newest"
+# Shut, the log shows the last hour under "earlier chat", which opens it.
+- tapOn:
+    id: world-chat-earlier
+    waitToSettleTimeoutMs: 2000
+- swipe:
+    from:
+      id: world-chat-log
+    direction: DOWN
+    duration: 500
+    waitToSettleTimeoutMs: 2000
+- swipe:
+    from:
+      id: world-chat-log
+    direction: DOWN
+    duration: 500
+    waitToSettleTimeoutMs: 2000
+- takeScreenshot: "${OUT}/check-world-chat-scroll-older"
+- repeat:
+    while:
+      notVisible:
+        id: world-chat-start
+    times: 6
+    commands:
+      - swipe:
+          from:
+            id: world-chat-log
+          direction: DOWN
+          duration: 500
+          waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-chat-start
+- takeScreenshot: "${OUT}/check-world-chat-scroll-start"

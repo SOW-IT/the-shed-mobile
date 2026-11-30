@@ -30,6 +30,33 @@ const SWAY = 0.024;
 const HAND_DRIFT = 0.02;
 const HANDS_LAG = 0.7;
 
+const breathAngle = (t: number, seed: number) => {
+  "worklet";
+  return (t / BREATH_S) * Math.PI * 2 + seed;
+};
+const swayAngle = (t: number, seed: number) => {
+  "worklet";
+  return (t / SWAY_S) * Math.PI * 2 + seed * 1.7;
+};
+const breathAt = (angle: number) => {
+  "worklet";
+  return ((1 - Math.cos(angle)) / 2) * BREATH;
+};
+const swayAt = (angle: number) => {
+  "worklet";
+  return Math.sin(angle) * SWAY;
+};
+
+/**
+ * How far someone standing still has breathed in (up) and swayed (sideways)
+ * at `t` seconds, in body units, at full strength. The same numbers as
+ * `limbsFor`'s, for the stage to move a standing avatar on the UI thread.
+ */
+export const idleSway = (t: number, seed: number) => {
+  "worklet";
+  return { breath: breathAt(breathAngle(t, seed)), sway: swayAt(swayAngle(t, seed)) };
+};
+
 const still: LimbOffset = { fwd: 0, up: 0 };
 export const RESTING_LIMBS: Limbs = { hands: [still, still], feet: [still, still], breath: 0, sway: 0, handsAcross: 0 };
 
@@ -48,8 +75,8 @@ export const limbsFor = (stride: { stridePhase: number; strideAmp: number } | un
   const phase = (stride?.stridePhase ?? 0) * STRIDE_RATE;
   const c = Math.cos(phase) * amp;
   const s = Math.sin(phase) * amp;
-  const breathK = sway ? (sway.t / BREATH_S) * Math.PI * 2 + sway.seed : 0;
-  const swayK = sway ? (sway.t / SWAY_S) * Math.PI * 2 + sway.seed * 1.7 : 0;
+  const breathK = sway ? breathAngle(sway.t, sway.seed) : 0;
+  const swayK = sway ? swayAngle(sway.t, sway.seed) : 0;
   const drift = Math.sin(breathK - HANDS_LAG) * HAND_DRIFT * idle;
   const hand = (e: -1 | 1): LimbOffset => {
     const swing = e * c * HAND_SWING;
@@ -59,8 +86,8 @@ export const limbsFor = (stride: { stridePhase: number; strideAmp: number } | un
   return {
     hands: [hand(-1), hand(1)],
     feet: [foot(-1), foot(1)],
-    breath: ((1 - Math.cos(breathK)) / 2) * BREATH * idle,
-    sway: Math.sin(swayK) * SWAY * idle,
+    breath: breathAt(breathK) * idle,
+    sway: swayAt(swayK) * idle,
     handsAcross: Math.sin(swayK - HANDS_LAG) * SWAY * 0.6 * idle,
   };
 };

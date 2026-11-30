@@ -196,7 +196,9 @@ const StepLine = ({ request, listActors }: { request: Doc<"requests">; listActor
               ? { backgroundColor: t.danger }
               : isActive
                 ? { backgroundColor: t.warning }
-                : { backgroundColor: t.card, borderWidth: 1.5, borderColor: t.separator };
+                : // The same colour as the step's label: the separator colour
+                  // nearly vanished against the card, in dark most of all.
+                  { backgroundColor: t.card, borderWidth: 1.5, borderColor: t.faint };
           const labelColor = isApproved ? t.success : isDeclined ? t.danger : isActive ? t.warning : t.faint;
 
           const actor = actors?.[step];

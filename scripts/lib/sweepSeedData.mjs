@@ -256,3 +256,32 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
   };
   return Object.fromEntries(Object.entries(tables).filter(([table]) => hasTable(table)));
 };
+
+/** Lines in the World's chat history: more than three pages of 20, so a scrolled log has somewhere to go. */
+export const CHAT_HISTORY_LINES = 75;
+const CHAT_HISTORY_SAID = [
+  "Morning all", "Anyone in the café?", "See you at the Chapel", "Who's up for mahjong?", "Great service today",
+  "The garden looks nice", "brb", "Has anyone fed the chickens?", "Thanks for praying", "Happy Friday!",
+];
+
+/**
+ * The World's chat over the last week, oldest first, from one member who
+ * came and went (`memberId`, `roomId`): the log's older pages, for the
+ * `?preview=chat-older` and `chat-start` screens. The newest is two hours
+ * before the seed's hour, so it's in the past whenever the run starts; one
+ * more line is past the week and never shows.
+ */
+export const chatHistoryRows = (now, { roomId, memberId }) => {
+  const newest = now - 2 * 60 * 60_000;
+  const span = 6.5 * DAY;
+  const line = (i, at) => {
+    const who = person(i % 12);
+    return { roomId, memberId, place: "garden", email: who.email, name: who.name, text: `${CHAT_HISTORY_SAID[i % CHAT_HISTORY_SAID.length]} (${i + 1})`, at };
+  };
+  return {
+    worldChat: [
+      line(CHAT_HISTORY_LINES, now - 8 * DAY),
+      ...Array.from({ length: CHAT_HISTORY_LINES }, (_, i) => line(i, Math.round(newest - span + (span * i) / (CHAT_HISTORY_LINES - 1)))),
+    ],
+  };
+};

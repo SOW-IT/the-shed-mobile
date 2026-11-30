@@ -8,6 +8,38 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.76] - 2026-12-01
+
+### Added
+- The World's chat log goes back a week. It still shows the last hour as before. Tap "earlier chat" above it to open the week: the next 20 older lines load each time you reach the top, back to "start of the week's chat". Scroll back down to the newest and it shuts again. At the mahjong table too.
+- Reading older lines while someone talks shows a "New messages ↓" cue instead of pulling the log down. Tap it to go to the newest. Your own line still takes you down.
+
+## [2.14.75] - 2026-12-01
+
+### Fixed
+- **The World stays light while nobody's moving.** People standing about still breathe and sway, but the phone now moves them on its animation thread instead of drawing the whole World again 15 times a second. An idle Garden went from 15 redraws a second to none, and on the web from about 190 ms of work a second to about 5, with almost no memory churned. Someone paddling in the pond redraws only themselves.
+- **The mahjong table redraws only when the game changes.** The turn timer keeps its own clock, so the table no longer redraws every quarter of a second: on the web its work fell from about 220 ms a second to about 30.
+
+## [2.14.74] - 2026-12-01
+
+### Changed
+- Slicer keeps getting harder for longer: more produce per wave (up to 12 by wave 39, where it used to stop at 6 by wave 9), more beehives and gnomes, quicker bunches, wider arcs and a pace that keeps rising to wave 53. The first waves are as gentle as before, and every wave can still be cleared one straight swipe at a time. Scores will differ from earlier runs; the leaderboard isn't reset.
+
+### Fixed
+- Slicer: the score, Best and the Back button can be seen again during a run. The sky was drawn over them.
+- Slicer: a swipe has to be roughly straight. Once it turns too far (fast circles, a zigzag, a scribble), it cuts nothing more until you lift your finger, and its trail stops where it turned.
+
+## [2.14.73] - 2026-12-01
+
+### Fixed
+- **Verify builds the World before its web checks when it skips the route screens** (CI's check jobs do). It used to open only a signed-out home screen first, so the first check to open the World waited for Metro to build it (76 seconds on a busy Mac) inside its own 60-second waits. arcade-podium failed 2 of 3 runs on that.
+- **A screen that says "You're offline" now fails verify's route pass and the web sweep.** It's the app's screen for a backend it can't reach. An iOS route pass whose backend had stopped passed all 145 screens, every one of them offline.
+- **Verify runs one at a time per checkout.** A run starts by stopping what the last run in its checkout left running, so a second run started beside a first stopped the first's backend. A second run now refuses and names the run that's going. A run in another worktree still runs alongside.
+- **Insights' People serving numbers line up.** On a phone "Student leaders" wraps to two lines, and its number sat lower than Overall's and Staff's. Each card now keeps room for a two-line label, so the three numbers sit level.
+- **People's department and campus cards show their colour stripe on the web.** The 4pt stripe down each card's left edge came out as a dark hairline in the browser; the app on phones already drew it properly. Home's campus cards had the same problem and are fixed too.
+- **Screens you can't open say so the same way.** Finance settings, for someone outside the finance team, showed a line of small grey text; it now shows the lock and message the other locked screens use. Event Requests, for a campus leader, had no title in its top bar and a plain card; it now has its title and the same "For SOW staff" message as New Event Request. Design Requests, for someone with no role yet, matches it.
+- **A request's steps you're still waiting on can be seen in dark mode.** The empty circle for a step nobody has reached yet (Finance Head, say) was drawn in a colour so close to the card's that it all but vanished in dark mode. It's now drawn in the same colour as the step's name.
+
 ## [2.14.72] - 2026-12-01
 
 ### Added

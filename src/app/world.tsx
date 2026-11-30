@@ -18,7 +18,9 @@ export default function World() {
   const navigation = useNavigation();
   // `?sheet=character` opens the character editor, `?sheet=poke` the list
   // of people to poke and `?sheet=arcade` the arcade's games.
-  const { sheet, poke, invite } = useLocalSearchParams<{ sheet?: string; poke?: string; invite?: string }>();
+  // `?preview=chat-older` scrolls the chat log back three pages and
+  // `?preview=chat-start` to the start of the week, for the web sweep.
+  const { sheet, poke, invite, preview } = useLocalSearchParams<{ sheet?: string; poke?: string; invite?: string; preview?: string }>();
   const arrival = useMemo(() => (poke || invite ? { poke: poke || undefined, invite: invite || undefined } : undefined), [poke, invite]);
   const { isAuthenticated, isLoading } = useConvexAuth();
   // Once the arcade link has opened the arcade, the route drops it, so the
@@ -75,6 +77,7 @@ export default function World() {
         arrival={arrival}
         opening={sheet === "character" || sheet === "poke" || sheet === "arcade" ? sheet : undefined}
         onOpeningUsed={forgetArcadeLink}
+        chatPreview={preview === "chat-older" || preview === "chat-start" ? preview : undefined}
         onGame={(target) => {
           setAwayKind("arcade");
           router.push({ pathname: "/games/[game]", params: { game: target } });

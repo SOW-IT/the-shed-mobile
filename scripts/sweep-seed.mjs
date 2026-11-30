@@ -25,6 +25,7 @@ import {
   SWEEP_PEOPLE,
   sydneyDay,
   UNSW,
+  chatHistoryRows,
 } from "./lib/sweepSeedData.mjs";
 
 const ENV_FILE = process.env.CONVEX_ENV_FILE ?? null;
@@ -175,6 +176,16 @@ if (hasTable("devotionalGroups")) {
   ));
   importTables(devotionalGroupRows(now, devotionalGroupId), "--replace");
   for (const email of DEVOTIONAL_GROUP.invited) run("devotionalGroups:invite", { groupId: devotionalGroupId, email }, admin);
+}
+
+// A week of the World's chat, for the log's older pages. Its lines need a
+// real room and member, so someone comes into the World and goes; the lines
+// then replace the ones their visit wrote.
+if (hasTable("worldChat")) {
+  const visitor = "sweep.person0@sow.org.au";
+  const { roomId, memberId } = run("world:join", {}, visitor);
+  run("world:leave", {}, visitor);
+  importTables(chatHistoryRows(now, { roomId, memberId }), "--replace");
 }
 
 const seeded = {

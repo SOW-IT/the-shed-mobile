@@ -1,0 +1,84 @@
+import { memo, useEffect, useState, type ReactNode } from "react";
+import { StyleSheet } from "react-native";
+import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
+import { AMBIENT_FRAME_MS } from "./frameClock";
+import { swayTransform, type SwayFrame } from "./swayTransform";
+
+/**
+ * The clock people standing about breathe and sway to, in seconds, on the UI
+ * thread. It steps at the gentle ambient rate (15 a second), as the React
+ * clock it replaces did, and stops while `live` is off (paused, or battery
+ * saver), so the stage doesn't render at all while nothing else moves.
+ */
+export const useSwayClock = (live: boolean): SharedValue<number> => {
+  const clock = useSharedValue(0);
+  const frames = useFrameCallback(({ timestamp }) => {
+    const at = (Math.floor(timestamp / AMBIENT_FRAME_MS) * AMBIENT_FRAME_MS) / 1000;
+    if (at !== clock.value) clock.value = at;
+  }, false);
+  useEffect(() => {
+    frames.setActive(live);
+    return () => frames.setActive(false);
+  }, [frames, live]);
+  return clock;
+};
+
+const STILL_FRAME: SwayFrame = { width: 0, height: 0, footX: 0, footY: 0, s: 0, up: 0, bodyHeight: 0 };
+
+/**
+ * One avatar, drawn at rest, breathing and swaying on the clock. Its view
+ * covers the stage, like the avatar's own parts, so it changes nothing about
+ * where they're drawn or what's in front of what.
+ */
+export const Sway = memo(function Sway({
+  clock,
+  seed,
+  weight,
+  frame,
+  children,
+}: {
+  clock: SharedValue<number>;
+  seed: number;
+  /** How much of the sway shows: 1 standing, fading in from 0 as a stride stops. */
+  weight: number;
+  frame: SwayFrame;
+  children: ReactNode;
+}) {
+  // Someone walking (no weight) keeps the same numbers every frame, so their
+  // style isn't built again as they move.
+  const { width, height, footX, footY, s, up, bodyHeight } = weight > 0 ? frame : STILL_FRAME;
+  const style = useAnimatedStyle(
+    () => ({ transform: swayTransform(clock.value, seed, weight, { width, height, footX, footY, s, up, bodyHeight }) }),
+    [seed, weight, width, height, footX, footY, s, up, bodyHeight]
+  );
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
+      {children}
+    </Animated.View>
+  );
+});
+
+const ambientSeconds = (at: number) => (Math.floor(at / AMBIENT_FRAME_MS) * AMBIENT_FRAME_MS) / 1000;
+
+/**
+ * Something in the water moving in place: someone paddling (their arms
+ * stroke) or the beach ball floating (it bobs). It moves on a clock of its
+ * own, at the ambient rate, so only it draws again, not the stage. While
+ * `live` is off (walking, rolling, or the World is still) it draws at the
+ * stage's `t`.
+ */
+export const Paddle = ({ live, t, serverNow, children }: { live: boolean; t: number; serverNow: () => number; children: (t: number) => ReactNode }) => {
+  const [own, setOwn] = useState(() => ambientSeconds(serverNow()));
+  // Going live again, it starts from now, not where it stopped: set while rendering, so the old time never shows.
+  const [wasLive, setWasLive] = useState(live);
+  if (live !== wasLive) {
+    setWasLive(live);
+    if (live) setOwn(ambientSeconds(serverNow()));
+  }
+  useEffect(() => {
+    if (!live) return;
+    const id = setInterval(() => setOwn(ambientSeconds(serverNow())), AMBIENT_FRAME_MS);
+    return () => clearInterval(id);
+  }, [live, serverNow]);
+  return children(live ? own : t);
+};
