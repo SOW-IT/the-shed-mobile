@@ -346,16 +346,21 @@ const Clouds = memo(function Clouds({ left, width, height, t }: { left: number; 
 });
 
 /**
- * The sky behind it all, edge to edge of the screen (the board's reach),
- * with no ground: bands from a deeper blue overhead to a pale horizon, far
- * treetops low on it, and the clouds. Pieces toss up from below the bottom
- * edge and fall off it.
+ * The sky behind it all, out to the screen's sides and bottom (the board's
+ * reach), with no ground: bands from a deeper blue overhead to a pale
+ * horizon, far treetops low on it, and the clouds. Pieces toss up from below
+ * the bottom edge and fall off it.
+ *
+ * It starts at the board's top, not the screen's: the score bar and Back sit
+ * above the board, drawn before it, so a sky reaching up over them hid them
+ * (#662 on an iPhone). Above the board, GameFrame's scenery is the same flat
+ * colour as the top band, so the sky still runs to the top edge.
  */
 const Backdrop = memo(function Backdrop({ width, height, reach }: { width: number; height: number; reach: { left: number; top: number; right: number; bottom: number } }) {
   const left = -reach.left;
-  const top = -reach.top;
+  const top = 0;
   const w = width + reach.left + reach.right;
-  const h = height + reach.top + reach.bottom;
+  const h = height + reach.bottom;
   const band = h / SKY_BANDS.length;
   const horizon = top + h;
   return (
@@ -386,7 +391,8 @@ export const SlicerStage = ({ state, width, height }: { state: SlicerState; widt
   return (
     <View pointerEvents="none" style={[styles.board, { width, height }]} testID="slicer-board">
       <Backdrop width={width} height={height} reach={reach} />
-      <View pointerEvents="none" style={[styles.sky, { left: -reach.left, top: -reach.top, width: width + reach.left + reach.right, height: height + reach.top + reach.bottom }]}>
+      {/* Clouds too keep below the score bar. */}
+      <View pointerEvents="none" style={[styles.sky, { left: -reach.left, top: 0, width: width + reach.left + reach.right, height: height + reach.bottom }]}>
         <Clouds left={0} width={width + reach.left + reach.right} height={height} t={calm ? 0 : Math.round(state.time * 20) / 20} />
       </View>
       {/* What's in play stays on the board. */}
