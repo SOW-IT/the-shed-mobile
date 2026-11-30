@@ -1,28 +1,34 @@
 import { CAFE_BOT_NAME, cafeBotMove } from "../../../shared/cafeBots";
 import { applyMove, newBoard, otherSide, type CafeBoard, type CafeGameKind, type Side, type Winner } from "../../../shared/cafeGames";
 import { lastSowing } from "../../../shared/cafeMancala";
-import { sowingMs } from "./cafePick";
+import { dealMemory, rememberFlip } from "../../../shared/cafeMemory";
+import { MEMORY_PEEK_MS, mismatchShown, sowingMs } from "./cafePick";
 
-/** An offline game: two people passing the phone, or one against the bot (`bot` is the side it plays). */
-export type LocalCafeGame = { kind: CafeGameKind; board: CafeBoard; starter: Side; winner: Winner | null; bot?: Side };
+/**
+ * An offline game: two people passing the phone, or one against the bot
+ * (`bot` is the side it plays). Memory Match also keeps its deal (`layout`,
+ * never drawn face up) and what has been shown so far (`seen`, the bot's memory).
+ */
+export type LocalCafeGame = { kind: CafeGameKind; board: CafeBoard; starter: Side; winner: Winner | null; bot?: Side; layout?: number[]; seen?: number[] };
 export type LocalNames = { a: string; b: string };
 
 export const DEFAULT_NAMES: LocalNames = { a: "Player 1", b: "Player 2" };
 export const NAME_MAX = 20;
 
-export const startLocal = (kind: CafeGameKind, starter: Side = "a", bot?: Side): LocalCafeGame => ({
+export const startLocal = (kind: CafeGameKind, starter: Side = "a", bot?: Side, layout: number[] = dealMemory()): LocalCafeGame => ({
   kind,
   board: { ...newBoard(kind), turn: starter },
   starter,
   winner: null,
   ...(bot ? { bot } : {}),
+  ...(kind === "memoryMatch" ? { layout, seen: newBoard(kind).cells } : {}),
 });
 
 export const playLocal = (game: LocalCafeGame, move: number): LocalCafeGame => {
   if (game.winner !== null) return game;
-  const result = applyMove(game.kind, game.board, game.board.turn, move);
+  const result = applyMove(game.kind, game.board, game.board.turn, move, game.layout);
   if (!result.ok) return game;
-  return { ...game, board: result.board, winner: result.winner ?? null };
+  return { ...game, board: result.board, winner: result.winner ?? null, ...(game.seen ? { seen: rememberFlip(game.seen, result.board) } : {}) };
 };
 
 export const rematchLocal = (game: LocalCafeGame): LocalCafeGame => startLocal(game.kind, otherSide(game.starter), game.bot);
@@ -39,6 +45,7 @@ export const BOT_THINK_MS = 700;
  * being shown (none under less motion, where they aren't).
  */
 export const botWaitMs = (game: LocalCafeGame, calm: boolean) => {
+  if (game.kind === "memoryMatch") return BOT_THINK_MS + (mismatchShown(game.board) ? MEMORY_PEEK_MS : 0);
   const play = game.kind === "mancala" && !calm ? lastSowing(game.board) : null;
   return BOT_THINK_MS + (play ? sowingMs(play.frames.length) : 0);
 };
@@ -46,12 +53,14 @@ export const botWaitMs = (game: LocalCafeGame, calm: boolean) => {
 /** Plays the bot's move, when it's the bot's go. */
 export const playBot = (game: LocalCafeGame, random: () => number = Math.random): LocalCafeGame => {
   if (!botsTurn(game)) return game;
-  const move = cafeBotMove(game.kind, game.board, game.board.turn, random);
+  const move = cafeBotMove(game.kind, game.board, game.board.turn, random, game.seen);
   return move === null ? game : playLocal(game, move);
 };
 
+
 /** The names shown for a game: the bot's side is always the bot. */
-export const shownNames = (game: Pick<LocalCafeGame, "bot"> | null, names: LocalNames): LocalNames => (game?.bot ? { ...names, [game.bot]: CAFE_BOT_NAME } : names);
+export const shownNames = (game: Pick<LocalCafeGame, "bot"> & { kind?: CafeGameKind } | null, names: LocalNames): LocalNames =>
+  game?.bot ? { ...names, [game.bot]: CAFE_BOT_NAME } : names;
 
 export const cleanName = (raw: string, fallback: string) => Array.from(raw.trim().replace(/\s+/g, " ")).slice(0, NAME_MAX).join("") || fallback;
 
@@ -88,6 +97,17 @@ export const localSowWords = (game: LocalCafeGame, names: LocalNames) => {
   return null;
 };
 
+/** Memory Match's note on the last turn: a pair found, or two that didn't match; null otherwise, or once the game's over. */
+export const localMemoryWords = (game: LocalCafeGame, names: LocalNames) => {
+  const { flipped, faces, turn } = game.board;
+  if (game.kind !== "memoryMatch" || game.winner !== null || !flipped || !faces) return null;
+  const missed = mismatchShown(game.board);
+  const mover = missed ? otherSide(turn) : turn;
+  const you = game.bot !== undefined && mover !== game.bot;
+  if (missed) return you ? "No match." : `${names[mover]}: no match.`;
+  return you ? "You found a pair: go again." : `${names[mover]} found a pair and goes again.`;
+};
+
 // Seeded games for the screenshots (`/games/cafe?preview=…`): real moves,
 // replayed, so each shows a board the rules could reach.
 const REVERSI_GAME = [19, 18, 17, 11, 3, 20, 21, 12, 5, 16, 44, 4, 2, 52, 13, 22, 60, 10, 23, 31, 24, 32, 39, 29, 26, 25, 37, 43, 34, 61, 33, 59, 30, 38, 47, 45, 40, 42, 51, 46, 41, 58, 53, 50, 8, 6, 7, 9, 0, 1, 15, 14, 48, 55, 63, 62, 54, 49, 56, 57];
@@ -105,6 +125,11 @@ const BOT_GAMES = {
   fiveInARow: [84, 70, 83, 82, 94, 69, 95, 71, 72, 93, 81, 68, 67, 109],
 } as const;
 
+// A fixed Memory Match deal for the previews, and a whole game on it: each
+// player finds some pairs and misses, and the second wins 7–5.
+const MEMORY_DEAL = [3, 7, 1, 12, 5, 9, 2, 11, 4, 8, 6, 10, 9, 1, 12, 3, 7, 5, 11, 2, 10, 4, 8, 6];
+const MEMORY_GAME = [2, 13, 0, 15, 1, 4, 4, 17, 5, 6, 6, 19, 3, 7, 7, 18, 8, 21, 9, 10, 9, 22, 10, 23, 3, 5, 3, 14, 5, 12, 11, 20, 1, 16];
+
 const replay = (game: LocalCafeGame, moves: readonly number[]) => moves.reduce(playLocal, game);
 
 const PREVIEWS: Record<string, () => LocalCafeGame> = {
@@ -120,6 +145,10 @@ const PREVIEWS: Record<string, () => LocalCafeGame> = {
   "ticTacToe-bot": () => replay(startLocal("ticTacToe", "a", "b"), BOT_GAMES.ticTacToe),
   "dotsAndBoxes-bot": () => replay(startLocal("dotsAndBoxes", "a", "b"), BOT_GAMES.dotsAndBoxes),
   "fiveInARow-bot": () => replay(startLocal("fiveInARow", "a", "b"), BOT_GAMES.fiveInARow),
+  memory: () => replay(startLocal("memoryMatch", "a", undefined, MEMORY_DEAL), MEMORY_GAME.slice(0, 25)),
+  "memory-pair": () => replay(startLocal("memoryMatch", "a", "b", MEMORY_DEAL), MEMORY_GAME.slice(0, 4)),
+  "memory-miss": () => replay(startLocal("memoryMatch", "a", undefined, MEMORY_DEAL), MEMORY_GAME.slice(0, 6)),
+  "memory-end": () => replay(startLocal("memoryMatch", "a", "b", MEMORY_DEAL), MEMORY_GAME),
 };
 
 export const CAFE_PREVIEWS = Object.keys(PREVIEWS);

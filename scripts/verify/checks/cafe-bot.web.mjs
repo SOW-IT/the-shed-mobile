@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Bot at the Café tables, offline, in Four in a Row, Tic-tac-toe, Dots and
-// Boxes and Five in a Row (Reversi and Mancala have their own checks).
+// Boxes and Five in a Row (Reversi, Mancala and Memory Match have their own checks).
 // Screenshots each game part way through against Bot at iPhone SE and Pro
 // Max sizes, then, with the connection off, opens Café Games from the
 // offline games list, picks Bot, sees every game offered, and in each game
@@ -30,7 +30,7 @@ const GAMES = [
   ["dotsAndBoxes", "cafe-line-0"],
   ["fiveInARow", "cafe-point-84"],
 ];
-const EVERY_GAME = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala"];
+const EVERY_GAME = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch"];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();

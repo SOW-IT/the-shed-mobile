@@ -20,6 +20,7 @@ import {
   worldAt,
 } from "@/lib/games/chase";
 import { touchDown, touchMove } from "@/lib/games/chaseTouch";
+import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
@@ -199,6 +200,16 @@ const useStageLoad = () => {
 const StageSlot = ({ stage: LoadedStage, ...props }: StageProps & { stage: Stage | null }) =>
   LoadedStage ? <LoadedStage {...props} /> : <View style={[styles.loadingBoard, { width: props.width, height: props.height }]} />;
 
+/** What a frame of the run was showing, for the frame meter: the start, its world, a turn, a split, a chain, late on. */
+const meterGroups = (state: ChaseState): string[] => {
+  const seg = state.segments[0];
+  const groups = [state.time < 10 ? "start" : worldAt(seg.from)];
+  if (inTurnWindow(state)) groups.push(seg.exits.length > 1 ? "fork" : "turn");
+  if (seg.rows.some((row) => row.chain && row.s > state.s && row.s - state.s < state.speed * 1.5)) groups.push("chain");
+  if (state.time > 90) groups.push("late");
+  return groups;
+};
+
 const LANE_NAMES = ["left", "middle", "right"] as const;
 
 const Pills = ({ state }: { state: ChaseState }) => (
@@ -225,6 +236,7 @@ export const ChaseGame = ({
   chaseScene,
   autoplay,
   chaseDrill,
+  chaseMeter = false,
 }: {
   onExit: () => void;
   onLeaderboard?: () => void;
@@ -236,6 +248,8 @@ export const ChaseGame = ({
   autoplay?: number;
   /** Test builds only: a practice run with the corners left to you, or in slow motion. */
   chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
+  /** Test builds only: time every frame, and show how they went when the run ends. */
+  chaseMeter?: boolean;
 }) => {
   const session = useGameSession<ChaseState>("chase");
   const picked = useGameLook("chase");
@@ -256,7 +270,14 @@ export const ChaseGame = ({
   // where the driver has to swipe in time; between corners the run goes at speed.
   const slow = chaseDrill?.slow ?? 1;
   const corners = !!chaseDrill?.corners;
-  useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt * (corners && !inTurnWindow(state) ? 1 : slow), step)));
+  const [meter] = useState(newFrameMeter);
+  useEffect(() => {
+    if (!running) pauseMeter(meter);
+  }, [running, meter]);
+  useGameLoop(running, (dt) => {
+    if (chaseMeter && run) noteFrame(meter, performance.now(), meterGroups(run));
+    setRun((state) => state && advance(state, dt * (corners && !inTurnWindow(state) ? 1 : slow), step));
+  });
 
   const start = () => {
     const { session: current, still, practice: unsaved, lanes, cornerDrill, stage: ready, stageFailed: failed, retryStage: retry } = latest.current;
@@ -270,6 +291,8 @@ export const ChaseGame = ({
     // The corner drill is always the same course, so a check knows which way its first corner turns.
     const seed = cornerDrill ? CORNER_DRILL_SEED : newSeed();
     current.begin(lanes ? clearFirstStretch(newChase(seed)) : newChase(seed), unsaved);
+    // Each run is metered on its own: Play again starts the readings afresh (a pause keeps them).
+    resetMeter(meter);
   };
 
   const move = (way: Swipe) => {
@@ -379,6 +402,13 @@ export const ChaseGame = ({
           <Pills state={scene} />
         </>
       ) : null}
+      {chaseMeter && run?.over ? (
+        <View style={styles.meter} pointerEvents="none">
+          <Text style={styles.meterText} testID="chase-meter">
+            {frameLines(meter).join("\n")}
+          </Text>
+        </View>
+      ) : null}
     </GameFrame>
   );
 };
@@ -410,6 +440,8 @@ const styles = StyleSheet.create({
   worldRow: { position: "absolute", left: 0, right: 0, top: "22%", alignItems: "center" },
   world: { fontFamily: fonts.display, fontSize: 24, color: c.pillText, backgroundColor: c.pill, paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.lg, overflow: "hidden" },
   flash: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: c.flash },
+  meter: { position: "absolute", left: spacing.xs, right: spacing.xs, top: 40, padding: spacing.xs, borderRadius: radius.md, backgroundColor: c.pill },
+  meterText: { fontSize: 11, lineHeight: 14, color: c.pillText },
   cleanRow: { position: "absolute", left: 0, right: 0, top: "30%", alignItems: "center" },
   clean: {
     fontFamily: fonts.display,

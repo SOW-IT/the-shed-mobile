@@ -1,5 +1,6 @@
 import { CAFE_GAMES, cafeTableOf, isCafeGameKind, playingLine, playingTag, type Side, type Winner } from "../../shared/cafeGames";
 import { lastSowing } from "../../shared/cafeMancala";
+import { mismatchShown } from "../lib/games/cafePick";
 
 export type PlayingTag = { tag: string; icon: string; with: string };
 
@@ -144,4 +145,17 @@ export const sowWords = (board: { cells: readonly number[]; before?: readonly nu
   if (play.again) return you ? "Last stone in your store: you go again." : `Last stone in ${names[mover]}'s store: ${names[mover]} goes again.`;
   if (play.captured > 0) return `${you ? "You" : names[mover]} captured ${play.captured} stones.`;
   return null;
+};
+
+/**
+ * Memory Match's note on the last turn (a pair found, or two that didn't
+ * match), or null; `side` is null for someone watching.
+ */
+export const memoryWords = (board: { cells: readonly number[]; turn: Side; flipped?: readonly number[]; faces?: readonly number[] }, side: Side | null, names: Record<Side, string>) => {
+  if (!board.flipped || !board.faces) return null;
+  const missed = mismatchShown(board);
+  const mover: Side = missed ? (board.turn === "a" ? "b" : "a") : board.turn;
+  const you = mover === side;
+  if (missed) return you ? "No match." : `${names[mover]}: no match.`;
+  return you ? "You found a pair: go again." : `${names[mover]} found a pair and goes again.`;
 };

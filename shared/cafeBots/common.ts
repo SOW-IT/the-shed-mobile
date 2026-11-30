@@ -1,7 +1,11 @@
 import type { CafeBoard, Side } from "../cafeGames";
 
-/** A game's bot: its move for `side` on `board`, or null when it has none. */
-export type CafeBot = (board: CafeBoard, side: Side, random: () => number) => number | null;
+/**
+ * A game's bot: its move for `side` on `board`, or null when it has none.
+ * `seen` is what it has seen of the cards in Memory Match (rememberFlip);
+ * the other games ignore it.
+ */
+export type CafeBot = (board: CafeBoard, side: Side, random: () => number, seen?: readonly number[]) => number | null;
 
 export type Mark = 1 | 2;
 export const markOf = (side: Side): Mark => (side === "a" ? 1 : 2);

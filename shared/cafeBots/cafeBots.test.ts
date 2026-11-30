@@ -68,15 +68,10 @@ const timeAgain = (kind: CafeGameKind, board: CafeBoard) =>
 // Games against a random player, and against itself: fewer for the big
 // boards, which take longer each. A long timeout, as a busy machine running
 // the whole suite with coverage can take several times as long.
-// Keyed by kind rather than by every CafeGameKind: a game reaches the
-// table (CAFE_GAME_ORDER) before it has a bot here, and gamesOf fails on one
-// with no count rather than playing none.
-const GAMES: Partial<Record<CafeGameKind, number>> = { fourInARow: 150, ticTacToe: 300, dotsAndBoxes: 200, fiveInARow: 100, reversi: 100, mancala: 200 };
-const gamesOf = (kind: CafeGameKind) => {
-  const count = GAMES[kind];
-  if (count === undefined) throw new Error(`no game count for ${kind}`);
-  return count;
-};
+// The games played out here, and how many of each. Memory Match isn't one:
+// its moves need the hidden deal, so its bot is tested in cafeMemory.test.ts.
+const GAMES = { fourInARow: 150, ticTacToe: 300, dotsAndBoxes: 200, fiveInARow: 100, reversi: 100, mancala: 200 } satisfies Partial<Record<CafeGameKind, number>>;
+const PLAYED = Object.keys(GAMES) as (keyof typeof GAMES)[];
 const LONG_MS = 120_000;
 
 const slowestMove = (kind: CafeGameKind, times: Timed[]) =>
@@ -93,7 +88,7 @@ describe("Bot", () => {
     for (const kind of CAFE_GAME_ORDER) expect(hasCafeBot(kind)).toBe(true);
   });
 
-  for (const kind of CAFE_GAME_ORDER) {
+  for (const kind of PLAYED) {
     describe(kind, () => {
       test(
         "against a random player: always moves legally, finishes, wins most games, inside the time budget",
@@ -101,13 +96,13 @@ describe("Bot", () => {
           const random = seeded(kind.length * 7919);
           let botWins = 0;
           const times: Timed[] = [];
-          for (let game = 0; game < gamesOf(kind); game++) {
+          for (let game = 0; game < GAMES[kind]; game++) {
             const botSide: Side = game % 2 === 0 ? "a" : "b";
             const players: Record<Side, Player> = botSide === "a" ? { a: "bot", b: "random" } : { a: "random", b: "bot" };
             if (playOut(kind, players, random, times) === botSide) botWins++;
           }
           // Worth beating: it wins most games against someone playing at random.
-          expect(botWins / gamesOf(kind)).toBeGreaterThan(kind === "ticTacToe" ? 0.6 : 0.8);
+          expect(botWins / GAMES[kind]).toBeGreaterThan(kind === "ticTacToe" ? 0.6 : 0.8);
           expect(slowestMove(kind, times)).toBeLessThan(BUDGET_MS);
         },
         LONG_MS
@@ -118,7 +113,7 @@ describe("Bot", () => {
         () => {
           const random = seeded(kind.length * 104729);
           const times: Timed[] = [];
-          for (let game = 0; game < gamesOf(kind) / 2; game++) playOut(kind, { a: "bot", b: "bot" }, random, times);
+          for (let game = 0; game < GAMES[kind] / 2; game++) playOut(kind, { a: "bot", b: "bot" }, random, times);
           expect(slowestMove(kind, times)).toBeLessThan(BUDGET_MS);
         },
         LONG_MS

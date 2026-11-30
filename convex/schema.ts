@@ -154,7 +154,7 @@ export default defineSchema({
   // Each person's best run of each offline mini-game, for its leaderboard.
   // Shed World, the Garden (convex/world.ts). Storage grows with the people
   // in the world, not with time: per-person rows are upserted and deleted
-  // when they leave, chat lines last CHAT_TTL_MS, and empty rooms go.
+  // when they leave, chat lines last CHAT_KEEP_MS, and empty rooms go.
 
   // One room per instance of a place: ("garden", 1), ("garden", 2)…
   worldRooms: defineTable({
@@ -279,7 +279,7 @@ export default defineSchema({
     .index("by_lastSeen", ["lastSeen"]),
 
   // The room's recent lines, for the list view. Capped per room, swept after
-  // CHAT_TTL_MS. Name and email are copied so a line outlives its member.
+  // CHAT_KEEP_MS. Name and email are copied so a line outlives its member.
   worldChat: defineTable({
     roomId: v.id("worldRooms"),
     place: v.optional(v.string()),

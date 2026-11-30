@@ -78,6 +78,10 @@ describe("previews", () => {
       "ticTacToe-bot",
       "dotsAndBoxes-bot",
       "fiveInARow-bot",
+      "memory",
+      "memory-pair",
+      "memory-miss",
+      "memory-end",
     ]);
     expect(previewGame("reversi")).toMatchObject({ kind: "reversi", winner: null });
     expect(previewGame("reversi")?.board.flipped?.length).toBeGreaterThan(0);

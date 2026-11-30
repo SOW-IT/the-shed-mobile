@@ -16,7 +16,7 @@ export const ANIMALS = {
     feed: "grain",
     feedPrice: 2,
     product: "egg",
-    sells: 6,
+    sells: 7,
     names: ["Henrietta", "Clucky", "Penny", "Goldie", "Nugget", "Pip", "Ginger", "Hazel", "Peggy", "Dot"],
   },
   cow: {
@@ -28,7 +28,7 @@ export const ANIMALS = {
     feed: "hay",
     feedPrice: 3,
     product: "milk",
-    sells: 9,
+    sells: 11,
     names: ["Daisy", "Bessie", "Buttercup", "Clover", "Rosie", "Maple", "Honey", "Mabel", "Moo", "Bluebell"],
   },
 } as const;

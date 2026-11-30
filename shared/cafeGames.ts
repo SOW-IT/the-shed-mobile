@@ -13,7 +13,7 @@ export const CAFE_GAMES = {
   memoryMatch: { label: "Memory Match", icon: "🃏" },
 } as const;
 export type CafeGameKind = keyof typeof CAFE_GAMES;
-export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala"];
+export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch"];
 export const isCafeGameKind = (value: unknown): value is CafeGameKind => typeof value === "string" && Object.hasOwn(CAFE_GAMES, value);
 export const CAFE_PLACE = "cafe";
 

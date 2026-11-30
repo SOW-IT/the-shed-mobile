@@ -23,10 +23,24 @@ export const ASK_MS = 10_000;
 export const MUTUAL_MS = 1750;
 export const MAX_SAY_LENGTH = 100;
 export const JOINED_WORLD = "joined the World";
-/** How long a chat line is kept, unless someone reports it. */
-export const CHAT_TTL_MS = 60 * 60_000;
-/** Lines kept per room, whatever their age. */
+/** How long a chat line stays in the log (a report copies it for longer). */
+export const CHAT_KEEP_MS = 7 * 24 * 60 * 60_000;
+/**
+ * How long a line stays on its speaker's state row, the speech bubble's
+ * source. The bubble itself fades sooner on the phone (BUBBLE_MS); this was
+ * the log's hour too until the log kept a week.
+ */
+export const SAY_KEEP_MS = 60 * 60_000;
+/**
+ * Lines a room keeps from any one hour: past it, a new line deletes the
+ * oldest of that hour. Spam can't fill a week, and a room never reads more
+ * than this many lines to check.
+ */
 export const CHAT_ROOM_CAP = 150;
+/** The hour CHAT_ROOM_CAP counts over. */
+export const CHAT_ROOM_CAP_MS = 60 * 60_000;
+/** Lines one page of the log holds, live or older. */
+export const CHAT_PAGE = 20;
 /** Lines the chat sheet and list view show. */
 export const CHAT_LOG_SIZE = 150;
 /** Lines copied into a report, for context. */

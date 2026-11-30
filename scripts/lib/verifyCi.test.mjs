@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, VERIFY_TOOLING } from "./verifyCi.mjs";
+import { planSweep } from "./verifyPlan.mjs";
+import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const realMap = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
@@ -37,7 +38,9 @@ describe("packChecks", () => {
 
   test("never more shards than the cap or than there are checks", () => {
     expect(packChecks(["mahjong"], { repeat: 3 })).toEqual([["mahjong"]]);
-    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(6);
+    // 30 usual checks are 1200 s: three shards of about 420 s, and a short target hits the cap of six.
+    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(3);
+    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 150 }).length).toBe(6);
   });
 
   test("the real map's checks split into at most six shards of about equal length", () => {
@@ -70,8 +73,9 @@ describe("planCiVerify", () => {
     ]);
     // ios-only has no web check file.
     expect(result.checks).toEqual([{ name: "hop", repeat: 1 }, { name: "coins", repeat: 1 }]);
-    expect(argsOf(result, "checks-1")).toBe("--no-ios --full --no-before --skip static,fingerprint,routes --check hop");
-    expect(argsOf(result, "checks-2")).toBe("--no-ios --full --no-before --skip static,fingerprint,routes --check coins");
+    // 170 s and 40 s fit one job of about 420 s.
+    expect(argsOf(result, "checks-1")).toBe("--no-ios --full --no-before --skip static,fingerprint,routes --check hop,coins");
+    expect(argsOf(result, "checks-2")).toBeUndefined();
   });
 
   test("a check two touched areas share runs once", () => {
@@ -156,6 +160,65 @@ const checksReport = (runs) => ({
   verdict: runs.every((r) => r.ok) ? "pass" : "fail", seconds: 95, commit: "c".repeat(40), screens: [],
   steps: [{ name: "after: web", status: runs.every((r) => r.ok) ? "pass" : "fail", seconds: 80, detail: "1 of 1 checks failed: hop" }],
   checks: [check("hop", runs)],
+});
+
+describe("the screens standing in for the Web sweep", () => {
+  const withSweep = (changed) => {
+    const sweep = planSweep({ changed, map });
+    return planCiVerify({ changed, map, webChecks, sweepRoutes: sweep.run ? sweep.routes : [] });
+  };
+
+  test("an app change: the same routes as the sweep, so the after pass opens all four roles, in jobs sized for them", () => {
+    const result = withSweep(["src/games/Hop.tsx"]);
+    expect(result.coversSweep).toBe(true);
+    // 42 routes as 2 roles before and 4 after is 252 screens: six jobs of about 48 (two passes of 24).
+    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.args)).toEqual(
+      Array.from({ length: 6 }, (_, i) => `--no-ios --before --skip static,checks${i === 0 ? "" : ",fingerprint"} --all-roles --route-shard ${i + 1}/6`)
+    );
+    expect(result.reasons.some((reason) => /stand in for its jobs/.test(reason))).toBe(true);
+  });
+
+  test("a change the sweep opens more routes for (its own tooling) keeps the sweep's jobs", () => {
+    const result = withSweep(["src/home/Home.tsx", "scripts/sweep.mjs"]);
+    expect(result.coversSweep).toBe(false);
+    expect(result.shards.every((shard) => !shard.args.includes("--all-roles"))).toBe(true);
+  });
+
+  test("nothing to sweep: nothing to stand in for", () => {
+    expect(withSweep(["README.md"]).coversSweep).toBe(false);
+    expect(plan(["src/home/Home.tsx"]).coversSweep).toBe(false);
+  });
+});
+
+describe("sweepVerdict", () => {
+  const shards = [
+    { id: "screens-1", name: "screens 1 of 2" },
+    { id: "screens-2", name: "screens 2 of 2" },
+    { id: "checks-1", name: "checks: hop" },
+  ];
+  const report = (after) => ({ verdict: "pass", steps: [{ name: "before: web", status: "pass" }, ...(after ? [{ name: "after: web", ...after }] : [])] });
+
+  test("passes when every screen shard's after pass passed, whatever the check shards did", () => {
+    const verdict = sweepVerdict({ shards, reports: { "screens-1": report({ status: "pass" }), "screens-2": report({ status: "pass" }), "checks-1": null } });
+    expect(verdict).toEqual({ pass: true, screens: 2, problems: [] });
+  });
+
+  test("fails on a broken screen, a missing report or an after pass that never ran", () => {
+    const verdict = sweepVerdict({
+      shards: [...shards, { id: "screens-3", name: "screens 3 of 3" }],
+      reports: { "screens-1": report({ status: "fail", detail: "1 BROKEN /games" }), "screens-2": null, "screens-3": report(null) },
+    });
+    expect(verdict.pass).toBe(false);
+    expect(verdict.problems).toEqual([
+      "screens 1 of 2: 1 BROKEN /games",
+      "screens 2 of 2: no report (the job crashed, was cancelled or timed out)",
+      "screens 3 of 3: the after pass never ran (no step failed)",
+    ]);
+  });
+
+  test("fails with no screen shards at all", () => {
+    expect(sweepVerdict({ shards: [{ id: "checks-1", name: "checks" }], reports: {} }).pass).toBe(false);
+  });
 });
 
 describe("mergeReports", () => {

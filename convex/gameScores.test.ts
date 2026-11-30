@@ -104,12 +104,12 @@ describe("Crossing", () => {
     const board = boardOf("crossing", 2);
     expect((await paidRows(t)).sort()).toEqual(
       [
-        [BEN, 50, 1, board],
-        [ANNA, 25, 2, board],
+        [BEN, 30, 1, board],
+        [ANNA, 20, 2, board],
         [player(9), 10, 3, board],
       ].sort()
     );
-    expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 25, place: 1 }]);
+    expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 10, place: 1 }]);
     expect(await send(BEN, "run-ben-b", 260)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1, again: true }]);
   });
 });
@@ -143,12 +143,12 @@ describe("Snakes", () => {
     const board = boardOf("snakes", 2);
     expect((await paidRows(t)).sort()).toEqual(
       [
-        [BEN, 50, 1, board],
-        [ANNA, 25, 2, board],
+        [BEN, 30, 1, board],
+        [ANNA, 20, 2, board],
         [player(9), 10, 3, board],
       ].sort()
     );
-    expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 25, place: 1 }]);
+    expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 10, place: 1 }]);
     expect(await send(BEN, "run-ben-b", 260)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1, again: true }]);
   });
 });
@@ -181,8 +181,8 @@ describe("versions", () => {
   test("v1 boards still pay their top 3 from the first score, as before", async () => {
     const t = newConvex();
     const result = await asUser(t, ANNA).mutation(api.gameScores.submitScores, { scores: [run("run-anna-old", 30, "flappy")] });
-    expect(result.coins).toEqual([{ runId: "run-anna-old", coins: 50, place: 1 }]);
-    expect(await paidRows(t)).toEqual([[ANNA, 50, 1, boardOf("flappy")]]);
+    expect(result.coins).toEqual([{ runId: "run-anna-old", coins: 30, place: 1 }]);
+    expect(await paidRows(t)).toEqual([[ANNA, 30, 1, boardOf("flappy")]]);
   });
 
   test(`a v2 board pays nothing until ${PAYOUT_MIN_ENTRIES} people are on it, then pays whoever is top 3 then, and later climbs pay as usual`, async () => {
@@ -200,8 +200,8 @@ describe("versions", () => {
     const board = boardOf("runner", 2);
     expect((await paidRows(t)).sort()).toEqual(
       [
-        [player(9), 50, 1, board],
-        [player(8), 25, 2, board],
+        [player(9), 30, 1, board],
+        [player(8), 20, 2, board],
         [ANNA, 10, 3, board],
       ].sort()
     );
@@ -210,9 +210,9 @@ describe("versions", () => {
     const eleventh = await asUser(t, BEN).mutation(api.gameScores.submitScores, { scores: [v2("run-ben-1", 5)] });
     expect(eleventh.coins).toEqual([]);
     const climb = await asUser(t, BEN).mutation(api.gameScores.submitScores, { scores: [v2("run-ben-2", 3_000)] });
-    expect(climb.coins).toEqual([{ runId: "run-ben-2", coins: 50, place: 1 }]);
+    expect(climb.coins).toEqual([{ runId: "run-ben-2", coins: 30, place: 1 }]);
     const anna = await asUser(t, ANNA).mutation(api.gameScores.submitScores, { scores: [v2("run-anna-2", 2_500)] });
-    expect(anna.coins).toEqual([{ runId: "run-anna-2", coins: 15, place: 2 }]);
+    expect(anna.coins).toEqual([{ runId: "run-anna-2", coins: 10, place: 2 }]);
     expect((await paidRows(t)).filter(([, , , paidBoard]) => paidBoard !== board)).toEqual([]);
   });
 
@@ -225,8 +225,8 @@ describe("versions", () => {
     expect(await send(ANNA, "run-anna-b", 700)).toEqual([]);
     // The 10th person pays the top 3 then: Anna 1st, Ben 2nd.
     for (let i = 1; i <= PAYOUT_MIN_ENTRIES - 2; i++) await send(player(i), `run-player-${i}`, i);
-    expect(await paidRows(t)).toEqual(expect.arrayContaining([[ANNA, 50, 1, boardOf("runner", 2)]]));
-    expect(await send(BEN, "run-ben-b", 800)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1 }]);
+    expect(await paidRows(t)).toEqual(expect.arrayContaining([[ANNA, 30, 1, boardOf("runner", 2)]]));
+    expect(await send(BEN, "run-ben-b", 800)).toEqual([{ runId: "run-ben-b", coins: 10, place: 1 }]);
     expect(await send(ANNA, "run-anna-c", 900)).toEqual([{ runId: "run-anna-c", coins: 25, place: 1, again: true }]);
     expect(await send(ANNA, "run-anna-d", 950)).toEqual([]);
   });
@@ -255,12 +255,12 @@ describe("versions", () => {
     }
     expect(await paidRows(t)).toEqual([]);
     const tenth = await asUser(t, BEN).mutation(api.gameScores.submitScores, { scores: [v2("run-ben-hop", 2_000, "hop")] });
-    expect(tenth.coins).toEqual([{ runId: "run-ben-hop", coins: 50, place: 1 }]);
+    expect(tenth.coins).toEqual([{ runId: "run-ben-hop", coins: 30, place: 1 }]);
     const hop = boardOf("hop", 2);
     expect((await paidRows(t)).sort()).toEqual(
       [
-        [BEN, 50, 1, hop],
-        [ANNA, 25, 2, hop],
+        [BEN, 30, 1, hop],
+        [ANNA, 20, 2, hop],
         [player(8), 10, 3, hop],
       ].sort()
     );
@@ -302,7 +302,7 @@ describe("versions", () => {
       await asUser(t, player(i)).mutation(api.gameScores.submitScores, { scores: [v2(`run-player-${i}`, i, "flappy")] });
     }
     const result = await asUser(t, ANNA).mutation(api.gameScores.submitScores, { scores: [v2("run-anna-new", 50, "flappy")] });
-    expect(result.coins).toEqual([{ runId: "run-anna-new", coins: 50, place: 1 }]);
+    expect(result.coins).toEqual([{ runId: "run-anna-new", coins: 30, place: 1 }]);
   });
 });
 
@@ -326,8 +326,8 @@ describe("submitScores", () => {
       rejected: [],
       // First on two empty boards.
       coins: [
-        { runId: "run-anna-1", coins: 50, place: 1 },
-        { runId: "run-anna-2", coins: 50, place: 1 },
+        { runId: "run-anna-1", coins: 30, place: 1 },
+        { runId: "run-anna-2", coins: 30, place: 1 },
       ],
     });
     await anna.mutation(api.gameScores.submitScores, { scores: [run("run-anna-1", 300)] });

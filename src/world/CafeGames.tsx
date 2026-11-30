@@ -32,6 +32,7 @@ import {
   rematchWords,
   resultWords,
   secondsLeft,
+  memoryWords,
   sowWords,
   shownChallenge,
   turnEdge,
@@ -643,13 +644,14 @@ const CafeSheet = ({
   const kind = isCafeGameKind(game.kind) ? game.kind : null;
   const sheetWidth = Math.min(400, width - 28);
   const room = height - safe.top - bottom - 12;
-  // Mancala stands on end, as tall as it needs, so it takes the width.
-  const boardSize = kind === "mancala" ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
+  // Mancala stands on end, as tall as it needs, so it takes the width; so do
+  // Memory Match's cards, which shorten to the room left.
+  const boardSize = kind === "mancala" || kind === "memoryMatch" ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
   const result = game.result ? (watching ? watcherResultWords(game.result, names) : resultWords(game.result, mine, them)) : null;
   const turn = watching ? watcherTurnWords(game.board.turn, names) : turnWords(game.board.turn, mine, them);
   const myBoxes = kind ? cafeScore(kind, game.board, mine) : null;
   const theirBoxes = kind ? cafeScore(kind, game.board, theirs) : null;
-  const passNote = live ? (passWords(game.board.passed, side, names) ?? (kind === "mancala" ? sowWords(game.board, side, names) : null)) : null;
+  const passNote = live ? (passWords(game.board.passed, side, names) ?? (kind === "mancala" ? sowWords(game.board, side, names) : kind === "memoryMatch" ? memoryWords(game.board, side, names) : null)) : null;
   const winner = game.result && game.result.winner !== "draw" ? game.result.winner : null;
   const closable = ended || watching;
   const swipe = useSwipeToClose(closable, () => {
@@ -780,7 +782,7 @@ const CafeSheet = ({
                 <Text style={[styles.warnSub, { color: c.onPrimary }]}>or you lose</Text>
               </Pressable>
             ) : null}
-            <CafeBoardView kind={kind} board={game.board} side={mine} near={mine} canMove={myTurn && !busy} onMove={onMove} size={boardSize} calm={calm} winner={winner} names={watching ? names : undefined} />
+            <CafeBoardView kind={kind} board={game.board} side={mine} near={mine} canMove={myTurn && !busy} onMove={onMove} size={boardSize} room={room - 300} calm={calm} winner={winner} names={watching ? names : undefined} />
             {result ? (
               <EndCard calm={calm} win={result.won}>
                 <View style={styles.result} accessibilityLiveRegion="polite" testID="cafe-result">

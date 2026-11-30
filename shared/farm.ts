@@ -50,11 +50,11 @@ export const farmWindowIndex = (origin: number, at: number): number => {
 
 export const CROPS = {
   lettuce: { label: "Lettuce", days: 1, seed: 3, sell: 4 },
-  carrot: { label: "Carrot", days: 2, seed: 8, sell: 11 },
-  strawberry: { label: "Strawberry", days: 3, seed: 14, sell: 19 },
-  tomato: { label: "Tomato", days: 4, seed: 25, sell: 32 },
-  pumpkin: { label: "Pumpkin", days: 5, seed: 40, sell: 52 },
-  watermelon: { label: "Watermelon", days: 7, seed: 60, sell: 80 },
+  carrot: { label: "Carrot", days: 2, seed: 8, sell: 12 },
+  strawberry: { label: "Strawberry", days: 3, seed: 14, sell: 20 },
+  tomato: { label: "Tomato", days: 4, seed: 25, sell: 34 },
+  pumpkin: { label: "Pumpkin", days: 5, seed: 40, sell: 55 },
+  watermelon: { label: "Watermelon", days: 7, seed: 60, sell: 85 },
 } as const;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
@@ -296,12 +296,15 @@ export const farmNudge = (plants: readonly PlantTimes[], since: number, now: num
   return { thirsty, ready, due: thirsty > 0 || fresh > 0 };
 };
 
-export const nudgeText = ({ thirsty, ready }: Pick<Nudge, "thirsty" | "ready">) =>
-  [
-    ...(thirsty > 0 ? [`${thirsty} plant${thirsty === 1 ? " needs" : "s need"} water`] : []),
-    ...(ready > 0 ? [`${ready} ready to harvest`] : []),
-    // eslint-disable-next-line copy/no-dot-separator -- the farm push notification's one line, joined again in convex/farm.ts; a notification can't lay values out, so its words change in a backend PR of their own
-  ].join(" · ");
+/** The farm push's plant clauses: "2 plants need water", then "3 are ready to harvest" ("3 ready to harvest" alone). */
+export const nudgeText = ({ thirsty, ready }: Pick<Nudge, "thirsty" | "ready">): string[] => [
+  ...(thirsty > 0 ? [`${thirsty} plant${thirsty === 1 ? " needs" : "s need"} water`] : []),
+  ...(ready > 0 ? [thirsty > 0 ? `${ready} ${ready === 1 ? "is" : "are"} ready to harvest` : `${ready} ready to harvest`] : []),
+];
+
+/** Clauses as one plain sentence for a notification: "a", "a and b", "a, b and c". */
+export const pushSentence = (clauses: readonly string[]): string =>
+  clauses.length <= 1 ? (clauses[0] ?? "") : `${clauses.slice(0, -1).join(", ")} and ${clauses[clauses.length - 1]}`;
 
 export const farmPushDay = (ms: number): string | null => {
   const { date, hour } = sydneyDateTime(ms);

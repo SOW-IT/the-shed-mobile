@@ -2,6 +2,7 @@
 // game's move-picking lives in its own file; this is the one list of them.
 import type { CafeBoard, CafeGameKind, Side } from "../cafeGames";
 import { mancalaBotMove } from "../cafeMancala";
+import { memoryBotMove } from "../cafeMemory";
 import { reversiBotMove } from "../cafeReversi";
 import { markOf, type CafeBot } from "./common";
 import { dotsAndBoxesBot } from "./dotsAndBoxes";
@@ -19,9 +20,11 @@ const BOTS: Partial<Record<CafeGameKind, CafeBot>> = {
   fiveInARow: fiveInARowBot,
   reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
   mancala: (board, side, random) => mancalaBotMove(board.cells, markOf(side), random),
+  memoryMatch: (board, _side, random, seen) => memoryBotMove(board.cells, board.boxes, seen, random),
 };
 
 export const hasCafeBot = (kind: CafeGameKind) => BOTS[kind] !== undefined;
 
-/** Bot's move for `side`, or null when it has none (or doesn't play `kind`). */
-export const cafeBotMove = (kind: CafeGameKind, board: CafeBoard, side: Side, random: () => number = Math.random) => BOTS[kind]?.(board, side, random) ?? null;
+/** Bot's move for `side`, or null when it has none (or doesn't play `kind`). `seen` is Memory Match's (see CafeBot). */
+export const cafeBotMove = (kind: CafeGameKind, board: CafeBoard, side: Side, random: () => number = Math.random, seen?: readonly number[]) =>
+  BOTS[kind]?.(board, side, random, seen) ?? null;

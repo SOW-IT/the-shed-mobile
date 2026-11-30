@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CURRENT_GAME_VERSION, SCORE_LIMITS, scoreProblem } from "../../../shared/games";
+import { CURRENT_GAME_VERSION, MAX_RUN_MS, SCORE_LIMITS, scoreProblem } from "../../../shared/games";
 import { isValidLook, JOSH_QUEK, WILFRED } from "../../../shared/world";
 import {
   afterCorner,
@@ -21,7 +21,14 @@ import {
   makeSegment,
   outOf,
   outsOf,
-  maxPointsPerSecond,
+  distanceAtSpeed,
+  drawAheadAt,
+  FAST_PREVIEW,
+  gapLength,
+  mostCoinsPerUnit,
+  mostScoreBy,
+  shortRunAt,
+  turnRoom,
   newChase,
   occupiedLanes,
   pathHalf,
@@ -71,32 +78,70 @@ const row = (kind: Row["kind"], s: number, lanes: [boolean, boolean, boolean] = 
   lanes,
 });
 
+/** Speeds far past the old top speed (25), up to about what a six-hour run reaches. */
+const FAST = [40, 60, 90] as const;
+/** The old curve (2.14.59 and before), for comparing: 11 rising toward a top of 25. */
+const oldSpeedAt = (d: number) => 11 + 14 * (1 - Math.exp(-d / 500));
+
+/** Seconds of running to cover `distance` at speedAt, with no bursts. */
+const secondsTo = (distance: number, speedOf = speedAt) => {
+  let t = 0;
+  for (let d = 0; d < distance; d += 1) t += 1 / speedOf(d);
+  return t;
+};
+
 describe("speed", () => {
-  test("starts at the start speed, rises with distance and never passes the top", () => {
+  test("starts at the start speed and rises with every unit run, with no top: the same rise never levels off", () => {
     expect(speedAt(0)).toBe(CHASE.speed.start);
     let last = 0;
-    for (let d = 0; d <= 50_000; d += 250) {
+    for (let d = 0; d <= 2_000_000; d += d < 10_000 ? 50 : 5_000) {
       const v = speedAt(d);
-      expect(v).toBeGreaterThanOrEqual(last);
-      expect(v).toBeLessThanOrEqual(CHASE.speed.top);
+      expect(v).toBeGreaterThan(last);
       last = v;
     }
-    expect(speedAt(CHASE.speed.rise * 3)).toBeGreaterThan(CHASE.speed.top - 1);
+    // Past the old top within the first minute, and still climbing an hour in, and ten.
+    expect(speedAt(1_000)).toBeGreaterThan(25);
+    for (const d of [10_000, 100_000, 1_000_000]) expect(speedAt(d * 2) - speedAt(d)).toBeGreaterThan(CHASE.speed.climb.gain * 0.6);
   });
 
-  test("a run is fast within the first 45 seconds: most of the way to its top speed", () => {
-    const { start, top } = CHASE.speed;
+  test("an hour in, it's fast but sane: finite, and slow enough that the run's numbers hold", () => {
+    let d = 0;
+    for (let t = 0; t < 3600; t += 0.05) d += speedAt(d) * 0.05;
+    const v = speedAt(d);
+    expect(Number.isFinite(d)).toBe(true);
+    expect(v).toBeGreaterThan(45);
+    expect(v).toBeLessThan(60);
+    expect(distanceAtSpeed(v)).toBeCloseTo(d, -1);
+  });
+
+  test("harder than before from the start: faster at every moment of the run", () => {
+    const old = { d: 0 };
+    const now = { d: 0 };
+    for (let t = 0; t < 600; t += 0.05) {
+      old.d += oldSpeedAt(old.d) * 0.05;
+      now.d += speedAt(now.d) * 0.05;
+      expect(speedAt(now.d)).toBeGreaterThan(oldSpeedAt(old.d));
+    }
+    // Past the old top speed (which it took about two minutes to near) in under 50 seconds.
+    expect(secondsTo(distanceAtSpeed(25))).toBeLessThan(50);
+  });
+
+  test("a run speeds up as it goes, and keeps speeding up", () => {
     const at30 = run(newChase(4), 30, autoStep);
-    const at45 = run(at30, 15, autoStep);
-    expect(at30.end).toBeNull();
-    expect(at30.speed).toBeGreaterThan(start + (top - start) * 0.55);
-    expect(at45.speed).toBeGreaterThan(start + (top - start) * 0.75);
+    const at60 = run(at30, 30, autoStep);
+    expect(at60.end).toBeNull();
+    expect(at30.speed).toBeGreaterThan(CHASE.speed.start + 8);
+    expect(at60.speed).toBeGreaterThan(at30.speed + 3);
   });
 
-  test("a run speeds up as it goes", () => {
-    const later = run(newChase(4), 20, autoStep);
-    expect(later.over).toBe(false);
-    expect(later.speed).toBeGreaterThan(CHASE.speed.start);
+  test("everything that comes with speed keeps up: draw distance, turn zones and the clean stretch are a fair time at any speed", () => {
+    for (const speed of [CHASE.speed.start, 25, ...FAST]) {
+      expect(drawAheadAt(speed) / speed).toBeGreaterThanOrEqual(CHASE.drawAhead.seconds - 1e-9);
+      expect(drawAheadAt(speed)).toBeGreaterThanOrEqual(CHASE.drawAhead.least);
+      expect(turnWindow(speed) / speed).toBeGreaterThanOrEqual(CHASE.turnSeconds);
+      expect(cleanWindow(speed) / speed).toBeGreaterThanOrEqual(CLEAN_TURN.seconds);
+      expect(rowSpacing(speed) / speed).toBeGreaterThanOrEqual(CHASE.rowSeconds);
+    }
   });
 });
 
@@ -123,19 +168,71 @@ describe("the track", () => {
     }
   });
 
-  test("corners come every few seconds at every speed, and the path winds: never three corners the same way", () => {
-    const { minSeconds, maxSeconds } = CHASE.segment;
+  test("corners come unevenly: short, medium and long gaps, each the time it says at the speed there, and the path winds: never three corners the same way", () => {
+    const { gaps } = CHASE.segment;
     for (let seed = 1; seed <= 20; seed++) {
       const segs = segmentsOf(seed, 40);
       segs.slice(1).forEach((seg, i) => {
+        expect(seg.gap).not.toBe("first");
+        const [least, most] = gaps[seg.gap as keyof typeof gaps].seconds;
         const seconds = seg.length / speedAt(seg.from);
-        expect(seconds).toBeGreaterThan(minSeconds - 0.2);
-        expect(seconds).toBeLessThan(maxSeconds + 0.2);
+        // Never shorter than the room a corner needs; otherwise in its gap's range (rounded to 2 units, the speed rising along it).
+        expect(seg.length).toBeGreaterThanOrEqual(turnRoom(speedAt(seg.from + seg.length)) - 1e-9);
+        expect(seconds).toBeGreaterThan(Math.min(least - 0.1, turnRoom(speedAt(seg.from)) / speedAt(seg.from)));
+        expect(seconds).toBeLessThan(Math.max(most, turnRoom(speedAt(seg.from + seg.length)) / speedAt(seg.from)) + 0.2);
         const before = segs[i];
         const corner = (s: Segment) => s.exits.length === 1;
         if (i > 0 && corner(seg) && corner(before) && corner(segs[i - 1]) && before.turn === segs[i - 1].turn) expect(seg.turn).not.toBe(before.turn);
       });
     }
+  });
+
+  test("the gaps between corners are spread: short runs, medium and long breathers in about their shares, at every stage of a run", () => {
+    const counts = { short: 0, medium: 0, long: 0 };
+    let longestShortRun = { early: 0, late: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const seg of segmentsOf(seed, 60).slice(1)) {
+        if (seg.gap === "first") continue;
+        counts[seg.gap]++;
+        const stage = seg.from >= CHASE.segment.longerRunsFrom ? "late" : "early";
+        longestShortRun = { ...longestShortRun, [stage]: Math.max(longestShortRun[stage], seg.shorts) };
+        // A short gap's run never passes the most for where it is, and none in the first corners.
+        expect(seg.shorts).toBeLessThanOrEqual(shortRunAt(seg.from));
+        if (seg.depth < CHASE.segment.shortFrom) expect(seg.gap).not.toBe("short");
+      }
+    }
+    const total = counts.short + counts.medium + counts.long;
+    for (const gap of ["short", "medium", "long"] as const) expect(Math.abs(counts[gap] / total - CHASE.segment.gaps[gap].weight)).toBeLessThan(0.08);
+    // Two or three corners close together do come: two in a row early on, three further in.
+    expect(longestShortRun).toEqual({ early: CHASE.segment.shortRun, late: CHASE.segment.longerRun });
+  });
+
+  test("corners close together stay humanly possible at any speed: a short gap is at least the clear stretch after a corner and the next one's whole zone", () => {
+    for (const speed of [CHASE.speed.start, 25, ...FAST]) {
+      const from = distanceAtSpeed(speed);
+      const length = gapLength(CHASE.segment.gaps.short.seconds[0], from);
+      const end = speedAt(from + length);
+      // From one corner to the next zone's start, then through that zone, at the speed there.
+      const toZone = (length - turnWindow(end)) / end;
+      expect(toZone).toBeGreaterThanOrEqual(CHASE.afterCornerSeconds);
+      expect((length - afterCorner(speed)) / end).toBeGreaterThanOrEqual(CHASE.turnSeconds);
+      expect(length / end).toBeGreaterThanOrEqual(CHASE.afterCornerSeconds + CHASE.turnSeconds);
+    }
+  });
+
+  test("a gap is never shorter than the room for its corner at the speed where it ends, from anywhere in a run", () => {
+    for (let from = 0; from <= 200_000; from += from < 2_000 ? 7 : 997) {
+      for (const seconds of [0, CHASE.segment.gaps.short.seconds[0], CHASE.segment.gaps.medium.seconds[0]]) {
+        const length = gapLength(seconds, from);
+        expect({ from, seconds, ok: length >= turnRoom(speedAt(from + length)) }).toEqual({ from, seconds, ok: true });
+      }
+    }
+  });
+
+  test("the same seed lays the same gaps; a different seed, different ones", () => {
+    const gapsOf = (seed: number) => segmentsOf(seed, 30).map((seg) => `${seg.gap}:${seg.length}`);
+    expect(gapsOf(5)).toEqual(gapsOf(5));
+    expect(gapsOf(5)).not.toEqual(gapsOf(6));
   });
 
   test("junctions: mostly corners, with T-junctions, three-ways and side forks; never two splits in a row, none at the start", () => {
@@ -245,9 +342,7 @@ describe("the track", () => {
   });
 
   test("each kind of chain can be passed at every speed, tight as the generator lays it: over then under, round then over, under then round", () => {
-    /** The distance run at which the run's speed is `speed`. */
-    const distanceFor = (speed: number) =>
-      speed >= CHASE.speed.top ? 1e6 : -CHASE.speed.rise * Math.log(1 - (speed - CHASE.speed.start) / (CHASE.speed.top - CHASE.speed.start));
+    const distanceFor = distanceAtSpeed;
     const at = 30;
     const patterns: { name: string; first: Row; next: (end: number, speed: number) => Row }[] = [
       { name: "jump then slide", first: row("fence", at), next: (end, v) => ({ ...row("branch", end + chainGap(v, "slide")), id: 900, chain: true }) },
@@ -255,7 +350,7 @@ describe("the track", () => {
       { name: "lane change then jump", first: row("wall", at, [false, true, true]), next: (end, v) => ({ ...row("fence", end + chainGap(v, "jump")), id: 900, chain: true }) },
       { name: "slide then lane change", first: row("branch", at), next: (end, v) => ({ ...row("wall", end + chainGap(v, "dodge"), [false, true, false]), id: 900, chain: true }) },
     ];
-    for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top - 0.01]) {
+    for (const speed of [CHASE.speed.start, 15, 25, ...FAST]) {
       for (const { name, first, next } of patterns) {
         const second = next(first.s + first.length, speed);
         // Starting in the middle lane, a reaction's run before the first row.
@@ -346,17 +441,40 @@ describe("the track", () => {
     }
   });
 
-  test("the autopilot also gets through at top speed, in a clean turn's burst", () => {
-    let state = newChase(77);
-    let bursts = 0;
-    while (state.distance < 9000 && state.end === null) {
-      state = autoStep(state, DT);
-      if (state.speed > CHASE.speed.top) bursts++;
+  test("far past the old top speed, every run is still passable: the autopilot gets through on every seed and down every way, at each speed", () => {
+    for (const speed of FAST) {
+      for (let seed = 1; seed <= 8; seed++) {
+        for (const pick of [0, 2]) {
+          let state = newChase(seed, distanceAtSpeed(speed));
+          const step = choosing(pick, autoStep);
+          let bursts = 0;
+          let corners = 0;
+          const until = state.time + 45;
+          while (state.time < until && state.end === null) {
+            const id = state.segments[0].id;
+            state = step(state, DT);
+            if (state.speed > speedAt(state.distance) + 0.01) bursts++;
+            if (state.segments[0].id !== id) corners++;
+          }
+          expect({ speed, seed, pick, end: state.end, stumbled: state.stumbledAt }).toEqual({ speed, seed, pick, end: null, stumbled: null });
+          expect(corners).toBeGreaterThan(4);
+          expect(bursts).toBeGreaterThan(0);
+        }
+      }
     }
+  });
+
+  test("a long run's numbers stay sound: an hour in, nothing is NaN or past what a number holds exactly", () => {
+    let state = newChase(31, distanceAtSpeed(50));
+    while (state.time < 60 && state.end === null) state = autoStep(state, DT);
     expect(state.end).toBeNull();
-    expect(state.stumbledAt).toBeNull();
-    expect(state.speed).toBeGreaterThan(CHASE.speed.top - 1);
-    expect(bursts).toBeGreaterThan(60);
+    for (const value of [state.distance, state.s, state.speed, state.score, state.stride, state.camHeading, state.laneX, ...state.slip]) expect(Number.isFinite(value)).toBe(true);
+    const ids = state.segments.flatMap((seg) => [seg.id, ...seg.rows.map((r) => r.id), ...seg.coins.map((c) => c.id)]);
+    for (const id of ids) expect(Number.isSafeInteger(id)).toBe(true);
+    // The legs show a stride, not a blur: no more strides a second than the cadence allows.
+    const before = state;
+    const after = run(before, 1, autoStep);
+    expect(after.stride - before.stride).toBeLessThanOrEqual(CHASE.cadence + 1e-6);
   });
 
   test("the world ahead never changes at a turn: what was laid past a corner, and down every way of a split, is what's there after it", () => {
@@ -383,11 +501,12 @@ describe("the track", () => {
           const way = state.segments[0].entry;
           taken.push(way);
           // Everything in sight down every way before the junction (and further), and after it.
-          const ahead = tree(junction, before.s, CHASE.drawAhead * 1.5);
-          const now = tree(state.segments[0], state.s, CHASE.drawAhead);
+          const reach = drawAheadAt(speedAt(state.distance));
+          const ahead = tree(junction, before.s, reach * 1.5);
+          const now = tree(state.segments[0], state.s, reach);
           for (const [id, seg] of now) if (ahead.has(id)) expect(seg).toEqual(ahead.get(id));
           // Down the way taken, nothing that was in sight is missing.
-          for (const [id, seg] of tree(state.segments[0], state.s, CHASE.drawAhead - (junction.length - before.s) - 1)) expect(ahead.get(id)).toEqual(seg);
+          for (const [id, seg] of tree(state.segments[0], state.s, reach - (junction.length - before.s) - 1)) expect(ahead.get(id)).toEqual(seg);
           // And laid again from the seed and the ways taken alone, the path is the same.
           let fresh = makeSegment(seed);
           for (const w of taken) fresh = makeSegment(seed, fresh, w);
@@ -430,10 +549,10 @@ describe("the track", () => {
   });
 
   test("there's fair warning of every corner: its zone is a second's run or so, at every speed", () => {
-    for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top]) {
+    for (const speed of [CHASE.speed.start, 15, 25, ...FAST]) {
       expect(turnWindow(speed) / speed).toBeGreaterThanOrEqual(CHASE.turnSeconds);
       // And all of it is drawn well before you reach it.
-      expect(CHASE.drawAhead).toBeGreaterThan(turnWindow(speed) + speed);
+      expect(drawAheadAt(speed)).toBeGreaterThan(turnWindow(speed) + speed);
       // The clean stretch is as long to hit at top speed as at the start.
       expect(cleanWindow(speed) / speed).toBeGreaterThanOrEqual(CLEAN_TURN.seconds);
       expect(cleanWindow(speed)).toBeLessThan(turnWindow(speed));
@@ -504,12 +623,11 @@ describe("hits", () => {
   });
 
   test("a jump from the autopilot's lead clears a pit across the path at every speed", () => {
-    for (const speed of [CHASE.speed.start, 15, 20, CHASE.speed.top * (1 + CLEAN_TURN.boost)]) {
+    for (const [base, boosted] of [[CHASE.speed.start, false], [25, false], [25, true], ...FAST.map((v) => [v, true] as const)] as const) {
       const at = 30;
-      // The run's own speed: far enough along for it, and in a clean turn's burst for the fastest case.
-      const boosted = speed > CHASE.speed.top;
-      const base = boosted ? CHASE.speed.top : speed;
-      const distance = base >= CHASE.speed.top ? 1e6 : -CHASE.speed.rise * Math.log(1 - (base - CHASE.speed.start) / (CHASE.speed.top - CHASE.speed.start));
+      // The run's own speed: far enough along for it, and in a clean turn's burst for the boosted cases.
+      const speed = base * (boosted ? 1 + CLEAN_TURN.boost : 1);
+      const distance = distanceAtSpeed(base);
       let jumper = swipe(onRows([row("pit", at)], { s: at - jumpLead(speed), distance, boostUntil: boosted ? 1e9 : 0 }), "up");
       for (let i = 0; i < 90 && jumper.end === null && jumper.s < at + CHASE.obstacles.pit.length + 1; i++) jumper = stepChase(jumper, DT);
       expect({ speed, end: jumper.end }).toEqual({ speed, end: null });
@@ -522,19 +640,37 @@ describe("hits", () => {
     expect(hitAt({ laneX: 0, y: 0, slideFor: 0, hit: [] }, [wall], 3, 8)?.kind).toBe("crash");
   });
 
+  test("nothing is passed between frames at any speed: a step's run is cut into pieces, so a stream, a fence and a coin are each met", () => {
+    for (const speed of FAST) {
+      const distance = distanceAtSpeed(speed);
+      // A busy phone's long frame (0.1 s, the most the game loop passes on): at these speeds its
+      // run is longer than a stream is wide, so one look before and one after would miss it.
+      const dt = 0.1;
+      expect(speed * dt).toBeGreaterThan(CHASE.obstacles.gap.length + 1);
+      const stream = stepChase(onRows([row("gap", 1.2)], { s: 1, distance }), dt);
+      expect({ speed, end: stream.end?.kind }).toEqual({ speed, end: "gap" });
+      const fence = stepChase(onRows([row("fence", 1.2)], { s: 1, distance }), dt);
+      expect({ speed, tripped: fence.stumbledAt !== null }).toEqual({ speed, tripped: true });
+      const base = onRows([], { s: 1, distance });
+      const coin = stepChase({ ...base, segments: [{ ...base.segments[0], coins: [{ id: 7, s: 2, lane: 0, y: CHASE.coins.lift }] }, ...base.segments.slice(1)] }, dt);
+      expect({ speed, coins: coin.coins }).toEqual({ speed, coins: 1 });
+    }
+  });
+
   test("a jump clears a fence and a slide passes a branch at every speed, from the autopilot's leads", () => {
-    for (const speed of [CHASE.speed.start, 12, 16, CHASE.speed.top]) {
+    for (const speed of [CHASE.speed.start, 16, 25, ...FAST]) {
       const at = 20;
+      const distance = distanceAtSpeed(speed);
       const fence = row("fence", at, [true, true, true]);
-      let jumper = swipe(onRows([fence], { s: at - jumpLead(speed), distance: 0 }), "up");
-      let slider = swipe(onRows([row("branch", at)], { s: at - slideLead(speed) }), "down");
+      let jumper = swipe(onRows([fence], { s: at - jumpLead(speed), distance }), "up");
+      let slider = swipe(onRows([row("branch", at)], { s: at - slideLead(speed), distance }), "down");
       for (let i = 0; i < 90; i++) {
-        jumper = { ...stepChase(jumper, DT), speed };
-        slider = { ...stepChase(slider, DT), speed };
+        jumper = stepChase(jumper, DT);
+        slider = stepChase(slider, DT);
       }
-      expect(jumper.end).toBeNull();
-      expect(jumper.stumbledAt).toBeNull();
-      expect(slider.end).toBeNull();
+      expect({ speed, end: jumper.end, stumbled: jumper.stumbledAt }).toEqual({ speed, end: null, stumbled: null });
+      expect(jumper.s).toBeGreaterThan(at + 1);
+      expect({ speed, end: slider.end }).toEqual({ speed, end: null });
     }
   });
 });
@@ -801,15 +937,31 @@ describe("scoring", () => {
     expect(state.coins).toBe(0);
   });
 
-  test("no run can score faster than the server's limit", () => {
+  test("no run can score past the server's limits, however long it lasts: points a second over the run, and the most in all", () => {
     const limit = SCORE_LIMITS[CURRENT_GAME_VERSION.chase].chase;
-    expect(maxPointsPerSecond()).toBeLessThanOrEqual(limit.perSecond);
+    const longest = MAX_RUN_MS / 1000;
+    for (const seconds of [1, 10, 60, 300, 1800, 3600, 3 * 3600, longest]) {
+      const most = mostScoreBy(seconds);
+      expect({ seconds, ok: most <= 100 + limit.perSecond * seconds }).toEqual({ seconds, ok: true });
+      expect(most).toBeLessThanOrEqual(limit.max);
+    }
+    // The bound is a real bound: a real run, coins and clean turns and all, stays under it.
     let state = newChase(11);
     while (state.distance < 4000 && state.end === null) state = autoStep(state, DT);
     expect(state.cleanTurns).toBeGreaterThan(5);
-    expect(state.score / state.time).toBeLessThanOrEqual(maxPointsPerSecond());
+    expect(state.score).toBeLessThanOrEqual(mostScoreBy(state.time));
     const entry = { runId: "abcdefgh12", game: "chase" as const, version: CURRENT_GAME_VERSION.chase, score: state.score, durationMs: state.time * 1000, playedAt: Date.now() };
     expect(scoreProblem(entry, Date.now())).toBeNull();
+  });
+
+  test("no stretch lays more coins than the bound allows at its speed", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      let seg = makeSegment(seed);
+      for (let i = 0; i < 80; i++) {
+        expect(seg.coins.length).toBeLessThanOrEqual(seg.length * mostCoinsPerUnit(speedAt(seg.from)) + 1e-9);
+        seg = outOf(seg, seg.turn);
+      }
+    }
   });
 });
 
@@ -849,7 +1001,7 @@ describe("autoplay and previews", () => {
     expect(previewChase("missed").end?.kind).toBe("corner");
     expect(previewChase("pit").end).toBeNull();
     expect(previewChase("fell").end?.kind).toBe("pit");
-    expect(previewChase("fast").speed).toBeGreaterThan(CHASE.speed.top - 2);
+    expect(previewChase("fast").speed).toBeGreaterThan(FAST_PREVIEW);
     expect(skyAt(previewChase("dusk").distance).dusk).toBe(1);
     expect(skyAt(previewChase("night").distance).night).toBe(1);
     const caught = previewChase("caught");
