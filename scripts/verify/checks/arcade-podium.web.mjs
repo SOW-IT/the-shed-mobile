@@ -157,7 +157,14 @@ try {
     return true;
   });
   await expect("by the arcade, its games are open before the tap away", takingTaps);
-  await page.mouse.click(me.x + me.width / 2 + farStage.width * 0.35, me.y + me.height / 2 - 60);
+  // The open games list grows with each game, so the tap lands below it, on
+  // the lawn, not on a game's row (an eighth game reached the old spot).
+  const awayY = async (from) => {
+    const panel = await id("world-arcade").boundingBox().catch(() => null);
+    const wanted = from.y + from.height / 2 - 60;
+    return panel ? Math.max(wanted, panel.y + panel.height + 24) : wanted;
+  };
+  await page.mouse.click(me.x + me.width / 2 + farStage.width * 0.35, await awayY(me));
   await expect("walking away from the arcade closes its games", id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
   const closedIn = await page.evaluate(() => window.__arcadeClose.gone - window.__arcadeClose.tap);
   console.log(`  the arcade's games started closing ${Math.round(closedIn)}ms after the tap away`);
@@ -169,7 +176,7 @@ try {
   // beside the arcade has its panel close on the first walk ("the arcade stays open while you walk"
   // failed one run in three when this check ran three times in a row).
   const end = await id("world-me").boundingBox();
-  await page.mouse.click(end.x + end.width / 2 + farStage.width * 0.35, end.y + end.height / 2 - 60);
+  await page.mouse.click(end.x + end.width / 2 + farStage.width * 0.35, await awayY(end));
   // The server has where the walk ends as it starts, so there's nothing more to wait for.
   await id("world-arcade").waitFor({ state: "hidden", timeout: 15_000 }).catch(() => {});
 } catch (error) {
