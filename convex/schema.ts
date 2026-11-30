@@ -551,6 +551,9 @@ export default defineSchema({
     board: cafeBoardValidator,
     moves: v.number(),
     turnEndsAt: v.number(),
+    // Memory Match: where each picture lies. Never sent to a client; the
+    // board only shows the cards that are face up.
+    layout: v.optional(v.array(v.number())),
   }).index("by_gameId", ["gameId"]),
 
   cafeWatchers: defineTable({

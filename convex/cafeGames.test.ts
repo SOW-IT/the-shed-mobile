@@ -850,3 +850,122 @@ describe("Mancala", () => {
     expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.result).toEqual({ winner: "b", why: "played" });
   });
 });
+
+describe("Memory Match", () => {
+  // Pairs side by side: cards 0 and 1 are picture 1, 2 and 3 picture 2, and so on.
+  const PAIRED = Array.from({ length: 24 }, (_, i) => Math.floor(i / 2) + 1);
+  const dealPaired = (t: T, gameId: Id<"cafeGames">) =>
+    t.run(async (ctx) => {
+      const row = (await ctx.db.query("cafeBoards").withIndex("by_gameId", (q) => q.eq("gameId", gameId)).unique())!;
+      await ctx.db.patch("cafeBoards", row._id, { layout: PAIRED });
+    });
+  const flip = async (who: { who: ReturnType<typeof asUser> }, gameId: Id<"cafeGames">, move: number) =>
+    expect(await who.who.mutation(api.cafeGames.move, { gameId, move })).toEqual({ ok: true });
+
+  test("the server deals and keeps the layout; players and watchers only ever get the cards face up", async () => {
+    const { t, anna, ben, cara, gameId } = await startGame("memoryMatch");
+    const row = await boardOf(t, gameId);
+    expect(row.layout).toHaveLength(24);
+    expect([...row.layout!].sort((p, q) => p - q)).toEqual([...PAIRED]);
+    expect(row.board.cells).toEqual(newBoard("memoryMatch").cells);
+    await cara.who.mutation(api.cafeGames.watch, { gameId, visit: "tab-1" });
+    const seen = async () => [
+      (await anna.who.query(api.cafeGames.mine, {}))!.game!,
+      (await ben.who.query(api.cafeGames.mine, {}))!.game!,
+      (await cara.who.query(api.cafeGames.watching, { gameId }))!,
+    ];
+    for (const view of await seen()) {
+      expect(view).not.toHaveProperty("layout");
+      expect(view.board.cells.every((card) => card === 0)).toBe(true);
+    }
+    await flip(anna, gameId, 7);
+    for (const view of await seen()) {
+      expect(view).not.toHaveProperty("layout");
+      expect(view.board.cells.flatMap((card, i) => (card === 0 ? [] : [i]))).toEqual([7]);
+      expect(view.board.cells[7]).toBe(row.layout![7]);
+    }
+  });
+
+  test("turns away a face-up card, the other player and someone else", async () => {
+    const { t, anna, ben, cara, gameId } = await startGame("memoryMatch");
+    await dealPaired(t, gameId);
+    await flip(anna, gameId, 0);
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 0 })).toEqual({ ok: false, reason: "That card's face up already." });
+    expect(await anna.who.mutation(api.cafeGames.move, { gameId, move: 24 })).toEqual({ ok: false, reason: "You can't go there." });
+    expect(await ben.who.mutation(api.cafeGames.move, { gameId, move: 1 })).toEqual({ ok: false, reason: "It's not your turn." });
+    expect(await cara.who.mutation(api.cafeGames.move, { gameId, move: 1 })).toEqual({ ok: false, reason: "That isn't your game." });
+    expect((await boardOf(t, gameId)).moves).toBe(1);
+  });
+
+  test("one clock covers both cards; a match keeps the turn with a fresh clock, a mismatch passes it", async () => {
+    const { t, anna, ben, gameId } = await startGame("memoryMatch");
+    await dealPaired(t, gameId);
+    const started = (await boardOf(t, gameId)).turnEndsAt;
+    later(10_000);
+    await flip(anna, gameId, 0);
+    expect((await boardOf(t, gameId)).turnEndsAt).toBe(started);
+    later(10_000);
+    await flip(anna, gameId, 1);
+    let row = await boardOf(t, gameId);
+    expect(row.board).toMatchObject({ turn: "a", flipped: [0, 1], faces: [1, 1] });
+    expect(row.turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
+    await flip(anna, gameId, 2);
+    await flip(anna, gameId, 4);
+    row = await boardOf(t, gameId);
+    expect(row.board).toMatchObject({ turn: "b", flipped: [2, 4], faces: [2, 3] });
+    expect(row.board.cells[2]).toBe(0);
+    expect(row.board.cells[4]).toBe(0);
+    const { board } = (await ben.who.query(api.cafeGames.mine, {}))!.game!;
+    expect(board.faces).toEqual([2, 3]);
+  });
+
+  test("the clock turns over random cards for whoever's turn it is: two, or the second", async () => {
+    const { t, anna, ben, gameId } = await startGame("memoryMatch");
+    later(CAFE_TURN_MS);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: 0 });
+    let row = await boardOf(t, gameId);
+    expect(row.moves).toBe(1);
+    expect(row.board.flipped).toHaveLength(2);
+    expect(row.board.missed.a).toBe(1);
+    expect(row.turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
+    const turn = row.board.turn;
+    const mover = turn === "a" ? anna : ben;
+    const first = row.board.cells.findIndex((card) => card === 0);
+    await flip(mover, gameId, first);
+    row = await boardOf(t, gameId);
+    later(CAFE_TURN_MS);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: row.moves });
+    row = await boardOf(t, gameId);
+    expect(row.board.flipped?.[0]).toBe(first);
+    expect(row.board.missed[turn]).toBe(1);
+    expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.result).toBeUndefined();
+  });
+
+  test("the last pair ends the game on pairs, and six each is a draw", async () => {
+    const { t, anna, ben, gameId } = await startGame("memoryMatch");
+    await dealPaired(t, gameId);
+    for (let pair = 0; pair < 6; pair++) {
+      await flip(anna, gameId, pair * 2);
+      await flip(anna, gameId, pair * 2 + 1);
+    }
+    await flip(anna, gameId, 12);
+    await flip(anna, gameId, 23);
+    for (let pair = 6; pair < 12; pair++) {
+      await flip(ben, gameId, pair * 2);
+      await flip(ben, gameId, pair * 2 + 1);
+    }
+    expect((await anna.who.query(api.cafeGames.mine, {}))?.game?.result).toEqual({ winner: "draw", why: "played" });
+    const records = (await rows(t)).records.filter((row) => row.kind === "memoryMatch");
+    expect(records.map((row) => row.draws)).toEqual([1, 1]);
+  });
+
+  test("a rematch deals again", async () => {
+    const { t, anna, ben, gameId } = await startGame("memoryMatch");
+    await anna.who.mutation(api.cafeGames.giveUp, { gameId });
+    await anna.who.mutation(api.cafeGames.rematch, { gameId });
+    await ben.who.mutation(api.cafeGames.rematch, { gameId });
+    const next = (await rows(t)).games.find((game) => game._id !== gameId)!;
+    expect(next.kind).toBe("memoryMatch");
+    expect((await boardOf(t, next._id)).layout).toHaveLength(24);
+  });
+});
