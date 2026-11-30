@@ -66,6 +66,9 @@ any run on main.
   --skip <a,b>         leave out parts of the run: static (lint, knip, typecheck, unit tests), fingerprint,
                        routes (the route screens; the checks still run), checks. CI's Verify web jobs use it
   --route-shard <i/n>  open only the i-th of n slices of the route screens (web only)
+  --all-roles          open the route screens as all four roles, as the Web sweep does, not
+                       just signed out and admin (web only). CI's Verify web uses it when its
+                       screens stand in for the sweep's on a PR (scripts/lib/verifyCi.mjs)
   --web / --ios        run a platform the plan left out
   --device <name>      simulator name (default "iPhone 17 Pro", or VERIFY_DEVICE)
   --app <path.app>     install this dev-client build first
@@ -136,6 +139,7 @@ const parseArgs = (argv) => {
     skip: skipSet(values.skip),
     // Checked here, passed to scripts/sweep.mjs as it came.
     routeShard: parseShard(values["route-shard"] ?? null) && values["route-shard"],
+    allRoles: flags.has("all-roles"),
   };
 };
 
@@ -289,7 +293,7 @@ const printPlan = (plan, mergeBase, args, coverage) => {
   log(`  ${unit}`);
   if (plan.routes.length > 0) {
     for (const reason of coverage.reasons) log(`  ${reason}`);
-    const where = [coverage.web && `web (${plan.tier === "full" ? "four roles" : "signed out and admin"})`, coverage.ios && "iOS (signed out smoke, then admin)"].filter(Boolean).join(" and ") || "no platform";
+    const where = [coverage.web && `web (${plan.tier === "full" || args.allRoles ? "four roles" : "signed out and admin"})`, coverage.ios && "iOS (signed out smoke, then admin)"].filter(Boolean).join(" and ") || "no platform";
     log(`  ${plan.routes.length} route(s) on ${where}, ${coverage.before ? "before and after" : "after only (--before adds the base)"}:`);
     for (const route of plan.routes) log(`    ${route}`);
   }
@@ -971,7 +975,7 @@ const main = async () => {
       mkdirSync(EXPO_TMP, { recursive: true });
       if (args.web) await step("Playwright Chromium", () => void sh("npx", ["playwright", "install", "chromium"]));
       const udid = args.ios ? simulator(args.device) : null;
-      const roles = plan.tier === "full" ? ["out", "leader", "staff", "admin"] : ["out", "admin"];
+      const roles = plan.tier === "full" || args.allRoles ? ["out", "leader", "staff", "admin"] : ["out", "admin"];
       const checksOf = (extension) => (args.skip.has("checks") ? [] : planChecks(plan.areas, extension, args.checks));
       for (const label of args.before ? ["before", "after"] : ["after"]) {
         const tree = label === "before" ? baseTree : ROOT;

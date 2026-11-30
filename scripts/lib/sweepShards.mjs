@@ -1,10 +1,17 @@
 // Splits CI's Web sweep across parallel jobs. A full sweep opens every route
-// once per role (324 screens, ~20 min in one job), so the plan picks a shard
+// once per role (500 screens, over half an hour in one job), so the plan picks a shard
 // count from the number of screens and each job opens every n-th one.
 
 /** Screens one shard is meant to hold: about 4 min at ~3.6 s a screen. */
 const SCREENS_PER_SHARD = 60;
-export const MAX_SHARDS = 4;
+/**
+ * The most jobs that open screens side by side, for the sweep and for Verify
+ * web's screen shards alike (scripts/lib/verifyCi.mjs): one number, so the
+ * two never drift apart. At 4, main's full sweep took 13-17 min a shard and a
+ * core change's verify shards 28-30 min (#662). At 6 a full sweep shard has
+ * about 85 screens, roughly 9 min with setup.
+ */
+export const MAX_SHARDS = 6;
 
 /** How many jobs a sweep of `routeCount` routes over `roleCount` roles needs. */
 export const shardCount = (routeCount, roleCount = 4) =>
