@@ -257,8 +257,12 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
   return Object.fromEntries(Object.entries(tables).filter(([table]) => hasTable(table)));
 };
 
-/** Lines in the World's chat history: more than three pages of 20, so a scrolled log has somewhere to go. */
-export const CHAT_HISTORY_LINES = 75;
+/**
+ * Lines in the World's chat history: the newest page of 25 and more than
+ * three older pages behind it, so three scrolls to the top each bring in 25
+ * (world-chat-paging) and a scrolled log has somewhere to go.
+ */
+export const CHAT_HISTORY_LINES = 120;
 const CHAT_HISTORY_SAID = [
   "Morning all", "Anyone in the café?", "See you at the Chapel", "Who's up for mahjong?", "Great service today",
   "The garden looks nice", "brb", "Has anyone fed the chickens?", "Thanks for praying", "Happy Friday!",

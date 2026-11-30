@@ -1,4 +1,4 @@
-import { CHAT_KEEP_MS, CHAT_PAGE } from "@shared/world";
+import { CHAT_KEEP_MS } from "@shared/world";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
@@ -7,6 +7,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { chatLineParts } from "./chatFormat";
 import { chatLog } from "./palette";
 import { useWorldSetting } from "./settings";
+import { reachedTop, tooShortToScroll } from "./chatPages";
 import { useChatLog } from "./useChatLog";
 import { PENDING } from "./useWorld";
 import { saidLabel } from "./view";
@@ -19,16 +20,6 @@ const END_SLACK = 6;
 const PAD = 2;
 const MOST = LINE_HEIGHT * SHOWN_LINES;
 const FADE_HEIGHT = 18;
-/** How near the top of the log (px) counts as reaching it, to fetch the next older page. */
-const TOP_SLACK = 24;
-/**
- * The log keeps a week, but shut it shows only the last hour, as it did when
- * that was all it kept: a quiet World's log empties and stops covering the
- * World. Tapping "earlier chat" opens the whole week. Scrolling to the top
- * doesn't: a window resizing scrolls the log by itself, and opened a week of
- * chat over the backyard.
- */
-const SHUT_SHOWS_MS = 60 * 60_000;
 
 const fitWhole = (heights: readonly number[], most = MOST) => {
   let total = 0;
@@ -77,10 +68,8 @@ export const ChatLog = ({
   const [names] = useWorldSetting("names");
   const format = { times: times === "on", names };
   const [now, setNow] = useState(serverNow);
-  const [openIn, setOpenIn] = useState<Id<"worldRooms"> | null>(null);
-  const open = preview !== undefined || (roomId !== null && openIn === roomId);
   const nextExpiry = (log ?? []).reduce<number | null>((soonest, line) => {
-    const gone = line.at + (open ? CHAT_KEEP_MS : SHUT_SHOWS_MS);
+    const gone = line.at + CHAT_KEEP_MS;
     return gone > now && (soonest === null || gone < soonest) ? gone : soonest;
   }, null);
   useEffect(() => {
@@ -98,38 +87,28 @@ export const ChatLog = ({
     setEdges((was) => (was.above === found.above && was.below === found.below ? was : found));
   };
   const [heights, setHeights] = useState<Record<string, number>>({});
-  const week = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < CHAT_KEEP_MS).reverse();
-  const recent = week.filter((line) => now - line.at < SHUT_SHOWS_MS);
-  // Lines older than the hour are loaded, or may be still to fetch.
-  const hasEarlier = week.length > recent.length || (!ended && (log?.length ?? 0) >= CHAT_PAGE);
-  const lines = open ? week : recent;
-  const earlier = !open && hasEarlier;
-  const openUp = () => {
-    if (roomId) setOpenIn(roomId);
-  };
+  // The week's lines fetched so far, oldest first. Each scroll to the top
+  // fetches the page before them (useChatLog), until the week runs out.
+  const lines = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < CHAT_KEEP_MS).reverse();
   // Older lines arriving at the top push everything down, and so does the
   // "older lines…" row coming and going: the content's height before, to
   // scroll down by what they added.
   const grewAbove = useRef<number | null>(null);
-  // Set while the log scrolls itself to hold your place. That can land on
-  // the newest line (tapping "earlier chat" with the box growing), which
-  // isn't you scrolling back down, so it doesn't shut the log.
-  const holding = useRef(false);
   const oldest = lines[0]?.id;
   useLayoutEffect(() => {
     if (!atEnd.current) grewAbove.current = frame.current.content;
   }, [oldest, loading]);
-  // Open, a log that doesn't fill its box (you muted most of what was said)
-  // has nothing to scroll to the top of: it fetches by itself until it does,
-  // or the week runs out. Once per page that came in, so it doesn't spin
-  // while offline.
+  // A log with no more lines than its box shows (a quiet week, or you
+  // muted most of what was said) doesn't scroll, so it has no top to reach:
+  // it fetches by itself until it scrolls, or the week runs out. Once per
+  // page that came in, so it doesn't spin while offline.
   const fetchedAt = useRef<number | null>(null);
   useEffect(() => {
-    if (!open || preview || ended || loading || log === undefined || lines.length >= shownLines) return;
+    if (preview || ended || loading || log === undefined || !tooShortToScroll(lines.length, shownLines)) return;
     if (fetchedAt.current === log.length) return;
     fetchedAt.current = log.length;
     loadOlder();
-  }, [open, preview, ended, loading, log, lines.length, shownLines, loadOlder]);
+  }, [preview, ended, loading, log, lines.length, shownLines, loadOlder]);
   // New lines while you're reading older ones don't pull the log down;
   // a cue says they're there. Your own line takes you down to it.
   const newest = lines[lines.length - 1];
@@ -155,10 +134,9 @@ export const ChatLog = ({
   const toEnd = () => {
     atEnd.current = true;
     setUnseen(false);
-    setOpenIn(null);
     scroller.current?.scrollToEnd({ animated: true });
   };
-  const showing = new Set(["status", "earlier", ...lines.map((line) => line.id)]);
+  const showing = new Set(["status", ...lines.map((line) => line.id)]);
   const measure = (id: string) => (e: LayoutChangeEvent) => {
     const height = Math.round(e.nativeEvent.layout.height);
     setHeights((known) => {
@@ -168,25 +146,20 @@ export const ChatLog = ({
       return kept;
     });
   };
-  if (!status && lines.length === 0 && !earlier && !(open && loading)) return null;
+  if (!status && lines.length === 0 && !loading) return null;
   const lineHeight = Math.round(LINE_HEIGHT * text);
   const type = text === 1 ? null : { fontSize: Math.round(13.5 * text * 2) / 2, lineHeight };
   const shown = fitWhole(
-    [...(earlier ? [heights.earlier ?? lineHeight] : []), ...(status ? [heights.status ?? lineHeight] : []), ...lines.map((line) => heights[line.id] ?? lineHeight)],
+    [...(status ? [heights.status ?? lineHeight] : []), ...lines.map((line) => heights[line.id] ?? lineHeight)],
     lineHeight * shownLines
   );
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const wasAtEnd = atEnd.current;
-    const held = holding.current;
-    holding.current = false;
     atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_SLACK;
     if (atEnd.current && unseen) setUnseen(false);
-    // Back down to the newest: the log shuts again.
-    if (open && !preview && !held && atEnd.current && !wasAtEnd) setOpenIn(null);
-    // Reaching the top of the open log fetches the next older page.
-    const atTop = contentOffset.y <= TOP_SLACK && contentSize.height > layoutMeasurement.height + END_SLACK;
-    if (atTop && open && !preview && !ended) loadOlder();
+    // Reaching the top of the log fetches the next older page, every time, until the week runs out.
+    const atTop = reachedTop({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height }, END_SLACK);
+    if (atTop && !preview && !ended) loadOlder();
     showEdges({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height });
   };
   return (
@@ -204,7 +177,6 @@ export const ChatLog = ({
           else if (before !== null && height !== before) {
             // Keep the line you were reading where it was.
             const offset = Math.max(0, frame.current.offset + height - before);
-            if (offset !== frame.current.offset) holding.current = true;
             scroller.current?.scrollTo({ y: offset, animated: false });
             showEdges({ content: height, offset });
             return;
@@ -221,18 +193,7 @@ export const ChatLog = ({
         accessibilityLabel="Chat"
         testID="world-chat-log"
       >
-        {earlier ? (
-          <Pressable
-            style={styles.tap}
-            onLayout={measure("earlier")}
-            onPress={openUp}
-            accessibilityRole="button"
-            accessibilityLabel="Earlier chat: show the week's chat"
-            testID="world-chat-earlier"
-          >
-            <Text style={[styles.line, type, styles.edge]}>earlier chat ↑</Text>
-          </Pressable>
-        ) : !open ? null : ended && lines.length > 0 ? (
+        {ended && lines.length > 0 ? (
           <Text style={[styles.line, type, styles.edge]} testID="world-chat-start">
             start of the week&apos;s chat
           </Text>
@@ -320,8 +281,6 @@ const styles = StyleSheet.create({
   status: { color: chatLog.status },
   system: { color: chatLog.system },
   edge: { color: chatLog.time, textAlign: "center" },
-  // 44pt to tap, however small the text inside.
-  tap: { minHeight: 44, justifyContent: "center" },
   unseen: { position: "absolute", right: 0, bottom: 0, minWidth: 44, minHeight: 44, justifyContent: "flex-end", alignItems: "flex-end", paddingRight: 6, paddingBottom: 4 },
   unseenPill: { backgroundColor: chatLog.backing, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
   unseenText: { fontFamily: blocky, fontSize: 12, fontWeight: "700", color: chatLog.me, ...shadow },
