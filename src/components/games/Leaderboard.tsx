@@ -4,13 +4,13 @@ import type { PagerTab } from "@/components/PagerScreen";
 import { Btn, Card, EmptyState, LoadingState, LoadMoreFooter, Segmented, styles as shared } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { useBests } from "@/lib/games/gameStorage";
-import { coinsWaiting, gameBeside, placeLine, positionLabel } from "@/lib/games/leaderboardHub";
+import { coinsWaiting, logoScrollX, placeLine } from "@/lib/games/leaderboardHub";
 import { leaderboardDate, leaderboardName, withRanks } from "@/lib/games/leaderboardRanks";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
-import { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { GAME_ICONS } from "./gameIcons";
@@ -259,52 +259,67 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
  */
 const sidewaysIsOurs = (Platform.OS === "web" ? { touchAction: "pan-y" } : null) as ViewStyle | null;
 
-/** Dots are a glance at where you are; past this many games they'd crowd a phone, and the "3 of 12" beside them says it alone. */
-const MAX_DOTS = 10;
+/** A logo's tap target: never smaller than 44pt, whatever the number of games. */
+const LOGO = 44;
+const LOGO_GAP = spacing.xs;
+const LOGO_PAD = spacing.sm;
 
-/** Where this board sits among the games, with a step to the one before and after for where there's no swiping (a mouse). */
-const GameStepper = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => void }) => {
+/**
+ * Every game's logo in a row, the board's own lit and the rest dimmed; a tap
+ * opens that game's board. Built from GAME_IDS, so a new game is a new logo.
+ * When they don't all fit the row scrolls sideways, keeping this board's in view.
+ */
+const GameLogos = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => void }) => {
   const t = useAppTheme();
-  const step = (to: -1 | 1) => {
-    const beside = gameBeside(game, to);
-    return (
-      <Pressable
-        onPress={beside ? () => onGame(beside) : undefined}
-        disabled={!beside}
-        accessibilityRole="button"
-        accessibilityLabel={beside ? `${GAME_INFO[beside].title} leaderboard` : to === 1 ? "No next game" : "No previous game"}
-        testID={to === 1 ? "leaderboard-next" : "leaderboard-previous"}
-        style={({ pressed }) => [styles.step, !beside && styles.stepOff, pressed && styles.pressed]}
-      >
-        <Ionicons name={to === 1 ? "chevron-forward" : "chevron-back"} size={20} color={t.text} />
-      </Pressable>
-    );
-  };
+  const row = useRef<ScrollViewInstance>(null);
+  const width = useRef(0);
+  const centre = useCallback(
+    (animated: boolean) => {
+      if (width.current > 0) row.current?.scrollTo({ x: logoScrollX(game, width.current, LOGO, LOGO_GAP, LOGO_PAD), animated });
+    },
+    [game]
+  );
+  useEffect(() => centre(true), [centre]);
   return (
-    <View style={styles.stepper}>
-      {step(-1)}
-      <View
-        style={styles.position}
-        accessible
-        accessibilityLabel={`${GAME_INFO[game].title}, ${positionLabel(game)}`}
-        testID="leaderboard-position"
-      >
-        {GAME_IDS.length <= MAX_DOTS ? (
-          <View style={styles.dots}>
-            {GAME_IDS.map((id) => (
-              <View key={id} style={[styles.dot, { backgroundColor: id === game ? t.accent : t.separator }, id === game && styles.dotOn]} />
-            ))}
-          </View>
-        ) : null}
-        <Text style={[typography.caption, styles.positionText, { color: t.muted }]}>{positionLabel(game)}</Text>
-      </View>
-      {step(1)}
-    </View>
+    <ScrollView
+      ref={row}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.logos}
+      contentContainerStyle={styles.logoRow}
+      onLayout={(e) => {
+        width.current = e.nativeEvent.layout.width;
+        centre(false);
+      }}
+      // On a phone the row's content can be measured after its own size; scrolling before then goes nowhere.
+      onContentSizeChange={() => centre(false)}
+      testID="leaderboard-logos"
+    >
+      {GAME_IDS.map((id) => {
+        const on = id === game;
+        return (
+          <Pressable
+            key={id}
+            onPress={() => onGame(id)}
+            accessibilityRole="tab"
+            accessibilityLabel={`${GAME_INFO[id].title} leaderboard`}
+            aria-selected={on}
+            testID={`leaderboard-logo-${id}`}
+            style={({ pressed }) => [styles.logo, !on && styles.logoOff, pressed && styles.pressed]}
+          >
+            <View style={[on ? styles.logoOnCircle : styles.logoCircle, { backgroundColor: on ? t.accentSoft : t.ghost }]}>
+              <Ionicons name={GAME_ICONS[id]} size={on ? 20 : 17} color={on ? t.accent : t.muted} />
+            </View>
+            <View style={[styles.logoMark, { backgroundColor: on ? t.accent : "transparent" }]} />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 };
 
 /**
- * One game's full board, with the others a swipe (or a step) either side.
+ * One game's full board, with the others a swipe (or a tap on their logo) away.
  * The screen and the World's arcade panel both show this under their own
  * title bar.
  */
@@ -333,7 +348,7 @@ export const LeaderboardBoards = ({
   };
   return (
     <View style={[styles.fill, sidewaysIsOurs]}>
-      <GameStepper game={game} onGame={onGame} />
+      <GameLogos game={game} onGame={onGame} />
       <PagerCarousel tabs={tabs} activeKey={game} onActiveKeyChange={choose} renderPage={(tab) => tab.render()} />
     </View>
   );
@@ -417,12 +432,11 @@ const styles = StyleSheet.create({
   hubLine: { flexDirection: "row", alignItems: "center", gap: 4 },
   hubLineText: { flexShrink: 1 },
   place: { paddingHorizontal: spacing.sm, height: 24, borderRadius: radius.full, justifyContent: "center" },
-  stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.sm },
-  step: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  stepOff: { opacity: 0.25 },
-  position: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
-  dots: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  dotOn: { width: 16 },
-  positionText: { fontVariant: ["tabular-nums"] },
+  logos: { flexGrow: 0 },
+  logoRow: { flexGrow: 1, justifyContent: "center", gap: LOGO_GAP, paddingHorizontal: LOGO_PAD },
+  logo: { width: LOGO, height: LOGO + 4, alignItems: "center", justifyContent: "center", gap: 3 },
+  logoOff: { opacity: 0.55 },
+  logoCircle: { width: 32, height: 32, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  logoOnCircle: { width: 38, height: 38, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  logoMark: { width: 16, height: 3, borderRadius: 2 },
 });

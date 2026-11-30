@@ -40,8 +40,13 @@ export const bestLine = (best: number, places: Places, game: GameId): string | u
 export const coinsWaiting = (entries: number, needed: number): string | null =>
   needed > 0 && entries < needed ? `${entries} of ${needed} players` : null;
 
-/** The game a step left or right of this one, or null at either end. */
-export const gameBeside = (game: GameId, step: -1 | 1): GameId | null => GAME_IDS[GAME_IDS.indexOf(game) + step] ?? null;
-
-/** "3 of 7": where a game's board sits among them all. */
-export const positionLabel = (game: GameId): string => `${GAME_IDS.indexOf(game) + 1} of ${GAME_IDS.length}`;
+/**
+ * How far to scroll the leaderboard's row of game logos so this game's sits
+ * in the middle of a row `view` wide: 0 at the start, never past the end.
+ * Each logo is `size` wide with `gap` between, after `pad` at either end.
+ */
+export const logoScrollX = (game: GameId, view: number, size: number, gap: number, pad: number): number => {
+  const content = pad * 2 + GAME_IDS.length * size + (GAME_IDS.length - 1) * gap;
+  const centre = pad + GAME_IDS.indexOf(game) * (size + gap) + size / 2;
+  return Math.round(Math.min(Math.max(0, centre - view / 2), Math.max(0, content - view)));
+};
