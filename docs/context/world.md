@@ -96,8 +96,9 @@ _Avoid_: announcements (those are [Org](./org.md)'s messages to Leaders)
 
 **Café table**:
 A seat-for-two game in the Café: Four in a Row, Tic-tac-toe, Dots and Boxes,
-Five in a Row, Reversi or Mancala. Sitting at a table with someone starts one
-round, with a timer per move. Café tables pay no coins.
+Five in a Row, Reversi, Mancala or Memory Match. Sitting at a table with
+someone starts one round, with a timer per move (in Memory Match, one timer
+covers both cards of a turn). Café tables pay no coins.
 _Avoid_: match, lobby
 
 **Café record**:
