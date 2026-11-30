@@ -1,0 +1,48 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PNG } from "pngjs";
+import { describe, expect, test } from "vitest";
+import { gameIds, landscapeShots, smokeFlow } from "./legacySmoke.mjs";
+
+describe("gameIds", () => {
+  test("reads every game from shared/games.ts", () => {
+    expect(gameIds()).toContain("hop");
+    expect(gameIds('export const GAME_IDS = ["a", "b-c"] as const;')).toEqual(["a", "b-c"]);
+    expect(() => gameIds("nothing here")).toThrow(/no GAME_IDS/);
+  });
+});
+
+describe("smokeFlow", () => {
+  const flow = smokeFlow({ games: ["hop", "glider"], secret: "s3cret", missing: { glider: { notVisible: ["Tilt to steer", "id:glider-skia"] } } });
+
+  test("starts, signs in, opens Home, the World and each game, and leaves each", () => {
+    expect(flow).toMatch(/^appId: au\.org\.sow\.theshed\n---\n- launchApp:/);
+    expect(flow).toContain('- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=s3cret"');
+    expect(flow).toContain('- openLink: "theshedmobile://home"');
+    expect(flow).toContain("      id: world-title");
+    for (const game of ["hop", "glider"]) {
+      expect(flow).toContain(`    id: "games-open-${game}"`);
+      expect(flow).toContain(`- takeScreenshot: "\${OUT}/`);
+    }
+    expect(flow.match(/- tapOn: "Back to the games"/g)).toHaveLength(2);
+    expect(flow.match(/something went wrong/g).length).toBeGreaterThanOrEqual(6);
+  });
+
+  test("checks each game's fallback leaves its native feature out", () => {
+    expect(flow).toContain('    text: "Tilt to steer"');
+    expect(flow).toContain('    id: "glider-skia"');
+  });
+});
+
+describe("landscapeShots", () => {
+  const png = (width, height) => PNG.sync.write(new PNG({ width, height }));
+
+  test("names the screenshots wider than tall", () => {
+    const dir = mkdtempSync(join(tmpdir(), "legacy-smoke-"));
+    writeFileSync(join(dir, "01-start.png"), png(10, 20));
+    writeFileSync(join(dir, "05-game-glider.png"), png(20, 10));
+    writeFileSync(join(dir, "notes.txt"), "not a screenshot");
+    expect(landscapeShots(dir)).toEqual(["05-game-glider.png"]);
+  });
+});

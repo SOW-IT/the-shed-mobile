@@ -1,0 +1,368 @@
+name: EAS Update (older builds)
+
+# For a couple of weeks after a release that needs a new store build, phones
+# still on the older build keep getting each merge over the air. The
+# repository variable LEGACY_RUNTIME_VERSIONS names those builds' runtime
+# versions (README, "Publishing to the older build as well"). Empty, every
+# job here is skipped and EAS Update publishes for main's own runtime only,
+# as before.
+#
+# This runs once EAS Update has finished for a merge (not cancelled), in
+# parallel with Convex Deploy (prod), so the compatibility gate never holds
+# back the prod backend. For each older runtime it finds the build EAS made
+# with it (platform, profile, commit), then:
+#   1. Native imports: every use of a native package that build doesn't
+#      link goes through requireOptionalNativeModule.
+#   2. Smoke run (iOS): the old commit's native code is built for the
+#      simulator once (cached), this commit's bundle is put in it, and the
+#      app is opened: sign in, Home, the World and every game.
+#   3. Publish: only when both pass, this commit's bundle is published for
+#      each older runtime on its channel. A failure skips only this; phones on
+#      the older build stay on the last update that passed.
+#
+# A run by hand can name other runtimes, and a test channel no build listens
+# to (then nothing goes to production or staging, and it may run from any
+# branch). From a branch other than main it must name a test channel.
+on:
+  workflow_run:
+    workflows: ["EAS Update"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      runtime_versions:
+        description: "Runtime versions to publish for (empty: the LEGACY_RUNTIME_VERSIONS variable)"
+        required: false
+        default: ""
+      test_channel:
+        description: "Publish only to this channel, one no installed build listens to (e.g. legacy-test). Required off main."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: eas-update-legacy-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  LEGACY_RUNTIME_VERSIONS: ${{ inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS }}
+  TEST_CHANNEL: ${{ inputs.test_channel }}
+
+jobs:
+  plan:
+    name: Find the older builds
+    if: >-
+      ${{ (inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS) != '' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+      gate: ${{ steps.plan.outputs.gate }}
+      smoke: ${{ steps.plan.outputs.smoke }}
+      any: ${{ steps.current.outputs.publish == 'true' && steps.plan.outputs.any || 'false' }}
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+
+      - name: Skip a commit a newer merge has replaced
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -n "$TEST_CHANNEL" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Test run: publishing to the ${TEST_CHANNEL} channel only."
+            exit 0
+          fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::A run from ${REF} must name a test channel; only main publishes to production and staging."
+            exit 1
+          fi
+          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$main_sha" = "$DEPLOYED_SHA" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the run for main's tip publishes for the older builds."
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.current.outputs.publish == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+        if: steps.current.outputs.publish == 'true'
+
+      - name: Set up EAS
+        if: steps.current.outputs.publish == 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        with:
+          eas-version: 27.11.0 # same as eas.json cli.version (scripts/lib/easCliPin.test.mjs)
+          token: ${{ env.EXPO_TOKEN }}
+
+      - name: Look up each runtime's build
+        id: plan
+        if: steps.current.outputs.publish == 'true'
+        run: node scripts/eas-update-legacy.mjs plan
+
+  imports:
+    name: Native imports the older build has
+    needs: plan
+    if: ${{ needs.plan.outputs.any == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        old: ${{ fromJSON(needs.plan.outputs.gate) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.old.commit }}
+          path: .legacy-old
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            .legacy-old/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: .legacy-old
+      - name: Check every new native module is guarded
+        env:
+          PLATFORM: ${{ matrix.old.platform }}
+          PROFILE: ${{ matrix.old.profile }}
+        run: node scripts/eas-update-legacy.mjs check-imports .legacy-old
+
+  smoke:
+    name: Smoke run on the older iOS build
+    needs: plan
+    if: ${{ needs.plan.outputs.any == 'true' && needs.plan.outputs.smoke != '[]' }}
+    # GitHub's macOS runners are free for this public repository. The older
+    # app takes about 30 to 40 minutes to build the first time and is cached
+    # by commit; each run after that is about 15 minutes.
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        old: ${{ fromJSON(needs.plan.outputs.smoke) }}
+    env:
+      CI: "1"
+      SWEEP_E2E_SECRET: sweep-only-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.old.commit }}
+          path: .legacy-old
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            .legacy-old/package-lock.json
+
+      # The older app, built from that commit's native code for the
+      # simulator, in Release (its JavaScript is replaced below).
+      - name: Restore the older app
+        id: old-app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .legacy-app
+          key: legacy-ios-app-${{ matrix.old.commit }}-macos-26
+      - name: Build the older app for the simulator
+        if: steps.old-app.outputs.cache-hit != 'true'
+        working-directory: .legacy-old
+        timeout-minutes: 60
+        env:
+          EXPO_PUBLIC_CONVEX_URL: http://127.0.0.1:3210
+        run: |
+          npm ci
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          workspace="$(ls -d ios/*.xcworkspace | head -1)"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          set -o pipefail
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build COMPILER_INDEX_STORE_ENABLE=NO build | tail -n 80
+          mkdir -p ../.legacy-app
+          cp -R build/Build/Products/Release-iphonesimulator/*.app ../.legacy-app/
+      - name: Save the older app
+        if: steps.old-app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .legacy-app
+          key: legacy-ios-app-${{ matrix.old.commit }}-macos-26
+
+      - run: npm ci
+      - name: Restore the local Convex backend binary
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/convex/binaries
+          key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: convex-backend-${{ runner.os }}-
+      - name: Start a local Convex backend and seed it
+        run: bash scripts/sweep-backend.sh
+        timeout-minutes: 8
+
+      # This commit's bundle, made as EAS Update makes it (Hermes bytecode
+      # from this commit's compiler), with the test sign-in on, in place of
+      # the older app's own. Over-the-air checks are off, so it runs this.
+      - name: Put this commit's bundle in the older app
+        env:
+          EXPO_PUBLIC_E2E: "1"
+        run: |
+          app="$RUNNER_TEMP/smoke/$(basename "$(ls -d .legacy-app/*.app | head -1)")"
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp -R .legacy-app/*.app "$RUNNER_TEMP/smoke/"
+          npx expo export:embed --platform ios --dev false --bytecode \
+            --entry-file node_modules/expo-router/entry.js \
+            --bundle-output "$app/main.jsbundle" --assets-dest "$app" --reset-cache
+          /usr/libexec/PlistBuddy -c "Set :EXUpdatesEnabled false" "$app/Expo.plist" \
+            || /usr/libexec/PlistBuddy -c "Add :EXUpdatesEnabled bool false" "$app/Expo.plist"
+          codesign --force --sign - --preserve-metadata=entitlements "$app"
+          echo "SMOKE_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Start the simulator and install the app
+        run: |
+          udid="$(xcrun simctl list devices available -j | node -e '
+            let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const devices = Object.entries(JSON.parse(s).devices)
+                .filter(([runtime]) => runtime.includes("iOS"))
+                .flatMap(([, list]) => list)
+                .filter((device) => /^iPhone \d+( Pro)?$/.test(device.name));
+              process.stdout.write((devices.at(-1) ?? {}).udid ?? "");
+            });')"
+          test -n "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$SMOKE_APP"
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Open the app, sign in, Home, the World and each game
+        timeout-minutes: 30
+        run: |
+          mkdir -p legacy-smoke
+          node scripts/legacy-smoke.mjs flow legacy-smoke/flow.yaml
+          xcrun simctl spawn "$SIM_UDID" log stream --level error --predicate 'process == "TheSHED"' > legacy-smoke/device.log 2>&1 &
+          maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml -e OUT="$PWD/legacy-smoke" \
+            --format junit --output legacy-smoke/report.xml --debug-output legacy-smoke/maestro
+          node scripts/legacy-smoke.mjs check legacy-smoke
+
+      - name: Keep the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legacy-smoke-${{ matrix.old.commit }}
+          path: |
+            legacy-smoke/
+            convex-dev.log
+          retention-days: 14
+
+  publish:
+    name: Publish for the older builds
+    needs: [plan, imports, smoke]
+    # The gate's jobs may fail; this still runs to say so, and publishes
+    # nothing then.
+    if: ${{ always() && needs.plan.outputs.any == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+
+      - name: Did the compatibility check pass?
+        id: gate
+        env:
+          IMPORTS: ${{ needs.imports.result }}
+          SMOKE: ${{ needs.smoke.result }}
+          SMOKE_PLAN: ${{ needs.plan.outputs.smoke }}
+        run: |
+          result=success
+          [ "$IMPORTS" = "success" ] || result="native imports ${IMPORTS}"
+          if [ "$SMOKE_PLAN" != "[]" ] && [ "$SMOKE" != "success" ]; then result="smoke run ${SMOKE}"; fi
+          if [ "$SMOKE_PLAN" = "[]" ]; then
+            echo "::warning::No older iOS build to smoke run on, so only the native import check gates this publish."
+          fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
+      # The gate took a while; a newer merge since then publishes instead.
+      - name: Skip a commit a newer merge has replaced
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$TEST_CHANNEL" ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$main_sha" = "$DEPLOYED_SHA" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main is now ${main_sha}; the run for main's tip publishes for the older builds."
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.current.outputs.publish == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.current.outputs.publish == 'true'
+      - name: Set up EAS
+        if: steps.current.outputs.publish == 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        with:
+          eas-version: 27.11.0 # same as eas.json cli.version (scripts/lib/easCliPin.test.mjs)
+          token: ${{ env.EXPO_TOKEN }}
+
+      - name: Make the test channel
+        if: steps.current.outputs.publish == 'true' && env.TEST_CHANNEL != ''
+        run: eas channel:view "$TEST_CHANNEL" --non-interactive >/dev/null 2>&1 || eas channel:create "$TEST_CHANNEL" --non-interactive
+
+      - name: Publish this commit for each older runtime, and report
+        if: steps.current.outputs.publish == 'true'
+        env:
+          TARGETS: ${{ needs.plan.outputs.targets }}
+          GATE_RESULT: ${{ steps.gate.outputs.result }}
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.DEPLOYED_SHA }}
+        run: node scripts/eas-update-legacy.mjs publish

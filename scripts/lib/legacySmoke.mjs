@@ -1,0 +1,102 @@
+// The smoke run of a bundle on an older build (scripts/legacy-smoke.mjs).
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PNG } from "pngjs";
+
+const BUNDLE_ID = "au.org.sow.theshed";
+const SCHEME = "theshedmobile";
+const ADMIN = "sweep.admin@sow.org.au";
+const ERRORS = '"(?i).*(something went wrong|configuration error|unmatched route|you.re offline).*"';
+
+/** GAME_IDS from shared/games.ts, so a new game is opened without editing this. */
+export const gameIds = (source = readFileSync("shared/games.ts", "utf8")) => {
+  const match = source.match(/export const GAME_IDS = \[([^\]]*)\]/);
+  if (!match) throw new Error("shared/games.ts has no GAME_IDS list.");
+  return [...match[1].matchAll(/"([a-z0-9-]+)"/g)].map((entry) => entry[1]);
+};
+
+const yaml = (value) => JSON.stringify(value);
+
+const shot = (name) => [`- takeScreenshot: ${yaml(`\${OUT}/${name}`)}`];
+
+const noErrors = () => ["- assertNotVisible:", `    text: ${ERRORS}`];
+
+const absent = (entry) =>
+  entry.startsWith("id:") ? ["- assertNotVisible:", `    id: ${yaml(entry.slice(3))}`] : ["- assertNotVisible:", `    text: ${yaml(entry)}`];
+
+export const smokeFlow = ({ games, secret, missing = {} }) => {
+  const link = (path) => `- openLink: ${yaml(`${SCHEME}://${path}`)}`;
+  const lines = [
+    `appId: ${BUNDLE_ID}`,
+    "---",
+    "- launchApp:",
+    "    clearState: true",
+    "- waitForAnimationToEnd:",
+    "    timeout: 10000",
+    ...shot("01-start"),
+    ...noErrors(),
+    link("e2e-auth?signout=1"),
+    "- waitForAnimationToEnd:",
+    "    timeout: 5000",
+    link(`e2e-auth?email=${encodeURIComponent(ADMIN)}&secret=${encodeURIComponent(secret)}`),
+    "- waitForAnimationToEnd:",
+    "    timeout: 8000",
+    link("home"),
+    "- extendedWaitUntil:",
+    '    notVisible: "Sign in"',
+    "    timeout: 30000",
+    "- waitForAnimationToEnd:",
+    "    timeout: 5000",
+    ...shot("02-home"),
+    ...noErrors(),
+    link("world"),
+    "- extendedWaitUntil:",
+    "    visible:",
+    "      id: world-title",
+    "    timeout: 60000",
+    "- waitForAnimationToEnd:",
+    "    timeout: 5000",
+    ...shot("03-world"),
+    ...noErrors(),
+  ];
+  games.forEach((game, index) => {
+    const number = String(index + 4).padStart(2, "0");
+    lines.push(
+      `# ${game}`,
+      link("games"),
+      "- scrollUntilVisible:",
+      "    element:",
+      `      id: ${yaml(`games-open-${game}`)}`,
+      "    timeout: 30000",
+      "- tapOn:",
+      `    id: ${yaml(`games-open-${game}`)}`,
+      "- extendedWaitUntil:",
+      '    visible: "Back to the games"',
+      "    timeout: 30000",
+      "- waitForAnimationToEnd:",
+      "    timeout: 3000",
+      ...shot(`${number}-game-${game}`),
+      ...noErrors(),
+      ...(missing[game]?.notVisible ?? []).flatMap(absent),
+      // Leave by the back button, saying yes if it asks.
+      '- tapOn: "Back to the games"',
+      "- runFlow:",
+      "    when:",
+      '      visible: "Leave this game?"',
+      "    commands:",
+      '      - tapOn: "Leave game"'
+    );
+  });
+  lines.push(link("games"), "- waitForAnimationToEnd:", "    timeout: 3000", ...shot(`${String(games.length + 4).padStart(2, "0")}-games`), ...noErrors());
+  return `${lines.join("\n")}\n`;
+};
+
+/** Screenshots wider than tall: the old build turned to landscape, which it can't. */
+export const landscapeShots = (dir) =>
+  readdirSync(dir)
+    .filter((name) => name.endsWith(".png"))
+    .filter((name) => {
+      const { width, height } = PNG.sync.read(readFileSync(join(dir, name)));
+      return width > height;
+    });
+
