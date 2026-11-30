@@ -40,7 +40,7 @@ export const CHAT_ROOM_CAP = 150;
 /** The hour CHAT_ROOM_CAP counts over. */
 export const CHAT_ROOM_CAP_MS = 60 * 60_000;
 /** Lines one page of the log holds, live or older. */
-export const CHAT_PAGE = 20;
+export const CHAT_PAGE = 25;
 /** Lines the chat sheet and list view show. */
 export const CHAT_LOG_SIZE = 150;
 /** Lines copied into a report, for context. */

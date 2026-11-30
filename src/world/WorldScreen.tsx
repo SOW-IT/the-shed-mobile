@@ -57,6 +57,7 @@ import { useForeground } from "./useForeground";
 import { ChatBar, CHAT_BAR_HEIGHT } from "./ChatBar";
 import { ChatLog } from "./ChatLog";
 import { lobbyChatLines, tableChatLog, worldChatLog } from "./chatLogSize";
+import type { ChatPreview } from "./ChatLog";
 import { STATUS_CARD_MS } from "./cards";
 import { SettingsPanel } from "./SettingsPanel";
 import { useBatterySaver, useWorldName, useWorldSetting } from "./settings";
@@ -79,7 +80,8 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
 import { CafeLayer, CafePicker } from "./CafeGames";
 import { useCafe } from "./useCafe";
-import { inLobbyAt, MahjongLayer, playingAtTable } from "./mahjong/MahjongLayer";
+import { MahjongLayer } from "./mahjong/MahjongLayer";
+import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
 
@@ -257,7 +259,10 @@ export const WorldScreen = ({
   opening,
   onOpeningUsed,
   arrival,
+  chatPreview,
 }: {
+  /** `?preview=chat-older` / `chat-start`: the chat log scrolled back, for screenshots (ChatLog's `preview`). */
+  chatPreview?: ChatPreview;
   arrival?: { poke?: string; invite?: string };
   leaveAsked?: boolean;
   onStay: () => void;
@@ -338,6 +343,8 @@ export const WorldScreen = ({
   const [seatTrip, setSeatTrip] = useState<{ seatId: string; place: Place; since: number } | null>(null);
   const [devotionalAsked, setDevotionalAsked] = useState(false);
   const [muted, setMuted] = useState<ReadonlySet<string>>(new Set());
+  // Bumped after a block, so the chat log fetches its older pages again without them.
+  const [chatFresh, setChatFresh] = useState(0);
   const [person, setPerson] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ memberId: string; safetyOnly: boolean; name?: string } | null>(null);
   const [approach, setApproach] = useState<{ to: string; since: number; kind: AskKind } | null>(null);
@@ -471,9 +478,11 @@ export const WorldScreen = ({
 
   const now = world.serverNow();
   const me = world.people.find((p) => p.isMe);
+  // The seat you're sitting on: the mahjong table's lobby and table wait for the sit, not the tap that sends you walking.
+  const sat = useSatIn(me, seatHere(world.place, me?.seat, world.home?.items), world.serverNow);
   // Sitting down at a mahjong table opens its lobby, which closes the arcade: the arcade's card would cover the lobby's buttons (Table 2 is beside the cabinet).
-  if (arcadeOpen && inLobbyAt(mahjong.mine, me?.seat)) setArcadeOpen(false);
-  const mahjongCovers = playingAtTable(mahjong.mine, me?.seat) || (world.place === "cafe" && mahjongWatch !== null);
+  if (arcadeOpen && inLobbyAt(mahjong.mine, sat)) setArcadeOpen(false);
+  const mahjongCovers = playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
   if (editorAsked && me && opening !== "poke") {
     setEditorAsked(false);
     setEditing(true);
@@ -1553,6 +1562,7 @@ export const WorldScreen = ({
         onSpectate={tappedGame ? () => spectate(tappedGame) : undefined}
         onClose={() => setSheet(null)}
         onDone={setNote}
+        onBlocked={() => setChatFresh((n) => n + 1)}
       />
       {/* Only once your look has loaded, so a draft never starts from a placeholder. */}
       {me ? <CharacterEditor
@@ -1900,6 +1910,8 @@ export const WorldScreen = ({
             serverNow={world.serverNow}
             lines={worldLines}
             text={worldLog.text}
+            fresh={chatFresh}
+            preview={chatPreview}
             status={
               world.status === "joining"
                 ? `Opening ${PLACE_TITLES[world.place].toLowerCase()}…`
@@ -1941,6 +1953,7 @@ export const WorldScreen = ({
       <MahjongLayer
         mahjong={mahjong}
         people={world.people}
+        sat={sat}
         muted={muted}
         serverNow={world.serverNow}
         top={insets.top + TOP_BAR_GAP}
@@ -1954,7 +1967,7 @@ export const WorldScreen = ({
         onStopWatching={() => setMahjongWatch(null)}
         onSitBack={world.sitOn}
         keyboardOpen={keyboard.open}
-        chatLog={<ChatLog roomId={world.status === "in" ? world.roomId : null} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={tableLog.lines} text={tableLog.text} />}
+        chatLog={<ChatLog roomId={world.status === "in" ? world.roomId : null} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={tableLog.lines} text={tableLog.text} fresh={chatFresh} />}
       />
       {keyboard.open && mahjongCovers ? <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss} accessibilityRole="button" accessibilityLabel="Hide keyboard" testID="mahjong-keyboard-dismiss" /> : null}
       <Reanimated.View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }, chatLift]} pointerEvents="box-none">

@@ -70,6 +70,17 @@ three tiers:
 Full runs cover iOS and web; scoped runs cover web, and iOS when the plan
 says so. Android never runs unless someone asks for it.
 
+**One game, not every game.** Each arcade game and the Café tables have an
+area of their own (`games-hop`, `games-chase`, `games-cafe` and so on) with
+`"narrows": ["games"]`: a file in a game's area opens that game's routes and
+checks only, instead of the whole `games` area. `games` keeps the hub, the
+leaderboard and each game's first screen, and still takes every games file no
+game claims (a shared component, a new game's first files). Before this split
+`games` had 97 routes and 16 checks, so every games PR opened about 640
+screens in 6 shards plus 4 or 5 check jobs, against GitHub's 20 jobs at once.
+A new game adds its own area the same way. `main`'s sweep and the nightly run
+still open every screen.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.

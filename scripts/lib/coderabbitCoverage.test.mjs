@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gateStatus, isRabbit, loadCoverage, overrideFromLabels } from "./coderabbitCoverage.mjs";
+import { gateStatus, greptileCommits, isGreptile, isRabbit, loadCoverage, newestFirst, overrideFromLabels } from "./coderabbitCoverage.mjs";
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -27,8 +27,80 @@ describe("loadCoverage", () => {
 
   it("is covered by a review of the head", () => {
     const coverage = load(fakeGh({ files: bigFiles, reviews: [{ id: 1, login: "coderabbitai[bot]", at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" }] }));
-    expect(coverage.covered).toEqual({ commit: HEAD, how: "reviewed head" });
+    expect(coverage.covered).toEqual({ commit: HEAD, how: "reviewed head", by: "CodeRabbit" });
     expect(coverage.reviewOwed).toBe(false);
+  });
+
+  it("is covered by Greptile's review of the head, from its review or its summary comment", () => {
+    const byReview = load(fakeGh({ files: bigFiles, reviews: [{ id: 1, login: "greptile-apps[bot]", at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" }] }));
+    expect(byReview.covered).toEqual({ commit: HEAD, how: "reviewed head", by: "Greptile" });
+    const summary = `<h2>Greptile Summary</h2>\n<sub>Reviews (1) · Last reviewed commit: ["fix: x"](https://github.com/o/r/commit/${HEAD}) · Reviewed by Greptile</sub>`;
+    const byComment = load(fakeGh({ files: bigFiles, comments: [{ login: "greptile-apps[bot]", at: "2026-11-30T00:00:00Z", body: summary }] }));
+    expect(byComment.covered).toEqual({ commit: HEAD, how: "reviewed head", by: "Greptile" });
+    expect(byComment.reviewOwed).toBe(false);
+    expect(byComment.reviewedShas).toEqual([]);
+  });
+
+  it("counts Greptile's review of the head behind ten older CodeRabbit reviews", () => {
+    const older = Array.from({ length: 10 }, (_, i) => String(i).repeat(40));
+    const otherFiles = [{ filename: "src/app/index.tsx", status: "modified", sha: "blob-old", changes: 400 }];
+    const coverage = load(
+      fakeGh({
+        files: bigFiles,
+        reviews: [
+          ...older.map((commit, i) => ({ id: i, login: "coderabbitai[bot]", at: `2026-11-30T0${i}:00:00Z`, commit, body: "" })),
+          { id: 99, login: "greptile-apps[bot]", at: "2026-11-30T12:00:00Z", commit: HEAD, body: "" },
+        ],
+        compare: Object.fromEntries(older.map((sha) => [sha, otherFiles])),
+      }),
+    );
+    expect(coverage.covered).toEqual({ commit: HEAD, how: "reviewed head", by: "Greptile" });
+    expect(coverage.reviewOwed).toBe(false);
+  });
+
+  it("keeps a newer Greptile review of an older commit behind ten older CodeRabbit reviews", () => {
+    const older = Array.from({ length: 10 }, (_, i) => String(i).repeat(40));
+    const otherFiles = [{ filename: "src/app/index.tsx", status: "modified", sha: "blob-old", changes: 400 }];
+    const coverage = load(
+      fakeGh({
+        files: bigFiles,
+        reviews: [
+          ...older.map((commit, i) => ({ id: i, login: "coderabbitai[bot]", at: `2026-11-30T0${i}:00:00Z`, commit, body: "" })),
+          { id: 99, login: "greptile-apps[bot]", at: "2026-11-30T12:00:00Z", commit: OLD, body: "" },
+        ],
+        compare: { ...Object.fromEntries(older.map((sha) => [sha, otherFiles])), [OLD]: bigFiles },
+      }),
+    );
+    expect(coverage.covered).toEqual({ commit: OLD, how: "same app and Convex changes", by: "Greptile" });
+  });
+
+  it("orders both reviewers' commits by their latest review or summary comment", () => {
+    const c = "c".repeat(40);
+    const summary = `Last reviewed commit: ["x"](https://github.com/o/r/commit/${c})`;
+    expect(
+      newestFirst({
+        shas: [HEAD, OLD, c, HEAD],
+        reviews: [
+          { login: "coderabbitai[bot]", at: "2026-11-30T01:00:00Z", commit: HEAD },
+          { login: "greptile-apps[bot]", at: "2026-11-30T03:00:00Z", commit: OLD },
+          { login: "kimchankwon", at: "2026-11-30T09:00:00Z", commit: HEAD },
+        ],
+        comments: [{ login: "greptile-apps[bot]", at: "2026-11-30T02:00:00Z", body: summary }],
+      }),
+    ).toEqual([OLD, c, HEAD]);
+  });
+
+  it("names CodeRabbit when both reviewed the same commit", () => {
+    const both = load(
+      fakeGh({
+        files: bigFiles,
+        reviews: [
+          { id: 1, login: "greptile-apps[bot]", at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" },
+          { id: 2, login: "coderabbitai[bot]", at: "2026-11-30T01:00:00Z", commit: HEAD, body: "" },
+        ],
+      }),
+    );
+    expect(both.covered?.by).toBe("CodeRabbit");
   });
 
   it("is covered by a review of an earlier commit with the same app changes", () => {
@@ -39,14 +111,22 @@ describe("loadCoverage", () => {
         compare: { [OLD]: bigFiles },
       }),
     );
-    expect(coverage.covered).toEqual({ commit: OLD, how: "same app and Convex changes" });
+    expect(coverage.covered).toEqual({ commit: OLD, how: "same app and Convex changes", by: "CodeRabbit" });
   });
 
   it("ignores reviews by anyone else, lookalike logins included", () => {
-    for (const login of ["kimchankwon", "coderabbit-helper", "not-coderabbitai", "greptile-apps[bot]"]) {
+    for (const login of ["kimchankwon", "coderabbit-helper", "not-coderabbitai", "greptile-apps-fan"]) {
       const coverage = load(fakeGh({ files: bigFiles, reviews: [{ id: 1, login, at: "2026-11-30T00:00:00Z", commit: HEAD, body: "" }] }));
       expect(coverage.reviewOwed, login).toBe(true);
     }
+  });
+
+  it("reads Greptile's logins and the commits it names, and nobody else's", () => {
+    expect(isGreptile("greptile-apps[bot]")).toBe(true);
+    expect(isGreptile("greptile-apps")).toBe(true);
+    expect(isGreptile("greptile-apps-fan")).toBe(false);
+    const body = `Last reviewed commit: ["x"](https://github.com/o/r/commit/${OLD})`;
+    expect(greptileCommits({ reviews: [], comments: [{ login: "greptile-apps[bot]", body }, { login: "kimchankwon", body }] })).toEqual([OLD]);
   });
 
   it("takes CodeRabbit's REST and GraphQL logins", () => {
@@ -81,15 +161,16 @@ describe("gateStatus", () => {
   it("waits on a big PR with no covering review", () => {
     expect(gateStatus({ size: size(true, ["the Convex schema (convex/schema.ts)"]), covered: null })).toEqual({
       state: "pending",
-      description: "Big PR, waiting for a CodeRabbit review of this head (the Convex schema (convex/schema.ts))",
+      description: "Big PR, waiting for a CodeRabbit or Greptile review of this head (the Convex schema (convex/schema.ts))",
     });
   });
 
   it("passes a big PR whose head or app changes were reviewed", () => {
     expect(gateStatus({ size: size(true, ["x"]), covered: { commit: HEAD, how: "reviewed head" } }).state).toBe("success");
-    expect(gateStatus({ size: size(true, ["x"]), covered: { commit: OLD, how: "same app and Convex changes" } }).description).toBe(
-      "Big PR, covered by the review of bbbbbbb (same app and Convex changes)",
+    expect(gateStatus({ size: size(true, ["x"]), covered: { commit: OLD, how: "same app and Convex changes", by: "CodeRabbit" } }).description).toBe(
+      "Big PR, covered by CodeRabbit's review of bbbbbbb (same app and Convex changes)",
     );
+    expect(gateStatus({ size: size(true, ["x"]), covered: { commit: HEAD, how: "reviewed head", by: "Greptile" } }).description).toBe("Big PR, Greptile reviewed this head (x)");
   });
 
   it("keeps the description within GitHub's 140 characters", () => {

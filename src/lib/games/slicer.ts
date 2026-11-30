@@ -61,14 +61,17 @@ export const SLICER = {
   /** Nor does a stroke until the finger has moved this far: a tap never slices. */
   minTravel: 18,
   /**
-   * A swipe is one roughly straight stroke. Its direction is set once it has
-   * gone this far (board px) from where it began to cut...
+   * A combo ("N in one swipe") counts what one roughly straight stretch of a
+   * stroke cuts. The blade cuts wherever it's dragged; a bend only starts a
+   * new stretch, and a new count (Daniel, 1 Dec: "it shouldn't stop slicing
+   * ... but it shouldn't give you the combo"). A stretch's direction is set
+   * once it has gone this far (board px) from where it began to cut...
    */
   aimTravel: 28,
   /**
    * ...and a stroke whose path runs this far (board px) from where it began
    * to cut, without getting SLICER.aimTravel away, is going round in tight
-   * circles, not swiping: it's blunt as well. A half circle across 28 px is
+   * circles, not swiping: its stretch ends as well. A half circle across 28 px is
    * about 44 px of path, so arcs get their aim long before this. Once the
    * direction is set, the same goes for a path this long that never gets
    * SLICER.headingStep from the last heading read.
@@ -76,9 +79,8 @@ export const SLICER = {
   aimPath: 56,
   /**
    * ...and once the path heads more than this many degrees off that
-   * direction, the swipe is over: the blade is blunt until the finger lifts.
-   * Gentle curves stay inside it; a circle, a zigzag or a fast scribble
-   * doesn't (Daniel, 30 Nov: "it can't be fast circular motions").
+   * direction, the stretch is over and its combo is counted. Gentle curves
+   * stay inside it; a circle, a zigzag or a fast scribble doesn't.
    */
   maxTurn: 55,
   /** The path's heading is read over steps at least this long (board px), so a finger's jitter isn't a turn. */
@@ -202,10 +204,10 @@ export type Stroke = {
   /** The input clock (seconds) at the last point, for the blade's speed. */
   lastT: number;
   travel: number;
-  /** Slices in this swipe so far, and the game time of the last. */
+  /** Slices in this straight stretch so far, and the game time of the last. */
   chain: number;
   chainAt: number;
-  /** Cutting has begun here, and the swipe's heading is read from (stepX, stepY). */
+  /** This stretch has begun cutting, and its heading is read from (stepX, stepY). */
   aiming: boolean;
   /** Where it began to cut, and how far it had travelled by then. */
   startX: number;
@@ -215,11 +217,9 @@ export type Stroke = {
   stepY: number;
   /** How far it had travelled when the heading was last read at (stepX, stepY). */
   stepTravel: number;
-  /** The swipe's direction (a unit vector), or 0, 0 until it has gone SLICER.aimTravel. */
+  /** The stretch's direction (a unit vector), or 0, 0 until it has gone SLICER.aimTravel. */
   aimX: number;
   aimY: number;
-  /** The swipe turned too far: nothing more is cut, or drawn, until the finger lifts. */
-  blunt: boolean;
 };
 
 export type CalloutTone = "combo" | "golden" | "frenzy" | "hazard" | "miss";
@@ -304,7 +304,6 @@ export const newSlicer = (width: number, height: number, seed: number): SlicerSt
     stepTravel: 0,
     aimX: 0,
     aimY: 0,
-    blunt: false,
   })),
   callouts: pool(CALLOUT_POOL, (i) => ({ key: `callout-${i}`, active: false, text: "", tone: "combo", x: 0, y: 0, life: 0 })),
   frenzyUntil: 0,
@@ -437,14 +436,14 @@ export const clearOfHazards = (wave: Wave, height: number): boolean => {
  * is on the board and clear of every hazard: the piece that leaves soonest is
  * cut first. More pieces at once is harder, never impossible.
  */
-export const swipeable = (wave: Wave, height: number): boolean => swipePlan(wave, height) !== null;
+const swipeable = (wave: Wave, height: number): boolean => swipePlan(wave, height) !== null;
 
 /**
  * The plan behind swipeable(): for each piece of produce and special, in the
  * order of `wave.tosses`, the moment (real seconds from the wave's start) one
  * straight swipe cuts it; or null when no such plan exists.
  */
-export const swipePlan = (wave: Wave, height: number, step = 1 / 30): Map<WaveToss, number> | null => {
+const swipePlan = (wave: Wave, height: number, step = 1 / 30): Map<WaveToss, number> | null => {
   const hazards = wave.tosses.filter((toss) => isHazard(toss.kind));
   // Each piece's clear stretches, in real seconds: [start, end, start, end, ...].
   const windows: { toss: WaveToss; spans: number[]; last: number }[] = [];
@@ -746,7 +745,6 @@ export const bladeDown = (state: SlicerState, touch: number, x: number, y: numbe
   stroke.aiming = false;
   stroke.aimX = 0;
   stroke.aimY = 0;
-  stroke.blunt = false;
   addPoint(state, stroke, x, y);
 };
 
@@ -754,9 +752,9 @@ export const bladeDown = (state: SlicerState, touch: number, x: number, y: numbe
 const MAX_TURN_COS = Math.cos((SLICER.maxTurn * Math.PI) / 180);
 
 /**
- * Whether the stroke, moving to (x, y), is still one straight swipe. Before
+ * Whether the stroke, moving to (x, y), is still one straight stretch. Before
  * it first cuts it may wander; from there its direction is set over
- * SLICER.aimTravel, and a heading past SLICER.maxTurn off it ends the swipe.
+ * SLICER.aimTravel, and a heading past SLICER.maxTurn off it ends the stretch.
  */
 const staysStraight = (stroke: Stroke, x: number, y: number) => {
   if (!stroke.aiming) return true;
@@ -791,11 +789,22 @@ const staysStraight = (stroke: Stroke, x: number, y: number) => {
   return true;
 };
 
+/** The stretch begins cutting at the start of the segment just moved, `length` long. */
+const beginStretch = (stroke: Stroke, length: number) => {
+  stroke.aiming = true;
+  stroke.startX = stroke.lastX;
+  stroke.startY = stroke.lastY;
+  stroke.startTravel = stroke.travel - length;
+  stroke.aimX = 0;
+  stroke.aimY = 0;
+};
+
 /**
  * The finger moves to (x, y). A segment that's fast enough, once the stroke
- * has gone far enough, slices whatever it crosses, for as long as the stroke
- * keeps roughly straight (staysStraight). Once it turns too far, it cuts
- * nothing more until the finger lifts and comes down again.
+ * has gone far enough, slices whatever it crosses, wherever the finger goes.
+ * Only what one roughly straight stretch cuts counts as one swipe's combo
+ * (staysStraight): when the path bends too far, that combo is counted and the
+ * next stretch counts from nothing.
  */
 export const bladeMove = (state: SlicerState, touch: number, x: number, y: number, t: number) => {
   const stroke = strokeOf(state, touch);
@@ -806,29 +815,18 @@ export const bladeMove = (state: SlicerState, touch: number, x: number, y: numbe
   if (length < 0.5) return;
   const seconds = Math.max(1 / 1000, t - stroke.lastT);
   stroke.travel += length;
-  if (stroke.blunt) {
-    // The swipe is over: the trail stays where it ended and fades.
-    stroke.lastX = x;
-    stroke.lastY = y;
-    stroke.lastT = t;
-    return;
-  }
   const fast = stroke.travel >= SLICER.minTravel && length / seconds >= SLICER.minBladeSpeed;
-  if (fast && !stroke.aiming) {
-    // The swipe begins where it first cuts: its direction is read from here.
-    stroke.aiming = true;
-    stroke.startX = stroke.lastX;
-    stroke.startY = stroke.lastY;
-    stroke.startTravel = stroke.travel - length;
-  }
+  // A stretch begins where it first cuts: its direction is read from there.
+  if (fast && !stroke.aiming) beginStretch(stroke, length);
   if (!staysStraight(stroke, x, y)) {
-    // Turned too far: this swipe is over, and so is its combo.
-    stroke.blunt = true;
+    // Turned too far: that stretch's combo is counted, and the blade cuts on
+    // in a new stretch from the bend, counting from nothing.
     endCombo(state, stroke);
-    stroke.lastX = x;
-    stroke.lastY = y;
-    stroke.lastT = t;
-    return;
+    stroke.aiming = false;
+    if (fast) {
+      beginStretch(stroke, length);
+      staysStraight(stroke, x, y);
+    }
   }
   if (fast) {
     for (const item of state.items) {

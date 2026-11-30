@@ -8,6 +8,33 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.80] - 2026-12-01
+
+### Changed
+- The mahjong table's lobby (and the table, and the take-over card) opens as your character sits down, not when you tap the seat: the World stays clear while you walk over.
+
+## [2.14.79] - 2026-12-01
+
+### Fixed
+- Slicer: the blade cuts wherever you drag again, for as long as your finger is down: circles, scribbles, back and forth. Only a roughly straight swipe earns "N in one swipe": when the path bends, the next straight stretch counts from nothing, so a scribble through five things scores five slices and no combo. The trail follows your finger round the bend.
+
+## [2.14.78] - 2026-12-01
+
+### Changed
+- The World's chat log pages back 25 lines at a time instead of 20: the server's older pages (`world.chatPage`) hold 25, and so does the log's newest page.
+
+## [2.14.77] - 2026-12-01
+
+### Changed
+- A games PR opens only the screens and checks of the games it changes: each arcade game and the Café tables now have their own area in the verify feature map. A Hop-only change opens 23 Hop screens instead of all 97 games routes, so a games PR runs about half the Verify web jobs and waits less for GitHub's 20 runners.
+- The review gate counts a Greptile review on a big PR, as Daniel's rule allows when CodeRabbit is busy, so agents are no longer told to wait for a CodeRabbit review that isn't coming.
+
+## [2.14.76] - 2026-12-01
+
+### Added
+- The World's chat log goes back a week. It still shows the last hour as before. Tap "earlier chat" above it to open the week: the next 20 older lines load each time you reach the top, back to "start of the week's chat". Scroll back down to the newest and it shuts again. At the mahjong table too.
+- Reading older lines while someone talks shows a "New messages ↓" cue instead of pulling the log down. Tap it to go to the newest. Your own line still takes you down.
+
 ## [2.14.75] - 2026-12-01
 
 ### Fixed
