@@ -5,7 +5,8 @@
 // and Convex changes have had a CodeRabbit review (scripts/lib/coderabbitGate.mjs);
 // 1 otherwise.
 import { execFileSync } from "node:child_process";
-import { assessSize, coveringReview, reviewedCommits, skipReason } from "./lib/coderabbitGate.mjs";
+import { isRabbit, loadCoverage, plain } from "./lib/coderabbitCoverage.mjs";
+import { skipReason } from "./lib/coderabbitGate.mjs";
 import { requiredNotPassed, verifyWebCheck } from "./lib/prChecks.mjs";
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8" });
@@ -41,7 +42,6 @@ for (let after = null; ; ) {
   if (!page.pageInfo.hasNextPage) break;
   after = page.pageInfo.endCursor;
 }
-const isRabbit = (login) => /coderabbit/i.test(login ?? "");
 // Greptile (AGENTS.md) is asked by hand too; its threads block DONE the same way.
 const isReviewer = (login) => isRabbit(login) || /greptile/i.test(login ?? "");
 const openThreads = threads
@@ -55,15 +55,19 @@ const openThreads = threads
     summary: t.comments.nodes[0].body.replace(/<[^>]+>/g, "").split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("_")) ?? "",
   }));
 
+const override = process.argv.includes("--big") ? true : process.argv.includes("--not-big") ? false : null;
+const { reviews, rabbitComments, reviewedShas, size, covered, reviewOwed } = loadCoverage({
+  gh,
+  owner,
+  repo,
+  number,
+  head: pr.headRefOid,
+  base: pr.baseRefName,
+  override,
+});
 // A rate-limit or skipped-review notice stays active until CodeRabbit later
 // finishes a review (a "Review finished" reply or a submitted review). It
 // edits its summary comment in place, so comments are ordered by update time.
-const paged = (path, jq) => JSON.parse(gh(["api", "--paginate", path, "--jq", jq]).replace(/\]\s*\[/g, ","));
-const comments = paged(`repos/${owner}/${repo}/issues/${number}/comments?per_page=100`, "[.[] | {login: .user.login, at: .updated_at, body}]");
-const reviews = paged(`repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`, "[.[] | {id, login: .user.login, at: .submitted_at, commit: .commit_id, body}]");
-const plain = (body) => body.replace(/<[^>]+>/g, " ").replace(/[>#*]/g, " ").replace(/\s+/g, " ");
-const rabbitComments = comments.filter((c) => isRabbit(c.login)).map((c) => ({ at: c.at, text: plain(c.body), body: c.body }));
-const reviewedShas = reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments });
 const reviewedHead = reviewedShas.includes(pr.headRefOid);
 const latest = (items) => items.reduce((a, b) => (!a || b.at > a.at ? b : a), null);
 const restriction = latest(rabbitComments.filter((c) => /rate limited|review limit reached|review skipped/i.test(c.text)));
@@ -76,29 +80,6 @@ const limited = Boolean(active && /rate limited|review limit reached/i.test(acti
 const minutes = Number(active?.text.match(/available in:?\s*(\d+) minutes?/i)?.[1] ?? 60);
 const skipped = active && !limited ? skipReason(active.text) : null;
 
-// Does this PR need a CodeRabbit review (AGENTS.md's big-PR rule), and if so
-// has one covered the head? A review of an earlier commit covers it when the
-// app and Convex changes are the same, as after a clean merge of main.
-const fileFields = "{filename, status, sha, changes, patch, previous_filename}";
-const headFiles = paged(`repos/${owner}/${repo}/pulls/${number}/files?per_page=100`, `[.[] | ${fileFields}]`);
-const override = process.argv.includes("--big") ? true : process.argv.includes("--not-big") ? false : null;
-const size = assessSize(headFiles, override);
-// The reviewed commit's own changes against the base, as GitHub compares
-// them now. Null if GitHub can't (the commit is gone).
-const filesAt = (sha) => {
-  try {
-    return JSON.parse(gh(["api", `repos/${owner}/${repo}/compare/${pr.baseRefName}...${sha}`, "--jq", `[.files[] | ${fileFields}]`]));
-  } catch {
-    return null;
-  }
-};
-const covered = size.big
-  ? coveringReview({
-      head: pr.headRefOid,
-      headFiles,
-      reviewed: [...new Set(reviewedShas)].slice(0, 10).map((sha) => ({ sha, files: sha === pr.headRefOid ? headFiles : filesAt(sha) })),
-    })
-  : null;
 const coderabbit = {
   rateLimited: limited ? { at: active.at, retryAfter: new Date(Date.parse(active.at) + minutes * 60_000).toISOString() } : null,
   skipped,
@@ -108,7 +89,6 @@ const coderabbit = {
   coveredBy: covered && { commit: covered.commit.slice(0, 7), how: covered.how },
   openThreads,
 };
-const reviewOwed = size.big && !covered;
 
 const status = { url: pr.url, state: pr.state, draft: pr.isDraft, head: pr.headRefOid.slice(0, 7), changedFiles: pr.changedFiles, checks: { failed, pending, missing, total: checks.length }, verifyWeb, coderabbit };
 // Findings outside the diff live only in a review body, with no thread to
