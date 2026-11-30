@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { blocking, describeChecks, parseQuarantine, runChecks, verdictOf } from "./verifyChecks.mjs";
+import { blocking, describeChecks, parseQuarantine, runChecks, verdictOf, warmUpFor } from "./verifyChecks.mjs";
 
 const checks = ["a", "b", "c"].map((name) => ({ name, file: `${name}.yaml` }));
 // A clock that moves on by `step` seconds each time it's read.
@@ -119,5 +119,31 @@ describe("parseQuarantine", () => {
     const dir = new URL("../verify/", import.meta.url);
     const file = (name, platform) => new URL(`checks/${name}.${platform === "web" ? "web.mjs" : "ios.yaml"}`, dir);
     expect(() => parseQuarantine(readFileSync(new URL("quarantine.json", dir), "utf8"), (name, platform) => existsSync(file(name, platform)))).not.toThrow();
+  });
+});
+
+describe("warmUpFor", () => {
+  const map = {
+    smoke: ["/", "/org"],
+    areas: {
+      world: { routes: ["/world?sheet=arcade", "/games"], checks: ["arcade-podium"] },
+      games: { routes: ["/games", "/games/hop"], checks: ["arcade-podium", "hop"] },
+      music: { routes: ["/music"], checks: ["setlist"] },
+    },
+  };
+  const named = (...names) => names.map((name) => ({ name, file: `${name}.web.mjs` }));
+
+  test("builds the World signed in when a check's area opens it", () => {
+    expect(warmUpFor(named("arcade-podium"), map)).toEqual({ routes: ["/", "/world"], roles: ["out", "admin"] });
+  });
+
+  test("opens only the first smoke screen, signed out, when no check's area opens the World", () => {
+    expect(warmUpFor(named("hop", "setlist"), map)).toEqual({ routes: ["/"], roles: ["out"] });
+    expect(warmUpFor([], map)).toEqual({ routes: ["/"], roles: ["out"] });
+  });
+
+  test("the real map builds the World for the checks that open it", () => {
+    const real = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
+    for (const name of ["arcade-podium", "mahjong", "outfits"]) expect(warmUpFor(named(name), real).routes).toContain("/world");
   });
 });
