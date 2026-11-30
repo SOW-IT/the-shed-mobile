@@ -541,6 +541,17 @@ const FlipDisc = ({ side, size, order, play, calm }: { side: Side; size: number;
   );
 };
 
+/** The disc just played: a short, timed pop (a spring takes over a second to come to rest). */
+const PlaceDisc = ({ side, size, calm }: { side: Side; size: number; calm: boolean }) => {
+  const p = useEntrance(true, calm, (v) => v.set(withSequence(withTiming(1.08, { duration: 150, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 90, easing: Easing.in(Easing.quad) }))));
+  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get() * 2), transform: [{ scale: p.get() }] }));
+  return (
+    <Animated.View style={style}>
+      <CafePiece side={side} size={size} />
+    </Animated.View>
+  );
+};
+
 const markOfSide = (side: Side) => (side === "a" ? 1 : 2);
 const REVERSI_DOTS = [
   [2, 2],
@@ -609,9 +620,7 @@ const Reversi = ({ board, side, canMove, onMove, size, calm, winner, names }: Bo
               {who ? (
                 <Dimmed dim={winMark !== 0 && mark !== winMark} calm={calm}>
                   {index === last ? (
-                    <Pop play calm={calm}>
-                      <CafePiece side={who} size={disc} />
-                    </Pop>
+                    <PlaceDisc side={who} size={disc} calm={calm} />
                   ) : (
                     <FlipDisc key={last} side={who} size={disc} order={away(index)} play={flipped.includes(index)} calm={calm} />
                   )}

@@ -104,6 +104,9 @@ const Plate = ({
 }) => {
   const c = useCafeTheme();
   const end = side === "b";
+  // On a narrow phone (an iPhone SE) a score and "Your go" don't both fit
+  // beside the name; the lit plate and the turn bar already say whose go it is.
+  const roomy = useWindowDimensions().width >= 360 || boxes === null;
   const lit = useSharedValue(active || winner ? 1 : 0);
   useEffect(() => {
     const to = active || winner ? 1 : 0;
@@ -125,7 +128,11 @@ const Plate = ({
               <Text style={[styles.scoreText, { color: c.text }]}>{boxes}</Text>
             </View>
           ) : null}
-          {active ? <Text style={[styles.yourGo, { color: c[side].turn }]}>{bot ? "Thinking" : "Your go"}</Text> : null}
+          {active && roomy ? (
+            <Text style={[styles.yourGo, { color: c[side].turn }]} numberOfLines={1}>
+              {bot ? "Thinking" : "Your go"}
+            </Text>
+          ) : null}
         </View>
       </View>
     </Reanimated.View>
@@ -348,7 +355,7 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
             <Plate side="b" names={names} active={false} winner={false} boxes={null} onRename={rename} calm idle bot={vsBot} />
           </View>
           <Opponent vsBot={vsBot} onChange={setVsBot} />
-          <Text style={[styles.lead, { color: c.muted }]}>{vsBot ? `${CAFE_BOT_NAME}, the Café's bot, plays these games.` : "Pass the phone between turns."}</Text>
+          <Text style={[styles.lead, { color: c.muted }]}>{vsBot ? `Play against ${CAFE_BOT_NAME}, the Café's bot.` : "Pass the phone between turns."}</Text>
           <GameTiles testPrefix="cafe-local" onPick={pick} only={vsBot ? hasCafeBot : undefined} />
         </View>
       )}
