@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.62] - 2026-11-30
+
+### Fixed
+- Verify's iOS steps crash the simulator's SpringBoard far less often (the "SpringBoard quit unexpectedly" dialogs on the Mac, 10 to 20 a day). Each `maestro test` used to stop Maestro's driver when it finished, and about one stop in 40 crashes SpringBoard inside Apple's XCTest automation code. A phase's flow, checks and repeats now share one driver (`--no-reinstall-driver` on a fixed `--driver-host-port`), stopped once when the phase ends.
+
+## [2.14.61] - 2026-11-30
+
+### Added
+- Snakes, a new arcade game in the Garden: swipe to turn a snake round a hedged patch of lawn, eat the Garden's produce to grow longer, and don't run into the hedge or yourself. It speeds up as you grow, rocks, flowerpots and a scarecrow appear later on, a golden pumpkin is worth a lot while it lasts, and a snail slows things down for a moment. Play as yourself, Sij, or the garden snake. It has its own leaderboard, and coins for the top 3 once 10 people have a score.
+
+## [2.14.60] - 2026-11-30
+
+### Fixed
+- "Backend first" checks what a PR adds against main as it is now, not main as it was when the PR opened. Before, a backend-first pair that landed on main in the meantime (Slicer's score value, say) failed every open PR whose checkout included it, as it did on #672.
+
 ## [2.14.59] - 2026-11-30
 
 ### Changed
