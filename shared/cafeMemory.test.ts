@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { cafeBotMove, hasCafeBot } from "./cafeBots";
 import { applyMove, CAFE_GAME_ORDER, CAFE_GAMES, cafeScore, halfTurn, isCafeGameKind, newBoard, timeOut, type CafeBoard, type MoveResult, type Winner } from "./cafeGames";
-import { dealMemory, faceDown, flipMemory, isLayout, MEMORY_CARDS, MEMORY_PICTURES, memoryStart, openCard, pairsOf } from "./cafeMemory";
+import { dealMemory, faceDown, flipMemory, isLayout, MEMORY_BOT_RECALL, MEMORY_CARDS, MEMORY_PICTURES, memoryBotMove, memoryStart, openCard, pairsOf, rememberFlip } from "./cafeMemory";
 
 // Pairs side by side: cards 0 and 1 are picture 1, 2 and 3 picture 2, and so on.
 const PAIRED = Array.from({ length: MEMORY_CARDS }, (_, i) => Math.floor(i / 2) + 1);
@@ -45,8 +46,9 @@ describe("the deal", () => {
     expect(CAFE_GAMES.memoryMatch.label).toBe("Memory Match");
   });
 
-  test("isn't offered at the tables until its board ships", () => {
-    expect(CAFE_GAME_ORDER).not.toContain("memoryMatch");
+  test("is offered at the tables, last, and against the bot", () => {
+    expect(CAFE_GAME_ORDER.at(-1)).toBe("memoryMatch");
+    expect(hasCafeBot("memoryMatch")).toBe(true);
   });
 
   test("a layout must be 24 cards of pictures 1 to 12", () => {
@@ -156,5 +158,65 @@ describe("running out of time", () => {
     expect(timeOut("memoryMatch", newBoard("memoryMatch"), () => 0)).toMatchObject({ winner: "draw", why: "played" });
     const done = playOut(6).board;
     expect(timeOut("memoryMatch", done, () => 0, PAIRED)).toMatchObject({ winner: "draw", why: "played" });
+  });
+});
+
+describe("what's been seen", () => {
+  test("remembers each card turned over, including two that turned back", () => {
+    const first = flips([4]).board;
+    const seen = rememberFlip(undefined, first);
+    expect(seen[4]).toBe(PAIRED[4]);
+    expect(seen.filter((card) => card !== 0)).toHaveLength(1);
+    const missed = flips([4, 7]).board;
+    const after = rememberFlip(seen, missed);
+    expect([after[4], after[7]]).toEqual([PAIRED[4], PAIRED[7]]);
+    expect(rememberFlip(after, newBoard("memoryMatch"))).toEqual(after);
+  });
+});
+
+describe("the bot", () => {
+  const remembers = () => 0;
+  const forgets = () => 0.99;
+
+  test("takes a pair it remembers both halves of, then its partner", () => {
+    const seen = memoryStart();
+    seen[0] = 1;
+    seen[1] = 1;
+    seen[5] = 3;
+    const board = newBoard("memoryMatch");
+    expect(memoryBotMove(board.cells, board.boxes, seen, remembers)).toBe(0);
+    expect(cafeBotMove("memoryMatch", board, "b", remembers, seen)).toBe(0);
+    const open = flips([0], PAIRED, { ...board, turn: "b" }).board;
+    expect(memoryBotMove(open.cells, open.boxes, seen, remembers)).toBe(1);
+  });
+
+  test("turns over a card nobody has seen when it remembers nothing useful", () => {
+    const seen = memoryStart();
+    seen[0] = 1;
+    seen[5] = 3;
+    const board = newBoard("memoryMatch");
+    const pick = memoryBotMove(board.cells, board.boxes, seen, remembers)!;
+    expect([0, 5]).not.toContain(pick);
+    const open = flips([2]).board;
+    expect(memoryBotMove(open.cells, open.boxes, seen, remembers)).not.toBe(2);
+  });
+
+  test("its memory slips: forgetting, it misses a pair it once saw", () => {
+    expect(MEMORY_BOT_RECALL).toBeGreaterThan(0);
+    expect(MEMORY_BOT_RECALL).toBeLessThan(1);
+    const seen = memoryStart();
+    seen[0] = 1;
+    seen[1] = 1;
+    const board = newBoard("memoryMatch");
+    expect([0, 1]).not.toContain(memoryBotMove(board.cells, board.boxes, seen, forgets));
+  });
+
+  test("with every card seen and forgotten it still picks a face-down card; with none down it has no move", () => {
+    const board = flips([0, 1]).board;
+    const pick = memoryBotMove(board.cells, board.boxes, PAIRED, forgets)!;
+    expect(board.cells[pick]).toBe(0);
+    expect(memoryBotMove(board.cells, board.boxes, undefined, forgets)).not.toBeNull();
+    const done = playOut(6).board;
+    expect(memoryBotMove(done.cells, done.boxes, PAIRED, remembers)).toBeNull();
   });
 });

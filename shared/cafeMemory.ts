@@ -96,3 +96,43 @@ export const flipMemory = (cells: readonly number[], owners: readonly number[], 
   const theirs = pairsOf(nextOwners, other(mark));
   return { cells: nextCells, owners: nextOwners, next: other(mark), pair, winner: mine === theirs ? 0 : mine > theirs ? mark : other(mark) };
 };
+
+/** How likely the bot is to remember each card it has seen, each time it picks: a fair memory, not a perfect one. */
+export const MEMORY_BOT_RECALL = 0.6;
+
+const pickOf = <T>(list: readonly T[], random: () => number) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+
+/**
+ * What a player could have seen so far: the picture last shown on each card
+ * (face up now, or turned back after a mismatch), or 0 for never shown.
+ */
+export const rememberFlip = (seen: readonly number[] | undefined, board: { cells: readonly number[]; last?: number; flipped?: readonly number[]; faces?: readonly number[] }) => {
+  const next = seen?.length === MEMORY_CARDS ? [...seen] : memoryStart();
+  if (board.flipped && board.faces) board.flipped.forEach((card, i) => (next[card] = board.faces![i]));
+  else if (board.last !== undefined && board.cells[board.last]) next[board.last] = board.cells[board.last];
+  return next;
+};
+
+/**
+ * The bot's card. It recalls each face-down card it has seen only now and
+ * then (MEMORY_BOT_RECALL), so it misses pairs a sharp player wouldn't.
+ * First card: a pair it remembers both halves of, else a card nobody has
+ * turned yet. Second card: the partner of the first if it remembers where it
+ * is, else a fresh card. Null when nothing is face down.
+ */
+export const memoryBotMove = (cells: readonly number[], owners: readonly number[], seen: readonly number[] | undefined, random: () => number = Math.random): number | null => {
+  const down = faceDown(cells);
+  if (down.length === 0) return null;
+  const known = seen?.length === MEMORY_CARDS ? seen : memoryStart();
+  const recalled = down.filter((card) => known[card] !== 0 && random() < MEMORY_BOT_RECALL);
+  const fresh = down.filter((card) => known[card] === 0);
+  const open = openCard(cells, owners);
+  if (open === null) {
+    const pair = recalled.find((card) => recalled.some((other) => other !== card && known[other] === known[card]));
+    if (pair !== undefined) return pair;
+  } else {
+    const partner = recalled.find((card) => known[card] === cells[open]);
+    if (partner !== undefined) return partner;
+  }
+  return pickOf(fresh.length > 0 ? fresh : down, random);
+};

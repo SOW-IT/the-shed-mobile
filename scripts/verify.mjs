@@ -12,8 +12,8 @@ import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stable
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
 import { DRIVER_BUNDLE_ID, formatBytes, maestroOpts, maestroTestFlags } from "./lib/maestroDriver.mjs";
 import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
-import { acquire, currentHolder, ownRecord, release } from "./lib/verifyLock.mjs";
-import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks } from "./lib/verifyChecks.mjs";
+import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
+import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
 import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
@@ -344,7 +344,21 @@ const takePorts = (args) => {
   PORTS = ports.ports;
   return roles.map(({ name }) => `${name} :${PORTS[name]}`).join(", ");
 };
+// One run per checkout. A run starts by stopping whatever the last run here
+// left behind (stopAll, from .verify/pids), and every run here shares
+// .verify/run, so a second run started beside the first stopped its backend:
+// the first's iOS route pass then showed "You're offline" on all 145 screens.
+// A run from another worktree has its own of both, and doesn't wait on this.
+const CHECKOUT_LOCK = join(STATE, "run.lock");
+let checkoutLock = null;
+const takeCheckout = () => {
+  const record = ownRecord({ root: ROOT, branch: git("rev-parse", "--abbrev-ref", "HEAD") });
+  const result = tryAcquire(CHECKOUT_LOCK, record);
+  if (!result.ok) throw new Error(`another verify run is going in this checkout (${holderText(result.holder)}): wait for it to finish, or run from another worktree`);
+  checkoutLock = record;
+};
 process.on("exit", () => {
+  if (checkoutLock) release(CHECKOUT_LOCK, checkoutLock);
   releaseLock();
   releasePorts();
   for (const dir of maestroTmps) rmSync(dir, { recursive: true, force: true });
@@ -545,9 +559,10 @@ const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat
     let screens;
     if (skipRoutes) {
       // The checks don't wait for Metro's first bundle the way the sweep
-      // does, so one signed-out screen is opened first and its result is
-      // dropped (another job opens the routes).
-      const warm = sweep([MAP.smoke[0]], ["out"], join(work, "warm-up"));
+      // does, so the screens they need built are opened first and the
+      // results dropped (another job opens the routes): warmUpFor.
+      const warmUp = warmUpFor(checks, MAP);
+      const warm = sweep(warmUp.routes, warmUp.roles, join(work, "warm-up"));
       writeFileSync(join(work, "logs/warm-up.log"), `${warm.stdout}\n${warm.stderr}`);
       screens = { failed: false, text: "route screens not opened (--skip routes)" };
     } else {
@@ -668,8 +683,10 @@ const iosFlow = (routes, smoke, out, adminEmail) => {
     "          commands:",
     "            - waitForAnimationToEnd:",
     `                timeout: ${FRAME_GAP_MS}`,
+    // "You're offline" is the app's screen for a backend it can't reach: the
+    // whole route pass once showed it, and every screen passed.
     "- assertNotVisible:",
-    '    text: "(?i).*(something went wrong|configuration error|unmatched route|\\\\(ESC\\\\)).*"',
+    '    text: "(?i).*(something went wrong|configuration error|unmatched route|you.re offline|\\\\(ESC\\\\)).*"',
     ...(signedIn ? ["- assertNotVisible:", '    text: "(?i).*sign in with your sow account.*"'] : []),
   ];
   const lines = [
@@ -928,6 +945,7 @@ const main = async () => {
   mkdirSync(STATE, { recursive: true });
   writeFileSync(join(STATE, ".gitignore"), "*\n");
   if (args.clean) {
+    takeCheckout();
     await stopAll();
     rmSync(BASE_TREE, { recursive: true, force: true });
     log("stopped anything left from an earlier run");
@@ -984,6 +1002,7 @@ const main = async () => {
   if (args.repeat > 1) log(`each check runs ${args.repeat} times in a row; one that passes only some of them fails the run`);
   if (args.dryRun) return 0;
 
+  takeCheckout();
   started = true;
   const startedAt = new Date();
   const commit = git("rev-parse", "HEAD");

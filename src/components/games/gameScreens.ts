@@ -40,6 +40,8 @@ type GameScreenProps = {
   slicerScene?: SlicerPreview;
   /** Test builds only: a Slicer practice run that opens with tomatoes hanging still. */
   hang?: boolean;
+  /** Test builds only: a Slicer practice run that starts at this wave and logs its frame times. */
+  slicerWave?: number;
   /** Test builds only: a still moment of a Snakes run. */
   snakesScene?: SnakesPreview;
   /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash, Crossing, Slicer and Snakes). */
@@ -50,6 +52,8 @@ type GameScreenProps = {
    * clock at that fraction of its speed, for a driver slower than a thumb.
    */
   chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
+  /** Test builds only: a Garden Dash run that times its frames. */
+  chaseMeter?: boolean;
 };
 
 export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {

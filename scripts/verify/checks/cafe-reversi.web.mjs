@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Reversi at the Café tables, offline. Screenshots each seeded board (a game
-// in progress, a pass, the end against Cinna) at iPhone SE and Pro Max
-// sizes, then plays: picks Cinna, checks only the games Cinna plays are offered, plays a
+// in progress, a pass, the end against Bot) at iPhone SE and Pro Max
+// sizes, then plays: picks Bot, checks every game is offered, plays a
 // legal square and waits for the reply, shows a square that flips nothing
 // does nothing, and that Back mid-game asks first.
 import { mkdirSync, readFileSync } from "node:fs";
@@ -79,16 +79,16 @@ try {
 
   const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(TIMEOUT_MS);
-  // Cinna replies on a timer (BOT_THINK_MS); the clock is held around the
-  // move so "Cinna's turn" can't pass before it's looked for.
+  // Bot replies on a timer (BOT_THINK_MS); the clock is held around the
+  // move so "Bot's turn" can't pass before it's looked for.
   await page.clock.install();
   await signIn(page);
   await run(page, async ({ id, shows, expect, tap, text, turnSays }) => {
     await page.goto(`${BASE}/games/cafe`);
     await id("cafe-local-picker-card").waitFor();
     await id("cafe-local-vs-bot").click();
-    await expect("bot: Cinna's name takes the second seat", Promise.resolve((await text("cafe-local-name-b")) === "Cinna"));
-    await expect("bot: only games Cinna plays are offered", Promise.resolve((await page.getByTestId("cafe-local-fourInARow").count()) === 0));
+    await expect("bot: Bot's name takes the second seat", Promise.resolve((await text("cafe-local-name-b")) === "Bot"));
+    await expect("bot: every game is offered against Bot", shows(id("cafe-local-fourInARow")));
     await page.screenshot({ path: `${OUT}/bot-picker.png` });
     await id("cafe-local-reversi").click();
     await id("cafe-board-reversi").waitFor();
@@ -98,9 +98,9 @@ try {
     await expect("bot: a square that flips nothing is ignored", Promise.resolve((await text("cafe-local-turn")) === "Your turn"));
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
     await tap("cafe-square-19");
-    await expect("bot: after my move it's Cinna's", turnSays("Cinna's turn"));
+    await expect("bot: after my move it's Bot's", turnSays("Bot's turn"));
     await page.clock.runFor(2_000);
-    await expect("bot: Cinna replies", turnSays("Your turn"));
+    await expect("bot: Bot replies", turnSays("Your turn"));
     await page.clock.resume();
     await page.screenshot({ path: `${OUT}/bot-replied.png` });
     await page.getByRole("button", { name: "Go back", exact: true }).first().click();
@@ -118,7 +118,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Reversi: each seeded board shows at iPhone SE and Pro Max sizes; against Cinna only the games Cinna plays are offered, a legal square plays and Cinna replies, a square that flips nothing is ignored, and Back asks first."
+    ? "Café Reversi: each seeded board shows at iPhone SE and Pro Max sizes; against Bot every game is offered, a legal square plays and Bot replies, a square that flips nothing is ignored, and Back asks first."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

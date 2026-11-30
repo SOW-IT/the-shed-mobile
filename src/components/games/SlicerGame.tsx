@@ -6,6 +6,7 @@ import {
   bladesUp,
   bladeUp,
   boardPoint,
+  fromWave,
   hangingStart,
   newSlicer,
   previewSlicer,
@@ -95,6 +96,7 @@ export const SlicerGame = ({
   slicerScene,
   autoplay,
   hang = false,
+  slicerWave,
 }: {
   onExit: () => void;
   onLeaderboard?: () => void;
@@ -106,6 +108,8 @@ export const SlicerGame = ({
   autoplay?: number;
   /** Test builds only: a practice run that opens with three tomatoes hanging still, to slice in one swipe. */
   hang?: boolean;
+  /** Test builds only: a practice run that starts at this wave, logging how long its frames take. */
+  slicerWave?: number;
 }) => {
   const session = useGameSession<SlicerState>("slicer");
   const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
@@ -141,9 +145,24 @@ export const SlicerGame = ({
   }, []);
 
   const step = useMemo(() => (autoplay ? autoStepTo(autoplay) : stepSlicer), [autoplay]);
+  // Test builds, on a late-wave run: each 5 s, how long frames took, for a
+  // check to read from the log (Metro shows the phone's).
+  const frames = useRef({ n: 0, sum: 0, worst: 0, slow: 0, since: 0 });
+  const timeFrame = (dt: number, state: SlicerState) => {
+    const f = frames.current;
+    f.n++;
+    f.sum += dt;
+    f.worst = Math.max(f.worst, dt);
+    if (dt > 1 / 50) f.slow++;
+    if (state.time - f.since < 5) return;
+    const flying = state.items.filter((item) => item.active).length;
+    console.log(`[slicer frames] wave ${state.wave}, ${flying} in the air: ${f.n} frames, mean ${((1000 * f.sum) / f.n).toFixed(1)} ms, slowest ${(1000 * f.worst).toFixed(1)} ms, ${f.slow} over 20 ms`);
+    frames.current = { n: 0, sum: 0, worst: 0, slow: 0, since: state.time };
+  };
   useGameLoop(running, (dt) => {
     const state = sim.current;
     if (!state) return;
+    if (slicerWave !== undefined) timeFrame(dt, state);
     advance(state, dt, step);
     feel(state);
     setRun({ ...state });
@@ -161,10 +180,10 @@ export const SlicerGame = ({
   useEffect(measure, [measure, phase, turned]);
   const toBoard = (pageX: number, pageY: number) => boardPoint(rect.current, turned, width, pageX, pageY);
 
-  const latest = useLatest({ session, still: !!slicerScene, autoplay, hang, ready: !!LoadedStage, stageFailed, retryStage, width, height });
+  const latest = useLatest({ session, still: !!slicerScene, autoplay, hang, slicerWave, ready: !!LoadedStage, stageFailed, retryStage, width, height });
 
   const start = () => {
-    const { session: current, still, autoplay: auto, hang: hanging, ready, stageFailed: failed, retryStage: retry, width: w, height: h } = latest.current;
+    const { session: current, still, autoplay: auto, hang: hanging, slicerWave: late, ready, stageFailed: failed, retryStage: retry, width: w, height: h } = latest.current;
     if (current.phase !== "ready" || still) return false;
     if (!ready) {
       if (failed) retry();
@@ -173,9 +192,11 @@ export const SlicerGame = ({
     felt.current = { sliced: 0, hazards: 0, at: 0 };
     const state = newSlicer(w, h, newSeed());
     if (hanging) hangingStart(state);
+    if (late !== undefined) fromWave(state, late);
+    frames.current = { n: 0, sum: 0, worst: 0, slow: 0, since: 0 };
     sim.current = state;
-    // A run that plays itself, or opens on hanging tomatoes, is never saved.
-    current.begin({ ...state }, !!auto || hanging);
+    // A run that plays itself, opens on hanging tomatoes or starts late is never saved.
+    current.begin({ ...state }, !!auto || hanging || late !== undefined);
     return true;
   };
 

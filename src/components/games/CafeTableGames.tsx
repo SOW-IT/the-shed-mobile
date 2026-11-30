@@ -1,4 +1,5 @@
-import { CAFE_BOT_NAME, CAFE_GAMES, cafeScore, hasCafeBot, isCafeGameKind, type Side } from "@shared/cafeGames";
+import { CAFE_BOT_NAME, hasCafeBot } from "@shared/cafeBots";
+import { CAFE_GAMES, cafeScore, isCafeGameKind, type Side } from "@shared/cafeGames";
 import { ConfirmDialog, Screen } from "@/components/ui";
 import { fonts } from "@/theme";
 import { storedValue } from "@/lib/deviceStorage";
@@ -9,6 +10,7 @@ import {
   DEFAULT_NAMES,
   localPassWords,
   localResultWords,
+  localMemoryWords,
   localSowWords,
   localTurnWords,
   NAME_MAX,
@@ -178,12 +180,13 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const { width, height } = useWindowDimensions();
   const live = game.winner === null;
   const turn = game.board.turn;
-  // Mancala stands on end, as tall as it needs, so it takes the width.
-  const boardSize = game.kind === "mancala" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
+  // Mancala stands on end, as tall as it needs, so it takes the width; so do
+  // Memory Match's cards, which shorten to the room left.
+  const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
   const winner = game.winner !== null && game.winner !== "draw" ? game.winner : null;
   const boxes = (side: Side) => cafeScore(game.kind, game.board, side);
   const scored = boxes("a") !== null;
-  const passNote = localPassWords(game, names) ?? localSowWords(game, names);
+  const passNote = localPassWords(game, names) ?? localSowWords(game, names) ?? localMemoryWords(game, names);
   // The live region below covers Android and the web; iOS needs telling.
   useEffect(() => {
     if (passNote && Platform.OS !== "web") AccessibilityInfo.announceForAccessibilityWithOptions(passNote, { queue: true });
@@ -214,7 +217,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
           {passNote}
         </Text>
       ) : null}
-      <CafeBoardView kind={game.kind} board={game.board} side={turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} calm={calm} winner={winner} />
+      <CafeBoardView kind={game.kind} board={game.board} side={turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
       {game.winner !== null ? (
         <EndCard
           title={localResultWords(game.winner, names)}
@@ -362,7 +365,7 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
             <Plate side="b" names={names} active={false} winner={false} boxes={null} onRename={rename} calm idle bot={vsBot} />
           </View>
           <Opponent vsBot={vsBot} onChange={setVsBot} />
-          <Text style={[styles.lead, { color: c.muted }]}>{vsBot ? `Play against ${CAFE_BOT_NAME}, the Café's bot.` : "Pass the phone between turns."}</Text>
+          <Text style={[styles.lead, { color: c.muted }]}>{vsBot ? `Play against ${CAFE_BOT_NAME}, the Café's computer player.` : "Pass the phone between turns."}</Text>
           <GameTiles testPrefix="cafe-local" onPick={pick} only={vsBot ? hasCafeBot : undefined} />
         </View>
       )}

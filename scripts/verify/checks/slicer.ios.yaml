@@ -33,6 +33,37 @@ appId: au.org.sow.theshed
       id: slicer-piece-tomato
     timeout: 10000
 - takeScreenshot: "${OUT}/check-slicer-hanging"
+# Mid-run, the score and Back are on screen and drawn, not under the sky
+# (#662 drew its sky over the score bar). Maestro sees views hidden under
+# others, so this compares crops of them with how they look.
+- assertVisible:
+    id: game-score
+    text: "0"
+- assertScreenshot:
+    path: slicer-refs/hud-back.png
+    thresholdPercentage: 95
+    cropOn:
+      text: "Back to the games"
+- assertScreenshot:
+    path: slicer-refs/hud-score.png
+    thresholdPercentage: 95
+    cropOn:
+      id: game-score
+# Back works mid-run (the tomatoes hang until they're cut, so the run is
+# still on): it pauses and asks, and Continue plays on.
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 10000
+# Tap outside the card to play on. ("Continue" also names the dialog's
+# full-screen backdrop, and Maestro taps that in its middle, on the card.)
+- tapOn:
+    point: "50%, 12%"
+- extendedWaitUntil:
+    notVisible: "Leave this game?"
+    timeout: 10000
 # Slicer is played sideways: on a phone held upright the board is turned a
 # quarter turn, its top at the screen's right. The tomatoes hang across the
 # board at 45% of its height, so down the screen at about 48% of its width
@@ -95,3 +126,28 @@ appId: au.org.sow.theshed
     timeout: 20000
 - assertNotVisible:
     id: game-over
+# A practice run from wave 50 that plays itself: a sky full of produce among
+# hives and gnomes. The run logs its frame times (Metro's log). Back leaves.
+- openLink: "theshedmobile://games/slicer?wave=50&autoplay=100000"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 60000
+- tapOn:
+    point: "50%, 90%"
+- extendedWaitUntil:
+    visible:
+      id: "slicer-piece-(hive|gnome)"
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-slicer-late-wave"
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-slicer-late-wave-leave"
+- tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-slicer
+    timeout: 20000

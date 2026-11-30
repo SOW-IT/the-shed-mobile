@@ -413,6 +413,8 @@ function YAxis({
   );
 }
 
+const METRIC_LABEL_LINE = 17;
+
 export function MetricCard({
   label,
   value,
@@ -442,7 +444,9 @@ export function MetricCard({
     <>
       <View style={styles.metricLabelRow}>
         <Text
-          style={[styles.metricLabel, { color: t.muted }]}
+          // Every label keeps room for all its lines, so a label that wraps
+          // doesn't push its number below the numbers beside it.
+          style={[styles.metricLabel, { color: t.muted, minHeight: METRIC_LABEL_LINE * labelLines }]}
           numberOfLines={labelLines}
         >
           {label}
@@ -1435,7 +1439,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: 4,
   },
-  metricLabel: { flex: 1, fontSize: 13, fontWeight: "600", letterSpacing: -0.05 },
+  metricLabel: { flex: 1, fontSize: 13, lineHeight: METRIC_LABEL_LINE, fontWeight: "600", letterSpacing: -0.05 },
   metricValueRow: {
     flexDirection: "row",
     alignItems: "center",

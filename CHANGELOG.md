@@ -8,6 +8,63 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.75] - 2026-12-01
+
+### Fixed
+- **The World stays light while nobody's moving.** People standing about still breathe and sway, but the phone now moves them on its animation thread instead of drawing the whole World again 15 times a second. An idle Garden went from 15 redraws a second to none, and on the web from about 190 ms of work a second to about 5, with almost no memory churned. Someone paddling in the pond redraws only themselves.
+- **The mahjong table redraws only when the game changes.** The turn timer keeps its own clock, so the table no longer redraws every quarter of a second: on the web its work fell from about 220 ms a second to about 30.
+
+## [2.14.74] - 2026-12-01
+
+### Changed
+- Slicer keeps getting harder for longer: more produce per wave (up to 12 by wave 39, where it used to stop at 6 by wave 9), more beehives and gnomes, quicker bunches, wider arcs and a pace that keeps rising to wave 53. The first waves are as gentle as before, and every wave can still be cleared one straight swipe at a time. Scores will differ from earlier runs; the leaderboard isn't reset.
+
+### Fixed
+- Slicer: the score, Best and the Back button can be seen again during a run. The sky was drawn over them.
+- Slicer: a swipe has to be roughly straight. Once it turns too far (fast circles, a zigzag, a scribble), it cuts nothing more until you lift your finger, and its trail stops where it turned.
+
+## [2.14.73] - 2026-12-01
+
+### Fixed
+- **Verify builds the World before its web checks when it skips the route screens** (CI's check jobs do). It used to open only a signed-out home screen first, so the first check to open the World waited for Metro to build it (76 seconds on a busy Mac) inside its own 60-second waits. arcade-podium failed 2 of 3 runs on that.
+- **A screen that says "You're offline" now fails verify's route pass and the web sweep.** It's the app's screen for a backend it can't reach. An iOS route pass whose backend had stopped passed all 145 screens, every one of them offline.
+- **Verify runs one at a time per checkout.** A run starts by stopping what the last run in its checkout left running, so a second run started beside a first stopped the first's backend. A second run now refuses and names the run that's going. A run in another worktree still runs alongside.
+- **Insights' People serving numbers line up.** On a phone "Student leaders" wraps to two lines, and its number sat lower than Overall's and Staff's. Each card now keeps room for a two-line label, so the three numbers sit level.
+- **People's department and campus cards show their colour stripe on the web.** The 4pt stripe down each card's left edge came out as a dark hairline in the browser; the app on phones already drew it properly. Home's campus cards had the same problem and are fixed too.
+- **Screens you can't open say so the same way.** Finance settings, for someone outside the finance team, showed a line of small grey text; it now shows the lock and message the other locked screens use. Event Requests, for a campus leader, had no title in its top bar and a plain card; it now has its title and the same "For SOW staff" message as New Event Request. Design Requests, for someone with no role yet, matches it.
+- **A request's steps you're still waiting on can be seen in dark mode.** The empty circle for a step nobody has reached yet (Finance Head, say) was drawn in a colour so close to the card's that it all but vanished in dark mode. It's now drawn in the same colour as the step's name.
+
+## [2.14.72] - 2026-12-01
+
+### Added
+- Café Games: play Bot offline at every table game. Four in a Row, Tic-tac-toe, Dots and Boxes and Five in a Row join Reversi and Mancala under "Play Bot". Bot always takes a win and blocks one, looks ahead where the board is small enough, and now and then slips so it can be beaten.
+
+### Changed
+- Café Games: the offline opponent is called Bot (it was Cinna) in every table game.
+
+## [2.14.71] - 2026-12-01
+
+### Added
+- **Memory Match at the Café tables.** A new one-on-one game: twelve pairs of Garden and World pictures dealt face down. On your turn you turn over two cards. A pair stays up, scores, and you go again; two that don't match show for a moment, turn back, and it's the other player's turn. Most pairs wins, and six each is a draw. It uses the same turn clock as the other table games (it covers both cards; run out and two random cards are turned for you), the same rematch, and Back asks first. Neither phone can peek: the server only sends the cards that are face up.
+- **Play Memory Match offline against the Bot.** Pick "Memory Match" with the bot opponent in Café Games. The Bot remembers some of the cards it has seen, but not all of them, so it can be beaten.
+
+## [2.14.70] - 2026-12-01
+
+### Changed
+- **Garden Dash keeps getting faster, with no top speed, and it's harder from the start.** A run starts at 12.5 a second (was 11), passes the old top speed of 25 in about 45 seconds (it used to take two minutes to near it), and then never stops speeding up: about 30 at two minutes, 35 at five, 50 an hour in. Everything that comes with speed keeps pace in time, not distance: how far ahead you can see, the turn zones and their green stretch, the room between obstacles and in chains. So the run gets harder because it's faster, never because something can't be passed. Scores still can't pass the leaderboard's limits, however long a run lasts.
+- **Corners come unevenly.** The gaps between corners are now short (about 2 seconds, a corner straight after a corner), medium (3 to 5 seconds) or long (6.5 to 9.5 seconds, a breather), where they used to come every 3 to 6.5 seconds. Short gaps come two in a row at most, three further into a run, and none in the first corners. However fast you're going, a short gap always leaves the clear stretch after a corner and the next corner's whole zone (at least 1.65 seconds between corners).
+- **Garden Dash's picture reaches the bottom of the screen**, under the home indicator. The score, the buttons and everything you touch stay where they were.
+
+### Fixed
+- **Garden Dash runs more smoothly.** Each frame now draws only what's on screen, draws far things more simply (a far trunk is one shape, a far fence post a line) and skips specks too small to see, so a frame has about half the shapes it had (265 on average, 518 at most, against 483 and 1,214). On the web, slowed to a quarter of the computer's speed, it ran at 33 frames a second where it ran at 21 to 26, and 40 to 41 through turns where it ran at 19 to 25.
+- **At high speed nothing can be passed between two frames.** A long frame's run is cut into steps of half a unit, so a stream, a fence or a coin is always met, however fast you go.
+
+## [2.14.69] - 2026-12-01
+
+### Changed
+- Farming pays about 1.25 times the profit it did: carrots sell for 12, strawberries 20, tomatoes 34, pumpkins 55, watermelons 85, eggs 7 and milk 11. Seeds, animals, feed and plots cost what they did, and lettuce still sells for 4. Crops already growing sell at the new price.
+- **A leaderboard's top 3 pay 30, 20 and 10 coins.** 1st place on a game's leaderboard pays 30 coins (was 50), 2nd pays 20 (was 25) and 3rd still pays 10. Nobody loses coins already paid: what a board paid you before counts, so if you were paid 25 for 2nd, reaching 1st now pays 5, and if you were paid 50 for 1st, it pays nothing more. Winning 1st back still pays 25, then 10. The Coins screen's podium shows the new amounts.
+
 ## [2.14.68] - 2026-11-30
 
 ### Changed

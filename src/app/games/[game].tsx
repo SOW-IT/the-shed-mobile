@@ -15,7 +15,7 @@ import { useCallback, useRef, useState } from "react";
 
 export default function GameScreen() {
   const router = useRouter();
-  const { game, preview, start, autoplay, drill, slow, hang } = useLocalSearchParams<{
+  const { game, preview, start, autoplay, drill, slow, hang, wave, meter } = useLocalSearchParams<{
     game: string;
     preview?: string;
     start?: string;
@@ -23,6 +23,8 @@ export default function GameScreen() {
     drill?: string;
     slow?: string;
     hang?: string;
+    wave?: string;
+    meter?: string;
   }>();
   // Test builds can open Mystic Man on a still board of chosen obstacles
   // (?preview=double,hang), or Swoop on a still moment of a run
@@ -40,6 +42,8 @@ export default function GameScreen() {
   const slicerScene = testBuild && game === "slicer" && preview && isSlicerPreview(preview) ? preview : undefined;
   // And a Slicer practice run that opens with tomatoes hanging still (?hang=1), for checks to slice.
   const hangStart = testBuild && game === "slicer" && hang === "1";
+  // And a Slicer practice run from a late wave (?wave=50), timing its frames, for checks.
+  const slicerWave = testBuild && game === "slicer" ? practiceStart(wave) : undefined;
   // And Snakes (?preview=long).
   const snakesScene = testBuild && game === "snakes" && preview && isSnakesPreview(preview) ? preview : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
@@ -54,6 +58,8 @@ export default function GameScreen() {
     testBuild && game === "chase" && (drill === "corners" || drill === "lanes" || slow !== undefined)
       ? { corners: drill === "corners", lanes: drill === "lanes", slow: Number.isFinite(slowTo) && slowTo > 0 && slowTo <= 1 ? slowTo : 1 }
       : undefined;
+  // And Garden Dash with a frame meter (?meter=1): how long each frame took, shown when the run ends.
+  const chaseMeter = testBuild && game === "chase" && meter === "1";
   // The leaderboard opens on top of the game; the game waits behind it.
   const [focused, setFocused] = useState(true);
   useFocusEffect(
@@ -97,9 +103,11 @@ export default function GameScreen() {
       crossingScene={crossingScene}
       slicerScene={slicerScene}
       hang={hangStart}
+      slicerWave={slicerWave}
       snakesScene={snakesScene}
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
+      chaseMeter={chaseMeter}
       startScore={startScore}
       guard={{ onPlayingChange: setPlaying, leaveAsks, onStay }}
       onExit={exit}
