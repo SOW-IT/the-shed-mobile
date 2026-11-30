@@ -34,6 +34,8 @@
     "babel.config.js",
     "fingerprint.config.js",
     "modules/**",
+    "src/lib/skia.ts",
+    "src/lib/sound.ts",
     "metro.config.js",
     "eas.json",
     "store.config.json",

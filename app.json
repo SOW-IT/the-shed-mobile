@@ -82,6 +82,20 @@
         }
       ],
       [
+        "expo-sensors",
+        {
+          "motionPermission": "The SHED uses motion to let you steer games by tilting your phone."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow THE SHED to access your photos for profile pictures and receipt uploads."
