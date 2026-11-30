@@ -1,4 +1,4 @@
-import { CHAT_TTL_MS } from "@shared/world";
+import { SAY_KEEP_MS } from "@shared/world";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
@@ -61,7 +61,7 @@ export const ChatLog = ({
   const format = { times: times === "on", names };
   const [now, setNow] = useState(serverNow);
   const nextExpiry = (log ?? []).reduce<number | null>((soonest, line) => {
-    const gone = line.at + CHAT_TTL_MS;
+    const gone = line.at + SAY_KEEP_MS;
     return gone > now && (soonest === null || gone < soonest) ? gone : soonest;
   }, null);
   useEffect(() => {
@@ -79,7 +79,7 @@ export const ChatLog = ({
     setEdges((was) => (was.above === found.above && was.below === found.below ? was : found));
   };
   const [heights, setHeights] = useState<Record<string, number>>({});
-  const lines = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < CHAT_TTL_MS).reverse();
+  const lines = (log ?? []).filter((line) => !muted.has(line.memberId) && now - line.at < SAY_KEEP_MS).reverse();
   const showing = new Set(["status", ...lines.map((line) => line.id)]);
   const measure = (id: string) => (e: LayoutChangeEvent) => {
     const height = Math.round(e.nativeEvent.layout.height);

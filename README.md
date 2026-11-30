@@ -70,7 +70,7 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   and a lectern you stand behind facing the room, where a second tap opens them
   too, with an open-book presence icon; a Library off the Garden with armchairs
   and a reading table), and chat in bubbles over their heads, 20 to a room. Drawn with plain
-  views (no GL), one write per tap, chat kept an hour (`CHAT_TTL_MS`), with high fives,
+  views (no GL), one write per tap, chat kept a week (`CHAT_KEEP_MS`), with high fives,
   emotes, a character editor, mute, block, report and a list view
   ([ADR 0021](docs/adr/0021-shed-world-garden-without-gl.md)). The Café has
   two 4-player Hong Kong mahjong tables (`convex/mahjong.ts`, rules and bots
