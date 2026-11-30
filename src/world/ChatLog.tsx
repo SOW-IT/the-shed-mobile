@@ -111,6 +111,10 @@ export const ChatLog = ({
   // "older lines…" row coming and going: the content's height before, to
   // scroll down by what they added.
   const grewAbove = useRef<number | null>(null);
+  // Set while the log scrolls itself to hold your place. That can land on
+  // the newest line (tapping "earlier chat" with the box growing), which
+  // isn't you scrolling back down, so it doesn't shut the log.
+  const holding = useRef(false);
   const oldest = lines[0]?.id;
   useLayoutEffect(() => {
     if (!atEnd.current) grewAbove.current = frame.current.content;
@@ -174,10 +178,12 @@ export const ChatLog = ({
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const wasAtEnd = atEnd.current;
+    const held = holding.current;
+    holding.current = false;
     atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_SLACK;
     if (atEnd.current && unseen) setUnseen(false);
     // Back down to the newest: the log shuts again.
-    if (open && !preview && atEnd.current && !wasAtEnd) setOpenIn(null);
+    if (open && !preview && !held && atEnd.current && !wasAtEnd) setOpenIn(null);
     // Reaching the top of the open log fetches the next older page.
     const atTop = contentOffset.y <= TOP_SLACK && contentSize.height > layoutMeasurement.height + END_SLACK;
     if (atTop && open && !preview && !ended) loadOlder();
@@ -198,6 +204,7 @@ export const ChatLog = ({
           else if (before !== null && height !== before) {
             // Keep the line you were reading where it was.
             const offset = Math.max(0, frame.current.offset + height - before);
+            if (offset !== frame.current.offset) holding.current = true;
             scroller.current?.scrollTo({ y: offset, animated: false });
             showEdges({ content: height, offset });
             return;
