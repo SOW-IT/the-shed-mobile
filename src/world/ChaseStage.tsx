@@ -3,6 +3,7 @@
 // drawing stays out of the app's startup.
 
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
+import { useBoardReach } from "@/components/games/boardReach";
 import { fonts } from "@/theme";
 import { memo, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -97,7 +98,10 @@ export const ChaseStage = memo(function ChaseStage({
 }) {
   // The World's motion saver (or the phone's Reduce Motion): the plain garden, the animals still.
   const calm = useBatterySaver();
-  const scene = useMemo(() => buildChaseScene(state, width, height, calm), [state, width, height, calm]);
+  // The picture goes on down past the board, under the home indicator, to the
+  // screen's bottom edge. The top stays where it is, and nothing you touch moves.
+  const below = Math.ceil(useBoardReach().bottom);
+  const scene = useMemo(() => buildChaseScene(state, width, height, calm, below), [state, width, height, calm, below]);
   // Everyone keeps their own height, against the same unit.
   const unit = PERSON_UNITS / chaseFigureHeight(look);
   const hugging = huggingOf(state);
@@ -106,20 +110,17 @@ export const ChaseStage = memo(function ChaseStage({
   const wobble = state.stumbledAt !== null && state.time - state.stumbledAt < WOBBLE_SECONDS ? Math.sin((state.time - state.stumbledAt) * 40) * 9 : 0;
   const looks: Record<FigureId, Look> = { player: look, ...CHASER_LOOKS };
   return (
-    <View pointerEvents="none" style={[styles.board, { width, height }]} testID="chase-board">
+    <View pointerEvents="none" style={[styles.board, { width, height: height + below }]} testID="chase-board">
       <View style={[styles.layer, { height: Math.max(0, scene.horizon), backgroundColor: scene.sky }]} />
       <View style={[styles.layer, { top: Math.max(0, scene.horizon - TREELINE), height: TREELINE, backgroundColor: scene.treeline }]} />
       <View style={[styles.layer, { top: Math.max(0, scene.horizon), bottom: 0, backgroundColor: scene.lawn }]} />
       {scene.ground.map((prim) => (
         <Shape key={prim.key} prim={prim} />
       ))}
+      {/* Each shape straight on the board, with no view round each thing's shapes: a frame has hundreds. */}
       {scene.items.map((item) =>
         "prims" in item ? (
-          <View key={item.key} pointerEvents="none" style={StyleSheet.absoluteFill}>
-            {item.prims.map((prim) => (
-              <Shape key={prim.key} prim={prim} />
-            ))}
-          </View>
+          item.prims.map((prim) => <Shape key={`${item.key}/${prim.key}`} prim={prim} />)
         ) : (
           <Placed
             key={item.key}
