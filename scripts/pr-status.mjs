@@ -56,7 +56,7 @@ const openThreads = threads
   }));
 
 const override = process.argv.includes("--big") ? true : process.argv.includes("--not-big") ? false : null;
-const { reviews, rabbitComments, reviewedShas, size, covered, reviewOwed } = loadCoverage({
+const { reviews, rabbitComments, reviewedShas, greptileShas, size, covered, reviewOwed } = loadCoverage({
   gh,
   owner,
   repo,
@@ -86,7 +86,7 @@ const coderabbit = {
   reviewedHead,
   required: size.big,
   size: { lines: size.lines, reasons: size.reasons, overridden: size.overridden },
-  coveredBy: covered && { commit: covered.commit.slice(0, 7), how: covered.how },
+  coveredBy: covered && { commit: covered.commit.slice(0, 7), how: covered.how, by: covered.by },
   openThreads,
 };
 
@@ -123,9 +123,9 @@ if (process.argv.includes("--json")) {
   console.log(`CodeRabbit: ${reviewedHead ? "has reviewed" : "has not reviewed"} head ${status.head}; ${openThreads.length} open CodeRabbit or Greptile thread(s)`);
   const why = size.reasons.length > 0 ? size.reasons.join("; ") : `${size.lines} changed lines of app or Convex code, nothing sensitive`;
   if (!size.big) console.log(`  review not required: not a big PR (${why})`);
-  else if (covered?.how === "reviewed head") console.log(`  review required (big PR: ${why}); done on head ${status.head}`);
-  else if (covered) console.log(`  review required (big PR: ${why}); covered by the review of ${coderabbit.coveredBy.commit}, which has the same app and Convex changes`);
-  else console.log(`  review required (big PR: ${why}); NOT covered: ${reviewedShas.length > 0 ? "the app or Convex changes differ from every reviewed commit" : "CodeRabbit hasn't reviewed any commit"}`);
+  else if (covered?.how === "reviewed head") console.log(`  review required (big PR: ${why}); ${covered.by} reviewed head ${status.head}`);
+  else if (covered) console.log(`  review required (big PR: ${why}); covered by ${covered.by}'s review of ${coderabbit.coveredBy.commit}, which has the same app and Convex changes`);
+  else console.log(`  review required (big PR: ${why}); NOT covered: ${reviewedShas.length + greptileShas.length > 0 ? "the app or Convex changes differ from every reviewed commit" : "neither CodeRabbit nor Greptile has reviewed a commit"}`);
   for (const r of bodyFindings) {
     console.log(`  review ${r.id} (on ${r.commit}): ${r.outsideDiff} outside-diff, ${r.nitpicks} nitpick finding(s) in its body${acked.has(r.id) ? " (acknowledged)" : r.outsideDiff ? "; read them, then pass --ack " + r.id : ""}`);
   }

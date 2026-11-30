@@ -4,6 +4,44 @@ const CODERABBIT_LOGINS = new Set(["coderabbitai", "coderabbitai[bot]"]);
 
 export const isRabbit = (login) => CODERABBIT_LOGINS.has(login ?? "");
 
+const GREPTILE_LOGINS = new Set(["greptile-apps", "greptile-apps[bot]"]);
+
+export const isGreptile = (login) => GREPTILE_LOGINS.has(login ?? "");
+
+/**
+ * Commits Greptile reviewed: those of its submitted reviews, and the "Last
+ * reviewed commit" link in its summary comment, which it edits in place after
+ * each review. Since 30 Nov 2026 a Greptile review covers a big PR when
+ * CodeRabbit's hourly slot is taken (AGENTS.md, "CodeRabbit reviews").
+ * @param {{ reviews: { login: string, at?: string, commit?: string }[], comments: { login: string, body: string }[] }} input
+ */
+export const greptileCommits = ({ reviews, comments }) => [
+  ...reviews
+    .filter((r) => isGreptile(r.login) && r.commit)
+    .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
+    .map((r) => /** @type {string} */ (r.commit)),
+  ...comments
+    .filter((c) => isGreptile(c.login))
+    .flatMap((c) => [...c.body.matchAll(/Last reviewed commit:[^\n]*?\/commit\/([0-9a-f]{40})/g)].map((m) => m[1])),
+];
+
+/**
+ * The reviewed commits of both reviewers, newest review first, so the cap on
+ * compares keeps the latest reviews whoever made them. A commit's time is its
+ * latest review, or the latest comment of either reviewer that names it.
+ * @param {{ shas: string[], reviews: { login: string, at?: string, commit?: string }[], comments: { login: string, at?: string, body: string }[] }} input
+ */
+export const newestFirst = ({ shas, reviews, comments }) => {
+  const latest = new Map();
+  const note = (sha, at) => {
+    if (sha && at && (latest.get(sha) ?? "") < at) latest.set(sha, at);
+  };
+  const byReviewer = (login) => isRabbit(login) || isGreptile(login);
+  for (const r of reviews) if (byReviewer(r.login)) note(r.commit, r.at);
+  for (const c of comments) if (byReviewer(c.login)) for (const sha of c.body.match(/\b[0-9a-f]{40}\b/g) ?? []) note(sha, c.at);
+  return [...new Set(shas)].sort((a, b) => (latest.get(b) ?? "").localeCompare(latest.get(a) ?? ""));
+};
+
 export const plain = (body) => body.replace(/<[^>]+>/g, " ").replace(/[>#*]/g, " ").replace(/\s+/g, " ");
 
 const FILE_FIELDS = "{filename, status, sha, changes, patch, previous_filename}";
@@ -14,6 +52,8 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
   const reviews = paged(`repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`, "[.[] | {id, login: .user.login, at: .submitted_at, commit: .commit_id, body}]");
   const rabbitComments = comments.filter((c) => isRabbit(c.login)).map((c) => ({ at: c.at, text: plain(c.body), body: c.body }));
   const reviewedShas = reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments });
+  const greptileShas = greptileCommits({ reviews, comments });
+  const reviewer = (sha) => (reviewedShas.includes(sha) ? "CodeRabbit" : "Greptile");
   const headFiles = paged(`repos/${owner}/${repo}/pulls/${number}/files?per_page=100`, `[.[] | ${FILE_FIELDS}]`);
   const size = assessSize(headFiles, override);
   const filesAt = (sha) => {
@@ -23,14 +63,18 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
       return null;
     }
   };
-  const covered = size.big
+  const found = size.big
     ? coveringReview({
         head,
         headFiles,
-        reviewed: [...new Set(reviewedShas)].slice(0, 10).map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) })),
+        // A review of the head always counts; only older commits are capped at ten compares.
+        reviewed: newestFirst({ shas: [...reviewedShas, ...greptileShas], reviews, comments })
+          .filter((sha, i) => sha === head || i < 10)
+          .map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) })),
       })
     : null;
-  return { comments, reviews, rabbitComments, reviewedShas, headFiles, size, covered, reviewOwed: size.big && !covered };
+  const covered = found && { ...found, by: reviewer(found.commit) };
+  return { comments, reviews, rabbitComments, reviewedShas, greptileShas, headFiles, size, covered, reviewOwed: size.big && !covered };
 };
 
 export const overrideFromLabels = (labels) => {
@@ -44,7 +88,8 @@ export const gateStatus = ({ size, covered }) => {
   const why = size.reasons.length > 0 ? size.reasons.join("; ") : `${size.lines} changed lines of app or Convex code`;
   const clip = (text) => (text.length > 140 ? `${text.slice(0, 137)}...` : text);
   if (!size.big) return { state: "success", description: clip(`Not a big PR, no review needed (${why})`) };
-  if (covered?.how === "reviewed head") return { state: "success", description: clip(`Big PR, CodeRabbit reviewed this head (${why})`) };
-  if (covered) return { state: "success", description: clip(`Big PR, covered by the review of ${covered.commit.slice(0, 7)} (same app and Convex changes)`) };
-  return { state: "pending", description: clip(`Big PR, waiting for a CodeRabbit review of this head (${why})`) };
+  const by = covered?.by ?? "CodeRabbit";
+  if (covered?.how === "reviewed head") return { state: "success", description: clip(`Big PR, ${by} reviewed this head (${why})`) };
+  if (covered) return { state: "success", description: clip(`Big PR, covered by ${by}'s review of ${covered.commit.slice(0, 7)} (same app and Convex changes)`) };
+  return { state: "pending", description: clip(`Big PR, waiting for a CodeRabbit or Greptile review of this head (${why})`) };
 };
