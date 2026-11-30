@@ -88,6 +88,10 @@ export type Segment = {
   clean: number;
   /** Total distance run where it starts, so speed along it is known in advance. */
   from: number;
+  /** How long a gap to its corner it was given (the first stretch is its own). */
+  gap: Gap | "first";
+  /** Short gaps in a row, ending with this one: none if it isn't short. */
+  shorts: number;
   rows: readonly Row[];
   coins: readonly Coin[];
 };
@@ -171,11 +175,33 @@ const LANES = CHASE.lanes;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** Speed at a distance run: from the start speed, rising toward the top and never past it. */
+/**
+ * Speed at a distance run: from the start speed, a quick rise over the first
+ * minute or so, then a climb that never stops. It has no top: every step of
+ * the way it's faster than the one before.
+ */
 export const speedAt = (distance: number): number => {
-  const { start, top, rise } = CHASE.speed;
-  return start + (top - start) * (1 - Math.exp(-Math.max(0, distance) / rise));
+  const { start, rise, climb } = CHASE.speed;
+  const d = Math.max(0, distance);
+  return start + rise.gain * (1 - Math.exp(-d / rise.over)) + climb.gain * Math.log1p(d / climb.over);
 };
+
+/** The distance run where the speed (before any burst) reaches `speed`: speedAt's inverse. */
+export const distanceAtSpeed = (speed: number): number => {
+  if (speed <= CHASE.speed.start) return 0;
+  let low = 0;
+  let high = 1000;
+  while (speedAt(high) < speed) high *= 2;
+  for (let i = 0; i < 60; i++) {
+    const mid = (low + high) / 2;
+    if (speedAt(mid) < speed) low = mid;
+    else high = mid;
+  }
+  return high;
+};
+
+/** How far ahead of you the run is drawn at a speed: never less than it was, and a fixed time's run however fast. */
+export const drawAheadAt = (speed: number) => Math.max(CHASE.drawAhead.least, speed * CHASE.drawAhead.seconds);
 
 export const airTime = () => (2 * CHASE.jumpSpeed) / CHASE.gravity;
 
@@ -192,6 +218,47 @@ export const lateRoom = (speed: number) => Math.min(speed * CHASE.lateSeconds, p
 export const afterCorner = (speed: number) => speed * CHASE.afterCornerSeconds + CHASE.afterCornerExtra;
 
 const cornerClear = (speed: number) => speed * CHASE.cornerClearSeconds + CHASE.cornerClearExtra;
+
+/**
+ * The least room between two corners, reached at a speed: the clear stretch
+ * after the first, then the second's whole turn zone, and a little paving.
+ * In time that's at least afterCornerSeconds + turnSeconds (1.65 s) however
+ * fast you go: the reaction window for corners close together.
+ */
+export const turnRoom = (speed: number) => afterCorner(speed) + turnWindow(speed) + 2;
+
+export type Gap = keyof typeof CHASE.segment.gaps;
+const GAPS = Object.keys(CHASE.segment.gaps) as Gap[];
+
+/** The most short gaps in a row at a distance run: two, then three further in. */
+export const shortRunAt = (distance: number) =>
+  distance >= CHASE.segment.longerRunsFrom ? CHASE.segment.longerRun : CHASE.segment.shortRun;
+
+/**
+ * How long a gap the stretch after `prev` gets: short, medium or long, by
+ * their weights, but never short in the first corners, or once the run of
+ * short gaps in a row is as long as it may be.
+ */
+const pickGap = (rng: { seed: number }, prev: Segment): Gap => {
+  const { gaps, shortFrom } = CHASE.segment;
+  const from = prev.from + prev.length;
+  const shortOk = prev.depth + 1 >= shortFrom && prev.shorts < shortRunAt(from);
+  const open = GAPS.filter((gap) => gap !== "short" || shortOk);
+  const total = open.reduce((sum, gap) => sum + gaps[gap].weight, 0);
+  let roll = random(rng) * total;
+  for (const gap of open) {
+    roll -= gaps[gap].weight;
+    if (roll < 0) return gap;
+  }
+  return open[open.length - 1];
+};
+
+/** A stretch's length for a gap drawn `seconds` long, starting `from` units into the run: never less than the room for its corner. */
+export const gapLength = (seconds: number, from: number) => {
+  const speed = speedAt(from);
+  const rough = seconds * speed;
+  return Math.ceil(Math.max(rough, turnRoom(speedAt(from + rough))) / 2) * 2;
+};
 
 /** The least distance between one row's start and the next, at a speed. */
 export const rowSpacing = (speed: number) => speed * CHASE.rowSeconds + CHASE.rowExtra;
@@ -337,7 +404,7 @@ const mixInts = (a: number, b: number) => {
  * ahead and whenever it's laid, is always the same: before you turn, after
  * you turn, and down a way you never take.
  */
-export const makeSegment = (seed: number, prev: Segment | null = null, way: Way = prev?.turn ?? 0): Segment => {
+export const makeSegment = (seed: number, prev: Segment | null = null, way: Way = prev?.turn ?? 0, startAt = 0): Segment => {
   const own = prev ? mixInts(prev.seed, way + 3) : seed >>> 0;
   const rng = { seed: own };
   const depth = prev ? prev.depth + 1 : 0;
@@ -345,11 +412,14 @@ export const makeSegment = (seed: number, prev: Segment | null = null, way: Way 
   const id = prev ? 1 + (mixInts(prev.id, way + 11) % 2_000_000_000) : 0;
   const start = prev ? segmentEnd(prev) : { x: 0, z: 0 };
   const heading = prev ? prev.heading + way : 0;
-  const from = prev ? prev.from + prev.length : 0;
+  // The first stretch starts the run (a test can start one further in, at its speed).
+  const from = prev ? prev.from + prev.length : startAt;
   const flavour = prev?.exits.find((exit) => exit.way === way)?.flavour ?? "plain";
-  const { first, minSeconds, maxSeconds } = CHASE.segment;
-  // Corners come every few seconds at any speed, so a faster run's stretches are longer.
-  const length = prev ? Math.round((between(rng, minSeconds, maxSeconds) * speedAt(from)) / 2) * 2 : first;
+  // Corners come unevenly: a short gap, a medium one or a long breather, each
+  // so many seconds' run at the speed there, so a faster run's stretches are longer.
+  const gap = prev ? pickGap(rng, prev) : "first";
+  const [least, most] = gap === "first" ? [0, 0] : CHASE.segment.gaps[gap].seconds;
+  const length = prev ? gapLength(between(rng, least, most), from) : CHASE.segment.first;
   const exits = pickExits(rng, depth, prev);
   const turn = exits[Math.floor(random(rng) * exits.length)].way;
   const hard = (distance: number) => clamp(hardness(distance) + (flavour === "rough" ? 0.4 : 0), 0, 1);
@@ -424,6 +494,8 @@ export const makeSegment = (seed: number, prev: Segment | null = null, way: Way 
     zone: turnWindow(endSpeed),
     clean: cleanWindow(endSpeed),
     from,
+    gap,
+    shorts: gap === "short" ? (prev?.shorts ?? 0) + 1 : 0,
     rows,
     coins,
   };
@@ -456,7 +528,7 @@ export const outOf = (seg: Segment, way: Way): Segment => {
 const withSegmentsAhead = (state: ChaseState): ChaseState => {
   if (state.segments.length >= SEGMENTS_AHEAD) return state;
   const segments = [...state.segments];
-  if (segments.length === 0) segments.push(makeSegment(state.seed));
+  if (segments.length === 0) segments.push(makeSegment(state.seed, null, 0, state.distance));
   while (segments.length < SEGMENTS_AHEAD) {
     const last = segments[segments.length - 1];
     segments.push(outOf(last, last.turn));
@@ -464,19 +536,20 @@ const withSegmentsAhead = (state: ChaseState): ChaseState => {
   return { ...state, segments };
 };
 
-export const newChase = (seed: number): ChaseState =>
+/** A new run on a seed. The tests can start one `from` further in, at the speed there, on track laid for it. */
+export const newChase = (seed: number, from = 0): ChaseState =>
   withSegmentsAhead({
     seed,
     passed: null,
     segments: [],
     s: 0,
-    distance: 0,
+    distance: from,
     lane: 0,
     laneX: 0,
     y: 0,
     vy: 0,
     slideFor: 0,
-    speed: speedAt(0),
+    speed: speedAt(from),
     coins: 0,
     cleanTurns: 0,
     score: 0,
@@ -682,9 +755,24 @@ export const hitAt = (
 const approach = (value: number, target: number, rate: number, dt: number) =>
   value < target ? Math.min(target, value + rate * dt) : Math.max(target, value - rate * dt);
 
-/** One step of the run. */
+/** How fast you're running now: the speed at the distance run, and a clean turn's burst. */
+const paceOf = (state: ChaseState) => speedAt(state.distance) * (state.time < state.boostUntil ? 1 + CLEAN_TURN.boost : 1);
+
+/**
+ * One step of the run. A long step at speed is cut into pieces no longer
+ * than CHASE.stepUnits, so nothing (a stream, a fence, a coin) can be passed
+ * between one look and the next, however fast the run.
+ */
 export const stepChase = (state: ChaseState, dt: number): ChaseState => {
   if (state.over) return state;
+  const pieces = state.end ? 1 : Math.ceil((paceOf(state) * dt) / CHASE.stepUnits);
+  if (pieces <= 1) return stepOnce(state, dt);
+  let current = state;
+  for (let i = 0; i < pieces && !current.over; i++) current = stepOnce(current, dt / pieces);
+  return current;
+};
+
+const stepOnce = (state: ChaseState, dt: number): ChaseState => {
   const time = state.time + dt;
   const { chasers } = CHASE;
   if (state.end) {
@@ -697,7 +785,7 @@ export const stepChase = (state: ChaseState, dt: number): ChaseState => {
     const y = Math.max(floor, state.y - CHASE.fastFall * dt);
     return { ...state, time, chaserGap, slideFor, y, over: time - state.end.at >= chasers.catchSeconds };
   }
-  const speed = speedAt(state.distance) * (state.time < state.boostUntil ? 1 + CLEAN_TURN.boost : 1);
+  const speed = paceOf(state);
   const ds = speed * dt;
   const seg = state.segments[0];
   const from = state.s;
@@ -726,7 +814,8 @@ export const stepChase = (state: ChaseState, dt: number): ChaseState => {
     vy,
     slideFor,
     slip: [state.slip[0] * ease, state.slip[1] * ease],
-    stride: state.stride + ds / CHASE.stride,
+    // Faster than the legs can show, the strides get longer instead of quicker.
+    stride: state.stride + (Math.min(ds, CHASE.cadence * CHASE.stride * dt)) / CHASE.stride,
   };
   const hit = hitAt(next, seg.rows, from, s);
   if (hit?.kind === "crash" && hit.row.kind !== "fence") return crash(next, hit.row.kind);
@@ -888,6 +977,8 @@ export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
 export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
 
 const PREVIEW_SEED = 2026;
+/** The "fast" preview's speed: past where the old game topped out. */
+export const FAST_PREVIEW = 29;
 const PREVIEW_DT = 1 / 60;
 const PREVIEW_LIMIT = 60 * 60 * 10;
 
@@ -968,7 +1059,8 @@ export const previewChase = (kind: ChasePreview): ChaseState => {
       return runUntil(crashed, (s) => s.end !== null && s.time - s.end.at >= 0.3);
     }
     case "fast":
-      return runUntil(start, (s) => s.speed > CHASE.speed.top - 2 && s.s > 12 && !inTurnWindow(s));
+      // Well past the old top speed (25), which a run now passes in under a minute.
+      return runUntil(start, (s) => s.speed > FAST_PREVIEW && s.s > 12 && !inTurnWindow(s));
     case "dusk":
       return runUntil(start, (s) => s.distance >= CHASE.sky.duskAt);
     case "night":
@@ -994,12 +1086,25 @@ export const previewChase = (kind: ChasePreview): ChaseState => {
   }
 };
 
+/** The most coins a stretch can lay per unit at a speed: a full line (plus a coin branch's extra) at each row, no closer than row spacing. */
+export const mostCoinsPerUnit = (speed: number) => (CHASE.coins.max + 3) / rowSpacing(speed);
+
 /**
- * The longest a run can score per second: its top speed in a clean turn's
- * burst, a coin every spacing, and a clean turn at every corner, which come
- * no closer than the shortest stretch (less a fifth, for rounding and the
- * speed rising along it).
+ * The most a run could have scored `seconds` in: as if it ran every moment in
+ * a clean turn's burst, took every coin laid, and turned clean at corners as
+ * close together as they ever come. Speed has no top, so there's no fixed
+ * most a second: the tests check this against the server's limit (points a
+ * second over the run, and the most in all) for every length of run it takes.
  */
-export const maxPointsPerSecond = () =>
-  CHASE.speed.top * (1 + CLEAN_TURN.boost) * (CHASE.pointsPerUnit + CHASE.coins.points / CHASE.coins.spacing) +
-  CLEAN_TURN.points / (CHASE.segment.minSeconds * 0.8);
+export const mostScoreBy = (seconds: number, dt = 0.1): number => {
+  let distance = 0;
+  let score = 0;
+  const turns = CLEAN_TURN.points / (CHASE.afterCornerSeconds + CHASE.turnSeconds);
+  for (let t = 0; t < seconds; t += dt) {
+    const base = speedAt(distance);
+    const ds = base * (1 + CLEAN_TURN.boost) * dt;
+    distance += ds;
+    score += ds * (CHASE.pointsPerUnit + CHASE.coins.points * mostCoinsPerUnit(base)) + turns * dt;
+  }
+  return score;
+};

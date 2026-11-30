@@ -11,6 +11,7 @@ import type { Camera, Vec3 } from "./camera";
 import { Builder, type Prim } from "./gardenScene";
 import { chase as cc, garden, mix, shade } from "./palette";
 import {
+  drawAheadAt,
   huggingOf,
   outsOf,
   pitFallenIn,
@@ -19,6 +20,7 @@ import {
   pathHalf,
   segmentEnd,
   skyAt,
+  speedAt,
   type ChaseState,
   type Exit,
   type Row,
@@ -368,7 +370,7 @@ const layout = (state: ChaseState) => {
     if (left <= PATH_HALF) return;
     for (const out of outsOf(seg)) walk(out, 0, left, false);
   };
-  walk(seg0, state.s, CHASE.drawAhead, true);
+  walk(seg0, state.s, drawAheadAt(speedAt(state.distance)), true);
   return { stretches, junctions, seg0 };
 };
 
