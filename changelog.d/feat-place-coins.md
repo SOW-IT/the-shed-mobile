@@ -1,2 +1,0 @@
-### Changed
-- **A leaderboard's top 3 pay 30, 20 and 10 coins.** 1st place on a game's leaderboard pays 30 coins (was 50), 2nd pays 20 (was 25) and 3rd still pays 10. Nobody loses coins already paid: what a board paid you before counts, so if you were paid 25 for 2nd, reaching 1st now pays 5, and if you were paid 50 for 1st, it pays nothing more. Winning 1st back still pays 25, then 10. The Coins screen's podium shows the new amounts.

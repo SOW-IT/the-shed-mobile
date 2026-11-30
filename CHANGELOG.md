@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.69] - 2026-12-01
+
+### Changed
+- Farming pays about 1.25 times the profit it did: carrots sell for 12, strawberries 20, tomatoes 34, pumpkins 55, watermelons 85, eggs 7 and milk 11. Seeds, animals, feed and plots cost what they did, and lettuce still sells for 4. Crops already growing sell at the new price.
+- **A leaderboard's top 3 pay 30, 20 and 10 coins.** 1st place on a game's leaderboard pays 30 coins (was 50), 2nd pays 20 (was 25) and 3rd still pays 10. Nobody loses coins already paid: what a board paid you before counts, so if you were paid 25 for 2nd, reaching 1st now pays 5, and if you were paid 50 for 1st, it pays nothing more. Winning 1st back still pays 25, then 10. The Coins screen's podium shows the new amounts.
+
 ## [2.14.68] - 2026-11-30
 
 ### Changed
