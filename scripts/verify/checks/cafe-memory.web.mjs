@@ -125,18 +125,31 @@ try {
     await expect("bot: the first card turns over and it's still my turn", Promise.resolve((await label(5)).includes("turned over") && (await text("cafe-local-turn")) === "Your turn"));
     await tap("cafe-card-5");
     await expect("bot: a face-up card does nothing", Promise.resolve((await faceDown()).length === CARDS - 1));
-    await tap("cafe-card-6");
-    // Let the card finish turning over (the clock is held) before looking.
-    await page.clock.runFor(400);
-    await page.screenshot({ path: `${OUT}/bot-second-card.png` });
-    const matched = (await label(5)).includes("your pair");
-    if (matched) {
-      await expect("bot: a pair stays up and it's my turn again", Promise.resolve((await label(6)).includes("your pair") && (await text("cafe-local-turn")) === "Your turn"));
-    } else {
-      await expect("bot: two that differ show for a moment", Promise.resolve((await label(6)).includes("no match")));
+    // The deal is random, so two cards can be a pair: that keeps the turn, so
+    // turn over two more until two differ, and check the miss every run.
+    let first = 5;
+    let missed = null;
+    for (let turn = 0; turn < CARDS / 2 && missed === null; turn++) {
+      if (turn > 0) {
+        first = (await faceDown())[0];
+        await tap(`cafe-card-${first}`);
+      }
+      const second = (await faceDown())[0];
+      await tap(`cafe-card-${second}`);
+      // Let the card finish turning over (the clock is held) before looking.
+      await page.clock.runFor(400);
+      if (turn === 0) await page.screenshot({ path: `${OUT}/bot-second-card.png` });
+      if ((await label(first)).includes("your pair")) {
+        await expect("bot: a pair stays up and it's my turn again", Promise.resolve((await label(second)).includes("your pair") && (await text("cafe-local-turn")) === "Your turn"));
+      } else missed = [first, second];
+    }
+    await expect("bot: two cards that differ came up", Promise.resolve(missed !== null));
+    if (missed) {
+      const [a, b] = missed;
+      await expect("bot: two that differ show for a moment", Promise.resolve((await label(b)).includes("no match")));
       await expect("bot: then it's the Bot's", turnSays("Bot's turn"));
       await page.clock.runFor(1_500);
-      await expect("bot: and they turn back", Promise.resolve((await label(5)).includes("face down") && (await label(6)).includes("face down")));
+      await expect("bot: and they turn back", Promise.resolve((await label(a)).includes("face down") && (await label(b)).includes("face down")));
       // The Bot thinks before each card, and goes again on a pair.
       let replied = false;
       for (let tries = 0; tries < 80 && !replied; tries++) {
@@ -163,7 +176,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Memory Match: each seeded board shows at iPhone SE and Pro Max sizes with all 24 cards at 44pt or more; against the Bot a finger outlines a card, the first card turns over and keeps the turn, a face-up card is ignored, two that differ show and turn back, the Bot takes its turn, and Back asks first."
+    ? "Café Memory Match: each seeded board shows at iPhone SE and Pro Max sizes with all 24 cards at 44pt or more; against the Bot a finger outlines a card, the first card turns over and keeps the turn, a face-up card is ignored, any pair stays up and keeps the turn, two that differ show and turn back, the Bot takes its turn, and Back asks first."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
