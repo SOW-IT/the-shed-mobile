@@ -770,6 +770,22 @@ describe("one swipe is one roughly straight stroke", () => {
     expect(state.combos).toBe(0);
   });
 
+  test("tight circles that never get far from where they began cutting go blunt, and stop cutting", () => {
+    // Fast 8 px circles drifting 16 px right: never 28 px from the start, so
+    // the swipe's direction is never set. Only the last turns reach the tomato.
+    const turns = 8;
+    const n = 24;
+    const spin = Array.from({ length: turns * n + 1 }, (_, i) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+      return [100 + (16 * i) / (turns * n) + 8 * Math.cos(a), 300 + 8 * Math.sin(a)] as const;
+    });
+    const state = hanging([[124 + KINDS.tomato.r - 3, 300]]);
+    stroke(state, spin, 0.4, 1, false);
+    expect(state.strokes.find((s) => s.touch === 1)?.blunt).toBe(true);
+    expect(state.sliced).toBe(0);
+    bladeUp(state, 1);
+  });
+
   test("a zigzag without lifting cuts only on its first leg, and that's no combo", () => {
     // Two tomatoes on the first leg, one on each later leg.
     const state = hanging([[105, 215], [275, 245], [190, 290], [190, 350]]);

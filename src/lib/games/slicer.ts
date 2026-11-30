@@ -66,6 +66,13 @@ export const SLICER = {
    */
   aimTravel: 28,
   /**
+   * ...and a stroke whose path runs this far (board px) from where it began
+   * to cut, without getting SLICER.aimTravel away, is going round in tight
+   * circles, not swiping: it's blunt as well. A half circle across 28 px is
+   * about 44 px of path, so arcs get their aim long before this.
+   */
+  aimPath: 56,
+  /**
    * ...and once the path heads more than this many degrees off that
    * direction, the swipe is over: the blade is blunt until the finger lifts.
    * Gentle curves stay inside it; a circle, a zigzag or a fast scribble
@@ -198,7 +205,9 @@ export type Stroke = {
   chainAt: number;
   /** Cutting has begun here, and the swipe's heading is read from (stepX, stepY). */
   aiming: boolean;
+  /** Where it began to cut, and how far it had travelled by then. */
   startX: number;
+  startTravel: number;
   startY: number;
   stepX: number;
   stepY: number;
@@ -284,6 +293,7 @@ export const newSlicer = (width: number, height: number, seed: number): SlicerSt
     chainAt: 0,
     aiming: false,
     startX: 0,
+    startTravel: 0,
     startY: 0,
     stepX: 0,
     stepY: 0,
@@ -749,7 +759,8 @@ const staysStraight = (stroke: Stroke, x: number, y: number) => {
     const ax = x - stroke.startX;
     const ay = y - stroke.startY;
     const far = Math.hypot(ax, ay);
-    if (far < SLICER.aimTravel) return true;
+    // Not far yet: fine, unless it's been going round in tight circles.
+    if (far < SLICER.aimTravel) return stroke.travel - stroke.startTravel < SLICER.aimPath;
     stroke.aimX = ax / far;
     stroke.aimY = ay / far;
     stroke.stepX = x;
@@ -800,6 +811,7 @@ export const bladeMove = (state: SlicerState, touch: number, x: number, y: numbe
     stroke.aiming = true;
     stroke.startX = stroke.lastX;
     stroke.startY = stroke.lastY;
+    stroke.startTravel = stroke.travel - length;
   }
   if (!staysStraight(stroke, x, y)) {
     // Turned too far: this swipe is over, and so is its combo.
