@@ -32,6 +32,10 @@ import {
 
 const ORG_CARD_WIDTH = 340;
 const SEARCH_DEBOUNCE_MS = 250;
+// The colour stripe down a card's left edge. It's set beside t.surfaceEdge,
+// after it: on web the edge's 1pt borderWidth is an inline style, and it beat
+// a stripe width kept in the stylesheet, so the stripe came out 1pt wide.
+const STRIPE = 4;
 
 type Focus = { email: string; name: string | null };
 
@@ -205,7 +209,7 @@ export default function OrgChartScreen() {
                     style={[
                       styles.deptCard,
                       t.surfaceEdge,
-                      { backgroundColor: t.card, borderLeftColor: t.primary },
+                      { backgroundColor: t.card, borderLeftWidth: STRIPE, borderLeftColor: t.primary },
                     ]}
                   >
                     {shown.staff.map((member) => (
@@ -247,7 +251,7 @@ export default function OrgChartScreen() {
                         style={[
                           styles.deptCard,
                           t.surfaceEdge,
-                          { backgroundColor: t.card, borderLeftColor: dept.colour ?? t.primary },
+                          { backgroundColor: t.card, borderLeftWidth: STRIPE, borderLeftColor: dept.colour ?? t.primary },
                         ]}
                       >
                         <Text style={[typography.label, { color: t.faint }]}>{dept.name}</Text>
@@ -287,6 +291,7 @@ export default function OrgChartScreen() {
                         t.surfaceEdge,
                         {
                           backgroundColor: t.card,
+                          borderLeftWidth: STRIPE,
                           borderLeftColor: universityColour(u.name) ?? t.primary,
                         },
                       ]}
@@ -332,7 +337,6 @@ const styles = StyleSheet.create({
   },
   deptCard: {
     borderRadius: radius.lg,
-    borderLeftWidth: 4,
     paddingHorizontal: spacing.lg - 2,
     paddingVertical: spacing.lg - 2,
     gap: spacing.sm + 2,

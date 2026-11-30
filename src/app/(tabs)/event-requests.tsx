@@ -19,15 +19,12 @@ import {
 } from "@/components/events/EventRequestRow";
 import { EVENT_REQUEST_ICON } from "@/components/events/eventRequestIcon";
 import {
-  Card,
+  EmptyState,
   FooterAction,
   LoadingState,
-  Muted,
   Screen,
-  Txt,
 } from "@/components/ui";
 import { useLandingTab } from "@/hooks/useLandingTab";
-import { typography } from "@/theme";
 import { staffOnlyMessage } from "@shared/staffOnly";
 import { HOME_LINKS } from "@shared/homeContent";
 
@@ -139,11 +136,8 @@ export default function EventRequestsScreen() {
   if (me === null) return <Redirect href={HOME_LINKS.signedOut} />;
   if (!staff) {
     return (
-      <ChromeScreen>
-        <Card>
-          <Txt style={typography.section}>Event Requests</Txt>
-          <Muted>{staffOnlyMessage("Event", me)}</Muted>
-        </Card>
+      <ChromeScreen header={{ title: "Event Requests", icon: EVENT_REQUEST_ICON.outline }}>
+        <EmptyState icon={EVENT_REQUEST_ICON.outline} title="For SOW staff" message={staffOnlyMessage("Event", me)} />
       </ChromeScreen>
     );
   }

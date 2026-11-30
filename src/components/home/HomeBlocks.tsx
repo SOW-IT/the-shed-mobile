@@ -36,6 +36,9 @@ const iconOr = (name: string | undefined, fallback: IconName): IconName =>
   name && name in Ionicons.glyphMap ? (name as IconName) : fallback;
 
 const open = (url: string) => void openExternalLink(url);
+// Set beside t.surfaceEdge, after it: on web the edge's inline 1pt
+// borderWidth beat a stripe width kept in the stylesheet.
+const CAMPUS_STRIPE = 4;
 
 export function HomeBlocks({ blocks }: { blocks: HomeBlock[] }) {
   return (
@@ -286,6 +289,7 @@ const Campuses = ({ campuses }: { campuses: HomeCampus[] }) => {
               t.surfaceEdge,
               {
                 backgroundColor: t.card,
+                borderLeftWidth: CAMPUS_STRIPE,
                 borderLeftColor: universityColour(campus.name) ?? t.primary,
               },
               pressed && { opacity: 0.6 },
@@ -507,7 +511,6 @@ const styles = StyleSheet.create({
   linkRowName: { fontSize: 15 },
   connectCard: {
     borderRadius: radius.lg,
-    borderLeftWidth: 4,
     paddingHorizontal: spacing.lg - 2,
     paddingVertical: spacing.lg - 2,
     gap: spacing.sm,
