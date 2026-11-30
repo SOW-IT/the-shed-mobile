@@ -2,6 +2,7 @@ import { useOffline } from "@/hooks/useOffline";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
 import { bestFigures } from "@/lib/games/leaderboardHub";
+import { cardPlayingLine, fittingLine } from "@/lib/games/playingCard";
 import { menuBack, type LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
@@ -11,7 +12,7 @@ import { useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
-import { GAME_IDS, GAME_INFO, playingLine, type GameId } from "../../../shared/games";
+import { GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
 import { shortName } from "../../../shared/names";
 import { useSavedNames } from "./useSavedNames";
 import { CoinCounter } from "./CoinCounter";
@@ -137,15 +138,28 @@ export const GamesPanelHeader = ({
 );
 
 const FACE = 26;
+/** A card's logo badge, and how far it hangs out past the card's corner. */
+const BADGE = 28;
+const BADGE_OUT = 8;
 
-/** Who's in a game right now: their World faces (a card says their names aloud, in its label). */
+/** About how wide a character of the playing line is, to choose the sentence that fits. */
+const PLAYING_CHAR = 6.4;
+
+/**
+ * Who's in a game right now: up to three World faces overlapping, the newest
+ * in front, then who in words ("Sam and 3 others are playing"), on one line.
+ * The card says the whole sentence aloud, in its label.
+ */
 const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (name: string) => string; testID: string }) => {
   const art = useAvatarArt(entry.players.some((p) => p.look !== null));
+  const [room, setRoom] = useState(0);
+  const line = cardPlayingLine(entry.players.map((p) => nameOf(p.name)), entry.count, entry.more);
+  const shown = entry.players.slice(0, PLAYING_SHOWN);
   return (
-    <View style={styles.playing} testID={testID}>
+    <View style={styles.playing} testID={testID} importantForAccessibility="no-hide-descendants">
       <View style={styles.faces}>
-        {entry.players.map((p, i) => (
-          <View key={p.id} style={[styles.face, i > 0 && styles.faceOver]}>
+        {shown.map((p, i) => (
+          <View key={p.id} style={[styles.face, i > 0 && styles.faceOver, { zIndex: shown.length - i }]}>
             {art && p.look ? (
               <art.CharacterHead look={p.look} size={FACE - 4} />
             ) : (
@@ -154,6 +168,16 @@ const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (nam
           </View>
         ))}
       </View>
+      {line ? (
+        <Text
+          style={styles.playingText}
+          numberOfLines={1}
+          onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
+          testID={`${testID}-line`}
+        >
+          {room > 0 ? fittingLine(line, room, PLAYING_CHAR) : line.short}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -241,8 +265,10 @@ type Card = {
 };
 
 /**
- * One game in the grid: its icon and name on the left, and at the top right
- * your best with your place on its board under it. The whole card is the button.
+ * One game in the grid. Its logo hangs off the card's top left corner, like
+ * a badge. Then its name, with your best on the same line at the right and
+ * your place on its board under that, and under the name who's playing now.
+ * The whole card is the button.
  */
 const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
   const { figures } = card;
@@ -259,9 +285,10 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
         style={({ pressed }) => [styles.card, pressed && styles.rowPressed]}
       >
         <View style={styles.cardTop}>
-          <View style={styles.icon}>
-            <Ionicons name={card.icon} size={19} color={glass.text} />
-          </View>
+          {/* A long name wraps to a second line before anything shrinks; the score keeps its width. */}
+          <Text style={styles.cardTitle} numberOfLines={2} testID={`${card.testID}-title`}>
+            {card.title}
+          </Text>
           {figures ? (
             <View style={styles.figures}>
               <Text style={styles.cardBest} numberOfLines={1} testID={`${card.testID}-best`}>
@@ -275,10 +302,10 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
             </View>
           ) : null}
         </View>
-        <Text style={styles.cardTitle} numberOfLines={2}>
-          {card.title}
-        </Text>
-        {card.playing ? <View style={styles.cardPlaying}>{card.playing}</View> : null}
+        {card.playing ?? null}
+        <View style={styles.cardBadge} pointerEvents="none" testID={`${card.testID}-badge`}>
+          <Ionicons name={card.icon} size={15} color={hud.onAccent} />
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -486,7 +513,8 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
   rowNote: { fontSize: 12.5, color: glass.muted, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  playing: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  playing: { flexDirection: "row", alignItems: "center", gap: 6 },
+  playingText: { flex: 1, fontSize: 12, color: glass.text, fontWeight: "700" },
   faces: { flexDirection: "row" },
   face: {
     width: FACE,
@@ -504,17 +532,29 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: worldColours.lawn },
   dotOff: { backgroundColor: glass.muted },
   statusText: { fontSize: 12, color: glass.text, fontWeight: "800" },
-  gridRow: { flexDirection: "row", gap: 6 },
+  // Room above each row for its cards' badges, which hang off their corners.
+  gridRow: { flexDirection: "row", gap: 6, paddingTop: BADGE_OUT },
   cardSlot: { flex: 1, flexBasis: 0 },
-  card: { flex: 1, minHeight: 88, gap: 8, padding: 10, borderRadius: 16, backgroundColor: glass.row },
-  cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 6 },
-  figures: { flexShrink: 1, alignItems: "flex-end" },
+  card: { flex: 1, minHeight: 64, gap: 8, padding: 10, borderRadius: 16, backgroundColor: glass.row },
+  cardBadge: {
+    position: "absolute",
+    top: -BADGE_OUT,
+    left: -BADGE_OUT,
+    width: BADGE,
+    height: BADGE,
+    borderRadius: BADGE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: hud.accent,
+    borderWidth: 2,
+    borderColor: glass.panelSolid,
+  },
+  // The name starts clear of the badge.
+  cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 6, paddingLeft: BADGE - BADGE_OUT },
+  figures: { flexShrink: 0, alignItems: "flex-end" },
   cardBest: { fontFamily: fonts.display, fontSize: 16, color: glass.text, fontVariant: ["tabular-nums"] },
   cardPlace: { fontSize: 12.5, color: glass.muted, fontWeight: "800" },
-  // Right under the icon, so the names in a row line up whatever else a card holds.
-  cardTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
-  // Who's playing sinks to the card's foot.
-  cardPlaying: { marginTop: "auto" },
+  cardTitle: { flexShrink: 1, fontFamily: fonts.display, fontSize: 16, color: glass.text },
   waiting: { fontSize: 12.5, lineHeight: 17, color: glass.muted, fontWeight: "600", paddingHorizontal: 6, paddingTop: 4 },
   notice: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.card, ...ink },
   noticeText: { fontFamily: fonts.display, fontSize: 14, color: hud.forest },
