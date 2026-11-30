@@ -82,7 +82,7 @@ appId: au.org.sow.theshed
     id: game-over
 # One swipe, one lane, in slow motion on a first stretch with nothing on it
 # (?drill=lanes, test builds only), however long the driver takes.
-- openLink: "theshedmobile://games/chase?drill=lanes&slow=0.08"
+- openLink: "theshedmobile://games/chase?drill=lanes&slow=0.04"
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
