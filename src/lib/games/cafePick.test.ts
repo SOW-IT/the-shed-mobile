@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DOTS_BOXES, dropRow, newBoard } from "../../../shared/cafeGames";
-import { columnAt, crossOf, dotsLayout, fiveLayout, fivePointAt, fourLayout, layoutFor, lineEnds, moveAt, nearestLine, reversiLayout, reversiSquareAt, ticTacToeCellAt, ticTacToeLayout, TRAY_BORDER } from "./cafePick";
+import { columnAt, crossOf, dotsLayout, fiveLayout, fivePointAt, fourLayout, layoutFor, lineEnds, mancalaLayout, mancalaPitAt, mancalaSpot, moveAt, nearestLine, reversiLayout, reversiSquareAt, ticTacToeCellAt, sowingMs, sowStepMs, ticTacToeLayout, TRAY_BORDER } from "./cafePick";
 
 const SIZE = 360;
 const H_LINES = (DOTS_BOXES + 1) * DOTS_BOXES;
@@ -153,5 +153,60 @@ describe("reversi", () => {
     const small = reversiLayout(240);
     expect(small.cell * small.n + small.pad * 2 + TRAY_BORDER * 2).toBeLessThanOrEqual(240);
     expect(small.disc).toBeGreaterThan(20);
+  });
+});
+
+describe("mancala", () => {
+  const layout = mancalaLayout(SIZE);
+  const inner = TRAY_BORDER + layout.pad;
+  const middle = (index: number, on = layout) => {
+    const spot = mancalaSpot(on, index);
+    return { x: TRAY_BORDER + on.pad + spot.x + spot.w / 2, y: TRAY_BORDER + on.pad + spot.y + spot.h / 2 };
+  };
+
+  test("stands on end, sowing counter-clockwise: the near pits down the left into the store at the bottom, the far ones up the right", () => {
+    expect(mancalaSpot(layout, 0)).toMatchObject({ x: 0 });
+    expect(mancalaSpot(layout, 5).y).toBeGreaterThan(mancalaSpot(layout, 0).y);
+    expect(mancalaSpot(layout, 6).y).toBeGreaterThan(mancalaSpot(layout, 5).y);
+    expect(mancalaSpot(layout, 7).x).toBeGreaterThan(0);
+    expect(mancalaSpot(layout, 7).y).toBe(mancalaSpot(layout, 5).y);
+    expect(mancalaSpot(layout, 12).y).toBe(mancalaSpot(layout, 0).y);
+    expect(mancalaSpot(layout, 13).y).toBe(0);
+    expect(mancalaSpot(layout, 13).w).toBe(layout.width);
+  });
+
+  test("turns round for the second player, so their pits are nearest them", () => {
+    const theirs = mancalaLayout(SIZE, "b");
+    expect(mancalaSpot(theirs, 7)).toMatchObject({ x: 0, y: mancalaSpot(layout, 0).y });
+    expect(mancalaSpot(theirs, 13).y).toBe(mancalaSpot(layout, 6).y);
+    expect(mancalaPitAt(theirs, middle(7, theirs).x, middle(7, theirs).y)).toBe(7);
+    expect(mancalaPitAt(theirs, middle(0, theirs).x, middle(0, theirs).y)).toBe(0);
+  });
+
+  test("finds the pit under the finger, not a store or off the board, and only takes a pit with stones of the player whose turn it is", () => {
+    for (let pit = 0; pit < 13; pit++) if (pit !== 6) expect(mancalaPitAt(layout, middle(pit).x, middle(pit).y)).toBe(pit);
+    expect(mancalaPitAt(layout, middle(6).x, middle(6).y)).toBeNull();
+    expect(mancalaPitAt(layout, middle(13).x, middle(13).y)).toBeNull();
+    expect(mancalaPitAt(layout, -1, inner + 80)).toBeNull();
+    const shape = layoutFor("mancala", SIZE);
+    const board = newBoard("mancala");
+    expect(moveAt(shape, board, middle(2).x, middle(2).y)).toBe(2);
+    expect(moveAt(shape, board, middle(9).x, middle(9).y)).toBeNull();
+    expect(moveAt(shape, { ...board, turn: "b" }, middle(9).x, middle(9).y)).toBe(9);
+    expect(moveAt(shape, { ...board, cells: board.cells.map((n, i) => (i === 2 ? 0 : n)) }, middle(2).x, middle(2).y)).toBeNull();
+  });
+
+  test("fits a phone: every pit 44pt or more each way, even on an iPhone SE", () => {
+    const small = mancalaLayout(260);
+    expect(small.colW).toBeGreaterThanOrEqual(44);
+    expect(small.pitH).toBeGreaterThanOrEqual(44);
+    expect(small.width + small.pad * 2 + TRAY_BORDER * 2).toBeLessThanOrEqual(260);
+  });
+
+  test("shows a sowing a stone at a time, in two seconds or less", () => {
+    expect(sowStepMs(4)).toBe(170);
+    expect(sowStepMs(40)).toBe(70);
+    expect(sowingMs(4)).toBe(680);
+    expect(sowingMs(12)).toBeLessThanOrEqual(2000);
   });
 });

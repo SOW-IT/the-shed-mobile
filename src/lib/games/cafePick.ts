@@ -1,4 +1,5 @@
-import { DOTS_BOXES, DOTS_LINES, dotLine, dropRow, gridOf, type CafeBoard, type CafeGameKind } from "../../../shared/cafeGames";
+import { DOTS_BOXES, DOTS_LINES, dotLine, dropRow, gridOf, type CafeBoard, type CafeGameKind, type Side } from "../../../shared/cafeGames";
+import { firstPit, MANCALA_PITS, ownsPit, storeOf } from "../../../shared/cafeMancala";
 import { flipsFor, REVERSI_SIZE } from "../../../shared/cafeReversi";
 
 export const TRAY_BORDER = 2.5;
@@ -8,6 +9,8 @@ export type TicTacToeLayout = { pad: number; gap: number; cell: number; pitch: n
 export type DotsLayout = { pad: number; step: number; span: number };
 export type FiveLayout = { pad: number; cell: number; n: number; span: number; stone: number };
 export type ReversiLayout = { pad: number; cell: number; n: number; span: number; disc: number };
+/** Mancala stands on end: `near`'s pits run down the left and into their store at the bottom, the other's up the right into theirs at the top. */
+export type MancalaLayout = { pad: number; gap: number; colW: number; pitH: number; storeH: number; width: number; height: number; near: Side };
 
 export const fourLayout = (size: number): FourLayout => {
   const { width, height } = gridOf("fourInARow");
@@ -46,6 +49,49 @@ export const reversiLayout = (size: number): ReversiLayout => {
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 const within = (x: number, y: number, outerWidth: number, outerHeight: number) => x >= 0 && y >= 0 && x <= outerWidth && y <= outerHeight;
+
+export const mancalaLayout = (size: number, near: Side = "a"): MancalaLayout => {
+  const pad = 9;
+  const gap = 4;
+  const width = Math.floor(size - pad * 2 - TRAY_BORDER * 2);
+  const colW = Math.floor((width - gap) / 2);
+  const pitH = clamp(Math.round(size * 0.17), 44, 58);
+  const storeH = Math.round(pitH * 0.82);
+  return { pad, gap, colW, pitH, storeH, width: colW * 2 + gap, height: storeH * 2 + pitH * MANCALA_PITS + gap * (MANCALA_PITS + 1), near };
+};
+
+const markOfSide = (side: Side) => (side === "a" ? 1 : 2);
+const farOf = (side: Side): Side => (side === "a" ? "b" : "a");
+
+/** How long each stone of a sowing shows for: slower for a short one, quicker for a long one, about two seconds at most. */
+export const sowStepMs = (frames: number) => Math.floor(clamp(2000 / Math.max(frames, 1), 70, 170));
+/** How long a sowing of `frames` takes to show. */
+export const sowingMs = (frames: number) => frames * sowStepMs(frames);
+
+/** Where a pit or store sits inside the board's padding. */
+export const mancalaSpot = (layout: MancalaLayout, index: number) => {
+  const { gap, colW, pitH, storeH, width, near } = layout;
+  const nearMark = markOfSide(near);
+  const farMark = markOfSide(farOf(near));
+  if (index === storeOf(farMark)) return { x: 0, y: 0, w: width, h: storeH };
+  if (index === storeOf(nearMark)) return { x: 0, y: storeH + gap + MANCALA_PITS * (pitH + gap), w: width, h: storeH };
+  const mine = ownsPit(nearMark, index);
+  const row = mine ? index - firstPit(nearMark) : MANCALA_PITS - 1 - (index - firstPit(farMark));
+  return { x: mine ? 0 : colW + gap, y: storeH + gap + row * (pitH + gap), w: colW, h: pitH };
+};
+
+/** The pit under a finger (relative to the board's outer edge), or null over a store or off the board. */
+export const mancalaPitAt = (layout: MancalaLayout, x: number, y: number) => {
+  const inner = TRAY_BORDER + layout.pad;
+  if (!within(x, y, inner * 2 + layout.width, inner * 2 + layout.height)) return null;
+  const top = inner + layout.storeH + layout.gap / 2;
+  const row = Math.floor((y - top) / (layout.pitH + layout.gap));
+  if (row < 0 || row >= MANCALA_PITS) return null;
+  const left = x - inner < layout.colW + layout.gap / 2;
+  const nearMark = markOfSide(layout.near);
+  return left ? firstPit(nearMark) + row : firstPit(markOfSide(farOf(layout.near))) + MANCALA_PITS - 1 - row;
+};
+
 
 const slotAt = (offset: number, pitch: number, count: number) => clamp(Math.floor(offset / pitch), 0, count - 1);
 
@@ -113,9 +159,11 @@ export type CafeLayout =
   | { kind: "ticTacToe"; layout: TicTacToeLayout }
   | { kind: "dotsAndBoxes"; layout: DotsLayout }
   | { kind: "fiveInARow"; layout: FiveLayout }
-  | { kind: "reversi"; layout: ReversiLayout };
+  | { kind: "reversi"; layout: ReversiLayout }
+  | { kind: "mancala"; layout: MancalaLayout };
 
-export const layoutFor = (kind: CafeGameKind, size: number): CafeLayout => {
+export const layoutFor = (kind: CafeGameKind, size: number, near: Side = "a"): CafeLayout => {
+  if (kind === "mancala") return { kind, layout: mancalaLayout(size, near) };
   if (kind === "fourInARow") return { kind, layout: fourLayout(size) };
   if (kind === "ticTacToe") return { kind, layout: ticTacToeLayout(size) };
   if (kind === "dotsAndBoxes") return { kind, layout: dotsLayout(size) };
@@ -128,6 +176,7 @@ const spotAt = (shape: CafeLayout, x: number, y: number) => {
   if (shape.kind === "ticTacToe") return ticTacToeCellAt(shape.layout, x, y);
   if (shape.kind === "dotsAndBoxes") return nearestLine(shape.layout, x, y);
   if (shape.kind === "reversi") return reversiSquareAt(shape.layout, x, y);
+  if (shape.kind === "mancala") return mancalaPitAt(shape.layout, x, y);
   return fivePointAt(shape.layout, x, y);
 };
 
@@ -136,6 +185,7 @@ export const moveAt = (shape: CafeLayout, board: Pick<CafeBoard, "cells"> & Part
   if (spot === null) return null;
   if (shape.kind === "fourInARow") return dropRow(board.cells, spot) === null ? null : spot;
   if (shape.kind === "reversi") return flipsFor(board.cells, spot, board.turn === "b" ? 2 : 1).length > 0 ? spot : null;
+  if (shape.kind === "mancala") return ownsPit(board.turn === "b" ? 2 : 1, spot) && board.cells[spot] > 0 ? spot : null;
   return board.cells[spot] === 0 ? spot : null;
 };
 
