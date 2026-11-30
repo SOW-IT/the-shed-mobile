@@ -16,7 +16,7 @@ appId: au.org.sow.theshed
     timeout: 20000
 - assertVisible: "No score yet"
 - takeScreenshot: "${OUT}/check-leaderboard-hub"
-# A row opens that game's board: its title, its place among the games, its podium.
+# A row opens that game's board: its title, the row of game logos, its podium.
 - tapOn:
     id: leaderboard-hub-runner
 - extendedWaitUntil:
@@ -25,7 +25,10 @@ appId: au.org.sow.theshed
     timeout: 20000
 - assertVisible: "Play Mystic Man"
 - assertVisible:
-    id: leaderboard-position
+    id: leaderboard-logos
+- assertVisible:
+    id: leaderboard-logo-runner
+    selected: true
 - extendedWaitUntil:
     visible:
       id: leaderboard-podium
@@ -45,12 +48,22 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Play Mystic Man"
     timeout: 10000
-# The step button, then back to the hub.
+# A tap on a game's logo opens its board, and that logo is the lit one.
 - tapOn:
-    id: leaderboard-next
+    id: leaderboard-logo-hop
 - extendedWaitUntil:
-    visible: "Play Flap"
+    visible: "Play Hop"
     timeout: 10000
+- assertVisible:
+    id: leaderboard-logo-hop
+    selected: true
+- takeScreenshot: "${OUT}/check-leaderboard-logo-tap"
+- tapOn:
+    id: leaderboard-logo-shooter
+- extendedWaitUntil:
+    visible: "Play Sky Shooter"
+    timeout: 10000
+# Then back to the hub.
 - tapOn:
     id: leaderboard-back
 - extendedWaitUntil:
