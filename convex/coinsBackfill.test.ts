@@ -47,19 +47,19 @@ const gameRows = (t: T) =>
   t.run(async (ctx) => (await ctx.db.query("coinLedger").take(100)).filter((row) => row.kind === "game"));
 
 describe("paying the standing top 3", () => {
-  test("1st, 2nd and 3rd are paid 50, 25 and 10, and 4th nothing", async () => {
+  test("1st, 2nd and 3rd are paid 30, 20 and 10, and 4th nothing", async () => {
     const t = newConvex();
     await standing(t, BEN, "flappy", 900);
     await standing(t, CARA, "flappy", 800);
     await standing(t, DAN, "flappy", 700);
     await standing(t, ANNA, "flappy", 600);
     await backfill(t);
-    expect(await balances(t, [BEN, CARA, DAN, ANNA])).toEqual([START_COINS + 50, START_COINS + 25, START_COINS + 10, START_COINS]);
+    expect(await balances(t, [BEN, CARA, DAN, ANNA])).toEqual([START_COINS + 30, START_COINS + 20, START_COINS + 10, START_COINS]);
     const board = boardOf("flappy");
     expect(await gameRows(t)).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ email: BEN, delta: 50, place: 1, board, game: "flappy", runId: `backfill:${board}:${BEN}` }),
-        expect.objectContaining({ email: CARA, delta: 25, place: 2, board, runId: `backfill:${board}:${CARA}` }),
+        expect.objectContaining({ email: BEN, delta: 30, place: 1, board, game: "flappy", runId: `backfill:${board}:${BEN}` }),
+        expect.objectContaining({ email: CARA, delta: 20, place: 2, board, runId: `backfill:${board}:${CARA}` }),
         expect.objectContaining({ email: DAN, delta: 10, place: 3, board, runId: `backfill:${board}:${DAN}` }),
       ])
     );
@@ -84,8 +84,8 @@ describe("paying the standing top 3", () => {
     expect(board.top.map((row) => row.rank)).toEqual([1, 1, 3, 4, 4]);
     await backfill(t);
     expect(await balances(t, [BEN, CARA, DAN, ANNA, EVE])).toEqual([
-      START_COINS + 50 + 50,
-      START_COINS + 50 + 25,
+      START_COINS + 30 + 30,
+      START_COINS + 30 + 20,
       START_COINS + 10 + 10,
       START_COINS,
       START_COINS + 10,
@@ -98,7 +98,7 @@ describe("paying the standing top 3", () => {
     await standing(t, DAN, "flappy", 700);
     await standing(t, EVE, "flappy", 600);
     // Ben's new best pays 1st, and Anna's 3rd (10), the way 2.12.49 pays.
-    expect((await submit(t, BEN, "flappy", 900)).coins).toMatchObject([{ coins: 50, place: 1 }]);
+    expect((await submit(t, BEN, "flappy", 900)).coins).toMatchObject([{ coins: 30, place: 1 }]);
     expect((await submit(t, ANNA, "flappy", 750)).coins).toMatchObject([{ coins: 10, place: 3 }]);
     // Then Cara's best goes, as when someone deletes their account: Anna is 2nd.
     await t.run(async (ctx) => {
@@ -109,11 +109,11 @@ describe("paying the standing top 3", () => {
       await ctx.db.delete("gameScores", cara!._id);
     });
     await backfill(t);
-    // Ben is still 1st and has had his 50; Anna is owed 15 more for 2nd; Dan, 3rd, 10.
-    expect(await balances(t, [BEN, ANNA, DAN, EVE])).toEqual([START_COINS + 50, START_COINS + 25, START_COINS + 10, START_COINS]);
+    // Ben is still 1st and has had his 30; Anna is owed 10 more for 2nd; Dan, 3rd, 10.
+    expect(await balances(t, [BEN, ANNA, DAN, EVE])).toEqual([START_COINS + 30, START_COINS + 20, START_COINS + 10, START_COINS]);
     const rows = await gameRows(t);
     expect(rows.filter((row) => row.email === BEN)).toHaveLength(1);
-    expect(rows).toContainEqual(expect.objectContaining({ email: ANNA, delta: 15, place: 2, runId: `backfill:${boardOf("flappy")}:${ANNA}` }));
+    expect(rows).toContainEqual(expect.objectContaining({ email: ANNA, delta: 10, place: 2, runId: `backfill:${boardOf("flappy")}:${ANNA}` }));
   });
 
   test("a second run pays nothing, even if the done mark were lost", async () => {
@@ -123,7 +123,7 @@ describe("paying the standing top 3", () => {
     await standing(t, DAN, "runner", 3000);
     await backfill(t);
     const paid = await balances(t, [BEN, CARA, DAN]);
-    expect(paid).toEqual([START_COINS + 50, START_COINS + 25, START_COINS + 50]);
+    expect(paid).toEqual([START_COINS + 30, START_COINS + 20, START_COINS + 30]);
     const rows = await gameRows(t);
     expect(await t.run((ctx) => ctx.db.query("oneOffRuns").take(10))).toMatchObject([{ name: TOP3_BACKFILL }]);
 
@@ -140,13 +140,37 @@ describe("paying the standing top 3", () => {
     expect(await gameRows(t)).toEqual(rows);
   });
 
+  test("a rerun after the amounts changed pays nothing to anyone the first run paid 50, 25 or 10", async () => {
+    const t = newConvex();
+    await standing(t, BEN, "flappy", 900);
+    await standing(t, CARA, "flappy", 800);
+    await standing(t, DAN, "flappy", 700);
+    const board = boardOf("flappy");
+    // What the first run paid, when 1st, 2nd and 3rd paid 50, 25 and 10.
+    await t.run(async (ctx) => {
+      for (const [email, delta, place] of [
+        [BEN, 50, 1],
+        [CARA, 25, 2],
+        [DAN, 10, 3],
+      ] as const) {
+        await ctx.db.insert("worldWallets", { email, balance: START_COINS + delta, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] });
+        await ctx.db.insert("coinLedger", { email, delta, kind: "game", runId: `backfill:${board}:${email}`, game: "flappy", place, board, at: 0 });
+      }
+    });
+    const rows = await gameRows(t);
+    // With no done mark, the job runs again: nobody is owed anything, and nothing is taken back.
+    await backfill(t);
+    expect(await balances(t, [BEN, CARA, DAN])).toEqual([START_COINS + 50, START_COINS + 25, START_COINS + 10]);
+    expect(await gameRows(t)).toEqual(rows);
+  });
+
   test("a board with fewer than 3 people pays the places it has, and an empty one nothing", async () => {
     const t = newConvex();
     await standing(t, BEN, "flappy", 900);
     await standing(t, CARA, "shooter", 5000);
     await standing(t, DAN, "shooter", 4000);
     await backfill(t);
-    expect(await balances(t, [BEN, CARA, DAN, ANNA])).toEqual([START_COINS + 50, START_COINS + 50, START_COINS + 25, START_COINS]);
+    expect(await balances(t, [BEN, CARA, DAN, ANNA])).toEqual([START_COINS + 30, START_COINS + 30, START_COINS + 20, START_COINS]);
     expect((await gameRows(t)).map((row) => row.board).sort()).toEqual([boardOf("flappy"), boardOf("shooter"), boardOf("shooter")].sort());
   });
 

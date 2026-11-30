@@ -26,7 +26,7 @@ const STEP_HEIGHTS = [44, 32, 22];
 
 const Arrow = () => <Ionicons name="arrow-forward" size={16} color={hud.primary} />;
 
-/** A coin and how many: "+50", or just the coin when it depends. */
+/** A coin and how many: "+30", or just the coin when it depends. */
 const Earn = ({ coins }: { coins: number | null }) => (
   <View style={styles.earn}>
     <GoldCoin size={18} />

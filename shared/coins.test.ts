@@ -4,8 +4,8 @@ import { SCORES_RESET_AT } from "./games";
 
 describe("coins for a place", () => {
   test.each([
-    [1, 50],
-    [2, 25],
+    [1, 30],
+    [2, 20],
     [3, 10],
     [4, 0],
     [500, 0],
@@ -15,13 +15,36 @@ describe("coins for a place", () => {
 
   test("climbing pays the difference, and a place pays once", () => {
     expect(placePayout(3, 0)).toBe(10);
-    expect(placePayout(1, 10)).toBe(40);
-    expect(placePayout(2, 10)).toBe(15);
-    expect(placePayout(1, 25)).toBe(25);
+    expect(placePayout(2, 10)).toBe(10);
+    expect(placePayout(1, 20)).toBe(10);
+    expect(placePayout(1, 10)).toBe(20);
     expect(placePayout(3, 10)).toBe(0);
-    expect(placePayout(2, 50)).toBe(0);
-    expect(placePayout(1, 50)).toBe(0);
+    expect(placePayout(2, 30)).toBe(0);
+    expect(placePayout(1, 30)).toBe(0);
     expect(placePayout(4, 0)).toBe(0);
+  });
+
+  test("a new board pays 10, 20 and 30 in all as you climb from 3rd to 1st", () => {
+    let paid = 0;
+    const totals = [3, 2, 1].map((place) => (paid += placePayout(place, paid)));
+    expect(totals).toEqual([10, 20, 30]);
+  });
+
+  // 1st, 2nd and 3rd paid 50, 25 and 10 before 30, 20 and 10. What a board paid
+  // then still counts, and nothing is taken back.
+  test("paid 50 for 1st under the old amounts: nothing more, and nothing below zero", () => {
+    expect(placePayout(1, 50)).toBe(0);
+    expect(placePayout(2, 50)).toBe(0);
+  });
+
+  test("paid 25 for 2nd under the old amounts: 1st pays 30 less 25", () => {
+    expect(placePayout(2, 25)).toBe(0);
+    expect(placePayout(1, 25)).toBe(5);
+  });
+
+  test("paid 10 for 3rd under the old amounts: 2nd pays 10 more, then 1st 10 more", () => {
+    expect(placePayout(2, 10)).toBe(10);
+    expect(placePayout(1, 20)).toBe(10);
   });
 
   test("a board never pays more than 1st place's coins in all", () => {
