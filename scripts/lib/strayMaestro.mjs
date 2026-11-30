@@ -18,3 +18,22 @@ export const strayMaestro = (ps, udid) =>
       (command.includes("xcodebuild test-without-building") && command.includes("maestro-driver-ios") && command.includes(`id=${udid}`))
     )
     .map(([, pid]) => Number(pid));
+
+/**
+ * Every Maestro driver (`xcodebuild test-without-building` of
+ * maestro-driver-ios) on this simulator, whoever its parent is. verify runs
+ * Maestro with --no-reinstall-driver, so one driver serves every flow of an
+ * iOS phase and outlives each `maestro test`; the phase stops it once at the
+ * end (maestroDriver.mjs says why).
+ *
+ * Takes `ps -axo pid=,ppid=,command=` output; returns the pids.
+ */
+export const maestroDrivers = (ps, udid) =>
+  ps
+    .split("\n")
+    .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
+    .filter((m) => m !== null)
+    .filter(([, , , command]) =>
+      command.includes("xcodebuild test-without-building") && command.includes("maestro-driver-ios") && command.includes(`id=${udid}`)
+    )
+    .map(([, pid]) => Number(pid));

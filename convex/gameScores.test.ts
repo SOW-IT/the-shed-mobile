@@ -114,7 +114,7 @@ describe("Crossing", () => {
   });
 });
 
-describe("Snakes, ahead of the game", () => {
+describe("Snakes", () => {
   test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
     const t = newConvex();
     expect((await t.query(api.gameScores.leaderboard, { game: "snakes", version: 2 })).top).toEqual([]);
