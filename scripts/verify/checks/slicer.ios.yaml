@@ -84,7 +84,7 @@ appId: au.org.sow.theshed
       id: game-over-back
     timeout: 90000
 - extendedWaitUntil:
-    visible: ".*Three pieces fell.*"
+    visible: ".*last life went on a piece that fell.*"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-slicer-game-over"
 - tapOn:

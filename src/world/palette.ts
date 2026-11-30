@@ -512,16 +512,20 @@ export const chase = {
  * watering can, the golden pumpkin, a beehive and Josh's garden gnome.
  */
 export const slicer = {
+  /**
+   * All sky, edge to edge (staging feedback: no ground): a soft gradient,
+   * from a deeper blue overhead to the Garden's pale horizon, in bands.
+   */
   sky: garden.sky,
+  skyTop: "#B4DCE8",
+  skyHorizon: "#E6F4EE",
   skyLow: garden.skyLow,
-  cloud: "rgba(255, 255, 255, 0.75)",
-  hedge: garden.hedge,
-  hedgeLight: garden.canopyLight,
-  lawn: garden.lawn,
-  stripe: garden.stripe,
-  fence: garden.pave,
-  fenceShade: garden.stone,
-  blooms: garden.blooms,
+  cloud: "rgba(255, 255, 255, 0.82)",
+  cloudFar: "rgba(255, 255, 255, 0.5)",
+  cloudShade: "rgba(178, 208, 222, 0.45)",
+  /** Far-off treetops on the horizon: pale, so they read as distance, not a floor. */
+  treesFar: "rgba(126, 194, 119, 0.22)",
+  treesNear: "rgba(95, 160, 102, 0.26)",
   ink: garden.ink,
   stem: farm.stem,
   leaf: farm.leaf,
@@ -544,9 +548,6 @@ export const slicer = {
   melonSeed: "#2A1F1F",
   stripe1: "#2E6B40",
   hiveDoor: "#24150B",
-  /** The hive's caution ring: a pale halo with a dashed brown edge, so it reads as "don't" at a glance. */
-  hiveHalo: "rgba(255, 248, 228, 0.6)",
-  hiveRing: "#6B4423",
   beeWing: "rgba(255, 255, 255, 0.85)",
   bee: "#2B2A26",
   beeBand: "#F6D365",

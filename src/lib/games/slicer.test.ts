@@ -7,6 +7,7 @@ import {
   bladeUp,
   boardPoint,
   clearOfHazards,
+  cutPush,
   longestClear,
   HANG_Y,
   hangingStart,
@@ -515,5 +516,65 @@ describe("touches on a game drawn sideways", () => {
     const b = boardPoint(box, true, 760, 95, 350);
     expect(b.x - a.x).toBe(600);
     expect(b.y).toBe(a.y);
+  });
+});
+
+describe("review fixes", () => {
+  test("a combo still in the swipe when the last life goes is counted before the run ends, and only once", () => {
+    const state = newSlicer(W, 700, 1);
+    state.nextWaveAt = Number.POSITIVE_INFINITY;
+    state.lives = 1;
+    ["tomato", "tomato", "tomato"].forEach((kind, i) => Object.assign(state.items[i], { active: true, kind, x: 60 + i * 90, y: 300, r: KINDS.tomato.r, required: true }));
+    Object.assign(state.items[3], { active: true, kind: "tomato", x: 330, y: 699, vy: 400, r: KINDS.tomato.r, required: true });
+    bladeDown(state, 1, 10, 300, 0);
+    bladeMove(state, 1, 280, 300, 0.05);
+    expect(state.score).toBe(3);
+    // The fourth falls before the swipe's combo gap is up: the last life.
+    stepSlicer(state, 0.1);
+    expect(state.over).toBe(true);
+    expect(state.score).toBe(3 + 3 * SLICER.comboEach);
+    bladeUp(state, 1);
+    expect(state.score).toBe(6);
+  });
+
+  test("a wave is played at the pace it was checked at, not the next wave's", () => {
+    const state = newSlicer(L.width, L.height, 4);
+    const play = autoStepTo(Number.POSITIVE_INFINITY);
+    for (let i = 0; i < 60 * 120 && state.wave < 3; i++) play(state, 1 / 60);
+    expect(state.wave).toBe(3);
+    // The wave in play was made as wave 2; the counter has moved on to 3.
+    expect(state.speed).toBe(speedAt(2));
+  });
+
+  test("cut halves fade away within a second or so, so they never pile up", () => {
+    const { state } = withPiece("watermelon", 200, 100);
+    swipe(state, 100, 100, 300, 100);
+    expect(state.halves.filter((half) => half.active).length).toBe(2);
+    for (let i = 0; i < 60 * (SLICER.halfSeconds + 0.05); i++) stepSlicer(state, 1 / 60);
+    expect(state.halves.filter((half) => half.active)).toEqual([]);
+  });
+});
+
+describe("cut halves", () => {
+  const separation = (seconds: number) => {
+    const { state } = withPiece("watermelon", 200, 300);
+    // 300 board px in `seconds`: the blade's speed sets the push.
+    swipe(state, 50, 300, 350, 300, seconds, 6);
+    const [a, b] = state.halves.filter((half) => half.active);
+    return { speed: Math.hypot(a.vx - b.vx, a.vy - b.vy), r: a.r };
+  };
+
+  test("a faster cut flings the halves apart faster; a slow one parts them gently", () => {
+    const slow = separation(0.6);
+    const fast = separation(0.08);
+    expect(fast.speed).toBeGreaterThan(slow.speed * 2);
+    // Capped: past the fastest cut, no harder.
+    expect(separation(0.01).speed).toBeCloseTo(separation(0.08).speed, 5);
+    expect(cutPush(SLICER.fastCut * 3)).toBe(1);
+    expect(cutPush(SLICER.minBladeSpeed)).toBeGreaterThanOrEqual(0.25);
+  });
+
+  test("halves are drawn a bit smaller than the whole piece", () => {
+    expect(separation(0.1).r).toBeCloseTo(KINDS.watermelon.r * SLICER.halfScale);
   });
 });

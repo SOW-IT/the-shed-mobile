@@ -13,12 +13,10 @@ import { fonts } from "@/theme";
 import { memo, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type SlicerState } from "@/lib/games/slicer";
-import { slicer as sc } from "./palette";
+import { mix, slicer as sc } from "./palette";
 import { useBatterySaver } from "./settings";
+import { useBoardReach } from "@/components/games/boardReach";
 
-// Shallow, on the landscape board, to leave the sky for the produce.
-const HEDGE = 34;
-const LAWN = 22;
 /** With less animation on, one juice drop in this many is drawn. */
 const CALM_DROP_SHARE = 3;
 
@@ -131,8 +129,6 @@ const Art = memo(function Art({ kind, r }: { kind: ItemKind; r: number }) {
     case "hive":
       return (
         <>
-          {/* The caution ring, a little outside the hit circle. */}
-          <View style={{ position: "absolute", left: -r * 0.25, top: -r * 0.25, width: d * 1.25, height: d * 1.25, borderRadius: r * 1.25, backgroundColor: sc.hiveHalo, borderWidth: Math.max(2, r * 0.07), borderColor: sc.hiveRing, borderStyle: "dashed" }} />
           {HIVE_BANDS.map((band) => (
             <View
               key={band.key}
@@ -209,11 +205,11 @@ const Piece = memo(function Piece({ kind, r, x, y, angle, bees, testID }: { kind
 });
 
 /** One half of a cut piece: its skin round the outside, its inside showing. */
-const HalfPiece = memo(function HalfPiece({ kind, r, x, y, angle, side }: { kind: ItemKind; r: number; x: number; y: number; angle: number; side: 0 | 1 }) {
+const HalfPiece = memo(function HalfPiece({ kind, r, x, y, angle, side, life }: { kind: ItemKind; r: number; x: number; y: number; angle: number; side: 0 | 1; life: number }) {
   const t = tone(kind);
   const d = r * 2;
   return (
-    <View pointerEvents="none" style={[styles.piece, { width: d, height: d, transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
+    <View pointerEvents="none" style={[styles.piece, { width: d, height: d, opacity: Math.max(0, Math.min(1, life * 2)), transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
       <View style={{ position: "absolute", left: 0, top: side === 0 ? 0 : r, width: d, height: r, overflow: "hidden" }}>
         <Circle size={d} colour={t.fruit} left={0} top={side === 0 ? 0 : -r}>
           <Circle size={d * 0.82} colour={t.flesh} left={r * 0.18} top={r * 0.18} />
@@ -305,39 +301,77 @@ const Lives = memo(function Lives({ lives }: { lives: number }) {
   );
 });
 
+// Clouds in two layers: far ones small and faint, near ones bigger. Each
+// drifts slowly rightward and wraps; still with less animation on. Shares of
+// the sky's width and height, and a speed in sky widths a second.
 const CLOUDS = [
-  { key: "a", x: 0.1, y: 0.1, w: 96 },
-  { key: "b", x: 0.62, y: 0.2, w: 120 },
-  { key: "c", x: 0.32, y: 0.36, w: 72 },
+  { key: "f1", x: 0.06, y: 0.1, w: 0.1, near: false, speed: 0.004 },
+  { key: "f2", x: 0.38, y: 0.06, w: 0.08, near: false, speed: 0.004 },
+  { key: "f3", x: 0.7, y: 0.14, w: 0.11, near: false, speed: 0.004 },
+  { key: "n1", x: 0.18, y: 0.24, w: 0.16, near: true, speed: 0.009 },
+  { key: "n2", x: 0.56, y: 0.32, w: 0.19, near: true, speed: 0.009 },
+  { key: "n3", x: 0.88, y: 0.2, w: 0.14, near: true, speed: 0.009 },
 ];
-// Enough posts for the widest board (GAME_VIEWS.slicer).
-const FENCE_KEYS = Array.from({ length: 52 }, (_, i) => `post-${i}`);
-const BLOOM_SPOTS = Array.from({ length: 24 }, (_, i) => ({ key: `bloom-${i}`, x: (i * 0.37) % 1, y: 0.2 + ((i * 0.53) % 0.6), colour: sc.blooms[i % sc.blooms.length] }));
+// The sky's gradient, in bands fine enough not to show as stripes.
+const SKY_BANDS = Array.from({ length: 16 }, (_, i) => ({ key: `sky-${i}`, colour: mix(sc.skyTop, sc.skyHorizon, i / 15) }));
 
-/** The Garden behind it all: sky, clouds, a picket fence, the hedge and the lawn. */
-const Backdrop = memo(function Backdrop({ width, height }: { width: number; height: number }) {
-  const hedgeTop = height - HEDGE - LAWN;
+// Far-off treetops along the horizon: soft bumps, low and pale.
+const TREETOPS = Array.from({ length: 18 }, (_, i) => ({ key: `tree-${i}`, x: i / 18 + ((i * 7) % 5) * 0.004, size: 0.07 + ((i * 5) % 4) * 0.018, near: i % 3 === 0 }));
+
+const Cloud = ({ left, top, width, near }: { left: number; top: number; width: number; near: boolean }) => {
+  const h = width * 0.32;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: sc.sky }]}>
-      <View style={[styles.skyLow, { top: hedgeTop - 110, height: 140, backgroundColor: sc.skyLow }]} />
-      {CLOUDS.map((cloud) => (
-        <View key={cloud.key} style={[styles.cloud, { left: cloud.x * width, top: cloud.y * height, width: cloud.w, backgroundColor: sc.cloud }]} />
+    <View style={{ position: "absolute", left, top, width, height: h * 1.6 }}>
+      <View style={{ position: "absolute", left: 0, top: h * 0.6, width, height: h, borderRadius: h / 2, backgroundColor: near ? sc.cloudShade : sc.cloudFar }} />
+      <View style={{ position: "absolute", left: width * 0.05, top: h * 0.45, width: width * 0.9, height: h, borderRadius: h / 2, backgroundColor: near ? sc.cloud : sc.cloudFar }} />
+      <View style={{ position: "absolute", left: width * 0.22, top: 0, width: width * 0.42, height: width * 0.42 * 0.8, borderRadius: width * 0.21, backgroundColor: near ? sc.cloud : sc.cloudFar }} />
+      <View style={{ position: "absolute", left: width * 0.5, top: h * 0.2, width: width * 0.3, height: width * 0.3 * 0.8, borderRadius: width * 0.15, backgroundColor: near ? sc.cloud : sc.cloudFar }} />
+    </View>
+  );
+};
+
+/** The drifting clouds, on a sky `width` wide from `left`. `t` is seconds of drift. */
+const Clouds = memo(function Clouds({ left, width, height, t }: { left: number; width: number; height: number; t: number }) {
+  return (
+    <>
+      {CLOUDS.map((cloud) => {
+        const w = cloud.w * width;
+        // Wraps round, off one side and back on the other.
+        const span = width + w;
+        const x = ((((cloud.x * width + cloud.speed * width * t) % span) + span) % span) - w;
+        return <Cloud key={cloud.key} left={left + x} top={cloud.y * height} width={w} near={cloud.near} />;
+      })}
+    </>
+  );
+});
+
+/**
+ * The sky behind it all, edge to edge of the screen (the board's reach),
+ * with no ground: bands from a deeper blue overhead to a pale horizon, far
+ * treetops low on it, and the clouds. Pieces toss up from below the bottom
+ * edge and fall off it.
+ */
+const Backdrop = memo(function Backdrop({ width, height, reach }: { width: number; height: number; reach: { left: number; top: number; right: number; bottom: number } }) {
+  const left = -reach.left;
+  const top = -reach.top;
+  const w = width + reach.left + reach.right;
+  const h = height + reach.top + reach.bottom;
+  const band = h / SKY_BANDS.length;
+  const horizon = top + h;
+  return (
+    <View pointerEvents="none" style={[styles.sky, { left, top, width: w, height: h }]}>
+      {SKY_BANDS.map((sky, i) => (
+        <View key={sky.key} style={{ position: "absolute", left: 0, right: 0, top: i * band, height: band + 1, backgroundColor: sky.colour }} />
       ))}
-      <View style={[styles.fenceRail, { top: hedgeTop - 24, backgroundColor: sc.fence }]} />
-      <View style={[styles.fenceRail, { top: hedgeTop - 11, backgroundColor: sc.fence }]} />
-      <View style={[styles.fence, { top: hedgeTop - 32 }]}>
-        {FENCE_KEYS.map((key) => (
-          <View key={key} style={[styles.post, { backgroundColor: sc.fence, borderColor: sc.fenceShade }]} />
-        ))}
-      </View>
-      <View style={[styles.hedge, { top: hedgeTop, height: HEDGE, backgroundColor: sc.hedge }]}>
-        {BLOOM_SPOTS.map((bloom) => (
-          <View key={bloom.key} style={[styles.bloom, { left: bloom.x * width, top: bloom.y * HEDGE, backgroundColor: bloom.colour }]} />
-        ))}
-      </View>
-      <View style={[styles.lawn, { top: height - LAWN, height: LAWN, backgroundColor: sc.lawn }]}>
-        <View style={[styles.stripe, { backgroundColor: sc.stripe }]} />
-      </View>
+      {TREETOPS.map((tree) => {
+        const size = tree.size * height;
+        return (
+          <View
+            key={tree.key}
+            style={{ position: "absolute", left: tree.x * w - size / 2, top: horizon - top - size * (tree.near ? 0.55 : 0.75), width: size * 1.5, height: size, borderRadius: size / 2, backgroundColor: tree.near ? sc.treesNear : sc.treesFar }}
+          />
+        );
+      })}
     </View>
   );
 });
@@ -348,11 +382,17 @@ export const SlicerStage = ({ state, width, height }: { state: SlicerState; widt
   // React Compiler mustn't keep last frame's list of them.
   "use no memo";
   const calm = useBatterySaver();
+  const reach = useBoardReach();
   return (
     <View pointerEvents="none" style={[styles.board, { width, height }]} testID="slicer-board">
-      <Backdrop width={width} height={height} />
+      <Backdrop width={width} height={height} reach={reach} />
+      <View pointerEvents="none" style={[styles.sky, { left: -reach.left, top: -reach.top, width: width + reach.left + reach.right, height: height + reach.top + reach.bottom }]}>
+        <Clouds left={0} width={width + reach.left + reach.right} height={height} t={calm ? 0 : Math.round(state.time * 20) / 20} />
+      </View>
+      {/* What's in play stays on the board. */}
+      <View style={[styles.play, { width, height }]}>
       {state.halves.map((half) =>
-        half.active ? <HalfPiece key={half.key} kind={half.kind} r={half.r} x={half.x} y={half.y} angle={half.angle} side={half.side} /> : null
+        half.active ? <HalfPiece key={half.key} kind={half.kind} r={half.r} x={half.x} y={half.y} angle={half.angle} side={half.side} life={half.life} /> : null
       )}
       {state.items.map((item) =>
         item.active ? (
@@ -377,25 +417,19 @@ export const SlicerStage = ({ state, width, height }: { state: SlicerState; widt
       {state.callouts.map((callout) =>
         callout.active ? <Callout key={callout.key} text={callout.text} tone={callout.tone} x={callout.x} y={callout.y} life={callout.life} /> : null
       )}
+      </View>
       <Lives lives={state.lives} />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  board: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  board: { position: "absolute", left: 0, top: 0 },
+  sky: { position: "absolute", overflow: "hidden" },
+  play: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   piece: { position: "absolute", left: 0, top: 0 },
   drop: { position: "absolute", left: 0, top: 0 },
   segment: { position: "absolute", left: 0, top: 0 },
-  skyLow: { position: "absolute", left: 0, right: 0, opacity: 0.6 },
-  cloud: { position: "absolute", height: 28, borderRadius: 14 },
-  fence: { position: "absolute", left: -6, right: -6, flexDirection: "row", gap: 10 },
-  fenceRail: { position: "absolute", left: 0, right: 0, height: 6 },
-  post: { width: 12, height: 36, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderWidth: 1 },
-  hedge: { position: "absolute", left: 0, right: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  bloom: { position: "absolute", width: 8, height: 8, borderRadius: 4 },
-  lawn: { position: "absolute", left: 0, right: 0 },
-  stripe: { height: 8, opacity: 0.9, marginTop: 10 },
   callout: { position: "absolute", left: 0, top: 0, width: 220, alignItems: "center" },
   calloutPill: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   calloutText: { fontFamily: fonts.display, fontSize: 18 },

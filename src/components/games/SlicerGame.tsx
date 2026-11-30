@@ -31,7 +31,7 @@ const PHONE_BOARD = { width: 760, height: GAME_VIEWS.slicer.size };
 const HAPTIC_GAP_MS = 45;
 
 const ENDINGS: Record<SlicerEnd, string> = {
-  misses: "Three pieces fell to the ground.",
+  misses: "Your last life went on a piece that fell.",
   hive: "Your last life went on a beehive. Bzzz!",
   gnome: "Your last life went on Josh K.'s garden gnome.",
 };
@@ -111,7 +111,9 @@ export const SlicerGame = ({
   const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
-  const { width, height } = board ?? PHONE_BOARD;
+  // A run keeps the board it started on, fitted to the screen if the screen
+  // changes (as Flap's does); only between runs does the board follow it.
+  const { width, height } = run ? { width: run.width, height: run.height } : (board ?? PHONE_BOARD);
   // Played sideways, like Mystic Man: turned a quarter turn on a phone held upright.
   const { turned, insets } = useSideways();
   const preview = useMemo(() => previewSlicer(slicerScene ?? "start", width, height), [slicerScene, width, height]);
@@ -245,7 +247,7 @@ export const SlicerGame = ({
       statusBar="dark"
       session={session}
       score={run?.score ?? (slicerScene ? scene.score : 0)}
-      world={board}
+      world={run ? { width: run.width, height: run.height } : board}
       onBoard={setBoard}
       stageHandlers={responder.panHandlers}
       startHint={LoadedStage ? startHintFor("Tap", "press space") : stageFailed ? "Couldn't load the garden. Tap to try again." : "Getting the garden ready…"}

@@ -159,7 +159,7 @@ await run("miss-three", async (page) => {
   await painted(page);
   await page.screenshot({ path: `${OUT}/slicer-game-over.png` });
   const detail = await id(page, "game-over-detail").textContent();
-  await expect(page, `the game-over card says three pieces fell (${detail})`, /Three pieces fell/.test(detail ?? ""));
+  await expect(page, `the game-over card says a falling piece took the last life (${detail})`, /last life went on a piece that fell/.test(detail ?? ""));
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await expect(page, "Go back comes back to the Games list", id(page, "games-open-slicer").waitFor({ timeout: 20_000 }).then(() => true, () => false));
 });

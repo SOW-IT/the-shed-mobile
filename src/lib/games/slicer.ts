@@ -81,6 +81,19 @@ export const SLICER = {
    * (staging feedback).
    */
   clearWindow: 0.6,
+  /**
+   * A cut throws its halves apart, across the swipe, and drags them along it
+   * (board px/s at the fastest cut, SLICER.fastCut, and a quarter of that at
+   * the slowest that cuts). Capped, so halves clear the scene briskly
+   * without flying far across what's still in the air.
+   */
+  halfApart: 300,
+  halfAlong: 220,
+  fastCut: 2400,
+  /** Halves are drawn this much smaller than the whole piece. */
+  halfScale: 0.85,
+  /** How long a cut half lasts (real seconds) before it has faded away. */
+  halfSeconds: 1.1,
   /** Juice drops per slice (the board draws fewer with less animation on). */
   drops: 7,
 } as const;
@@ -127,6 +140,8 @@ export type Half = {
   /** Degrees: the cut's direction, then the spin since. */
   angle: number;
   spin: number;
+  /** 1 when cut, fading to 0 within SLICER.halfSeconds, so halves never pile up. */
+  life: number;
 };
 
 export type Drop = { key: string; active: boolean; kind: ItemKind; x: number; y: number; vx: number; vy: number; life: number; size: number };
@@ -171,6 +186,8 @@ export type SlicerState = {
   height: number;
   lives: number;
   wave: number;
+  /** The pace of the wave in play: the one its tosses were checked at. */
+  speed: number;
   nextWaveAt: number;
   pending: Toss[];
   pendingCount: number;
@@ -204,10 +221,11 @@ export const newSlicer = (width: number, height: number, seed: number): SlicerSt
   lives: SLICER.lives,
   wave: 0,
   nextWaveAt: 0.5,
+  speed: speedAt(0),
   pending: pool(MAX_TOSSES, () => ({ at: 0, kind: "tomato", x: 0, vx: 0, vy: 0, required: false })),
   pendingCount: 0,
   items: pool(ITEM_POOL, (i) => ({ key: `item-${i}`, active: false, kind: "tomato", x: 0, y: 0, vx: 0, vy: 0, r: 0, angle: 0, spin: 0, required: false, hit: false, still: false })),
-  halves: pool(HALF_POOL, (i) => ({ key: `half-${i}`, active: false, kind: "tomato", side: 0, x: 0, y: 0, vx: 0, vy: 0, r: 0, angle: 0, spin: 0 })),
+  halves: pool(HALF_POOL, (i) => ({ key: `half-${i}`, active: false, kind: "tomato", side: 0, x: 0, y: 0, vx: 0, vy: 0, r: 0, angle: 0, spin: 0, life: 0 })),
   drops: pool(DROP_POOL, (i) => ({ key: `drop-${i}`, active: false, kind: "tomato", x: 0, y: 0, vx: 0, vy: 0, life: 0, size: 0 })),
   strokes: pool(STROKE_POOL, (i) => ({
     key: `stroke-${i}`,
@@ -303,7 +321,8 @@ const randomToss = (rng: Rng, kind: ItemKind, wave: number, width: number, heigh
  */
 export const longestClear = (toss: WaveToss, hazards: readonly WaveToss[], height: number, speed: number, enough = Number.POSITIVE_INFINITY, step = 1 / 120): number => {
   const [from, to] = visibleSpan(toss);
-  let run = 0;
+  // A run of n clear samples spans n - 1 steps: the first adds nothing.
+  let run = -step;
   let longest = 0;
   for (let t = from; t <= to; t += step) {
     const here = tossAt(toss, t, height);
@@ -313,7 +332,7 @@ export const longestClear = (toss: WaveToss, hazards: readonly WaveToss[], heigh
       const there = tossAt(hazard, since, height);
       return Math.hypot(here.x - there.x, here.y - there.y) >= toss.r + hazard.r + SLICER.hazardClear;
     });
-    run = clear ? run + step : 0;
+    run = clear ? run + step : -step;
     longest = Math.max(longest, run);
     // Long enough for the caller: no need to look further.
     if (longest / speed >= enough) break;
@@ -398,6 +417,8 @@ const launch = (state: SlicerState, toss: { kind: ItemKind; x: number; vx: numbe
 
 const queueWave = (state: SlicerState) => {
   const wave = makeWave(state, state.wave, state.width, state.height);
+  // Played at the pace it was checked at, until the next wave.
+  state.speed = wave.speed;
   state.pendingCount = 0;
   for (const toss of wave.tosses) {
     if (state.pendingCount >= state.pending.length) break;
@@ -431,6 +452,9 @@ const loseLife = (state: SlicerState, why: SlicerEnd) => {
   if (state.over) return;
   state.lives = Math.max(0, state.lives - 1);
   if (state.lives === 0) {
+    // A swipe's combo still waiting to be counted is counted now, before the
+    // run (and its score) is over; a later lift can't pay it again.
+    for (const stroke of state.strokes) if (stroke.chain > 0) endCombo(state, stroke);
     state.over = true;
     state.end = why;
   }
@@ -453,8 +477,17 @@ const splash = (state: SlicerState, item: Item, count: number) => {
   }
 };
 
-const cutInTwo = (state: SlicerState, item: Item, dx: number, dy: number) => {
+/** How hard a cut throws its halves, from the blade's speed (board px/s): a share of the fastest push, 0.25 to 1. */
+export const cutPush = (bladeSpeed: number) => Math.min(1, Math.max(0.25, bladeSpeed / SLICER.fastCut));
+
+const cutInTwo = (state: SlicerState, item: Item, dx: number, dy: number, bladeSpeed: number) => {
   const length = Math.hypot(dx, dy) || 1;
+  // Along the swipe, as the blade drags them.
+  const ux = dx / length;
+  const uy = dy / length;
+  const push = cutPush(bladeSpeed);
+  const apart = SLICER.halfApart * push;
+  const along = SLICER.halfAlong * push;
   // Apart, across the cut.
   const nx = -dy / length;
   const ny = dx / length;
@@ -466,18 +499,20 @@ const cutInTwo = (state: SlicerState, item: Item, dx: number, dy: number) => {
     half.active = true;
     half.kind = item.kind;
     half.side = side;
-    half.r = item.r;
+    // A bit smaller than the whole piece, so they don't crowd what's left.
+    half.r = item.r * SLICER.halfScale;
     half.x = item.x + nx * away * item.r * 0.3;
     half.y = item.y + ny * away * item.r * 0.3;
-    half.vx = item.vx * 0.6 + nx * away * 120;
-    half.vy = Math.min(item.vy, 0) * 0.4 + ny * away * 120 - 60;
+    half.vx = item.vx * 0.5 + nx * away * apart + ux * along;
+    half.vy = Math.min(item.vy, 0) * 0.3 + ny * away * apart + uy * along - 40;
     half.angle = angle;
-    half.spin = away * (90 + random(state) * 120);
+    half.spin = away * (60 + 240 * push + random(state) * 60);
+    half.life = 1;
   }
 };
 
 /** What slicing one item does. `dx, dy` is the blade's direction. */
-const sliceItem = (state: SlicerState, item: Item, dx: number, dy: number, stroke: Stroke | null) => {
+const sliceItem = (state: SlicerState, item: Item, dx: number, dy: number, stroke: Stroke | null, bladeSpeed = SLICER.fastCut / 2) => {
   if (isHazard(item.kind)) {
     // Knocked away, tumbling.
     item.hit = true;
@@ -493,7 +528,7 @@ const sliceItem = (state: SlicerState, item: Item, dx: number, dy: number, strok
   item.active = false;
   state.sliced++;
   state.score += KINDS[item.kind].points;
-  cutInTwo(state, item, dx, dy);
+  cutInTwo(state, item, dx, dy, bladeSpeed);
   splash(state, item, SLICER.drops);
   if (item.kind === "golden") say(state, `Golden pumpkin +${KINDS.golden.points}`, "golden", item.x, item.y - 40);
   if (item.kind === "can") {
@@ -575,7 +610,7 @@ export const bladeMove = (state: SlicerState, touch: number, x: number, y: numbe
   const cutting = stroke.travel >= SLICER.minTravel && length / seconds >= SLICER.minBladeSpeed;
   if (cutting) {
     for (const item of state.items) {
-      if (item.active && !item.hit && segmentHitsCircle(stroke.lastX, stroke.lastY, x, y, item.x, item.y, item.r)) sliceItem(state, item, dx, dy, stroke);
+      if (item.active && !item.hit && segmentHitsCircle(stroke.lastX, stroke.lastY, x, y, item.x, item.y, item.r)) sliceItem(state, item, dx, dy, stroke, length / seconds);
       if (state.over) break;
     }
   }
@@ -613,8 +648,7 @@ const frenzyToss = (state: SlicerState) => {
 export const stepSlicer = (state: SlicerState, dt: number): SlicerState => {
   if (state.over) return state;
   state.time += dt;
-  const speed = speedAt(state.wave);
-  const gdt = dt * speed;
+  const gdt = dt * state.speed;
   state.clock += gdt;
   const g = SLICER.gravity;
 
@@ -669,7 +703,8 @@ export const stepSlicer = (state: SlicerState, dt: number): SlicerState => {
     half.x += half.vx * gdt;
     half.y += half.vy * gdt;
     half.angle += half.spin * gdt;
-    if (half.y > state.height + half.r * 2) half.active = false;
+    half.life -= dt / SLICER.halfSeconds;
+    if (half.life <= 0 || half.y > state.height + half.r * 2) half.active = false;
   }
   for (const drop of state.drops) {
     if (!drop.active) continue;
