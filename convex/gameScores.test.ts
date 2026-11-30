@@ -54,6 +54,46 @@ describe("Garden Dash", () => {
   });
 });
 
+describe("Crossing", () => {
+  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
+    const t = newConvex();
+    expect((await t.query(api.gameScores.leaderboard, { game: "crossing", version: 2 })).top).toEqual([]);
+    const anna = asUser(t, ANNA);
+    const result = await anna.mutation(api.gameScores.submitScores, {
+      scores: [v2("run-anna-cross", 180, "crossing"), { ...run("run-anna-cross1", 180, "crossing"), version: 1 }, v2("run-anna-crossfast", 9_000, "crossing")],
+    });
+    expect(result.accepted).toEqual(["run-anna-cross"]);
+    expect(result.rejected).toEqual([
+      { runId: "run-anna-cross1", reason: "That score is over the game's limit." },
+      { runId: "run-anna-crossfast", reason: "That score is too high for how long the run lasted." },
+    ]);
+    expect(result.coins).toEqual([]);
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "crossing", version: 2 })).toEqual({ score: 180, rank: 1 });
+  });
+
+  test(`its board pays the top 3 only once ${PAYOUT_MIN_ENTRIES} people have a score, and winning 1st back pays the bonus`, async () => {
+    const t = newConvex();
+    const send = async (email: string, runId: string, score: number) =>
+      (await asUser(t, email).mutation(api.gameScores.submitScores, { scores: [v2(runId, score, "crossing")] })).coins;
+    expect(await send(ANNA, "run-anna-a", 120)).toEqual([]);
+    expect(await send(BEN, "run-ben-a", 150)).toEqual([]);
+    for (let i = 1; i < PAYOUT_MIN_ENTRIES - 2; i++) expect(await send(player(i), `run-player-${i}`, i)).toEqual([]);
+    expect(await paidRows(t)).toEqual([]);
+    // The 10th person: the top 3 are paid then.
+    await send(player(9), "run-player-9", 9);
+    const board = boardOf("crossing", 2);
+    expect((await paidRows(t)).sort()).toEqual(
+      [
+        [BEN, 50, 1, board],
+        [ANNA, 25, 2, board],
+        [player(9), 10, 3, board],
+      ].sort()
+    );
+    expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 25, place: 1 }]);
+    expect(await send(BEN, "run-ben-b", 260)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1, again: true }]);
+  });
+});
+
 describe("versions", () => {
   test("a run with no version lands on the v1 board, as older apps send it, and a v2 run on the v2 board", async () => {
     const t = newConvex();
