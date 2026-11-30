@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.76] - 2026-12-01
+
+### Added
+- The World's chat log goes back a week. It still shows the last hour as before. Tap "earlier chat" above it to open the week: the next 20 older lines load each time you reach the top, back to "start of the week's chat". Scroll back down to the newest and it shuts again. At the mahjong table too.
+- Reading older lines while someone talks shows a "New messages ↓" cue instead of pulling the log down. Tap it to go to the newest. Your own line still takes you down.
+
 ## [2.14.75] - 2026-12-01
 
 ### Fixed
