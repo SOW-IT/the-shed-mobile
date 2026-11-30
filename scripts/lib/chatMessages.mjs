@@ -240,7 +240,7 @@ export const usageMessage = ({
         ),
         bottom: storage === null ? undefined : `of the team's ${planStorageGb} GB, which also counts dev and backups`,
       },
-      { label: "Billing period", value: text(`${period.start} to ${period.end}`) },
+      { label: period.label ?? "Billing period", value: text(`${period.start} to ${period.end}`) },
     ],
     buttons: [{ text: "Convex dashboard", url: usageUrl }],
   });
