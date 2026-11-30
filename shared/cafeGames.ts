@@ -1,3 +1,4 @@
+import { faceDown, flipMemory, MEMORY_CARDS, memoryStart, openCard, pairsOf } from "./cafeMemory";
 import { legalPits, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
 import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiStart } from "./cafeReversi";
 import { SEATS } from "./world";
@@ -9,6 +10,7 @@ export const CAFE_GAMES = {
   fiveInARow: { label: "Five in a Row", icon: "⚫" },
   reversi: { label: "Reversi", icon: "⚪" },
   mancala: { label: "Mancala", icon: "🪨" },
+  memoryMatch: { label: "Memory Match", icon: "🃏" },
 } as const;
 export type CafeGameKind = keyof typeof CAFE_GAMES;
 export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala"];
@@ -43,6 +45,8 @@ export type CafeBoard = {
   passed?: Side;
   /** Mancala: the pits and stores before the last move, so the sowing can be shown again stone by stone. */
   before?: number[];
+  /** Memory Match: the pictures on the two cards in `flipped` (a pair, or two that turned back). */
+  faces?: number[];
 };
 
 const GRIDS = {
@@ -82,11 +86,11 @@ const boxesBeside = (line: number) => {
 };
 
 const cellsOf = (kind: CafeGameKind) =>
-  kind === "reversi" ? reversiStart() : kind === "mancala" ? mancalaStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
+  kind === "reversi" ? reversiStart() : kind === "mancala" ? mancalaStart() : kind === "memoryMatch" ? memoryStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
 
 export const newBoard = (kind: CafeGameKind): CafeBoard => ({
   cells: cellsOf(kind),
-  boxes: kind === "dotsAndBoxes" ? Array.from({ length: DOTS_BOXES * DOTS_BOXES }, () => 0) : [],
+  boxes: kind === "dotsAndBoxes" ? Array.from({ length: DOTS_BOXES * DOTS_BOXES }, () => 0) : kind === "memoryMatch" ? memoryStart() : [],
   turn: "a",
   missed: { a: 0, b: 0 },
 });
@@ -196,9 +200,35 @@ const sow = (board: CafeBoard, side: Side, pit: number): MoveResult => {
   return { ok: true, board: next, winner: played.winner === 0 ? "draw" : sideOfMark(played.winner) };
 };
 
-export const applyMove = (kind: CafeGameKind, board: CafeBoard, side: Side, move: number): MoveResult => {
+// Memory Match: `cells` holds the face-up pictures and `boxes` who took each
+// matched card. The layout comes from the server (or the offline game), never
+// from the board.
+const flipCard = (board: CafeBoard, side: Side, card: number, layout: readonly number[] | undefined): MoveResult => {
+  if (layout === undefined) return refuse("Those cards aren't dealt.");
+  if (card >= MEMORY_CARDS) return refuse("You can't go there.");
+  const flipped = flipMemory(board.cells, board.boxes, layout, card, markOf(side));
+  if (!flipped) return refuse(board.cells[card] === 0 ? "Those cards aren't dealt." : "That card's face up already.");
+  const { missed } = fresh(board, side);
+  const next: CafeBoard = {
+    cells: flipped.cells,
+    boxes: flipped.owners,
+    turn: sideOfMark(flipped.next),
+    missed,
+    last: card,
+    ...(flipped.pair ? { flipped: flipped.pair.cards, faces: flipped.pair.faces } : {}),
+  };
+  if (flipped.winner === undefined) return { ok: true, board: next };
+  return { ok: true, board: next, winner: flipped.winner === 0 ? "draw" : sideOfMark(flipped.winner) };
+};
+
+/** Memory Match: the first card of a turn is up and waiting for the second, so the turn's clock keeps running. */
+export const halfTurn = (kind: string, board: Pick<CafeBoard, "cells" | "boxes">) => kind === "memoryMatch" && openCard(board.cells, board.boxes) !== null;
+
+/** `layout` is Memory Match's deal, which only the server (or the offline game) holds. */
+export const applyMove = (kind: CafeGameKind, board: CafeBoard, side: Side, move: number, layout?: readonly number[]): MoveResult => {
   if (board.turn !== side) return refuse("It's not your turn.");
   if (!Number.isInteger(move) || move < 0) return refuse("You can't go there.");
+  if (kind === "memoryMatch") return flipCard(board, side, move, layout);
   if (kind === "mancala") return sow(board, side, move);
   if (kind === "reversi") return move < REVERSI_SIZE * REVERSI_SIZE ? playDisc(board, side, move) : refuse("You can't go there.");
   if (kind === "fourInARow") {
@@ -246,6 +276,29 @@ const timeOutMancala = (board: CafeBoard, random: () => number): TimedOut => {
   return { board: { ...played.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: played.winner, why: "played" };
 };
 
+// Memory Match's clock turns over random face-down cards for that player:
+// two, or one when the first is already up, and scores them as played cards.
+const timeOutMemory = (board: CafeBoard, random: () => number, layout: readonly number[] | undefined): TimedOut => {
+  const side = board.turn;
+  let current = board;
+  let winner: Winner | undefined;
+  do {
+    const open = faceDown(current.cells);
+    if (open.length === 0) return { board: current, winner: pairWinner(current.boxes), why: "played" };
+    const played = flipCard(current, side, pickOf(open, random), layout);
+    if (!played.ok) return { board: current, winner: pairWinner(current.boxes), why: "played" };
+    current = played.board;
+    winner = played.winner;
+  } while (winner === undefined && halfTurn("memoryMatch", current));
+  return { board: { ...current, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner, why: "played" };
+};
+
+const pairWinner = (owners: readonly number[]): Winner => {
+  const a = pairsOf(owners, 1);
+  const b = pairsOf(owners, 2);
+  return a > b ? "a" : b > a ? "b" : "draw";
+};
+
 const storeWinner = (cells: readonly number[]): Winner => {
   const a = storeCount(cells, 1);
   const b = storeCount(cells, 2);
@@ -260,8 +313,10 @@ const discWinner = (cells: readonly number[]): Winner => {
 
 // When the clock runs out, Dots and Boxes draws a random free line for that
 // player, and scores it like any other line, Reversi plays a random legal
-// square, and Mancala sows a random pit; the other games pass the turn.
-export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => number = Math.random): TimedOut => {
+// square, Mancala sows a random pit, and Memory Match turns over random cards;
+// the other games pass the turn.
+export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => number = Math.random, layout?: readonly number[]): TimedOut => {
+  if (kind === "memoryMatch") return timeOutMemory(board, random, layout);
   if (kind === "reversi") return timeOutReversi(board, random);
   if (kind === "mancala") return timeOutMancala(board, random);
   if (kind !== "dotsAndBoxes") {
@@ -281,6 +336,7 @@ export const cafeScore = (kind: CafeGameKind, board: Pick<CafeBoard, "cells" | "
   if (kind === "dotsAndBoxes") return boxesWon(board.boxes, side);
   if (kind === "reversi") return discCount(board.cells, markOf(side));
   if (kind === "mancala") return storeCount(board.cells, markOf(side));
+  if (kind === "memoryMatch") return pairsOf(board.boxes, markOf(side));
   return null;
 };
 

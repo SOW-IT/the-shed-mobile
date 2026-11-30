@@ -846,7 +846,8 @@ const Mancala = ({ board, side, canMove: allowed, onMove, size, calm, winner, na
   );
 };
 
-const BOARDS: Record<CafeGameKind, (props: BoardProps) => React.JSX.Element> = {
+// Memory Match is dealt by the server ahead of its board (Backend first); nothing lists it yet.
+const BOARDS: Partial<Record<CafeGameKind, (props: BoardProps) => React.JSX.Element>> = {
   fourInARow: FourInARow,
   ticTacToe: TicTacToe,
   dotsAndBoxes: DotsAndBoxes,
@@ -857,7 +858,7 @@ const BOARDS: Record<CafeGameKind, (props: BoardProps) => React.JSX.Element> = {
 
 export const CafeBoardView = ({ kind, ...props }: BoardProps & { kind: CafeGameKind }) => {
   const Board = BOARDS[kind];
-  return <Board {...props} />;
+  return Board ? <Board {...props} /> : null;
 };
 
 const styles = StyleSheet.create({

@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.63] - 2026-11-30
+
+### Changed
+- The backend can now deal and referee Memory Match at the Café tables, a game coming next, so it works the moment it reaches a phone (a merge updates phones a few minutes before the backend). The server keeps where each picture lies and only ever sends the cards that are face up. Nothing changes in the app yet.
+
 ## [2.14.62] - 2026-11-30
 
 ### Fixed
