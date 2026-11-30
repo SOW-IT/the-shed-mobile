@@ -100,12 +100,48 @@ when the PR is **big**:
 - more than 300 changed lines in app source or Convex code, not counting
   tests, scripts, docs, config, or pure moves, or
 - it touches the Convex schema, data deletion or migration, auth or
-  permissions, or push or email notification sending.
+  permissions, or push or email notification sending, or
+- it touches the release or deploy chain: `release-version.yml`, the Convex
+  deploys, the EAS workflows, `deploy-web-dev.yml`, or the scripts they run.
+  Two unreviewed deploy PRs needed follow-ups (#616's key check refused the
+  real key, fixed in #622; #624 tested every merge twice, fixed in #653).
 
 Do not request a review on any other PR. A commit that only merges `main`
 in cleanly, without conflicts and without `main` changing the same files or
 functions as the PR, does not need a new review. Non-big PRs are ready once
 CI and `verify` are green and no CodeRabbit threads are left open.
+
+The **Review gate** workflow posts the status `CodeRabbit review (big PRs)`
+on every head: `pending` while a big PR has no CodeRabbit review covering it,
+`success` otherwise. Don't merge past a pending one: #590 (608 app lines) and
+#594 (383) merged with no review while `pr-status.mjs` said NOT DONE. When
+the size rule is wrong for a PR, label it `big` or `not-big` (the same as
+`pr-status.mjs --big` / `--not-big`) and say why in the PR.
+
+## Backend first
+
+A merge to `main` publishes the app over the air (EAS Update) a few minutes
+before prod Convex deploys. So a PR must not add a Convex function, or a new
+value to a validator, that its own app code already uses: phones would call a
+function prod doesn't have, or send a value prod refuses, and a refused game
+score is dropped from the phone's queue for good. #643 (`"chase"`), #649
+(`"crossing"`) and #651 (`gameScores.hub`, `myPlaces`) all did this.
+
+- Put the Convex part (functions, schema, validators, the server's lists in
+  `shared/`) in its own PR, merged first, with nothing a user can reach yet.
+  #617 and #629 are the pattern. Then the app PR.
+- The **Backend first** check (`deploy-order.yml`) fails a PR that does both.
+  When the app can't reach the new call until a later PR, or handles it
+  failing, add the label `deploy-order-ok` and say why in the PR.
+
+## Review retro
+
+The nightly review looks back over the day's merges for what review missed,
+per `.claude/skills/review-retro/SKILL.md`: `node scripts/review-retro.mjs
+--days 1` lists big PRs merged unreviewed, fix PRs that went back over
+another recent PR's lines, Backend first misses and unanswered review
+threads. Patterns become gates (a CI check or lint rule) in one PR. The
+first retro (#582 to #666) is how the two sections above came about (#668).
 
 ## Greptile reviews
 

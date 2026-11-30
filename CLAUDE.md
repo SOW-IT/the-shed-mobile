@@ -26,7 +26,8 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
 - **Prod Convex**: `.github/workflows/convex-deploy.yml` runs `npx convex deploy`
   once that EAS Update run has finished (success or failure, not cancelled),
   for the same commit. Phones can run the new JavaScript a few minutes before
-  the backend has the functions it calls.
+  the backend has the functions it calls, so the Convex part of a change
+  merges first, in its own PR (AGENTS.md, "Backend first").
 
 A change to native code waits for a store build. EAS builds
 (`eas-production.yml`, `eas-staging.yml`) are started by hand, and skip a
