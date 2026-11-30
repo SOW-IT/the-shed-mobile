@@ -73,7 +73,8 @@ Anyone who is Staff or a campus leader in a staff year. A staff profile with no
 assignments makes nobody a Leader: that person reads as a plain Member, and
 signs in like a Guest. Insights' **Leaders** category is narrower: campus
 leaders only.
-_Avoid_: staff (for campus leaders), user
+_Avoid_: volunteer (the same group; say Leader), staff (for campus leaders),
+user
 
 **Campus role**:
 A role held at a University: Student Leader, President, Vice President or
