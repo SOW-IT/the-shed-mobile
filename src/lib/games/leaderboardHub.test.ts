@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { GAME_IDS } from "../../../shared/games";
-import { bestLine, coinsWaiting, logoScrollX, placeFor, placeLine } from "./leaderboardHub";
+import { bestFigures, coinsWaiting, logoScrollX, placeFor, placeLine } from "./leaderboardHub";
 
 const places = [
   { game: "runner" as const, score: 4_210, rank: 3 },
@@ -28,20 +28,20 @@ describe("your place on the hub", () => {
 
 describe("a game's best on the Games list", () => {
   test("carries your place when the best shown is the one on the board", () => {
-    expect(bestLine(4_210, places, "runner")).toBe(`Best ${(4_210).toLocaleString()} · 3rd`);
-    expect(bestLine(4_000, places, "runner")).toBe(`Best ${(4_000).toLocaleString()} · 3rd`);
+    expect(bestFigures(4_210, places, "runner")).toEqual({ best: (4_210).toLocaleString(), place: "3rd" });
+    expect(bestFigures(4_000, places, "runner")).toEqual({ best: (4_000).toLocaleString(), place: "3rd" });
   });
 
   test("leaves the place off for a better run not on the board yet, an uncounted place, or no place", () => {
-    expect(bestLine(5_000, places, "runner")).toBe(`Best ${(5_000).toLocaleString()}`);
-    expect(bestLine(90, places, "hop")).toBe("Best 90");
-    expect(bestLine(70, places, "shooter")).toBe("Best 70");
-    expect(bestLine(70, undefined, "runner")).toBe("Best 70");
-    expect(bestLine(70, null, "runner")).toBe("Best 70");
+    expect(bestFigures(5_000, places, "runner")).toEqual({ best: (5_000).toLocaleString(), place: null });
+    expect(bestFigures(90, places, "hop")).toEqual({ best: "90", place: null });
+    expect(bestFigures(70, places, "shooter")).toEqual({ best: "70", place: null });
+    expect(bestFigures(70, undefined, "runner")).toEqual({ best: "70", place: null });
+    expect(bestFigures(70, null, "runner")).toEqual({ best: "70", place: null });
   });
 
   test("is nothing before you've a best", () => {
-    expect(bestLine(0, places, "runner")).toBeUndefined();
+    expect(bestFigures(0, places, "runner")).toBeNull();
   });
 });
 

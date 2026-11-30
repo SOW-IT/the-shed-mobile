@@ -26,14 +26,16 @@ export const placeLine = (places: Places, game: GameId, limit: number): string |
 };
 
 /**
- * A Games list row's figure: "Best 4,210 · 3rd". The place is left off when
- * the best shown isn't the one on the board (a run still waiting to go up).
+ * A game card's figures, each on its own line at the card's top right: your
+ * best ("4,210") and your place under it ("3rd"). The place is null when the
+ * best shown isn't the one on the board (a run still waiting to go up) or the
+ * board doesn't count you yet; both are null before you've a best.
  */
-export const bestLine = (best: number, places: Places, game: GameId): string | undefined => {
-  if (best <= 0) return undefined;
+export const bestFigures = (best: number, places: Places, game: GameId): { best: string; place: string | null } | null => {
+  if (best <= 0) return null;
   const place = placeFor(places, game);
   const placed = place !== null && place.rank !== null && place.score >= best;
-  return `Best ${best.toLocaleString()}${placed ? ` · ${ordinal(place.rank ?? 0)}` : ""}`;
+  return { best: best.toLocaleString(), place: placed ? ordinal(place.rank ?? 0) : null };
 };
 
 /** "7 of 10 players" while a board's coins wait for more people, or null once they pay. */

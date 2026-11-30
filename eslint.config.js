@@ -65,7 +65,42 @@ const iconFontPaths = [
   },
 ];
 
+// Values strung along one line with a middle dot ("Best 4,210 · 3rd") read as
+// machine-made (Daniel, 30 Nov 2026: "very AI"). Lay the values out instead:
+// a line or a column each, or a label and its value. Swapping the dot for a
+// bullet, pipe, dash or slash is the same habit, so the bullets are caught too.
+const SEPARATOR_DOT = /[\u00B7\u2022\u2219]/;
+const copyPlugin = {
+  rules: {
+    "no-dot-separator": {
+      meta: {
+        type: "suggestion",
+        schema: [],
+        messages: {
+          dot: "Don't join values with a middle dot or bullet. Give each its own line or column, or a label and a value (AGENTS.md, \"No separators between values\").",
+        },
+      },
+      create(context) {
+        const check = (node, text) => {
+          if (typeof text === "string" && SEPARATOR_DOT.test(text)) context.report({ node, messageId: "dot" });
+        };
+        return {
+          Literal: (node) => check(node, node.value),
+          TemplateElement: (node) => check(node, node.value.cooked ?? node.value.raw),
+          JSXText: (node) => check(node, node.value),
+        };
+      },
+    },
+  },
+};
+
 module.exports = defineConfig([
+  {
+    files: ["src/**/*.ts", "src/**/*.tsx", "shared/**/*.ts"],
+    ignores: ["**/*.test.ts", "**/*.test.tsx"],
+    plugins: { copy: copyPlugin },
+    rules: { "copy/no-dot-separator": "error" },
+  },
   expoConfig,
   comments.recommended,
   {

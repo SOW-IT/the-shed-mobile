@@ -25,7 +25,6 @@ import {
   monthOverlapsRange,
   monthWithinRange,
   pokeCooldownLabel,
-  SHARING_LEVEL_LABELS,
 } from "@shared/devotionalGroups";
 import { isFutureDevotionalDate, todayDevotionalDate } from "@shared/devotionals";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -62,7 +61,7 @@ const dayHeading = (key: string, today: string) => {
     month: "short",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
-  return key === today ? `Today · ${label}` : label;
+  return key === today ? `Today, ${label}` : label;
 };
 
 const fullDateLabel = (key: string) => {
@@ -327,7 +326,7 @@ export const DevotionalGroupScreen = ({
   return (
     <Screen
       title={group.name}
-      subtitle={`${formatGroupDateRange(group.startDate, group.endDate)} · ${SHARING_LEVEL_LABELS[group.sharingLevel]}`}
+      subtitle={formatGroupDateRange(group.startDate, group.endDate)}
       onBack={onBack}
       toast={toast}
       headerRight={
@@ -428,7 +427,7 @@ export const DevotionalGroupScreen = ({
           ) : null}
         </View>
         {canSeePoke && pokeWaitMs > 0 ? (
-          <Muted>Group poked recently · try again in {pokeCooldownLabel(pokeWaitMs)}</Muted>
+          <Muted>Group poked recently. Try again in {pokeCooldownLabel(pokeWaitMs)}.</Muted>
         ) : null}
       </Card>
 

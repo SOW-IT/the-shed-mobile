@@ -152,7 +152,7 @@ export const DevotionalYoursTab = () => {
           </View>
           <View style={styles.todayInfo}>
             <Text style={[typography.caption, { color: t.muted, fontWeight: "700" }]}>
-              Today · {dayLabel(today)}
+              Today, {dayLabel(today)}
             </Text>
             <Text style={[typography.headline, { color: t.text }]} numberOfLines={1}>
               {todayEntry?.passage || (todayEntry ? "Saved devotional" : "Start today's devotional")}
