@@ -316,7 +316,7 @@
         "src/lib/games/{chase,chaseTuning,chaseCorners,chaseCharts,chaseTouch,frameMeter}.ts",
         "src/world/{ChaseStage.tsx,ChaseSkiaStage.tsx,chaseScene.ts,chaseFigurePose.ts}"
       ],
-      "routes": ["/games/chase", "/games/chase?preview=start", "/games/chase?preview=stumble", "/games/chase?preview=jump", "/games/chase?preview=slide", "/games/chase?preview=corner", "/games/chase?preview=dusk", "/games/chase?preview=night", "/games/chase?preview=caught", "/games/chase?preview=pit", "/games/chase?preview=fell", "/games/chase?preview=clean", "/games/chase?preview=fork", "/games/chase?preview=threeway", "/games/chase?preview=turning", "/games/chase?preview=late", "/games/chase?preview=missed", "/games/chase?preview=fast", "/games/chase?preview=forest", "/games/chase?preview=farm", "/games/chase?preview=chain", "/games/chase?preview=fence", "/games/chase?preview=fence-night", "/games/chase?preview=overhead", "/games/chase?preview=overhead-night"],
+      "routes": ["/games/chase", "/games/chase?preview=start", "/games/chase?preview=stumble", "/games/chase?preview=jump", "/games/chase?preview=slide", "/games/chase?preview=corner", "/games/chase?preview=dusk", "/games/chase?preview=night", "/games/chase?preview=caught", "/games/chase?preview=pit", "/games/chase?preview=fell", "/games/chase?preview=clean", "/games/chase?preview=fork", "/games/chase?preview=threeway", "/games/chase?preview=turning", "/games/chase?preview=late", "/games/chase?preview=missed", "/games/chase?preview=fast", "/games/chase?preview=forest", "/games/chase?preview=farm", "/games/chase?preview=chain"],
       "checks": ["chase", "chase-skia", "chase-frames"]
     },
     "games-crossing": {
@@ -364,7 +364,7 @@
         "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals}.ts"
       ],
       "routes": ["/world", "/world?sheet=character", "/world?sheet=poke", "/world?sheet=arcade", "/world?preview=chat-older", "/world?preview=chat-start", "/world?preview=arcade-crowd", "/world?preview=garden-table", "/games", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/slicer", "/games/snakes", "/world-calendar", "/world-praise", "/world-devotionals"],
-      "checks": ["farm-help-notices", "chapel-pews", "arcade-podium", "arcade-cards", "coins-podium", "rps-ask", "backyard-chat", "world-chat-scroll", "world-chat-paging", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "world-fullscreen", "home-furniture", "world-idle-commits", "arcade-crowd", "garden-chairs"]
+      "checks": ["farm-help-notices", "farm-animals", "chapel-pews", "arcade-podium", "arcade-cards", "coins-podium", "rps-ask", "backyard-chat", "world-chat-scroll", "world-chat-paging", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "world-fullscreen", "home-furniture", "world-idle-commits", "arcade-crowd", "garden-chairs"]
     },
     "mahjong": {
       "files": [
