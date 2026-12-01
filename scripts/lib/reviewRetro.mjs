@@ -48,7 +48,7 @@ export const escapeCandidates = (prs) => {
 const row = (cells) => `| ${cells.join(" | ")} |`;
 const clip = (text, length = 70) => (text.length > length ? `${text.slice(0, length - 3)}...` : text);
 
-export const renderReport = ({ since, prs, backendFirst }) => {
+export const renderReport = ({ since, prs }) => {
   const reviewed = prs.filter((pr) => pr.review.reviewed);
   const unreviewedBig = prs.filter((pr) => pr.size.big && !pr.review.reviewed);
   const unanswered = prs.flatMap((pr) => pr.review.unanswered.map((thread) => ({ pr: pr.number, ...thread })));
@@ -58,8 +58,7 @@ export const renderReport = ({ since, prs, backendFirst }) => {
   out.push(`# Review retro: ${prs.length} PRs merged since ${since}`, "");
   out.push(`- Reviewed by CodeRabbit or Greptile: ${reviewed.length} of ${prs.length}; ${findings} inline findings from CodeRabbit and Greptile, ${unanswered.length} with no reply.`);
   out.push(`- Big under AGENTS.md's rule but never reviewed: ${unreviewedBig.length}.`);
-  out.push(`- Fix PRs that changed lines another PR in the window wrote: ${candidates.length}.`);
-  out.push(`- PRs that added a Convex function or value their own app code used (Backend first): ${backendFirst.length}.`, "");
+  out.push(`- Fix PRs that changed lines another PR in the window wrote: ${candidates.length}.`, "");
 
   out.push("## Big PRs with no CodeRabbit or Greptile review", "");
   if (unreviewedBig.length === 0) out.push("None.", "");
@@ -75,16 +74,6 @@ export const renderReport = ({ since, prs, backendFirst }) => {
   else {
     out.push(row(["Fix", "Changed lines from", "Lines", "Origin reviewed", "Fix title"]), row(["---", "---", "---", "---", "---"]));
     for (const c of candidates) out.push(row([`#${c.fix}`, `#${c.origin}`, String(c.lines), c.originReviewed ? "yes" : c.originBig ? "**no (big)**" : "no", clip(c.fixTitle)]));
-    out.push("");
-  }
-
-  out.push("## Backend first", "");
-  if (backendFirst.length === 0) out.push("None.", "");
-  else {
-    for (const item of backendFirst) {
-      out.push(`- #${item.number} ${clip(item.title)}`);
-      for (const line of item.findings) out.push(`  - ${line}`);
-    }
     out.push("");
   }
 

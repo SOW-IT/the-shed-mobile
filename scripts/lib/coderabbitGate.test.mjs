@@ -72,7 +72,7 @@ describe("sensitiveReasons", () => {
   });
 
   it("leaves CI, verify and their tests out of the deploy chain", () => {
-    for (const path of [".github/workflows/ci.yml", ".github/workflows/deploy-order.yml", "scripts/verify.mjs", "scripts/lib/releaseVersion.test.mjs", "scripts/lib/easStagingAuto.test.mjs"]) {
+    for (const path of [".github/workflows/ci.yml", ".github/workflows/review-gate.yml", "scripts/verify.mjs", "scripts/lib/releaseVersion.test.mjs", "scripts/lib/easStagingAuto.test.mjs"]) {
       expect(sensitiveReasons(file(path)), path).toEqual([]);
     }
   });

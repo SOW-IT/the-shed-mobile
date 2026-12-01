@@ -107,12 +107,11 @@ describe("escapeCandidates", () => {
 describe("renderReport", () => {
   it("summarises each section and marks unreviewed big origins", () => {
     const prs = [pr(590, "feat: outfits", {}, false, true), pr(628, "fix(verify): outfits check", { 590: 15 })];
-    const report = renderReport({ since: "2026-11-26", prs, backendFirst: [{ number: 643, title: "feat: Garden Dash", findings: ['new value "chase"'] }] });
+    const report = renderReport({ since: "2026-11-26", prs });
     expect(report).toContain("# Review retro: 2 PRs merged since 2026-11-26");
     expect(report).toContain("- Big under AGENTS.md's rule but never reviewed: 1.");
     expect(report).toContain("| #590 | 608 changed lines of app or Convex code (over 300) | feat: outfits |");
     expect(report).toContain("| #628 | #590 | 15 | **no (big)** | fix(verify): outfits check |");
-    expect(report).toContain('- #643 feat: Garden Dash\n  - new value "chase"');
     expect(report).toContain("## Review threads with no reply\n\nNone.");
   });
 });

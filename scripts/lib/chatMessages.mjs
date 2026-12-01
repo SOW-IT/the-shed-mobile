@@ -49,7 +49,9 @@ export const releaseMessage = ({ version, prs, actionsUrl, changelogUrl }) => {
 
 // outcome: the Deploy to Convex step's outcome (success, failure, cancelled,
 // skipped when an earlier step failed).
-export const convexDeployMessage = ({ version, outcome, sha, commitUrl, runUrl }) => {
+// heldUpdate: the release chain (eas-update.yml) publishes the update only
+// after this deploy succeeds, so a failure there means phones didn't get it.
+export const convexDeployMessage = ({ version, outcome, sha, commitUrl, runUrl, heldUpdate = false }) => {
   const status = outcome === "success" ? "success" : outcome === "cancelled" ? "info" : "failure";
   return chatCard({
     id: "convex-deploy",
@@ -59,9 +61,11 @@ export const convexDeployMessage = ({ version, outcome, sha, commitUrl, runUrl }
     label: { success: "Prod backend deployed", info: "Prod backend deploy cancelled", failure: "Prod backend deploy failed" }[status],
     detail:
       status === "failure"
-        ? outcome === "failure"
-          ? "npx convex deploy failed, so phones may call functions prod doesn't have"
-          : "a step before npx convex deploy failed, so nothing was deployed"
+        ? heldUpdate
+          ? `${outcome === "failure" ? "npx convex deploy failed" : "a step before npx convex deploy failed"}, so the over-the-air update was held back: this release is not on phones, which stay on the last one`
+          : outcome === "failure"
+            ? "npx convex deploy failed, so phones may call functions prod doesn't have"
+            : "a step before npx convex deploy failed, so nothing was deployed"
         : undefined,
     // A success replies under the release card, which already names the commit.
     facts: [status === "success" ? null : commitFact(sha, commitUrl)],
