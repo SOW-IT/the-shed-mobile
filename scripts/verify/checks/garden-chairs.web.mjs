@@ -59,14 +59,19 @@ const inGarden = (page) =>
     () => true,
     () => false
   );
+// Back to the Garden from wherever an earlier check left you (the backyard
+// has no Garden pad), by the World menu's Garden row, as world-fullscreen does.
 const toGarden = async (page) => {
   await settled(page);
   if (await inGarden(page)) return;
-  const pad = page.getByRole("button", { name: "Go to The Garden", exact: true });
-  if ((await pad.count()) === 0) throw new Error(`not in the Garden and no way there from "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
-  await clickMiddle(page, pad.first());
+  await page.getByTestId("world-title").click();
+  await page.getByTestId("world-menu").waitFor();
+  const row = page.getByTestId("world-menu-garden");
+  if ((await row.count()) === 0) throw new Error(`not in the Garden and no Garden row in the menu from "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
+  await row.click();
   await page.waitForFunction(() => document.querySelector('[data-testid="world-title"]')?.getAttribute("aria-label")?.startsWith("Garden"), null, { timeout: 30_000 });
   await page.getByTestId("world-me").waitFor({ state: "attached" });
+  await settled(page);
 };
 // On the paved circle, clear of the table: stands you up from a chair.
 const lawn = async (page, step) => {

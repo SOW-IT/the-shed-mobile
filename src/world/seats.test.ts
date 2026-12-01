@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { PLACE_OBSTACLES, SEATS, type Place } from "../../shared/world";
 import { makeCamera } from "./camera";
 import { homeSeats } from "../../shared/home";
+import { TABLE_PREVIEW } from "./gardenTable";
 import { sameFurniture, seatAt, seatsTaken } from "./seats";
 
 const cam = makeCamera(402, 700, { x: 0, z: -2.6 });
@@ -113,5 +114,11 @@ describe("one piece of furniture", () => {
   test("at a home, a placed piece is its own however close another stands", () => {
     expect(sameFurniture("home", { id: "a1-0", x: 0, z: 0 }, { id: "a1-1", x: 5, z: 0 })).toBe(true);
     expect(sameFurniture("home", { id: "a1-0", x: 0, z: 0 }, { id: "a2-0", x: 0.1, z: 0 })).toBe(false);
+  });
+});
+
+describe("the garden table's preview", () => {
+  test("its made-up people hold the far and right chairs, leaving the left one free", () => {
+    expect([...seatsTaken(TABLE_PREVIEW, SEATS.garden)].sort()).toEqual(["garden-table-0", "garden-table-1"]);
   });
 });

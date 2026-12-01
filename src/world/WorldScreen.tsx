@@ -982,7 +982,9 @@ export const WorldScreen = ({
     }
     const tapped = seats.find((seat) => seat.id === (mahjongMove?.kind === "sit" ? mahjongMove.seat : seatId));
     if (!tapped) return;
-    const taken = seatsTaken(world.people.filter((p) => !p.isMe), seats);
+    // The preview's made-up people hold their chairs too, on your screen only.
+    const shown = tablePreview && world.place === "garden" ? TABLE_PREVIEW : [];
+    const taken = seatsTaken([...world.people.filter((p) => !p.isMe), ...shown], seats);
     const free = seats
       .filter((seat) => !taken.has(seat.id) && sameFurniture(world.place, seat, tapped))
       .sort((a, b) => Math.hypot(a.x - tapped.x, a.z - tapped.z) - Math.hypot(b.x - tapped.x, b.z - tapped.z))[0];
