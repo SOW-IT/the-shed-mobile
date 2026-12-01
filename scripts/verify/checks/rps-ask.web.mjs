@@ -52,8 +52,16 @@ const toGarden = async (page) => {
   await page.waitForTimeout(1500);
   if (await inGarden(page)) return;
   const pad = page.getByRole("button", { name: "Go to The Garden", exact: true });
-  if ((await pad.count()) === 0) throw new Error(`not in the Garden and no way there from "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
-  await clickMiddle(page, pad.first());
+  if ((await pad.count()) > 0) await clickMiddle(page, pad.first());
+  else {
+    // No pad to the Garden where you are (your home, where home-furniture
+    // leaves the admin when it runs first): the title's menu goes there.
+    await page.getByTestId("world-title").click();
+    const menu = page.getByLabel("Go to the Garden", { exact: true });
+    await menu.first().waitFor({ timeout: 5000 }).catch(() => {});
+    if ((await menu.count()) === 0) throw new Error(`not in the Garden and no way there from "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
+    await menu.first().click();
+  }
   await page.waitForFunction(() => document.querySelector('[data-testid="world-title"]')?.getAttribute("aria-label")?.startsWith("Garden"), null, { timeout: 30_000 });
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
