@@ -83,15 +83,22 @@ for (const size of SIZES) {
         await expect(`${game}: the logo hangs off the card's top left corner`, card && badge && badge.x < card.x && badge.y < card.y && badge.x + badge.width > card.x && badge.y + badge.height > card.y);
         await expect(`${game}: the logo is inside the panel, not clipped`, panel && badge && badge.x >= panel.x && badge.y >= panel.y);
       }
-      // The first row's badges are inside the games' scroll view too.
+      // The first row's badges are inside the games' scroll view too: no
+      // ancestor that clips its overflow cuts into the badge. (The badge lets
+      // taps through to its card, so elementFromPoint can't find it.)
       const clipped = await page.evaluate(() => {
         const badge = document.querySelector('[data-testid="games-open-shooter-badge"]');
-        if (!badge) return true;
+        if (!badge) return "no badge";
         const b = badge.getBoundingClientRect();
-        const hit = document.elementFromPoint(b.left + 3, b.top + b.height / 2);
-        return !(hit && badge.contains(hit));
+        for (let el = badge.parentElement; el && el !== document.body; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+          const r = el.getBoundingClientRect();
+          if (b.left < r.left - 0.5 || b.top < r.top - 0.5 || b.right > r.right + 0.5 || b.bottom > r.bottom + 0.5) return el.getAttribute("data-testid") ?? el.tagName;
+        }
+        return null;
       });
-      await expect("the top row's logo is drawn, not cut off by the scroll view", !clipped);
+      await expect(`the top row's logo is drawn, not cut off by the scroll view${clipped ? ` (cut by ${clipped})` : ""}`, clipped === null);
 
       // Title and best on one line; the place under the best.
       const title = await box("games-open-runner-title");
