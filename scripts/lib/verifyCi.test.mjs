@@ -1,7 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planSweep } from "./verifyPlan.mjs";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
+import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const realMap = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
@@ -266,5 +268,35 @@ describe("ciSummaryMarkdown", () => {
   test("a missing report shows as such", () => {
     const text = ciSummaryMarkdown(mergeReports({ shards, reports: { "screens-1": screensReport } }));
     expect(text).toContain("| checks: hop | ✘ no report | - | - |");
+  });
+});
+
+describe("readShardReports", () => {
+  const write = (dir, file, verdict) => {
+    mkdirSync(join(dir, file, ".."), { recursive: true });
+    writeFileSync(join(dir, file), JSON.stringify({ verdict }));
+  };
+
+  test("each shard's report from its own artifact folder", () => {
+    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
+    write(dir, "verify-web-checks-1/report.json", "pass");
+    write(dir, "verify-web-screens-1/report.json", "fail");
+    expect(readShardReports(dir, [{ id: "checks-1" }, { id: "screens-1" }, { id: "screens-2" }])).toEqual({
+      "checks-1": { verdict: "pass" },
+      "screens-1": { verdict: "fail" },
+      "screens-2": null,
+    });
+  });
+
+  test("one shard's artifact, unpacked straight into the folder, is still its report (#711)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
+    write(dir, "report.json", "pass");
+    expect(readShardReports(dir, [{ id: "checks-x3-1" }])).toEqual({ "checks-x3-1": { verdict: "pass" } });
+  });
+
+  test("a report loose in the folder isn't given to one of several shards", () => {
+    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
+    write(dir, "report.json", "pass");
+    expect(readShardReports(dir, [{ id: "checks-1" }, { id: "screens-1" }])).toEqual({ "checks-1": null, "screens-1": null });
   });
 });

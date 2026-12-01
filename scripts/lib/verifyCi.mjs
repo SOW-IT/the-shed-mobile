@@ -4,7 +4,8 @@
 // the work into shards that run side by side, and a last job merges their
 // report.json files into one report (docs/verification.md, "Verify web in
 // CI"). Node built-ins only: the plan job runs before `npm ci`.
-import { matchesGlob } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, matchesGlob } from "node:path";
 import { MAX_SHARDS } from "./sweepShards.mjs";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
 import { planVerification } from "./verifyPlan.mjs";
@@ -216,6 +217,25 @@ export const formatCiPlan = (plan, { bumped = [], base = null } = {}) => {
   }
   return lines.join("\n");
 };
+
+/**
+ * Each shard's report.json, by shard id, from the downloaded artifacts in
+ * `dir` (null for a shard with none). Each artifact is unpacked into its own
+ * folder, verify-web-<id>, except when the download matches one artifact:
+ * actions/download-artifact then unpacks it straight into `dir`, so a plan
+ * with one shard (a PR changing only Slicer's check, #711) read as "no report".
+ * @param {string} dir
+ * @param {{ id: string }[]} shards
+ */
+export const readShardReports = (dir, shards) =>
+  Object.fromEntries(
+    shards.map(({ id }) => {
+      const own = join(dir, `verify-web-${id}`, "report.json");
+      const alone = join(dir, "report.json");
+      const file = existsSync(own) ? own : shards.length === 1 && existsSync(alone) ? alone : null;
+      return [id, file ? JSON.parse(readFileSync(file, "utf8")) : null];
+    }),
+  );
 
 /**
  * One report for the whole check, from each shard's report.json. A shard

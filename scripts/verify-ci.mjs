@@ -11,10 +11,10 @@
 //     jobs: exits 1 unless each screen shard's after pass passed.
 //
 // Node built-ins only: both run without `npm ci`.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedAgainst, resolveDiffBase } from "./lib/diffFiles.mjs";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, sweepVerdict } from "./lib/verifyCi.mjs";
+import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, readShardReports, sweepVerdict } from "./lib/verifyCi.mjs";
 import { planSweep } from "./lib/verifyPlan.mjs";
 
 const [command, ...rest] = process.argv.slice(2);
@@ -46,17 +46,10 @@ const plan = () => {
   return 0;
 };
 
-const readReports = (dir, shards) =>
-  Object.fromEntries(
-    shards.map(({ id }) => {
-      const file = join(dir, `verify-web-${id}`, "report.json");
-      return [id, existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null];
-    }),
-  );
 
 const sweepCommand = () => {
   const shards = JSON.parse(process.env.VERIFY_SHARDS ?? "[]");
-  const verdict = sweepVerdict({ shards, reports: readReports(arg("dir", "verify-shards"), shards) });
+  const verdict = sweepVerdict({ shards, reports: readShardReports(arg("dir", "verify-shards"), shards) });
   say(
     verdict.pass
       ? `# Web sweep: passed\n\nVerify web's ${verdict.screens} screen shard(s) opened this PR's screens as all four roles (scripts/sweep.mjs), so the sweep's own jobs didn't run.`
@@ -79,7 +72,7 @@ const summary = () => {
     return 0;
   }
   const shards = JSON.parse(process.env.VERIFY_SHARDS ?? "[]");
-  const reports = readReports(dir, shards);
+  const reports = readShardReports(dir, shards);
   // GitHub's result for the shard jobs together: one that failed after
   // writing a passing report (its upload, say) still fails the check.
   const jobs = process.env.VERIFY_SHARD_RESULT ?? "success";
