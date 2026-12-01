@@ -763,9 +763,17 @@ export const hopPage = (points: number, palette: HopPalette): HopPage & { dark: 
   return { ...mixed, dark: weights.night + weights.aurora > 0.5 };
 };
 
-// The dashed strokes: a one-bounce platform's outline, a moving platform's
-// track and the BEST line. Each is two tones, so one of them always stands
-// out from the page, whatever colour the page has got to.
+// The dashed strokes. A moving platform's track is two tones, so one of them
+// always stands out from the page, whatever colour the page has got to. A
+// one-bounce platform's dashed outline and the BEST line keep their pencil
+// look: one tone, the platform's cream showing it against a dark page.
+
+/**
+ * A one-bounce platform's look: a cream pill (`oneBounce`) with an inked
+ * (`outline`) dashed border, a little see-through. It is how the platform
+ * looked before the tracks were edged (#688); hopDashes.test.ts pins it.
+ */
+export const ONE_BOUNCE_LOOK = { borderWidth: 2, borderStyle: "dashed", opacity: 0.85 } as const;
 
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
@@ -788,7 +796,7 @@ export const contrast = (a: string, b: string) => {
 export const DASH_CONTRAST_FLOOR = 3;
 
 /**
- * The edge round each dash of the track and the BEST line: the ink or the
+ * The edge round each dash of a track: the ink or the
  * chalk, whichever stands out more from this page. It swaps where the two
  * are level, part way through dusk, so it never fades into the page as the
  * page goes from day to night.
