@@ -28,6 +28,7 @@ import {
   portalReached,
   ELSEWHERE_NAMES,
   SEATS,
+  SEATS_AHEAD,
   STANDS,
   PLACE_OBSTACLES,
   clampTarget,
@@ -521,6 +522,21 @@ describe("places", () => {
     expect((await stateRow(t, a.memberId))!.seat).toBeUndefined();
     const pew = SEATS.chapel[0];
     expect(await anna.mutation(api.world.sit, { seat: pew.id })).toMatchObject({ ok: true, toX: pew.x, toZ: pew.z });
+  });
+
+  test("the garden table's chairs can be sat on ahead of the app drawing them, in the Garden only", async () => {
+    const { t, anna, a } = await two();
+    await standAt(t, a.memberId, 0, 0);
+    const chairs = SEATS_AHEAD.garden!;
+    expect(chairs.map((chair) => chair.id)).toEqual(["garden-table-0", "garden-table-1", "garden-table-2"]);
+    const chair = chairs[1];
+    const sat = await anna.mutation(api.world.sit, { seat: chair.id });
+    expect(sat).toMatchObject({ ok: true, fromX: 0, fromZ: 0, toX: chair.x, toZ: chair.z });
+    expect(await anna.query(api.world.state, { memberId: a.memberId })).toMatchObject({ seat: chair.id });
+    // Not a seat anywhere else.
+    later(60_000);
+    await anna.mutation(api.world.travel, { to: "chapel" });
+    await expect(anna.mutation(api.world.sit, { seat: chair.id })).rejects.toThrow(/somewhere you can sit/);
   });
 
   test("standing at the lectern walks you behind it, facing the room, for everyone watching", async () => {
