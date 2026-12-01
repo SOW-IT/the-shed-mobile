@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { eggSpot, milkU, phaseAt, phaseFor, seedOf, STILL_PHASE, wanderAt, zoneOf } from "./animalMotion";
+import { eggSpot, milkU, PACE, phaseAt, phaseFor, seedOf, STILL_PHASE, wanderAt, zoneOf } from "./animalMotion";
 
 test("a full coop splits into four corners and a barn into halves", () => {
   expect([0, 1, 2, 3].map((slot) => zoneOf(slot, 4))).toEqual([
@@ -38,6 +38,12 @@ describe("an egg on the ground", () => {
     expect(at.v).toBeGreaterThanOrEqual(zone.v0);
     expect(at.v).toBeLessThanOrEqual(zone.v1);
     expect(eggSpot(seedOf("hen-1"), 1_800_000_000_000, zone)).toEqual(at);
+  });
+
+  test("lies in front of everywhere its hen walks, so she never stands on it", () => {
+    const seed = seedOf("hen-1");
+    const egg = eggSpot(seed, 1_800_000_000_000, zone);
+    for (let i = 0; i < 400; i++) expect(wanderAt(seed, i / 400, PACE.fed, zone).v).toBeLessThan(egg.v);
   });
 
   test("a cow is milked in the middle of her part of the barn", () => {

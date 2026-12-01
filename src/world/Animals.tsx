@@ -123,11 +123,11 @@ const GroundEgg = ({ id, x, y, scale, live }: { id: string; x: number; y: number
     else drop.value = 1;
   }, [live, drop]);
   const pop = useAnimatedStyle(() => ({ opacity: Math.min(1, drop.value * 3), transform: [{ translateY: -(1 - drop.value) * 0.5 * scale }, { scale: 0.6 + 0.4 * drop.value }] }));
-  const w = 0.2 * scale;
-  const h = 0.26 * scale;
+  const w = 0.3 * scale;
+  const h = 0.4 * scale;
   return (
     <Animated.View pointerEvents="none" style={[styles.abs, { left: x, top: y }, pop]} testID={`world-egg-${id}`}>
-      <View style={[styles.nest, styles.abs, { left: -0.24 * scale, top: -0.07 * scale, width: 0.48 * scale, height: 0.14 * scale }]} />
+      <View style={[styles.nest, styles.abs, { left: -0.36 * scale, top: -0.1 * scale, width: 0.72 * scale, height: 0.2 * scale }]} />
       <View style={[styles.egg, styles.abs, { left: -w / 2, top: -h - 0.01 * scale, width: w, height: h, borderRadius: w }]} />
     </Animated.View>
   );
@@ -520,13 +520,15 @@ export const PenAnimals = memo(function PenAnimals({
   }, [animals, zones, tags]);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {animals.map((a, i) => {
-        if (a.egg === undefined) return null;
-        const at = eggAt(pen, a.id, a.egg, zones[i]);
-        return <GroundEgg key={`egg-${a.id}-${a.egg}`} id={a.id} x={at.x} y={at.y} scale={at.scale * 0.9} live={live} />;
-      })}
-      {(["body", "badge", "name"] as const).flatMap((part) =>
-        animals.map((a, i) => (
+      {/* An egg lies in front of where its hen walks (eggSpot), so it's drawn over the animals' bodies, under their badges and names. */}
+      {(["body", "egg", "badge", "name"] as const).flatMap((part) =>
+        animals.map((a, i) => {
+          if (part === "egg") {
+            if (a.egg === undefined) return null;
+            const at = eggAt(pen, a.id, a.egg, zones[i]);
+            return <GroundEgg key={`egg-${a.id}-${a.egg}`} id={a.id} x={at.x} y={at.y} scale={at.scale} live={live} />;
+          }
+          return (
           <Critter
             key={`${part}-${a.id}`}
             a={a}
@@ -547,7 +549,8 @@ export const PenAnimals = memo(function PenAnimals({
             tag={tags[i]}
             lit={part === "body" && a.id === highlight && a.mood !== "gone"}
           />
-        ))
+          );
+        })
       )}
     </View>
   );

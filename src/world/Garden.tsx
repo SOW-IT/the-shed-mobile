@@ -1125,7 +1125,7 @@ export const Garden = ({
       here.forEach((animal, slot) => {
         if (animal.egg === undefined || !yard.mine) return;
         const at = eggAt(pen.corners, animal.id, animal.egg, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
-        targets.push({ key: `a11y-egg-${animal.id}`, label: `${animal.name}'s egg, pick up`, x: at.x, y: at.y - 0.12 * at.scale, onActivate: () => yard.onTapEgg(animal.id) });
+        targets.push({ key: `a11y-egg-${animal.id}`, label: `${animal.name}'s egg, pick up`, x: at.x, y: at.y - 0.18 * at.scale, onActivate: () => yard.onTapEgg(animal.id) });
       });
     }
   }
@@ -1380,7 +1380,7 @@ const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingI
       for (const [slot, animal] of here.entries()) {
         if (animal.egg === undefined) continue;
         const at = eggAt(pen.corners, animal.id, animal.egg, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
-        const d = Math.hypot(at.x - x, at.y - 0.12 * at.scale - y);
+        const d = Math.hypot(at.x - x, at.y - 0.18 * at.scale - y);
         if (d <= EGG_REACH * at.scale && (!egg || d < egg.d)) egg = { id: animal.id, d };
       }
       if (egg) return { kind: "egg", id: egg.id };
@@ -1397,7 +1397,7 @@ const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingI
 };
 
 const ANIMAL_REACH = 1.1;
-const EGG_REACH = 0.45;
+const EGG_REACH = 0.5;
 
 /** Where Sway leans an avatar from: its body's foot (raised by a stride's bob or a seat), not the ground. */
 const swayFrame = (cam: ReturnType<typeof makeCamera>, figure: ReturnType<typeof figureFor>, look: Look, seatRise: number): SwayFrame => ({

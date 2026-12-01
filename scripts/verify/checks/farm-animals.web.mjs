@@ -9,6 +9,10 @@
 //   fence while you walk there, and she's milked there (a pail fills) before
 //   the milk goes in the bag (+1 Milk).
 // Each is shot as a sequence, so the PR can show it happening.
+// Verify runs a check three times on one backend, and an egg, milk or a
+// thirsty plant can be taken once: a later run that finds one already taken
+// (the hen's or cow's label no longer says it's ready, the tomato's no longer
+// that it needs water) says so and goes on. One that's ready must show.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a target is clicked at its middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
@@ -38,6 +42,8 @@ page.setDefaultTimeout(TIMEOUT_MS);
 const id = (testId) => page.getByTestId(testId);
 const shot = (what) => page.screenshot({ path: `${OUT}/farm-animals-${what}.png` });
 const shown = (locator, ms = 10_000) => locator.waitFor({ timeout: ms }).then(() => true, () => false);
+// The egg and the can are drawn as a point with their parts around it: a box of no size, which Playwright never calls visible.
+const there = (locator, ms = 10_000) => locator.waitFor({ state: "attached", timeout: ms }).then(() => true, () => false);
 const gone = (locator, ms = 10_000) => locator.waitFor({ state: "detached", timeout: ms }).then(() => true, () => false);
 const clickMiddle = async (locator) => {
   await locator.waitFor({ state: "attached" });
@@ -97,38 +103,50 @@ try {
   await id("world-me").waitFor({ state: "attached" });
   if (!/backyard/i.test((await id("world-title").textContent()) ?? "")) await menu("backyard");
   expect("didn't get into the backyard", await titled(/backyard/));
-  expect("the seed's backyard has no egg on the coop floor", await shown(page.locator('[data-testid^="world-egg-"]').first(), 20_000));
+  expect("the backyard's animals didn't load", await there(page.getByLabel(/^Henrietta, chicken/).first(), 20_000));
   await page.waitForTimeout(1500);
+  const eggReady = (await page.getByLabel(/^Henrietta, chicken.*egg ready/).count()) > 0;
+  const milkReady = (await page.getByLabel(/^Bessie, cow.*milk ready/).count()) > 0;
+  const thirsty = (await page.getByLabel(/tomato.*needs water/i).count()) > 0;
+  if (eggReady) expect("Henrietta has an egg ready, but there's no egg on the coop floor", await there(page.locator('[data-testid^="world-egg-"]').first()));
   await shot("backyard");
 
   // Watering the thirsty tomato: the can pours over a plant with nothing on top of it.
+  if (!thirsty) console.log("· the tomato was watered by an earlier run on this backend");
   const drops = page.getByTestId("world-plant-thirsty");
-  const thirstyBefore = await drops.count();
-  await clickMiddle(page.getByLabel(/tomato.*needs water/i).first());
-  expect("tapping the thirsty tomato didn't water it", await shown(id("world-watering-can"), WALK_MS));
-  await shot("water-pouring");
-  expect("the plant's card shows while the can pours", (await id("world-plant-card").count()) === 0);
-  expect(`the tomato's thirsty drop shows while the can pours (${thirstyBefore} drops before, ${await drops.count()} now)`, (await drops.count()) === thirstyBefore - 1);
-  expect("the can didn't finish", await gone(id("world-watering-can")));
-  expect("the plant's card didn't come back after the water", await shown(id("world-plant-card"), 5_000));
-  const after = (await id("world-plant-card").innerText().catch(() => "")) ?? "";
-  expect(`the card after watering still says it needs water (${after.replace(/\s+/g, " ")})`, !/needs water/i.test(after));
-  await shot("water-done");
+  if (thirsty) {
+    const thirstyBefore = await drops.count();
+    await clickMiddle(page.getByLabel(/tomato.*needs water/i).first());
+    expect("tapping the thirsty tomato didn't water it", await there(id("world-watering-can"), WALK_MS));
+    await shot("water-pouring");
+    expect("the plant's card shows while the can pours", (await id("world-plant-card").count()) === 0);
+    expect(`the tomato's thirsty drop shows while the can pours (${thirstyBefore} drops before, ${await drops.count()} now)`, (await drops.count()) === thirstyBefore - 1);
+    expect("the can didn't finish", await gone(id("world-watering-can")));
+    expect("the plant's card didn't come back after the water", await shown(id("world-plant-card"), 5_000));
+    const after = (await id("world-plant-card").innerText().catch(() => "")) ?? "";
+    expect(`the card after watering still says it needs water (${after.replace(/\s+/g, " ")})`, !/needs water/i.test(after));
+    await shot("water-done");
+  }
 
   // The egg: tap it where it lies.
-  const egg = page.locator('[data-testid^="world-egg-"]').first();
-  expect("the egg's tap target isn't there", (await page.getByLabel("Henrietta's egg, pick up").count()) === 1);
-  await clickMiddle(page.getByLabel("Henrietta's egg, pick up"));
-  const gain = id("world-gain-chip");
-  expect("tapping the egg didn't put it in the bag", await shootUntil("egg", async () => (await gain.count()) > 0 && /Egg/.test(await gain.innerText()), WALK_MS));
-  expect("the egg is still on the ground after it was picked up", await gone(egg, 5_000));
-  await shot("egg-done");
-  await gone(gain);
+  if (!eggReady) console.log("· Henrietta's egg was picked up by an earlier run on this backend");
+  if (eggReady) {
+    const egg = page.locator('[data-testid^="world-egg-"]').first();
+    expect("the egg's tap target isn't there", (await page.getByLabel("Henrietta's egg, pick up").count()) === 1);
+    await clickMiddle(page.getByLabel("Henrietta's egg, pick up"));
+    const gain = id("world-gain-chip");
+    expect("tapping the egg didn't put it in the bag", await shootUntil("egg", async () => (await gain.count()) > 0 && /Egg/.test(await gain.innerText()), WALK_MS));
+    expect("the egg is still on the ground after it was picked up", await gone(egg, 5_000));
+    await shot("egg-done");
+    await gone(gain);
+  }
 
   // The milk: tap Bessie; she comes to the fence and is milked there.
-  const cowAt = await drawnMiddle("world-animal-cow-2-hungry-ready");
-  expect("no grown cow with milk in the barn", cowAt !== null);
+  if (!milkReady) console.log("· Bessie was milked by an earlier run on this backend");
+  const cowAt = milkReady ? await drawnMiddle("world-animal-cow-2-hungry-ready") : null;
+  if (milkReady) expect("Bessie has milk ready, but no grown cow with milk is drawn in the barn", cowAt !== null);
   if (cowAt) {
+    const gain = id("world-gain-chip");
     await page.mouse.click(cowAt.x, cowAt.y);
     let pail = null;
     const milked = await shootUntil(
