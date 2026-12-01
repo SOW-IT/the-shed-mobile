@@ -62,6 +62,8 @@ import {
   PORTALS,
   PORTAL_RADIUS,
   SEATS,
+  SEATS_AHEAD,
+  seatAhead,
   seatIn,
   arrivalSpot,
   ARRIVE_APART,
@@ -599,6 +601,24 @@ describe("seats", () => {
         if (a.height > 0) expect(clampTarget(a.x, a.z, place)).not.toEqual({ x: a.x, z: a.z });
       }
     }
+  });
+});
+
+describe("seats the server takes ahead of the app", () => {
+  test("the garden table's three chairs: in the Garden only, clear of the pads, the pond and every seat there now", () => {
+    const chairs = SEATS_AHEAD.garden!;
+    expect(chairs).toHaveLength(3);
+    for (const chair of chairs) {
+      expect(seatAhead("garden", chair.id)).toBe(chair);
+      expect(seatAhead("chapel", chair.id)).toBeNull();
+      expect(seatIn("garden", chair.id)).toBeNull();
+      expect(Math.abs(chair.x)).toBeLessThanOrEqual(halfWidthAt(chair.z));
+      expect(portalAt("garden", chair)).toBeNull();
+      expect(coversPadLabel("garden", chair)).toBe(false);
+      expect(inWater("garden", chair)).toBe(false);
+      for (const seat of SEATS.garden) expect(Math.hypot(seat.x - chair.x, seat.z - chair.z)).toBeGreaterThan(0.7);
+    }
+    expect(seatAhead("garden", "blanket-0")).toBeNull();
   });
 });
 

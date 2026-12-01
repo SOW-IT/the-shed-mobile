@@ -1,11 +1,12 @@
 appId: au.org.sow.theshed
 ---
 # The World's chat log pages back through the week as you scroll it: in the
-# Garden, "earlier chat" opens the log, and a finger dragged down on it
-# (scrolling it up) loads the next 20 older lines each time it reaches the
-# top, until "start of the week's chat". The seed holds 75 lines of history (scripts/lib/sweepSeedData.mjs,
-# chatHistoryRows), so that's four pages. The drag is on the log itself: the
-# World behind it keeps its own touches.
+# Garden, a finger dragged down on the log (scrolling it up) loads the next
+# 25 older lines each time it reaches the top, with no button to tap first,
+# until "start of the week's chat". The seed holds 120 lines of history
+# (scripts/lib/sweepSeedData.mjs, chatHistoryRows), so that's five pages
+# besides the newest. The drag is on the log itself: the World behind it
+# keeps its own touches.
 #
 # Each capped tap or swipe in the World costs Maestro about 14 s (see
 # backyard-chat.ios.yaml), so this stays narrow: to the Garden, scroll to
@@ -53,10 +54,9 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-world-chat-scroll-newest"
-# Shut, the log shows the last hour under "earlier chat", which opens it.
-- tapOn:
+# The log opens on the newest page, with nothing to tap: drag it straight away.
+- assertNotVisible:
     id: world-chat-earlier
-    waitToSettleTimeoutMs: 2000
 - swipe:
     from:
       id: world-chat-log
@@ -74,7 +74,7 @@ appId: au.org.sow.theshed
     while:
       notVisible:
         id: world-chat-start
-    times: 6
+    times: 12
     commands:
       - swipe:
           from:

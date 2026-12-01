@@ -361,7 +361,7 @@
         "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals}.ts"
       ],
       "routes": ["/world", "/world?sheet=character", "/world?sheet=poke", "/world?sheet=arcade", "/world?preview=chat-older", "/world?preview=chat-start", "/world?preview=arcade-crowd", "/games", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/slicer", "/games/snakes", "/world-calendar", "/world-praise", "/world-devotionals"],
-      "checks": ["farm-help-notices", "chapel-pews", "arcade-podium", "arcade-cards", "coins-podium", "rps-ask", "backyard-chat", "world-chat-scroll", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "world-fullscreen", "home-furniture", "world-idle-commits", "arcade-crowd"]
+      "checks": ["farm-help-notices", "chapel-pews", "arcade-podium", "arcade-cards", "coins-podium", "rps-ask", "backyard-chat", "world-chat-scroll", "world-chat-paging", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "world-fullscreen", "home-furniture", "world-idle-commits", "arcade-crowd"]
     },
     "mahjong": {
       "files": [

@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.85] - 2026-12-01
+
+### Changed
+- The World's chat log pages back 25 lines at a time instead of 20: the server's older pages (`world.chatPage`) hold 25, and so does the log's newest page.
+- The World's chat log no longer hides earlier chat behind an "earlier chat" button. Scroll it up and the next 25 earlier lines load, every time it reaches its top, back to the start of the week. A quiet World's log shrinks to a two-line strip you can still scroll, and grows to its full height while you read back. A log too short to scroll fetches earlier lines by itself.
+
 ## [2.14.84] - 2026-12-01
 
 ### Changed

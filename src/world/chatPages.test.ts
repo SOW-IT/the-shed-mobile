@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { addPage, CHAT_ROLL, freshPages, joinPages, liveLimit, olderFrom, roll, TAIL_LIMIT, type ChatPages } from "./chatPages";
+import { CHAT_KEEP_MS } from "../../shared/world";
+import { addPage, CHAT_ROLL, freshPages, joinPages, liveLimit, olderFrom, reachedTop, roll, TAIL_LIMIT, TOP_SLACK, tooShortToScroll, type ChatCursor, type ChatPages } from "./chatPages";
 
 type L = { id: string; at: number };
 const lines = (ats: number[], tag = "l") => ats.map((at) => ({ id: `${tag}${at}`, at }));
@@ -112,5 +113,58 @@ describe("older pages", () => {
 
   test("an empty log has nowhere to page back from", () => {
     expect(olderFrom([], freshPages<L>(), notPending)).toBeNull();
+  });
+});
+
+describe("scrolling up through a busy week", () => {
+  // 301 lines over the week, newest first, each in a millisecond of its own.
+  const NOW = 10 * CHAT_KEEP_MS;
+  const week = Array.from({ length: 301 }, (_, i) => ({ id: `w${i}`, at: NOW - 1 - Math.floor((i * (CHAT_KEEP_MS - 2)) / 300) }));
+  // world.chatPage: up to a page from before the cursor, and where the next starts (null at the start of the week).
+  const chatPage = (before: ChatCursor) => {
+    const from = week.findIndex((line) => line.at < before.at);
+    const lines = from === -1 ? [] : week.slice(from, from + CHAT_ROLL);
+    const more = from !== -1 && from + CHAT_ROLL < week.length;
+    return { lines, next: more ? { at: lines[lines.length - 1].at, id: lines[lines.length - 1].id } : null };
+  };
+
+  test("each scroll to the top brings in the next 25, eleven pages and more, until the start of the week", () => {
+    expect(CHAT_ROLL).toBe(25);
+    // Opening: the live page holds the newest 25, rolls, and then asks only from its newest line on.
+    let pages = roll(freshPages<L>(), week.slice(0, CHAT_ROLL), notPending)!;
+    const tail = week.filter((line) => line.at >= pages.split);
+    const added: number[] = [];
+    let shown = joinPages(tail, pages).length;
+    expect(shown).toBe(CHAT_ROLL);
+    for (let from = olderFrom(tail, pages, notPending); from; from = olderFrom(tail, pages, notPending)) {
+      pages = addPage(pages, chatPage(from));
+      const now = joinPages(tail, pages).length;
+      added.push(now - shown);
+      shown = now;
+      expect(added.length).toBeLessThan(20);
+    }
+    expect(added).toEqual([...Array.from({ length: 11 }, () => 25), 1]);
+    expect(pages.cursor).toBeNull();
+    const log = joinPages(tail, pages);
+    expect(log.map((line) => line.id)).toEqual(week.map((line) => line.id));
+    expect(NOW - log[log.length - 1].at).toBeLessThan(CHAT_KEEP_MS);
+  });
+});
+
+describe("when the next older page is due", () => {
+  test("at the top of a log that scrolls, and not before", () => {
+    expect(reachedTop({ offset: 0, content: 600, viewport: 140 }, 6)).toBe(true);
+    expect(reachedTop({ offset: TOP_SLACK, content: 600, viewport: 140 }, 6)).toBe(true);
+    expect(reachedTop({ offset: TOP_SLACK + 1, content: 600, viewport: 140 }, 6)).toBe(false);
+  });
+
+  test("a log no taller than its box has no top to reach: it fills itself instead", () => {
+    expect(reachedTop({ offset: 0, content: 140, viewport: 140 }, 6)).toBe(false);
+    expect(reachedTop({ offset: 0, content: 146, viewport: 140 }, 6)).toBe(false);
+    expect(tooShortToScroll(3, 7)).toBe(true);
+    // Exactly a box of lines doesn't scroll either.
+    expect(tooShortToScroll(7, 7)).toBe(true);
+    expect(tooShortToScroll(8, 7)).toBe(false);
+    expect(tooShortToScroll(CHAT_ROLL, 7)).toBe(false);
   });
 });
