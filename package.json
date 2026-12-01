@@ -89,11 +89,5 @@
     "uuid": "^11.1.1",
     "react-native-worklets": "0.13.0"
   },
-  "private": true,
-  "reanimated": {
-    "staticFeatureFlags": {
-      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true,
-      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
-    }
-  }
+  "private": true
 }
