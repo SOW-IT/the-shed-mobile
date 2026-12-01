@@ -35,6 +35,6 @@ export const GUIDE: readonly { part: GuidePart; title: string; text: string }[] 
   {
     part: "animals",
     title: "Care for animals",
-    text: `Tap an empty pen to build a coop or barn, then buy animals from ${josh}. Feed ${chicken.label.toLowerCase()}s ${FEEDS[chicken.feed].label.toLowerCase()} and ${cow.label.toLowerCase()}s ${FEEDS[cow.feed].label.toLowerCase()} once a day. Grown ones give ${GOODS[chicken.product].label.toLowerCase()}s or ${GOODS[cow.product].label.toLowerCase()} after they eat; tap to collect. Left hungry three days, they wander off.`,
+    text: `Tap an empty pen to build a coop or barn, then buy animals from ${josh}. Feed ${chicken.label.toLowerCase()}s ${FEEDS[chicken.feed].label.toLowerCase()} and ${cow.label.toLowerCase()}s ${FEEDS[cow.feed].label.toLowerCase()} once a day. Grown ones give ${GOODS[chicken.product].label.toLowerCase()}s or ${GOODS[cow.product].label.toLowerCase()} after they eat. A hen lays her ${GOODS[chicken.product].label.toLowerCase()} on the ground: tap the ${GOODS[chicken.product].label.toLowerCase()} to pick it up. Tap a ${cow.label.toLowerCase()} with ${GOODS[cow.product].label.toLowerCase()} and she comes to the fence to be milked. Left hungry three days, they wander off.`,
   },
 ];

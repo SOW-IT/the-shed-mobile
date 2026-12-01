@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { phaseAt, phaseFor, STILL_PHASE, wanderAt, zoneOf } from "./animalMotion";
+import { describe, expect, test } from "vitest";
+import { eggSpot, milkU, phaseAt, phaseFor, seedOf, STILL_PHASE, wanderAt, zoneOf } from "./animalMotion";
 
 test("a full coop splits into four corners and a barn into halves", () => {
   expect([0, 1, 2, 3].map((slot) => zoneOf(slot, 4))).toEqual([
@@ -27,4 +27,21 @@ test("drawing and taps use the same phase: the clock when live, a fixed one when
   const at = Date.UTC(2026, 10, 26, 3, 0, 7);
   expect(phaseFor(true, at)).toBe(phaseAt(at));
   expect(phaseFor(false, at)).toBe(STILL_PHASE);
+});
+
+describe("an egg on the ground", () => {
+  const zone = zoneOf(1, 4);
+  test("lies in its hen's part of the coop, in the same place for the same key", () => {
+    const at = eggSpot(seedOf("hen-1"), 1_800_000_000_000, zone);
+    expect(at.u).toBeGreaterThanOrEqual(zone.u0);
+    expect(at.u).toBeLessThanOrEqual(zone.u1);
+    expect(at.v).toBeGreaterThanOrEqual(zone.v0);
+    expect(at.v).toBeLessThanOrEqual(zone.v1);
+    expect(eggSpot(seedOf("hen-1"), 1_800_000_000_000, zone)).toEqual(at);
+  });
+
+  test("a cow is milked in the middle of her part of the barn", () => {
+    expect(milkU(zoneOf(0, 2))).toBe(0.25);
+    expect(milkU(zoneOf(1, 2))).toBe(0.75);
+  });
 });
