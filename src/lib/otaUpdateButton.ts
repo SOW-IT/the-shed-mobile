@@ -57,6 +57,15 @@ export const otaBehindKey = (version: string | undefined, latestOta: string | nu
     ? `ota ${latestOta}`
     : null;
 
+/**
+ * What the phone notes as behind: the store target and the newest
+ * over-the-air version together, so a new update published while a store
+ * prompt shows still makes it check at once (and the store button waits for
+ * that check, since the update might reach the store's version).
+ */
+export const checkKeyFor = (storeKey: string | null, otaKey: string | null): string | null =>
+  storeKey && otaKey ? `${storeKey} ${otaKey}` : (storeKey ?? otaKey);
+
 export const noteBehind = (target: string, now: number = Date.now()): void => {
   if (behindSeen?.target === target) return;
   behindSeen = { target, at: now };

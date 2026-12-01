@@ -9,6 +9,7 @@ import { otaUpdateDriver, otaUpdates, useOtaState } from "@/lib/otaUpdates";
 import {
   behindKey,
   behindSnapshot,
+  checkKeyFor,
   noteBehind,
   otaBehindKey,
   previewFromSearch,
@@ -52,12 +53,12 @@ export const useAppUpdate = () => {
   const status = storeUrl ? check?.status : undefined;
   const latest = check?.latest ?? null;
   const target = behindKey(status, latest);
-  const checkTarget = target ?? otaBehindKey(version, check?.latestOta);
+  const checkTarget = checkKeyFor(target, otaBehindKey(version, check?.latestOta));
   const seen = useSyncExternalStore(subscribeBehind, behindSnapshot, behindSnapshot);
   useEffect(() => {
     if (checkTarget) noteBehind(checkTarget);
   }, [checkTarget]);
-  const targetSeenAt = seenAtFor(seen, target);
+  const targetSeenAt = target ? seenAtFor(seen, checkTarget) : null;
   const storeNewer = storeHasNewer(version, check?.storeLive);
   const route = target ? updateRouteFor(latest, ota, targetSeenAt) : null;
   const button =

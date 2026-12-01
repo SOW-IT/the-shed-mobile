@@ -3,6 +3,7 @@ import {
   behindKey,
   CHECK_INTERVAL_MS,
   checkDue,
+  checkKeyFor,
   freshCheckDue,
   latestOf,
   otaBehindKey,
@@ -355,5 +356,17 @@ describe("otaBehindKey", () => {
     expect(otaBehindKey("2.11.10", undefined)).toBeNull();
     expect(otaBehindKey(undefined, "2.14.94")).toBeNull();
     expect(otaBehindKey("dev", "2.14.94")).toBeNull();
+  });
+});
+
+describe("checkKeyFor", () => {
+  test("changes when a new over-the-air version is published while a store prompt shows", () => {
+    const before = checkKeyFor("recommended 2.14.90", otaBehindKey("2.11.10", "2.14.94"));
+    const after = checkKeyFor("recommended 2.14.90", otaBehindKey("2.11.10", "2.14.95"));
+    expect(before).toBe("recommended 2.14.90 ota 2.14.94");
+    expect(after).not.toBe(before);
+    expect(checkKeyFor("recommended 2.14.90", null)).toBe("recommended 2.14.90");
+    expect(checkKeyFor(null, "ota 2.14.94")).toBe("ota 2.14.94");
+    expect(checkKeyFor(null, null)).toBeNull();
   });
 });
