@@ -4,6 +4,7 @@ import { ErrorReporter } from "@/components/ErrorReporter";
 import { OtaAutoUpdate } from "@/components/OtaAutoUpdate";
 import { DevotionalSync } from "@/components/devotionals/DevotionalSync";
 import { GameScoreSync } from "@/components/games/GameScoreSync";
+import { useHomeOrientation } from "@/components/games/landscape";
 import { AppPresence } from "@/hooks/useAppPresence";
 import { LazyOfflineGames, usePreloadOfflineGames } from "@/components/games/LazyOfflineGames";
 import { OfflineScreen } from "@/components/games/OfflineScreen";
@@ -190,6 +191,8 @@ const RootStack = () => {
       <Modal
         visible={playingOffline}
         animationType="fade"
+        // The sideways games turn the phone to landscape inside it.
+        supportedOrientations={ANY_ORIENTATION}
         onRequestClose={() => setPlayingOffline(false)}
       >
         {/* A modal is its own window on iOS: measure its safe area again. */}
@@ -201,12 +204,15 @@ const RootStack = () => {
   );
 };
 
+const ANY_ORIENTATION = ["portrait", "landscape-left", "landscape-right"] as const;
+
 const rootStackStyles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row" },
   screens: { flex: 1 },
 });
 
 export default function RootLayout() {
+  useHomeOrientation();
   useEffect(() => {
     void DevMenuPreferences?.setPreferencesAsync({
       showFloatingActionButton: false,

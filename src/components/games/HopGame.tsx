@@ -22,12 +22,16 @@ import {
 } from "@/lib/games/hop";
 import { blend } from "@/lib/games/glider";
 import { HOP, HOP_MARK_EVERY } from "@/lib/games/hopTuning";
+import { HOP_TILT, tiltNow } from "@/lib/games/tilt";
 import { fingers as heldFingers, lift, liftFingers, press, steerOf, type HeldStack } from "@/lib/games/hopSteer";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours, fonts } from "@/theme";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type ViewInstance } from "react-native";
+import { ControlsChoice } from "./ControlsChoice";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
+import { useUpright } from "./landscape";
+import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
@@ -719,13 +723,28 @@ export const HopGame = ({
     () => (hopScene ? previewHop(hopScene, width, height) : newHop(width, height, 1)),
     [hopScene, width, height]
   );
-  const latest = useLatest({ session, width, height, startScore, still: !!hopScene, autoplay });
+  // Tilt to steer, if chosen and the phone can: level is taken as each run
+  // starts, and the sensor runs only while the game is on screen.
+  const tiltReady = useTiltAvailable();
+  const [controls, setControls] = useControls("hop");
+  const tilting = tiltReady && controls === "tilt" && !autoplay && !hopScene;
+  const roll = useTilt(tilting && active);
+  useUpright(tilting && active);
+  const level = useRef<number | null>(null);
+  const tilted = (state: HopState) => {
+    if (!tilting || state.over || state.dying) return state;
+    const now = tiltNow(roll.current, level.current, HOP_TILT);
+    level.current = now.level;
+    return withSteer(state, now.steer);
+  };
+
+  const latest = useLatest({ session, width, height, startScore, still: !!hopScene, autoplay, tilting });
   const scene = run ?? preview;
   const { page } = tones(scene);
   const running = phase === "playing" && active && !session.paused;
 
   const step = useMemo(() => (autoplay ? autoStep(autoplay) : stepHop), [autoplay]);
-  useGameLoop(running, (dt) => setRun((state) => state && advance(state, dt, step)));
+  useGameLoop(running, (dt) => setRun((state) => state && advance(tilted(state), dt, step)));
 
   // What's held: keys, and fingers either side of the board's middle, in
   // the order pressed. The newest still down steers; lifting it hands back
@@ -742,6 +761,8 @@ export const HopGame = ({
   const remeasure = useCallback(() => measure(), [measure]);
 
   const apply = () => {
+    // Tilting steers by itself; a finger then only starts the run.
+    if (latest.current.tilting) return;
     const steer = steerOf(held.current, middle.current);
     setRun((state) => (state && !state.over && !state.dying ? withSteer(state, steer) : state));
   };
@@ -762,6 +783,7 @@ export const HopGame = ({
     const { session: current, width: w, height: h, startScore: from, still, autoplay: auto } = latest.current;
     if (current.phase !== "ready" || w <= 0 || still) return;
     const seed = newSeed();
+    level.current = roll.current;
     // A practice start or a run that plays itself is never saved.
     current.begin(from ? hopAt(w, h, seed, from, current.best) : newHop(w, h, seed, current.best), !!from || !!auto);
   };
@@ -848,14 +870,17 @@ export const HopGame = ({
       onBoard={setBoard}
       onScale={remeasure}
       stageHandlers={responder.panHandlers}
-      startHint={startHintFor("Hold a side", "press ← or →")}
+      startHint={tilting ? "Tap to start, then tilt to steer" : startHintFor("Hold a side", "press ← or →")}
       hideStartCard={!!hopScene}
       startExtra={
-        <CharacterPicker
-          game="hop"
-          picture={(pick, art) => <art.HopperCharacter look={pick} width={36} height={46} facing={1} boosting={false} />}
-          original={<DoodleHopper facing={1} stretch={1} />}
-        />
+        <>
+          <CharacterPicker
+            game="hop"
+            picture={(pick, art) => <art.HopperCharacter look={pick} width={36} height={46} facing={1} boosting={false} />}
+            original={<DoodleHopper facing={1} stretch={1} />}
+          />
+          {tiltReady ? <ControlsChoice controls={controls} onChange={setControls} testID="hop-controls" /> : null}
+        </>
       }
       onExit={onExit}
       guard={guard}

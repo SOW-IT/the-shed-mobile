@@ -8,6 +8,28 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.94] - 2026-12-02
+
+### Changed
+- **Sky Shooter is now called Shooter, and Garden Dash is now Dash**, on the Arcade's cards, the leaderboards, the game screens and their spoken labels. Scores, boards and links to them are unchanged.
+
+## [2.14.93] - 2026-12-02
+
+### Changed
+- Tilt steers with a much smaller lean: full speed at 7° in Hop (was 20°) and 8° in Garden Dash (was 22°), with dead zones of 1.5° and 2° (were 3° and 4°). Level is still whatever angle you hold the phone at when the run starts.
+
+### Fixed
+- At the Garden's table, someone on a side chair now has their legs and feet under the table, not on top of it.
+
+## [2.14.92] - 2026-12-02
+
+### Added
+- Hop and Garden Dash can be steered by tilting the phone: choose Tilt on the start card (Touch stays the default, and the choice is remembered on the phone). In Hop, tilt steers left and right, more tilt for faster. In Garden Dash you drift across the path with the tilt; turning, jumping and sliding are still swipes. Same leaderboards. Needs the new app build.
+
+### Changed
+- Mystic Man, Swoop and Slicer turn the iPhone to landscape while you play, and back upright when you leave, instead of being drawn sideways on an upright screen. A swipe that starts at the edge of the phone stays in the game: iOS holds back Notification Centre, Control Centre and the home swipe until a second swipe from the same edge. The rest of the app stays upright. Needs the new app build.
+- Garden Dash is drawn on one native canvas (Skia) instead of hundreds of separate views a frame, on the new app build. It looks the same. Phones on an older build, and the web, keep drawing it the way they do now.
+
 ## [2.14.91] - 2026-12-02
 
 ### Fixed

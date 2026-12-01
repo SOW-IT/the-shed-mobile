@@ -95,13 +95,8 @@ export const closeCamera = (width: number, height: number, span: number): Camera
 /** The view size a quad is drawn at before it's warped into place. */
 export const QUAD_SIZE = 100;
 
-/**
- * A 4×4 matrix (CSS matrix3d order) that warps a QUAD_SIZE square, drawn at
- * the stage's top left, onto four screen points: top left, top right,
- * bottom right, bottom left. React Native applies a transform about the
- * view's centre, so the matrix undoes that first.
- */
-export const quadMatrix = (q: readonly { x: number; y: number }[]): number[] => {
+/** The projective map from the unit square onto four points: x = (a·u + b·v + c) / (g·u + h·v + 1), and y the same with d, e, f. */
+const unitSquareTo = (q: readonly { x: number; y: number }[]) => {
   const [p0, p1, p2, p3] = q;
   const sx = p0.x - p1.x + p2.x - p3.x;
   const sy = p0.y - p1.y + p2.y - p3.y;
@@ -117,7 +112,28 @@ export const quadMatrix = (q: readonly { x: number; y: number }[]): number[] => 
     a = p1.x - p0.x + g * p1.x; b = p3.x - p0.x + h * p3.x;
     d = p1.y - p0.y + g * p1.y; e = p3.y - p0.y + h * p3.y;
   }
-  const c = p0.x, f = p0.y;
+  return { a, b, c: p0.x, d, e, f: p0.y, g, h };
+};
+
+/**
+ * The same warp as `quadMatrix` as a 3×3 matrix, row by row (Skia's order),
+ * that takes a QUAD_SIZE square at the origin onto the four points. A canvas
+ * applies it about the origin, so there's no centre to undo.
+ */
+export const quadHomography = (q: readonly { x: number; y: number }[]): number[] => {
+  const { a, b, c, d, e, f, g, h } = unitSquareTo(q);
+  const k = 1 / QUAD_SIZE;
+  return [a * k, b * k, c, d * k, e * k, f, g * k, h * k, 1];
+};
+
+/**
+ * A 4×4 matrix (CSS matrix3d order) that warps a QUAD_SIZE square, drawn at
+ * the stage's top left, onto four screen points: top left, top right,
+ * bottom right, bottom left. React Native applies a transform about the
+ * view's centre, so the matrix undoes that first.
+ */
+export const quadMatrix = (q: readonly { x: number; y: number }[]): number[] => {
+  const { a, b, c, d, e, f, g, h } = unitSquareTo(q);
   const k = 1 / QUAD_SIZE;
   const m = QUAD_SIZE / 2;
   const ak = a * k;

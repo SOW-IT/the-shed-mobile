@@ -13,6 +13,14 @@ export const CHASE = {
   laneSpeed: 7,
   /** How close to a lane's middle you count as in it: past half, a change in progress is in both. */
   occupy: 0.55,
+  /**
+   * Tilt to steer: you drift across the path, not lane by lane. At full tilt
+   * this many lanes a second, so a wall in your lane is cleared (0.55 of a
+   * lane, see occupy) in about a sixth of a second, well inside a chain's
+   * dodge time. And this far either side of the middle, in lanes: the outside
+   * lanes' middles and a little past, still clear of the hedge.
+   */
+  drift: { speed: 3.2, edge: 1.2 },
   /** Half the runner's length along the path, for hits. */
   half: 0.3,
   standHeight: 1.5,

@@ -54,8 +54,11 @@ export type HopState = {
   y: number;
   vx: number;
   vy: number;
-  /** The steering held: left, nothing or right. */
-  steer: -1 | 0 | 1;
+  /**
+   * The steering, -1 (full left) to 1 (full right): holding a side is -1 or
+   * 1 and letting go 0; tilting the phone steers anywhere between.
+   */
+  steer: number;
   facing: -1 | 1;
   /** The altitude at the bottom of the board. */
   camera: number;
@@ -134,8 +137,12 @@ export const routeReach = (dy: number) => {
 export const worstTrip = (a: number, aSpread: number, b: number, bSpread: number, width: number) =>
   Math.min(width / 2, seamDistance(a, b, width) + aSpread + bSpread);
 
-/** Steering for one step: full speed the way you hold, straight away, and a short glide when let go. */
-export const steerSpeed = (vx: number, steer: -1 | 0 | 1, dt: number) =>
+/**
+ * Steering for one step: the speed the steering asks for, straight away
+ * (full speed holding a side; part of it for a part tilt), and a short glide
+ * when let go.
+ */
+export const steerSpeed = (vx: number, steer: number, dt: number) =>
   steer === 0 ? Math.sign(vx) * Math.max(0, Math.abs(vx) - HOP.glide * dt) : steer * HOP.maxSpeed;
 
 const flightOf = (kind: BoostKind) => HOP[kind];
@@ -444,7 +451,7 @@ export const layRoute = (width: number, height: number, seed: number, upTo: numb
   return state;
 };
 
-export const withSteer = (state: HopState, steer: -1 | 0 | 1): HopState => (state.steer === steer ? state : { ...state, steer });
+export const withSteer = (state: HopState, steer: number): HopState => (state.steer === steer ? state : { ...state, steer });
 
 /** The score for how high you've been. */
 export const hopScore = (top: number) =>
@@ -637,7 +644,7 @@ export const stepHop = (previous: HopState, dt: number): HopState => {
   }
 
   state.vx = steerSpeed(previous.vx, previous.steer, dt);
-  if (previous.steer !== 0) state.facing = previous.steer;
+  if (previous.steer !== 0) state.facing = previous.steer < 0 ? -1 : 1;
   const before = new Map<number, HopPlatform>();
   state.platforms = previous.platforms.map((platform) => {
     if (!platform.track) return platform;

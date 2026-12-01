@@ -118,8 +118,8 @@ export const SlicerGame = ({
   // A run keeps the board it started on, fitted to the screen if the screen
   // changes (as Flap's does); only between runs does the board follow it.
   const { width, height } = run ? { width: run.width, height: run.height } : (board ?? PHONE_BOARD);
-  // Played sideways, like Mystic Man: turned a quarter turn on a phone held upright.
-  const { turned, insets } = useSideways();
+  // Played sideways, like Mystic Man: an iPhone turns to landscape, elsewhere it's drawn turned.
+  const { turned, insets } = useSideways(active);
   const preview = useMemo(() => previewSlicer(slicerScene ?? "start", width, height), [slicerScene, width, height]);
   // The run itself, changed in place; `run` is a fresh shallow copy each frame, so the board draws it.
   const sim = useRef<SlicerState | null>(null);

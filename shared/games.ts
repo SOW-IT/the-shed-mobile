@@ -22,7 +22,7 @@ export const isScoreGameId = (value: string): value is ScoreGameId =>
 
 export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = {
   shooter: {
-    title: "Sky Shooter",
+    title: "Shooter",
     blurb: "Drag to fly. Your plane fires on its own. Dodge everything.",
   },
   runner: {
@@ -42,7 +42,7 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
     blurb: "You bounce on your own. Hold the left or right side to steer, and climb as high as you can.",
   },
   chase: {
-    title: "Garden Dash",
+    title: "Dash",
     blurb: "Josh K., Wilfred T. and Josh Q. are after you. Swipe left or right to change lanes, up to jump, down to slide. Where the paving changes colour before a corner, swipe the way it turns; on the green, it's perfect. Trip twice and they catch you.",
   },
   crossing: {
