@@ -18,6 +18,7 @@ import { earlierDone, onceSummary } from "./lib/deployChain.mjs";
 const [workflow, step] = process.argv.slice(2);
 const sha = process.env.DEPLOYED_SHA;
 const runId = process.env.GITHUB_RUN_ID;
+const runAttempt = process.env.GITHUB_RUN_ATTEMPT ?? "1";
 const repo = process.env.GITHUB_REPOSITORY;
 const summary = process.env.GITHUB_STEP_SUMMARY;
 
@@ -28,10 +29,11 @@ try {
   const runs = gh(`repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=100`).workflow_runs ?? [];
   const jobsByRun = {};
   for (const run of runs) {
-    if (String(run.id) === String(runId) || run.head_branch !== "main") continue;
+    // This run too: an earlier attempt of it may have done it already.
+    if (run.head_branch !== "main") continue;
     jobsByRun[run.id] = gh(`repos/${repo}/actions/runs/${run.id}/jobs?filter=all&per_page=100`).jobs ?? [];
   }
-  const run = earlierDone({ runs, jobsByRun, sha, runId, step });
+  const run = earlierDone({ runs, jobsByRun, sha, runId, runAttempt, step });
   if (run) {
     console.log(`::notice title=Already done::${workflow} already did "${step}" for ${sha.slice(0, 7)} in run ${run.id}, so this run stops.`);
     if (summary) appendFileSync(summary, onceSummary({ workflow, sha, run }));

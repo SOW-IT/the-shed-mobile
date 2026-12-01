@@ -87,8 +87,15 @@ describe("earlierDone", () => {
     }
   });
 
-  test("this run never counts, so re-running a failed publish publishes", () => {
-    expect(earlierDone({ runs: [run(2)], jobsByRun: { 2: jobs(STEP, "success") }, sha: RELEASE, runId: "2", step: STEP })).toBeNull();
+  test("this attempt never counts, so re-running a failed publish publishes", () => {
+    const attempt = (n, conclusion) => jobs(STEP, conclusion).map((job) => ({ ...job, run_attempt: n }));
+    expect(earlierDone({ runs: [run(2)], jobsByRun: { 2: attempt(1, "success") }, sha: RELEASE, runId: "2", runAttempt: 1, step: STEP })).toBeNull();
+    expect(earlierDone({ runs: [run(2)], jobsByRun: { 2: [...attempt(1, "failure"), ...attempt(2, "success")] }, sha: RELEASE, runId: "2", runAttempt: 2, step: STEP })).toBeNull();
+  });
+
+  test("an earlier attempt of this run that published counts, so re-running it publishes nothing", () => {
+    const jobsByRun = { 2: [...jobs(STEP, "success").map((job) => ({ ...job, run_attempt: 1 })), ...jobs(STEP, null).map((job) => ({ ...job, run_attempt: 2 }))] };
+    expect(earlierDone({ runs: [run(2)], jobsByRun, sha: RELEASE, runId: 2, runAttempt: "2", step: STEP })?.id).toBe(2);
   });
 
   test("another commit, another step, or a branch preview doesn't count", () => {

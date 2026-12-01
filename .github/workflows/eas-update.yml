@@ -165,8 +165,15 @@ jobs:
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
               ;;
+            "")
+              # The deploy never ran: cancelled in the prod deploy queue (a
+              # deploy by hand replaced it) or its check failed. No Chat post
+              # came from it, so this says so here.
+              echo "::error title=Update held back::Prod Convex never deployed ${DEPLOYED_SHA:0:7} (its deploy was cancelled in the queue, or its check failed), so its update wasn't published and phones stay on the last release. Run EAS Update from main."
+              exit 1
+              ;;
             *)
-              echo "::error title=Update held back::Prod Convex didn't deploy ${DEPLOYED_SHA:0:7} (${CONVEX:-not run}), so its update wasn't published: phones stay on the last release. Fix the deploy and run EAS Update from main."
+              echo "::error title=Update held back::Prod Convex didn't deploy ${DEPLOYED_SHA:0:7} (${CONVEX}), so its update wasn't published: phones stay on the last release. Fix the deploy and run EAS Update from main."
               exit 1
               ;;
           esac

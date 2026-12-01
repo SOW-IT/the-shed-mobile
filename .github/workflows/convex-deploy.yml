@@ -23,29 +23,60 @@ on:
           deployed when prod has this commit's functions; superseded when main
           moved past it while this waited, and a newer run deploys; anything
           else means it wasn't deployed
-        value: ${{ jobs.deploy.outputs.outcome }}
+        value: ${{ jobs.check.outputs.deploy == 'false' && 'superseded' || jobs.deploy.outputs.outcome }}
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  DEPLOYED_SHA: ${{ inputs.sha || github.sha }}
+  # Called by EAS Update for the release commit (always prod), not run by hand.
+  CALLED: ${{ inputs.sha != '' }}
+
 jobs:
+  # No concurrency here on purpose: a prod deploy for a commit main has moved
+  # past stops in this job and never joins the deploy queue, so it can't
+  # replace the newest release's queued deploy (the queue keeps one pending
+  # run, and a newer arrival cancels it). Previews always go ahead.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.current.outputs.deploy }}
+    steps:
+      - name: Skip a commit a newer merge has replaced
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$CALLED" != "true" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$main_sha" = "$DEPLOYED_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so it doesn't join the prod deploy queue. The release of main's tip deploys it."
+          fi
+
   deploy:
+    needs: check
+    if: needs.check.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # One prod deploy at a time, whether by hand or a release's (even a
     # release run by hand from a branch at main's tip), so two never race. A
     # newer one arriving cancels an older queued one, never the one in
-    # progress. Previews queue per branch.
+    # progress; the check above keeps commits main has moved past out of the
+    # queue. Previews queue per branch.
     concurrency:
       group: ${{ (inputs.sha != '' || github.ref == 'refs/heads/main') && 'convex-deploy-prod' || format('convex-deploy-{0}', github.ref) }}
       cancel-in-progress: false
     outputs:
       outcome: ${{ steps.current.outputs.deploy == 'false' && 'superseded' || (steps.deploy.outcome == 'success' && 'deployed' || 'failed') }}
-    env:
-      DEPLOYED_SHA: ${{ inputs.sha || github.sha }}
-      # Called by EAS Update for the release commit (always prod), not run by hand.
-      CALLED: ${{ inputs.sha != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +97,7 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the run for main's tip deploys the newer code and publishes its update."
+            echo "::notice::main moved to ${main_sha} while ${DEPLOYED_SHA} waited in the prod deploy queue, so this deploys nothing. The release of main's tip deploys it."
           fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

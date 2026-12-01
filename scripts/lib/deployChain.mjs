@@ -20,15 +20,19 @@ export const startsChain = ({ event, conclusion, upstreamSha, mainSha }) =>
 
 // The run of `step` (e.g. "Publish to the production channel") that already
 // did it for `sha`, or null. `runs` are the workflow's runs for that commit
-// and `jobsByRun` maps a run id to its jobs (every attempt). The current run
-// never counts, so re-running a failed publish still publishes; nor does a
-// step that failed or was skipped, so a run that stood aside for a newer
-// commit never stops that commit's own run. Only main's runs count: a run by
-// hand from a branch is a preview.
-export const earlierDone = ({ runs, jobsByRun, sha, runId, step, branch = "main" }) => {
+// and `jobsByRun` maps a run id to its jobs (every attempt). This attempt of
+// this run never counts, but an earlier attempt of it does (a re-run keeps
+// the run id), so re-running a run that published publishes nothing, and
+// re-running a failed publish still publishes. A step that failed or was
+// skipped never counts, so a run that stood aside for a newer commit never
+// stops that commit's own run. Only main's runs count: a run by hand from a
+// branch is a preview.
+export const earlierDone = ({ runs, jobsByRun, sha, runId, runAttempt = 1, step, branch = "main" }) => {
   for (const run of runs) {
-    if (String(run.id) === String(runId) || run.head_sha !== sha || run.head_branch !== branch) continue;
-    const steps = (jobsByRun[run.id] ?? []).flatMap((job) => job.steps ?? []);
+    if (run.head_sha !== sha || run.head_branch !== branch) continue;
+    const current = String(run.id) === String(runId);
+    const jobs = (jobsByRun[run.id] ?? []).filter((job) => !current || Number(job.run_attempt ?? 1) < Number(runAttempt));
+    const steps = jobs.flatMap((job) => job.steps ?? []);
     if (steps.some((s) => s.name === step && s.conclusion === "success")) return run;
   }
   return null;
