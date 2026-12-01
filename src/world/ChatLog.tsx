@@ -7,7 +7,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { chatLineParts } from "./chatFormat";
 import { chatLog } from "./palette";
 import { useWorldSetting } from "./settings";
-import { reachedTop, tooShortToScroll } from "./chatPages";
+import { olderDue, tooShortToScroll } from "./chatPages";
 import { useChatLog } from "./useChatLog";
 import { PENDING } from "./useWorld";
 import { saidLabel } from "./view";
@@ -180,8 +180,8 @@ export const ChatLog = ({
     if (!back && !atEnd.current) setBack(true);
     else if (back && atEnd.current && movedDown) setBack(false);
     // Reaching the top of the log fetches the next older page, every time, until the week runs out.
-    const atTop = reachedTop({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height }, END_SLACK);
-    if (atTop && !preview && !ended) loadOlder();
+    const due = olderDue({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height }, END_SLACK, grewAbove.current);
+    if (due && !preview && !ended) loadOlder();
     showEdges({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height });
   };
   return (
