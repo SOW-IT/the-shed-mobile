@@ -166,7 +166,7 @@ for (const size of SIZES) {
     await expect("Mystic Man's row names its leader and their score", Promise.all([text("leaderboard-hub-leader-runner"), text("leaderboard-hub-leader-score-runner")]).then(([who, score]) => /\S/.test(who) && !who.includes("·") && score === "5,000"));
     await page.getByTestId("leaderboard-hub-place-runner").getByText(/You/).first().waitFor({ timeout: 20_000 }).catch(() => {});
     await expect("Mystic Man's row gives your place (You: 31st)", text("leaderboard-hub-place-runner").then((t) => t === "You: 31st"));
-    await expect("Sky Shooter's row says you've no score yet", text("leaderboard-hub-place-shooter").then((t) => t === "No score yet"));
+    await expect("Shooter's row says you've no score yet", text("leaderboard-hub-place-shooter").then((t) => t === "No score yet"));
     await expect("an empty board's row says so", text("leaderboard-hub-leader-flappy").then((t) => t === "No scores yet"));
     await expect("an empty board's row says its coins wait for 10 players", text("leaderboard-hub-waiting-flappy").then((t) => /^0 of 10 players for coins$/.test(t)));
     await expect("a board with 10 players has no waiting mark", (async () => (await page.getByTestId("leaderboard-hub-waiting-runner").count()) === 0)());
@@ -211,8 +211,8 @@ for (const size of SIZES) {
     await expect("a swipe right goes back a game", seen("leaderboard-page-runner"));
     // A tap on a logo jumps straight to that game, however far along it is.
     await id("leaderboard-logo-shooter").click();
-    await expect("tapping Sky Shooter's logo opens its board", seen("leaderboard-page-shooter"));
-    await expect("the title follows the tap", text("leaderboard-title").then((t) => t === "Sky Shooter"));
+    await expect("tapping Shooter's logo opens its board", seen("leaderboard-page-shooter"));
+    await expect("the title follows the tap", text("leaderboard-title").then((t) => t === "Shooter"));
     await expect("and so does the lit logo", lit("shooter"));
     await id("leaderboard-logo-hop").click();
     await expect("tapping Hop's logo opens its board", seen("leaderboard-page-hop"));
