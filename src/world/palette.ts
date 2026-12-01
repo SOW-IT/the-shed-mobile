@@ -44,6 +44,9 @@ export const garden = {
   arcade: "#1D4A41",
   arcadeTrim: "#C9603A",
   arcadeScreen: "#9AD4E2",
+  /** The garden table's chairs: painted the picnic blanket's red, with wooden legs. */
+  chair: "#C9603A",
+  chairLeg: "#9A6B4A",
   ring: "#FFFEF8",
   markerPetal: "#F4A6B8",
   markerMiddle: "#F6D365",

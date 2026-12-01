@@ -1,5 +1,5 @@
-import { homeObstacles, seatsHere, type Placed } from "../../shared/home";
-import { PLACE_OBSTACLES, type Place, type Seat } from "../../shared/world";
+import { homeObstacles, homeSeatPiece, seatsHere, type Placed } from "../../shared/home";
+import { HOME, PLACE_OBSTACLES, type Place, type Seat } from "../../shared/world";
 import type { Camera } from "./camera";
 
 const SEAT_TAP_HEIGHT = 0.3;
@@ -51,3 +51,15 @@ export const seatsTaken = (others: readonly { seat?: string; walk: { toX: number
       return seat && p.walk && Math.hypot(p.walk.toX - seat.x, p.walk.toZ - seat.z) <= ON_SEAT ? [seat.id] : [];
     })
   );
+
+/** Seats further apart than this are never one piece of furniture. */
+const SAME_FURNITURE = 1.7;
+
+/**
+ * Whether two seats are on one piece of furniture, so a tap on a taken one
+ * can sit you on the other. At a home each placed piece is its own, however
+ * close two stand; elsewhere it's seats named alike and close together, so
+ * the garden table's chairs aren't the picnic blanket beside them.
+ */
+export const sameFurniture = (place: Place, a: { id: string; x: number; z: number }, b: { id: string; x: number; z: number }) =>
+  homeSeatPiece(a.id) === homeSeatPiece(b.id) && (place === HOME || Math.hypot(a.x - b.x, a.z - b.z) <= SAME_FURNITURE);

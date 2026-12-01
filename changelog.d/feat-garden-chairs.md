@@ -1,0 +1,2 @@
+### Added
+- The World: a garden table in the Garden, on the lawn in front of the picnic blanket, with three chairs to sit on. Tap a chair (or the table) and your character walks over and sits facing the table; everyone else sees you there with your name. One person to a chair: tapping the table when your chair is taken sits you on a free one at the same table, never on the blanket beside it. Sitting there is just sitting, with chat and emotes as usual; tap anywhere else to get up.

@@ -1,0 +1,58 @@
+appId: au.org.sow.theshed
+---
+# The garden table: `?preview=garden-table` sits two made-up people at it
+# (TABLE_PREVIEW in src/world/gardenTable.ts), on its far and right chairs.
+# The left chair is free: tapping it walks you over and sits you, facing the
+# table. Tapping the paved circle stands you up again.
+#
+# The World's accessible targets don't take touches themselves: tapping one
+# by its label lands on the scene under it, as a finger would. "world-me"
+# is you, labelled with how you're placed (myPose.ts).
+- openLink: "theshedmobile://world?preview=garden-table"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+# Another check can leave you somewhere else; the menu's Garden row goes back.
+- runFlow:
+    when:
+      notVisible:
+        id: world-title
+        text: "(?i).*garden.*"
+    commands:
+      - runFlow: flows/open-world-menu.yaml
+      - tapOn:
+          id: world-menu-garden
+          waitToSettleTimeoutMs: 2000
+      - extendedWaitUntil:
+          visible:
+            id: world-title
+            text: "(?i).*garden.*"
+          timeout: 30000
+- extendedWaitUntil:
+    visible: "Ada T."
+    timeout: 20000
+- assertVisible: "Ben T."
+- takeScreenshot: "${OUT}/check-garden-chairs"
+- tapOn:
+    text: "Garden table, left chair, sit down"
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-me
+      text: "You, sitting"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-garden-chairs-seated"
+# The paved circle round the birdbath, clear of the table: stands you up.
+- tapOn:
+    point: "30%, 45%"
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-me
+      text: "You"
+    timeout: 20000

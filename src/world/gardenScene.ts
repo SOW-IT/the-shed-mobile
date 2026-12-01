@@ -4,7 +4,7 @@
 // ground) or a line (ink edges, the arch). Toon shading is a three-step ramp
 // per shape; ink outlines are drawn as lines.
 
-import { OBSTACLES, PORTAL_RADIUS, PORTALS, type Place } from "../../shared/world";
+import { OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, type Place } from "../../shared/world";
 import type { Camera, Vec3 } from "./camera";
 import { garden, places, shade } from "./palette";
 
@@ -455,6 +455,32 @@ export const buildGarden = (cam: Camera): Scene => {
     },
     "arcade"
   );
+  // The garden table and its three chairs. Each chair's back is a prop of its
+  // own, drawn behind whoever sits there.
+  const table = OBSTACLES.find((o) => o.id === "garden-table")!;
+  prop("garden-table", table.x, table.z, (p) => {
+    p.groundDisc(table.x - 0.25, table.z - 0.2, 0.85, 0.65, garden.shadow);
+    p.cylinder(table.x, table.z, 0, 0.06, 0.26, 0.24, garden.trunk);
+    p.cylinder(table.x, table.z, 0.06, 0.58, 0.06, 0.06, garden.trunk);
+    p.cylinder(table.x, table.z, 0.58, 0.64, 0.5, 0.5, garden.wood);
+  });
+  for (const seat of SEATS.garden.filter((s) => s.id.startsWith("garden-table-"))) {
+    // Which way the chair faces: towards the table, square to it.
+    const dx = Math.round(Math.sign(table.x - seat.x));
+    const dz = Math.round(Math.sign(table.z - seat.z));
+    const y = seat.height;
+    prop(seat.id, seat.x, seat.z - 0.3, (p) => {
+      for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) p.box(seat.x + lx, y / 2, seat.z + lz, 0.05, y, 0.05, garden.chairLeg, 0.02);
+      p.box(seat.x, y, seat.z, 0.46, 0.05, 0.46, garden.chair);
+    });
+    const backX = seat.x - dx * 0.22;
+    const backZ = seat.z - dz * 0.22;
+    prop(`${seat.id}-back`, backX, backZ + (dz === 0 ? -0.05 : 0), (p) => {
+      const [w, d] = dx === 0 ? [0.46, 0.05] : [0.05, 0.46];
+      p.box(backX, y + 0.2, backZ, w, 0.32, d, garden.chair);
+      p.box(backX, y + 0.38, backZ, w + (dx === 0 ? 0.04 : 0.02), 0.05, d + (dx === 0 ? 0.02 : 0.04), garden.chairLeg, 0.02);
+    });
+  }
   return { sky: garden.sky, ground, backdrop, props };
 };
 

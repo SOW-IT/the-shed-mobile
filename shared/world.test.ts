@@ -62,8 +62,6 @@ import {
   PORTALS,
   PORTAL_RADIUS,
   SEATS,
-  SEATS_AHEAD,
-  seatAhead,
   seatIn,
   arrivalSpot,
   ARRIVE_APART,
@@ -103,6 +101,7 @@ import {
   standIn,
   towardCamera,
 } from "./world";
+import { findPath } from "./worldPath";
 
 describe("posAt", () => {
   const walk = { fromX: 0, fromZ: 0, toX: 3, toZ: 4, startedAt: 1000 };
@@ -604,21 +603,59 @@ describe("seats", () => {
   });
 });
 
-describe("seats the server takes ahead of the app", () => {
-  test("the garden table's three chairs: in the Garden only, clear of the pads, the pond and every seat there now", () => {
-    const chairs = SEATS_AHEAD.garden!;
-    expect(chairs).toHaveLength(3);
-    for (const chair of chairs) {
-      expect(seatAhead("garden", chair.id)).toBe(chair);
-      expect(seatAhead("chapel", chair.id)).toBeNull();
-      expect(seatIn("garden", chair.id)).toBeNull();
-      expect(Math.abs(chair.x)).toBeLessThanOrEqual(halfWidthAt(chair.z));
-      expect(portalAt("garden", chair)).toBeNull();
-      expect(coversPadLabel("garden", chair)).toBe(false);
-      expect(inWater("garden", chair)).toBe(false);
-      for (const seat of SEATS.garden) expect(Math.hypot(seat.x - chair.x, seat.z - chair.z)).toBeGreaterThan(0.7);
+describe("the garden table", () => {
+  const table = OBSTACLES.find((o) => o.id === "garden-table")!;
+  const chairs = SEATS.garden.filter((seat) => seat.id.startsWith("garden-table-"));
+
+  test("has three chairs, each in a chair of its own, facing the table", () => {
+    expect(chairs.map((seat) => seat.id)).toEqual(["garden-table-0", "garden-table-1", "garden-table-2"]);
+    for (const seat of chairs) {
+      const chair = OBSTACLES.filter((o) => o.id.startsWith("garden-chair-")).find((o) => Math.hypot(o.x - seat.x, o.z - seat.z) < 0.01);
+      expect(chair, seat.id).toBeDefined();
+      // Turned toward the camera, but still facing the table rather than away from it.
+      const toTable = Math.atan2(table.x - seat.x, table.z - seat.z);
+      expect(Math.cos(seat.heading - toTable), seat.id).toBeGreaterThan(0.8);
+      expect(seat.height).toBeGreaterThan(0);
     }
-    expect(seatAhead("garden", "blanket-0")).toBeNull();
+  });
+
+  test("stands clear of the pads, their names, the pond and the picnic blanket's seats", () => {
+    for (const at of [table, ...chairs]) {
+      expect(portalAt("garden", at)).toBeNull();
+      expect(coversPadLabel("garden", at)).toBe(false);
+      expect(inWater("garden", at)).toBe(false);
+    }
+    for (const blanket of SEATS.garden.filter((seat) => seat.id.startsWith("blanket-"))) {
+      for (const chair of chairs) expect(Math.hypot(blanket.x - chair.x, blanket.z - chair.z)).toBeGreaterThan(0.7);
+    }
+  });
+
+  test("leaves every way through the Garden open: to each pad, the arcade, the pond, the farm shop and the notice boards", () => {
+    const length = (from: { x: number; z: number }, to: { x: number; z: number }) => {
+      const path = findPath("garden", from, to);
+      if (path === null) return null;
+      const points = [from, ...path, to];
+      return points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.z - points[i].z), 0);
+    };
+    const josh = OBSTACLES.find((o) => o.id === "josh")!;
+    const arcade = OBSTACLES.find((o) => o.id === "arcade")!;
+    const places = [
+      ...PORTALS.garden.map((pad) => ({ name: `the ${pad.to} pad`, at: { x: pad.x, z: pad.z } })),
+      { name: "the arcade", at: clampTarget(arcade.x + 0.9, arcade.z + 0.9, "garden") },
+      { name: "the pond", at: { x: -0.8, z: 2.2 } },
+      { name: "the farm shop", at: clampTarget(josh.x - 0.6, josh.z + 0.6, "garden") },
+      { name: "the notice boards", at: { x: 0, z: -6 } },
+      { name: "where you arrive", at: SPAWN },
+    ];
+    for (const from of places) {
+      for (const to of places) {
+        if (from === to) continue;
+        const walked = length(from.at, to.at);
+        expect(walked, `${from.name} to ${to.name}`).not.toBeNull();
+        // No longer than going straight there, plus a step round the birdbath or the table.
+        expect(walked!, `${from.name} to ${to.name}`).toBeLessThan(Math.hypot(to.at.x - from.at.x, to.at.z - from.at.z) + 1.2);
+      }
+    }
   });
 });
 
