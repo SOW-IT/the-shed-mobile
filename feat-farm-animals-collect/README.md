@@ -1,6 +1,6 @@
 # verify: scoped, passed
 
-Commit 80c00b6517 on feat/farm-animals-collect, against origin/main at 68e70b0.
+Commit 37dd4c2e8a on feat/farm-animals-collect, against origin/main at 825510c.
 
 - because --only world
 
@@ -8,14 +8,14 @@ Commit 80c00b6517 on feat/farm-animals-collect, against origin/main at 68e70b0.
 | --- | --- | --- | --- |
 | base tree | ✔ pass | 0s |  |
 | ports | ✔ pass | 0s | convex :3272, convexSite :3273, metro :8092, maestroDriver :22187 |
-| after: local backend | ✔ pass | 27s | after functions on :3272 |
+| after: local backend | ✔ pass | 28s | after functions on :3272 |
 | after: simulator lock | ✔ pass | 0s | free, taken at once |
 | after: iOS reset | ✔ pass | 2s |  |
-| after: iOS | ✔ pass | 716s | 24 screenshots; still moving after 10 frames: admin-world, admin-world_sheet_poke, admin-world_sheet_arcade, admin-world_preview_chat_older, admin-world_preview_chat_start, admin-world_preview_arcade_crowd, admin-world_preview_garden_table; checks passed: farm-animals |
+| after: iOS | ✔ pass | 820s | 24 screenshots; still moving after 10 frames: admin-world, admin-world_sheet_poke, admin-world_sheet_arcade, admin-world_preview_chat_older, admin-world_preview_chat_start, admin-world_preview_arcade_crowd, admin-world_preview_garden_table; checks passed: farm-animals |
 
 | Check | Platform | Phase | Verdict | Runs | Slowest |
 | --- | --- | --- | --- | --- | --- |
-| farm-animals | ios | after | pass | ✔ | 150s |
+| farm-animals | ios | after | pass | ✔ | 156s |
 
 Disk given back:
 
