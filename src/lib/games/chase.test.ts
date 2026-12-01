@@ -563,6 +563,30 @@ describe("the track", () => {
   });
 });
 
+describe("the jump", () => {
+  // Daniel, 2 Dec 2026: "make jumping go higher". Before: up at 7.2 under 22.
+  const before = { peak: 7.2 ** 2 / (2 * 22), air: (2 * 7.2) / 22 };
+
+  test("goes 1.4 times as high as before, for the same time in the air", () => {
+    const peak = CHASE.jumpSpeed ** 2 / (2 * CHASE.gravity);
+    expect(peak / before.peak).toBeCloseTo(1.4, 5);
+    expect(airTime()).toBeCloseTo(before.air, 5);
+    expect(peak).toBeCloseTo(1.65, 2);
+    expect(airTime()).toBeCloseTo(0.65, 2);
+  });
+
+  test("still lands short of a wall, and clears a fence for most of the air time", () => {
+    const peak = CHASE.jumpSpeed ** 2 / (2 * CHASE.gravity);
+    expect(peak).toBeLessThan(CHASE.obstacles.wall.height);
+    // Time above the fence: the two roots of y(t) = fence height.
+    const { height } = CHASE.obstacles.fence;
+    const v = CHASE.jumpSpeed;
+    const g = CHASE.gravity;
+    const over = (2 * Math.sqrt(v * v - 2 * g * height)) / g;
+    expect(over / airTime()).toBeGreaterThan(0.8);
+  });
+});
+
 describe("hits", () => {
   test("a wall in your lane is a crash; one in another lane isn't", () => {
     const wall = row("wall", 5, [false, true, false]);
@@ -589,6 +613,13 @@ describe("hits", () => {
     expect(hitAt({ laneX: 0, y: 0, slideFor: 0, hit: [] }, [branch], 4.8, 5.1)?.kind).toBe("crash");
     expect(hitAt({ laneX: 0, y: 1.1, slideFor: 0, hit: [] }, [branch], 4.8, 5.1)?.kind).toBe("crash");
     expect(hitAt({ laneX: 0, y: 0, slideFor: 0.3, hit: [] }, [branch], 4.8, 5.1)).toBeNull();
+  });
+
+  test("a jump never clears a branch, even at its peak", () => {
+    const branch = row("branch", 5);
+    const peak = CHASE.jumpSpeed ** 2 / (2 * CHASE.gravity);
+    expect(peak).toBeGreaterThan(CHASE.obstacles.branch.top);
+    expect(hitAt({ laneX: 0, y: peak, slideFor: 0, hit: [] }, [branch], 4.8, 5.1)?.kind).toBe("crash");
   });
 
   test("you fall into a gap on the ground, not over it, and its edges forgive a foot", () => {

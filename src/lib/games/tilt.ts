@@ -44,10 +44,20 @@ type TiltFeel = {
 /** Hop: a slight lean steers, and 10° is as fast as holding a side. */
 export const HOP_TILT: TiltFeel = { dead: 3, full: 10 };
 /**
- * Garden Dash: 8° drifts at full speed. Its 2° dead zone keeps the run's
- * swipes (a jump, a slide, a turn) from steering as they shake the phone.
+ * Dash: tilt is where you are across the path, not a speed. Level (as the
+ * run started) is the middle, this many degrees either way is the path's far
+ * edge, and in between is a straight line, with no dead zone. Daniel, 2 Dec
+ * 2026: "like a spectrum (like temple run)", "make dash tilt more
+ * sensitive": 5° (the drift it replaces reached full speed at 8°).
  */
-export const CHASE_TILT: TiltFeel = { dead: 2, full: 8 };
+export const CHASE_TILT_EDGE = 5;
+
+/**
+ * Where the tilt holds you across the path, -1 (the far left edge) to 1 (the
+ * far right), in proportion to the tilt from level, capped at the edges.
+ */
+export const positionOf = (roll: number, level: number, edge = CHASE_TILT_EDGE): number =>
+  Math.max(-1, Math.min(1, (roll - level) / edge));
 
 /**
  * How hard the tilt steers, -1 to 1: nothing inside the dead zone, then in
