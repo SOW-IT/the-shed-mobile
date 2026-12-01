@@ -7,9 +7,11 @@ name: EAS Update (older builds)
 # job here is skipped and EAS Update publishes for main's own runtime only,
 # as before.
 #
-# This runs once EAS Update has finished for a merge (not cancelled), in
-# parallel with Convex Deploy (prod), so the compatibility gate never holds
-# back the prod backend. For each older runtime it finds the build EAS made
+# This runs once EAS Update has finished for a merge (not cancelled or
+# skipped), and publishes only when that run published main's own update,
+# which it does only after prod Convex has deployed the same commit. So older
+# builds never get code before prod has its functions, and an EAS Update run
+# that stood aside (superseded, or already published) starts nothing here. For each older runtime it finds the build EAS made
 # with it (platform, profile, commit), then:
 #   1. Native imports: every use of a native package that build doesn't
 #      link goes through requireOptionalNativeModule.
@@ -58,7 +60,8 @@ jobs:
     if: >-
       ${{ (inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS) != '' &&
       (github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'cancelled')) }}
+      (github.event.workflow_run.event == 'workflow_run' &&
+      contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -80,6 +83,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
         run: |
           if [ -n "$TEST_CHANNEL" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -91,11 +95,15 @@ jobs:
             exit 1
           fi
           main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "$main_sha" = "$DEPLOYED_SHA" ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
+          if [ "$main_sha" != "$DEPLOYED_SHA" ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the run for main's tip publishes for the older builds."
+          elif [ "$EVENT" = "workflow_run" ] && [ "$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${UPSTREAM_RUN}/jobs?per_page=100" \
+            --jq '[.jobs[].steps[]? | select(.name == "Publish to the production channel" and .conclusion == "success")] | length')" = "0" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::EAS Update run ${UPSTREAM_RUN} didn't publish ${DEPLOYED_SHA} (prod Convex didn't deploy it, or an earlier run already published it), so the older builds don't get it from this run."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

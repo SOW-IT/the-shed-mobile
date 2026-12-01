@@ -27,6 +27,12 @@ describe("convexDeployMessage", () => {
     expect(status(post)).toContain(wording);
     expect(post.threadKey).toBe(threadKey);
   });
+
+  test("a failed release deploy says the update was held back, on its own", () => {
+    const post = convexDeployMessage({ version: "2.14.20", outcome: "failure", heldUpdate: true });
+    expect(status(post)).toContain("the over-the-air update was held back: this release is not on phones");
+    expect(post.threadKey).toBeUndefined();
+  });
 });
 
 describe("easProductionMessage", () => {

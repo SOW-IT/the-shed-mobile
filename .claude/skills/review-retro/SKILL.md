@@ -13,8 +13,9 @@ description: >-
 # Review retro
 
 The first one (30 Nov 2026, #582 to #666) produced #668: the Backend first
-check, the `CodeRabbit review (big PRs)` status, and deploy-chain PRs
-counting as big. Each later run checks whether those gates held and looks for
+check (retired on 1 Dec 2026, when the release started publishing the update
+only after prod Convex deployed), the `CodeRabbit review (big PRs)` status,
+and deploy-chain PRs counting as big. Each later run checks whether those gates held and looks for
 the next gap.
 
 ## 1. Gather the data
@@ -38,8 +39,6 @@ minutes). It needs `gh` signed in as an account that can read the repo, and
   removed or changed, `git blame`d back to the merged PR that wrote them, kept
   when that PR is in the window. Each row says whether the origin was
   reviewed, and flags an origin that was big and unreviewed.
-- **Backend first**: merges that the Backend first check
-  (`scripts/lib/deployOrder.mjs`) would have failed.
 - **Review threads with no reply**: CodeRabbit or Greptile inline findings
   with no answer.
 
@@ -63,7 +62,7 @@ something was broken.
 
 ## 3. Check what reached users
 
-For a Backend first hit or a suspected escape in production, read prod
+For a suspected escape in production, read prod
 `appErrors`. Rows are deduplicated, so filter on `lastAt`:
 
 ```bash
@@ -87,8 +86,7 @@ the finding still applies.
   `--json` file has every merge sha) and report what it would have caught and
   that it passes the PRs that did it right.
 - Don't redo a gate that exists. If an existing gate was bypassed (a
-  `CodeRabbit review (big PRs)` status left pending at merge, a
-  `deploy-order-ok` label with no reason), report who merged past it and
+  `CodeRabbit review (big PRs)` status left pending at merge), report who merged past it and
   when, and leave the decision to Daniel.
 
 Open one PR for the gates, per `create-pr`. Its description starts with a

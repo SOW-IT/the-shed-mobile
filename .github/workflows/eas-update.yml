@@ -1,16 +1,32 @@
 name: EAS Update
 
+# The release: deploys the prod backend and publishes the phones' JavaScript
+# over the air, for the commit Release version gave main's version.
+#
 # A merge to main runs Release version, then Convex Deploy (dev)
 # (convex-deploy-dev.yml), so the staging channel never gets JavaScript that
 # calls functions dev doesn't have. This runs once that run has finished, for
-# the same commit, whatever its result: a failed, skipped (no dev key) or
-# cancelled dev deploy never holds back the production update or prod Convex.
-# Convex Deploy (prod) follows once this run has finished (convex-deploy.yml).
-# A run of Convex Deploy (dev) by hand doesn't start this.
+# the same commit, whatever its result: a failed, cancelled or keyless dev
+# deploy never holds back the release. A skipped one starts nothing: it was
+# for a commit main had moved past (a merge whose release commit followed it),
+# and its run for that newer commit follows. A run of Convex Deploy (dev) by
+# hand doesn't start this.
 #
-# Only main's tip publishes, so a merge that Release version gave a
-# `chore(release)` commit publishes once, from that commit: app.json there
-# carries the new version, which the update reports and raises latestOta to.
+#   check    main's tip, not yet published by an earlier run
+#   convex   prod Convex deploy (convex-deploy.yml)    } side by side
+#   bundle   the production and staging exports        }
+#   publish  the exports, once the prod deploy has succeeded
+#
+# The update is never published before prod has its functions, and never
+# when the prod deploy failed: then phones stay on the last release and the
+# deploy's Chat post says so. Backend and app changes ship in one pull
+# request. If the publish fails after a good deploy, prod is a release ahead
+# of the phones, which a Convex change must already allow (AGENTS.md, "Old
+# apps keep working"). EAS Update (older builds) follows this run.
+#
+# Once per commit: a run for a commit an earlier run already published stops
+# at the check and posts nothing (scripts/deploy-once.mjs). A run by hand
+# always goes ahead, so a failed release can be run again.
 on:
   workflow_run:
     workflows: ["Convex Deploy (dev)"]
@@ -23,83 +39,202 @@ permissions:
   actions: read
 
 # Merges (arriving as workflow_run) queue in their own group, so only a newer
-# merge can cancel a queued merge's run (and that newer merge's run publishes
-# and deploys Convex). A run by hand has its own group and can never cancel a
-# merge's queued run.
+# merge can cancel a queued merge's run (and that newer merge's run deploys
+# and publishes). A run by hand has its own group and can never cancel a
+# merge's queued run. The prod deploy has its own queue across both
+# (convex-deploy.yml), so two deploys never race.
 concurrency:
   group: eas-update-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
-  publish:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'workflow_run' }}
+  check:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'workflow_run' &&
+      github.event.workflow_run.conclusion != 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.current.outputs.publish }}
+      sha: ${{ steps.current.outputs.sha }}
+    env:
+      DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+
+      - name: Skip a commit a newer merge has replaced, or one already published
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "sha=${DEPLOYED_SHA}" >> "$GITHUB_OUTPUT"
+          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$main_sha" != "$DEPLOYED_SHA" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the run for main's tip (a release commit or a newer merge) deploys and publishes."
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_run" ] && { node scripts/deploy-once.mjs eas-update.yml "Publish to the production channel"; [ $? -eq 10 ]; }; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  convex:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    uses: ./.github/workflows/convex-deploy.yml
+    with:
+      sha: ${{ needs.check.outputs.sha }}
+    secrets: inherit
+
+  # The slow part, while Convex deploys: what `eas update` runs itself
+  # (eas-cli 27.11.0, build/project/publish.js), with the EAS environment's
+  # variables and no .env files.
+  bundle:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: production
+            environment: production
+            convex_url: https://giant-bloodhound-191.ap-southeast-2.convex.cloud
+            app_variant: ""
+          - channel: staging
+            environment: preview
+            convex_url: https://successful-lynx-56.ap-southeast-2.convex.cloud
+            app_variant: staging
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Skip a commit a newer merge has replaced
-        id: current
-        env:
-          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "$main_sha" = "$DEPLOYED_SHA" ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the run for main's tip (a release commit or a newer merge) publishes the update."
-          fi
-
+          ref: ${{ needs.check.outputs.sha }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
-
       - run: npm ci
-        if: steps.current.outputs.publish == 'true'
-
       - name: Set up EAS
-        if: steps.current.outputs.publish == 'true'
         uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
         with:
           eas-version: 27.11.0 # same as eas.json cli.version (scripts/lib/easCliPin.test.mjs)
           token: ${{ env.EXPO_TOKEN }}
+      - name: Export the ${{ matrix.channel }} bundle
+        env:
+          APP_VARIANT: ${{ matrix.app_variant }}
+          EXPO_PUBLIC_CONVEX_URL: ${{ matrix.convex_url }}
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          test -n "$EXPO_PUBLIC_CONVEX_URL"
+          eas env:exec "$ENVIRONMENT" --non-interactive \
+            "EXPO_NO_DOTENV=1 npx expo export --output-dir dist-${{ matrix.channel }} --dump-sourcemap --dump-assetmap --platform ios --platform android --clear"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-${{ matrix.channel }}
+          path: dist-${{ matrix.channel }}
+          retention-days: 3
+
+  publish:
+    needs: [check, convex, bundle]
+    # Runs when the bundle or the deploy failed too, to fail clearly.
+    if: ${{ always() && needs.check.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      DEPLOYED_SHA: ${{ needs.check.outputs.sha }}
+    steps:
+      - name: Wait for prod Convex
+        id: gate
+        env:
+          CONVEX: ${{ needs.convex.outputs.outcome }}
+          BUNDLE: ${{ needs.bundle.result }}
+        run: |
+          case "$CONVEX" in
+            deployed) ;;
+            superseded)
+              echo "::notice::main moved past ${DEPLOYED_SHA} while prod Convex waited, so the run for main's tip deploys and publishes."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            *)
+              echo "::error title=Update held back::Prod Convex didn't deploy ${DEPLOYED_SHA:0:7} (${CONVEX:-not run}), so its update wasn't published: phones stay on the last release. Fix the deploy and run EAS Update from main."
+              exit 1
+              ;;
+          esac
+          if [ "$BUNDLE" != "success" ]; then
+            echo "::error title=Update not published::The bundle wasn't exported (${BUNDLE}). Prod Convex has ${DEPLOYED_SHA:0:7} while phones keep the last release, which a Convex change must allow (AGENTS.md, \"Old apps keep working\"). Run EAS Update from main."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "report=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "report=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.report == 'true'
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.gate.outputs.report == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      # The runtime version is the native fingerprint, worked out from the
+      # installed packages.
+      - run: npm ci
+        if: steps.gate.outputs.report == 'true'
+      - name: Set up EAS
+        if: steps.gate.outputs.report == 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        with:
+          eas-version: 27.11.0 # same as eas.json cli.version (scripts/lib/easCliPin.test.mjs)
+          token: ${{ env.EXPO_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.gate.outputs.publish == 'true'
+        with:
+          pattern: update-*
 
       - name: Publish to the production channel
         id: production
-        if: steps.current.outputs.publish == 'true'
+        if: steps.gate.outputs.publish == 'true'
         env:
           EXPO_PUBLIC_CONVEX_URL: https://giant-bloodhound-191.ap-southeast-2.convex.cloud
         run: |
-          test -n "$EXPO_PUBLIC_CONVEX_URL"
-          eas update --channel production --environment production --auto --non-interactive --json > "$RUNNER_TEMP/eas-update-production.json"
+          eas update --channel production --environment production --skip-bundler --input-dir update-production \
+            --auto --non-interactive --json > "$RUNNER_TEMP/eas-update-production.json"
 
       - name: Publish to the staging channel
-        if: steps.current.outputs.publish == 'true'
+        if: steps.gate.outputs.publish == 'true'
         env:
           APP_VARIANT: staging
           EXPO_PUBLIC_CONVEX_URL: https://successful-lynx-56.ap-southeast-2.convex.cloud
-        run: |
-          test -n "$EXPO_PUBLIC_CONVEX_URL"
-          eas update --channel staging --environment preview --auto --non-interactive
+        run: eas update --channel staging --environment preview --skip-bundler --input-dir update-staging --auto --non-interactive
 
       - name: Report the production update and raise the latest over-the-air version
-        if: ${{ always() && steps.current.outputs.publish == 'true' }}
+        if: ${{ always() && steps.gate.outputs.report == 'true' }}
         env:
           UPDATES_FILE: ${{ runner.temp }}/eas-update-production.json
           CHANNEL: production
           BUILD_PROFILE: production
-          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           PUBLISH_OUTCOME: ${{ steps.production.outcome }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha || github.sha }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.DEPLOYED_SHA }}
         run: node scripts/eas-update-report.mjs
+
+      - name: Fail when the update wasn't published
+        if: ${{ always() && steps.gate.outputs.report == 'true' && steps.production.outcome != 'success' }}
+        run: |
+          echo "::error title=Update not published::Prod Convex has ${DEPLOYED_SHA:0:7} but phones don't. Run EAS Update from main."
+          exit 1

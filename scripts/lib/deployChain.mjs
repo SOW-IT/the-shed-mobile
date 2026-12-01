@@ -1,0 +1,60 @@
+// The deploy chain's decisions, kept here so they can be tested:
+//   Release version → Convex Deploy (dev) → EAS Update (prod Convex, then the
+//   publish) and Deploy web (dev) → EAS Update (older builds).
+//
+// A workflow_run-triggered run's own head_sha (github.sha) is main's tip when
+// it was created, not the commit of the run that triggered it
+// (github.event.workflow_run.head_sha). Each merge finishes two Release
+// version runs: the merge's, which pushes the `chore(release)` commit, and
+// that commit's. Both used to start Convex Deploy (dev). The merge's skipped
+// its deploy but still succeeded with main's new tip as its head_sha, so
+// everything after it ran a second time for the release commit: two
+// over-the-air publishes, two prod deploys, and both posted to Google Chat.
+
+// Mirrors the deploy job's `if` in convex-deploy-dev.yml: only a pushed
+// Release version run that succeeded, for the commit that is still main's
+// tip. The merge's own run has been overtaken by its release commit, so it
+// starts nothing (the run is skipped, and nothing follows a skipped run).
+export const startsChain = ({ event, conclusion, upstreamSha, mainSha }) =>
+  event === "push" && conclusion === "success" && upstreamSha === mainSha;
+
+// The run of `step` (e.g. "Publish to the production channel") that already
+// did it for `sha`, or null. `runs` are the workflow's runs for that commit
+// and `jobsByRun` maps a run id to its jobs (every attempt). The current run
+// never counts, so re-running a failed publish still publishes; nor does a
+// step that failed or was skipped, so a run that stood aside for a newer
+// commit never stops that commit's own run. Only main's runs count: a run by
+// hand from a branch is a preview.
+export const earlierDone = ({ runs, jobsByRun, sha, runId, step, branch = "main" }) => {
+  for (const run of runs) {
+    if (String(run.id) === String(runId) || run.head_sha !== sha || run.head_branch !== branch) continue;
+    const steps = (jobsByRun[run.id] ?? []).flatMap((job) => job.steps ?? []);
+    if (steps.some((s) => s.name === step && s.conclusion === "success")) return run;
+  }
+  return null;
+};
+
+export const onceSummary = ({ workflow, sha, run }) =>
+  `### Already done for ${sha.slice(0, 7)}\n\n` +
+  `${workflow} already did this for ${sha.slice(0, 7)} in [run ${run.id}](${run.html_url}), ` +
+  "so this run stops here and posts nothing. Run the workflow by hand to do it again.\n";
+
+// Replays Release version runs (`{ upstreamSha, mainSha, event, conclusion }`,
+// mainSha being main's tip when the run finished) through the old and new
+// rules. Returns, per commit, how many chains each rule started for it. The
+// old rule started one for every pushed run: even a skipped dev run started
+// EAS Update, for main's tip.
+export const replayChains = (releaseRuns) => {
+  const counts = new Map();
+  const bump = (sha, key) => {
+    const row = counts.get(sha) ?? { before: 0, after: 0 };
+    row[key] += 1;
+    counts.set(sha, row);
+  };
+  for (const run of releaseRuns) {
+    if (run.event !== "push") continue;
+    bump(run.mainSha, "before");
+    if (startsChain(run)) bump(run.mainSha, "after");
+  }
+  return counts;
+};

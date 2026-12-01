@@ -30,6 +30,8 @@ describe("eas-cli pin", () => {
       // its plan and publish jobs each set up eas-cli
       "eas-update-legacy.yml",
       "eas-update-legacy.yml",
+      // its bundle and publish jobs each set up eas-cli
+      "eas-update.yml",
       "eas-update.yml",
     ]);
     for (const { name, version } of easVersions) expect(`${name}: ${version}`).toBe(`${name}: ${pinned}`);
