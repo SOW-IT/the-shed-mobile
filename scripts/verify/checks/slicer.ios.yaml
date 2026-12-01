@@ -18,8 +18,9 @@ onFlowComplete:
     visible:
       id: games-open-slicer
     timeout: 30000
-- tapOn:
-    id: games-open-slicer
+# Opened by link: a single tap on a sideways game's tile was sometimes lost
+# here, and Maestro's retry could land on the game's Back once it turned.
+- openLink: "theshedmobile://games/slicer"
 # The app turns to landscape for Slicer. Maestro has to be told the device is
 # sideways too, or it reads the game's views in landscape points against an
 # upright screen and calls anything past the upright width off screen.
@@ -107,8 +108,9 @@ onFlowComplete:
       id: games-open-slicer
     timeout: 20000
 # A real run, untouched: each piece that falls wilts a leaf, and three end it.
-- tapOn:
-    id: games-open-slicer
+# Opened by link: a single tap on a sideways game's tile was sometimes lost
+# here, and Maestro's retry could land on the game's Back once it turned.
+- openLink: "theshedmobile://games/slicer"
 - waitForAnimationToEnd:
     timeout: 5000
 - setOrientation: LANDSCAPE_LEFT

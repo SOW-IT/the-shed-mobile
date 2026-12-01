@@ -29,9 +29,14 @@ onFlowComplete:
     timeout: 10000
 - takeScreenshot: "${OUT}/check-arcade-panel"
 # A game goes full screen; leaving it comes back to the World with the arcade
-# still open on its games.
+# still open on its games. A tap that opens a sideways game is made once:
+# Maestro's retry, seeing a screen still turning, tapped again where the
+# game's Back now was, and the Arcade came back.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: games-open-runner
+    retryTapIfNoChange: false
 - waitForAnimationToEnd:
     timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
@@ -84,13 +89,23 @@ onFlowComplete:
 - assertVisible:
     id: world-stage
 - takeScreenshot: "${OUT}/check-arcade-podium"
-# Play on the board goes into that game; leaving it comes back to the board.
+# Play on the board goes into that game (Mystic Man again, so landscape);
+# leaving it comes back to the board.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: leaderboard-play
+    retryTapIfNoChange: false
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Back to the games"
     timeout: 20000
 - tapOn: "Back to the games"
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: leaderboard-podium
