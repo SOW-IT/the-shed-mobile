@@ -21,18 +21,13 @@ appId: au.org.sow.theshed
       id: games-playing-runner
     timeout: 10000
 - takeScreenshot: "${OUT}/check-arcade-panel"
-# A game goes full screen; leaving it comes back to the World, panel closed.
-# The panel animates out, so these wait for it to go (a one-shot assert
-# right after the tap could catch it still leaving).
+# A game goes full screen; leaving it comes back to the World with the arcade
+# still open on its games.
 - tapOn:
     id: games-open-runner
 - extendedWaitUntil:
     visible: "Back to the games"
     timeout: 20000
-- extendedWaitUntil:
-    notVisible:
-      id: world-arcade
-    timeout: 10000
 - takeScreenshot: "${OUT}/check-arcade-game"
 - tapOn: "Back to the games"
 - extendedWaitUntil:
@@ -40,17 +35,14 @@ appId: au.org.sow.theshed
       id: world-stage
     timeout: 20000
 - extendedWaitUntil:
-    notVisible:
-      id: world-arcade
+    visible:
+      id: games-open-runner
     timeout: 10000
+- assertVisible:
+    id: world-arcade
 - takeScreenshot: "${OUT}/check-arcade-back-in-world"
 # The trophy turns the panel over to the leaderboard without leaving the
 # World: the hub, then a board with its podium, and back to the games.
-- openLink: "theshedmobile://world?sheet=arcade"
-- extendedWaitUntil:
-    visible:
-      id: world-arcade
-    timeout: 20000
 - tapOn:
     id: games-open-leaderboard
     waitToSettleTimeoutMs: 2000
@@ -79,6 +71,20 @@ appId: au.org.sow.theshed
 - assertVisible:
     id: world-stage
 - takeScreenshot: "${OUT}/check-arcade-podium"
+# Play on the board goes into that game; leaving it comes back to the board.
+- tapOn:
+    id: leaderboard-play
+- extendedWaitUntil:
+    visible: "Back to the games"
+    timeout: 20000
+- tapOn: "Back to the games"
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-podium
+    timeout: 20000
+- assertVisible:
+    id: world-stage
+- takeScreenshot: "${OUT}/check-arcade-back-to-board"
 - tapOn:
     id: games-panel-back
     waitToSettleTimeoutMs: 2000

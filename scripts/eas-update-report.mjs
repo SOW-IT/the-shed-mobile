@@ -31,13 +31,16 @@ const git = (args) => {
   }
 };
 
-const newestStoreBuild = (platform, profile) => {
+// For an update to an older build (RUNTIME_VERSION, scripts/eas-update-legacy.mjs),
+// the build to reach is the newest one with that runtime, not the newest one.
+const newestStoreBuild = (platform, profile, runtime) => {
   const [build] = eas([
     "build:list",
     "--platform",
     platform,
     "--build-profile",
     profile,
+    ...(runtime ? ["--runtime-version", runtime] : []),
     "--status",
     "finished",
     "--limit",
@@ -82,11 +85,12 @@ const run = async () => {
   const project = { owner: expo.owner, slug: expo.slug };
 
   const updates = updatesFile && existsSync(updatesFile) ? publishedUpdates(readFileSync(updatesFile, "utf8")) : [];
-  const checks = updates.map((update) => checkUpdate(update, newestStoreBuild(update.platform, profile)));
+  const olderBuild = process.env.RUNTIME_VERSION || null;
+  const checks = updates.map((update) => checkUpdate(update, newestStoreBuild(update.platform, profile, olderBuild)));
 
   const recommendations = recommend(checks, expo.version);
 
-  const details = { version: expo.version, channel, commit, project, checks, recommendations };
+  const details = { version: expo.version, channel, commit, project, checks, recommendations, olderBuild };
   const summary = summaryMarkdown(details);
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);

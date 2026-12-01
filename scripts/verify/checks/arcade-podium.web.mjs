@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // The arcade over the World and the leaderboard's podium, driven: the panel
 // opens over the live World and stays while you walk, a game goes full screen
-// and leaving it comes back to the World, and the panel's trophy turns it
+// and leaving it (its Back, or the browser's) comes back to the World with the
+// arcade still open, on the games or the board you pressed Play on, while a
+// game opened from the Games list or by its link goes back to the Games list.
+// The panel's trophy turns it
 // over to the leaderboard (the hub, then a board with its podium) without
 // leaving the World, with a back arrow to the games. In the Garden, tapping the
 // arcade walks you there and opens it, and walking away closes it. Also the Games list's coins
@@ -52,6 +55,22 @@ try {
   await id("games-playing-runner").waitFor({ timeout: 20_000 }).catch(() => {});
   await expect("the Games list shows who's playing Mystic Man", shown("games-playing-runner"));
   await page.screenshot({ path: `${OUT}/games-list.png` });
+  // Only a game opened from the arcade goes back to it: one opened from the
+  // Games list goes back to the list, and one opened by its link (nothing
+  // behind it) to the Games list too.
+  const leaveGame = async () => {
+    const back = page.getByLabel("Back to the games").first();
+    await back.waitFor({ timeout: 120_000 });
+    await back.click();
+    await page.waitForURL((url) => url.pathname === "/games");
+  };
+  await id("games-open-runner").click();
+  await page.waitForURL(/\/games\/runner/);
+  await leaveGame();
+  await expect("a game opened from the Games list goes back to the list", id("games-open-runner").waitFor({ timeout: 20_000 }).then(() => true, () => false));
+  await page.goto(`${BASE}/games/runner`);
+  await leaveGame();
+  await expect("a game opened by its link goes back to the Games list", (async () => !(await shown("world-stage")))());
 
   // Start on the Garden's Café pad, away from the arcade: home, then back,
   // since a trip to the Garden lands you on the pad. A run ends by the arcade,
@@ -91,12 +110,18 @@ try {
   await page.waitForURL(/\/world/);
   await id("world-stage").waitFor();
   await page.waitForTimeout(1_000);
-  await expect("leaving the game comes back to the World with the arcade closed", (async () => !(await shown("world-arcade")))());
+  await expect("leaving the game comes back to the World with the arcade open on its games", (async () => (await shown("world-arcade")) && (await shown("games-open-runner")))());
   await page.screenshot({ path: `${OUT}/back-in-world.png` });
+  // The browser's back from a game does the same.
+  await id("games-open-runner").click();
+  await page.waitForURL(/\/games\/runner/);
+  await page.getByLabel("Back to the games").first().waitFor({ timeout: 120_000 });
+  await page.goBack();
+  await page.waitForURL(/\/world/);
+  await expect("the browser's back from a game comes back to the arcade", id("games-open-runner").waitFor({ timeout: 20_000 }).then(() => true, () => false));
 
   // The trophy turns the panel over to the leaderboard, in the World: the
   // hub, a board with its podium, and back to the games.
-  await openArcade();
   await id("games-open-leaderboard").click();
   await expect("the trophy opens the leaderboard's hub in the panel", id("leaderboard-hub").waitFor({ timeout: 20_000 }).then(() => true, () => false));
   await expect("the leaderboard opens over the World, not instead of it", (async () => /\/world/.test(page.url()) && (await shown("world-stage")))());
@@ -106,6 +131,15 @@ try {
   for (const step of [1, 2, 3]) await expect(`the podium has its step ${step}`, shown(`podium-step-${step}`));
   await expect("the podium is inside the arcade panel", page.getByTestId("world-arcade").getByTestId("leaderboard-podium").first().isVisible());
   await page.screenshot({ path: `${OUT}/podium.png` });
+  // Play on a board goes into that game, and leaving it comes back to the board.
+  await page.getByTestId("world-arcade").getByTestId("leaderboard-play").first().click();
+  await page.waitForURL(/\/games\/runner/);
+  const boardBack = page.getByLabel("Back to the games").first();
+  await boardBack.waitFor({ timeout: 120_000 });
+  await boardBack.click();
+  await page.waitForURL(/\/world/);
+  await expect("leaving a game played from a board comes back to that board", id("leaderboard-podium").waitFor({ timeout: 20_000 }).then(() => true, () => false));
+  await page.screenshot({ path: `${OUT}/back-to-board.png` });
   await id("games-panel-back").click();
   await expect("back from the board is the hub", id("leaderboard-hub").waitFor({ timeout: 10_000 }).then(() => true, () => false));
   await id("games-panel-back").click();

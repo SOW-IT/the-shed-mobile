@@ -1,11 +1,11 @@
-import { Leaderboard } from "@/components/games/Leaderboard";
+import { LeaderboardScreen } from "@/components/games/LeaderboardMenu";
 import { routesToPlay } from "@/lib/games/gameStack";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { isGameId } from "../../../shared/games";
 
-export default function LeaderboardScreen() {
+export default function LeaderboardRoute() {
   const router = useRouter();
   const navigation = useNavigation();
   const { game } = useLocalSearchParams<{ game?: string }>();
@@ -21,12 +21,14 @@ export default function LeaderboardScreen() {
   // The game is the route's: no game is the hub, and `?game=hop` (a "just
   // beat you" push, or a row tapped on the hub) is that game's board. A link
   // while the screen is open changes only the param, and the board follows.
+  // The same menu as the arcade's, on a screen of its own.
   const open = game && isGameId(game) ? game : null;
   return (
-    <Leaderboard
-      game={open}
-      onGame={(next) => router.setParams({ game: next ?? undefined })}
-      onBack={() => backOr(router, "/games")}
+    <LeaderboardScreen
+      view={open ?? "hub"}
+      onView={(next) => router.setParams({ game: next === "hub" ? undefined : next })}
+      onBack={open ? () => router.setParams({ game: undefined }) : () => backOr(router, "/games")}
+      backLabel={open ? "Back to the leaderboard" : "Go back"}
       onPlay={play}
     />
   );

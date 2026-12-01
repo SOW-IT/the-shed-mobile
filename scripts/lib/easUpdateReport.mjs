@@ -87,12 +87,16 @@ const recommendationText = (version, outcome) => {
 
 const shortHash = (hash) => (hash ? `\`${hash.slice(0, 7)}\`` : "none");
 
-const headline = (version, checks) => {
-  if (checks.length === 0) return `The SHED ${version} over-the-air update failed to publish`;
+// olderBuild: the runtime of an older store build this update was published
+// for as well (scripts/eas-update-legacy.mjs), or null for main's own.
+const olderPhones = (olderBuild) => (olderBuild ? ` on the older build (runtime ${olderBuild.slice(0, 7)})` : "");
+
+const headline = (version, checks, olderBuild = null) => {
+  if (checks.length === 0) return `The SHED ${version} over-the-air update${olderBuild ? ` for the older build (runtime ${olderBuild.slice(0, 7)})` : ""} failed to publish`;
   const missing = stranded(checks);
-  if (missing.length === 0) return `The SHED ${version} is on its way to phones`;
+  if (missing.length === 0) return `The SHED ${version} is on its way to phones${olderPhones(olderBuild)}`;
   const names = missing.map((check) => platformName(check.platform)).join(" and ");
-  return `The SHED ${version} over the air reaches no ${names} store build`;
+  return `The SHED ${version} over the air reaches no ${names} store build${olderPhones(olderBuild)}`;
 };
 
 const APPLY_NOTE =
@@ -109,8 +113,8 @@ export const dashboardLink = ({ owner, slug }, group) =>
 const recommendationLines = (version, recommendations) =>
   recommendations.map((outcome) => `${platformName(outcome.platform)} ${recommendationText(version, outcome)}`);
 
-export const summaryMarkdown = ({ version, channel, commit, project, checks, recommendations = [] }) => {
-  const lines = [`### Over the air: ${headline(version, checks)}`, ""];
+export const summaryMarkdown = ({ version, channel, commit, project, checks, recommendations = [], olderBuild = null }) => {
+  const lines = [`### Over the air: ${headline(version, checks, olderBuild)}`, ""];
   if (checks.length === 0) {
     lines.push(`Nothing was published to the ${channel} channel for \`${commit.slice(0, 7)}\`; the publish step's log says why.`);
     return lines.join("\n");
@@ -149,7 +153,7 @@ const OTA_RESULTS = {
 const STRANDED_NOTE =
   "Start EAS Production to build and submit, or revert the change that moved the fingerprint (native code, .gitignore or package.json scripts).";
 
-export const chatMessage = ({ version, channel, commit, commitUrl, runUrl, project, checks, recommendations = [] }) => {
+export const chatMessage = ({ version, channel, commit, commitUrl, runUrl, project, checks, recommendations = [], olderBuild = null }) => {
   const missing = stranded(checks);
   const unraised = recommendationFailed(recommendations);
   const names = missing.map((check) => platformName(check.platform)).join(" and ");
@@ -160,11 +164,11 @@ export const chatMessage = ({ version, channel, commit, commitUrl, runUrl, proje
         ? ["failure", "Published, latest over-the-air version not raised", "phones on older versions won't restart into it"]
         : missing.length > 0
           ? ["warning", `Reaches no ${names} store build`, `${names} phones won't get this update`]
-          : ["success", "Published to phones", `${channel} channel`];
+          : ["success", `Published to phones${olderPhones(olderBuild)}`, `${channel} channel`];
   return chatCard({
-    id: "eas-update",
+    id: olderBuild ? "eas-update-older-build" : "eas-update",
     version,
-    subtitle: "Over the air (EAS Update)",
+    subtitle: olderBuild ? "Over the air to the older build (EAS Update)" : "Over the air (EAS Update)",
     status,
     label,
     detail,
