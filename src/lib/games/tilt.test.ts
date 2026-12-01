@@ -54,13 +54,13 @@ describe("steerOf", () => {
   it("is sensitive: full speed by a small tilt, well short of the phone on its side", () => {
     for (const feel of [HOP_TILT, CHASE_TILT]) {
       expect(feel.full).toBeLessThanOrEqual(12);
-      expect(feel.dead).toBeLessThanOrEqual(2);
+      expect(feel.dead).toBeLessThanOrEqual(3);
       expect(steerOf(feel.full, 0, feel)).toBe(1);
       expect(steerOf(-feel.full, 0, feel)).toBe(-1);
     }
-    // Hop: a 4° lean moves at a fifth of full speed, 7° (its old full speed) at half.
-    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(0.2);
-    expect(steerOf(7, 0, HOP_TILT)).toBeCloseTo(0.5);
+    // Hop: a 4° lean barely moves, 7.5° (halfway past its dead zone) is half speed.
+    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(1 / 9);
+    expect(steerOf(7.5, 0, HOP_TILT)).toBeCloseTo(0.5);
   });
 });
 

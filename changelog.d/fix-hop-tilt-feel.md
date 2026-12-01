@@ -1,3 +1,3 @@
 ### Changed
 
-- Hop's tilt is a little gentler: full speed now comes at 12° (was 7°), and a tilt under 2° (was 1.5°) doesn't steer. Garden Dash's tilt is unchanged.
+- Hop's tilt is a little gentler: full speed now comes at 12° (was 7°), and a tilt under 3° (was 1.5°) doesn't steer. Garden Dash's tilt is unchanged.
