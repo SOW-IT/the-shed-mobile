@@ -35,18 +35,13 @@ page.setDefaultTimeout(TIMEOUT_MS);
 const shot = (what) => page.screenshot({ path: `${OUT}/world-chat-paging-${what}.png` });
 const lineCount = () => page.locator(LINES).count();
 const scrollTop = () => page.getByTestId("world-chat-log").evaluate((el) => el.scrollTop);
-// The line at the top of what's in view: its label, and how far (px) it sits from the log's top edge.
-const topLine = () =>
-  page.getByTestId("world-chat-log").evaluate((el, selector) => {
+// Where a line sits now (px from the log's top). Join and leave lines can say the same thing: the one nearest `near`.
+const where = (label, near) =>
+  page.getByTestId("world-chat-log").evaluate((el, { selector, label, near }) => {
     const top = el.getBoundingClientRect().top;
-    const line = [...el.querySelectorAll(selector)].find((node) => node.getBoundingClientRect().bottom > top + 2);
-    return line ? { label: line.getAttribute("aria-label"), from: Math.round(line.getBoundingClientRect().top - top) } : null;
-  }, LINES);
-const where = (label) =>
-  page.getByTestId("world-chat-log").evaluate((el, { selector, label }) => {
-    const line = [...el.querySelectorAll(selector)].find((node) => node.getAttribute("aria-label") === label);
-    return line ? Math.round(line.getBoundingClientRect().top - el.getBoundingClientRect().top) : null;
-  }, { selector: LINES, label });
+    const at = [...el.querySelectorAll(selector)].filter((node) => node.getAttribute("aria-label") === label).map((node) => Math.round(node.getBoundingClientRect().top - top));
+    return at.length === 0 ? null : at.reduce((best, y) => (Math.abs(y - near) < Math.abs(best - near) ? y : best));
+  }, { selector: LINES, label, near });
 // Two animation frames: what a wheel notch or a page arriving did has been laid out and painted.
 const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 // The log has stopped moving: a wheel notch scrolls smoothly over several frames.
@@ -67,6 +62,30 @@ const settled = () =>
   );
 // How near the top counts as reaching it (TOP_SLACK in src/world/chatPages.ts).
 const TOP_SLACK = 24;
+// The line at the top of the log as it was just before older lines came
+// in: the page notes it on every scroll, and keeps the last note from
+// before the log's lines changed (a page can land while a notch settles).
+const watchAnchor = () =>
+  page.getByTestId("world-chat-log").evaluate((el, selector) => {
+    const note = () => {
+      const top = el.getBoundingClientRect().top;
+      const line = [...el.querySelectorAll(selector)].find((node) => node.getBoundingClientRect().bottom > top + 2);
+      return line ? { label: line.getAttribute("aria-label"), from: Math.round(line.getBoundingClientRect().top - top) } : null;
+    };
+    const watch = { last: note(), anchor: null };
+    window.__chatAnchor = watch;
+    const onScroll = () => {
+      if (!watch.anchor) watch.last = note();
+    };
+    el.addEventListener("scroll", onScroll);
+    const changed = new MutationObserver(() => {
+      watch.anchor = watch.last;
+      changed.disconnect();
+      el.removeEventListener("scroll", onScroll);
+    });
+    changed.observe(el.firstElementChild, { childList: true });
+  }, LINES);
+const anchorBefore = () => page.evaluate(() => window.__chatAnchor?.anchor ?? null);
 // Up a wheel notch at a time over the log, each let to finish, until it's
 // reached its top, as a person scrolling up stops there: no notch is still
 // moving when the page comes in. Once the page is coming in (or has, and
@@ -93,11 +112,23 @@ try {
   expect(`the log didn't open on the newest page of ${PAGE} (lines shown: ${counts[0]})`, counts[0] >= PAGE);
   expect("the log still has an 'earlier chat' button to tap", (await page.getByTestId("world-chat-earlier").count()) === 0);
   await shot("newest");
+  // A small scroll up from the quiet strip opens the box to its full height
+  // and leaves it there. (With a busy last hour the box is already full: nothing to see.)
+  const strip = await page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight);
+  const full = await page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight >= Math.min(el.scrollHeight, 7 * 19));
+  const logBox = await page.getByTestId("world-chat-log").boundingBox();
+  await page.mouse.move(logBox.x + logBox.width / 2, logBox.y + logBox.height / 2);
+  await page.mouse.wheel(0, -10);
+  await settled();
+  await settled();
+  const grown = await page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight);
+  expect(`a small scroll up from the strip didn't keep the box open (${strip}px, then ${grown}px)`, full || grown > strip);
+  console.log(full ? `the log opened full height (${strip}px): a busy last hour` : `strip ${strip}px, open ${grown}px`);
 
   for (let round = 1; round <= SCROLLS; round++) {
     const shown = counts[counts.length - 1];
+    await watchAnchor();
     await toTop(shown);
-    const reading = await topLine();
     await page
       .waitForFunction((args) => document.querySelectorAll(args.selector).length >= args.shown + args.page, { selector: LINES, shown, page: PAGE }, { timeout: 10_000 })
       .catch(() => {});
@@ -106,7 +137,8 @@ try {
     await frames();
     counts.push(await lineCount());
     // The line you were reading stays where it was: the page came in above it.
-    const after = reading?.label ? await where(reading.label) : null;
+    const reading = await anchorBefore();
+    const after = reading?.label ? await where(reading.label, reading.from) : null;
     expect(`scroll ${round}: the line at the top moved from ${reading?.from}px to ${after}px when the page came in`, reading !== null && after !== null && Math.abs(after - reading.from) <= 24);
     await shot(`scroll-${round}`);
   }

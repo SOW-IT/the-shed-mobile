@@ -170,9 +170,15 @@ export const ChatLog = ({
   );
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const movedDown = contentOffset.y > frame.current.offset;
     atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_SLACK;
     if (atEnd.current && unseen) setUnseen(false);
-    if (back === atEnd.current) setBack(!atEnd.current);
+    // Scrolled up from the newest: the box grows to its full height. Only
+    // scrolling back down to the newest shrinks it again: growing can leave
+    // the newest line in view (the browser pulls the offset up to fit), and
+    // that isn't you going back down.
+    if (!back && !atEnd.current) setBack(true);
+    else if (back && atEnd.current && movedDown) setBack(false);
     // Reaching the top of the log fetches the next older page, every time, until the week runs out.
     const atTop = reachedTop({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height }, END_SLACK);
     if (atTop && !preview && !ended) loadOlder();
@@ -189,14 +195,16 @@ export const ChatLog = ({
         onContentSizeChange={(_width, height) => {
           const before = grewAbove.current;
           grewAbove.current = null;
-          if (atEnd.current) scroller.current?.scrollToEnd({ animated: false });
-          else if (before !== null && height !== before) {
-            // Keep the line you were reading where it was.
+          // Older lines came in above while you were reading back (not at the
+          // newest when they rendered): keep the line you were reading where
+          // it was, whatever the last scroll event said about the end.
+          if (before !== null && height !== before) {
             const offset = Math.max(0, frame.current.offset + height - before);
             scroller.current?.scrollTo({ y: offset, animated: false });
             showEdges({ content: height, offset });
             return;
           }
+          if (atEnd.current) scroller.current?.scrollToEnd({ animated: false });
           showEdges(atEnd.current ? { content: height, offset: Math.max(0, height - frame.current.viewport) } : { content: height });
         }}
         onLayout={(e) => {
