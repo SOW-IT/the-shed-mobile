@@ -714,6 +714,9 @@ export default defineSchema({
     recommended: v.optional(v.string()),
     latestOta: v.optional(v.string()),
     message: v.optional(v.string()),
+    // The version the store has live, looked up hourly (iOS only: Google Play
+    // has no dependable public lookup).
+    storeLive: v.optional(v.string()),
   }).index("by_platform", ["platform"]),
 
   lastSeen: defineTable({

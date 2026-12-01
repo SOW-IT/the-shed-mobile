@@ -4,10 +4,13 @@ import {
   APP_LINKS,
   appLinkFor,
   appLinkForScheme,
+  appStoreLookupVersion,
   appVariantFrom,
   compareVersions,
   isAppVersion,
   searchWithoutSignInParams,
+  storeHasNewer,
+  storeTargetFor,
   updateRouteFor,
   updateStatusArgs,
   updateStatusFor,
@@ -193,5 +196,34 @@ describe.each([
     expect(updateRouteFor("2.12.18", idle, SEEN)).toBe("store");
     // The fresh check fails: the store, as for any failed check.
     expect(updateRouteFor("2.12.18", { ...stale, answeredAt: null }, SEEN)).toBe("store");
+  });
+});
+
+describe("the store's live version", () => {
+  test("the prompt aims at what the store has live, else the hand-set version", () => {
+    expect(storeTargetFor({ recommended: "2.14.90", storeLive: "2.11.10" })).toBe("2.11.10");
+    expect(storeTargetFor({ recommended: "2.9.0", storeLive: "2.14.90" })).toBe("2.14.90");
+    expect(storeTargetFor({ recommended: "2.14.90" })).toBe("2.14.90");
+    expect(storeTargetFor({})).toBeUndefined();
+    expect(storeTargetFor(null)).toBeUndefined();
+  });
+
+  test("the store has something newer only when its live version is above this one, or isn't known", () => {
+    expect(storeHasNewer("2.11.10", "2.11.10")).toBe(false);
+    expect(storeHasNewer("2.14.94", "2.11.10")).toBe(false);
+    expect(storeHasNewer("2.11.10", "2.14.90")).toBe(true);
+    expect(storeHasNewer("2.11.10", null)).toBe(true);
+    expect(storeHasNewer("2.11.10", undefined)).toBe(true);
+    expect(storeHasNewer(undefined, "2.11.10")).toBe(true);
+    expect(storeHasNewer("dev", "2.11.10")).toBe(true);
+  });
+
+  test("reads the version out of an App Store lookup reply", () => {
+    expect(appStoreLookupVersion({ resultCount: 1, results: [{ version: "2.11.10" }] })).toBe("2.11.10");
+    expect(appStoreLookupVersion({ resultCount: 0, results: [] })).toBeNull();
+    expect(appStoreLookupVersion({ results: [{ version: "2.11" }] })).toBeNull();
+    expect(appStoreLookupVersion({ results: [{ version: 2 }] })).toBeNull();
+    expect(appStoreLookupVersion({ results: "nope" })).toBeNull();
+    expect(appStoreLookupVersion(null)).toBeNull();
   });
 });

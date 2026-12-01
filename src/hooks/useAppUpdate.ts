@@ -2,7 +2,7 @@ import { useQuery } from "convex/react";
 import { useEffect, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import { api } from "../../convex/_generated/api";
-import { appLinkForScheme, updateRouteFor, updateStatusArgs } from "../../shared/appLinks";
+import { appLinkForScheme, storeHasNewer, updateRouteFor, updateStatusArgs } from "../../shared/appLinks";
 import { appScheme, appVersion } from "@/hooks/useReportAppVersion";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { otaUpdateDriver, otaUpdates, useOtaState } from "@/lib/otaUpdates";
@@ -10,6 +10,7 @@ import {
   behindKey,
   behindSnapshot,
   noteBehind,
+  otaBehindKey,
   previewFromSearch,
   seenAtFor,
   subscribeBehind,
@@ -51,15 +52,17 @@ export const useAppUpdate = () => {
   const status = storeUrl ? check?.status : undefined;
   const latest = check?.latest ?? null;
   const target = behindKey(status, latest);
+  const checkTarget = target ?? otaBehindKey(version, check?.latestOta);
   const seen = useSyncExternalStore(subscribeBehind, behindSnapshot, behindSnapshot);
   useEffect(() => {
-    if (target) noteBehind(target, Date.now());
-  }, [target]);
+    if (checkTarget) noteBehind(checkTarget);
+  }, [checkTarget]);
   const targetSeenAt = seenAtFor(seen, target);
+  const storeNewer = storeHasNewer(version, check?.storeLive);
   const route = target ? updateRouteFor(latest, ota, targetSeenAt) : null;
   const button =
     preview?.kind ??
-    updateButtonFor({ dev: __DEV__, web: Platform.OS === "web", ota, status, latest, targetSeenAt });
+    updateButtonFor({ dev: __DEV__, web: Platform.OS === "web", ota, status, latest, targetSeenAt, storeNewer });
   const driver = preview ? previewDriver : otaUpdateDriver;
   const downloaded = preview ? preview.phase === "ready" : (ota?.pending ?? false);
   const restart = () => {
@@ -73,7 +76,7 @@ export const useAppUpdate = () => {
   };
   return {
     status,
-    route,
+    route: route === "store" && !storeNewer ? null : route,
     button,
     latest,
     storeVersion: check?.storeVersion ?? latest,

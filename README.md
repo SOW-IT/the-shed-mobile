@@ -82,9 +82,13 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   animals (`convex/farm.ts`, `convex/animals.ts`), paid for in SOW coins.
 - **Releases**: over-the-air updates (`expo-updates`, applied by restarting
   the app the next time it comes back from the background), an update
-  prompt driven by `appUpdatePolicy` (recommended and minimum store versions
-  set by hand, plus `latestOta`, which follows each production over-the-air
-  update and is only sent to apps that ask with `ota: true`), and app errors
+  prompt driven by `appUpdatePolicy`: the store prompt follows the version
+  the App Store really has live (`storeLive`, looked up hourly from Apple's
+  public lookup by `appInstalls:checkStoreVersions`), or on Android, which
+  has no dependable lookup, the recommended version set by hand; minimum
+  versions are set by hand; and `latestOta`, which follows each production
+  over-the-air update, only makes apps that ask with `ota: true` check for
+  that update at once, never offer the store), and app errors
   reported to the
   `appErrors` table.
 

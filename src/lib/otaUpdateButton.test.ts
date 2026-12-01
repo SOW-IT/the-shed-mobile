@@ -5,6 +5,7 @@ import {
   checkDue,
   freshCheckDue,
   latestOf,
+  otaBehindKey,
   previewFromSearch,
   seenAtFor,
   updateButtonFor,
@@ -12,7 +13,7 @@ import {
 } from "./otaUpdateButton";
 
 const SEEN = 5_000;
-const phone = { dev: false, web: false, targetSeenAt: SEEN };
+const phone = { dev: false, web: false, targetSeenAt: SEEN, storeNewer: true };
 const heardBack = { available: false, checked: true, answeredAt: SEEN + 1, inFlight: null };
 const downloadable = { ...heardBack, available: true, version: "2.12.40" };
 
@@ -37,6 +38,16 @@ describe("updateButtonFor", () => {
   test("the store when the phone is behind and nothing over the air reaches it", () => {
     expect(updateButtonFor({ ...phone, ota: heardBack, status: "recommended", latest: "2.13.0" })).toBe("store");
     expect(updateButtonFor({ ...phone, ota: heardBack, status: "required", latest: "2.13.0" })).toBe("store");
+  });
+
+  test("never the store when the store's live version isn't newer than this one", () => {
+    for (const status of ["recommended", "required"] as const) {
+      expect(updateButtonFor({ ...phone, storeNewer: false, ota: heardBack, status, latest: "2.13.0" })).toBeNull();
+      expect(updateButtonFor({ ...phone, storeNewer: false, ota: null, status, latest: "2.13.0" })).toBeNull();
+    }
+    expect(updateButtonFor({ ...phone, storeNewer: false, ota: downloadable, status: "ok", latest: null })).toBe(
+      "restart"
+    );
   });
 
   test("the store when this build has over-the-air updates off and is behind", () => {
@@ -84,8 +95,8 @@ describe("updateButtonFor", () => {
 
   test("never in a dev build or on the web", () => {
     for (const where of [
-      { dev: true, web: false, targetSeenAt: SEEN },
-      { dev: false, web: true, targetSeenAt: SEEN },
+      { dev: true, web: false, targetSeenAt: SEEN, storeNewer: true },
+      { dev: false, web: true, targetSeenAt: SEEN, storeNewer: true },
     ]) {
       expect(updateButtonFor({ ...where, ota: downloadable, status: "ok", latest: null })).toBeNull();
       expect(updateButtonFor({ ...where, ota: null, status: "required", latest: "2.13.0" })).toBeNull();
@@ -332,5 +343,17 @@ describe("automatic update", () => {
     expect(ota.updatePhase()).toBe("idle");
     ota.startPreview({ kind: "restart", phase: "ready" });
     expect(ota.updatePhase()).toBe("ready");
+  });
+});
+
+describe("otaBehindKey", () => {
+  test("names the newest over-the-air version only when this one is behind it", () => {
+    expect(otaBehindKey("2.11.10", "2.14.94")).toBe("ota 2.14.94");
+    expect(otaBehindKey("2.14.94", "2.14.94")).toBeNull();
+    expect(otaBehindKey("2.14.95", "2.14.94")).toBeNull();
+    expect(otaBehindKey("2.11.10", null)).toBeNull();
+    expect(otaBehindKey("2.11.10", undefined)).toBeNull();
+    expect(otaBehindKey(undefined, "2.14.94")).toBeNull();
+    expect(otaBehindKey("dev", "2.14.94")).toBeNull();
   });
 });
