@@ -217,8 +217,8 @@ jobs:
         timeout-minutes: 6
       - name: Install Chromium for Playwright
         run: bash scripts/ci-install-chromium.sh
-        # Three attempts of up to 2 min each, and the pauses between (the script says why).
-        timeout-minutes: 8
+        # Three attempts of up to 2.5 min each, and the pauses between (the script says why).
+        timeout-minutes: 10
       - name: Start a local Convex backend and seed it
         run: bash scripts/sweep-backend.sh
         timeout-minutes: 5
@@ -348,8 +348,8 @@ jobs:
         timeout-minutes: 6
       - name: Install Chromium for Playwright
         run: bash scripts/ci-install-chromium.sh
-        # Three attempts of up to 2 min each, and the pauses between (the script says why).
-        timeout-minutes: 8
+        # Three attempts of up to 2.5 min each, and the pauses between (the script says why).
+        timeout-minutes: 10
       # verify starts the backend binary itself and expects it downloaded.
       - name: Download the local Convex backend binary if the cache had none
         run: |
