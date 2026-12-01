@@ -258,9 +258,19 @@ jobs:
           path: ~/.cache/convex/binaries
           key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: convex-backend-${{ runner.os }}-
+      # Up to three tries: a download it makes from GitHub (the backend or
+      # its dashboard) has failed once with a 404 and taken the backend down.
       - name: Start a local Convex backend and seed it
-        run: bash scripts/sweep-backend.sh
-        timeout-minutes: 8
+        timeout-minutes: 20
+        run: |
+          for attempt in 1 2 3; do
+            if bash scripts/sweep-backend.sh; then exit 0; fi
+            echo "::warning title=Local backend didn't start::Attempt ${attempt}; see convex-dev.log."
+            [ -f convex-dev.pid ] && kill "$(cat convex-dev.pid)" 2>/dev/null || true
+            pkill -f convex-local-backend || true
+            sleep 10
+          done
+          exit 1
 
       # This commit's bundle, made as EAS Update makes it (Hermes bytecode
       # from this commit's compiler), with the test sign-in on, in place of
@@ -296,21 +306,54 @@ jobs:
           xcrun simctl install "$udid" "$SMOKE_APP"
           echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
 
+      # The installer exits 0 when its download fails (a 502 once), so it
+      # counts only when maestro runs; up to three tries.
       - name: Install Maestro
         run: |
           # The version verify uses on the Mac (docs/verification.md).
-          curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.6.1 bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          for attempt in 1 2 3; do
+            curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.6.1 bash || true
+            if "$HOME/.maestro/bin/maestro" --version; then
+              echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+              exit 0
+            fi
+            echo "::warning title=Maestro didn't install::Attempt ${attempt}."
+            sleep 15
+          done
+          exit 1
 
+      - name: Warm the local backend
+        timeout-minutes: 5
+        run: node scripts/legacy-smoke.mjs warm
+
+      # Twice at most, each from a fresh launch (the flow clears the app's
+      # state). The CI Mac has failed this in a different way each time
+      # (slow sign-in, a cold backend, a download); a bundle that really
+      # breaks on the older build fails both attempts, and only then the
+      # gate. Each attempt keeps its own screenshots, logs and report.
       - name: Open the app, sign in, Home, the World and each game
-        timeout-minutes: 30
+        timeout-minutes: 60
         run: |
           mkdir -p legacy-smoke
           node scripts/legacy-smoke.mjs flow legacy-smoke/flow.yaml
           xcrun simctl spawn "$SIM_UDID" log stream --level error --predicate 'process BEGINSWITH "TheSHED"' > legacy-smoke/device.log 2>&1 &
-          maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml --test-output-dir legacy-smoke/shots \
-            --format junit --output legacy-smoke/report.xml --debug-output legacy-smoke/maestro
-          node scripts/legacy-smoke.mjs check legacy-smoke/shots
+          summary() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          summary "### Smoke run on the older ${PROFILE} build"
+          for attempt in 1 2; do
+            dir="legacy-smoke/attempt-${attempt}"
+            mkdir -p "$dir"
+            if maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml --test-output-dir "$dir/shots" \
+                --format junit --output "$dir/report.xml" --debug-output "$dir/maestro" \
+              && node scripts/legacy-smoke.mjs check "$dir/shots"; then
+              summary "- Attempt ${attempt} passed."
+              exit 0
+            fi
+            why="$(grep -o '<failure>[^<]*' "$dir/report.xml" 2>/dev/null | head -1 | sed 's/<failure>//')"
+            summary "- Attempt ${attempt} failed: ${why:-no Maestro report, see this attempt in the artifact}."
+            xcrun simctl terminate "$SIM_UDID" "$(defaults read "$SMOKE_APP/Info.plist" CFBundleIdentifier)" 2>/dev/null || true
+          done
+          summary "Both attempts failed, so this commit isn't published for the older builds."
+          exit 1
 
       - name: Keep the screenshots and logs
         if: always()
