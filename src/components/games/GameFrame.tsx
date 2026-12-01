@@ -18,7 +18,7 @@ import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth } from "convex/react";
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GestureResponderHandlers,
   LayoutChangeEvent,
@@ -268,6 +268,13 @@ export const GameFrame = ({
   const safe = useSafeAreaInsets();
   const frameInsets = insets ?? { top: safe.top, right: 0, bottom: safe.bottom, left: 0 };
   const deco = room && area && chrome ? decoration(room, frameInsets, area, chrome.height, GAME_VIEWS[game].scenery ?? GAME_VIEWS[game].aspects) : null;
+  // The same object while the numbers are: a new one every frame would make
+  // React look through the whole board for its readers on every frame.
+  const { left: reachLeft, top: reachTop, right: reachRight, bottom: reachBottom } = deco?.reach ?? NO_REACH;
+  const reach = useMemo(
+    () => ({ left: reachLeft, top: reachTop, right: reachRight, bottom: reachBottom }),
+    [reachLeft, reachTop, reachRight, reachBottom]
+  );
   const content =
     area && shown && chrome
       ? {
@@ -362,7 +369,7 @@ export const GameFrame = ({
             style={{ width: shown.width, height: shown.height }}
             pointerEvents="box-none"
           >
-            <BoardReach.Provider value={deco?.reach ?? NO_REACH}>{children}</BoardReach.Provider>
+            <BoardReach.Provider value={reach}>{children}</BoardReach.Provider>
           </View>
         ) : null}
         {phase === "ready" && !hideStartCard ? (

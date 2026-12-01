@@ -304,7 +304,7 @@
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],
       "routes": ["/games/hop", "/games/hop?preview=opening", "/games/hop?preview=clouds", "/games/hop?preview=dusk", "/games/hop?preview=night", "/games/hop?preview=aurora", "/games/hop?preview=climb1k", "/games/hop?preview=climb5k", "/games/hop?preview=climb10k", "/games/hop?preview=climb15k", "/games/hop?preview=best", "/games/hop?preview=crossed", "/games/hop?preview=break", "/games/hop?preview=onebounce", "/games/hop?preview=spring", "/games/hop?preview=propeller", "/games/hop?preview=propellerleft", "/games/hop?preview=jetpack", "/games/hop?preview=drop", "/games/hop?preview=high", "/games/hop?preview=summit", "/games/hop?preview=at4500", "/games/hop?preview=at6500"],
-      "checks": ["hop"]
+      "checks": ["hop", "hop-scroll"]
     },
     "games-chase": {
       "narrows": ["games"],
