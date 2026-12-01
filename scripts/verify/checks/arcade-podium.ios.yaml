@@ -44,7 +44,10 @@ onFlowComplete:
     visible: "Back to the games"
     timeout: 20000
 - takeScreenshot: "${OUT}/check-arcade-game"
-- tapOn: "Back to the games"
+- tapOn:
+    text: "Back to the games"
+    # Leaving turns the screen upright: a retry, seeing it still turning, would tap the World behind.
+    retryTapIfNoChange: false
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
@@ -102,7 +105,10 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Back to the games"
     timeout: 20000
-- tapOn: "Back to the games"
+- tapOn:
+    text: "Back to the games"
+    # Leaving turns the screen upright: a retry, seeing it still turning, would tap the World behind.
+    retryTapIfNoChange: false
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
