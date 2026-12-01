@@ -44,6 +44,7 @@ describe("merge queue triggers", () => {
       "convex-deploy-dev.yml",
       "convex-deploy.yml",
       "deploy-web-dev.yml",
+      "eas-update-legacy.yml",
       "eas-update.yml",
     ]);
     for (const { name, on } of chained) {

@@ -8,6 +8,24 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.84] - 2026-12-01
+
+### Changed
+- Leaving a game you started from the World's Arcade (its Back, the game-over card's Back, or the browser's back) takes you back to the Arcade menu as you left it: the games, scrolled where they were, or the leaderboard you pressed Play on. A game opened from the Games list or a link still goes back where it came from.
+- The leaderboard is the Arcade's menu everywhere: on the Games screen, from a game's Leaderboard button, from a link and in the offline games. A game's Leaderboard shows over the game, on that game's board. Its back arrow leaves the game, and Play starts a new run.
+- Offline, a game's board shows your best on this device.
+- The Arcade's game cards: each game's logo hangs off its card's top left corner, the title and your best share the first line, and under the title who's playing shows as their faces and "Sam and 3 others are playing".
+
+## [2.14.83] - 2026-12-01
+
+### Fixed
+- Hop stays smooth while the page scrolls up as you climb. The page now moves as one piece instead of every platform being moved and drawn again each frame, so a frame that scrolls costs about the same as one that doesn't. Every game's board also stops making React search it for changes on every frame.
+
+## [2.14.82] - 2026-12-01
+
+### Added
+- For a couple of weeks after a release that needs a new app from the store, phones still on the older app can keep getting each update over the air. It is switched on and off with one setting. Each update goes to the older app only after two checks: every new native module it uses must be loaded safely, and on iOS the update is opened on the older app's own build (signing in, Home, the World and every game). Android has no such run of its own: an Android update for the older app relies on the native module check and the iOS run of the same update.
+
 ## [2.14.81] - 2026-12-01
 
 ### Fixed
