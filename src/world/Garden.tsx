@@ -1381,7 +1381,7 @@ const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingI
         if (animal.egg === undefined) continue;
         const at = eggAt(pen.corners, animal.id, animal.egg, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
         const d = Math.hypot(at.x - x, at.y - 0.18 * at.scale - y);
-        if (d <= EGG_REACH * at.scale && (!egg || d < egg.d)) egg = { id: animal.id, d };
+        if (d <= Math.max(EGG_REACH * at.scale, TARGET / 2) && (!egg || d < egg.d)) egg = { id: animal.id, d };
       }
       if (egg) return { kind: "egg", id: egg.id };
     }
@@ -1397,6 +1397,7 @@ const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingI
 };
 
 const ANIMAL_REACH = 1.1;
+// Around the egg's middle, in pen units; never under a 44pt target (TARGET) however small the yard is drawn.
 const EGG_REACH = 0.5;
 
 /** Where Sway leans an avatar from: its body's foot (raised by a stride's bob or a seat), not the ground. */

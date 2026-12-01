@@ -1252,6 +1252,9 @@ export const WorldScreen = ({
   const milkedRef = useRef<{ id: string; good: GoodId } | null>(null);
   // True from asking the server for the milk until it answers.
   const milkAsked = useRef(false);
+  // The animals whose egg or milk is being asked for: a second tap before the answer would ask again and get
+  // "Nothing to collect yet.", undoing what the first is showing.
+  const collectAsked = useRef(new Set<string>());
   const clearMilking = useCallback(() => {
     setMilking(null);
     const milked = milkedRef.current;
@@ -1274,10 +1277,13 @@ export const WorldScreen = ({
     // A cow with milk, once you're at the fence: she's milked there, then the milk goes to the bag.
     // (A hen's egg is picked up off the ground instead: pickEgg.)
     if (yardLive.view.mine && l.ready && animal.kind === "cow") {
+      if (collectAsked.current.has(id)) return;
+      collectAsked.current.add(id);
       setMilking((was) => ({ id, key: was?.id === id ? was.key : Date.now(), milk: false }));
       milkAsked.current = true;
       void yardLive.collect(id).then((reply) => {
         milkAsked.current = false;
+        collectAsked.current.delete(id);
         if (typeof reply === "string") {
           setMilking(null);
           setNote(reply);
@@ -1297,7 +1303,10 @@ export const WorldScreen = ({
     }
   };
   const pickEgg = (id: string, egg: number) => {
+    if (collectAsked.current.has(id)) return;
+    collectAsked.current.add(id);
     void live.current.animals.collect(id).then((reply) => {
+      collectAsked.current.delete(id);
       if (typeof reply === "string") setNote(reply);
       else if (isGood(reply.good)) {
         setYardNow(reply.serverNow);
