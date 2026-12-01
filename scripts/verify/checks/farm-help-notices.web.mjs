@@ -8,7 +8,8 @@
 // - The backyard: the (i) at the bottom right opens How to farm just above
 //   it, the menu and chat stay clear of it, and its ×, the button and a tap
 //   on the backyard each close it, and tapping the coop puts it away and
-//   opens the coop.
+//   opens the coop. Its animals tip says to tap the egg, and that a cow with
+//   milk comes to the fence to be milked.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a target is clicked at its middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
@@ -160,6 +161,11 @@ try {
     const box = await id(control).boundingBox();
     expect(`How to farm covers ${control}`, box !== null && guideBox !== null && apart(box, guideBox));
   }
+  // Eggs are picked up off the ground and cows milked at the fence, not collected by tapping the animal.
+  const animalsTip = (await id("world-backyard-guide-animals").innerText().catch(() => "")) ?? "";
+  expect(`How to farm's animals tip doesn't say to tap the egg (${animalsTip.replace(/\s+/g, " ")})`, /tap the egg to pick it up/i.test(animalsTip));
+  expect("How to farm's animals tip doesn't say a cow comes to the fence to be milked", /comes to the fence to be milked/i.test(animalsTip));
+  expect('How to farm still says "tap to collect"', !/tap to collect/i.test(animalsTip));
   await id("world-backyard-guide-animals").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   await shot("guide-animals");

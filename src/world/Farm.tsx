@@ -1,6 +1,6 @@
 import { growthLook, isCrop, type CropId, type Stage } from "@shared/farm";
 import { cardTopFor } from "./cards";
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, { cancelAnimation, Easing, runOnJS, type SharedValue, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { GoldCoin } from "@/components/games/GoldCoin";
@@ -229,7 +229,7 @@ const Drop = ({ x, y, size, popping, live }: { x: number; y: number; size: numbe
   }, [popping, live, pop]);
   const style = useAnimatedStyle(() => ({ opacity: 1 - Math.max(0, pop.value), transform: [{ scale: 1 - pop.value * 0.9 }] }));
   return (
-    <Animated.View pointerEvents="none" style={[styles.abs, { left: x - size / 2, top: y - size / 2, width: size, height: size }, style]}>
+    <Animated.View pointerEvents="none" style={[styles.abs, { left: x - size / 2, top: y - size / 2, width: size, height: size }, style]} testID="world-plant-thirsty">
       <View
         style={[
           styles.drop,
@@ -270,6 +270,7 @@ export const PlantView = memo(function PlantView({
   thirsty,
   live,
   sparkle = false,
+  quiet = false,
 }: {
   x: number;
   y: number;
@@ -282,6 +283,8 @@ export const PlantView = memo(function PlantView({
   live: boolean;
   /** Shows a ripe plant's sparkles even when it isn't live: still, one at a time, rather than twinkling. */
   sparkle?: boolean;
+  /** Nothing over the plant (its thirsty drop), as while it's being watered, so the water shows. */
+  quiet?: boolean;
 }) {
   const clock = usePulse(live && stage === "ripe", BOB_MS);
   const bob = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.abs(Math.sin(clock.value * Math.PI * 2)) * scale * 0.035 }] }));
@@ -339,7 +342,7 @@ export const PlantView = memo(function PlantView({
           <Sparkle clock={clock} x={0.05 * scale} y={-0.75 * scale} size={0.09 * scale} phase={0.7} />
         </>
       ) : null}
-      {dropShown ? <Drop x={0.3 * scale} y={-0.4 * scale} size={Math.max(14, 0.16 * scale)} popping={dropGoing} live={live} /> : null}
+      {dropShown && !quiet ? <Drop x={0.3 * scale} y={-0.4 * scale} size={Math.max(14, 0.16 * scale)} popping={dropGoing} live={live} /> : null}
     </View>
   );
 });
@@ -357,18 +360,20 @@ const PLANT_MS = 800;
 const HARVEST_MS = 900;
 const CHIP_MS = 1100;
 
-export const WateringCan = ({ x, y, scale, live, onDone }: { x: number; y: number; scale: number; live: boolean; onDone: () => void }) => {
+/** A can pouring over a plant; `onDone` gets its `id` when it's done, so several can pour at once. */
+export const WateringCan = ({ x, y, scale, live, id, onDone }: { x: number; y: number; scale: number; live: boolean; id: number; onDone: (id: number) => void }) => {
   const clock = useSharedValue(0);
+  const done = useCallback(() => onDone(id), [onDone, id]);
   useEffect(() => {
     if (!live) {
-      onDone();
+      done();
       return;
     }
     clock.value = withTiming(1, { duration: WATER_MS, easing: Easing.inOut(Easing.quad) }, (finished) => {
-      if (finished) runOnJS(onDone)();
+      if (finished) runOnJS(done)();
     });
     return () => cancelAnimation(clock);
-  }, [live, clock, onDone]);
+  }, [live, clock, done]);
   const u = scale;
   const tilt = useAnimatedStyle(() => {
     const k = clock.value;
