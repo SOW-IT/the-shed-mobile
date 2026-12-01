@@ -1115,7 +1115,7 @@ export const Garden = ({
       targets.push({ key: `a11y-building-${id}`, label, x: pen.house.x, y: pen.house.y, onActivate: () => yard.onTapBuilding(id) });
       // Each animal where it is as the stage draws (it moves on between draws, so a tap may land a little behind it).
       const here = yard.animals.filter((a) => a.kind === animalFor(id));
-      const phase = phaseFor(!paused && !saver, Date.now());
+      const phase = phaseFor(!paused && !saver, now);
       here.forEach((animal, slot) => {
         if (animal.mood === "gone") return;
         const at = animalAt(pen.corners, animal.id, animal.mood, phase, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
