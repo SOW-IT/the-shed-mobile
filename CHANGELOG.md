@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.81] - 2026-12-01
+
+### Fixed
+- Hop: one-bounce platforms look as they did before the dotted-outline change: a cream pill with a thin dashed pencil border, without the chalk rim. Moving platforms' tracks keep their stronger, edged dashes.
+- Hop: the BEST line is back to its thin red pencil dashes.
+
+## [2.14.80] - 2026-12-01
+
+### Changed
+- The mahjong table's lobby (and the table, and the take-over card) opens as your character sits down, not when you tap the seat: the World stays clear while you walk over.
+
+## [2.14.79] - 2026-12-01
+
+### Fixed
+- Slicer: the blade cuts wherever you drag again, for as long as your finger is down: circles, scribbles, back and forth. Only a roughly straight swipe earns "N in one swipe": when the path bends, the next straight stretch counts from nothing, so a scribble through five things scores five slices and no combo. The trail follows your finger round the bend.
+
 ## [2.14.78] - 2026-12-01
 
 ### Changed

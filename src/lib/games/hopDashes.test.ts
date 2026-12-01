@@ -1,13 +1,14 @@
 import { describe, expect, test, vi } from "vitest";
 import { fixedColours } from "../../theme";
-import { contrast, DASH_CONTRAST_FLOOR, dashEdge, hopPage, isHopPreview, pagePoints, previewHop, speedTone } from "./hop";
+import { blend } from "./glider";
+import { contrast, DASH_CONTRAST_FLOOR, dashEdge, hopPage, isHopPreview, ONE_BOUNCE_LOOK, pagePoints, previewHop, speedTone } from "./hop";
 import { HOP_SPEED_TONES, HOP_STAGES } from "./hopTuning";
 
 // The palette lives in src/theme.ts, which reads the platform (vi.mock is hoisted above the imports).
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 
 const c = fixedColours.games.hop;
-/** HopGame's chalk: the light half of every dashed stroke. */
+/** HopGame's chalk: the light half of a track's dashes. */
 const CHALK = c.page.night.ink;
 const TONES = { slow: c.moving, mid: c.movingMid, fast: c.movingFast };
 
@@ -27,25 +28,13 @@ const below = (stroke: (paper: string) => number) =>
 /** A two-tone stroke shows as well as its tone that stands out more. */
 const twoTone = (a: string, b: string) => (paper: string) => Math.max(contrast(a, paper), contrast(b, paper));
 
-describe("Hop's dashed strokes stand out from the page at every height", () => {
+describe("a moving platform's track stands out from the page at every height", () => {
   test("contrast is the WCAG ratio", () => {
     // eslint-disable-next-line no-restricted-syntax -- black on white, WCAG's own 21:1 reference
     expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21);
     // eslint-disable-next-line no-restricted-syntax -- the same pair the other way round
     expect(contrast("#FFFFFF", "#000000")).toBeCloseTo(21);
     expect(contrast(c.outline, c.outline)).toBe(1);
-  });
-
-  test("a one-bounce platform's inked dashes and chalk rim, through day, dusk, night and the aurora", () => {
-    expect(below(twoTone(c.outline, CHALK))).toEqual([]);
-  });
-
-  test("its dashes show on its own cream, between them", () => {
-    expect(contrast(c.outline, c.oneBounce)).toBeGreaterThanOrEqual(DASH_CONTRAST_FLOOR);
-  });
-
-  test("the BEST line's red dashes with their edge", () => {
-    expect(below((paper) => twoTone(c.best, dashEdge(paper, c.outline, CHALK))(paper))).toEqual([]);
   });
 
   test.each(SPEEDS)("a track's dashes with their edge, at speed %d", (speed) => {
@@ -68,6 +57,41 @@ describe("Hop's dashed strokes stand out from the page at every height", () => {
     expect(speedTone(HOP_SPEED_TONES.slow, TONES)).toBe(c.moving.toLowerCase());
     expect(speedTone((HOP_SPEED_TONES.slow + HOP_SPEED_TONES.fast) / 2, TONES)).toBe(c.movingMid.toLowerCase());
     expect(speedTone(HOP_SPEED_TONES.fast, TONES)).toBe(c.movingFast.toLowerCase());
+  });
+});
+
+/**
+ * The one-bounce platform's cream pill or its dashes stand out from the page
+ * at least this much. It is the old look's own worst (2.95:1 near 4,545,
+ * where the dashes fade and the cream takes over), held so a palette change
+ * can't make it fainter. It sits just under DASH_CONTRAST_FLOOR on purpose:
+ * Daniel wanted the platform as it was (1 Dec 2026).
+ */
+const ONE_BOUNCE_FLOOR = 2.9;
+
+describe("a one-bounce platform looks as it did before #688", () => {
+  test("a cream pill with an inked dashed border 2 wide, at 85%", () => {
+    expect(ONE_BOUNCE_LOOK).toEqual({ borderWidth: 2, borderStyle: "dashed", opacity: 0.85 });
+    // eslint-disable-next-line no-restricted-syntax -- pins the cream it was drawn in
+    expect(c.oneBounce).toBe("#EDEBDF");
+    // eslint-disable-next-line no-restricted-syntax -- pins the ink its dashes were drawn in
+    expect(c.outline).toBe("#2B2A26");
+  });
+
+  test("its cream or its dashes, as drawn at 85%, stand out from the page at every height", () => {
+    const seen = (paper: string) => {
+      const drawn = (colour: string) => blend(paper, colour, ONE_BOUNCE_LOOK.opacity);
+      return Math.max(contrast(drawn(c.oneBounce), paper), contrast(drawn(c.outline), paper));
+    };
+    const faint = HEIGHTS.flatMap((points) => {
+      const paper = hopPage(points, c.page).paper;
+      return seen(paper) < ONE_BOUNCE_FLOOR ? [`${points}: ${seen(paper).toFixed(2)}`] : [];
+    });
+    expect(faint).toEqual([]);
+  });
+
+  test("its dashes show on its own cream", () => {
+    expect(contrast(c.outline, c.oneBounce)).toBeGreaterThanOrEqual(DASH_CONTRAST_FLOOR);
   });
 });
 
