@@ -112,6 +112,9 @@ try {
   expect(`the log didn't open on the newest page of ${PAGE} (lines shown: ${counts[0]})`, counts[0] >= PAGE);
   expect("the log still has an 'earlier chat' button to tap", (await page.getByTestId("world-chat-earlier").count()) === 0);
   await shot("newest");
+  // The log keeps your place itself: the browser's scroll anchoring would move it a second time.
+  const anchoring = await page.getByTestId("world-chat-log").evaluate((el) => getComputedStyle(el).overflowAnchor);
+  expect(`the log leaves the browser's scroll anchoring on (overflow-anchor: ${anchoring})`, anchoring === "none");
   // A small scroll up from the quiet strip opens the box to its full height
   // and leaves it there. (With a busy last hour the box is already full: nothing to see.)
   const strip = await page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight);

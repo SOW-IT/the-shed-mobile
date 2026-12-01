@@ -289,10 +289,17 @@ const shadow = {
 };
 
 const WEB_WRAP = Platform.OS === "web" ? ({ overflowWrap: "anywhere", wordBreak: "break-word" } as object) : null;
+/**
+ * The log keeps your place itself when older lines come in above
+ * (onContentSizeChange). The browser's scroll anchoring would move it too,
+ * and its scroll event can land before react-native-web reports the new
+ * size: the log then moved by the page twice.
+ */
+const WEB_NO_ANCHOR = Platform.OS === "web" ? ({ overflowAnchor: "none" } as object) : null;
 
 const styles = StyleSheet.create({
   frame: { maxWidth: "100%" },
-  log: { flexGrow: 0, backgroundColor: chatLog.backing, borderRadius: 4 },
+  log: { flexGrow: 0, backgroundColor: chatLog.backing, borderRadius: 4, ...WEB_NO_ANCHOR },
   fade: { position: "absolute", left: 0, right: 0, height: FADE_HEIGHT },
   fadeTop: { top: 0, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   fadeBottom: { bottom: 0, borderBottomLeftRadius: 4, borderBottomRightRadius: 4 },
