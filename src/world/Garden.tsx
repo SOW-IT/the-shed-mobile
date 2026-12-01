@@ -14,7 +14,6 @@ import {
   type Reply,
   hash,
   ASK_MS,
-  OBSTACLES,
   PLACE_OBSTACLES,
   SEATS,
   PLACE_TITLES,
@@ -31,6 +30,7 @@ import {
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
 import { farm as farmPalette, garden, hud, places } from "./palette";
@@ -125,7 +125,6 @@ const isInteractiveProp = (value: string | undefined): value is InteractivePropI
 
 /** What the camera looks at: style C's framing of the courtyard. */
 const FOCUS = { x: 0, z: -2.6 };
-const ARCADE = OBSTACLES.find((o) => o.id === "arcade")!;
 const FIRE = PLACE_OBSTACLES.campfire.find((o) => o.id === "fire")!;
 
 const Layer = memo(function Layer({ prims }: { prims: Prim[] }) {
@@ -434,10 +433,16 @@ export const Garden = ({
   const typingSince = people.map((p) =>
     !p.muted && p.typing !== undefined && now - p.typing < TYPING_MS && (!p.say || p.say.at < p.typing) ? p.typing : undefined
   );
+  // Who's standing at the arcade, and on which of its spots (arcadeSpots.ts).
+  const arcadeSpots = people.map((p, i) => {
+    const pose = poses[i];
+    if (place !== "garden" || !pose || pose.walking || sitting[i]) return null;
+    return arcadeSpotAt(pose);
+  });
   const headings = people.map((p, i) => {
     const pose = poses[i];
     if (!pose) return 0;
-    const atArcade = p.away ? Math.atan2(ARCADE.x - pose.x, ARCADE.z - pose.z) : null;
+    const atArcade = p.away || arcadeSpots[i] !== null ? faceArcade(pose) : null;
     return facingOverride[i] ?? atArcade ?? sitting[i]?.heading ?? pose.heading;
   });
   const talkAges = people.map((p) => (p.muted ? null : talkAge(p.say, now)));
@@ -955,7 +960,8 @@ export const Garden = ({
     const head = cam.project([pose.x, headTop(p.look) + figure.bob + seatRise - (swimming ? swimSink(p.look) : 0), pose.z]);
     const name = p.me ? "You" : worldName(p.name);
     const typing = line || waiting ? undefined : typingSince[i];
-    const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing) || typing !== undefined;
+    // Everyone at the arcade shows their name, so who's there can be told apart.
+    const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing) || arcadeSpots[i] !== null || typing !== undefined;
     if (!tagShown({ mode: tagMode, me: p.me, distance: mine ? Math.hypot(pose.x - mine.x, pose.z - mine.z) : null, speaking })) return;
     actors.push({
       depth: figure.foot.depth,

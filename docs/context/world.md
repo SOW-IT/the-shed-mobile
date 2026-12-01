@@ -22,6 +22,12 @@ _Avoid_: level, map, scene
 **Garden**:
 The place everyone arrives in, with the paths to every other place.
 
+**Arcade**:
+The cabinet in the Garden that opens the arcade games over the World. Whoever
+has them open, or is playing one they opened there, stands beside it on a
+spot of their own, with their name over them.
+_Avoid_: games machine, lobby
+
 **Room**:
 One copy of a place, holding up to 20 people. When a room is full, the next
 person gets a new copy of the same place.
