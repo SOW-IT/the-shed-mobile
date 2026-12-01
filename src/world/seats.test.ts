@@ -3,7 +3,9 @@ import { PLACE_OBSTACLES, SEATS, type Place } from "../../shared/world";
 import { makeCamera } from "./camera";
 import { homeSeats } from "../../shared/home";
 import { TABLE_PREVIEW } from "./gardenTable";
-import { sameFurniture, seatAt, seatsTaken } from "./seats";
+import { buildScene } from "./placeScenes";
+import { sameFurniture, seatAt, seatsTaken, sitterDepth } from "./seats";
+import { layerOrder } from "./tags";
 
 const cam = makeCamera(402, 700, { x: 0, z: -2.6 });
 const on = (place: Place, id: string, dx: number, y: number) => {
@@ -120,5 +122,36 @@ describe("one piece of furniture", () => {
 describe("the garden table's preview", () => {
   test("its made-up people hold the far and right chairs, leaving the left one free", () => {
     expect([...seatsTaken(TABLE_PREVIEW, SEATS.garden)].sort()).toEqual(["garden-table-0", "garden-table-1"]);
+  });
+});
+
+describe("sitting at the garden table", () => {
+  const scene = buildScene("garden", cam);
+  const prop = (id: string) => {
+    const found = scene.props.find((p) => p.id === id)!;
+    return { key: id, depth: found.depth };
+  };
+  const chairs = SEATS.garden.filter((seat) => seat.id.startsWith("garden-table-"));
+
+  test("the table is drawn over every sitter's legs, and the chair behind them; at the sides their name stays over the table", () => {
+    expect(chairs).toHaveLength(3);
+    for (const seat of chairs) {
+      const at = cam.project([seat.x, 0, seat.z]).depth;
+      const sitter = { key: "sitter", depth: sitterDepth(seat, at) };
+      const name = { key: "name", depth: at, tag: true };
+      const order = layerOrder([prop("garden-table"), sitter, name, prop(seat.id), prop(`${seat.id}-back`)]).map((a) => a.key);
+      expect(order.indexOf(seat.id), seat.id).toBeLessThan(order.indexOf("sitter"));
+      expect(order.indexOf(`${seat.id}-back`), seat.id).toBeLessThan(order.indexOf("sitter"));
+      expect(order.indexOf("sitter"), seat.id).toBeLessThan(order.indexOf("garden-table"));
+      expect(order.indexOf("sitter"), seat.id).toBeLessThan(order.indexOf("name"));
+      // Level with the table (the side chairs), the name and bubble stay over it.
+      if (seat.z === SEATS.garden.find((s) => s.id === "garden-table-1")!.z) expect(order.indexOf("garden-table"), seat.id).toBeLessThan(order.indexOf("name"));
+    }
+  });
+
+  test("standing people and every other seat sort as before", () => {
+    expect(sitterDepth(null, 7)).toBe(7);
+    for (const place of ["garden", "cafe", "chapel", "library", "campfire", "beach"] as const)
+      for (const seat of SEATS[place].filter((s) => !s.id.startsWith("garden-table-"))) expect(sitterDepth(seat, 7), seat.id).toBe(7);
   });
 });

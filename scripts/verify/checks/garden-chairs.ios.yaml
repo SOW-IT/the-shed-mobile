@@ -46,6 +46,9 @@ appId: au.org.sow.theshed
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
+# All three chairs taken: Ada far, Ben right, you left. Look at the table:
+# on every chair it covers the sitter's legs and feet (the side chairs once
+# had their feet on the table top; seats.test.ts pins the draw order).
 - takeScreenshot: "${OUT}/check-garden-chairs-seated"
 # The paved circle round the birdbath, clear of the table: stands you up.
 - tapOn:

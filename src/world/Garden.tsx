@@ -59,7 +59,7 @@ import { penPoint, phaseFor, zoneOf, type PenCorners } from "./animalMotion";
 import { useGlide } from "./useGlide";
 import { Paddle, Sway, useSwayClock } from "./Sway";
 import type { SwayFrame } from "./swayTransform";
-import { seatAt } from "./seats";
+import { seatAt, sitterDepth } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
 import { myPoseLabel } from "./myPose";
@@ -925,7 +925,7 @@ export const Garden = ({
         ? { ...planned, reach: (({ x, y }) => ({ x, y }))(cam.project([touch.x, touch.y + figure.bob, touch.z])) }
         : planned;
     actors.push({
-      depth: figure.foot.depth,
+      depth: sitterDepth(seat, figure.foot.depth),
       key: p.memberId,
       // Only someone moving needs the clock; for the rest t stays 0, so their
       // memoized avatar isn't redrawn while others walk.
