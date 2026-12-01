@@ -19,6 +19,10 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-chase
     timeout: 30000
+# Wait for the list to settle: a tap straight after it appears was lost (the
+# check now starts just after verify turns the device sideways and back).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: games-open-chase
 - extendedWaitUntil:
