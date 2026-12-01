@@ -15,7 +15,7 @@ import { useCallback, useRef, useState } from "react";
 
 export default function GameScreen() {
   const router = useRouter();
-  const { game, preview, start, autoplay, drill, slow, hang, wave, meter } = useLocalSearchParams<{
+  const { game, preview, start, autoplay, drill, slow, hang, wave, meter, renderer, speed, calm } = useLocalSearchParams<{
     game: string;
     preview?: string;
     start?: string;
@@ -25,6 +25,9 @@ export default function GameScreen() {
     hang?: string;
     wave?: string;
     meter?: string;
+    renderer?: string;
+    speed?: string;
+    calm?: string;
   }>();
   // Test builds can open Mystic Man on a still board of chosen obstacles
   // (?preview=double,hang), or Swoop on a still moment of a run
@@ -60,6 +63,13 @@ export default function GameScreen() {
       : undefined;
   // And Garden Dash with a frame meter (?meter=1): how long each frame took, shown when the run ends.
   const chaseMeter = testBuild && game === "chase" && meter === "1";
+  // And Garden Dash drawn with views where it would use Skia (?renderer=views), to compare the two.
+  const chaseViews = testBuild && game === "chase" && renderer === "views";
+  // And a Garden Dash practice run that starts where the run goes this fast (?speed=50), to time its frames there.
+  const speedTo = Number(speed);
+  // And Garden Dash's less-animation scene, whatever the World's setting (?calm=1).
+  const chaseCalm = testBuild && game === "chase" && calm === "1" ? true : undefined;
+  const chaseSpeed = testBuild && game === "chase" && speed !== undefined && Number.isFinite(speedTo) && speedTo > 0 && speedTo <= 80 ? speedTo : undefined;
   // The leaderboard opens on top of the game; the game waits behind it.
   const [focused, setFocused] = useState(true);
   useFocusEffect(
@@ -108,6 +118,9 @@ export default function GameScreen() {
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
       chaseMeter={chaseMeter}
+      chaseViews={chaseViews}
+      chaseSpeed={chaseSpeed}
+      chaseCalm={chaseCalm}
       startScore={startScore}
       guard={{ onPlayingChange: setPlaying, leaveAsks, onStay }}
       onExit={exit}
