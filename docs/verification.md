@@ -418,6 +418,12 @@ Everything a run starts lives under `.verify/`, which ignores itself
    check doesn't stop the rest: every check runs, and the step names each
    one that failed (`scripts/lib/verifyChecks.mjs`). The checks run even
    when a route screen failed, and a failing web step doesn't stop iOS.
+   On iOS each check starts upright (the device turned to landscape and
+   back), and after a check fails, or the route pass did, the app is
+   stopped and opened again from Metro, signed in, on the Games list
+   (`scripts/lib/iosRelaunch.mjs`): a failure used to leave the app on its
+   screen, and every check after it failed too (16 of 22 in one of #696's
+   full passes). A check that passes leaves the app as it is.
 
    A screenshot waits until the screen has stopped moving: it keeps taking
    frames until two in a row are identical, up to ten
