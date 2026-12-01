@@ -38,6 +38,16 @@ describe("smokeFlow", () => {
   });
 });
 
+describe("smokeFlow for staging", () => {
+  test("opens the staging app by its own id and scheme", () => {
+    const flow = smokeFlow({ games: ["hop"], secret: "s", profile: "staging" });
+    expect(flow).toMatch(/^appId: au\.org\.sow\.theshed\.staging\n/);
+    expect(flow).toContain('- openLink: "theshedmobilestaging://home"');
+    expect(flow).not.toContain('"theshedmobile://');
+    expect(() => smokeFlow({ games: [], secret: "s", profile: "development" })).toThrow(/No app/);
+  });
+});
+
 describe("landscapeShots", () => {
   const png = (width, height) => PNG.sync.write(new PNG({ width, height }));
 

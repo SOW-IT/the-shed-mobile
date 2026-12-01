@@ -86,11 +86,15 @@ export const skipReason = (target) => SKIPS[target.skip] ?? target.skip;
 
 const publishable = (targets) => targets.filter((target) => !target.skip);
 
-/** The old commits the gate builds and checks: one per platform and commit. */
+/**
+ * The old builds the gate checks and smoke runs: one per platform, profile
+ * and commit. Staging is its own app (APP_VARIANT: bundle id, scheme, config
+ * plugins), so it is never covered by production's run of the same commit.
+ */
 export const gateMatrix = (targets) => {
   const seen = new Map();
   for (const target of publishable(targets)) {
-    const key = `${target.platform}:${target.commit}`;
+    const key = `${target.platform}:${target.profile}:${target.commit}`;
     if (!seen.has(key)) seen.set(key, { platform: target.platform, commit: target.commit, profile: target.profile });
   }
   return [...seen.values()];
@@ -238,13 +242,13 @@ export const unguardedImports = (files, added) => {
     new RegExp(`^[ \\t]*(?:import|export)\\b(?![ \\t]+type\\b)[^;"']*?\\bfrom[ \\t]*${target}`, "gm"),
     // import "pkg"
     new RegExp(`^[ \\t]*import[ \\t]*${target}`, "gm"),
-    // require("pkg") / import("pkg")
-    new RegExp(`\\b(?:require|import)[ \\t]*\\([ \\t]*${target}`, "g"),
+    // require("pkg") / import("pkg"), the argument on the same line or the next
+    new RegExp(`\\b(?:require|import)\\s*\\(\\s*${target}`, "g"),
   ];
   if (modules.length > 0) {
     patterns.push(
       new RegExp(
-        `\\b(?:requireNativeModule|requireNativeView|requireNativeComponent|getEnforcing)[ \\t]*(?:<[^>()]*>)?\\([ \\t]*["'](?:${modules.map(escape).join("|")})["']`,
+        `\\b(?:requireNativeModule|requireNativeView|requireNativeComponent|getEnforcing)\\s*(?:<[^>()]*>)?\\(\\s*["'](?:${modules.map(escape).join("|")})["']`,
         "g"
       )
     );

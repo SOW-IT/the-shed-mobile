@@ -127,6 +127,14 @@ describe("publishPlan", () => {
     expect(smokeMatrix(targets).map((entry) => entry.commit)).toEqual([COMMIT, "285e07c0"]);
   });
 
+  test("staging is checked as its own app even when built from production's commit", () => {
+    const same = legacyTargets({
+      runtimes: [OLD_IOS, OLD_STAGING_IOS],
+      builds: { [OLD_IOS]: build("IOS", "production", OLD_IOS), [OLD_STAGING_IOS]: build("IOS", "staging", OLD_STAGING_IOS) },
+    });
+    expect(smokeMatrix(same).map((entry) => entry.profile)).toEqual(["production", "staging"]);
+  });
+
   test("catches an update published for the wrong runtime", () => {
     const [prod] = publishPlan(targets);
     expect(wrongRuntime(prod, [{ platform: "ios", runtimeVersion: CURRENT_IOS }])).toHaveLength(1);
@@ -217,6 +225,24 @@ describe("unguardedImports", () => {
       'import "expo-screen-orientation";',
     ].join("\n");
     expect(unguardedImports(file(text), added).map((finding) => finding.line)).toEqual([1, 2, 5, 6, 7, 8]);
+  });
+
+  test("a call split over lines is still caught", () => {
+    const text = [
+      "const edges = requireNativeModule<E>(",
+      '  "GameEdges"',
+      ");",
+      "const skia = require(",
+      '  "@shopify/react-native-skia"',
+      ");",
+      "const later = await import(",
+      '  "expo-screen-orientation"',
+      ");",
+      "const fine = requireOptionalNativeModule(",
+      '  "GameEdges"',
+      ");",
+    ].join("\n");
+    expect(unguardedImports(file(text), added).map((finding) => finding.line)).toEqual([1, 4, 7]);
   });
 
   test("a line said to be guarded another way passes", () => {

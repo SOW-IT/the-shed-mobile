@@ -3,8 +3,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 
-const BUNDLE_ID = "au.org.sow.theshed";
-const SCHEME = "theshedmobile";
+// The app each build profile makes (app.config.js): staging is a separate
+// app with its own bundle id and link scheme.
+const APPS = {
+  production: { bundleId: "au.org.sow.theshed", scheme: "theshedmobile" },
+  staging: { bundleId: "au.org.sow.theshed.staging", scheme: "theshedmobilestaging" },
+};
 const ADMIN = "sweep.admin@sow.org.au";
 const ERRORS = '"(?i).*(something went wrong|configuration error|unmatched route|you.re offline).*"';
 
@@ -26,13 +30,15 @@ const noErrors = () => ["- assertNotVisible:", `    text: ${ERRORS}`];
 const absent = (entry) =>
   entry.startsWith("id:") ? ["- assertNotVisible:", `    id: ${yaml(entry.slice(3))}`] : ["- assertNotVisible:", `    text: ${yaml(entry)}`];
 
-export const smokeFlow = ({ games, secret, missing = {} }) => {
+export const smokeFlow = ({ games, secret, missing = {}, profile = "production" }) => {
+  const app = APPS[profile];
+  if (!app) throw new Error(`No app for the ${profile} build profile.`);
   // On a freshly erased simulator iOS asks "Open in “The SHED”?" for a link
   // to the app's own scheme, and the link waits behind it. Say Open when it
   // asks; once allowed it usually stops asking.
   const link = (path) =>
     [
-      `- openLink: ${yaml(`${SCHEME}://${path}`)}`,
+      `- openLink: ${yaml(`${app.scheme}://${path}`)}`,
       "- extendedWaitUntil:",
       '    visible: "Open"',
       "    timeout: 3000",
@@ -44,7 +50,7 @@ export const smokeFlow = ({ games, secret, missing = {} }) => {
       '      - tapOn: "Open"',
     ].join("\n");
   const lines = [
-    `appId: ${BUNDLE_ID}`,
+    `appId: ${app.bundleId}`,
     "---",
     "- launchApp:",
     "    clearState: true",

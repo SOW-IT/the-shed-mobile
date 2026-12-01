@@ -4,7 +4,8 @@
 // build"). Phones on that build would get this bundle over the air; this
 // opens it there first.
 //
-//   flow <file>   write the Maestro flow: start, sign in with the test
+//   flow <file>   write the Maestro flow (for PROFILE's app, production by
+//                 default): start, sign in with the test
 //                 sign-in, Home, the World, the games list and each game
 //   check <dir>   fail when a screenshot is landscape (the old build can't
 //                 turn, so a game that asks to must stay upright)
@@ -23,7 +24,15 @@ const fallbacks = () => {
 
 const [command, target] = process.argv.slice(2);
 if (command === "flow" && target) {
-  writeFileSync(target, smokeFlow({ games: gameIds(), secret: process.env.SWEEP_E2E_SECRET || "sweep-only-secret", missing: fallbacks() }));
+  writeFileSync(
+    target,
+    smokeFlow({
+      games: gameIds(),
+      secret: process.env.SWEEP_E2E_SECRET || "sweep-only-secret",
+      missing: fallbacks(),
+      profile: process.env.PROFILE || "production",
+    })
+  );
   console.log(`Wrote ${target}`);
 } else if (command === "check" && target) {
   const taken = screenshots(target);
