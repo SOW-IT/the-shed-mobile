@@ -1,4 +1,11 @@
 appId: au.org.sow.theshed
+# Mystic Man turns the app to landscape: Maestro is told the device is
+# sideways while it's open, and upright again at the start and end, even when
+# a step fails, so the next flow reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 # The status bar on a screen opened over a game. A game stays mounted under
 # what opens on top of it, and its light status bar (game over, or a dark
@@ -43,11 +50,17 @@ appId: au.org.sow.theshed
 # Mystic Man (a dark game, light bar), then a link opens Notifications on
 # top, as tapping a push would.
 - openLink: "theshedmobile://games/runner"
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
       id: game-play-area
     timeout: 30000
 - openLink: "theshedmobile://notifications"
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Notifications"
     timeout: 20000

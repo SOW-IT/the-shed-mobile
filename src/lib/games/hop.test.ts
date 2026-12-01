@@ -333,6 +333,14 @@ describe("boosts", () => {
 });
 
 describe("steering", () => {
+  test("a part tilt steers at part speed, and you face the way it leans", () => {
+    expect(steerSpeed(0, 0.5, FRAME)).toBe(0.5 * HOP.maxSpeed);
+    expect(steerSpeed(HOP.maxSpeed, -0.25, FRAME)).toBe(-0.25 * HOP.maxSpeed);
+    const state = newHop(W, 700, 1);
+    expect(stepHop(withSteer(state, -0.3), FRAME).facing).toBe(-1);
+    expect(stepHop(withSteer(state, 0.3), FRAME).facing).toBe(1);
+  });
+
   test("full speed the very next step you hold a way, turning round included, and almost a dead stop when let go", () => {
     expect(steerSpeed(0, 1, FRAME)).toBe(HOP.maxSpeed);
     expect(steerSpeed(0, -1, FRAME)).toBe(-HOP.maxSpeed);
@@ -700,7 +708,7 @@ const botRun = (
   seed: number,
   until: number,
   each?: (s: HopState, before: HopState) => void,
-  turned?: (from: -1 | 0 | 1, to: -1 | 0 | 1) => void
+  turned?: (from: number, to: number) => void
 ) => {
   let state = newHop(W, height, seed);
   for (let i = 0; i < 60 * 600 && !state.over && state.score < until; i++) {

@@ -191,9 +191,10 @@ const Scene = ({ state, height, look }: { state: RunnerState; height: number; lo
 };
 
 /**
- * Mystic Man, played in landscape: turned a quarter turn on a phone held
- * upright (see Sideways). Touches arrive in screen directions and are
- * turned back to the game's.
+ * Mystic Man, played in landscape: an iPhone turns to landscape for it, and
+ * elsewhere it's drawn turned a quarter turn on a phone held upright (see
+ * Sideways). Touches arrive in screen directions and are turned back to the
+ * game's.
  */
 export const RunnerGame = ({
   onExit,
@@ -214,7 +215,7 @@ export const RunnerGame = ({
   const session = useGameSession<RunnerState>("runner");
   const look = useGameLook("runner");
   const { run, setRun, phase } = session;
-  const { turned, insets } = useSideways();
+  const { turned, insets } = useSideways(active);
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
   const [runHeight, setRunHeight] = useState(PHONE_BOARD.height);

@@ -1,4 +1,17 @@
 {
   "about": "What each game must NOT show when its bundle runs on an older build without its new native feature (scripts/legacy-smoke.mjs, the smoke run in eas-update-legacy.yml). games.<game id>.notVisible lists texts, or test ids as \"id:<testID>\", that the fallback leaves out: the tilt option, the new renderer's view. Every game is also checked for staying upright and for no error screen.",
-  "games": {}
+  "games": {
+    "hop": {
+      "notVisible": [
+        "id:hop-controls",
+        "id:hop-controls-tilt"
+      ]
+    },
+    "chase": {
+      "notVisible": [
+        "id:chase-controls",
+        "id:chase-controls-tilt"
+      ]
+    }
+  }
 }

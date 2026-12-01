@@ -662,7 +662,7 @@ export const GliderGame = ({
   const startWorld = startScore === undefined ? undefined : Math.min(startScore, LAST_PRACTICE_WORLD);
   const look = useGameLook("glider");
   const { run, setRun, phase } = session;
-  const { turned, insets } = useSideways();
+  const { turned, insets } = useSideways(active);
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
   const aspect = width / height;

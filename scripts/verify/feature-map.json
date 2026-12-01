@@ -33,6 +33,9 @@
     "app.config.js",
     "babel.config.js",
     "fingerprint.config.js",
+    "modules/**",
+    "src/lib/skia.ts",
+    "src/lib/sound.ts",
     "metro.config.js",
     "eas.json",
     "store.config.json",
@@ -265,7 +268,7 @@
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts"
       ],
       "routes": ["/games", "/games/cafe", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
-      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin"]
+      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape"]
     },
     "games-cafe": {
       "narrows": ["games"],
@@ -311,10 +314,10 @@
       "files": [
         "src/components/games/ChaseGame.tsx",
         "src/lib/games/{chase,chaseTuning,chaseCorners,chaseCharts,chaseTouch,frameMeter}.ts",
-        "src/world/{ChaseStage.tsx,chaseScene.ts}"
+        "src/world/{ChaseStage.tsx,ChaseSkiaStage.tsx,chaseScene.ts,chaseFigurePose.ts}"
       ],
       "routes": ["/games/chase", "/games/chase?preview=start", "/games/chase?preview=stumble", "/games/chase?preview=jump", "/games/chase?preview=slide", "/games/chase?preview=corner", "/games/chase?preview=dusk", "/games/chase?preview=night", "/games/chase?preview=caught", "/games/chase?preview=pit", "/games/chase?preview=fell", "/games/chase?preview=clean", "/games/chase?preview=fork", "/games/chase?preview=threeway", "/games/chase?preview=turning", "/games/chase?preview=late", "/games/chase?preview=missed", "/games/chase?preview=fast", "/games/chase?preview=forest", "/games/chase?preview=farm", "/games/chase?preview=chain"],
-      "checks": ["chase"]
+      "checks": ["chase", "chase-skia", "chase-frames"]
     },
     "games-crossing": {
       "narrows": ["games"],

@@ -1,0 +1,84 @@
+import { requireOptionalNativeModule } from "expo";
+import { useEffect } from "react";
+import { Platform } from "react-native";
+
+type OrientationModule = { lockAsync: (lock: number) => Promise<void>; getOrientationAsync?: () => Promise<number> };
+type EdgesModule = { setDeferred: (deferred: boolean) => void };
+
+/**
+ * expo-screen-orientation's `OrientationLock` values. Its own JS throws on
+ * import when the app was built without it, so the native module is asked
+ * for here instead: an app built before it keeps drawing the games turned.
+ */
+const LOCK = { DEFAULT: 0, PORTRAIT_UP: 3, LANDSCAPE: 5 } as const;
+
+// iOS only. Android isn't supported and stays portrait, with the games drawn
+// turned; a browser tab can't be turned by the page.
+const orientation = Platform.OS === "ios" ? requireOptionalNativeModule<OrientationModule>("ExpoScreenOrientation") : null;
+// modules/game-edges: iOS's edge swipes held back to a second swipe.
+const edges = Platform.OS === "ios" ? requireOptionalNativeModule<EdgesModule>("GameEdges") : null;
+
+/** Everywhere but a sideways game: upright on a phone, any way on an iPad (as before). */
+const HOME = Platform.OS === "ios" && Platform.isPad ? LOCK.DEFAULT : LOCK.PORTRAIT_UP;
+
+let holds = 0;
+let uprightHolds = 0;
+
+const apply = () => {
+  const landscape = holds > 0;
+  orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : uprightHolds > 0 ? LOCK.PORTRAIT_UP : HOME).catch(() => undefined);
+  edges?.setDeferred(landscape);
+};
+
+/** Locks the app to its usual orientation once it starts (an iPad is locked upright until then). */
+export const useHomeOrientation = () => useEffect(apply, []);
+
+/**
+ * While `on`, the phone turns to landscape (either way round, following the
+ * phone) and iOS holds back its edge swipes; it turns back upright when `on`
+ * goes false or the screen unmounts.
+ */
+export const useLandscape = (on: boolean) => {
+  useEffect(() => {
+    if (!on) return;
+    holds += 1;
+    apply();
+    return () => {
+      holds -= 1;
+      apply();
+    };
+  }, [on]);
+};
+
+/**
+ * While `on`, an iPad is held upright too (a phone already is), so tilt reads
+ * the screen's left and right from the device's own x axis.
+ */
+export const useUpright = (on: boolean) => {
+  useEffect(() => {
+    if (!on) return;
+    uprightHolds += 1;
+    apply();
+    return () => {
+      uprightHolds -= 1;
+      apply();
+    };
+  }, [on]);
+};
+
+/** expo-screen-orientation's `Orientation.PORTRAIT_UP`. */
+const PORTRAIT_UP = 1;
+
+/**
+ * Whether the screen is the right way up, as iOS has it: an iPad in
+ * multitasking can stay in landscape (or upside down) through useUpright.
+ * Without the module, an upright window counts.
+ */
+export const screenUpright = async (window: { width: number; height: number }) => {
+  if (!orientation?.getOrientationAsync) return window.height >= window.width;
+  try {
+    return (await orientation.getOrientationAsync()) === PORTRAIT_UP;
+  } catch {
+    return window.height >= window.width;
+  }
+};

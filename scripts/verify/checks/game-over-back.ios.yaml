@@ -1,4 +1,11 @@
 appId: au.org.sow.theshed
+# This flow tells Maestro the device is sideways while a game is open. Upright
+# at the start and at the end, even when a step fails, so the next flow on the
+# shared simulator reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 # Every arcade game's game-over card: start a run, leave it alone until it
 # ends, then the card's Go back button comes back to the Games list. A
@@ -10,6 +17,10 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-flappy
     timeout: 30000
+# The screen before may have been a sideways game in landscape: let the
+# app finish turning upright, or the tap lands where the tile was mid-turn.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: games-open-flappy
 - extendedWaitUntil:
@@ -38,8 +49,13 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-runner
     timeout: 30000
-- tapOn:
-    id: games-open-runner
+# Opened by link: a single tap on a sideways game's tile was sometimes lost
+# here, and Maestro's retry could land on the game's Back once it turned.
+- openLink: "theshedmobile://games/runner"
+# Mystic Man turns the app to landscape: tell Maestro the device is sideways.
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -54,6 +70,9 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-runner-game-over"
 - tapOn:
     id: game-over-back
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-runner
@@ -94,6 +113,10 @@ appId: au.org.sow.theshed
       id: games-open-glider
     timeout: 30000
 - openLink: "theshedmobile://games/glider?start=200"
+# Swoop turns the app to landscape too.
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -108,6 +131,9 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-glider-game-over"
 - tapOn:
     id: game-over-back
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-glider

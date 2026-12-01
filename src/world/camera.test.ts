@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { halfWidthAt, WALK_BOUNDS } from "../../shared/world";
-import { makeCamera, quadMatrix } from "./camera";
+import { makeCamera, quadHomography, quadMatrix } from "./camera";
 
 test("a ground point projects and comes back", () => {
   const cam = makeCamera(390, 844, { x: 0, z: -2.6 });
@@ -42,5 +42,17 @@ test.each([
 ])("quadMatrix warps the square's corners onto the quad, about the view's centre", (quad) => {
   const M = quadMatrix(quad);
   const corners = [[0, 0], [100, 0], [100, 100], [0, 100]].map(([u, v]) => warp(M, u, v));
+  expect(corners).toEqual(quad.map((p) => [p.x, p.y]));
+});
+
+test.each([
+  [[{ x: 10, y: 20 }, { x: 200, y: 30 }, { x: 180, y: 150 }, { x: 5, y: 140 }]],
+  [[{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 20 }, { x: 0, y: 20 }]],
+])("quadHomography (Skia's) warps the square's corners onto the same quad, about the origin", (quad) => {
+  const [a, b, c, d, e, f, g, h, i] = quadHomography(quad);
+  const corners = [[0, 0], [100, 0], [100, 100], [0, 100]].map(([u, v]) => {
+    const w = g * u + h * v + i;
+    return [Math.round((a * u + b * v + c) / w), Math.round((d * u + e * v + f) / w)];
+  });
   expect(corners).toEqual(quad.map((p) => [p.x, p.y]));
 });
