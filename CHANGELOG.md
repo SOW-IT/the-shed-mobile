@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.90] - 2026-12-01
+
+### Fixed
+- The iOS `leaderboard-hub` check scrolls the leaderboard's row of game logos back to Sky Shooter before tapping it. Since the leaderboard moved into the arcade's narrower panel, that logo sits off the row's left edge while Hop's board is open.
+
 ## [2.14.89] - 2026-12-01
 
 ### Added
