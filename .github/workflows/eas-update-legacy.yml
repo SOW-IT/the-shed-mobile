@@ -192,6 +192,14 @@ jobs:
       # all take APP_VARIANT, so a staging update is tested as staging.
       PROFILE: ${{ matrix.old.profile }}
       APP_VARIANT: ${{ matrix.old.profile == 'staging' && 'staging' || '' }}
+      # The local test backend's limit on a query or mutation, read by the
+      # backend binary (convex dev passes its environment on). The default,
+      # 1 second, is the cloud's; on this runner, while the simulator launches
+      # the app, a first query (directory:orgChart, world:join) ran past it
+      # and the screen showed "Something went wrong", which "Try again" can't
+      # clear because the client keeps the failed result. This only gives
+      # the slow runner time; it doesn't hide an error the bundle causes.
+      DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
