@@ -176,6 +176,10 @@ const stroke = (b: Builder, cam: ChaseCamera, a: Vec3, c: Vec3, units: number, c
 /** How high the thing you slide under stands: far above any jump (CHASE.jumpSpeed), so the only way is under. */
 const OVERHEAD_REACH = 3.1;
 
+/** A see-through sheet across the path, facing you: what you see the path through, above a slide's bar. */
+const banner = (b: Builder, cam: ChaseCamera, frame: Frame, s: number, lat0: number, lat1: number, y0: number, y1: number) =>
+  patch(b, cam, [at(frame, s, lat0, y1), at(frame, s, lat1, y1), at(frame, s, lat1, y0), at(frame, s, lat0, y0)], cc.slideBanner);
+
 /** Ink round a box's near face, so it stands off what's behind it. */
 const outline = (b: Builder, cam: ChaseCamera, frame: Frame, s: number, lat0: number, lat1: number, y0: number, y1: number) => {
   const corners = [at(frame, s, lat0, y1), at(frame, s, lat1, y1), at(frame, s, lat1, y0), at(frame, s, lat0, y0)];
@@ -615,7 +619,7 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
       post(1, garden.trunk);
       prism(b, cam, seg, s0, s1, -PATH_HALF - 0.4, PATH_HALF + 0.4, bottom, top, cc.jumpLog, 0.05);
       outline(b, cam, seg, s0, -PATH_HALF - 0.4, PATH_HALF + 0.4, bottom, top);
-      prism(b, cam, seg, s0, s1, -PATH_HALF - 0.2, PATH_HALF + 0.2, top, OVERHEAD_REACH - 0.4, cc.slideBanner);
+      banner(b, cam, seg, (s0 + s1) / 2, -PATH_HALF - 0.2, PATH_HALF + 0.2, top, OVERHEAD_REACH - 0.4);
       for (let k = 0; k < 6; k++) {
         const leaf = at(seg, (s0 + s1) / 2, -PATH_HALF + (k * PATH_HALF * 2) / 5, OVERHEAD_REACH - 0.25);
         if (inFront(cam, [leaf], 0.3)) b.ball(leaf, 0.42, k % 2 ? garden.canopyLight : garden.leaves, { ink: 0.03, squashY: 0.7 });
@@ -629,7 +633,7 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
     post(-1, fill);
     post(1, fill);
     prism(b, cam, seg, s0, s1, -PATH_HALF - 0.3, PATH_HALF + 0.3, OVERHEAD_REACH - 0.3, OVERHEAD_REACH, fill, 0.05);
-    prism(b, cam, seg, s0 + 0.1, s1 - 0.1, -PATH_HALF, PATH_HALF, top, OVERHEAD_REACH - 0.3, cc.slideBanner);
+    banner(b, cam, seg, (s0 + s1) / 2, -PATH_HALF, PATH_HALF, top, OVERHEAD_REACH - 0.3);
     prism(b, cam, seg, s0, s1, -PATH_HALF - 0.3, PATH_HALF + 0.3, bottom, top, cc.jumpRail, 0.05);
     outline(b, cam, seg, s0, -PATH_HALF - 0.3, PATH_HALF + 0.3, bottom, top);
     outline(b, cam, seg, s0, -PATH_HALF - 0.3, PATH_HALF + 0.3, OVERHEAD_REACH - 0.3, OVERHEAD_REACH);
