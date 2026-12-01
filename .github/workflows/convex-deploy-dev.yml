@@ -9,13 +9,20 @@
 # checks that before pushing.
 #
 # A merge to main runs Release version first (release-version.yml), which
-# pushes a `chore(release)` commit giving main its version. This runs once
-# each run of that has finished, and deploys only a commit that is still
-# main's tip: the merge's own run skips (main has moved on to the release
-# commit) and the release commit's run deploys, so every deploy that follows
-# (EAS Update, Deploy web (dev), then prod Convex) runs once per merge, with
-# the new version. When main isn't being numbered (no release credential) or a
-# merge raised the version itself, the merge stays main's tip and deploys.
+# pushes a `chore(release)` commit giving main its version. That push runs
+# Release version again, so each merge finishes two runs of it. This starts
+# only for the one whose commit is still main's tip (the release commit's):
+# the merge's own run is skipped outright, and the workflows that follow
+# (EAS Update, Deploy web (dev), then prod Convex) don't follow a skipped run,
+# so each merge deploys and publishes once, with the new version. When main
+# isn't being numbered (no release credential) or a merge raised the version
+# itself, the merge stays main's tip and deploys.
+#
+# Skipped, not stopped in a step: a run that succeeds carries main's tip as
+# its own commit (github.sha), whatever commit started it, so EAS Update and
+# the rest would run for that tip a second time. That is what doubled every
+# merge's publish, prod deploy and Chat posts until December 2026
+# (scripts/lib/deployChain.mjs).
 name: Convex Deploy (dev)
 
 on:
@@ -53,13 +60,17 @@ jobs:
     # credential succeeds, so a repository without one still deploys every
     # merge. A cancelled run was replaced by a newer one, which covers main's
     # tip. A hand-started one that pushed a release is followed by the run
-    # for that push.
+    # for that push. github.sha is main's tip when this run was created: a
+    # run for any other commit has been overtaken, and the run for main's
+    # tip deploys (startsChain in scripts/lib/deployChain.mjs).
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.conclusion == 'success') }}
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha == github.sha) }}
     runs-on: ubuntu-latest
     steps:
+      # main can still move between this run being created and starting.
       - name: Skip a commit main has moved past
         id: current
         if: github.event_name == 'workflow_run'

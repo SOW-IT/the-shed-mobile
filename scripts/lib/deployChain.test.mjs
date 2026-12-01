@@ -1,0 +1,162 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { earlierDone, onceSummary, replayChains, startsChain } from "./deployChain.mjs";
+
+const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
+const sha = (c) => c.repeat(40);
+const [MERGE, RELEASE, MERGE2, RELEASE2, RELEASE12] = ["a", "b", "c", "d", "e"].map(sha);
+
+describe("startsChain", () => {
+  test("the release commit's run starts the chain; the merge's own run doesn't", () => {
+    // 2.14.82: the merge's run finished after it pushed the release commit.
+    expect(startsChain({ event: "push", conclusion: "success", upstreamSha: MERGE, mainSha: RELEASE })).toBe(false);
+    expect(startsChain({ event: "push", conclusion: "success", upstreamSha: RELEASE, mainSha: RELEASE })).toBe(true);
+  });
+
+  test("a merge that stays main's tip (no release credential, or a manual bump) starts it", () => {
+    expect(startsChain({ event: "push", conclusion: "success", upstreamSha: MERGE, mainSha: MERGE })).toBe(true);
+  });
+
+  test.each(["cancelled", "failure", "skipped"])("a %s Release version run starts nothing", (conclusion) => {
+    expect(startsChain({ event: "push", conclusion, upstreamSha: RELEASE, mainSha: RELEASE })).toBe(false);
+  });
+
+  test("a Release version run by hand starts nothing; the push it makes does", () => {
+    expect(startsChain({ event: "workflow_dispatch", conclusion: "success", upstreamSha: RELEASE, mainSha: RELEASE })).toBe(false);
+  });
+});
+
+// Release version runs one at a time; a newer queued run replaces an older
+// queued one. Each finished run is { upstreamSha, mainSha } with mainSha
+// main's tip when it finished.
+const chainsFor = (finished) => {
+  const started = finished.filter((r) => startsChain({ event: "push", conclusion: r.conclusion ?? "success", ...r }));
+  return started.map((r) => r.upstreamSha);
+};
+
+describe("one chain per merge, and the newest merge always gets one", () => {
+  test("one merge", () => {
+    expect(chainsFor([{ upstreamSha: MERGE, mainSha: RELEASE }, { upstreamSha: RELEASE, mainSha: RELEASE }])).toEqual([RELEASE]);
+  });
+
+  test("a second merge lands after the first is numbered: the first is overtaken, the second publishes once", () => {
+    expect(
+      chainsFor([
+        { upstreamSha: MERGE, mainSha: RELEASE },
+        // MERGE2 landed while RELEASE's run was running.
+        { upstreamSha: RELEASE, mainSha: MERGE2 },
+        { upstreamSha: MERGE2, mainSha: RELEASE2 },
+        { upstreamSha: RELEASE2, mainSha: RELEASE2 },
+      ])
+    ).toEqual([RELEASE2]);
+  });
+
+  test("two merges a minute apart numbered together (the Snakes case): the shared release publishes once", () => {
+    expect(
+      chainsFor([
+        // The first run numbered both merges in one release commit.
+        { upstreamSha: MERGE, mainSha: RELEASE12 },
+        { upstreamSha: MERGE2, mainSha: RELEASE12 },
+        { upstreamSha: RELEASE12, mainSha: RELEASE12 },
+      ])
+    ).toEqual([RELEASE12]);
+    // The second merge's queued run replaced by the release commit's.
+    expect(
+      chainsFor([
+        { upstreamSha: MERGE, mainSha: RELEASE12 },
+        { upstreamSha: MERGE2, mainSha: RELEASE12, conclusion: "cancelled" },
+        { upstreamSha: RELEASE12, mainSha: RELEASE12 },
+      ])
+    ).toEqual([RELEASE12]);
+  });
+});
+
+const run = (id, over = {}) => ({ id, head_sha: RELEASE, head_branch: "main", html_url: `https://github.com/o/r/actions/runs/${id}`, ...over });
+const jobs = (step, conclusion) => [{ steps: [{ name: "Set up job", conclusion: "success" }, { name: step, conclusion }] }];
+const STEP = "Publish to the production channel";
+
+describe("earlierDone", () => {
+  test("finds an earlier run that published this commit", () => {
+    const found = earlierDone({ runs: [run(2), run(1)], jobsByRun: { 1: jobs(STEP, "success") }, sha: RELEASE, runId: 2, step: STEP });
+    expect(found?.id).toBe(1);
+  });
+
+  test("a run that skipped, failed or was cancelled before publishing doesn't count", () => {
+    for (const conclusion of ["skipped", "failure", "cancelled", null]) {
+      expect(earlierDone({ runs: [run(1)], jobsByRun: { 1: jobs(STEP, conclusion) }, sha: RELEASE, runId: 2, step: STEP })).toBeNull();
+    }
+  });
+
+  test("this attempt never counts, so re-running a failed publish publishes", () => {
+    const attempt = (n, conclusion) => jobs(STEP, conclusion).map((job) => ({ ...job, run_attempt: n }));
+    expect(earlierDone({ runs: [run(2)], jobsByRun: { 2: attempt(1, "success") }, sha: RELEASE, runId: "2", runAttempt: 1, step: STEP })).toBeNull();
+    expect(earlierDone({ runs: [run(2)], jobsByRun: { 2: [...attempt(1, "failure"), ...attempt(2, "success")] }, sha: RELEASE, runId: "2", runAttempt: 2, step: STEP })).toBeNull();
+  });
+
+  test("an earlier attempt of this run that published counts, so re-running it publishes nothing", () => {
+    const jobsByRun = { 2: [...jobs(STEP, "success").map((job) => ({ ...job, run_attempt: 1 })), ...jobs(STEP, null).map((job) => ({ ...job, run_attempt: 2 }))] };
+    expect(earlierDone({ runs: [run(2)], jobsByRun, sha: RELEASE, runId: 2, runAttempt: "2", step: STEP })?.id).toBe(2);
+  });
+
+  test("another commit, another step, or a branch preview doesn't count", () => {
+    const jobsByRun = { 1: jobs(STEP, "success") };
+    expect(earlierDone({ runs: [run(1, { head_sha: MERGE })], jobsByRun, sha: RELEASE, runId: 2, step: STEP })).toBeNull();
+    expect(earlierDone({ runs: [run(1)], jobsByRun, sha: RELEASE, runId: 2, step: "Deploy to Convex" })).toBeNull();
+    expect(earlierDone({ runs: [run(1, { head_branch: "feat/x" })], jobsByRun, sha: RELEASE, runId: 2, step: STEP })).toBeNull();
+  });
+
+  test("the summary names the run that did it", () => {
+    expect(onceSummary({ workflow: "eas-update.yml", sha: RELEASE, run: run(1) })).toContain(
+      "eas-update.yml already did this for bbbbbbb in [run 1](https://github.com/o/r/actions/runs/1)"
+    );
+  });
+});
+
+describe("replayChains", () => {
+  test("counts the old rule's chains (every pushed run, even a skipped one) and the new rule's", () => {
+    const counts = replayChains([
+      { event: "push", conclusion: "success", upstreamSha: MERGE, mainSha: RELEASE },
+      { event: "push", conclusion: "success", upstreamSha: RELEASE, mainSha: RELEASE },
+      { event: "push", conclusion: "cancelled", upstreamSha: MERGE2, mainSha: RELEASE },
+      { event: "workflow_dispatch", conclusion: "success", upstreamSha: RELEASE, mainSha: RELEASE },
+    ]);
+    expect(counts.get(RELEASE)).toEqual({ before: 3, after: 1 });
+  });
+});
+
+// The workflows must say what the functions above say.
+describe("the deploy chain's workflows", () => {
+  test("Convex Deploy (dev) starts only for main's tip", () => {
+    expect(workflow("convex-deploy-dev.yml")).toMatch(
+      /github\.event\.workflow_run\.event == 'push' &&\n\s+github\.event\.workflow_run\.conclusion == 'success' &&\n\s+github\.event\.workflow_run\.head_sha == github\.sha\) \}\}/
+    );
+  });
+
+  test("nothing follows a skipped run", () => {
+    expect(workflow("eas-update.yml")).toMatch(/github\.event\.workflow_run\.conclusion != 'skipped'/);
+    expect(workflow("deploy-web-dev.yml")).toMatch(/!contains\(fromJSON\('\["cancelled", "skipped"\]'\), github\.event\.workflow_run\.conclusion\)/);
+    expect(workflow("eas-update-legacy.yml")).toMatch(/contains\(fromJSON\('\["success", "failure", "timed_out"\]'\), github\.event\.workflow_run\.conclusion\)/);
+  });
+
+  test("EAS Update publishes each commit once", () => {
+    expect(workflow("eas-update.yml")).toContain(`node scripts/deploy-once.mjs eas-update.yml "Publish to the production channel"; [ $? -eq 10 ]; }`);
+    expect(workflow("eas-update.yml")).toMatch(/^ {6}- name: Publish to the production channel$/m);
+  });
+
+  test("EAS Update deploys prod Convex beside the bundle, and publishes only after the deploy", () => {
+    const text = workflow("eas-update.yml");
+    expect(text).toMatch(/^ {2}convex:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/convex-deploy\.yml\n/m);
+    expect(text).toMatch(/^ {2}bundle:\n {4}needs: check\n/m);
+    expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, convex, bundle\]\n/m);
+    // Only "deployed" lets the publish through.
+    expect(text).toMatch(/case "\$CONVEX" in\n\s+deployed\) ;;/);
+    expect(text).toContain("--skip-bundler --input-dir update-production");
+    // convex-deploy.yml is called, not chained, so nothing else starts a prod deploy.
+    expect(workflow("convex-deploy.yml")).toMatch(/^ {2}workflow_call:\n/m);
+    expect(workflow("convex-deploy.yml")).not.toMatch(/workflow_run/);
+  });
+
+  test("the older builds get an update only after main's own was published", () => {
+    expect(workflow("eas-update-legacy.yml")).toContain('select(.name == "Publish to the production channel" and .conclusion == "success")');
+  });
+});

@@ -1186,6 +1186,66 @@ exports[`prod Convex, failed > matches its snapshot 1`] = `
 }
 `;
 
+exports[`prod Convex, failed in the release (update held back) > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Prod backend (Convex)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Prod backend deploy failed</b></font> · npx convex deploy failed, so the over-the-air update was held back: this release is not on phones, which stay on the last one",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "convex-deploy",
+      },
+    ],
+    "fallbackText": "❌ The SHED 2.14.20 Prod backend deploy failed: npx convex deploy failed, so the over-the-air update was held back: this release is not on phones, which stay on the last one",
+  },
+  "threadKey": undefined,
+}
+`;
+
 exports[`release, one pull request > matches its snapshot 1`] = `
 {
   "message": {

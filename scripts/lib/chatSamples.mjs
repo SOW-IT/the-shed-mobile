@@ -104,6 +104,7 @@ export const SAMPLES = {
   "EAS Update, failed to publish": () => chatMessage({ ...otaDetails, checks: [] }),
   "prod Convex, deployed": () => convexDeployMessage({ ...deploy, outcome: "success" }),
   "prod Convex, failed": () => convexDeployMessage({ ...deploy, outcome: "failure" }),
+  "prod Convex, failed in the release (update held back)": () => convexDeployMessage({ ...deploy, outcome: "failure", heldUpdate: true }),
   "EAS Production, built": () =>
     easProductionMessage({
       ...storeBuild,

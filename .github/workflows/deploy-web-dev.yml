@@ -2,8 +2,9 @@ name: Deploy web (dev)
 
 # Follows Convex Deploy (dev) for a merge to main, so the dev web app never
 # ships code that calls functions dev doesn't have yet. It still deploys when
-# that run failed or skipped (no key); only a cancelled run, which a newer
-# merge's run replaces, deploys nothing. Only main's tip deploys: a merge that
+# that run failed or had no key; a cancelled run, which a newer merge's run
+# replaces, and a skipped one, which stood aside for its release commit,
+# deploy nothing. Only main's tip deploys: a merge that
 # Release version numbered deploys once, from its `chore(release)` commit.
 on:
   workflow_run:
@@ -23,7 +24,7 @@ jobs:
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'workflow_run' &&
-      github.event.workflow_run.conclusion != 'cancelled') }}
+      !contains(fromJSON('["cancelled", "skipped"]'), github.event.workflow_run.conclusion)) }}
     runs-on: ubuntu-latest
     outputs:
       deploy: ${{ steps.current.outputs.deploy }}

@@ -8,6 +8,25 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.88] - 2026-12-01
+
+### Changed
+- A release now deploys prod Convex and bundles the over-the-air update side by side, and publishes the update only once the prod deploy has succeeded. Phones no longer get code before prod has the functions it calls, so a backend change ships in the same pull request as the app code that uses it, and the Backend first check is gone. If the prod deploy fails, nothing is published and the Chat post says the release is not on phones.
+
+### Fixed
+- Each merge now publishes one over-the-air update, deploys prod Convex once and posts each result to the Google Chat thread once. Every merge used to do all three twice: the merge's own run of the chain stood aside for its release commit, but still started EAS Update and everything after it for that commit. EAS Update also stops, and says why, for a commit an earlier run already published.
+
+## [2.14.87] - 2026-12-01
+
+### Changed
+- The World: everyone at the Garden's arcade stands on a spot of their own beside it, facing the cabinet, with their name over them, instead of all on the one spot on top of each other. There are six spots in two rows, front row first; a seventh person goes round again, a little behind and to the side, in the gap beside someone. Each person there can be tapped on their own, and the cabinet stays clear to tap. Two people who arrive at once and pick the same spot sort it out by themselves: one moves to the next free spot.
+- The World: opening the arcade from a link while you're elsewhere in the Garden walks you over to a free spot by it, so everyone sees you there. Coming back from a game, you're still on your spot.
+
+## [2.14.86] - 2026-12-01
+
+### Added
+- The World's server lets you sit on the garden table's three chairs in the Garden, ahead of the app drawing the table and its chairs in a later release. Nothing changes in the app yet.
+
 ## [2.14.85] - 2026-12-01
 
 ### Changed

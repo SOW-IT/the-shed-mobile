@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { greptileCommits, isRabbit, plain } from "./lib/coderabbitCoverage.mjs";
 import { assessSize, reviewedCommits } from "./lib/coderabbitGate.mjs";
-import { backendFirstFindings, describeFinding, parseDiff } from "./lib/deployOrder.mjs";
 import { NOT_CODE, prNumberOf, removedRanges, renderReport, reviewSummary } from "./lib/reviewRetro.mjs";
 
 const usage = "usage: node scripts/review-retro.mjs [--since YYYY-MM-DD | --days N] [--out report.md] [--json data.json]";
@@ -63,7 +62,6 @@ const originsOf = (number, merge) => {
 };
 
 const prs = [];
-const backendFirst = [];
 for (const { number, title, mergeCommit } of listed) {
   process.stderr.write(`#${number} `);
   const merge = mergeCommit.oid;
@@ -84,15 +82,13 @@ for (const { number, title, mergeCommit } of listed) {
     summary: plain(t.body).split(/(?<=[.!?])\s/).find((s) => s.trim().length > 20)?.trim() ?? "",
   }));
   const size = assessSize(files);
-  const findings = backendFirstFindings(parseDiff(git("diff", "--no-renames", "-U0", `${merge}^`, merge))).map(describeFinding);
-  if (findings.length > 0) backendFirst.push({ number, title, findings });
   prs.push({ number, title, merge, review, size: { big: size.big, lines: size.lines, reasons: size.reasons }, origins: originsOf(number, merge) });
 }
 process.stderr.write("\n");
 
-const report = renderReport({ since, prs, backendFirst });
+const report = renderReport({ since, prs });
 const out = arg("--out");
 if (out) writeFileSync(out, `${report}\n`);
 else console.log(report);
 const json = arg("--json");
-if (json) writeFileSync(json, JSON.stringify({ since, prs, backendFirst }, null, 2));
+if (json) writeFileSync(json, JSON.stringify({ since, prs }, null, 2));

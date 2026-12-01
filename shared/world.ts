@@ -593,6 +593,23 @@ export const SEATS: Record<Place, readonly Seat[]> = {
 export const seatIn = (place: Place, id: string | undefined): Seat | null =>
   SEATS[place].find((seat) => seat.id === id) ?? null;
 
+/**
+ * Seats the server lets you sit on before the app draws them (AGENTS.md,
+ * "Backend first"): the garden table's three chairs, in front of the picnic
+ * blanket, each facing the table (behind it, on its right, on its left).
+ * The release that draws the table moves them into SEATS.
+ */
+export const SEATS_AHEAD: Partial<Record<Place, readonly Seat[]>> = {
+  garden: faceTheCamera([
+    { id: "garden-table-0", x: 2.4, z: 4.15, heading: FACING_CAMERA, height: CHAIR_HEIGHT },
+    { id: "garden-table-1", x: 3.1, z: 4.85, heading: FACING_LEFT, height: CHAIR_HEIGHT },
+    { id: "garden-table-2", x: 1.7, z: 4.85, heading: FACING_RIGHT, height: CHAIR_HEIGHT },
+  ]),
+};
+
+/** A seat the server takes ahead of the app (SEATS_AHEAD), or null. */
+export const seatAhead = (place: Place, id: string): Seat | null => SEATS_AHEAD[place]?.find((seat) => seat.id === id) ?? null;
+
 export const asksDevotional = (place: Place, seatId: string) => place === "chapel" && seatId.startsWith("pew-");
 
 type Stand = { id: string; x: number; z: number; heading: number; /** Says where you are, for VoiceOver. */ label: string };
