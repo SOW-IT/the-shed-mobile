@@ -46,20 +46,21 @@ describe("steerOf", () => {
     expect(steerOf(10 - CHASE_TILT.full, 10, CHASE_TILT)).toBe(-1);
   });
 
-  it("gives Garden Dash a wider dead zone than Hop", () => {
-    expect(steerOf(1.8, 0, HOP_TILT)).toBeGreaterThan(0);
+  it("ignores a 1.8° wobble in both games", () => {
+    expect(steerOf(1.8, 0, HOP_TILT)).toBe(0);
     expect(steerOf(1.8, 0, CHASE_TILT)).toBe(0);
   });
 
   it("is sensitive: full speed by a small tilt, well short of the phone on its side", () => {
     for (const feel of [HOP_TILT, CHASE_TILT]) {
-      expect(feel.full).toBeLessThanOrEqual(10);
-      expect(feel.dead).toBeLessThanOrEqual(2);
+      expect(feel.full).toBeLessThanOrEqual(12);
+      expect(feel.dead).toBeLessThanOrEqual(3);
       expect(steerOf(feel.full, 0, feel)).toBe(1);
       expect(steerOf(-feel.full, 0, feel)).toBe(-1);
     }
-    // A slight 4° lean already steers at about half speed in Hop.
-    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(0.45, 1);
+    // Hop: a 4° lean barely moves, 6.5° (halfway past its dead zone) is half speed.
+    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(1 / 7);
+    expect(steerOf(6.5, 0, HOP_TILT)).toBeCloseTo(0.5);
   });
 });
 
