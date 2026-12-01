@@ -38,6 +38,15 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-leaderboard-over-game"
+# The leaderboard is the arcade's menu, over the game; its back arrow leaves
+# the game, back to the Games list it was opened from.
+- tapOn:
+    id: leaderboard-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-flappy
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-leaderboard-back-left-game"
 # Mystic Man (a dark game, light bar), then a link opens Notifications on
 # top, as tapping a push would.
 - openLink: "theshedmobile://games/runner"

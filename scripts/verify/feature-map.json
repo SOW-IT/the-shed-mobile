@@ -268,7 +268,7 @@
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts"
       ],
       "routes": ["/games", "/games/cafe", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
-      "checks": ["arcade-podium", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "status-bar-after-game", "coins-rewin", "games-landscape"]
+      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape"]
     },
     "games-cafe": {
       "narrows": ["games"],
@@ -307,7 +307,7 @@
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],
       "routes": ["/games/hop", "/games/hop?preview=opening", "/games/hop?preview=clouds", "/games/hop?preview=dusk", "/games/hop?preview=night", "/games/hop?preview=aurora", "/games/hop?preview=climb1k", "/games/hop?preview=climb5k", "/games/hop?preview=climb10k", "/games/hop?preview=climb15k", "/games/hop?preview=best", "/games/hop?preview=crossed", "/games/hop?preview=break", "/games/hop?preview=onebounce", "/games/hop?preview=spring", "/games/hop?preview=propeller", "/games/hop?preview=propellerleft", "/games/hop?preview=jetpack", "/games/hop?preview=drop", "/games/hop?preview=high", "/games/hop?preview=summit", "/games/hop?preview=at4500", "/games/hop?preview=at6500"],
-      "checks": ["hop"]
+      "checks": ["hop", "hop-scroll"]
     },
     "games-chase": {
       "narrows": ["games"],
@@ -364,7 +364,7 @@
         "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals}.ts"
       ],
       "routes": ["/world", "/world?sheet=character", "/world?sheet=poke", "/world?sheet=arcade", "/world?preview=chat-older", "/world?preview=chat-start", "/games", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/slicer", "/games/snakes", "/world-calendar", "/world-praise", "/world-devotionals"],
-      "checks": ["farm-help-notices", "chapel-pews", "arcade-podium", "coins-podium", "rps-ask", "backyard-chat", "world-chat-scroll", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "world-fullscreen", "home-furniture", "world-idle-commits"]
+      "checks": ["farm-help-notices", "chapel-pews", "arcade-podium", "arcade-cards", "coins-podium", "rps-ask", "backyard-chat", "world-chat-scroll", "world-chat-paging", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "world-fullscreen", "home-furniture", "world-idle-commits"]
     },
     "mahjong": {
       "files": [

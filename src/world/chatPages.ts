@@ -78,3 +78,17 @@ export const addPage = <L extends Line>(pages: ChatPages<L>, page: { lines: read
   older: merge(pages.older, page.lines),
   cursor: page.next,
 });
+
+/** How near the top of the log (px) counts as reaching it, to fetch the next older page. */
+export const TOP_SLACK = 24;
+
+/**
+ * The log, scrolled to within TOP_SLACK of its top: the next older page is
+ * due. Only a log taller than its box (by more than `slack`) has a top to
+ * reach; one that isn't fills itself instead (`tooShortToScroll`).
+ */
+export const reachedTop = (frame: { offset: number; content: number; viewport: number }, slack: number) =>
+  frame.offset <= TOP_SLACK && frame.content > frame.viewport + slack;
+
+/** A log of `shown` lines in a box of `fits` lines doesn't scroll: it has no top to reach, so it fetches by itself. */
+export const tooShortToScroll = (shown: number, fits: number) => shown <= fits;
