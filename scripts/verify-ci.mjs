@@ -49,7 +49,10 @@ const plan = () => {
 
 const sweepCommand = () => {
   const shards = JSON.parse(process.env.VERIFY_SHARDS ?? "[]");
-  const verdict = sweepVerdict({ shards, reports: readShardReports(arg("dir", "verify-shards"), shards) });
+  // The sweep job downloads only the screen shards' artifacts, so only they
+  // are looked for: one alone is unpacked straight into the folder.
+  const screens = shards.filter((shard) => shard.id.startsWith("screens-"));
+  const verdict = sweepVerdict({ shards, reports: readShardReports(arg("dir", "verify-shards"), screens) });
   say(
     verdict.pass
       ? `# Web sweep: passed\n\nVerify web's ${verdict.screens} screen shard(s) opened this PR's screens as all four roles (scripts/sweep.mjs), so the sweep's own jobs didn't run.`

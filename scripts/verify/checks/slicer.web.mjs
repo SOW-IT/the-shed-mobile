@@ -92,7 +92,15 @@ const drawn = (page) =>
   }));
 /** The page's clock stood still (installed with page.clock.install before the page loads). */
 const standStill = async (page) => {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  const pause = async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  try {
+    await pause();
+  } catch (error) {
+    // A second passed between reading the time and pausing (a busy runner):
+    // the clock has paused anyway, so a time read now is ahead of it.
+    if (!String(error).includes("Cannot fast-forward to the past")) throw error;
+    await pause();
+  }
   await drawn(page);
 };
 /** n frames of play on the stood-still clock, and the screen drawn. */
