@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.95] - 2026-12-02
+
+### Fixed
+- Android store builds finish again: EAS runs Gradle with less work at once, so the Skia C++ build no longer runs the builder out of memory.
+
 ## [2.14.94] - 2026-12-02
 
 ### Changed
