@@ -37,6 +37,13 @@ const wantedFor = (look: Look): Wanted[] =>
     return { key: artKey(who, HUG_HEADINGS[figure]), look: who, hug: HUG_HEADINGS[figure] };
   });
 
+/**
+ * Room around each snapshot, in pixels. A figure draws a little past its
+ * box (the hug's shoes go below the foot line), and a snapshot keeps only
+ * what is inside the view it is taken of.
+ */
+const SHEET_PAD = Math.ceil(CHASE_FIGURE_S * 0.25);
+
 /** Two frames: long enough for views just mounted to have been drawn on screen. */
 const afterPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
@@ -74,9 +81,11 @@ const FigureSheet = ({ wanted, onDone, onFailed }: { wanted: Wanted[]; onDone: (
             }}
             collapsable={false}
             pointerEvents="none"
-            style={[styles.sheet, { width, height }]}
+            style={[styles.sheet, { width: width + SHEET_PAD * 2, height: height + SHEET_PAD * 2 }]}
           >
-            <ChaseFigureFrame look={want.look} heading={frame === 2 ? want.hug : BEHIND} frame={frame} />
+            <View style={[styles.sheetFigure, { width, height }]}>
+              <ChaseFigureFrame look={want.look} heading={frame === 2 ? want.hug : BEHIND} frame={frame} />
+            </View>
           </View>
         ));
       })}
@@ -235,7 +244,8 @@ const record = (scene: ChaseScene, state: ChaseState, width: number, height: num
     canvas.drawImageRectOptions(
       image,
       { x: 0, y: 0, width: image.width(), height: image.height() },
-      { x: -box.width / 2, y: -box.height, width: box.width, height: box.height },
+      // The image has the sheet's padding round the box: the foot stays where it was.
+      { x: -box.width / 2 - SHEET_PAD, y: -box.height - SHEET_PAD, width: box.width + SHEET_PAD * 2, height: box.height + SHEET_PAD * 2 },
       FilterMode.Linear,
       MipmapMode.Linear,
       p.image
@@ -282,4 +292,5 @@ const SkiaBoard = ({ state, width, height, look, calm }: StageProps) => {
 const styles = StyleSheet.create({
   board: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   sheet: { position: "absolute", left: 0, top: 0 },
+  sheetFigure: { position: "absolute", left: SHEET_PAD, top: SHEET_PAD },
 });

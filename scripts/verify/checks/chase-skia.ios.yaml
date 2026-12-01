@@ -33,6 +33,11 @@ appId: au.org.sow.theshed
     notVisible:
       id: chase-skia
     timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-start"
@@ -57,6 +62,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     notVisible:
       id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -83,6 +93,11 @@ appId: au.org.sow.theshed
     notVisible:
       id: chase-skia
     timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-fork"
@@ -107,6 +122,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     notVisible:
       id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -133,6 +153,11 @@ appId: au.org.sow.theshed
     notVisible:
       id: chase-skia
     timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-jump"
@@ -157,6 +182,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     notVisible:
       id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -183,6 +213,11 @@ appId: au.org.sow.theshed
     notVisible:
       id: chase-skia
     timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-slide"
@@ -207,6 +242,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     notVisible:
       id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -233,6 +273,11 @@ appId: au.org.sow.theshed
     notVisible:
       id: chase-skia
     timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-forest"
@@ -257,6 +302,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     notVisible:
       id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -283,6 +333,11 @@ appId: au.org.sow.theshed
     notVisible:
       id: chase-skia
     timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-dusk"
@@ -307,6 +362,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     notVisible:
       id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -333,6 +393,11 @@ appId: au.org.sow.theshed
     notVisible:
       id: chase-skia
     timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-caught"
@@ -357,6 +422,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     notVisible:
       id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000

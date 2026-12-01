@@ -21,6 +21,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# Skia draws this run, with its figures ready, so no swap from the views lands inside it.
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
 # Below the start card: its middle is the character picker.
 - tapOn:
     point: "50%, 94%"
@@ -47,6 +52,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# Skia draws this run, with its figures ready, so no swap from the views lands inside it.
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
 # Below the start card: its middle is the character picker.
 - tapOn:
     point: "50%, 94%"
@@ -73,6 +83,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# Skia draws this run, with its figures ready, so no swap from the views lands inside it.
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
 # Below the start card: its middle is the character picker.
 - tapOn:
     point: "50%, 94%"
@@ -99,6 +114,15 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# The views draw this run: no Skia canvas, and the views board itself.
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 # Below the start card: its middle is the character picker.
 - tapOn:
     point: "50%, 94%"
@@ -125,6 +149,15 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# The views draw this run: no Skia canvas, and the views board itself.
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 # Below the start card: its middle is the character picker.
 - tapOn:
     point: "50%, 94%"
@@ -151,6 +184,15 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Tap to start"
     timeout: 120000
+# The views draw this run: no Skia canvas, and the views board itself.
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
 # Below the start card: its middle is the character picker.
 - tapOn:
     point: "50%, 94%"
