@@ -412,19 +412,29 @@ export const GamesMenu = ({
   onBack,
   intro,
   onGarden,
+  board: heldBoard,
+  onBoard,
 }: {
   onOpen: (target: GameId | "cafe") => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
   onGarden?: () => void;
+  /**
+   * The leaderboard page showing, for a host that unmounts the menu while a
+   * game is open (the offline games), so back from the game finds it again.
+   */
+  board?: LeaderboardView | null;
+  onBoard?: (board: LeaderboardView | null) => void;
 }) => {
   const insets = useSafeAreaInsets();
   const offline = useOffline();
   const garden = onGarden && !offline ? onGarden : undefined;
   const online = useWorldOnline(!!garden);
   const nameOf = useSavedNames();
-  const [board, setBoard] = useState<LeaderboardView | null>(null);
+  const [ownBoard, setOwnBoard] = useState<LeaderboardView | null>(null);
+  const board = onBoard ? (heldBoard ?? null) : ownBoard;
+  const setBoard = onBoard ?? setOwnBoard;
   if (board !== null) {
     return (
       <LeaderboardScreen

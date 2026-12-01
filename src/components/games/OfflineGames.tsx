@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GameId } from "../../../shared/games";
 import { CafeTableGames } from "./CafeTableGames";
+import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { GAME_SCREENS } from "./gameScreens";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
 import { useInGameLeaderboard } from "./useInGameLeaderboard";
@@ -23,6 +24,9 @@ export const OfflineGames = ({
 }) => {
   const [view, setView] = useState<GameId | "cafe" | "menu">("menu");
   const toMenu = () => setView("menu");
+  // The menu's leaderboard page, kept here: the menu unmounts under a game,
+  // and back from a game played from a board lands on that board.
+  const [board, setBoard] = useState<LeaderboardView | null>(null);
   const game = view === "menu" || view === "cafe" ? null : view;
   // Back online in a game, you show on the Games list as playing it.
   useMarkPlaying(game, true);
@@ -33,7 +37,12 @@ export const OfflineGames = ({
     return (
       <>
         {/* Keyed on the game too, so Play on another game's board starts that one fresh. */}
-        <Game key={`${game}:${leaderboard.run}`} onExit={toMenu} onLeaderboard={leaderboard.open} />
+        <Game
+          key={`${game}:${leaderboard.run}`}
+          active={!leaderboard.shown}
+          onExit={toMenu}
+          onLeaderboard={leaderboard.open}
+        />
         {leaderboard.overlay}
       </>
     );
@@ -41,6 +50,8 @@ export const OfflineGames = ({
   return (
     <GamesMenu
       onOpen={setView}
+      board={board}
+      onBoard={setBoard}
       onBack={canClose || online ? onLeave : undefined}
       intro={
         online ? null : <GamesNotice testID="offline-notice">You&apos;re offline.</GamesNotice>

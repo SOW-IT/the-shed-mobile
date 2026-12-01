@@ -8,12 +8,14 @@ import { LeaderboardScreen } from "./LeaderboardMenu";
  * game's board, rather than a screen of its own. Its back arrow leaves the
  * game, the same as the game's Go back, to wherever the game was opened from.
  * Play on this game's board starts a new run (`run` changes: key the game on
- * it); Play on another game's board goes to that game.
+ * it); Play on another game's board goes to that game. `shown` says the
+ * menu is up: the game behind it takes no input then (its keys would start
+ * a run nobody can see).
  */
 export const useInGameLeaderboard = (
   game: GameId | null,
   { onLeave, onPlayOther }: { onLeave: () => void; onPlayOther: (game: GameId) => void }
-): { open: () => void; run: number; overlay: ReactNode } => {
+): { open: () => void; run: number; shown: boolean; overlay: ReactNode } => {
   const [board, setBoard] = useState<GameId | null>(null);
   const [run, setRun] = useState(0);
   const play = (next: GameId) => {
@@ -36,5 +38,5 @@ export const useInGameLeaderboard = (
       onPlay={play}
     />
   ) : null;
-  return { open: () => setBoard(game), run, overlay };
+  return { open: () => setBoard(game), run, shown: board !== null, overlay };
 };

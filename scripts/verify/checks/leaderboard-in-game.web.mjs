@@ -34,6 +34,21 @@ const failures = [];
 const id = (testId) => page.getByTestId(testId).first();
 const seen = (testId, timeout = 20_000) => id(testId).waitFor({ timeout }).then(() => true, () => false);
 const path = () => new URL(page.url()).pathname;
+// A panel has settled: fully shown, and in the same place two frames running.
+const settled = (testId) =>
+  page.waitForFunction((tid) => {
+    const el = document.querySelector(`[data-testid="${tid}"]`);
+    if (!el) return false;
+    const key = JSON.stringify(el.getBoundingClientRect());
+    const still = window.__settled?.[tid] === key && getComputedStyle(el).opacity === "1";
+    window.__settled = { ...window.__settled, [tid]: key };
+    return still;
+  }, testId, { polling: "raf", timeout: 10_000 }).catch(() => {});
+// Some frames go by, for something that mustn't happen in them.
+const frames = (n) => page.evaluate((count) => new Promise((done) => {
+  const tick = (left) => (left === 0 ? done() : requestAnimationFrame(() => tick(left - 1)));
+  tick(count);
+}), n);
 const expect = async (what, ok) => {
   if (!(await ok)) {
     failures.push(what);
@@ -45,7 +60,7 @@ const expect = async (what, ok) => {
 const playToGameOver = async () => {
   const area = id("game-play-area");
   await area.waitFor();
-  await page.waitForTimeout(1_000);
+  await page.getByText(/to start/i).first().waitFor();
   const box = await area.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await id("game-over").waitFor({ timeout: RUN_MS });
@@ -69,13 +84,17 @@ try {
   await page.waitForURL(/\/games\/flappy/);
   await playToGameOver();
   await openLeaderboardFromGameOver("arcade");
-  await page.waitForTimeout(600);
+  // The game waits behind the menu: Space, Flap's restart key, does nothing to it.
+  await page.keyboard.press(" ");
+  await frames(30);
+  await expect("arcade: the game behind the menu takes no keys (Space doesn't restart it)", id("game-over").count().then((n) => n > 0));
+  await settled("leaderboard-screen");
   await page.screenshot({ path: `${OUT}/arcade-game-leaderboard.png` });
   await id("leaderboard-back").click();
   await page.waitForURL(/\/world/);
   await expect("arcade: back from the leaderboard leaves the game, to the World with the arcade open", seen("games-open-flappy"));
   await expect("arcade: the World is there behind it", id("world-stage").isVisible());
-  await page.waitForTimeout(600);
+  await settled("world-arcade");
   await page.screenshot({ path: `${OUT}/arcade-after-leaderboard-back.png` });
 
   // From the Games screen: the same, back to the Games list.
@@ -114,7 +133,7 @@ try {
   await page.context().setOffline(true);
   await openLeaderboardFromGameOver("offline");
   await expect("offline: the board says you're offline", page.getByTestId("leaderboard-screen").getByText("You're offline").first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
-  await page.waitForTimeout(600);
+  await settled("leaderboard-screen");
   await page.screenshot({ path: `${OUT}/offline-leaderboard.png` });
   await id("leaderboard-play").click();
   await expect("offline: Play starts a new run of the game", page.getByText(/to start/i).first().waitFor({ timeout: 10_000 }).then(() => true, () => false));

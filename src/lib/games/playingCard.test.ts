@@ -21,7 +21,10 @@ describe("who's playing, on a game's card", () => {
 
   test("a count cut off at the scan limit says so", () => {
     expect(cardPlayingLines(["Sam", "Alex", "Jo"], 50, true)[0]).toBe("Sam and 49+ others are playing");
-    expect(cardPlayingLines(["Sam"], 1, true).at(-1)).toBe("Sam +0+");
+  });
+
+  test("one seen before the scan limit: their name, never a count of zero others", () => {
+    expect(cardPlayingLines(["Sam"], 1, true)).toEqual(["Sam is playing", "Sam"]);
   });
 
   test("two counted but only one name sent: a count", () => {

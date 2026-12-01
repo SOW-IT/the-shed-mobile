@@ -103,7 +103,7 @@ export default function GameScreen() {
     <>
     <Game
       key={leaderboard.run}
-      active={focused}
+      active={focused && !leaderboard.shown}
       preview={previewKinds.length ? previewKinds : undefined}
       scene={scene}
       hopScene={hopScene}
