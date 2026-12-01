@@ -376,6 +376,35 @@ describe("collecting", () => {
     expect(await asUser(t, ANNA).mutation(api.animals.collect, { animalId: id })).toMatchObject({ ok: true, good: "milk" });
     expect((await farmRow(t, ANNA))?.goods).toEqual({ milk: 3 });
   });
+
+  // The app shows a laid egg on the ground until it's picked up. Feeding the
+  // hen again on a later day doesn't lay a second one beside it.
+  test("an egg left on the ground stays one egg however many days she's fed", async () => {
+    const t = newConvex();
+    await intoBackyard(t, ANNA);
+    const anna = asUser(t, ANNA);
+    const id = await grownHen(t, ANNA);
+    await setFarm(t, ANNA, { feed: { grain: 3 } });
+    await anna.mutation(api.animals.feed, { animalId: id });
+    later(DAY_MS);
+    await anna.mutation(api.animals.feed, { animalId: id });
+    later(DAY_MS);
+    await anna.mutation(api.animals.feed, { animalId: id });
+    expect(await anna.mutation(api.animals.collect, { animalId: id })).toMatchObject({ ok: true, good: "egg" });
+    expect(await anna.mutation(api.animals.collect, { animalId: id })).toMatchObject({ ok: false, reason: "Nothing to collect yet." });
+    expect((await farmRow(t, ANNA))?.goods).toEqual({ egg: 1 });
+  });
+
+  test("milk is taken once, whatever the app sends", async () => {
+    const t = newConvex();
+    await intoBackyard(t, ANNA);
+    const born = Date.now() - 6 * DAY_MS - 2 * HOUR;
+    const id = await raise(t, ANNA, "cow", born, [1, 2, 3, 4, 5].map((n) => farmWindow(born, n).start + HOUR));
+    const anna = asUser(t, ANNA);
+    const replies = await Promise.all([anna.mutation(api.animals.collect, { animalId: id }), anna.mutation(api.animals.collect, { animalId: id })]);
+    expect(replies.filter((r) => r.ok)).toHaveLength(1);
+    expect((await farmRow(t, ANNA))?.goods).toEqual({ milk: 1 });
+  });
 });
 
 describe("renaming", () => {

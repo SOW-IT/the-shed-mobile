@@ -37,14 +37,27 @@ type TiltFeel = {
 // The sensitivity: change these two numbers to tune tilt. Daniel, 2 Dec 2026:
 // "a lot more sensitive so i don't have to tilt much to have full speed".
 // They were 20° and 22° to full speed, with 3° and 4° dead zones.
+// Then, trying 7° in Hop on build 44 (2 Dec, 6:20am): "now hop is too
+// sensitive", so Hop went to 12°, and then (6:24am) "make the dead zone 3deg"
+// and (6:40am) "make full speed on hop 10 deg instead".
 
-/** Hop: a slight lean steers, and 7° is as fast as holding a side. */
-export const HOP_TILT: TiltFeel = { dead: 1.5, full: 7 };
+/** Hop: a slight lean steers, and 10° is as fast as holding a side. */
+export const HOP_TILT: TiltFeel = { dead: 3, full: 10 };
 /**
- * Garden Dash: 8° drifts at full speed. Its dead zone is a little wider than
- * Hop's, since the run's swipes (a jump, a slide, a turn) shake the phone.
+ * Dash: tilt is where you are across the path, not a speed. Level (as the
+ * run started) is the middle, this many degrees either way is the path's far
+ * edge, and in between is a straight line, with no dead zone. Daniel, 2 Dec
+ * 2026: "like a spectrum (like temple run)", "make dash tilt more
+ * sensitive": 5° (the drift it replaces reached full speed at 8°).
  */
-export const CHASE_TILT: TiltFeel = { dead: 2, full: 8 };
+export const CHASE_TILT_EDGE = 5;
+
+/**
+ * Where the tilt holds you across the path, -1 (the far left edge) to 1 (the
+ * far right), in proportion to the tilt from level, capped at the edges.
+ */
+export const positionOf = (roll: number, level: number, edge = CHASE_TILT_EDGE): number =>
+  Math.max(-1, Math.min(1, (roll - level) / edge));
 
 /**
  * How hard the tilt steers, -1 to 1: nothing inside the dead zone, then in

@@ -12,4 +12,7 @@ test("watering leads with the wilt tip, and the numbers come from the farm's own
   expect(text("plant")).toContain("Josh in the Garden");
   expect(text("animals")).toContain("Feed chickens grain and cows hay once a day.");
   expect(text("animals")).toContain("eggs or milk");
+  expect(text("animals")).toContain("tap the egg to pick it up");
+  expect(text("animals")).toContain("Tap a cow with milk and she comes to the fence to be milked.");
+  expect(text("animals")).not.toContain("tap to collect");
 });

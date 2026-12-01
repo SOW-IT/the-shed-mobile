@@ -22,7 +22,7 @@ import {
   worldAt,
 } from "@/lib/games/chase";
 import { touchDown, touchMove } from "@/lib/games/chaseTouch";
-import { CHASE_TILT, tiltNow } from "@/lib/games/tilt";
+import { positionOf } from "@/lib/games/tilt";
 import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
@@ -142,7 +142,7 @@ const HOW_TO: readonly { label: string; how: string; zone?: boolean }[] = [
   { label: "Turn on the colour", how: "swipe the way it bends", zone: true },
 ];
 
-/** Tilting: you drift across the path instead of changing lanes; the rest is the same. */
+/** Tilting: the tilt is where you are across the path, instead of changing lanes; the rest is the same. */
 const HOW_TO_TILT = HOW_TO.map((item) => (item.label === "Lanes" ? { label: "Across the path", how: "tilt the phone" } : item));
 
 /** How to play, on the start card: each move in plain words, and the turn zone's colours, warm to the perfect green. */
@@ -298,7 +298,7 @@ export const ChaseGame = ({
   // A run that starts further in counts its score from there too, so it plays itself `autoplay` points on from its start.
   const startAt = chaseSpeed === undefined ? 0 : distanceAtSpeed(chaseSpeed);
 
-  // Tilt to steer, if chosen and the phone can: you drift across the path
+  // Tilt to steer, if chosen and the phone can: the tilt is where you are across the path
   // (turns, jumps and slides stay on swipes). Level is taken as each run
   // starts, and the sensor runs only while the game is on screen.
   const tiltReady = useTiltAvailable();
@@ -332,11 +332,14 @@ export const ChaseGame = ({
       if (!state) return state;
       let steered = state;
       if (tilting) {
-        // Only a real number steers: anything else holds the line, and is never kept as the level.
-        const read = Number.isFinite(roll.current) ? roll.current : null;
-        const now = tiltNow(read, Number.isFinite(level.current) ? level.current : null, CHASE_TILT);
-        level.current = now.level;
-        steered = withDrift(state, Number.isFinite(now.steer) ? now.steer : 0);
+        // Where the tilt holds you: level (taken as the run started, or at the
+        // sensor's first reading) is the middle. Before any reading, the middle.
+        // Only a real number steers: anything else holds the middle, and is never kept as the level.
+        const reading = Number.isFinite(roll.current) ? roll.current : null;
+        if (reading !== null && !Number.isFinite(level.current)) level.current = reading;
+        const middle = Number.isFinite(level.current) ? level.current : null;
+        const at = reading === null || middle === null ? 0 : positionOf(reading, middle);
+        steered = withDrift(state, Number.isFinite(at) ? at : 0);
       }
       return advance(steered, dt * (corners && !inTurnWindow(state) ? 1 : slow), step);
     });

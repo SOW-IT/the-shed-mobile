@@ -1,4 +1,4 @@
-import { type OtaState, updateRouteFor } from "../../shared/appLinks";
+import { compareVersions, isAppVersion, type OtaState, updateRouteFor } from "../../shared/appLinks";
 import { onRestartFree, restartHeld } from "./restartHold";
 
 export const CHECK_INTERVAL_MS = 15 * 60_000;
@@ -8,6 +8,14 @@ type UpdateButtonKind = "restart" | "store";
 type UpdatePhase = "idle" | "updating" | "ready" | "failed";
 type ServerStatus = "ok" | "recommended" | "required" | undefined;
 
+/**
+ * The top bar's Update button. "restart" whenever an over-the-air update is
+ * on the server for this build. "store" only when the server says the store
+ * has a newer version (`status`, which follows the store alone), the store's
+ * live version, where known, really is newer (`storeNewer`), and no update a
+ * restart would apply is on its way. An over-the-air update this build can't
+ * fetch shows nothing.
+ */
 export const updateButtonFor = ({
   dev,
   web,
@@ -15,6 +23,7 @@ export const updateButtonFor = ({
   status,
   latest,
   targetSeenAt,
+  storeNewer,
 }: {
   dev: boolean;
   web: boolean;
@@ -22,10 +31,11 @@ export const updateButtonFor = ({
   status: ServerStatus;
   latest: string | null;
   targetSeenAt: number | null;
+  storeNewer: boolean;
 }): UpdateButtonKind | null => {
   if (dev || web) return null;
   if (ota?.available) return "restart";
-  if (status !== "recommended" && status !== "required") return null;
+  if (!storeNewer || (status !== "recommended" && status !== "required")) return null;
   return updateRouteFor(latest, ota, targetSeenAt) === "store" ? "store" : null;
 };
 
@@ -37,7 +47,26 @@ const behindListeners = new Set<() => void>();
 export const behindKey = (status: ServerStatus, latest: string | null): string | null =>
   status === "recommended" || status === "required" ? `${status} ${latest ?? ""}` : null;
 
-export const noteBehind = (target: string, now: number): void => {
+/**
+ * The newest over-the-air version, when this one is behind it: the app checks
+ * for it at once instead of at its next regular check. It never leads to the
+ * store.
+ */
+export const otaBehindKey = (version: string | undefined, latestOta: string | null | undefined): string | null =>
+  version && latestOta && isAppVersion(version) && isAppVersion(latestOta) && compareVersions(version, latestOta) < 0
+    ? `ota ${latestOta}`
+    : null;
+
+/**
+ * What the phone notes as behind: the store target and the newest
+ * over-the-air version together, so a new update published while a store
+ * prompt shows still makes it check at once (and the store button waits for
+ * that check, since the update might reach the store's version).
+ */
+export const checkKeyFor = (storeKey: string | null, otaKey: string | null): string | null =>
+  storeKey && otaKey ? `${storeKey} ${otaKey}` : (storeKey ?? otaKey);
+
+export const noteBehind = (target: string, now: number = Date.now()): void => {
   if (behindSeen?.target === target) return;
   behindSeen = { target, at: now };
   behindListeners.forEach((listener) => listener());

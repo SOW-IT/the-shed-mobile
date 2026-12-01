@@ -538,6 +538,17 @@ export const chase = {
   chicken: "#FFFDF6",
   comb: "#D8433A",
   arch: "#FFFDF4",
+  /**
+   * What you jump and what you slide under: a red pole, rim or bar no
+   * scenery uses, a log darker than any path, the shadow a jump casts on
+   * the path, the banner that fills a slide's arch above the bar, and the
+   * light on the path in the gap under it.
+   */
+  jumpRail: "#D8433A",
+  jumpLog: "#6B4128",
+  obstacleShadow: "rgba(40, 28, 18, 0.32)",
+  slideBanner: "rgba(255, 250, 236, 0.72)",
+  slideGap: "rgba(255, 244, 196, 0.75)",
   archLeaf: "#5B9E5F",
   archRose: "#E8829B",
   terraceFence: "#B7845E",

@@ -7,11 +7,14 @@ type AppLink = {
   androidStore: string | null;
 };
 
+/** The production app's App Store id. */
+export const IOS_APP_ID = "6781592871";
+
 export const APP_LINKS: Record<AppVariant, AppLink> = {
   production: {
     scheme: "theshedmobile",
     web: "https://theshed.sow.org.au",
-    iosStore: "https://apps.apple.com/app/id6781592871",
+    iosStore: `https://apps.apple.com/app/id${IOS_APP_ID}`,
     androidStore: "https://play.google.com/store/apps/details?id=au.org.sow.theshed",
   },
   staging: {
@@ -49,6 +52,31 @@ export const isAppVersion = (value: string): boolean => /^\d+\.\d+\.\d+$/.test(v
 type UpdateStatus = "ok" | "recommended" | "required";
 
 type UpdatePolicy = { minimum?: string; recommended?: string };
+
+/**
+ * The version the store prompt aims at: what the store really has live, where
+ * that's looked up (iOS), otherwise the recommended version set by hand
+ * (Android, or iOS before its first lookup). A hand-set version can't push the
+ * prompt past what the store has, since that sends people to a store page
+ * with nothing new on it.
+ */
+export const storeTargetFor = (policy: { recommended?: string; storeLive?: string } | null): string | undefined =>
+  policy?.storeLive ?? policy?.recommended;
+
+/**
+ * Whether the store has something newer than this version. Unknown (no
+ * lookup for this platform) counts as yes, so the hand-set versions decide.
+ */
+export const storeHasNewer = (version: string | undefined, storeLive: string | null | undefined): boolean =>
+  !storeLive || !version || !isAppVersion(version) || compareVersions(version, storeLive) < 0;
+
+/** The live version in an App Store lookup reply (itunes.apple.com/lookup), or null. */
+export const appStoreLookupVersion = (reply: unknown): string | null => {
+  const results = (reply as { results?: unknown } | null)?.results;
+  const first: unknown = Array.isArray(results) ? results[0] : undefined;
+  const version = (first as { version?: unknown } | undefined)?.version;
+  return typeof version === "string" && isAppVersion(version) ? version : null;
+};
 
 export const updateStatusArgs = (platform: "ios" | "android", version: string, otaEnabled: boolean) =>
   otaEnabled ? { platform, version, ota: true as const } : { platform, version };

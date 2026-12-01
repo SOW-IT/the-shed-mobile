@@ -82,9 +82,13 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   animals (`convex/farm.ts`, `convex/animals.ts`), paid for in SOW coins.
 - **Releases**: over-the-air updates (`expo-updates`, applied by restarting
   the app the next time it comes back from the background), an update
-  prompt driven by `appUpdatePolicy` (recommended and minimum store versions
-  set by hand, plus `latestOta`, which follows each production over-the-air
-  update and is only sent to apps that ask with `ota: true`), and app errors
+  prompt driven by `appUpdatePolicy`: the store prompt follows the version
+  the App Store really has live (`storeLive`, looked up hourly from Apple's
+  public lookup by `appInstalls:checkStoreVersions`), or on Android, which
+  has no dependable lookup, the recommended version set by hand; minimum
+  versions are set by hand; and `latestOta`, which follows each production
+  over-the-air update, only makes apps that ask with `ota: true` check for
+  that update at once, never offer the store), and app errors
   reported to the
   `appErrors` table.
 
@@ -424,6 +428,22 @@ exactly (eas-cli refuses to run under any other version), and the EAS
 workflows set up the same one with `eas-version`. To move to a new release,
 change all four together (`scripts/lib/easCliPin.test.mjs` fails if they
 differ) and run `npm install -g eas-cli@<version>` locally.
+
+**Android builds run Gradle gently.** The `preview`, `staging` and
+`production` profiles set `android.gradleCommand` to the usual task plus
+`--no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process`.
+Since the native release with Skia (#696), EAS's standard Android builder
+(4 vCPUs, 16 GB) ran out of memory: with Gradle's parallel mode it compiled
+Skia's and Worklets' C++ for four ABIs at once next to a separate Kotlin
+compiler process, and the kernel killed the Gradle daemon (builds 56 and 57,
+"Gradle build daemon disappeared unexpectedly"). These flags run one module's
+tasks at a time and compile Kotlin inside Gradle's own heap. They live outside
+the native fingerprint, so changing or removing them needs no new store build.
+To see whether they're still needed, drop them from the `staging` profile and
+run a staging Android build without submitting it
+(`npx eas build -p android --profile staging`), which runs the same
+`:app:bundleRelease` task as production: if it finishes, drop them everywhere. A paid plan's `resourceClass: "large"`
+(8 vCPUs, 32 GB, $2 a build instead of $1) would also fix it.
 
 There are two app variants (defined in `app.config.js` + `eas.json`) that
 install side-by-side, so testers can keep production while testing staging:

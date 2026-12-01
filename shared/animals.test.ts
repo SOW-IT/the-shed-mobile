@@ -26,7 +26,7 @@ import {
   randomName,
   stageLabel,
 } from "./animals";
-import { DAY_MS, farmWindow, PEN_OBSTACLES, PENS, penStand, PLOT_OBSTACLES, plotStand, PLOTS, sydneyMidnight } from "./farm";
+import { DAY_MS, farmWindow, milkStand, PEN_OBSTACLES, PENS, penStand, PLOT_OBSTACLES, plotStand, PLOTS, sydneyMidnight } from "./farm";
 import { arrivalSpot, clampTarget } from "./world";
 import { findPath } from "./worldPath";
 
@@ -302,7 +302,10 @@ describe("the backyard layout", () => {
   });
 
   test("you can walk from the back door and from the Garden to every plot and both pen gates", () => {
-    const spots = [...PLOTS.map((plot) => plotStand(plot.index)), penStand("coop"), penStand("barn")];
+    // A cow comes to the fence in the middle of her half of the barn to be milked.
+    const milking = [0.25, 0.75].map(milkStand);
+    for (const spot of milking) expect(clampTarget(spot.x, spot.z, "backyard")).toEqual(spot);
+    const spots = [...PLOTS.map((plot) => plotStand(plot.index)), penStand("coop"), penStand("barn"), ...milking];
     for (const from of [arrivalSpot("home", "backyard"), arrivalSpot("garden", "backyard")]) {
       for (const spot of spots) expect(findPath("backyard", from, clampTarget(spot.x, spot.z, "backyard"), [])).not.toBeNull();
     }
