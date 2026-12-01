@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { isRabbit, plain } from "./lib/coderabbitCoverage.mjs";
+import { greptileCommits, isRabbit, plain } from "./lib/coderabbitCoverage.mjs";
 import { assessSize, reviewedCommits } from "./lib/coderabbitGate.mjs";
 import { backendFirstFindings, describeFinding, parseDiff } from "./lib/deployOrder.mjs";
 import { NOT_CODE, prNumberOf, removedRanges, renderReport, reviewSummary } from "./lib/reviewRetro.mjs";
@@ -75,7 +75,8 @@ for (const { number, title, mergeCommit } of listed) {
   );
   const files = paged(`repos/${owner}/${repo}/pulls/${number}/files?per_page=100`, "[.[] | {filename, status, changes, patch}]");
   const rabbitComments = comments.filter((c) => isRabbit(c.login)).map((c) => ({ text: plain(c.body), body: c.body }));
-  const reviewedShas = reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments });
+  // A big PR's review is CodeRabbit's or, when its slot was taken, Greptile's (AGENTS.md).
+  const reviewedShas = [...reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments }), ...greptileCommits({ reviews, comments })];
   const review = reviewSummary({ comments, reviews, inline, isReviewer, isRabbit, reviewedShas });
   review.unanswered = review.unanswered.map((t) => ({
     path: t.path,

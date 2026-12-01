@@ -101,6 +101,21 @@ describe("helpers", () => {
     expect(classify("src/components/calendar/x.test.ts", { ...map, static: ["**/*.test.ts"] })).toEqual({ kind: "static" });
   });
 
+  test("an area that narrows a wider one takes its files from it", () => {
+    const games = {
+      ...map,
+      areas: {
+        games: { files: ["src/games/**"], routes: ["/games"] },
+        "games-hop": { narrows: ["games"], files: ["src/games/Hop.tsx", "src/world/HopStage.tsx"], routes: ["/games/hop"] },
+        world: { files: ["src/world/**"], routes: ["/world"] },
+      },
+    };
+    expect(classify("src/games/Hop.tsx", games)).toEqual({ kind: "area", areas: ["games-hop"] });
+    expect(classify("src/games/Frame.tsx", games)).toEqual({ kind: "area", areas: ["games"] });
+    expect(classify("src/world/HopStage.tsx", games)).toEqual({ kind: "area", areas: ["games-hop", "world"] });
+    expect(planVerification({ changed: ["src/games/Hop.tsx"], map: games }).routes).toEqual(["/", "/home", "/games/hop"]);
+  });
+
   test("resolveRoutes fills holes and drops routes it can't fill", () => {
     expect(resolveRoutes(["/a/{eventId}", "/b/{checkInToken}", "/c"], { eventId: "e1", checkInToken: null })).toEqual([
       { template: "/a/{eventId}", route: "/a/e1" },
@@ -115,6 +130,14 @@ describe("helpers", () => {
 });
 
 describe("the checked-in feature map", () => {
+  test("an area narrows only areas that exist, and every game's check stays in some area", () => {
+    for (const [name, area] of Object.entries(realMap.areas)) {
+      for (const wider of area.narrows ?? []) expect(realMap.areas[wider], `${name} narrows ${wider}`).toBeDefined();
+    }
+    const listed = new Set(Object.values(realMap.areas).flatMap((area) => area.checks ?? []));
+    for (const name of ["hop", "chase", "crossing", "slicer", "snakes", "swoop-letterbox", "cafe-memory", "arcade-podium"]) expect(listed.has(name), name).toBe(true);
+  });
+
   test("covers every tracked file", () => {
     const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
     expect(tracked.filter((file) => classify(file, realMap).kind === "unmapped")).toEqual([]);
@@ -305,7 +328,8 @@ describe("planRun", () => {
       return { plan, run: planRun({ plan, map: realMap, changed, onMain: false, flags: unset, hasIosCheck: (name) => checks.has(name) }) };
     };
     const game = real(["src/components/games/HopGame.tsx"]);
-    expect(game.plan.areas).toEqual(["games"]);
+    expect(game.plan.areas).toEqual(["games-hop"]);
+    expect(game.plan.routes.every((route) => ["/", "/org"].includes(route) || route.startsWith("/games/hop"))).toBe(true);
     expect(game.run).toMatchObject({ before: false, web: true, ios: true });
     const devotionals = real(["src/components/devotionals/DevotionalEditor.tsx"]);
     expect(devotionals.plan.areas).toEqual(["devotionals"]);

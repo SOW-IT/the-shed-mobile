@@ -80,7 +80,8 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
 import { CafeLayer, CafePicker } from "./CafeGames";
 import { useCafe } from "./useCafe";
-import { inLobbyAt, MahjongLayer, playingAtTable } from "./mahjong/MahjongLayer";
+import { MahjongLayer } from "./mahjong/MahjongLayer";
+import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
 
@@ -492,9 +493,11 @@ export const WorldScreen = ({
 
   const now = world.serverNow();
   const me = world.people.find((p) => p.isMe);
+  // The seat you're sitting on: the mahjong table's lobby and table wait for the sit, not the tap that sends you walking.
+  const sat = useSatIn(me, seatHere(world.place, me?.seat, world.home?.items), world.serverNow);
   // Sitting down at a mahjong table opens its lobby, which closes the arcade: the arcade's card would cover the lobby's buttons (Table 2 is beside the cabinet).
-  if (arcadeOpen && inLobbyAt(mahjong.mine, me?.seat)) setArcadeOpen(false);
-  const mahjongCovers = playingAtTable(mahjong.mine, me?.seat) || (world.place === "cafe" && mahjongWatch !== null);
+  if (arcadeOpen && inLobbyAt(mahjong.mine, sat)) setArcadeOpen(false);
+  const mahjongCovers = playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
   if (editorAsked && me && opening !== "poke") {
     setEditorAsked(false);
     setEditing(true);
@@ -1969,6 +1972,7 @@ export const WorldScreen = ({
       <MahjongLayer
         mahjong={mahjong}
         people={world.people}
+        sat={sat}
         muted={muted}
         serverNow={world.serverNow}
         top={insets.top + TOP_BAR_GAP}

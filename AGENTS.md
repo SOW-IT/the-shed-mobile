@@ -124,9 +124,13 @@ functions as the PR, does not need a new review. Non-big PRs are ready once
 CI and `verify` are green and no CodeRabbit threads are left open.
 
 The **Review gate** workflow posts the status `CodeRabbit review (big PRs)`
-on every head: `pending` while a big PR has no CodeRabbit review covering it,
-`success` otherwise. Don't merge past a pending one: #590 (608 app lines) and
-#594 (383) merged with no review while `pr-status.mjs` said NOT DONE. When
+on every head: `pending` while a big PR has no CodeRabbit or Greptile review
+covering it, `success` otherwise. When CodeRabbit's slot is taken, a Greptile
+review alone covers a big PR (Daniel, 30 Nov 2026: "if coderabbit is too busy,
+just use greptile"); before the gate counted it, #679 was reported BLOCKED
+with a clean Greptile review on its head. Don't merge past a pending one:
+#590 (608 app lines) and #594 (383) merged with no review while
+`pr-status.mjs` said NOT DONE. When
 the size rule is wrong for a PR, label it `big` or `not-big` (the same as
 `pr-status.mjs --big` / `--not-big`) and say why in the PR.
 
@@ -168,7 +172,8 @@ renewing on the 30th), and a comment that names a higher tier (`plus` is 3,
 
 - Greptile is asked only for PRs with more than 400 changed app or Convex
   lines (counted as in CodeRabbit reviews above). Those PRs get CodeRabbit
-  as well. The CodeRabbit rules above still decide CodeRabbit on every PR.
+  as well, unless its slot is taken (the Review gate, above). The CodeRabbit
+  rules above still decide CodeRabbit on every PR.
 - When the orchestrator runs the agents, only it asks either reviewer. An
   agent never comments `@greptileai` or `@coderabbitai`: it says it is ready
   for review and waits.

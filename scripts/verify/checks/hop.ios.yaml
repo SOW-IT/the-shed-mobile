@@ -67,9 +67,10 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-hop-climb15k"
-# The dotted outline (?preview=atN: Hop at a height) part way from dusk to
-# night, where it used to fade into the page, and at night. Read these: the
-# one-bounce platforms' dashes, the tracks and the BEST line all stand out.
+# The dashed strokes (?preview=atN: Hop at a height) part way from dusk to
+# night and at night. Read these: the one-bounce platforms are cream pills
+# with a thin dashed pencil border, as before #688, and the moving platforms'
+# edged tracks stand out.
 - openLink: "theshedmobile://games/hop?preview=at4500"
 - extendedWaitUntil:
     visible:

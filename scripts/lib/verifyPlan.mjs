@@ -1,7 +1,7 @@
 import { matchesGlob } from "node:path";
 
 /**
- * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[] }} Area
+ * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[], narrows?: string[] }} Area
  * @typedef {{
  *   static: string[], core: string[], smoke: string[],
  *   areas: Record<string, Area>, fullOnlyRoutes: string[], nativeFiles?: string[]
@@ -55,13 +55,20 @@ export const SWEEP_TOOLING = [
 export const allRoutes = (map) =>
   unique([...map.smoke, ...Object.values(map.areas).flatMap((area) => area.routes), ...map.fullOnlyRoutes]);
 
-/** Which rule each changed file falls under: static wins, then core, then every matching area. */
+/**
+ * Which rule each changed file falls under: static wins, then core, then every
+ * matching area. An area that `narrows` a wider one takes its files from it: a
+ * file in Hop's own area (which narrows "games") opens Hop's screens, not every
+ * game's, while a games file no game claims still opens the games area.
+ */
 export const classify = (file, map) => {
   if (matchesAny(file, map.static)) return { kind: "static" };
   if (matchesAny(file, map.core)) return { kind: "core" };
-  const areas = Object.entries(map.areas)
+  const matched = Object.entries(map.areas)
     .filter(([, area]) => matchesAny(file, area.files))
     .map(([name]) => name);
+  const narrowed = new Set(matched.flatMap((name) => map.areas[name].narrows ?? []));
+  const areas = matched.filter((name) => !narrowed.has(name));
   return areas.length > 0 ? { kind: "area", areas } : { kind: "unmapped" };
 };
 

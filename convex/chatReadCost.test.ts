@@ -56,6 +56,8 @@ const busyWeek = async () => {
 
 describe("the World's chat over a busy week", () => {
   test("opening the World reads one page, not the week", async () => {
+    // A page is 25 lines: the bounds below grow with it.
+    expect(CHAT_PAGE).toBe(25);
     const { t, roomId } = await busyWeek();
     const open = await readCost(t, PEOPLE[1], api.world.chatLog, { roomId, limit: CHAT_PAGE });
     expect(open.value).toHaveLength(CHAT_PAGE);
