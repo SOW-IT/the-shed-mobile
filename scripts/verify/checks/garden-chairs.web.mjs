@@ -2,6 +2,7 @@
 // The garden table: two people each tap a chair and sit at it, facing it,
 // and a third, in the Garden, sees them both seated with their names. One
 // talks while sitting and stays sitting; tapping the lawn stands them up.
+// The watcher takes the third chair, for a close-up of all three taken.
 // Then `?preview=garden-table`, two made-up people at the table.
 //
 // The World's accessible targets don't take clicks themselves (the stage
@@ -95,6 +96,16 @@ const myPose = (page, want) =>
     .waitForFunction((label) => document.querySelector('[data-testid="world-me"]')?.getAttribute("aria-label") === label, want, { timeout: WALK_MS })
     .then(() => true, () => false);
 const chair = (page, side) => page.getByRole("button", { name: `Garden table, ${side} chair, sit down`, exact: true }).first();
+// A close-up of the table and its three chairs, from where the chairs' targets are.
+const tableShot = async (page, name) => {
+  const boxes = await Promise.all(["far", "left", "right"].map((side) => chair(page, side).boundingBox()));
+  const at = boxes.filter(Boolean).map((box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 }));
+  if (at.length < 3) return failures.push(`no close-up of the table for ${name}: a chair's target is missing`);
+  const xs = at.map((p) => p.x);
+  const ys = at.map((p) => p.y);
+  const clip = { x: Math.min(...xs) - 60, y: Math.min(...ys) - 90, width: Math.max(...xs) - Math.min(...xs) + 120, height: Math.max(...ys) - Math.min(...ys) + 150 };
+  await page.screenshot({ path: `${OUT}/garden-chairs-${name}-close.png`, clip });
+};
 
 try {
   const a = await signedIn(seed.people.admin, 0);
@@ -108,7 +119,12 @@ try {
   if (!(await myPose(a, "You, sitting"))) failures.push(`the far chair didn't seat ${worldNameOf(seed.people.admin)}`);
   await clickMiddle(b, chair(b, "right"));
   if (!(await myPose(b, "You, sitting"))) failures.push(`the right chair didn't seat ${worldNameOf(seed.people.staff)}`);
+  await clickMiddle(watcher, chair(watcher, "left"));
+  if (!(await myPose(watcher, "You, sitting"))) failures.push(`the left chair didn't seat ${worldNameOf(seed.people.leader)}`);
   await settled(watcher);
+  // All three chairs taken, close up: on each, the table covers the sitter's
+  // legs and feet (look at it: the side chairs once had their feet on top).
+  await tableShot(watcher, "full");
 
   // The watcher sees both at the table, each with their name, apart.
   const names = [seed.people.admin, seed.people.staff].map(worldNameOf);
@@ -144,6 +160,8 @@ try {
   if (!(await myPose(a, "You"))) failures.push("tapping the lawn didn't stand you up from a garden chair");
   await lawn(b, 1);
   await myPose(b, "You");
+  await lawn(watcher, 2);
+  await myPose(watcher, "You");
 
   // The preview: two made-up people at the table.
   await a.goto(`${BASE}/world?preview=garden-table`);

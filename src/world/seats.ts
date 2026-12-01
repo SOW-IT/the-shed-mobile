@@ -63,3 +63,16 @@ const SAME_FURNITURE = 1.7;
  */
 export const sameFurniture = (place: Place, a: { id: string; x: number; z: number }, b: { id: string; x: number; z: number }) =>
   homeSeatPiece(a.id) === homeSeatPiece(b.id) && (place === HOME || Math.hypot(a.x - b.x, a.z - b.z) <= SAME_FURNITURE);
+
+/** How far behind their seat someone at the garden table is drawn. */
+const UNDER_THE_TABLE = 0.01;
+
+/**
+ * The depth a seated person is drawn at. The garden table's side chairs stand
+ * level with the table, at its depth, so a sitter there was drawn over it,
+ * legs and feet on the table top. Drawn just behind it, the top and pedestal
+ * cover their legs, as a real table would. The far chair is behind the table
+ * anyway. Only the sitter moves: their name and chat bubble stay at the
+ * seat's own depth, over the table, and nobody standing is sorted differently.
+ */
+export const sitterDepth = (seat: Seat | null, depth: number) => (seat?.id.startsWith("garden-table-") ? depth + UNDER_THE_TABLE : depth);
