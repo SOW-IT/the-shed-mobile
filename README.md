@@ -435,9 +435,10 @@ compiler process, and the kernel killed the Gradle daemon (builds 56 and 57,
 "Gradle build daemon disappeared unexpectedly"). These flags run one module's
 tasks at a time and compile Kotlin inside Gradle's own heap. They live outside
 the native fingerprint, so changing or removing them needs no new store build.
-To see whether they're still needed, drop them from the `preview` profile and
-run an internal APK build (`npx eas build -p android --profile preview`):
-if it finishes, drop them everywhere. A paid plan's `resourceClass: "large"`
+To see whether they're still needed, drop them from the `staging` profile and
+run a staging Android build without submitting it
+(`npx eas build -p android --profile staging`), which runs the same
+`:app:bundleRelease` task as production: if it finishes, drop them everywhere. A paid plan's `resourceClass: "large"`
 (8 vCPUs, 32 GB, $2 a build instead of $1) would also fix it.
 
 There are two app variants (defined in `app.config.js` + `eas.json`) that
