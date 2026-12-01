@@ -64,8 +64,8 @@ export default function GameScreen() {
       : undefined;
   // And Garden Dash with a frame meter (?meter=1): how long each frame took, shown when the run ends.
   const chaseMeter = testBuild && game === "chase" && meter === "1";
-  // And Garden Dash drawn with views where it would use Skia (?renderer=views), to compare the two.
-  const chaseViews = testBuild && game === "chase" && renderer === "views";
+  // And Garden Dash drawn with Skia, which is off by default (?renderer=skia), or with views (?renderer=views), to compare the two.
+  const chaseRenderer = testBuild && game === "chase" && (renderer === "skia" || renderer === "views") ? renderer : undefined;
   // And a Garden Dash practice run that starts where the run goes this fast (?speed=50), to time its frames there.
   const speedTo = Number(speed);
   // And Garden Dash's less-animation scene, whatever the World's setting (?calm=1).
@@ -126,7 +126,7 @@ export default function GameScreen() {
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
       chaseMeter={chaseMeter}
-      chaseViews={chaseViews}
+      chaseRenderer={chaseRenderer}
       chaseSpeed={chaseSpeed}
       chaseCalm={chaseCalm}
       startScore={startScore}
