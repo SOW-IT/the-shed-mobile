@@ -37,12 +37,14 @@ type TiltFeel = {
 // The sensitivity: change these two numbers to tune tilt. Daniel, 2 Dec 2026:
 // "a lot more sensitive so i don't have to tilt much to have full speed".
 // They were 20° and 22° to full speed, with 3° and 4° dead zones.
+// Then, trying 7° in Hop on build 44 (2 Dec, 6:20am): "now hop is too
+// sensitive", so Hop went to 12° with a 2° dead zone.
 
-/** Hop: a slight lean steers, and 7° is as fast as holding a side. */
-export const HOP_TILT: TiltFeel = { dead: 1.5, full: 7 };
+/** Hop: a slight lean steers, and 12° is as fast as holding a side. */
+export const HOP_TILT: TiltFeel = { dead: 2, full: 12 };
 /**
- * Garden Dash: 8° drifts at full speed. Its dead zone is a little wider than
- * Hop's, since the run's swipes (a jump, a slide, a turn) shake the phone.
+ * Garden Dash: 8° drifts at full speed. Its 2° dead zone keeps the run's
+ * swipes (a jump, a slide, a turn) from steering as they shake the phone.
  */
 export const CHASE_TILT: TiltFeel = { dead: 2, full: 8 };
 
