@@ -1,6 +1,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
+import { View } from "react-native";
 import { LoadingState } from "@/components/ui";
 import { E2E_BUILD } from "@/env";
 
@@ -38,5 +39,12 @@ export default function E2eAuthScreen() {
     })();
   }, [email, secret, signout, signIn, signOut, router]);
 
-  return <LoadingState />;
+  // The smoke run waits for this to go (scripts/lib/legacySmoke.mjs): the
+  // sign-in can take a while on a cold test backend, and leaving early
+  // looks signed out.
+  return (
+    <View testID="e2e-auth-busy" style={{ flex: 1 }}>
+      <LoadingState />
+    </View>
+  );
 }
