@@ -111,11 +111,11 @@ for (const size of SIZES) {
       const [shooter, runner] = [await box("games-open-shooter"), await box("games-open-runner")];
       await expect("cards in a row are the same height", shooter && runner && Math.abs(shooter.height - runner.height) < 1);
       const [hop, dashCard] = [await box("games-open-hop"), await box("games-open-chase")];
-      await expect("Garden Dash, quiet, is as tall as Hop beside it with five playing", hop && dashCard && Math.abs(hop.height - dashCard.height) < 1);
+      await expect("Dash, quiet, is as tall as Hop beside it with five playing", hop && dashCard && Math.abs(hop.height - dashCard.height) < 1);
       // A long title wraps rather than pushing the score out of its card.
       const dash = await box("games-open-chase");
       const dashTitle = await box("games-open-chase-title");
-      await expect("Garden Dash's title stays inside its card", dash && dashTitle && dashTitle.x + dashTitle.width <= dash.x + dash.width);
+      await expect("Dash's title stays inside its card", dash && dashTitle && dashTitle.x + dashTitle.width <= dash.x + dash.width);
       await expect("no sideways scroll", page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     } catch (error) {
       failures.push(`${where}: ${String(error).split("\n")[0]}`);

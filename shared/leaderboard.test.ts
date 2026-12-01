@@ -58,7 +58,7 @@ describe("beatenPush", () => {
 
   test("says when they're out of the top 3", () => {
     expect(beatenPush("Ana Lee", "shooter", 4)).toEqual({
-      title: "Ana Lee just beat you in Sky Shooter",
+      title: "Ana Lee just beat you in Shooter",
       body: "You're out of the top 3",
       url: "/games/leaderboard?game=shooter",
     });

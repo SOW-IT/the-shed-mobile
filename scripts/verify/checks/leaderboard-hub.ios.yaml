@@ -10,7 +10,7 @@ appId: au.org.sow.theshed
     id: leaderboard-hub-shooter
 - assertVisible:
     id: leaderboard-hub-runner
-# The seed puts the admin 31st on Mystic Man, and nowhere on Sky Shooter.
+# The seed puts the admin 31st on Mystic Man, and nowhere on Shooter.
 - extendedWaitUntil:
     visible: "You: 31st"
     timeout: 20000
@@ -59,7 +59,7 @@ appId: au.org.sow.theshed
     selected: true
 - takeScreenshot: "${OUT}/check-leaderboard-logo-tap"
 # Nine logos don't fit the panel's width, so the row scrolls to keep Hop's in
-# the middle and Sky Shooter's, the first, is off its left edge (#701 put the
+# the middle and Shooter's, the first, is off its left edge (#701 put the
 # screen in the arcade's narrower panel). Scroll the row back to its start, as
 # a person would, then tap it.
 - swipe:
@@ -69,7 +69,7 @@ appId: au.org.sow.theshed
 - tapOn:
     id: leaderboard-logo-shooter
 - extendedWaitUntil:
-    visible: "Play Sky Shooter"
+    visible: "Play Shooter"
     timeout: 10000
 - assertVisible:
     id: leaderboard-logo-shooter
