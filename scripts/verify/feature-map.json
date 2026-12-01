@@ -316,7 +316,7 @@
         "src/lib/games/{chase,chaseTuning,chaseCorners,chaseCharts,chaseTouch,frameMeter}.ts",
         "src/world/{ChaseStage.tsx,ChaseSkiaStage.tsx,chaseScene.ts,chaseFigurePose.ts}"
       ],
-      "routes": ["/games/chase", "/games/chase?preview=start", "/games/chase?preview=stumble", "/games/chase?preview=jump", "/games/chase?preview=slide", "/games/chase?preview=corner", "/games/chase?preview=dusk", "/games/chase?preview=night", "/games/chase?preview=caught", "/games/chase?preview=pit", "/games/chase?preview=fell", "/games/chase?preview=clean", "/games/chase?preview=fork", "/games/chase?preview=threeway", "/games/chase?preview=turning", "/games/chase?preview=late", "/games/chase?preview=missed", "/games/chase?preview=fast", "/games/chase?preview=forest", "/games/chase?preview=farm", "/games/chase?preview=chain"],
+      "routes": ["/games/chase", "/games/chase?preview=start", "/games/chase?preview=stumble", "/games/chase?preview=jump", "/games/chase?preview=slide", "/games/chase?preview=corner", "/games/chase?preview=dusk", "/games/chase?preview=night", "/games/chase?preview=caught", "/games/chase?preview=pit", "/games/chase?preview=fell", "/games/chase?preview=clean", "/games/chase?preview=fork", "/games/chase?preview=threeway", "/games/chase?preview=turning", "/games/chase?preview=late", "/games/chase?preview=missed", "/games/chase?preview=fast", "/games/chase?preview=forest", "/games/chase?preview=farm", "/games/chase?preview=chain", "/games/chase?preview=fence", "/games/chase?preview=fence-night", "/games/chase?preview=overhead", "/games/chase?preview=overhead-night"],
       "checks": ["chase", "chase-skia", "chase-frames"]
     },
     "games-crossing": {

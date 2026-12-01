@@ -39,6 +39,9 @@ crons.cron("recount attendance members", "15 17 * * *", internal.memberCount.rec
 // it if a scheduled run was ever lost.
 crons.cron("shed world sweep backstop", "23 18 * * *", internal.world.sweep, {});
 
+// The store prompt follows the App Store's live version (appInstalls.ts).
+crons.cron("app store live version", "41 * * * *", internal.appInstalls.checkStoreVersions, {});
+
 crons.cron("backyard farm reminders", "13 * * * *", internal.farm.remind, {});
 
 crons.cron("devotional group reminders", "1 9,10 * * *", internal.devotionalGroups.sendDailyReminders, {});

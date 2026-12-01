@@ -26,8 +26,10 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
   succeeded, to builds whose native fingerprint matches. A failed deploy
   publishes nothing: phones stay on the last release, and Chat says so. Then
   it raises the update policy's `latestOta` so phones on older versions that
-  ask about over-the-air updates restart into it. The recommended and minimum
-  versions (the store prompt) are only set by hand. Backend and app changes
+  ask about over-the-air updates check for it at once; it never sends anyone
+  to the store. The store prompt follows the App Store's live version, looked
+  up hourly (`appInstalls:checkStoreVersions`); Android's recommended version
+  and both minimums are set by hand. Backend and app changes
   ship in one PR; a Convex change must keep released apps working
   (AGENTS.md, "Backend and app ship together").
 - **Phones on an older build**: while the repository variable

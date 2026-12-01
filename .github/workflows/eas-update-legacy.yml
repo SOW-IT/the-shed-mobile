@@ -178,7 +178,10 @@ jobs:
     if: ${{ needs.plan.outputs.any == 'true' && needs.plan.outputs.smoke != '[]' }}
     # GitHub's macOS runners are free for this public repository. The older
     # app takes about 30 to 40 minutes to build the first time and is cached
-    # by commit; each run after that is about 15 minutes.
+    # by commit; each run after that is about 15 minutes. A job GitHub finds
+    # no macOS runner for is cancelled by GitHub after about 15 minutes
+    # ("not acquired by Runner"); no setting here waits longer, so re-run
+    # the failed jobs.
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
@@ -226,8 +229,31 @@ jobs:
         with:
           path: .legacy-app
           key: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}-macos-26
+      # A run started by EAS Update (a workflow_run on main) can read the cache
+      # but not write to it ("cache write denied: token has no writable
+      # scopes"), so on main the app is also kept as this run's artifact: a
+      # re-run of a failed job takes it from there instead of building it
+      # again for 30 to 40 minutes.
+      - name: Take the older app from an earlier attempt of this run
+        id: old-app-artifact
+        if: steps.old-app.outputs.cache-hit != 'true' && github.run_attempt != '1'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
+          path: .legacy-app-tar
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Unpack the older app
+        id: old-app-unpacked
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-artifact.outcome == 'success'
+        run: |
+          mkdir -p .legacy-app
+          tar -xf .legacy-app-tar/legacy-app.tar -C .legacy-app
+          ls -d .legacy-app/*.app
+          echo "ok=true" >> "$GITHUB_OUTPUT"
       - name: Build the older app for the simulator
-        if: steps.old-app.outputs.cache-hit != 'true'
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
         working-directory: .legacy-old
         timeout-minutes: 60
         env:
@@ -245,11 +271,24 @@ jobs:
           mkdir -p ../.legacy-app
           cp -R build/Build/Products/Release-iphonesimulator/*.app ../.legacy-app/
       - name: Save the older app
-        if: steps.old-app.outputs.cache-hit != 'true'
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
+        continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .legacy-app
           key: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}-macos-26
+      # tar keeps the app's executable bits, which an artifact's zip drops.
+      - name: Pack the older app for a re-run
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
+        run: tar -cf legacy-app.tar -C .legacy-app .
+      - name: Keep the older app for a re-run
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
+          path: legacy-app.tar
+          retention-days: 3
 
       - run: npm ci
       - name: Restore the local Convex backend binary
