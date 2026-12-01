@@ -2,28 +2,29 @@ import { useOffline } from "@/hooks/useOffline";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
 import { bestFigures } from "@/lib/games/leaderboardHub";
+import { cardPlayingLines, fittingLine } from "@/lib/games/playingCard";
+import { menuBack, type LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
-import { GAME_IDS, GAME_INFO, playingLine, type GameId } from "../../../shared/games";
+import { GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
 import { shortName } from "../../../shared/names";
 import { useSavedNames } from "./useSavedNames";
 import { CoinCounter } from "./CoinCounter";
 import { GoldCoin } from "./GoldCoin";
 import { useAvatarArt, usePreloadAvatarArt } from "./GameCharacter";
 import { FocusedStatusBar } from "./FocusedStatusBar";
+import { LeaderboardScreen } from "./LeaderboardMenu";
 import { OnlineBanner } from "./OnlineBanner";
 import { GAME_ICONS } from "./gameIcons";
 import { useNowPlaying, type NowPlaying } from "./usePlayingNow";
 
 const { hud, glass, gold } = worldColours;
-
-type GamesTarget = GameId | "leaderboard";
 
 /** The World's panels let the garden show through, blurred, on the web. */
 const blurBehind = (Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {}) as unknown as ViewStyle;
@@ -97,6 +98,8 @@ export const GamesPanelHeader = ({
   icon = "game-controller",
   onBack,
   backLabel = "Go back",
+  titleTestID,
+  backTestID = "games-panel-back",
 }: {
   title: string;
   children?: ReactNode;
@@ -105,6 +108,8 @@ export const GamesPanelHeader = ({
   /** A back arrow in place of the badge, for a panel showing a page under its first. */
   onBack?: () => void;
   backLabel?: string;
+  titleTestID?: string;
+  backTestID?: string;
 }) => (
   <Animated.View style={[styles.header, style]}>
     {onBack ? (
@@ -112,7 +117,7 @@ export const GamesPanelHeader = ({
         onPress={onBack}
         accessibilityRole="button"
         accessibilityLabel={backLabel}
-        testID="games-panel-back"
+        testID={backTestID}
         style={({ pressed }) => [styles.panelBack, pressed && styles.pressed]}
       >
         <View style={styles.glassRound}>
@@ -124,7 +129,7 @@ export const GamesPanelHeader = ({
         <Ionicons name={icon} size={18} color={hud.onAccent} />
       </View>
     )}
-    <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+    <Text style={styles.title} accessibilityRole="header" numberOfLines={1} testID={titleTestID}>
       {title}
     </Text>
     <View style={styles.grow} />
@@ -133,15 +138,28 @@ export const GamesPanelHeader = ({
 );
 
 const FACE = 26;
+/** A card's logo badge, and how far it hangs out past the card's corner. */
+const BADGE = 28;
+const BADGE_OUT = 8;
 
-/** Who's in a game right now: their World faces (a card says their names aloud, in its label). */
+/** About how wide a character of the playing line is, to choose the sentence that fits. */
+const PLAYING_CHAR = 7;
+
+/**
+ * Who's in a game right now: up to three World faces overlapping, the newest
+ * in front, then who in words ("Sam and 3 others are playing"), on one line.
+ * The card says the whole sentence aloud, in its label.
+ */
 const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (name: string) => string; testID: string }) => {
   const art = useAvatarArt(entry.players.some((p) => p.look !== null));
+  const [room, setRoom] = useState(0);
+  const lines = cardPlayingLines(entry.players.map((p) => nameOf(p.name)), entry.count, entry.more);
+  const shown = entry.players.slice(0, PLAYING_SHOWN);
   return (
-    <View style={styles.playing} testID={testID}>
+    <View style={styles.playing} testID={testID} importantForAccessibility="no-hide-descendants">
       <View style={styles.faces}>
-        {entry.players.map((p, i) => (
-          <View key={p.id} style={[styles.face, i > 0 && styles.faceOver]}>
+        {shown.map((p, i) => (
+          <View key={p.id} style={[styles.face, i > 0 && styles.faceOver, { zIndex: shown.length - i }]}>
             {art && p.look ? (
               <art.CharacterHead look={p.look} size={FACE - 4} />
             ) : (
@@ -150,6 +168,16 @@ const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (nam
           </View>
         ))}
       </View>
+      {lines.length > 0 ? (
+        <Text
+          style={styles.playingText}
+          numberOfLines={1}
+          onLayout={(e) => setRoom(e.nativeEvent.layout.width)}
+          testID={`${testID}-line`}
+        >
+          {room > 0 ? fittingLine(lines, room, PLAYING_CHAR) : lines.at(-1)}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -237,8 +265,10 @@ type Card = {
 };
 
 /**
- * One game in the grid: its icon and name on the left, and at the top right
- * your best with your place on its board under it. The whole card is the button.
+ * One game in the grid. Its logo hangs off the card's top left corner, like
+ * a badge. Then its name, with your best on the same line at the right and
+ * your place on its board under that, and under the name who's playing now.
+ * The whole card is the button.
  */
 const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
   const { figures } = card;
@@ -255,9 +285,10 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
         style={({ pressed }) => [styles.card, pressed && styles.rowPressed]}
       >
         <View style={styles.cardTop}>
-          <View style={styles.icon}>
-            <Ionicons name={card.icon} size={19} color={glass.text} />
-          </View>
+          {/* A long name wraps to a second line before anything shrinks; the score keeps its width. */}
+          <Text style={styles.cardTitle} numberOfLines={2} testID={`${card.testID}-title`}>
+            {card.title}
+          </Text>
           {figures ? (
             <View style={styles.figures}>
               <Text style={styles.cardBest} numberOfLines={1} testID={`${card.testID}-best`}>
@@ -271,10 +302,10 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
             </View>
           ) : null}
         </View>
-        <Text style={styles.cardTitle} numberOfLines={2}>
-          {card.title}
-        </Text>
-        {card.playing ? <View style={styles.cardPlaying}>{card.playing}</View> : null}
+        {card.playing ?? null}
+        <View style={styles.cardBadge} pointerEvents="none" testID={`${card.testID}-badge`}>
+          <Ionicons name={card.icon} size={15} color={hud.onAccent} />
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -373,25 +404,51 @@ export const GamesNotice = ({ children, testID }: { children: ReactNode; testID?
 /**
  * The Games list on its own screen, dressed like the World: its chips along
  * the top (back, your coins, the leaderboard) and the games in a glass panel
- * over the garden's sky.
+ * over the garden's sky. The leaderboard turns the screen over to the same
+ * menu as the World's arcade, and it stays there under a game played from it.
  */
 export const GamesMenu = ({
   onOpen,
   onBack,
   intro,
   onGarden,
+  board: heldBoard,
+  onBoard,
 }: {
-  onOpen: (target: GamesTarget | "cafe") => void;
+  onOpen: (target: GameId | "cafe") => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
   onGarden?: () => void;
+  /**
+   * The leaderboard page showing, for a host that unmounts the menu while a
+   * game is open (the offline games), so back from the game finds it again.
+   */
+  board?: LeaderboardView | null;
+  onBoard?: (board: LeaderboardView | null) => void;
 }) => {
   const insets = useSafeAreaInsets();
   const offline = useOffline();
   const garden = onGarden && !offline ? onGarden : undefined;
   const online = useWorldOnline(!!garden);
   const nameOf = useSavedNames();
+  const [ownBoard, setOwnBoard] = useState<LeaderboardView | null>(null);
+  const board = onBoard ? (heldBoard ?? null) : ownBoard;
+  const setBoard = onBoard ?? setOwnBoard;
+  if (board !== null) {
+    return (
+      <LeaderboardScreen
+        view={board}
+        onView={setBoard}
+        onBack={() => {
+          const back = menuBack(board);
+          setBoard(back === "out" ? null : back);
+        }}
+        backLabel={board === "hub" ? "Back to the Games list" : "Back to the leaderboard"}
+        onPlay={onOpen}
+      />
+    );
+  }
   return (
     <View style={styles.screen} testID="games-menu">
       {/* The page is daylight in both themes, like the World. */}
@@ -418,7 +475,7 @@ export const GamesMenu = ({
             </Pressable>
           ) : null}
           <View style={styles.grow} />
-          <GamesActions onLeaderboard={() => onOpen("leaderboard")} />
+          <GamesActions onLeaderboard={() => setBoard("hub")} />
         </View>
         {intro}
         <View style={[styles.panel, blurBehind]}>
@@ -466,7 +523,8 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
   rowNote: { fontSize: 12.5, color: glass.muted, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  playing: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  playing: { flexDirection: "row", alignItems: "center", gap: 6 },
+  playingText: { flex: 1, fontSize: 12, color: glass.text, fontWeight: "700" },
   faces: { flexDirection: "row" },
   face: {
     width: FACE,
@@ -484,17 +542,29 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: worldColours.lawn },
   dotOff: { backgroundColor: glass.muted },
   statusText: { fontSize: 12, color: glass.text, fontWeight: "800" },
-  gridRow: { flexDirection: "row", gap: 6 },
+  // Room above each row for its cards' badges, which hang off their corners.
+  gridRow: { flexDirection: "row", gap: 6, paddingTop: BADGE_OUT },
   cardSlot: { flex: 1, flexBasis: 0 },
-  card: { flex: 1, minHeight: 88, gap: 8, padding: 10, borderRadius: 16, backgroundColor: glass.row },
-  cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 6 },
-  figures: { flexShrink: 1, alignItems: "flex-end" },
+  card: { flex: 1, minHeight: 64, gap: 8, padding: 10, borderRadius: 16, backgroundColor: glass.row },
+  cardBadge: {
+    position: "absolute",
+    top: -BADGE_OUT,
+    left: -BADGE_OUT,
+    width: BADGE,
+    height: BADGE,
+    borderRadius: BADGE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: hud.accent,
+    borderWidth: 2,
+    borderColor: glass.panelSolid,
+  },
+  // The name starts clear of the badge.
+  cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 6, paddingLeft: BADGE - BADGE_OUT },
+  figures: { flexShrink: 0, alignItems: "flex-end" },
   cardBest: { fontFamily: fonts.display, fontSize: 16, color: glass.text, fontVariant: ["tabular-nums"] },
   cardPlace: { fontSize: 12.5, color: glass.muted, fontWeight: "800" },
-  // Right under the icon, so the names in a row line up whatever else a card holds.
-  cardTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
-  // Who's playing sinks to the card's foot.
-  cardPlaying: { marginTop: "auto" },
+  cardTitle: { flexShrink: 1, fontFamily: fonts.display, fontSize: 16, color: glass.text },
   waiting: { fontSize: 12.5, lineHeight: 17, color: glass.muted, fontWeight: "600", paddingHorizontal: 6, paddingTop: 4 },
   notice: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.card, ...ink },
   noticeText: { fontFamily: fonts.display, fontSize: 14, color: hud.forest },
