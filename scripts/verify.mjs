@@ -814,13 +814,14 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
 });
 
 /**
- * A flow run before each iOS check: back to the upright home screen, then the
- * device to landscape and back, so Maestro reads an upright screen even when
- * the last check failed with a sideways game open.
+ * A flow run before each iOS check: the device to landscape and back, so
+ * Maestro reads the screen size afresh. It doesn't open a screen: leaving one
+ * can ask "Are you sure you want to leave?", and that would block every check
+ * after it.
  */
 const orientationReset = (work) => {
   const file = join(work, "orientation-reset.yaml");
-  writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- openLink: "theshedmobile://"\n- waitForAnimationToEnd:\n    timeout: 5000\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n`);
+  writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n`);
   return file;
 };
 

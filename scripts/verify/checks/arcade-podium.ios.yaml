@@ -46,6 +46,8 @@ onFlowComplete:
 - takeScreenshot: "${OUT}/check-arcade-game"
 - tapOn: "Back to the games"
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: world-stage

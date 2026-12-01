@@ -50,6 +50,8 @@ onFlowComplete:
     timeout: 30000
 - openLink: "theshedmobile://notifications"
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Notifications"
     timeout: 20000

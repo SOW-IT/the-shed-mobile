@@ -65,6 +65,8 @@ onFlowComplete:
 - tapOn:
     id: game-over-back
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-runner
@@ -107,6 +109,8 @@ onFlowComplete:
 - tapOn:
     id: game-over-back
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-glider
@@ -147,6 +151,8 @@ onFlowComplete:
     timeout: 60000
 - openLink: "theshedmobile://notifications"
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Notifications"
     timeout: 20000
