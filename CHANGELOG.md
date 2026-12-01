@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.87] - 2026-12-01
+
+### Changed
+- The World: everyone at the Garden's arcade stands on a spot of their own beside it, facing the cabinet, with their name over them, instead of all on the one spot on top of each other. There are six spots in two rows, front row first; a seventh person goes round again, a little behind and to the side, in the gap beside someone. Each person there can be tapped on their own, and the cabinet stays clear to tap. Two people who arrive at once and pick the same spot sort it out by themselves: one moves to the next free spot.
+- The World: opening the arcade from a link while you're elsewhere in the Garden walks you over to a free spot by it, so everyone sees you there. Coming back from a game, you're still on your spot.
+
 ## [2.14.86] - 2026-12-01
 
 ### Added
