@@ -320,7 +320,7 @@ real:
 | Invite Members | Dara, Eli and Fern can be invited; the members and invitees are listed as already there. |
 | `/attendance/merges` | Two people on staff who look like a member (the same name; a shortened first name), and two pairs of members of the same name. |
 | The World's notice board | Three notices. |
-| The admin's backyard | Six plots: lettuce ready to pick, a carrot on its first day, a thirsty tomato, a wilted strawberry. A coop with a hen (an egg to collect) and a chick, a barn with a calf. |
+| The admin's backyard | Six plots: lettuce ready to pick, a carrot on its first day, a thirsty tomato, a wilted strawberry. A coop with a hen (an egg laid on the ground) and a chick, a barn with a calf and a grown cow (milk ready). |
 | The admin's home | One of each seat (as before). |
 
 Three rules keep it the same on every run:
