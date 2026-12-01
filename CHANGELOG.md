@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.93] - 2026-12-02
+
+### Changed
+- Tilt steers with a much smaller lean: full speed at 7° in Hop (was 20°) and 8° in Garden Dash (was 22°), with dead zones of 1.5° and 2° (were 3° and 4°). Level is still whatever angle you hold the phone at when the run starts.
+
+### Fixed
+- At the Garden's table, someone on a side chair now has their legs and feet under the table, not on top of it.
+
 ## [2.14.92] - 2026-12-02
 
 ### Added
