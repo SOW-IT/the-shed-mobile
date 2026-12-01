@@ -101,23 +101,32 @@ const authDone = () => [
 const absent = (entry) =>
   entry.startsWith("id:") ? ["- assertNotVisible:", `    id: ${yaml(entry.slice(3))}`] : ["- assertNotVisible:", `    text: ${yaml(entry)}`];
 
+// The title of iOS's "Open in “The SHED”?" dialog for a link to the app's own scheme.
+const OPEN_IN = "Open in .*";
+
 export const smokeFlow = ({ games, secret, missing = {}, profile = "production" }) => {
   const app = APPS[profile];
   if (!app) throw new Error(`No app for the ${profile} build profile.`);
   // On a freshly erased simulator iOS asks "Open in “The SHED”?" for a link
   // to the app's own scheme, and the link waits behind it. Say Open when it
-  // asks; once allowed it usually stops asking.
+  // asks; once allowed it usually stops asking. A tap while the dialog is
+  // still sliding in can miss it and leave it up, hiding the app (main's run
+  // 46733982030 failed that way twice), so wait for it to settle and tap
+  // again for as long as it stays.
   const link = (path) =>
     [
       `- openLink: ${yaml(`${app.scheme}://${path}`)}`,
       "- extendedWaitUntil:",
-      '    visible: "Open"',
+      `    visible: ${yaml(OPEN_IN)}`,
       "    timeout: 3000",
       "    optional: true",
-      "- runFlow:",
-      "    when:",
-      '      visible: "Open"',
+      "- repeat:",
+      "    while:",
+      `      visible: ${yaml(OPEN_IN)}`,
+      "    times: 5",
       "    commands:",
+      "      - waitForAnimationToEnd:",
+      "          timeout: 2000",
       '      - tapOn: "Open"',
     ].join("\n");
   const lines = [
