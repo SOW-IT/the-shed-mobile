@@ -869,9 +869,24 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         // screen (#696). Turning the device to landscape and back makes it
         // look again, so each check starts from an upright screen. A reset
         // that fails fails the check, before it runs on a stale screen.
-        const reset = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), orientationReset(work)], {
+        const resetOnce = () => runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), orientationReset(work)], {
           cwd: work, env: maestroEnv, timeout: 60_000,
         });
+        let reset = await resetOnce();
+        // The reset's setOrientation PORTRAIT can hang after some checks end
+        // on the World (arcade-podium after Mystic Man, backyard-chat), and
+        // so did every reset after it in the phase: 8 of 11 World checks
+        // didn't run (2 Dec 2026). The cause isn't known yet. So once: a
+        // fresh driver and a fresh launch of the app from Metro, then the
+        // reset again.
+        if (reset.timedOut) {
+          log(`${name}: the upright reset hung; restarting Maestro's driver and the app, then resetting again`);
+          await stopDriver(udid);
+          spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID], { timeout: 20_000 });
+          sh("xcrun", ["simctl", "openurl", udid, devClientUrl], { timeout: 60_000 });
+          await sleep(15_000);
+          reset = await resetOnce();
+        }
         if (reset.status !== 0) {
           const resetLog = join(work, `logs/check-${name}-ios-reset${attempt > 1 ? `-${attempt}` : ""}.log`);
           writeFileSync(resetLog, `${reset.stdout}\n${reset.stderr}`);
