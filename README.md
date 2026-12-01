@@ -425,6 +425,22 @@ workflows set up the same one with `eas-version`. To move to a new release,
 change all four together (`scripts/lib/easCliPin.test.mjs` fails if they
 differ) and run `npm install -g eas-cli@<version>` locally.
 
+**Android builds run Gradle gently.** The `preview`, `staging` and
+`production` profiles set `android.gradleCommand` to the usual task plus
+`--no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process`.
+Since the native release with Skia (#696), EAS's standard Android builder
+(4 vCPUs, 16 GB) ran out of memory: with Gradle's parallel mode it compiled
+Skia's and Worklets' C++ for four ABIs at once next to a separate Kotlin
+compiler process, and the kernel killed the Gradle daemon (builds 56 and 57,
+"Gradle build daemon disappeared unexpectedly"). These flags run one module's
+tasks at a time and compile Kotlin inside Gradle's own heap. They live outside
+the native fingerprint, so changing or removing them needs no new store build.
+To see whether they're still needed, drop them from the `staging` profile and
+run a staging Android build without submitting it
+(`npx eas build -p android --profile staging`), which runs the same
+`:app:bundleRelease` task as production: if it finishes, drop them everywhere. A paid plan's `resourceClass: "large"`
+(8 vCPUs, 32 GB, $2 a build instead of $1) would also fix it.
+
 There are two app variants (defined in `app.config.js` + `eas.json`) that
 install side-by-side, so testers can keep production while testing staging:
 
