@@ -54,6 +54,12 @@ type GameScreenProps = {
   chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
   /** Test builds only: a Garden Dash run that times its frames. */
   chaseMeter?: boolean;
+  /** Test builds only: Garden Dash drawn with views even where Skia could draw it. */
+  chaseViews?: boolean;
+  /** Test builds only: a Garden Dash practice run that starts where the run goes at this speed. */
+  chaseSpeed?: number;
+  /** Test builds only: Garden Dash's less-animation scene, whatever the setting. */
+  chaseCalm?: boolean;
 };
 
 export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {

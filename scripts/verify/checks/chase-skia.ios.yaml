@@ -1,0 +1,438 @@
+appId: au.org.sow.theshed
+---
+# Garden Dash drawn by Skia beside the same moment drawn with views
+# (?renderer=views, test builds only), for each world, a corner, a fork, a
+# pit, a stream, an obstacle chain, the figures squashed, tipped and hugging,
+# dusk and night, and the less-animation scene (?calm=1). Each pair should
+# look the same: read the screenshots side by side. The Skia board waits
+# for chase-skia: until the figures are snapshotted it is the views.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 30000
+# The start.
+- openLink: "theshedmobile://games/chase?preview=start"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-start"
+- openLink: "theshedmobile://games/chase?preview=start&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-start"
+# A corner.
+- openLink: "theshedmobile://games/chase?preview=corner"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-corner"
+- openLink: "theshedmobile://games/chase?preview=corner&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-corner"
+# A fork.
+- openLink: "theshedmobile://games/chase?preview=fork"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-fork"
+- openLink: "theshedmobile://games/chase?preview=fork&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-fork"
+# Beside a pit.
+- openLink: "theshedmobile://games/chase?preview=pit"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-pit"
+- openLink: "theshedmobile://games/chase?preview=pit&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-pit"
+# Over a stream.
+- openLink: "theshedmobile://games/chase?preview=jump"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-jump"
+- openLink: "theshedmobile://games/chase?preview=jump&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-jump"
+# An obstacle chain.
+- openLink: "theshedmobile://games/chase?preview=chain"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-chain"
+- openLink: "theshedmobile://games/chase?preview=chain&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-chain"
+# A slide (squashed).
+- openLink: "theshedmobile://games/chase?preview=slide"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-slide"
+- openLink: "theshedmobile://games/chase?preview=slide&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-slide"
+# A stumble (tipped).
+- openLink: "theshedmobile://games/chase?preview=stumble"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-stumble"
+- openLink: "theshedmobile://games/chase?preview=stumble&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-stumble"
+# The Forest.
+- openLink: "theshedmobile://games/chase?preview=forest"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-forest"
+- openLink: "theshedmobile://games/chase?preview=forest&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-forest"
+# The Farm.
+- openLink: "theshedmobile://games/chase?preview=farm"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-farm"
+- openLink: "theshedmobile://games/chase?preview=farm&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-farm"
+# Dusk.
+- openLink: "theshedmobile://games/chase?preview=dusk"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-dusk"
+- openLink: "theshedmobile://games/chase?preview=dusk&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-dusk"
+# Night.
+- openLink: "theshedmobile://games/chase?preview=night"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-night"
+- openLink: "theshedmobile://games/chase?preview=night&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-night"
+# The group hug.
+- openLink: "theshedmobile://games/chase?preview=caught"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-caught"
+- openLink: "theshedmobile://games/chase?preview=caught&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-caught"
+# The less-animation scene.
+- openLink: "theshedmobile://games/chase?preview=start&calm=1"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-skia-calm"
+- openLink: "theshedmobile://games/chase?preview=start&calm=1&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+# The views stage itself, not the loading board between the two.
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-chase-views-calm"
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000

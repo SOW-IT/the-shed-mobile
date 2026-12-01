@@ -1,0 +1,213 @@
+appId: au.org.sow.theshed
+---
+# Garden Dash's frame times, drawn by Skia and then with views
+# (?renderer=views), on practice runs that play themselves (test builds
+# only, never saved) with the frame meter on (?meter=1): from the start, from
+# where the run goes at speed 30, and at speed 50 (?speed=, a run an hour
+# long to get there by playing). Each ends by missing a corner, and the
+# card's meter shows each part of the run's average, 95th percentile and
+# worst frame and the share dropped. Read them in the screenshots. A
+# simulator's numbers are its own: compare the two renderers, not a phone.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 30000
+- openLink: "theshedmobile://games/chase?autoplay=500&meter=1"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# Skia draws this run, with its figures ready, so no swap from the views lands inside it.
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- assertVisible:
+    id: chase-meter
+- takeScreenshot: "${OUT}/check-chase-frames-skia-start"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000
+- openLink: "theshedmobile://games/chase?autoplay=500&speed=30&meter=1"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# Skia draws this run, with its figures ready, so no swap from the views lands inside it.
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- assertVisible:
+    id: chase-meter
+- takeScreenshot: "${OUT}/check-chase-frames-skia-speed30"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000
+- openLink: "theshedmobile://games/chase?autoplay=800&speed=50&meter=1"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# Skia draws this run, with its figures ready, so no swap from the views lands inside it.
+- extendedWaitUntil:
+    visible:
+      id: chase-skia
+    timeout: 30000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- assertVisible:
+    id: chase-meter
+- takeScreenshot: "${OUT}/check-chase-frames-skia-speed50"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000
+- openLink: "theshedmobile://games/chase?autoplay=500&meter=1&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# The views draw this run: no Skia canvas, and the views board itself.
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- assertVisible:
+    id: chase-meter
+- takeScreenshot: "${OUT}/check-chase-frames-views-start"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000
+- openLink: "theshedmobile://games/chase?autoplay=500&speed=30&meter=1&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# The views draw this run: no Skia canvas, and the views board itself.
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- assertVisible:
+    id: chase-meter
+- takeScreenshot: "${OUT}/check-chase-frames-views-speed30"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000
+- openLink: "theshedmobile://games/chase?autoplay=800&speed=50&meter=1&renderer=views"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+# The views draw this run: no Skia canvas, and the views board itself.
+- extendedWaitUntil:
+    notVisible:
+      id: chase-skia
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: chase-board
+    timeout: 30000
+# Below the start card: its middle is the character picker.
+- tapOn:
+    point: "50%, 94%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: game-over-back
+    timeout: 120000
+- assertVisible:
+    id: chase-meter
+- takeScreenshot: "${OUT}/check-chase-frames-views-speed50"
+- tapOn:
+    id: game-over-back
+- extendedWaitUntil:
+    visible:
+      id: games-open-chase
+    timeout: 20000

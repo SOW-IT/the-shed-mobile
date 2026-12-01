@@ -145,6 +145,9 @@ const CHASE_FRAMES = ["stride-a", "stride-b", "hug"] as const;
 /** A figure's height in its own units (CHASE_FIGURE_S pixels each). */
 export const chaseFigureHeight = (look: Look) => figureTop(look, UP);
 
+/** The box a Garden Dash figure is drawn in, in pixels, its foot at the bottom middle. */
+export const chaseFigureBox = (look: Look) => ({ width: Math.ceil(CHASE_FIGURE_S * 2.6), height: Math.ceil(chaseFigureHeight(look) * CHASE_FIGURE_S) });
+
 /**
  * Garden Dash's runner or a chaser: two running frames a half stride apart,
  * and the hug (the Cheer emote), at a heading (π is from behind). Drawn once
@@ -164,8 +167,7 @@ export const ChaseFigure = memo(function ChaseFigure({
   hugging: boolean;
   airborne: boolean;
 }) {
-  const height = Math.ceil(chaseFigureHeight(look) * CHASE_FIGURE_S);
-  const width = Math.ceil(CHASE_FIGURE_S * 2.6);
+  const { width, height } = chaseFigureBox(look);
   const frames = useMemo(
     () => [
       ...STRIDE_PHASES.map((phase) => (
@@ -186,6 +188,20 @@ export const ChaseFigure = memo(function ChaseFigure({
     </View>
   );
 });
+
+/**
+ * One of ChaseFigure's drawings on its own (0 and 1 the running frames, 2
+ * the hug), the same size, for a renderer that draws each figure once as a
+ * picture and places that.
+ */
+export const ChaseFigureFrame = ({ look, heading, frame }: { look: Look; heading: number; frame: 0 | 1 | 2 }) => {
+  const { width, height } = chaseFigureBox(look);
+  return frame === 2 ? (
+    <Figure look={look} width={width} height={height} heading={heading} doing={CHEER} />
+  ) : (
+    <Figure look={look} width={width} height={height} heading={heading} stridePhase={STRIDE_PHASES[frame]} />
+  );
+};
 
 /**
  * Crossing's hopper, or Josh on his mower: the whole figure standing,
