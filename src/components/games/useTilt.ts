@@ -64,10 +64,11 @@ export const useControls = (game: keyof typeof CONTROLS) => {
 /**
  * The phone's sideways roll in degrees, smoothed, read from the accelerometer
  * while `on` and the app is in front; the sensor stops otherwise, to save the
- * battery. The game reads `.current` each frame.
+ * battery. The game reads `.current` each frame: null until the sensor's
+ * first reading, so a level is never taken from a reading that wasn't made.
  */
 export const useTilt = (on: boolean) => {
-  const roll = useRef(0);
+  const roll = useRef<number | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState === "active");
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => setForeground(state === "active"));
@@ -85,13 +86,14 @@ export const useTilt = (on: boolean) => {
         const now = Date.now();
         const next = rollOf(gravity);
         // The first reading is taken as it is, so the level taken at a run's start is right away true.
-        roll.current = last === null ? next : smooth(roll.current, next, (now - last) / 1000);
+        roll.current = last === null || roll.current === null ? next : smooth(roll.current, next, (now - last) / 1000);
         last = now;
       });
     });
     return () => {
       live = false;
       subscription?.remove();
+      roll.current = null;
     };
   }, [on, foreground]);
   return roll;

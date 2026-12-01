@@ -29,6 +29,8 @@ onFlowComplete:
     timeout: 30000
 - tapOn:
     id: games-open-runner
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
@@ -73,6 +75,8 @@ onFlowComplete:
 # Swoop.
 - tapOn:
     id: games-open-glider
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: ".*to start.*"
@@ -110,6 +114,8 @@ onFlowComplete:
 # Slicer, whose swipes start anywhere: a run that plays itself.
 - tapOn:
     id: games-open-slicer
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Tap to start"

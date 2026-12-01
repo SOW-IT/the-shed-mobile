@@ -22,10 +22,11 @@ const edges = Platform.OS === "ios" ? requireOptionalNativeModule<EdgesModule>("
 const HOME = Platform.OS === "ios" && Platform.isPad ? LOCK.DEFAULT : LOCK.PORTRAIT_UP;
 
 let holds = 0;
+let uprightHolds = 0;
 
 const apply = () => {
   const landscape = holds > 0;
-  orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : HOME).catch(() => undefined);
+  orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : uprightHolds > 0 ? LOCK.PORTRAIT_UP : HOME).catch(() => undefined);
   edges?.setDeferred(landscape);
 };
 
@@ -44,6 +45,22 @@ export const useLandscape = (on: boolean) => {
     apply();
     return () => {
       holds -= 1;
+      apply();
+    };
+  }, [on]);
+};
+
+/**
+ * While `on`, an iPad is held upright too (a phone already is), so tilt reads
+ * the screen's left and right from the device's own x axis.
+ */
+export const useUpright = (on: boolean) => {
+  useEffect(() => {
+    if (!on) return;
+    uprightHolds += 1;
+    apply();
+    return () => {
+      uprightHolds -= 1;
       apply();
     };
   }, [on]);

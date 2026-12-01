@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHASE_TILT, HOP_TILT, rollOf, smooth, steerOf } from "./tilt";
+import { CHASE_TILT, HOP_TILT, rollOf, smooth, steerOf, tiltNow } from "./tilt";
 
 const at = (degrees: number, pitch = 60) => {
   // Rolled `degrees` to the right, tipped back `pitch` from flat.
@@ -65,5 +65,22 @@ describe("smooth", () => {
 
   it("ignores a frame with no time in it", () => {
     expect(smooth(0.3, 1, 0)).toBe(0.3);
+  });
+});
+
+describe("tiltNow", () => {
+  it("steers nothing and keeps no level until the sensor's first reading", () => {
+    expect(tiltNow(null, null, HOP_TILT)).toEqual({ steer: 0, level: null });
+  });
+
+  it("a run started before the first reading takes that reading as its level, so a still phone stays still", () => {
+    const first = tiltNow(12, null, HOP_TILT);
+    expect(first).toEqual({ steer: 0, level: 12 });
+    expect(tiltNow(12, first.level, HOP_TILT).steer).toBe(0);
+    expect(tiltNow(32, first.level, HOP_TILT).steer).toBe(1);
+  });
+
+  it("keeps a run's level and steers from it", () => {
+    expect(tiltNow(-20, 0, HOP_TILT)).toEqual({ steer: -1, level: 0 });
   });
 });

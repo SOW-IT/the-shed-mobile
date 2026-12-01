@@ -21,7 +21,7 @@ import {
 } from "@/lib/games/hop";
 import { blend } from "@/lib/games/glider";
 import { HOP, HOP_MARK_EVERY } from "@/lib/games/hopTuning";
-import { HOP_TILT, steerOf as steerByTilt } from "@/lib/games/tilt";
+import { HOP_TILT, tiltNow } from "@/lib/games/tilt";
 import { fingers as heldFingers, lift, liftFingers, press, steerOf, type HeldStack } from "@/lib/games/hopSteer";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours, fonts } from "@/theme";
@@ -29,6 +29,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type ViewInstance } from "react-native";
 import { ControlsChoice } from "./ControlsChoice";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
+import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
 import { GAME_VIEWS } from "@/lib/games/playArea";
@@ -680,9 +681,14 @@ export const HopGame = ({
   const [controls, setControls] = useControls("hop");
   const tilting = tiltReady && controls === "tilt" && !autoplay && !hopScene;
   const roll = useTilt(tilting && active);
-  const level = useRef(0);
-  const tilted = (state: HopState) =>
-    tilting && !state.over && !state.dying ? withSteer(state, steerByTilt(roll.current, level.current, HOP_TILT)) : state;
+  useUpright(tilting && active);
+  const level = useRef<number | null>(null);
+  const tilted = (state: HopState) => {
+    if (!tilting || state.over || state.dying) return state;
+    const now = tiltNow(roll.current, level.current, HOP_TILT);
+    level.current = now.level;
+    return withSteer(state, now.steer);
+  };
 
   const latest = useLatest({ session, width, height, startScore, still: !!hopScene, autoplay, tilting });
   const scene = run ?? preview;

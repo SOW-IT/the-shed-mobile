@@ -1,7 +1,8 @@
 // Steering by tilting the phone: from the accelerometer's reading of gravity
 // to how hard you're steering, -1 (all the way left) to 1 (all the way right).
-// The games that use it (Hop, Garden Dash) stay upright, so the screen's
-// left and right are always the phone's own x axis.
+// The games that use it (Hop, Garden Dash) are held upright while tilt
+// steers, on an iPad too (useUpright), so the screen's left and right are
+// always the phone's own x axis.
 
 /** One accelerometer reading, in g, in the phone's own axes (x to its right). */
 type Gravity = { x: number; y: number; z: number };
@@ -55,3 +56,11 @@ export const smooth = (previous: number, next: number, dt: number, seconds = 0.0
   const keep = Math.exp(-dt / seconds);
   return previous * keep + next * (1 - keep);
 };
+
+/**
+ * This frame's steering, and the level to keep. Nothing steers until the
+ * sensor's first reading comes in, and a run with no level yet (started
+ * before that reading) takes that first reading as its level.
+ */
+export const tiltNow = (roll: number | null, level: number | null, feel: TiltFeel) =>
+  roll === null ? { steer: 0, level } : level === null ? { steer: 0, level: roll } : { steer: steerOf(roll, level, feel), level };

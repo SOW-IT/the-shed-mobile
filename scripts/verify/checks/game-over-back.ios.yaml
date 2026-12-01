@@ -52,6 +52,8 @@ onFlowComplete:
 - tapOn:
     id: games-open-runner
 # Mystic Man turns the app to landscape: tell Maestro the device is sideways.
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
@@ -109,6 +111,8 @@ onFlowComplete:
     timeout: 30000
 - openLink: "theshedmobile://games/glider?start=200"
 # Swoop turns the app to landscape too.
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:

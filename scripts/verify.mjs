@@ -813,12 +813,14 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
   });
 });
 
-/** A flow that turns the device to landscape and back, written into the run's folder once. */
+/**
+ * A flow run before each iOS check: back to the upright home screen, then the
+ * device to landscape and back, so Maestro reads an upright screen even when
+ * the last check failed with a sideways game open.
+ */
 const orientationReset = (work) => {
   const file = join(work, "orientation-reset.yaml");
-  if (!existsSync(file)) {
-    writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n`);
-  }
+  writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- openLink: "theshedmobile://"\n- waitForAnimationToEnd:\n    timeout: 5000\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n`);
   return file;
 };
 

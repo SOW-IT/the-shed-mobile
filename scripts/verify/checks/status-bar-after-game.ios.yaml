@@ -41,6 +41,8 @@ onFlowComplete:
 # Mystic Man (a dark game, light bar), then a link opens Notifications on
 # top, as tapping a push would.
 - openLink: "theshedmobile://games/runner"
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:

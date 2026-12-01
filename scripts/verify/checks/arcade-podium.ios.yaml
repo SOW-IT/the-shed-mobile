@@ -33,6 +33,8 @@ onFlowComplete:
 # right after the tap could catch it still leaving).
 - tapOn:
     id: games-open-runner
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Back to the games"

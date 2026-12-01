@@ -23,6 +23,8 @@ onFlowComplete:
 # The app turns to landscape for Slicer. Maestro has to be told the device is
 # sideways too, or it reads the game's views in landscape points against an
 # upright screen and calls anything past the upright width off screen.
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 # The board loads on first use (a while on a dev build): the card says so
 # until a tap can start the run.
@@ -105,6 +107,8 @@ onFlowComplete:
 # A real run, untouched: each piece that falls wilts a leaf, and three end it.
 - tapOn:
     id: games-open-slicer
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Tap to start"
@@ -135,6 +139,8 @@ onFlowComplete:
     id: game-over
 # A practice run from wave 50 that plays itself: a sky full of produce among
 # hives and gnomes. The run logs its frame times (Metro's log). Back leaves.
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - openLink: "theshedmobile://games/slicer?wave=50&autoplay=100000"
 - extendedWaitUntil:
