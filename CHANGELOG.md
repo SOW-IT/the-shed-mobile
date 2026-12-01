@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.94] - 2026-12-02
+
+### Changed
+- **Sky Shooter is now called Shooter, and Garden Dash is now Dash**, on the Arcade's cards, the leaderboards, the game screens and their spoken labels. Scores, boards and links to them are unchanged.
+
 ## [2.14.93] - 2026-12-02
 
 ### Changed
