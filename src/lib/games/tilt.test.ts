@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHASE_TILT, HOP_TILT, rollOf, smooth, steerOf, tiltNow } from "./tilt";
+import { CHASE_TILT, HOP_TILT, rollOf, smooth, steerOf, tiltNow, towardGround } from "./tilt";
 
 const at = (degrees: number, pitch = 60) => {
   // Rolled `degrees` to the right, tipped back `pitch` from flat.
@@ -82,5 +82,25 @@ describe("tiltNow", () => {
 
   it("keeps a run's level and steers from it", () => {
     expect(tiltNow(-20, 0, HOP_TILT)).toEqual({ steer: -1, level: 0 });
+  });
+});
+
+describe("towardGround", () => {
+  // A phone held upright and still, rolled 30° with its right edge down.
+  const s = Math.sin(Math.PI / 6);
+  const c = Math.cos(Math.PI / 6);
+  it("iOS (in g, pointing at the ground): right edge down is a positive roll", () => {
+    const ios = { x: s, y: -c, z: 0 };
+    expect(rollOf(towardGround(ios, "ios"))).toBeCloseTo(30, 5);
+  });
+
+  it("Android (in m/s², pointing away from the ground): the same tilt is the same roll", () => {
+    const android = { x: -9.81 * s, y: 9.81 * c, z: 0 };
+    expect(rollOf(towardGround(android, "android"))).toBeCloseTo(30, 5);
+  });
+
+  it("level is level on both", () => {
+    expect(rollOf(towardGround({ x: 0, y: -1, z: 0 }, "ios"))).toBeCloseTo(0, 5);
+    expect(rollOf(towardGround({ x: 0, y: 9.81, z: 0 }, "android"))).toBeCloseTo(0, 5);
   });
 });

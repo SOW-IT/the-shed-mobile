@@ -8,6 +8,14 @@
 type Gravity = { x: number; y: number; z: number };
 
 /**
+ * A reading turned the way iOS gives it, pointing toward the ground (upright,
+ * y is -1). Android gives the opposite (upright, y is +1), and expo-sensors
+ * passes it on as it is, so its signs are flipped.
+ */
+export const towardGround = (reading: Gravity, os: string): Gravity =>
+  os === "android" ? { x: -reading.x, y: -reading.y, z: -reading.z } : reading;
+
+/**
  * How far the phone is rolled to the side, in degrees, right edge down
  * positive. It reads gravity's share along the phone's x axis, so it's the
  * same whether the phone is held up in front of you, tipped back, or lying

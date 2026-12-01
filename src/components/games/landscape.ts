@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 
-type OrientationModule = { lockAsync: (lock: number) => Promise<void> };
+type OrientationModule = { lockAsync: (lock: number) => Promise<void>; getOrientationAsync?: () => Promise<number> };
 type EdgesModule = { setDeferred: (deferred: boolean) => void };
 
 /**
@@ -64,4 +64,21 @@ export const useUpright = (on: boolean) => {
       apply();
     };
   }, [on]);
+};
+
+/** expo-screen-orientation's `Orientation.PORTRAIT_UP`. */
+const PORTRAIT_UP = 1;
+
+/**
+ * Whether the screen is the right way up, as iOS has it: an iPad in
+ * multitasking can stay in landscape (or upside down) through useUpright.
+ * Without the module, an upright window counts.
+ */
+export const screenUpright = async (window: { width: number; height: number }) => {
+  if (!orientation?.getOrientationAsync) return window.height >= window.width;
+  try {
+    return (await orientation.getOrientationAsync()) === PORTRAIT_UP;
+  } catch {
+    return window.height >= window.width;
+  }
 };

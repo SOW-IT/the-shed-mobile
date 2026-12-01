@@ -22,10 +22,14 @@ let on = false;
 let audio: Promise<ExpoAudio | null> | null = null;
 const players = new Map<number, Player>();
 
+/**
+ * The audio module with its session set up, once. A setup that fails gives
+ * null and is forgotten, so the next sound tries again.
+ */
 const load = () =>
   (audio ??= available
-    ? import("expo-audio").then( // native-guarded: only once ExpoAudio is known to be there
-        async (module) => {
+    ? import("expo-audio") // native-guarded: only once ExpoAudio is known to be there
+        .then(async (module) => {
           await module.setAudioModeAsync({
             playsInSilentMode: false,
             interruptionMode: "mixWithOthers",
@@ -33,9 +37,11 @@ const load = () =>
             allowsRecording: false,
           });
           return module;
-        },
-        () => null
-      )
+        })
+        .catch(() => {
+          audio = null;
+          return null;
+        })
     : Promise.resolve(null));
 
 /** Whether this build can play sounds at all. */
@@ -52,17 +58,24 @@ export const setSoundOn = (value: boolean) => {
 /**
  * Plays a bundled sound (`require("…/x.wav")`), once each time. Does nothing
  * while sounds are off, on web, or without the audio module, unless `always`
- * (the test screen's button, to prove the module works).
+ * (the test screen's button, to prove the module works). Never rejects: it
+ * says whether the sound played.
  */
-export const playSound = async (source: number, { always = false }: { always?: boolean } = {}) => {
-  if (!on && !always) return;
+export const playSound = async (source: number, { always = false }: { always?: boolean } = {}): Promise<boolean> => {
+  if (!on && !always) return false;
   const module = await load();
-  if (!module) return;
-  let player = players.get(source);
-  if (!player) {
-    player = module.createAudioPlayer(source);
-    players.set(source, player);
+  if (!module) return false;
+  try {
+    let player = players.get(source);
+    if (!player) {
+      player = module.createAudioPlayer(source);
+      players.set(source, player);
+    }
+    await player.seekTo(0);
+    player.play();
+    return true;
+  } catch {
+    // A sound that can't play is left out; the game goes on without it.
+    return false;
   }
-  await player.seekTo(0);
-  player.play();
 };
