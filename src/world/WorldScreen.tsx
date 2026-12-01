@@ -25,7 +25,7 @@ import {
   WORLD_PLACE,
   asksDevotional,
 } from "@shared/world";
-import { FURNITURE, fitInRoom, homeSeatPiece, isFurniture, isTurn, seatHere, seatsHere, type FurnitureId, type Placed, type WallpaperId } from "@shared/home";
+import { FURNITURE, fitInRoom, isFurniture, isTurn, seatHere, seatsHere, type FurnitureId, type Placed, type WallpaperId } from "@shared/home";
 import { CROPS, cropLabel, growth, isCrop, penStand, plantCard, plotPrice, plotStand, timeLeft, type BuildingId, type CropId } from "@shared/farm";
 import { ANIMALS, animalFor, animalLabel, animalStatus, BUILDINGS, buildingFor, GOODS, isAnimal, isGood, life, randomName, stageLabel, type AnimalId, type FeedId, type GoodId } from "@shared/animals";
 import { useMutation, useQuery } from "convex/react";
@@ -73,7 +73,8 @@ import { ARCADE_CROWD, arcadeSpot, arcadeSpotAt, arcadeSpotFor, arcadeSpotToMove
 import { backFrom, exitOf, padTrip } from "./homeExit";
 import { DecorateTray } from "./Decorate";
 import { DRAFT_KEY, isPending, PENDING_PREFIX, showMove, showPlace, showRemove } from "./homeDecor";
-import { seatsTaken } from "./seats";
+import { TABLE_PREVIEW } from "./gardenTable";
+import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
 import { ShopPanel } from "./Shop";
 import type { Keeper } from "./shopTabs";
@@ -125,7 +126,6 @@ const AT_OBJECT = 0.35;
 const CARD_GAP = 8;
 const BESIDE = 1.2;
 const OBJECT_TRIP_MS = 20_000;
-const SAME_FURNITURE = 1.7;
 
 type AwayKind = "arcade" | "devotional" | "browse";
 
@@ -271,11 +271,14 @@ export const WorldScreen = ({
   arrival,
   chatPreview,
   crowdPreview = false,
+  tablePreview = false,
 }: {
   /** `?preview=chat-older` / `chat-start`: the chat log scrolled back, for screenshots (ChatLog's `preview`). */
   chatPreview?: ChatPreview;
   /** `?preview=arcade-crowd`: made-up people at the arcade, on your screen only, for screenshots (ARCADE_CROWD). */
   crowdPreview?: boolean;
+  /** `?preview=garden-table`: made-up people at the garden table, on your screen only, for screenshots (TABLE_PREVIEW). */
+  tablePreview?: boolean;
   arrival?: { poke?: string; invite?: string };
   leaveAsked?: boolean;
   onStay: () => void;
@@ -959,9 +962,6 @@ export const WorldScreen = ({
     return () => clearTimeout(id);
   }, [away, myWalkStart, myArrival]);
 
-  // At a home each placed piece is its own furniture, however close two stand.
-  const samePiece = (a: { id: string; x: number; z: number }, b: { id: string; x: number; z: number }) =>
-    world.place === "home" ? homeSeatPiece(a.id) === homeSeatPiece(b.id) : Math.hypot(a.x - b.x, a.z - b.z) <= SAME_FURNITURE;
   const sitNear = (seatId: string) => {
     setPerson(null);
     setApproach(null);
@@ -982,9 +982,11 @@ export const WorldScreen = ({
     }
     const tapped = seats.find((seat) => seat.id === (mahjongMove?.kind === "sit" ? mahjongMove.seat : seatId));
     if (!tapped) return;
-    const taken = seatsTaken(world.people.filter((p) => !p.isMe), seats);
+    // The preview's made-up people hold their chairs too, on your screen only.
+    const shown = tablePreview && world.place === "garden" ? TABLE_PREVIEW : [];
+    const taken = seatsTaken([...world.people.filter((p) => !p.isMe), ...shown], seats);
     const free = seats
-      .filter((seat) => !taken.has(seat.id) && samePiece(seat, tapped))
+      .filter((seat) => !taken.has(seat.id) && sameFurniture(world.place, seat, tapped))
       .sort((a, b) => Math.hypot(a.x - tapped.x, a.z - tapped.z) - Math.hypot(b.x - tapped.x, b.z - tapped.z))[0];
     if (!free) {
       setNote("Those seats are taken.");
@@ -1844,6 +1846,7 @@ export const WorldScreen = ({
             playing: playingNow.tags.get(p.memberId) ?? mahjongTagged.get(p.memberId),
           })),
           ...(crowdPreview && world.place === "garden" ? ARCADE_CROWD.map((p) => ({ ...p, me: false, muted: false })) : []),
+          ...(tablePreview && world.place === "garden" ? TABLE_PREVIEW.map((p) => ({ ...p, me: false, muted: false })) : []),
         ]}
         serverNow={world.serverNow}
         target={world.target}

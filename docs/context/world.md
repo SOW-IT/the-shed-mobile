@@ -28,6 +28,10 @@ has them open, or is playing one they opened there, stands beside it on a
 spot of their own, with their name over them.
 _Avoid_: games machine, lobby
 
+**Garden table**:
+The round table in the Garden, in front of the picnic blanket, with three
+chairs anyone can sit on. Sitting there is only sitting: no game starts.
+
 **Room**:
 One copy of a place, holding up to 20 people. When a room is full, the next
 person gets a new copy of the same place.

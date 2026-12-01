@@ -35,7 +35,7 @@ const hitsAny = (walk: Walk, obstacles: readonly Obstacle[], start = 0) => {
 describe("findPath", () => {
   test("returns an empty path when the straight line is clear or points are very close", () => {
     expect(findPath("garden", { x: 0, z: 4 }, { x: 0.01, z: 4 })).toEqual([]);
-    expect(findPath("garden", { x: 0, z: 4 }, { x: 1.5, z: 5 })).toEqual([]);
+    expect(findPath("garden", { x: 0, z: 4 }, { x: 1.0, z: 5 })).toEqual([]);
     expect(findPath("home", { x: -2, z: 2 }, { x: 2, z: -2 })).toEqual([]);
   });
 

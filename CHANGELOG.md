@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.90] - 2026-12-01
+
+### Fixed
+- The iOS `leaderboard-hub` check scrolls the leaderboard's row of game logos back to Sky Shooter before tapping it. Since the leaderboard moved into the arcade's narrower panel, that logo sits off the row's left edge while Hop's board is open.
+
+## [2.14.89] - 2026-12-01
+
+### Added
+- The World: a garden table in the Garden, on the lawn in front of the picnic blanket, with three chairs to sit on. Tap a chair (or the table) and your character walks over and sits facing the table; everyone else sees you there with your name. One person to a chair: tapping the table when your chair is taken sits you on a free one at the same table, never on the blanket beside it. Sitting there is just sitting, with chat and emotes as usual; tap anywhere else to get up.
+
 ## [2.14.88] - 2026-12-01
 
 ### Changed
