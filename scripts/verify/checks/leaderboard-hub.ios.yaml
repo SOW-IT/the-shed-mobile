@@ -58,11 +58,23 @@ appId: au.org.sow.theshed
     id: leaderboard-logo-hop
     selected: true
 - takeScreenshot: "${OUT}/check-leaderboard-logo-tap"
+# Nine logos don't fit the panel's width, so the row scrolls to keep Hop's in
+# the middle and Sky Shooter's, the first, is off its left edge (#701 put the
+# screen in the arcade's narrower panel). Scroll the row back to its start, as
+# a person would, then tap it.
+- swipe:
+    from:
+      id: leaderboard-logos
+    direction: RIGHT
 - tapOn:
     id: leaderboard-logo-shooter
 - extendedWaitUntil:
     visible: "Play Sky Shooter"
     timeout: 10000
+- assertVisible:
+    id: leaderboard-logo-shooter
+    selected: true
+- takeScreenshot: "${OUT}/check-leaderboard-logo-scrolled"
 # Then back to the hub.
 - tapOn:
     id: leaderboard-back
