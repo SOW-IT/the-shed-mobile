@@ -28,6 +28,11 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
   for the same commit. Phones can run the new JavaScript a few minutes before
   the backend has the functions it calls, so the Convex part of a change
   merges first, in its own PR (AGENTS.md, "Backend first").
+- **Phones on an older build**: while the repository variable
+  `LEGACY_RUNTIME_VERSIONS` names older runtimes, `eas-update-legacy.yml`
+  publishes each merge for them as well, after EAS Update and only once its
+  compatibility gate passes (README, "Publishing to the older build as
+  well"). Empty, it does nothing.
 
 A change to native code waits for a store build. EAS builds
 (`eas-production.yml`, `eas-staging.yml`) are started by hand, and skip a

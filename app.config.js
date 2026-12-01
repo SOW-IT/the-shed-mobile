@@ -39,7 +39,26 @@ const withWebChunking = (config) =>
     ? { ...config, experiments: { ...config.experiments, chunking: { mode: "granular" } } }
     : config;
 
-module.exports = ({ config: base }) => {
+// An over-the-air update for phones on an older build
+// (.github/workflows/eas-update-legacy.yml) names that build's runtime
+// version here. A plain-string runtimeVersion is published as is, and a
+// platform's own one beats the top-level fingerprint policy, so
+// `eas update --platform ios` with EAS_UPDATE_IOS_RUNTIME_VERSION set
+// publishes the same bundle for that runtime. Unset (every build and every
+// other publish), the config is unchanged, and so is the fingerprint.
+const withRuntimeOverride = (config) => {
+  const overrides = {
+    ios: process.env.EAS_UPDATE_IOS_RUNTIME_VERSION,
+    android: process.env.EAS_UPDATE_ANDROID_RUNTIME_VERSION,
+  };
+  return Object.entries(overrides).reduce(
+    (next, [platform, runtimeVersion]) =>
+      runtimeVersion ? { ...next, [platform]: { ...next[platform], runtimeVersion } } : next,
+    config
+  );
+};
+
+const variantConfig = ({ config: base }) => {
   const config = withWebChunking(withMaps(base));
   const googleServicesFile = IS_STAGING
     ? undefined
@@ -86,3 +105,5 @@ module.exports = ({ config: base }) => {
     },
   };
 };
+
+module.exports = (context) => withRuntimeOverride(variantConfig(context));
