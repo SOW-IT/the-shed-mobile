@@ -1,0 +1,62 @@
+appId: au.org.sow.theshed
+---
+# Who's at the arcade: `?preview=arcade-crowd` puts eight made-up people at
+# the Garden's arcade (ARCADE_CROWD in src/world/arcadeSpots.ts), each on a
+# spot of their own, two of them round again, with their names over them.
+# Tapping the arcade still opens it, and walks you to the spot left free.
+#
+# The World's accessible targets don't take touches themselves: tapping one
+# by its label lands on the scene under it, as a finger would.
+- openLink: "theshedmobile://world?preview=arcade-crowd"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+# Another check can leave you somewhere else; the menu's Garden row goes back.
+- runFlow:
+    when:
+      notVisible:
+        id: world-title
+        text: "(?i).*garden.*"
+    commands:
+      - runFlow: flows/open-world-menu.yaml
+      - tapOn:
+          id: world-menu-garden
+          waitToSettleTimeoutMs: 2000
+      - extendedWaitUntil:
+          visible:
+            id: world-title
+            text: "(?i).*garden.*"
+          timeout: 30000
+- extendedWaitUntil:
+    visible: "Ada T."
+    timeout: 20000
+- assertVisible: "Ben T."
+- assertVisible: "Cal T."
+- assertVisible: "Dot T."
+- assertVisible: "Eve T."
+- assertVisible: "Fay T."
+- assertVisible: "Gil T."
+- assertVisible: "Hal T."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-arcade-crowd"
+# The arcade, among them, still opens.
+- tapOn:
+    text: "Arcade"
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-arcade
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-arcade-crowd-open"
+- tapOn:
+    id: world-arcade-close
+- extendedWaitUntil:
+    notVisible:
+      id: world-arcade
+    timeout: 10000

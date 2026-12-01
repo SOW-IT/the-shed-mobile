@@ -22,7 +22,7 @@ import {
   worldAt,
 } from "@/lib/games/chase";
 import { touchDown, touchMove } from "@/lib/games/chaseTouch";
-import { CHASE_TILT, steerOf as steerByTilt } from "@/lib/games/tilt";
+import { CHASE_TILT, tiltNow } from "@/lib/games/tilt";
 import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
@@ -35,6 +35,7 @@ import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from
 import { hapticSelect } from "@/components/ui";
 import { ControlsChoice } from "./ControlsChoice";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
+import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 
@@ -310,7 +311,8 @@ export const ChaseGame = ({
   const [controls, setControls] = useControls("chase");
   const tilting = tiltReady && controls === "tilt" && !practice && !chaseScene;
   const roll = useTilt(tilting && active);
-  const level = useRef(0);
+  useUpright(tilting && active);
+  const level = useRef<number | null>(null);
   const latest = useLatest({ session, still: !!chaseScene, practice, from: startAt, lanes: !!chaseDrill?.lanes, cornerDrill: !!chaseDrill?.corners, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
@@ -331,7 +333,12 @@ export const ChaseGame = ({
     if (chaseMeter && run) noteFrame(meter, performance.now(), meterGroups(run));
     setRun((state) => {
       if (!state) return state;
-      const steered = tilting ? withDrift(state, steerByTilt(roll.current, level.current, CHASE_TILT)) : state;
+      let steered = state;
+      if (tilting) {
+        const now = tiltNow(roll.current, level.current, CHASE_TILT);
+        level.current = now.level;
+        steered = withDrift(state, now.steer);
+      }
       return advance(steered, dt * (corners && !inTurnWindow(state) ? 1 : slow), step);
     });
   });

@@ -813,12 +813,16 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
   });
 });
 
-/** A flow that turns the device to landscape and back, written into the run's folder once. */
+/**
+ * A flow run before each iOS check: the device to landscape and back, so
+ * Maestro reads the screen size afresh, then a wait for the turn to settle (a
+ * tap straight after it was lost). It doesn't open a screen: leaving one can
+ * ask "Are you sure you want to leave?", and that would block every check
+ * after it.
+ */
 const orientationReset = (work) => {
   const file = join(work, "orientation-reset.yaml");
-  if (!existsSync(file)) {
-    writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n`);
-  }
+  writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n- waitForAnimationToEnd:\n    timeout: 5000\n`);
   return file;
 };
 
@@ -863,10 +867,16 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         // and a check that left a sideways game in landscape left it 874 wide
         // and 402 tall: every check after it called anything below 402 off
         // screen (#696). Turning the device to landscape and back makes it
-        // look again, so each check starts from an upright screen.
-        await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), orientationReset(work)], {
+        // look again, so each check starts from an upright screen. A reset
+        // that fails fails the check, before it runs on a stale screen.
+        const reset = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), orientationReset(work)], {
           cwd: work, env: maestroEnv, timeout: 60_000,
         });
+        if (reset.status !== 0) {
+          const resetLog = join(work, `logs/check-${name}-ios-reset${attempt > 1 ? `-${attempt}` : ""}.log`);
+          writeFileSync(resetLog, `${reset.stdout}\n${reset.stderr}`);
+          return `the upright reset before it failed${reset.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, resetLog)}`;
+        }
         const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
           cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
         });

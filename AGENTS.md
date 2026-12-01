@@ -134,30 +134,37 @@ with a clean Greptile review on its head. Don't merge past a pending one:
 the size rule is wrong for a PR, label it `big` or `not-big` (the same as
 `pr-status.mjs --big` / `--not-big`) and say why in the PR.
 
-## Backend first
+## Backend and app ship together; old apps keep working
 
-A merge to `main` publishes the app over the air (EAS Update) a few minutes
-before prod Convex deploys. So a PR must not add a Convex function, or a new
-value to a validator, that its own app code already uses: phones would call a
-function prod doesn't have, or send a value prod refuses, and a refused game
-score is dropped from the phone's queue for good. #643 (`"chase"`), #649
-(`"crossing"`) and #651 (`gameScores.hub`, `myPlaces`) all did this.
+A merge to `main` deploys prod Convex and publishes the update over the air
+in one release (`eas-update.yml`): the bundle is exported while Convex
+deploys, and published only once that deploy has succeeded. If the deploy
+fails, nothing is published and phones stay on the last release. So a new
+Convex function, schema field or validator value goes in the same PR as the
+app code that uses it. (Until 1 Dec 2026 the update went first and the
+Convex part had to merge in its own PR first; #643, #649 and #651 broke
+that.)
 
-- Put the Convex part (functions, schema, validators, the server's lists in
-  `shared/`) in its own PR, merged first, with nothing a user can reach yet.
-  #617 and #629 are the pattern. Then the app PR.
-- The **Backend first** check (`deploy-order.yml`) fails a PR that does both.
-  When the app can't reach the new call until a later PR, or handles it
-  failing, add the label `deploy-order-ok` and say why in the PR.
+Phones keep running the bundle they have until the app has been opened
+twice, and phones on an older store build keep an older bundle for days. So
+a Convex change must keep every released app working:
+
+- Schema changes are additive: a new optional field or table, never a
+  removed or retyped one while released code still reads or writes it.
+- Don't remove or rename a public function, an argument, or a validator
+  value (a `v.literal`) that released app code uses. Stop the app using it
+  first, and remove it in a later release, once no supported build calls it.
+
+Nothing checks the second rule yet; review does.
 
 ## Review retro
 
 The nightly review looks back over the day's merges for what review missed,
 per `.claude/skills/review-retro/SKILL.md`: `node scripts/review-retro.mjs
 --days 1` lists big PRs merged unreviewed, fix PRs that went back over
-another recent PR's lines, Backend first misses and unanswered review
-threads. Patterns become gates (a CI check or lint rule) in one PR. The
-first retro (#582 to #666) is how the two sections above came about (#668).
+another recent PR's lines, and unanswered review threads. Patterns become gates (a CI check or lint rule) in one PR. The
+first retro (#582 to #666) is how the CodeRabbit section above came about
+(#668), with a Backend first check that the joint release has since retired.
 
 ## Greptile reviews
 

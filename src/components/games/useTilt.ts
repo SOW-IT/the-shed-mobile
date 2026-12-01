@@ -1,10 +1,11 @@
 import { storedValue } from "@/lib/deviceStorage";
-import { rollOf, smooth } from "@/lib/games/tilt";
+import { rollOf, smooth, towardGround } from "@/lib/games/tilt";
+import { screenUpright } from "./landscape";
 import { requireOptionalNativeModule } from "expo";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState, Dimensions, Platform } from "react-native";
 
-type Sensors = typeof import("expo-sensors");
+type Sensors = typeof import("expo-sensors"); // native-guarded: a type only, nothing loads
 
 // expo-sensors' JS throws on import without its native module (an app built
 // before it), so it's only imported once the module is known to be there.
@@ -14,7 +15,7 @@ const native = Platform.OS !== "web" && requireOptionalNativeModule("ExponentAcc
 let sensors: Promise<Sensors | null> | null = null;
 const loadSensors = () =>
   (sensors ??= native
-    ? import("expo-sensors").then(
+    ? import("expo-sensors").then( // native-guarded: only once ExponentAccelerometer is known to be there
         (module) => module,
         () => null
       )
@@ -64,10 +65,12 @@ export const useControls = (game: keyof typeof CONTROLS) => {
 /**
  * The phone's sideways roll in degrees, smoothed, read from the accelerometer
  * while `on` and the app is in front; the sensor stops otherwise, to save the
- * battery. The game reads `.current` each frame.
+ * battery. The game reads `.current` each frame: null until the sensor's
+ * first reading, so a level is never taken from a reading that wasn't made,
+ * and null while the screen isn't the right way up.
  */
 export const useTilt = (on: boolean) => {
-  const roll = useRef(0);
+  const roll = useRef<number | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState === "active");
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => setForeground(state === "active"));
@@ -78,20 +81,38 @@ export const useTilt = (on: boolean) => {
     let live = true;
     let subscription: { remove: () => void } | null = null;
     let last: number | null = null;
+    // Tilt reads the phone's own x axis as the screen's right, which holds
+    // only with the screen the right way up. Any other way (an iPad kept in
+    // landscape by multitasking), tilt steers nothing until it's upright.
+    let upright = false;
+    const checkUpright = () =>
+      void screenUpright(Dimensions.get("window")).then((yes) => {
+        if (!live) return;
+        upright = yes;
+        if (!yes) {
+          roll.current = null;
+          last = null;
+        }
+      });
+    checkUpright();
+    const turns = Dimensions.addEventListener("change", checkUpright);
     void loadSensors().then((module) => {
       if (!module || !live) return;
       module.Accelerometer.setUpdateInterval(16);
-      subscription = module.Accelerometer.addListener((gravity) => {
+      subscription = module.Accelerometer.addListener((reading) => {
+        if (!upright) return;
         const now = Date.now();
-        const next = rollOf(gravity);
+        const next = rollOf(towardGround(reading, Platform.OS));
         // The first reading is taken as it is, so the level taken at a run's start is right away true.
-        roll.current = last === null ? next : smooth(roll.current, next, (now - last) / 1000);
+        roll.current = last === null || roll.current === null ? next : smooth(roll.current, next, (now - last) / 1000);
         last = now;
       });
     });
     return () => {
       live = false;
+      turns.remove();
       subscription?.remove();
+      roll.current = null;
     };
   }, [on, foreground]);
   return roll;

@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 
-type OrientationModule = { lockAsync: (lock: number) => Promise<void> };
+type OrientationModule = { lockAsync: (lock: number) => Promise<void>; getOrientationAsync?: () => Promise<number> };
 type EdgesModule = { setDeferred: (deferred: boolean) => void };
 
 /**
@@ -22,10 +22,11 @@ const edges = Platform.OS === "ios" ? requireOptionalNativeModule<EdgesModule>("
 const HOME = Platform.OS === "ios" && Platform.isPad ? LOCK.DEFAULT : LOCK.PORTRAIT_UP;
 
 let holds = 0;
+let uprightHolds = 0;
 
 const apply = () => {
   const landscape = holds > 0;
-  orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : HOME).catch(() => undefined);
+  orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : uprightHolds > 0 ? LOCK.PORTRAIT_UP : HOME).catch(() => undefined);
   edges?.setDeferred(landscape);
 };
 
@@ -47,4 +48,37 @@ export const useLandscape = (on: boolean) => {
       apply();
     };
   }, [on]);
+};
+
+/**
+ * While `on`, an iPad is held upright too (a phone already is), so tilt reads
+ * the screen's left and right from the device's own x axis.
+ */
+export const useUpright = (on: boolean) => {
+  useEffect(() => {
+    if (!on) return;
+    uprightHolds += 1;
+    apply();
+    return () => {
+      uprightHolds -= 1;
+      apply();
+    };
+  }, [on]);
+};
+
+/** expo-screen-orientation's `Orientation.PORTRAIT_UP`. */
+const PORTRAIT_UP = 1;
+
+/**
+ * Whether the screen is the right way up, as iOS has it: an iPad in
+ * multitasking can stay in landscape (or upside down) through useUpright.
+ * Without the module, an upright window counts.
+ */
+export const screenUpright = async (window: { width: number; height: number }) => {
+  if (!orientation?.getOrientationAsync) return window.height >= window.width;
+  try {
+    return (await orientation.getOrientationAsync()) === PORTRAIT_UP;
+  } catch {
+    return window.height >= window.width;
+  }
 };

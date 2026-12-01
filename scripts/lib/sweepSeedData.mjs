@@ -188,6 +188,10 @@ const PLAYING = [
   { i: 1, game: "runner", look: { skin: 6, hair: 2, hairColour: 6, shirt: 3 } },
   { i: 2, game: "glider", look: { skin: 9, hair: 1, hairColour: 9, shirt: 5 } },
 ];
+// Five people in Hop, for the arcade card that counts the rest ("Dara and 4
+// others are playing"). In the game only: not in the app's presence, so the
+// People panel and the World's counts are as they were.
+const HOP_CROWD = [3, 4, 5, 6, 7];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.
 const PODIUM_LOOKS = [
@@ -239,7 +243,10 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       ...PODIUM_LOOKS.map((look, i) => ({ email: `sweep.player0${i + 1}@sow.org.au`, look, updatedAt: now - DAY })),
       ...PLAYING.map(({ i, look }) => ({ email: person(i).email, look, updatedAt: now - DAY })),
     ],
-    gamePlayers: PLAYING.map(({ i, game }) => ({ email: person(i).email, game, name: person(i).name, since: now - i * 60_000 })),
+    gamePlayers: [
+      ...PLAYING.map(({ i, game }) => ({ email: person(i).email, game, name: person(i).name, since: now - i * 60_000 })),
+      ...HOP_CROWD.map((i) => ({ email: person(i).email, game: "hop", name: person(i).name, since: now - i * 60_000 })),
+    ],
     // In the app too, so the World's People panel lists them under "In the
     // app" with the game they're in. Seen at the seed's hour, still ahead of
     // the clock, so they stay in the app for the whole run.
@@ -257,8 +264,12 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
   return Object.fromEntries(Object.entries(tables).filter(([table]) => hasTable(table)));
 };
 
-/** Lines in the World's chat history: more than three pages of 20, so a scrolled log has somewhere to go. */
-export const CHAT_HISTORY_LINES = 75;
+/**
+ * Lines in the World's chat history: the newest page of 25 and more than
+ * three older pages behind it, so three scrolls to the top each bring in 25
+ * (world-chat-paging) and a scrolled log has somewhere to go.
+ */
+export const CHAT_HISTORY_LINES = 120;
 const CHAT_HISTORY_SAID = [
   "Morning all", "Anyone in the café?", "See you at the Chapel", "Who's up for mahjong?", "Great service today",
   "The garden looks nice", "brb", "Has anyone fed the chickens?", "Thanks for praying", "Happy Friday!",

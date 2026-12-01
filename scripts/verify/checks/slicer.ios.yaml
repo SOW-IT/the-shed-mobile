@@ -18,11 +18,14 @@ onFlowComplete:
     visible:
       id: games-open-slicer
     timeout: 30000
-- tapOn:
-    id: games-open-slicer
+# Opened by link: a single tap on a sideways game's tile was sometimes lost
+# here, and Maestro's retry could land on the game's Back once it turned.
+- openLink: "theshedmobile://games/slicer"
 # The app turns to landscape for Slicer. Maestro has to be told the device is
 # sideways too, or it reads the game's views in landscape points against an
 # upright screen and calls anything past the upright width off screen.
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 # The board loads on first use (a while on a dev build): the card says so
 # until a tap can start the run.
@@ -98,13 +101,18 @@ onFlowComplete:
 - tapOn:
     id: game-over-back
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-slicer
     timeout: 20000
 # A real run, untouched: each piece that falls wilts a leaf, and three end it.
-- tapOn:
-    id: games-open-slicer
+# Opened by link: a single tap on a sideways game's tile was sometimes lost
+# here, and Maestro's retry could land on the game's Back once it turned.
+- openLink: "theshedmobile://games/slicer"
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Tap to start"
@@ -127,6 +135,8 @@ onFlowComplete:
 - tapOn:
     id: game-over-back
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-slicer
@@ -135,6 +145,8 @@ onFlowComplete:
     id: game-over
 # A practice run from wave 50 that plays itself: a sky full of produce among
 # hives and gnomes. The run logs its frame times (Metro's log). Back leaves.
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - openLink: "theshedmobile://games/slicer?wave=50&autoplay=100000"
 - extendedWaitUntil:
@@ -156,6 +168,8 @@ onFlowComplete:
 - takeScreenshot: "${OUT}/check-slicer-late-wave-leave"
 - tapOn: "Leave game"
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-slicer

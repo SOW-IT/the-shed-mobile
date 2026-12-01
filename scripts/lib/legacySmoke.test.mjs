@@ -1,0 +1,63 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PNG } from "pngjs";
+import { describe, expect, test } from "vitest";
+import { gameIds, landscapeShots, screenshots, smokeFlow } from "./legacySmoke.mjs";
+
+describe("gameIds", () => {
+  test("reads every game from shared/games.ts", () => {
+    expect(gameIds()).toContain("hop");
+    expect(gameIds('export const GAME_IDS = ["a", "b-c"] as const;')).toEqual(["a", "b-c"]);
+    expect(() => gameIds("nothing here")).toThrow(/no GAME_IDS/);
+  });
+});
+
+describe("smokeFlow", () => {
+  const flow = smokeFlow({ games: ["hop", "glider"], secret: "s3cret", missing: { glider: { notVisible: ["Tilt to steer", "id:glider-skia"] } } });
+
+  test("starts, signs in, opens Home, the World and each game, and leaves each", () => {
+    expect(flow).toMatch(/^appId: au\.org\.sow\.theshed\n---\n- launchApp:/);
+    expect(flow).toContain('- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=s3cret"');
+    expect(flow).toContain('- openLink: "theshedmobile://home"');
+    // Each link says Open when iOS asks first.
+    expect(flow.match(/- openLink:/g).length).toBe(flow.match(/- tapOn: "Open"/g).length);
+    expect(flow).toContain('- assertNotVisible: "Sign in"');
+    expect(flow).toContain("      id: world-title");
+    for (const game of ["hop", "glider"]) {
+      expect(flow).toContain(`    id: "games-open-${game}"`);
+      expect(flow).toMatch(new RegExp(`- takeScreenshot: "\\d+-game-${game}"`));
+    }
+    expect(flow.match(/- tapOn: "Back to the games"/g)).toHaveLength(2);
+    expect(flow.match(/something went wrong/g).length).toBeGreaterThanOrEqual(6);
+  });
+
+  test("checks each game's fallback leaves its native feature out", () => {
+    expect(flow).toContain('    text: "Tilt to steer"');
+    expect(flow).toContain('    id: "glider-skia"');
+  });
+});
+
+describe("smokeFlow for staging", () => {
+  test("opens the staging app by its own id and scheme", () => {
+    const flow = smokeFlow({ games: ["hop"], secret: "s", profile: "staging" });
+    expect(flow).toMatch(/^appId: au\.org\.sow\.theshed\.staging\n/);
+    expect(flow).toContain('- openLink: "theshedmobilestaging://home"');
+    expect(flow).not.toContain('"theshedmobile://');
+    expect(() => smokeFlow({ games: [], secret: "s", profile: "development" })).toThrow(/No app/);
+  });
+});
+
+describe("landscapeShots", () => {
+  const png = (width, height) => PNG.sync.write(new PNG({ width, height }));
+
+  test("names the screenshots wider than tall", () => {
+    const dir = mkdtempSync(join(tmpdir(), "legacy-smoke-"));
+    writeFileSync(join(dir, "01-start.png"), png(10, 20));
+    mkdirSync(join(dir, "run"));
+    writeFileSync(join(dir, "run", "05-game-glider.png"), png(20, 10));
+    writeFileSync(join(dir, "notes.txt"), "not a screenshot");
+    expect(screenshots(dir)).toEqual(["01-start.png", join("run", "05-game-glider.png")]);
+    expect(landscapeShots(dir)).toEqual([join("run", "05-game-glider.png")]);
+  });
+});

@@ -13,10 +13,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewStyle } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { GAME_ICONS } from "./gameIcons";
-import { OnlineBanner } from "./OnlineBanner";
 import { Podium } from "./Podium";
 import {
   BOARD_VERSIONS,
@@ -126,6 +124,7 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
 const GamePage = ({ game }: { game: GameId }) => {
   const t = useAppTheme();
   const offline = useOffline();
+  const bests = useBests();
   const [version, setVersion] = useState<GameVersion>(CURRENT_GAME_VERSION[game]);
   return (
     <ScrollView
@@ -150,7 +149,11 @@ const GamePage = ({ game }: { game: GameId }) => {
         <EmptyState
           icon="cloud-offline-outline"
           title="You're offline"
-          message="Your scores are saved on this device until you're back online."
+          message={
+            bests[game] > 0
+              ? `Your best on this device is ${bests[game].toLocaleString()}. The board shows when you're back online.`
+              : "Your scores are saved on this device until you're back online."
+          }
         />
       ) : (
         <Board key={version} game={game} version={version} />
@@ -363,8 +366,7 @@ export const PlayButton = ({ game, onPlay, glassy = false }: { game: GameId; onP
 
 /**
  * One game's full board, with the others a swipe (or a tap on their logo) away.
- * The screen and the World's arcade panel both show this under their own
- * title bar.
+ * The leaderboard's menu (LeaderboardMenu) shows this under its title bar.
  */
 export const LeaderboardBoards = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => void }) => {
   const tabs: PagerTab[] = useMemo(
@@ -389,68 +391,8 @@ export const LeaderboardBoards = ({ game, onGame }: { game: GameId; onGame: (gam
   );
 };
 
-/**
- * The leaderboard's screen: the hub of every game, or one game's board when
- * `game` is set (a row tapped, or a link to `?game=hop`). Back from a board
- * is the hub.
- */
-export const Leaderboard = ({
-  game,
-  onGame,
-  onBack,
-  onPlay,
-}: {
-  game: GameId | null;
-  onGame: (game: GameId | null) => void;
-  onBack: () => void;
-  onPlay: (game: GameId) => void;
-}) => {
-  const t = useAppTheme();
-  return (
-    <View style={styles.fill}>
-      <SafeAreaView style={[shared.screen, { backgroundColor: t.background }]} edges={["top"]}>
-        <View style={styles.top}>
-          <View style={shared.header}>
-            <Pressable
-              onPress={game ? () => onGame(null) : onBack}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={game ? "Back to the leaderboard" : "Go back"}
-              testID="leaderboard-back"
-              style={({ pressed }) => [shared.headerBack, pressed && styles.pressed]}
-            >
-              <Ionicons name="chevron-back" size={26} color={t.text} />
-            </Pressable>
-            <View style={shared.headerText}>
-              <Text style={[typography.caption, styles.subtitle, { color: t.muted }]}>{game ? "Leaderboard" : "Games"}</Text>
-              <Text style={[typography.largeTitle, { color: t.text }]} numberOfLines={1} adjustsFontSizeToFit testID="leaderboard-title">
-                {game ? GAME_INFO[game].title : "Leaderboard"}
-              </Text>
-            </View>
-            {game ? <PlayButton game={game} onPlay={onPlay} /> : null}
-          </View>
-        </View>
-        {game ? (
-          <LeaderboardBoards game={game} onGame={onGame} />
-        ) : (
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            style={{ backgroundColor: t.background }}
-            contentContainerStyle={[shared.scroll, styles.page]}
-          >
-            <LeaderboardHub onGame={onGame} />
-          </ScrollView>
-        )}
-      </SafeAreaView>
-      <OnlineBanner />
-    </View>
-  );
-};
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { width: "100%", maxWidth: 640, alignSelf: "center", paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  subtitle: { marginBottom: 2 },
   pressed: { opacity: 0.6 },
   page: { maxWidth: 640, paddingTop: spacing.md },
   boardGap: { gap: spacing.md },

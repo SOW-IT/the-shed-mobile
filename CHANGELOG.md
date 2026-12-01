@@ -8,6 +8,65 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.90] - 2026-12-01
+
+### Fixed
+- The iOS `leaderboard-hub` check scrolls the leaderboard's row of game logos back to Sky Shooter before tapping it. Since the leaderboard moved into the arcade's narrower panel, that logo sits off the row's left edge while Hop's board is open.
+
+## [2.14.89] - 2026-12-01
+
+### Added
+- The World: a garden table in the Garden, on the lawn in front of the picnic blanket, with three chairs to sit on. Tap a chair (or the table) and your character walks over and sits facing the table; everyone else sees you there with your name. One person to a chair: tapping the table when your chair is taken sits you on a free one at the same table, never on the blanket beside it. Sitting there is just sitting, with chat and emotes as usual; tap anywhere else to get up.
+
+## [2.14.88] - 2026-12-01
+
+### Changed
+- A release now deploys prod Convex and bundles the over-the-air update side by side, and publishes the update only once the prod deploy has succeeded. Phones no longer get code before prod has the functions it calls, so a backend change ships in the same pull request as the app code that uses it, and the Backend first check is gone. If the prod deploy fails, nothing is published and the Chat post says the release is not on phones.
+
+### Fixed
+- Each merge now publishes one over-the-air update, deploys prod Convex once and posts each result to the Google Chat thread once. Every merge used to do all three twice: the merge's own run of the chain stood aside for its release commit, but still started EAS Update and everything after it for that commit. EAS Update also stops, and says why, for a commit an earlier run already published.
+
+## [2.14.87] - 2026-12-01
+
+### Changed
+- The World: everyone at the Garden's arcade stands on a spot of their own beside it, facing the cabinet, with their name over them, instead of all on the one spot on top of each other. There are six spots in two rows, front row first; a seventh person goes round again, a little behind and to the side, in the gap beside someone. Each person there can be tapped on their own, and the cabinet stays clear to tap. Two people who arrive at once and pick the same spot sort it out by themselves: one moves to the next free spot.
+- The World: opening the arcade from a link while you're elsewhere in the Garden walks you over to a free spot by it, so everyone sees you there. Coming back from a game, you're still on your spot.
+
+## [2.14.86] - 2026-12-01
+
+### Added
+- The World's server lets you sit on the garden table's three chairs in the Garden, ahead of the app drawing the table and its chairs in a later release. Nothing changes in the app yet.
+
+## [2.14.85] - 2026-12-01
+
+### Changed
+- The World's chat log pages back 25 lines at a time instead of 20: the server's older pages (`world.chatPage`) hold 25, and so does the log's newest page.
+- The World's chat log no longer hides earlier chat behind an "earlier chat" button. Scroll it up and the next 25 earlier lines load, every time it reaches its top, back to the start of the week. A quiet World's log shrinks to a two-line strip you can still scroll, and grows to its full height while you read back. A log too short to scroll fetches earlier lines by itself.
+
+## [2.14.84] - 2026-12-01
+
+### Changed
+- Leaving a game you started from the World's Arcade (its Back, the game-over card's Back, or the browser's back) takes you back to the Arcade menu as you left it: the games, scrolled where they were, or the leaderboard you pressed Play on. A game opened from the Games list or a link still goes back where it came from.
+- The leaderboard is the Arcade's menu everywhere: on the Games screen, from a game's Leaderboard button, from a link and in the offline games. A game's Leaderboard shows over the game, on that game's board. Its back arrow leaves the game, and Play starts a new run.
+- Offline, a game's board shows your best on this device.
+- The Arcade's game cards: each game's logo hangs off its card's top left corner, the title and your best share the first line, and under the title who's playing shows as their faces and "Sam and 3 others are playing".
+
+## [2.14.83] - 2026-12-01
+
+### Fixed
+- Hop stays smooth while the page scrolls up as you climb. The page now moves as one piece instead of every platform being moved and drawn again each frame, so a frame that scrolls costs about the same as one that doesn't. Every game's board also stops making React search it for changes on every frame.
+
+## [2.14.82] - 2026-12-01
+
+### Added
+- For a couple of weeks after a release that needs a new app from the store, phones still on the older app can keep getting each update over the air. It is switched on and off with one setting. Each update goes to the older app only after two checks: every new native module it uses must be loaded safely, and on iOS the update is opened on the older app's own build (signing in, Home, the World and every game). Android has no such run of its own: an Android update for the older app relies on the native module check and the iOS run of the same update.
+
+## [2.14.81] - 2026-12-01
+
+### Fixed
+- Hop: one-bounce platforms look as they did before the dotted-outline change: a cream pill with a thin dashed pencil border, without the chalk rim. Moving platforms' tracks keep their stronger, edged dashes.
+- Hop: the BEST line is back to its thin red pencil dashes.
+
 ## [2.14.80] - 2026-12-01
 
 ### Changed

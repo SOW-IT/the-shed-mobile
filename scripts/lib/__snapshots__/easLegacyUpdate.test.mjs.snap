@@ -1,0 +1,10 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`planMarkdown > lists each runtime and whether it was published 1`] = `
+"### Older builds
+
+| Runtime | Build | Channel | Published |
+| --- | --- | --- | --- |
+| \`97d51fa\` | iOS production 2.10.25 (build 63) | \`production\` | No: the compatibility check failed |
+| \`0000000\` | none |  | No: no finished EAS build has this runtime version, so no phone runs it |"
+`;

@@ -27,8 +27,11 @@ onFlowComplete:
     visible:
       id: games-open-runner
     timeout: 30000
-- tapOn:
-    id: games-open-runner
+# Opened by link: a single tap on a sideways game's tile was sometimes lost
+# here, and Maestro's retry could land on the game's Back once it turned.
+- openLink: "theshedmobile://games/runner"
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
@@ -63,6 +66,8 @@ onFlowComplete:
 - tapOn:
     id: game-over-back
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-runner
@@ -71,8 +76,11 @@ onFlowComplete:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-landscape-runner-back-upright"
 # Swoop.
-- tapOn:
-    id: games-open-glider
+# Opened by link: a single tap on a sideways game's tile was sometimes lost
+# here, and Maestro's retry could land on the game's Back once it turned.
+- openLink: "theshedmobile://games/glider"
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: ".*to start.*"
@@ -103,13 +111,17 @@ onFlowComplete:
 - tapOn:
     id: game-over-back
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-glider
     timeout: 20000
-# Slicer, whose swipes start anywhere: a run that plays itself.
-- tapOn:
-    id: games-open-slicer
+# Slicer, whose swipes start anywhere. Opened by link: just back from a
+# sideways game, a tap on its tile has landed on the tile above (Garden Dash).
+- openLink: "theshedmobile://games/slicer"
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Tap to start"
@@ -141,6 +153,8 @@ onFlowComplete:
     timeout: 60000
 - openLink: "theshedmobile://notifications"
 - setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Notifications"
     timeout: 20000

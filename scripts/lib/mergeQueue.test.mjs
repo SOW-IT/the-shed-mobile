@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 // `gh-readonly-queue/main/...` branch and merges only when main's required
 // checks (`ci` and the Web sweep) report there, so ci.yml must run on
 // `merge_group`. Nothing else may: the deploy chain (Release version → Convex
-// Deploy (dev) → EAS Update → Convex Deploy) must start only from a push to
+// Deploy (dev) → EAS Update, which deploys prod Convex) must start only from a push to
 // main, once per merged commit, never from a queue branch.
 const workflowDir = new URL("../../.github/workflows/", import.meta.url);
 const workflows = readdirSync(workflowDir)
@@ -42,8 +42,8 @@ describe("merge queue triggers", () => {
     const chained = workflows.filter(({ on }) => /^ {2}workflow_run:/m.test(on));
     expect(chained.map(({ name }) => name).sort()).toEqual([
       "convex-deploy-dev.yml",
-      "convex-deploy.yml",
       "deploy-web-dev.yml",
+      "eas-update-legacy.yml",
       "eas-update.yml",
     ]);
     for (const { name, on } of chained) {

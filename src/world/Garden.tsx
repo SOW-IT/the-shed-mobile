@@ -14,7 +14,6 @@ import {
   type Reply,
   hash,
   ASK_MS,
-  OBSTACLES,
   PLACE_OBSTACLES,
   SEATS,
   PLACE_TITLES,
@@ -31,6 +30,7 @@ import {
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
 import { farm as farmPalette, garden, hud, places } from "./palette";
@@ -119,13 +119,19 @@ export type GardenYard = {
 };
 
 
+/** Where each of the garden table's chairs is, as you look at it, for VoiceOver. */
+const GARDEN_CHAIR_SIDES: Record<string, string> = {
+  "garden-table-0": "far",
+  "garden-table-1": "right",
+  "garden-table-2": "left",
+};
+
 const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern"]);
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
   value !== undefined && INTERACTIVE_PROPS.has(value);
 
 /** What the camera looks at: style C's framing of the courtyard. */
 const FOCUS = { x: 0, z: -2.6 };
-const ARCADE = OBSTACLES.find((o) => o.id === "arcade")!;
 const FIRE = PLACE_OBSTACLES.campfire.find((o) => o.id === "fire")!;
 
 const Layer = memo(function Layer({ prims }: { prims: Prim[] }) {
@@ -434,10 +440,16 @@ export const Garden = ({
   const typingSince = people.map((p) =>
     !p.muted && p.typing !== undefined && now - p.typing < TYPING_MS && (!p.say || p.say.at < p.typing) ? p.typing : undefined
   );
+  // Who's standing at the arcade, and on which of its spots (arcadeSpots.ts).
+  const arcadeSpots = people.map((p, i) => {
+    const pose = poses[i];
+    if (place !== "garden" || !pose || pose.walking || sitting[i]) return null;
+    return arcadeSpotAt(pose);
+  });
   const headings = people.map((p, i) => {
     const pose = poses[i];
     if (!pose) return 0;
-    const atArcade = p.away ? Math.atan2(ARCADE.x - pose.x, ARCADE.z - pose.z) : null;
+    const atArcade = p.away || arcadeSpots[i] !== null ? faceArcade(pose) : null;
     return facingOverride[i] ?? atArcade ?? sitting[i]?.heading ?? pose.heading;
   });
   const talkAges = people.map((p) => (p.muted ? null : talkAge(p.say, now)));
@@ -955,7 +967,8 @@ export const Garden = ({
     const head = cam.project([pose.x, headTop(p.look) + figure.bob + seatRise - (swimming ? swimSink(p.look) : 0), pose.z]);
     const name = p.me ? "You" : worldName(p.name);
     const typing = line || waiting ? undefined : typingSince[i];
-    const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing) || typing !== undefined;
+    // Everyone at the arcade shows their name, so who's there can be told apart.
+    const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing) || arcadeSpots[i] !== null || typing !== undefined;
     if (!tagShown({ mode: tagMode, me: p.me, distance: mine ? Math.hypot(pose.x - mine.x, pose.z - mine.z) : null, speaking })) return;
     actors.push({
       depth: figure.foot.depth,
@@ -1043,6 +1056,13 @@ export const Garden = ({
     if (!at) continue;
     const point = cam.project([seat.x, seat.height + 0.2, seat.z]);
     targets.push({ key: `a11y-${seat.id}`, label: `Mahjong ${MAHJONG_TABLE_NAMES[at.table]}, ${seatPlace(at.seat)} seat`, x: point.x, y: point.y, onActivate: () => onTapSeat(seat.id) });
+  }
+  // The garden table's chairs, for VoiceOver (a tap there sits you).
+  for (const seat of SEATS[place]) {
+    const side = GARDEN_CHAIR_SIDES[seat.id];
+    if (!side) continue;
+    const point = cam.project([seat.x, seat.height + 0.2, seat.z]);
+    targets.push({ key: `a11y-${seat.id}`, label: `Garden table, ${side} chair, sit down`, x: point.x, y: point.y, onActivate: () => onTapSeat(seat.id) });
   }
   // A home's chairs, beanbags, sofas and bed, for VoiceOver (a tap there sits you); while decorating a tap picks it up instead.
   if (!decor) {

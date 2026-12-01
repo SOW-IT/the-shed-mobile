@@ -9,6 +9,7 @@
 // places those images in depth order with everything else.
 
 import type { Look } from "@shared/world";
+// native-guarded: ChaseGame imports this file only once hasSkia() has found RNSkiaModule
 import { ClipOp, FilterMode, makeImageFromView, MipmapMode, PaintStyle, Skia, SkiaPictureView, StrokeCap, type SkCanvas, type SkColor, type SkImage, type SkPaint } from "@shopify/react-native-skia";
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { StyleSheet, View } from "react-native";

@@ -371,6 +371,12 @@ export const OBSTACLES = [
   // The notice board on the left: your notifications and the admins' notices.
   { id: "notices", x: -3.0, z: -6.0, rx: 0.65, rz: 0.4 },
   { id: "josh", x: 2.75, z: -2.75, rx: 0.4, rz: 0.3 },
+  // The garden table, on the lawn in front of the picnic blanket, and its
+  // three chairs: behind it, on its right and on its left (see SEATS).
+  { id: "garden-table", x: 2.4, z: 4.85, rx: 0.45, rz: 0.4 },
+  { id: "garden-chair-far", x: 2.4, z: 4.15, rx: 0.25, rz: 0.22 },
+  { id: "garden-chair-right", x: 3.1, z: 4.85, rx: 0.22, rz: 0.25 },
+  { id: "garden-chair-left", x: 1.7, z: 4.85, rx: 0.22, rz: 0.25 },
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
@@ -555,11 +561,27 @@ const armchair = (id: string, heading: number): Seat => {
   return { id, x: at.x, z: at.z, heading, height: ARMCHAIR_HEIGHT };
 };
 
+/**
+ * The garden table's three chairs, each facing the table: behind it (facing
+ * you), on its right and on its left. A fourth, in front, would stand over
+ * the Chapel pad's name. Each is somewhere to sit and nothing more.
+ */
+const GARDEN_CHAIR_REACH = 0.7;
+const gardenChairs = (): Seat[] => {
+  const at = OBSTACLES.find((o) => o.id === "garden-table")!;
+  return [
+    { id: "garden-table-0", x: at.x, z: at.z - GARDEN_CHAIR_REACH, heading: FACING_CAMERA, height: CHAIR_HEIGHT },
+    { id: "garden-table-1", x: at.x + GARDEN_CHAIR_REACH, z: at.z, heading: FACING_LEFT, height: CHAIR_HEIGHT },
+    { id: "garden-table-2", x: at.x - GARDEN_CHAIR_REACH, z: at.z, heading: FACING_RIGHT, height: CHAIR_HEIGHT },
+  ];
+};
+
 export const SEATS: Record<Place, readonly Seat[]> = {
   garden: faceTheCamera([
     { id: "blanket-0", x: 2.5, z: 2.4, heading: 0.4, height: ON_THE_GROUND },
     { id: "blanket-1", x: 3.25, z: 2.9, heading: -0.5, height: ON_THE_GROUND },
     { id: "blanket-2", x: 2.55, z: 3.45, heading: 0.2, height: ON_THE_GROUND },
+    ...gardenChairs(),
   ]),
   chapel: PLACE_OBSTACLES.chapel
     .filter((o) => o.id.startsWith("pew"))

@@ -6,6 +6,7 @@ import {
   hopAt,
   hopPage,
   newHop,
+  ONE_BOUNCE_LOOK,
   pagePoints,
   previewHop,
   speedTone,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/games/hop";
 import { blend } from "@/lib/games/glider";
 import { HOP, HOP_MARK_EVERY } from "@/lib/games/hopTuning";
-import { HOP_TILT, steerOf as steerByTilt } from "@/lib/games/tilt";
+import { HOP_TILT, tiltNow } from "@/lib/games/tilt";
 import { fingers as heldFingers, lift, liftFingers, press, steerOf, type HeldStack } from "@/lib/games/hopSteer";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours, fonts } from "@/theme";
@@ -29,6 +30,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type ViewInstance } from "react-native";
 import { ControlsChoice } from "./ControlsChoice";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
+import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
 import { GAME_VIEWS } from "@/lib/games/playArea";
@@ -37,7 +39,7 @@ import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./Ga
 import type { Look } from "@shared/world";
 
 const c = fixedColours.games.hop;
-/** The night page's chalk: the light half of every dashed stroke. */
+/** The night page's chalk: the light half of a track's dashes. */
 const CHALK = c.page.night.ink;
 const SPEED_TONES = { slow: c.moving, mid: c.movingMid, fast: c.movingFast };
 const toneFor = (speed: number) => speedTone(speed, SPEED_TONES);
@@ -60,10 +62,7 @@ const MARK_UNITS = HOP_MARK_EVERY * HOP.unitsPerPoint;
 /** Clouds and stars are laid out in tiles this tall, the same tile the same way every time. */
 const TILE = 420;
 const BADGE_SECONDS = 1.6;
-/** A one-bounce platform's chalk rim, outside its dashes. */
-const RIM = 1.5;
-/** Dashes start this far apart along the BEST line and a track. */
-const BEST_DASH_EVERY = 15;
+/** Dashes start this far apart along a track. */
 const TRACK_DASH_EVERY = 11;
 
 /**
@@ -83,6 +82,23 @@ const tones = (state: HopState) => {
 
 /** Screen y on the board for an altitude. */
 const screenY = (state: HopState, altitude: number) => state.height - (altitude - state.camera);
+
+/**
+ * Where an altitude sits on the page, inside the Camera: the page is drawn
+ * once, and the Camera moves it, so a frame that only scrolls changes one
+ * transform instead of every platform's.
+ */
+const pageY = (altitude: number) => -altitude;
+
+/** The page, moved under the board: altitude a lands at screenY. */
+const Camera = ({ state, children }: { state: HopState; children: ReactNode }) => (
+  <View style={[styles.camera, { width: state.width, transform: [{ translateY: state.height + state.camera }] }]} pointerEvents="none">
+    {children}
+  </View>
+);
+
+/** Rounded to a hundredth, so a fading layer is drawn again only when it shows. */
+const hundredth = (value: number) => Math.round(value * 100) / 100;
 
 /** The x's to draw something at: twice when it hangs over the seam. */
 const seamCopies = (x: number, half: number, width: number) =>
@@ -114,10 +130,6 @@ const HorizontalGrid = memo(function HorizontalGrid({ width, height, colour }: {
 
 const Paper = ({ state, page }: { state: HopState; page: HopPage }) => {
   const shift = (((state.height + state.camera) % GRID) + GRID) % GRID;
-  const first = Math.ceil((state.camera - 30) / MARK_UNITS);
-  const last = Math.floor((state.camera + state.height + 30) / MARK_UNITS);
-  const marks = [];
-  for (let k = Math.max(1, first); k <= last; k++) marks.push(k);
   return (
     <>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: page.paper }]} />
@@ -127,18 +139,31 @@ const Paper = ({ state, page }: { state: HopState; page: HopPage }) => {
       </View>
       <View style={[styles.margin, { left: MARGIN_X, height: state.height, backgroundColor: page.margin }]} />
       <View style={[styles.marginFaint, { left: MARGIN_X + 4, height: state.height, backgroundColor: page.margin }]} />
-      {marks.map((k) => {
-        const y = screenY(state, k * MARK_UNITS);
-        return (
-          <View key={`mark-${k}`} style={[styles.mark, { top: y - 1 }]} testID="hop-mark">
-            <View style={[styles.markTick, { backgroundColor: page.mark }]} />
-            <Text style={[styles.markText, { color: page.mark }]}>{(k * HOP_MARK_EVERY).toLocaleString()}</Text>
-          </View>
-        );
-      })}
     </>
   );
 };
+
+/** The altitude marks in sight, on the page (inside the Camera). */
+const Marks = ({ state, colour }: { state: HopState; colour: string }) => {
+  const first = Math.max(1, Math.ceil((state.camera - 30) / MARK_UNITS));
+  const last = Math.floor((state.camera + state.height + 30) / MARK_UNITS);
+  return <MarkRange first={first} last={last} colour={colour} />;
+};
+
+const MarkRange = memo(function MarkRange({ first, last, colour }: { first: number; last: number; colour: string }) {
+  const marks = [];
+  for (let k = first; k <= last; k++) marks.push(k);
+  return (
+    <>
+      {marks.map((k) => (
+        <View key={`mark-${k}`} style={[styles.mark, { top: pageY(k * MARK_UNITS) - 1 }]} testID="hop-mark">
+          <View style={[styles.markTick, { backgroundColor: colour }]} />
+          <Text style={[styles.markText, { color: colour }]}>{(k * HOP_MARK_EVERY).toLocaleString()}</Text>
+        </View>
+      ))}
+    </>
+  );
+});
 
 /** A number in [0, 1) that's always the same for the same tile and slot. */
 const hash = (tile: number, slot: number) => {
@@ -151,49 +176,55 @@ const hash = (tile: number, slot: number) => {
  * 10,000 the aurora's chalk ribbons under the stars, scrolling with the page.
  */
 const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; weights: Record<string, number> }) => {
-  const cloudy = Math.min(1, weights.clouds + weights.dusk * 0.6);
-  const night = weights.night + weights.aurora;
-  const aurora = weights.aurora;
+  const cloudy = hundredth(Math.min(1, weights.clouds + weights.dusk * 0.6));
+  const night = hundredth(weights.night + weights.aurora);
+  const aurora = hundredth(weights.aurora);
   if (cloudy < 0.02 && night < 0.02) return null;
   const tiles = [];
   for (let t = Math.floor(state.camera / TILE); t <= Math.floor((state.camera + state.height) / TILE); t++) tiles.push(t);
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {tiles.map((tile) => {
-        const top = screenY(state, (tile + 1) * TILE);
-        return (
-          <View key={`tile-${tile}`} style={[styles.tile, { top, width: state.width, height: TILE }]}>
-            {cloudy >= 0.02
-              ? [0, 1].map((slot) => {
-                  const w = 70 + hash(tile, slot) * 50;
-                  return (
-                    <View
-                      key={`cloud-${slot}`}
-                      style={[
-                        styles.cloud,
-                        {
-                          left: MARGIN_X + 14 + hash(tile, slot + 10) * (state.width - MARGIN_X - w - 20),
-                          top: (slot + hash(tile, slot + 20) * 0.6) * (TILE / 2),
-                          width: w,
-                          opacity: 0.55 * cloudy,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.puff, styles.puffLeft, { borderColor: page.sketch }]} />
-                      <View style={[styles.puff, styles.puffMiddle, { borderColor: page.sketch }]} />
-                      <View style={[styles.puff, styles.puffRight, { borderColor: page.sketch }]} />
-                    </View>
-                  );
-                })
-              : null}
-            {aurora >= 0.02 ? <Aurora tile={tile} width={state.width} opacity={aurora} /> : null}
-            {night >= 0.02 ? <Constellation tile={tile} width={state.width} colour={page.sketch} opacity={night} /> : null}
-          </View>
-        );
-      })}
-    </View>
+    <>
+      {tiles.map((tile) => (
+        <Tile key={`tile-${tile}`} tile={tile} width={state.width} sketch={page.sketch} cloudy={cloudy} night={night} aurora={aurora} />
+      ))}
+    </>
   );
 };
+
+type TileProps = { tile: number; width: number; sketch: string; cloudy: number; night: number; aurora: number };
+
+/** One tile of doodles, on the page (inside the Camera): drawn again only when its fade or ink changes. */
+const Tile = memo(function Tile({ tile, width, sketch, cloudy, night, aurora }: TileProps) {
+  return (
+    <View style={[styles.tile, { top: pageY((tile + 1) * TILE), width, height: TILE }]}>
+      {cloudy >= 0.02
+        ? [0, 1].map((slot) => {
+            const w = 70 + hash(tile, slot) * 50;
+            return (
+              <View
+                key={`cloud-${slot}`}
+                style={[
+                  styles.cloud,
+                  {
+                    left: MARGIN_X + 14 + hash(tile, slot + 10) * (width - MARGIN_X - w - 20),
+                    top: (slot + hash(tile, slot + 20) * 0.6) * (TILE / 2),
+                    width: w,
+                    opacity: 0.55 * cloudy,
+                  },
+                ]}
+              >
+                <View style={[styles.puff, styles.puffLeft, { borderColor: sketch }]} />
+                <View style={[styles.puff, styles.puffMiddle, { borderColor: sketch }]} />
+                <View style={[styles.puff, styles.puffRight, { borderColor: sketch }]} />
+              </View>
+            );
+          })
+        : null}
+      {aurora >= 0.02 ? <Aurora tile={tile} width={width} opacity={aurora} /> : null}
+      {night >= 0.02 ? <Constellation tile={tile} width={width} colour={sketch} opacity={night} /> : null}
+    </View>
+  );
+});
 
 const RIBBON_SEGMENTS = 14;
 const RIBBON_SLOTS = Array.from({ length: RIBBON_SEGMENTS }, (_, slot) => slot);
@@ -285,26 +316,26 @@ const Constellation = ({ tile, width, colour, opacity }: { tile: number; width: 
   );
 };
 
-/**
- * Your best when the run started: a dashed pencil line, ticked once you pass
- * it. Each dash is edged in ink or chalk (dashEdge), so the line stays clear
- * on every page, through dusk into night too.
- */
-const BestLine = ({ state, edge }: { state: HopState; edge: string }) => {
+/** Your best when the run started: a dashed pencil line, ticked once you pass it. */
+const BestLine = ({ state }: { state: HopState }) => {
   if (state.best <= 0) return null;
   const y = screenY(state, state.best * HOP.unitsPerPoint);
   if (y < -20 || y > state.height + 20) return null;
-  const crossed = state.bestAt !== null;
-  const dashes = Math.ceil(state.width / BEST_DASH_EVERY);
+  return <BestDashes best={state.best} width={state.width} crossed={state.bestAt !== null} />;
+};
+
+/** The BEST line itself, on the page (inside the Camera). */
+const BestDashes = memo(function BestDashes({ best, width, crossed }: { best: number; width: number; crossed: boolean }) {
+  const dashes = Math.ceil(width / 14);
   return (
-    <View style={[styles.best, { top: y - 2, width: state.width, opacity: crossed ? 0.45 : 1 }]} testID="hop-best-line" pointerEvents="none">
+    <View style={[styles.best, { top: pageY(best * HOP.unitsPerPoint) - 1, width, opacity: crossed ? 0.45 : 0.9 }]} testID="hop-best-line" pointerEvents="none">
       {Array.from({ length: dashes }, (_, i) => (
-        <View key={`dash-${i * BEST_DASH_EVERY}`} style={[styles.bestDash, { left: i * BEST_DASH_EVERY, backgroundColor: c.best, borderColor: edge }]} />
+        <View key={`dash-${i * 14}`} style={[styles.bestDash, { left: i * 14, backgroundColor: c.best }]} />
       ))}
-      <Text style={[styles.bestLabel, { color: c.best, textShadowColor: edge }]}>BEST</Text>
+      <Text style={[styles.bestLabel, { color: c.best }]}>BEST</Text>
     </View>
   );
-};
+});
 
 /** A moment's note, once, when you pass your best: over the platforms, then gone. */
 const BestBadge = ({ state }: { state: HopState }) => {
@@ -333,37 +364,34 @@ const fillOf = (kind: HopPlatform["kind"], speed: number | undefined) =>
         ? c.oneBounce
         : c.normal;
 
-/**
- * A platform. A one-bounce one is outlined in dashes: inked dashes inside a
- * thin chalk rim, so the dashes show on its cream and the rim on a dark page.
- * The dashed ring takes the place of the highlight, which the cream hides.
- */
-const PlatformShape = ({ kind, width, outline, speed }: { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number }) => (
-  <View
-    style={[
-      styles.platform,
-      { width, backgroundColor: fillOf(kind, speed), borderColor: outline },
-      kind === "oneBounce" && styles.platformRimmed,
-    ]}
-  >
-    {kind === "oneBounce" ? (
-      <View style={[styles.dashedRing, { borderColor: outline }]} />
-    ) : (
+/** A platform. A one-bounce one is a cream pill with a dashed pencil outline (ONE_BOUNCE_LOOK). */
+const PlatformShape = memo(function PlatformShape({ kind, width, outline, speed }: { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number }) {
+  return (
+    <View
+      style={[
+        styles.platform,
+        { width, backgroundColor: fillOf(kind, speed), borderColor: outline },
+        kind === "oneBounce" && styles.platformDashed,
+      ]}
+    >
       <View style={[styles.platformStroke, { backgroundColor: c.oneBounce }]} />
-    )}
-    {kind === "breakable" ? (
-      <>
-        <View style={[styles.crack, styles.crackA, { left: width / 2 - 4, backgroundColor: c.crack }]} />
-        <View style={[styles.crack, styles.crackB, { left: width / 2 + 2, backgroundColor: c.crack }]} />
-      </>
-    ) : null}
-  </View>
-);
+      {kind === "breakable" ? (
+        <>
+          <View style={[styles.crack, styles.crackA, { left: width / 2 - 4, backgroundColor: c.crack }]} />
+          <View style={[styles.crack, styles.crackB, { left: width / 2 + 2, backgroundColor: c.crack }]} />
+        </>
+      ) : null}
+    </View>
+  );
+});
 
-const Spring = ({ time, firedAt, outline }: { time: number; firedAt: number | null; outline: string }) => {
-  const age = firedAt === null ? Infinity : time - firedAt;
+/** How long a spring moves for after it goes off. */
+const SPRING_SECONDS = 0.3;
+
+/** A spring `age` seconds after it went off (Infinity when it's at rest). */
+const Spring = ({ age, outline }: { age: number; outline: string }) => {
   // Squashes as you land, springs up long, then settles.
-  const stretch = age < 0.04 ? 0.55 : age < 0.3 ? 1 + 0.9 * Math.sin(((age - 0.04) / 0.26) * Math.PI) : 1;
+  const stretch = age < 0.04 ? 0.55 : age < SPRING_SECONDS ? 1 + 0.9 * Math.sin(((age - 0.04) / 0.26) * Math.PI) : 1;
   const coil = HOP.spring.height * stretch;
   return (
     <View style={[styles.spring, { height: coil + 4 }]}>
@@ -419,55 +447,73 @@ const Item = ({ kind }: { kind: BoostKind }) =>
 
 /**
  * A moving platform's pencil track, drawn dash by dash: a dashed border on
- * one side only comes out solid on iOS. Each dash is edged like the BEST
- * line's.
+ * one side only comes out solid on iOS. Each dash is edged in ink by day and
+ * chalk by night (dashEdge), so the track stays clear on every page.
  */
-const Track = ({ left, top, width, colour, edge }: { left: number; top: number; width: number; colour: string; edge: string }) => (
-  <View style={[styles.track, { left, top, width }]}>
-    {Array.from({ length: Math.ceil(width / TRACK_DASH_EVERY) }, (_, i) => (
-      <View key={`dash-${i * TRACK_DASH_EVERY}`} style={[styles.trackDash, { left: i * TRACK_DASH_EVERY, backgroundColor: colour, borderColor: edge }]} />
-    ))}
-  </View>
-);
+const Track = memo(function Track({ left, top, width, colour, edge }: { left: number; top: number; width: number; colour: string; edge: string }) {
+  return (
+    <View style={[styles.track, { left, top, width }]} testID="hop-track">
+      {Array.from({ length: Math.ceil(width / TRACK_DASH_EVERY) }, (_, i) => (
+        <View key={`dash-${i * TRACK_DASH_EVERY}`} style={[styles.trackDash, { left: i * TRACK_DASH_EVERY, backgroundColor: colour, borderColor: edge }]} />
+      ))}
+    </View>
+  );
+});
 
+/**
+ * Every platform the run holds, on the page (inside the Camera). Each is
+ * drawn again only when it changes: sliding, squashed by a landing, its
+ * spring going off or its item taken. Ones above or below the board are
+ * clipped by it, and a platform comes and goes out of sight, where the run
+ * lays and drops them.
+ */
 const Platforms = ({ state, outline, edge }: { state: HopState; outline: string; edge: string }) => (
   <>
     {state.platforms.map((platform) => {
-      const y = screenY(state, platform.y);
-      if (y < -60 || y > state.height + 30) return null;
       const landed = platform.landedAt !== null && state.time - platform.landedAt < HOP.landSeconds;
       const squash = landed ? 1 - 0.25 * Math.sin(((state.time - (platform.landedAt ?? 0)) / HOP.landSeconds) * Math.PI) : 1;
-      const track = platform.track;
-      const w = platform.width;
+      const firedAt = platform.spring?.firedAt ?? null;
+      const springAge = firedAt === null || state.time - firedAt >= SPRING_SECONDS ? Infinity : state.time - firedAt;
       return (
-        <View key={platform.id} pointerEvents="none">
-          {track ? (
-            <Track left={track.centre - track.range - w / 2} top={y + PH / 2 - 2} width={track.range * 2 + w} colour={toneFor(track.speed)} edge={edge} />
-          ) : null}
-          {seamCopies(platform.x, w / 2, state.width).map((x) => (
-            <View
-              key={`p-${x > platform.x ? "r" : x < platform.x ? "l" : "m"}`}
-              testID={`hop-platform-${platform.kind}`}
-              style={[styles.platformAt, { width: w, transform: [{ translateX: x - w / 2 }, { translateY: y }, { scaleY: squash }] }]}
-            >
-              <PlatformShape kind={platform.kind} width={w} outline={outline} speed={track?.speed} />
-              {platform.spring ? (
-                <View style={[styles.onTop, { left: w / 2 + platform.spring.offset - HOP.spring.width / 2 }]}>
-                  <Spring time={state.time} firedAt={platform.spring.firedAt} outline={outline} />
-                </View>
-              ) : null}
-              {platform.item ? (
-                <View style={[styles.onTop, { left: w / 2 + platform.item.offset - HOP.item.size / 2 }]}>
-                  <Item kind={platform.item.kind} />
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
+        <PlatformAt key={platform.id} platform={platform} boardWidth={state.width} squash={squash} springAge={springAge} outline={outline} edge={edge} />
       );
     })}
   </>
 );
+
+type PlatformAtProps = { platform: HopPlatform; boardWidth: number; squash: number; springAge: number; outline: string; edge: string };
+
+const PlatformAt = memo(function PlatformAt({ platform, boardWidth, squash, springAge, outline, edge }: PlatformAtProps) {
+  const y = pageY(platform.y);
+  const track = platform.track;
+  const w = platform.width;
+  return (
+    <View pointerEvents="none">
+      {track ? (
+        <Track left={track.centre - track.range - w / 2} top={y + PH / 2 - 2} width={track.range * 2 + w} colour={toneFor(track.speed)} edge={edge} />
+      ) : null}
+      {seamCopies(platform.x, w / 2, boardWidth).map((x) => (
+        <View
+          key={`p-${x > platform.x ? "r" : x < platform.x ? "l" : "m"}`}
+          testID={`hop-platform-${platform.kind}`}
+          style={[styles.platformAt, { width: w, transform: [{ translateX: x - w / 2 }, { translateY: y }, { scaleY: squash }] }]}
+        >
+          <PlatformShape kind={platform.kind} width={w} outline={outline} speed={track?.speed} />
+          {platform.spring ? (
+            <View style={[styles.onTop, { left: w / 2 + platform.spring.offset - HOP.spring.width / 2 }]}>
+              <Spring age={springAge} outline={outline} />
+            </View>
+          ) : null}
+          {platform.item ? (
+            <View style={[styles.onTop, { left: w / 2 + platform.item.offset - HOP.item.size / 2 }]}>
+              <Item kind={platform.item.kind} />
+            </View>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+});
 
 // Breaks, chalk, pickups and dropped gear.
 
@@ -477,7 +523,7 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
   const age = state.time - effect.at;
   const share = Math.min(1, age / HOP.effectSeconds);
   const x = effect.x;
-  const y = screenY(state, effect.y);
+  const y = pageY(effect.y);
   const drop = 0.5 * HOP.gravity * 0.7 * age * age;
   if (effect.kind === "break") {
     return (
@@ -539,7 +585,7 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
     <View
       pointerEvents="none"
       testID={`hop-effect-drop-${effect.boost}`}
-      style={[styles.effect, { opacity: 1 - share * share, transform: [{ translateX: x - 14 + effect.vx * age }, { translateY: screenY(state, effect.y) - 40 + drop }, { rotate: `${spin}deg` }] }]}
+      style={[styles.effect, { opacity: 1 - share * share, transform: [{ translateX: x - 14 + effect.vx * age }, { translateY: y - 40 + drop }, { rotate: `${spin}deg` }] }]}
     >
       {effect.boost === "propeller" ? <PropellerHat spin={age * 30} /> : <Jetpack flame={null} />}
     </View>
@@ -631,12 +677,15 @@ const Scene = ({ state, look }: { state: HopState; look: Look | null }) => {
   return (
     <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none" testID="hop-scene">
       <Paper state={state} page={page} />
-      <Doodles state={state} page={page} weights={weights} />
-      <BestLine state={state} edge={edge} />
-      <Platforms state={state} outline={c.outline} edge={edge} />
-      {state.effects.map((effect) => (
-        <Effect key={effect.id} effect={effect} state={state} outline={c.outline} />
-      ))}
+      <Camera state={state}>
+        <Marks state={state} colour={page.mark} />
+        <Doodles state={state} page={page} weights={weights} />
+        <BestLine state={state} />
+        <Platforms state={state} outline={c.outline} edge={edge} />
+        {state.effects.map((effect) => (
+          <Effect key={effect.id} effect={effect} state={state} outline={c.outline} />
+        ))}
+      </Camera>
       <Character state={state} look={art ? look : null} art={art} />
       <BestBadge state={state} />
     </View>
@@ -680,9 +729,14 @@ export const HopGame = ({
   const [controls, setControls] = useControls("hop");
   const tilting = tiltReady && controls === "tilt" && !autoplay && !hopScene;
   const roll = useTilt(tilting && active);
-  const level = useRef(0);
-  const tilted = (state: HopState) =>
-    tilting && !state.over && !state.dying ? withSteer(state, steerByTilt(roll.current, level.current, HOP_TILT)) : state;
+  useUpright(tilting && active);
+  const level = useRef<number | null>(null);
+  const tilted = (state: HopState) => {
+    if (!tilting || state.over || state.dying) return state;
+    const now = tiltNow(roll.current, level.current, HOP_TILT);
+    level.current = now.level;
+    return withSteer(state, now.steer);
+  };
 
   const latest = useLatest({ session, width, height, startScore, still: !!hopScene, autoplay, tilting });
   const scene = run ?? preview;
@@ -841,6 +895,7 @@ export const HopGame = ({
 const styles = StyleSheet.create({
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   measure: { position: "absolute", left: 0, top: 0 },
+  camera: { position: "absolute", left: 0, top: 0, height: 0 },
   gridLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   gridV: { position: "absolute", top: 0, width: 1, opacity: 0.8 },
   gridH: { position: "absolute", left: 0, height: 1, opacity: 0.8 },
@@ -860,18 +915,16 @@ const styles = StyleSheet.create({
   star: { position: "absolute", width: 10, height: 10, alignItems: "center", justifyContent: "center" },
   starBar: { position: "absolute", width: 10, height: 2, borderRadius: 1 },
   starBarTurned: { transform: [{ rotate: "90deg" }] },
-  best: { position: "absolute", left: 0, height: 4 },
-  bestDash: { position: "absolute", top: 0, width: 10, height: 4, borderRadius: 2, borderWidth: 1 },
-  bestLabel: { position: "absolute", right: 8, top: -16, fontFamily: fonts.display, fontSize: 13, letterSpacing: 1, textShadowRadius: 2, textShadowOffset: { width: 0, height: 0 } },
+  best: { position: "absolute", left: 0, height: 2 },
+  bestDash: { position: "absolute", top: 0, width: 8, height: 2, borderRadius: 1 },
+  bestLabel: { position: "absolute", right: 8, top: -17, fontFamily: fonts.display, fontSize: 13, letterSpacing: 1 },
   bestBadge: { position: "absolute", right: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, borderWidth: 1.5 },
   bestBadgeText: { fontSize: 12, fontWeight: "700" },
   track: { position: "absolute", height: 4, overflow: "hidden" },
   trackDash: { position: "absolute", top: 0, width: 7, height: 4, borderRadius: 2, borderWidth: 1 },
   platformAt: { position: "absolute", left: 0, top: 0, width: PW, height: PH, transformOrigin: "top center" },
   platform: { width: PW, height: PH, borderRadius: PH / 2, borderWidth: 2, overflow: "hidden" },
-  /** A one-bounce platform's chalk rim, round its dashed ring. */
-  platformRimmed: { borderWidth: RIM, borderColor: CHALK },
-  dashedRing: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: (PH - 2 * RIM) / 2, borderWidth: 2.5, borderStyle: "dashed" },
+  platformDashed: ONE_BOUNCE_LOOK,
   platformStroke: { position: "absolute", left: 8, right: 14, top: 2, height: 2, borderRadius: 1, opacity: 0.45 },
   crack: { position: "absolute", top: 0, width: 2, height: PH },
   crackA: { transform: [{ rotate: "24deg" }] },

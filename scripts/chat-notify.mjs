@@ -49,6 +49,7 @@ const convexDeploy = () => ({
     sha: env.DEPLOYED_SHA,
     commitUrl: env.COMMIT_URL,
     runUrl: env.RUN_URL,
+    heldUpdate: env.HELD_UPDATE === "true",
   }),
   what: "the prod Convex deploy",
 });

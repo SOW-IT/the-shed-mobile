@@ -7,7 +7,8 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
 - **Version**: `release-version.yml` gives `main` its next version and moves
   the merged `changelog.d/` notes into `CHANGELOG.md`, as a
   `chore(release): x.y.z` commit. Every deploy below except prod web runs from
-  that commit (the merge's own runs skip it as no longer `main`'s tip), and
+  that commit (the merge's own chain is skipped at Convex Deploy (dev), as no
+  longer `main`'s tip, and nothing follows a skipped run), and
   the Google Chat "merged" card names the version. PRs never touch the
   version (AGENTS.md).
 - **Prod web** (<https://theshed.sow.org.au>): published by Vercel's git
@@ -18,16 +19,22 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
   branch to the staging app? Run that workflow from the branch too, or the app
   may call functions dev doesn't have.
 - **Dev web** (<https://the-shed-web-dev.vercel.app>): `deploy-web-dev.yml`.
-- **Phones, JavaScript only**: `eas-update.yml` publishes an over-the-air
-  update once the dev Convex deploy has finished (whatever its result), to builds whose native fingerprint
-  matches, then raises the update policy's `latestOta` to it so phones on
-  older versions that ask about over-the-air updates restart into it. The
-  recommended and minimum versions (the store prompt) are only set by hand.
-- **Prod Convex**: `.github/workflows/convex-deploy.yml` runs `npx convex deploy`
-  once that EAS Update run has finished (success or failure, not cancelled),
-  for the same commit. Phones can run the new JavaScript a few minutes before
-  the backend has the functions it calls, so the Convex part of a change
-  merges first, in its own PR (AGENTS.md, "Backend first").
+- **Prod Convex and phones' JavaScript, together**: `eas-update.yml` starts
+  once the dev Convex deploy has finished (whatever its result). It deploys
+  prod Convex (`convex-deploy.yml`, `npx convex deploy`) while it exports the
+  bundle, then publishes the over-the-air update only once that deploy has
+  succeeded, to builds whose native fingerprint matches. A failed deploy
+  publishes nothing: phones stay on the last release, and Chat says so. Then
+  it raises the update policy's `latestOta` so phones on older versions that
+  ask about over-the-air updates restart into it. The recommended and minimum
+  versions (the store prompt) are only set by hand. Backend and app changes
+  ship in one PR; a Convex change must keep released apps working
+  (AGENTS.md, "Backend and app ship together").
+- **Phones on an older build**: while the repository variable
+  `LEGACY_RUNTIME_VERSIONS` names older runtimes, `eas-update-legacy.yml`
+  publishes each merge for them as well, after EAS Update and only once its
+  compatibility gate passes (README, "Publishing to the older build as
+  well"). Empty, it does nothing.
 
 A change to native code waits for a store build. EAS builds
 (`eas-production.yml`, `eas-staging.yml`) are started by hand, and skip a

@@ -1,40 +1,56 @@
 name: Convex Deploy
 
-# A merge to main publishes the phones' JavaScript first (EAS Update), then
-# deploys the prod backend here once that run has finished, whether it
-# succeeded or failed, for the commit it ran for. A cancelled EAS Update run
-# deploys nothing: only a newer merge can cancel a queued merge's run, and
-# that merge's own run deploys the newer code. A finished EAS Update run by
-# hand on main also deploys, if main hasn't moved past its commit.
+# Deploys the prod backend. A merge to main reaches it through EAS Update
+# (eas-update.yml), which calls this for the release commit while it bundles
+# the phones' JavaScript, and publishes that bundle only once this deploy has
+# succeeded. So phones never run code that calls functions prod doesn't have
+# yet, and a backend change ships in the same pull request as the app code
+# that uses it. When this fails, the update is held back and the Chat post
+# says the release is not on phones.
+#
+# By hand: from main it deploys prod; from any other branch it deploys a
+# preview named after the branch. A run by hand never publishes an update.
 on:
-  workflow_run:
-    workflows: ["EAS Update"]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      sha:
+        description: The commit to deploy (the release commit the chain is for)
+        type: string
+        required: true
+    outputs:
+      outcome:
+        description: >-
+          deployed when prod has this commit's functions; superseded when main
+          moved past it while this waited, and a newer run deploys; anything
+          else means it wasn't deployed
+        value: ${{ jobs.check.outputs.deploy == 'false' && 'superseded' || jobs.deploy.outputs.outcome }}
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  DEPLOYED_SHA: ${{ inputs.sha || github.sha }}
+  # Called by EAS Update for the release commit (always prod), not run by hand.
+  CALLED: ${{ inputs.sha != '' }}
+
 jobs:
-  # No concurrency here on purpose: a run that won't deploy (a superseded
-  # commit) stops in this job and never joins the deploy queue, so it can't
-  # cancel a queued deploy of main's tip.
+  # No concurrency here on purpose: a prod deploy for a commit main has moved
+  # past stops in this job and never joins the deploy queue, so it can't
+  # replace the newest release's queued deploy (the queue keeps one pending
+  # run, and a newer arrival cancels it). Previews always go ahead.
   check:
-    if: >-
-      ${{ github.event_name == 'workflow_dispatch' ||
-      contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       deploy: ${{ steps.current.outputs.deploy }}
     steps:
       - name: Skip a commit a newer merge has replaced
         id: current
         env:
-          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != "workflow_run" ]; then
+          if [ "$CALLED" != "true" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -43,31 +59,36 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the Convex Deploy that follows that merge's EAS Update run deploys the newer code."
+            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so it doesn't join the prod deploy queue. The release of main's tip deploys it."
           fi
 
   deploy:
     needs: check
     if: needs.check.outputs.deploy == 'true'
     runs-on: ubuntu-latest
-    # Job-level, so only runs that passed the check queue here. A newer one
-    # arriving cancels an older queued one, never the other way round.
+    timeout-minutes: 20
+    # One prod deploy at a time, whether by hand or a release's (even a
+    # release run by hand from a branch at main's tip), so two never race. A
+    # newer one arriving cancels an older queued one, never the one in
+    # progress; the check above keeps commits main has moved past out of the
+    # queue. Previews queue per branch.
     concurrency:
-      group: convex-deploy-${{ github.ref }}
+      group: ${{ (inputs.sha != '' || github.ref == 'refs/heads/main') && 'convex-deploy-prod' || format('convex-deploy-{0}', github.ref) }}
       cancel-in-progress: false
+    outputs:
+      outcome: ${{ steps.current.outputs.deploy == 'false' && 'superseded' || (steps.deploy.outcome == 'success' && 'deployed' || 'failed') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.DEPLOYED_SHA }}
 
       - name: Skip a commit a newer merge has replaced while this waited
         id: current
         env:
-          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != "workflow_run" ]; then
+          if [ "$CALLED" != "true" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -76,7 +97,7 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the Convex Deploy that follows that merge's EAS Update run deploys the newer code."
+            echo "::notice::main moved to ${main_sha} while ${DEPLOYED_SHA} waited in the prod deploy queue, so this deploys nothing. The release of main's tip deploys it."
           fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -95,7 +116,7 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ] || [ "$GITHUB_REF" = "refs/heads/main" ]; then
+          if [ "$CALLED" = "true" ] || [ "$GITHUB_REF" = "refs/heads/main" ]; then
             npx convex deploy
           else
             npx convex deploy --preview-name "$REF_NAME"
@@ -104,11 +125,11 @@ jobs:
       # Replies in the release's Chat thread, or posts on its own if it failed.
       # Preview deploys (a run by hand from another branch) aren't posted.
       - name: Post the prod deploy to Google Chat
-        if: ${{ always() && steps.current.outputs.deploy == 'true' && (github.event_name == 'workflow_run' || github.ref == 'refs/heads/main') }}
+        if: ${{ always() && steps.current.outputs.deploy == 'true' && (inputs.sha != '' || github.ref == 'refs/heads/main') }}
         env:
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
-          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          HELD_UPDATE: ${{ env.CALLED }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha || github.sha }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.DEPLOYED_SHA }}
         run: node scripts/chat-notify.mjs convex-deploy
