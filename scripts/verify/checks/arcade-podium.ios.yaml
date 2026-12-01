@@ -1,4 +1,11 @@
 appId: au.org.sow.theshed
+# Mystic Man turns the app to landscape: Maestro is told the device is
+# sideways while it's open, and upright again at the start and end, even when
+# a step fails, so the next flow reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 # The arcade opens as a panel over the World, which stays behind it.
 - openLink: "theshedmobile://world?sheet=arcade"
@@ -26,6 +33,7 @@ appId: au.org.sow.theshed
 # right after the tap could catch it still leaving).
 - tapOn:
     id: games-open-runner
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Back to the games"
     timeout: 20000
@@ -35,6 +43,7 @@ appId: au.org.sow.theshed
     timeout: 10000
 - takeScreenshot: "${OUT}/check-arcade-game"
 - tapOn: "Back to the games"
+- setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
       id: world-stage

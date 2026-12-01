@@ -813,6 +813,15 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
   });
 });
 
+/** A flow that turns the device to landscape and back, written into the run's folder once. */
+const orientationReset = (work) => {
+  const file = join(work, "orientation-reset.yaml");
+  if (!existsSync(file)) {
+    writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n`);
+  }
+  return file;
+};
+
 const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], repeat = 1) => {
   requireFreePort(PORTS.metro);
   const maestroTmp = join(work, "maestro-tmp");
@@ -850,6 +859,14 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
       label, platform: "ios", checks, repeat, screens,
       runOne: async ({ name, file }, attempt) => {
         mkdirSync(join(out, "checks"), { recursive: true });
+        // Maestro's driver keeps the screen's size from when it last looked,
+        // and a check that left a sideways game in landscape left it 874 wide
+        // and 402 tall: every check after it called anything below 402 off
+        // screen (#696). Turning the device to landscape and back makes it
+        // look again, so each check starts from an upright screen.
+        await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), orientationReset(work)], {
+          cwd: work, env: maestroEnv, timeout: 60_000,
+        });
         const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
           cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
         });
