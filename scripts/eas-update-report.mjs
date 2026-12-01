@@ -6,6 +6,7 @@ import { platformName } from "./lib/easFingerprintGate.mjs";
 import {
   chatMessage,
   checkUpdate,
+  olderBuildsWaiting,
   publishedUpdates,
   raisedOutcome,
   recommendationFailed,
@@ -71,12 +72,14 @@ const dryRun = process.argv.includes("--dry-run");
 // of this profile in LEGACY_RUNTIME_VERSIONS. Its phones get this update only
 // from the older-build publish, which raises the latest over-the-air version
 // itself once it has gone out.
-const olderBuildsWaiting = (checks, profile) => {
+const waitingFor = (checks, profile) => {
   const runtimes = parseRuntimeList(process.env.LEGACY_RUNTIME_VERSIONS);
   if (runtimes.length === 0) return [];
-  return checks
-    .map((check) => check.platform)
-    .filter((platform) => runtimes.some((runtime) => newestStoreBuild(platform, profile, runtime)));
+  return olderBuildsWaiting({
+    checks,
+    runtimes,
+    hasBuild: (platform, runtime) => newestStoreBuild(platform, profile, runtime) !== null,
+  });
 };
 
 const recommend = (checks, version, waiting) =>
@@ -102,7 +105,7 @@ const run = async () => {
   const olderBuild = process.env.RUNTIME_VERSION || null;
   const checks = updates.map((update) => checkUpdate(update, newestStoreBuild(update.platform, profile, olderBuild)));
 
-  const waiting = olderBuild ? [] : olderBuildsWaiting(checks, profile);
+  const waiting = olderBuild ? [] : waitingFor(checks, profile);
   const recommendations = recommend(checks, expo.version, waiting);
 
   const details = { version: expo.version, channel, commit, project, checks, recommendations, olderBuild };

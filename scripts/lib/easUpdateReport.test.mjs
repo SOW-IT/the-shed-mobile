@@ -6,6 +6,7 @@ import {
   publishedUpdates,
   raisedOutcome,
   recommendationFailed,
+  olderBuildsWaiting,
   recommendationPlan,
   stranded,
   summaryMarkdown,
@@ -348,5 +349,30 @@ describe("latest over-the-air version in the report", () => {
         (outcome) => outcome.platform
       )
     ).toEqual(["ios"]);
+  });
+});
+
+describe("olderBuildsWaiting", () => {
+  const checks = [
+    { platform: "ios", runtime: "new-ios" },
+    { platform: "android", runtime: "old-android" },
+  ];
+  const builds = { "ios:old-ios": true, "android:old-android": true };
+  const hasBuild = (platform, runtime) => Boolean(builds[`${platform}:${runtime}`]);
+
+  test("holds a platform with an older build that wasn't sent this update", () => {
+    expect(olderBuildsWaiting({ checks, runtimes: ["old-ios"], hasBuild })).toEqual(["ios"]);
+  });
+
+  test("doesn't hold a platform whose listed runtime is the one just published", () => {
+    // Android didn't change runtime: its "older" build is main's own.
+    expect(olderBuildsWaiting({ checks, runtimes: ["old-ios", "old-android"], hasBuild })).toEqual(["ios"]);
+    // The variable set before the native release, naming today's runtime.
+    expect(olderBuildsWaiting({ checks: [{ platform: "ios", runtime: "old-ios" }], runtimes: ["old-ios"], hasBuild })).toEqual([]);
+  });
+
+  test("holds nothing when no listed runtime has a store build", () => {
+    expect(olderBuildsWaiting({ checks, runtimes: ["gone"], hasBuild })).toEqual([]);
+    expect(olderBuildsWaiting({ checks, runtimes: [], hasBuild })).toEqual([]);
   });
 });

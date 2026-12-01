@@ -30,7 +30,13 @@ describe("smokeFlow", () => {
     expect(busy).toBeLessThan(flow.indexOf("theshedmobile://home", signIn));
     // One "Try again" on an error screen, then the check that fails the run.
     expect(flow).toContain('          text: "Try again"');
-    expect(flow).toMatch(/Try again"\n {10}optional: true\n {6}- waitForAnimationToEnd:[^]*?\n- assertNotVisible:\n {4}text: "\(\?i\)/);
+    // After the retry, it waits for the loaded screen before the check.
+    expect(flow).toMatch(/Try again"\n {10}optional: true\n {6}- extendedWaitUntil:\n {10}visible:\n {12}id: world-title|Try again"\n {10}optional: true\n {6}- extendedWaitUntil:\n {10}visible:\n {12}id: "world-title"/);
+    expect(flow).not.toContain("waitForAnimationToEnd:\n          timeout: 10000");
+    // Signed in only once the signed-in top bar shows, not when "Sign in" goes.
+    const home = flow.indexOf('- openLink: "theshedmobile://home"');
+    expect(flow.indexOf('      text: "Open menu.*"\n    timeout: 120000', home)).toBeGreaterThan(home);
+    expect(flow.indexOf('    notVisible: "Sign in"')).toBe(-1);
     expect(flow).toContain("      id: world-title");
     for (const game of ["hop", "glider"]) {
       expect(flow).toContain(`    id: "games-open-${game}"`);

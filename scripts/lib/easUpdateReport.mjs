@@ -38,6 +38,16 @@ export const checkUpdate = (update, lastBuild) => {
   };
 };
 
+// The platforms whose older production build (a runtime in
+// LEGACY_RUNTIME_VERSIONS with a store build, `hasBuild(platform, runtime)`)
+// hasn't been sent this update. A listed runtime that is the one this update
+// was just published for is main's own, not an older build: the older-build
+// workflow skips it as current, so it must not hold anything here.
+export const olderBuildsWaiting = ({ checks, runtimes, hasBuild }) =>
+  checks
+    .filter((check) => runtimes.some((runtime) => runtime !== check.runtime && hasBuild(check.platform, runtime)))
+    .map((check) => check.platform);
+
 export const stranded = (checks) => checks.filter((check) => check.result !== "match");
 
 const PRODUCTION_DEPLOY_KEY_PREFIX = "prod:";

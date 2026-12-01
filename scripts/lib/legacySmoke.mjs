@@ -27,28 +27,41 @@ const shot = (name) => [`- takeScreenshot: ${yaml(name)}`];
 
 // A screen that hit an error gets one "Try again" before the check fails: on
 // the CI Mac a query can run past Convex's 1-second limit while the local
-// backend is cold, and the screen recovers. A bundle that really breaks on the
-// older build fails again, and the check after it fails the run.
-const noErrors = () => [
+// backend is cold, and the screen recovers. After the retry the flow waits
+// for something only the loaded screen shows (`ready`, a Maestro selector),
+// so the check below can't pass while the retried screen is still loading.
+// A bundle that really breaks on the older build never shows it, and fails.
+const noErrors = (ready) => [
   "- runFlow:",
   "    when:",
   "      visible:",
   `        text: ${ERRORS}`,
   "    commands:",
   "      - tapOn:",
-    '          text: "Try again"',
-    "          optional: true",
-  "      - waitForAnimationToEnd:",
-  "          timeout: 10000",
+  '          text: "Try again"',
+  "          optional: true",
+  "      - extendedWaitUntil:",
+  "          visible:",
+  ...ready.map((line) => `            ${line}`),
+  "          timeout: 60000",
   "- assertNotVisible:",
   `    text: ${ERRORS}`,
 ];
 
+// Selectors for each screen's "loaded" sign. Signed in, the top bar's menu
+// button reads "Open menu" (or "Open menu, 2 to action"); signed out it is
+// "Sign in" (src/components/nav/TopBar.tsx).
+const SIGNED_IN = ['text: "Open menu.*"'];
+const SIGNED_OUT = ['text: "Sign in"'];
+const byId = (id) => [`id: ${yaml(id)}`];
+const byText = (text) => [`text: ${yaml(text)}`];
+
 // The e2e-auth screen is up until its sign-in or sign-out has finished, then
 // replaces itself with Home. On the CI Mac that can take most of a minute
-// after the "Open in" dialog, so wait for it rather than for "Sign in" to go
-// (the screen's spinner has no "Sign in" either).
-// It may take a moment to come up after the link, so see it first.
+// after the "Open in" dialog. It may take a moment to come up after the link,
+// so look for it first. Its going is not proof on its own (it may not have
+// come up yet): the flow then waits for a positive sign, SIGNED_IN or
+// SIGNED_OUT.
 const authDone = () => [
   "- extendedWaitUntil:",
   "    visible:",
@@ -91,7 +104,7 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
     "- waitForAnimationToEnd:",
     "    timeout: 10000",
     ...shot("01-start"),
-    ...noErrors(),
+    ...noErrors(SIGNED_OUT),
     // Signed out first, and back on Home (the e2e-auth screen replaces
     // itself with it once done): a sign-in link that arrives while that
     // screen is still up lands on the same screen, which has already run.
@@ -104,19 +117,18 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
     "    timeout: 3000",
     link(`e2e-auth?email=${encodeURIComponent(ADMIN)}&secret=${encodeURIComponent(secret)}`),
     ...authDone(),
-    "- extendedWaitUntil:",
-    '    notVisible: "Sign in"',
-    "    timeout: 30000",
     link("home"),
+    // Signed in, shown by the menu button only a signed-in top bar has. The
+    // sign-in may still be finishing when Home opens.
     "- extendedWaitUntil:",
-    '    notVisible: "Sign in"',
-    "    timeout: 30000",
+    "    visible:",
+    ...SIGNED_IN.map((line) => `      ${line}`),
+    "    timeout: 120000",
     "- waitForAnimationToEnd:",
     "    timeout: 5000",
-    // Signed in: the wait above can pass while a dialog hides the screen.
     '- assertNotVisible: "Sign in"',
     ...shot("02-home"),
-    ...noErrors(),
+    ...noErrors(SIGNED_IN),
     link("world"),
     "- extendedWaitUntil:",
     "    visible:",
@@ -125,7 +137,7 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
     "- waitForAnimationToEnd:",
     "    timeout: 5000",
     ...shot("03-world"),
-    ...noErrors(),
+    ...noErrors(byId("world-title")),
   ];
   games.forEach((game, index) => {
     const number = String(index + 4).padStart(2, "0");
@@ -144,7 +156,7 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
       "- waitForAnimationToEnd:",
       "    timeout: 3000",
       ...shot(`${number}-game-${game}`),
-      ...noErrors(),
+      ...noErrors(byText("Back to the games")),
       ...(missing[game]?.notVisible ?? []).flatMap(absent),
       // Leave by the back button, saying yes if it asks.
       '- tapOn: "Back to the games"',
@@ -155,7 +167,7 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
       '      - tapOn: "Leave game"'
     );
   });
-  lines.push(link("games"), "- waitForAnimationToEnd:", "    timeout: 3000", ...shot(`${String(games.length + 4).padStart(2, "0")}-games`), ...noErrors());
+  lines.push(link("games"), "- waitForAnimationToEnd:", "    timeout: 3000", ...shot(`${String(games.length + 4).padStart(2, "0")}-games`), ...noErrors(byId(`games-open-${games[0]}`)));
   return `${lines.join("\n")}\n`;
 };
 
