@@ -18,6 +18,7 @@ import {
   type AskKind,
   type DuelPick,
   type Place,
+  type Walk,
   INVITE_CARD_MS,
   NPC,
   FARMER,
@@ -68,6 +69,7 @@ import { CoinCounter } from "@/components/games/CoinCounter";
 import type { GameId } from "@shared/games";
 import { ArcadePanel } from "./ArcadePanel";
 import { arcadeStep, AWAY_FROM_ARCADE } from "./arcadeReach";
+import { ARCADE_CROWD, arcadeSpot, arcadeSpotAt, arcadeSpotFor, arcadeSpotToMove, type ArcadeClaim } from "./arcadeSpots";
 import { backFrom, exitOf, padTrip } from "./homeExit";
 import { DecorateTray } from "./Decorate";
 import { DRAFT_KEY, isPending, PENDING_PREFIX, showMove, showPlace, showRemove } from "./homeDecor";
@@ -105,13 +107,13 @@ const useKeyboardLift = (bottomInset: number) => {
   return { lift, open };
 };
 
-const ARCADE = OBSTACLES.find((o) => o.id === "arcade")!;
 const NOTICEBOARD = OBSTACLES.find((o) => o.id === "noticeboard")!;
 const NOTICES = OBSTACLES.find((o) => o.id === "notices")!;
 const PIANO = PLACE_OBSTACLES.chapel.find((o) => o.id === "piano")!;
 
 const OBJECT_SPOTS: Record<InteractivePropId, { x: number; z: number }> = {
-  arcade: clampTarget(ARCADE.x + 0.9, ARCADE.z + 0.9, "garden"),
+  // The first of the arcade's spots; each person there has one of their own (arcadeSpots.ts).
+  arcade: arcadeSpot(0),
   noticeboard: clampTarget(NOTICEBOARD.x - 0.2, NOTICEBOARD.z + 1.0, "garden"),
   notices: clampTarget(NOTICES.x + 0.2, NOTICES.z + 1.0, "garden"),
   piano: clampTarget(PIANO.x + 0.2, PIANO.z + 1.1, "chapel"),
@@ -126,6 +128,14 @@ const OBJECT_TRIP_MS = 20_000;
 const SAME_FURNITURE = 1.7;
 
 type AwayKind = "arcade" | "devotional" | "browse";
+
+type Headed = { isMe: boolean; walk?: { toX: number; toZ: number } | null };
+/** Your spot at the arcade, from where everyone in the room is headed (arcadeSpots.ts). */
+const arcadeSpotOf = (people: readonly Headed[]) => {
+  const headed = (p: Headed) => (p.walk ? { x: p.walk.toX, z: p.walk.toZ } : null);
+  const mine = people.find((p) => p.isMe);
+  return arcadeSpotFor(mine ? headed(mine) : null, people.flatMap((p) => (p.isMe ? [] : (headed(p) ?? []))));
+};
 
 const RoundButton = ({
   icon,
@@ -260,9 +270,12 @@ export const WorldScreen = ({
   onOpeningUsed,
   arrival,
   chatPreview,
+  crowdPreview = false,
 }: {
   /** `?preview=chat-older` / `chat-start`: the chat log scrolled back, for screenshots (ChatLog's `preview`). */
   chatPreview?: ChatPreview;
+  /** `?preview=arcade-crowd`: made-up people at the arcade, on your screen only, for screenshots (ARCADE_CROWD). */
+  crowdPreview?: boolean;
   arrival?: { poke?: string; invite?: string };
   leaveAsked?: boolean;
   onStay: () => void;
@@ -339,7 +352,8 @@ export const WorldScreen = ({
   const myHome = world.home?.mine === true;
   if (shopOpen && world.status === "in" && world.place !== (shopKeeper === "josh" ? FARMER.place : NPC.place)) setShopOpen(false);
   if (decorating && !myHome && world.status === "in") setDecorating(false);
-  const [propTrip, setPropTrip] = useState<{ kind: InteractivePropId; since: number } | null>(null);
+  // Where the walk to a prop ends: its spot, or at the arcade, the spot picked for you there.
+  const [propTrip, setPropTrip] = useState<{ kind: InteractivePropId; since: number; spot: { x: number; z: number } } | null>(null);
   const [seatTrip, setSeatTrip] = useState<{ seatId: string; place: Place; since: number } | null>(null);
   const [devotionalAsked, setDevotionalAsked] = useState(false);
   const [muted, setMuted] = useState<ReadonlySet<string>>(new Set());
@@ -602,13 +616,14 @@ export const WorldScreen = ({
 
   useEffect(() => {
     if (propTrip === null) return;
-    const spot = OBJECT_SPOTS[propTrip.kind];
+    const { spot } = propTrip;
     const id = setInterval(() => {
       const { world: latest } = live.current;
       const at = latest.serverNow();
       const mine = latest.people.find((p) => p.isMe);
       const pose = mine?.walk ? posAt(mine.walk, at) : null;
-      const arrived = pose !== null && distance(pose, spot) <= AT_OBJECT;
+      // At the arcade, any spot will do: yours may have moved on the way (arcadeSpotToMove).
+      const arrived = pose !== null && (distance(pose, spot) <= AT_OBJECT || (propTrip.kind === "arcade" && !pose.walking && arcadeSpotAt(pose) !== null));
       const strayed = pose === null || (!pose.walking && at - pose.arrivesAt > 400) || Date.now() - propTrip.since > OBJECT_TRIP_MS;
       if (!arrived && !strayed) return;
       const kind = propTrip.kind;
@@ -622,24 +637,62 @@ export const WorldScreen = ({
     return () => clearInterval(id);
   }, [propTrip, openArcade, openBoard, onCalendar, onPraise]);
 
+  // Your spot at the arcade: the one you're on or headed to, else the first
+  // free one. Picked once, on the way there, so nobody moves about when
+  // someone else comes or goes (arcadeSpots.ts).
+  const myArcadeSpot = () => arcadeSpotOf(live.current.world.people);
+
   // Walking away from the arcade closes its games as you set off: a new walk
   // checks straight away, and a walk is a line in time, not a stream of
   // updates, so it also checks as you go. Whether you've stood by the arcade,
   // and on which walk, lasts while its games are open, through a trip to the
   // leaderboard, and starts again when they close.
   const arcadeReach = useRef(AWAY_FROM_ARCADE);
+  // Your spot at the arcade, which reach is measured from.
+  const arcadeAt = useRef(OBJECT_SPOTS.arcade);
   useEffect(() => {
     if (!arcadeOpen) arcadeReach.current = AWAY_FROM_ARCADE;
   }, [arcadeOpen]);
   const watchArcade = arcadeOpen && !away && world.status === "in" && world.place === "garden";
   const myWalk = world.people.find((p) => p.isMe)?.walk;
+  // Opened from a link in the Garden away from the arcade (or coming back
+  // from a game to it), you walk to a spot there, once each opening, so
+  // everyone sees you at the arcade. Already at one, you stay on it.
+  const arcadeWalked = useRef(false);
+  const hasWalk = myWalk !== undefined && myWalk !== null;
+  useEffect(() => {
+    if (!watchArcade) {
+      if (!arcadeOpen) arcadeWalked.current = false;
+      return;
+    }
+    if (!hasWalk || arcadeWalked.current) return;
+    arcadeWalked.current = true;
+    const { world: latest } = live.current;
+    const spot = arcadeSpotOf(latest.people);
+    arcadeAt.current = spot;
+    const walk = latest.people.find((p) => p.isMe)?.walk;
+    if (walk && arcadeSpotAt({ x: walk.toX, z: walk.toZ }) === null) latest.walkTo(spot.x, spot.z);
+  }, [watchArcade, arcadeOpen, hasWalk]);
+
+  // Two people who came to the arcade at once can pick the same spot; the
+  // one who set off second moves to a free one (arcadeSpotToMove).
+  const claimOf = (p: { memberId: string; walk?: Walk | null }): ArcadeClaim[] =>
+    p.walk ? [{ id: p.memberId, x: p.walk.toX, z: p.walk.toZ, at: p.walk.startedAt }] : [];
+  const myClaim = world.place === "garden" && !away ? world.people.filter((p) => p.isMe).flatMap(claimOf)[0] : undefined;
+  const arcadeMove = myClaim === undefined ? null : arcadeSpotToMove(myClaim, world.people.filter((p) => !p.isMe).flatMap(claimOf), world.serverNow());
+  useEffect(() => {
+    if (arcadeMove === null) return;
+    const spot = arcadeSpot(arcadeMove);
+    arcadeAt.current = spot;
+    live.current.world.walkTo(spot.x, spot.z);
+  }, [arcadeMove]);
   const [headedX, headedZ] = [myWalk?.toX, myWalk?.toZ];
   useEffect(() => {
     if (!watchArcade) return;
     const check = () => {
       const { world: latest } = live.current;
       const walk = latest.people.find((p) => p.isMe)?.walk;
-      const step = arcadeStep(arcadeReach.current, walk ? posAt(walk, latest.serverNow()) : null, walk ? { x: walk.toX, z: walk.toZ } : null, OBJECT_SPOTS.arcade);
+      const step = arcadeStep(arcadeReach.current, walk ? posAt(walk, latest.serverNow()) : null, walk ? { x: walk.toX, z: walk.toZ } : null, arcadeAt.current);
       arcadeReach.current = step.reach;
       if (step.leave) setArcadeOpen(false);
     };
@@ -939,7 +992,7 @@ export const WorldScreen = ({
     setPlotTrip(null);
     setAnimalTrip(null);
     setTray(false);
-    const spot = OBJECT_SPOTS[kind];
+    const spot = kind === "arcade" ? arcadeAt.current : OBJECT_SPOTS[kind];
     const mePose = myPoseNow();
     if (!mePose || distance(mePose, spot) <= AT_OBJECT) {
       setPropTrip(null);
@@ -948,10 +1001,13 @@ export const WorldScreen = ({
     }
     if (kind === "lectern") world.standAt("lectern");
     else world.walkTo(spot.x, spot.z);
-    setPropTrip({ kind, since: Date.now() });
+    setPropTrip({ kind, since: Date.now(), spot });
   };
 
-  const goToArcade = () => goToObject("arcade", openArcade);
+  const goToArcade = () => {
+    arcadeAt.current = myArcadeSpot();
+    goToObject("arcade", openArcade);
+  };
   const goToNoticeBoard = () => goToObject("noticeboard", onCalendar);
   const goToNotices = () => goToObject("notices", openBoard);
   const goToPiano = () => goToObject("piano", onPraise);
@@ -1748,25 +1804,28 @@ export const WorldScreen = ({
     <View style={styles.fill}>
       {liveNote}
       <Garden
-        people={world.people.map((p) => ({
-          memberId: p.memberId,
-          name: p.name,
-          look: p.look,
-          me: p.isMe,
-          walk: p.walk,
-          gait: p.gait,
-          say: p.say,
-          act: p.act,
-          ask: p.ask,
-          reply: p.reply,
-          answered: p.answered,
-          muted: muted.has(p.memberId),
-          away: p.away !== undefined,
-          reading: p.reading === true,
-          seat: p.seat,
-          typing: p.isMe ? (typingAt ?? undefined) : p.typing,
-          playing: playingNow.tags.get(p.memberId) ?? mahjongTagged.get(p.memberId),
-        }))}
+        people={[
+          ...world.people.map((p) => ({
+            memberId: p.memberId,
+            name: p.name,
+            look: p.look,
+            me: p.isMe,
+            walk: p.walk,
+            gait: p.gait,
+            say: p.say,
+            act: p.act,
+            ask: p.ask,
+            reply: p.reply,
+            answered: p.answered,
+            muted: muted.has(p.memberId),
+            away: p.away !== undefined,
+            reading: p.reading === true,
+            seat: p.seat,
+            typing: p.isMe ? (typingAt ?? undefined) : p.typing,
+            playing: playingNow.tags.get(p.memberId) ?? mahjongTagged.get(p.memberId),
+          })),
+          ...(crowdPreview && world.place === "garden" ? ARCADE_CROWD.map((p) => ({ ...p, me: false, muted: false })) : []),
+        ]}
         serverNow={world.serverNow}
         target={world.target}
         onHoldStart={(x, z) => {

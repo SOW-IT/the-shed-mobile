@@ -70,15 +70,24 @@ try {
   await travel("home", "home");
   await travel("garden", "garden");
 
-  // The arcade over the World, which keeps going: a tap on the ground below
-  // the panel walks, and the panel stays.
+  // The arcade over the World, which keeps going: opened from a link in the
+  // Garden, away from the arcade, it walks you over to a spot there
+  // (arcadeSpots.ts), so others see you at it, and stays open as you go.
   await openArcade();
   await expect("the arcade shows who's playing", id("games-playing-runner").waitFor({ timeout: 20_000 }).then(() => true, () => false));
-  const stage = await id("world-stage").boundingBox();
-  const panel = await id("world-arcade").boundingBox();
-  await page.mouse.click(stage.x + stage.width * 0.6, panel.y + panel.height + 60);
-  await page.waitForTimeout(1_000);
-  await expect("the arcade stays open while you walk", shown("world-arcade"));
+  const cabinet = await page.getByLabel("Arcade", { exact: true }).first().boundingBox();
+  const walkedOver = page
+    .waitForFunction(
+      ([x, y]) => {
+        const me = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
+        return me !== undefined && Math.hypot(me.x + me.width / 2 - x, me.y + me.height / 2 - y) < 160;
+      },
+      [cabinet.x + cabinet.width / 2, cabinet.y + cabinet.height / 2],
+      { timeout: 20_000 }
+    )
+    .then(() => true, () => false);
+  await expect("the arcade link walks you over to the arcade", walkedOver);
+  await expect("the arcade stays open as you walk there", shown("world-arcade"));
   await page.screenshot({ path: `${OUT}/arcade-panel.png` });
 
   // A game goes full screen; leaving it comes back to the World.
