@@ -154,8 +154,6 @@ const backyardRows = (now) => {
       { owner, kind: "chicken", name: "Henrietta", boughtAt: daysAgo(6), feedings: [4, 3, 2, 1].map((days) => mine(daysAgo(days))) },
       { owner, kind: "chicken", name: "Pip", boughtAt: daysAgo(1), feedings: [] },
       { owner, kind: "cow", name: "Daisy", boughtAt: daysAgo(3), feedings: [mine(daysAgo(1))] },
-      // A grown cow with milk waiting, fed every day but today (a cow grows in 5 fed days).
-      { owner, kind: "cow", name: "Bessie", boughtAt: daysAgo(8), feedings: [6, 5, 4, 3, 2, 1].map((days) => mine(daysAgo(days))) },
     ],
   };
 };

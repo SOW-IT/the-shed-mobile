@@ -22,7 +22,7 @@ import {
   worldAt,
 } from "@/lib/games/chase";
 import { touchDown, touchMove } from "@/lib/games/chaseTouch";
-import { CHASE_TILT, tiltNow } from "@/lib/games/tilt";
+import { positionOf } from "@/lib/games/tilt";
 import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
@@ -141,7 +141,7 @@ const HOW_TO: readonly { label: string; how: string; zone?: boolean }[] = [
   { label: "Turn on the colour", how: "swipe the way it bends", zone: true },
 ];
 
-/** Tilting: you drift across the path instead of changing lanes; the rest is the same. */
+/** Tilting: the tilt is where you are across the path, instead of changing lanes; the rest is the same. */
 const HOW_TO_TILT = HOW_TO.map((item) => (item.label === "Lanes" ? { label: "Across the path", how: "tilt the phone" } : item));
 
 /** How to play, on the start card: each move in plain words, and the turn zone's colours, warm to the perfect green. */
@@ -304,7 +304,7 @@ export const ChaseGame = ({
   // A run that starts further in counts its score from there too, so it plays itself `autoplay` points on from its start.
   const startAt = chaseSpeed === undefined ? 0 : distanceAtSpeed(chaseSpeed);
 
-  // Tilt to steer, if chosen and the phone can: you drift across the path
+  // Tilt to steer, if chosen and the phone can: the tilt is where you are across the path
   // (turns, jumps and slides stay on swipes). Level is taken as each run
   // starts, and the sensor runs only while the game is on screen.
   const tiltReady = useTiltAvailable();
@@ -335,9 +335,11 @@ export const ChaseGame = ({
       if (!state) return state;
       let steered = state;
       if (tilting) {
-        const now = tiltNow(roll.current, level.current, CHASE_TILT);
-        level.current = now.level;
-        steered = withDrift(state, now.steer);
+        // Where the tilt holds you: level (taken as the run started, or at the
+        // sensor's first reading) is the middle. Before any reading, the middle.
+        const reading = roll.current;
+        if (reading !== null && level.current === null) level.current = reading;
+        steered = withDrift(state, reading === null || level.current === null ? 0 : positionOf(reading, level.current));
       }
       return advance(steered, dt * (corners && !inTurnWindow(state) ? 1 : slow), step);
     });

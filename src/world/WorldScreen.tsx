@@ -26,7 +26,7 @@ import {
   asksDevotional,
 } from "@shared/world";
 import { FURNITURE, fitInRoom, isFurniture, isTurn, seatHere, seatsHere, type FurnitureId, type Placed, type WallpaperId } from "@shared/home";
-import { CROPS, cropLabel, growth, isCrop, milkStand, penStand, plantCard, plotPrice, plotStand, timeLeft, type BuildingId, type CropId } from "@shared/farm";
+import { CROPS, cropLabel, growth, isCrop, penStand, plantCard, plotPrice, plotStand, timeLeft, type BuildingId, type CropId } from "@shared/farm";
 import { ANIMALS, animalFor, animalLabel, animalStatus, BUILDINGS, buildingFor, GOODS, isAnimal, isGood, life, randomName, stageLabel, type AnimalId, type FeedId, type GoodId } from "@shared/animals";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -44,8 +44,7 @@ import { tripTarget, type InteractivePropId } from "./tripTarget";
 import { BackyardGuide } from "./BackyardGuide";
 import { BagPanel, BuildingOffer, PenSheet, PlantPicker, PlotOffer } from "./FarmPanels";
 import { CropThumb, GainChip, PlotCard, type FarmCardData } from "./Farm";
-import { AnimalThumb, type Milking } from "./Animals";
-import { milkU, zoneOf } from "./animalMotion";
+import { AnimalThumb } from "./Animals";
 import { useAnimals, useFarm, useMinuteClock } from "./useFarm";
 import { hud } from "./palette";
 import { popShadow } from "./popShadow";
@@ -317,12 +316,10 @@ export const WorldScreen = ({
   const animals = useAnimals({ roomId: world.roomId, inBackyard });
   const yardLatest = latestYardTime(animals.view?.animals);
   const farmNow = Math.max(minuteNow, yardNow, yardLatest);
-  // A walk to an animal, or (`egg`) to the coop for a hen's egg; `spot` is where you stand.
-  const [animalTrip, setAnimalTrip] = useState<{ id: string; since: number; spot: { x: number; z: number }; egg?: number } | null>(null);
+  const [animalTrip, setAnimalTrip] = useState<{ id: string; since: number } | null>(null);
   const [yardCard, setYardCard] = useState<{ at: BuildingId; id: string | null; extra: string | null; key: number } | null>(null);
   const [feeding, setFeeding] = useState<{ id: string; key: number } | null>(null);
-  const [collecting, setCollecting] = useState<{ id: string; good: GoodId; key: number; egg?: number } | null>(null);
-  const [milking, setMilking] = useState<Milking | null>(null);
+  const [collecting, setCollecting] = useState<{ id: string; good: GoodId; key: number } | null>(null);
   const [buildingOffer, setBuildingOffer] = useState<BuildingId | null>(null);
   const [penSheet, setPenSheet] = useState<BuildingId | null>(null);
   const [leftIds, setLeftIds] = useState<ReadonlySet<string>>(new Set());
@@ -334,7 +331,7 @@ export const WorldScreen = ({
   const [plotTrip, setPlotTrip] = useState<{ plot: number; since: number } | null>(null);
   const [plotCard, setPlotCard] = useState<{ plot: number; key: number } | null>(null);
   const [yardCardAt, setYardCardAt] = useState<{ x: number; y: number; stageWidth: number } | null>(null);
-  const [watering, setWatering] = useState<readonly { plot: number; key: number }[]>([]);
+  const [watering, setWatering] = useState<{ plot: number; key: number } | null>(null);
   const [flying, setFlying] = useState<{ plot: number; crop: CropId; key: number } | null>(null);
   const [picking, setPicking] = useState<{ memberId: Id<"worldMembers">; name: string } | null>(null);
   const [watching, setWatching] = useState<Id<"cafeGames"> | null>(null);
@@ -747,19 +744,10 @@ export const WorldScreen = ({
     return () => clearInterval(id);
   }, [seatTrip]);
 
-  const highlighted = tripTarget({ prop: propTrip, seat: seatTrip, plot: plotTrip, animal: animalTrip?.egg === undefined ? animalTrip : null });
+  const highlighted = tripTarget({ prop: propTrip, seat: seatTrip, plot: plotTrip, animal: animalTrip });
 
   const [fade] = useState(() => new Animated.Value(0));
-  // A can done pouring goes, and the plant's card, kept off it while it poured, shows again, updated, for its full time.
-  const wateringNow = useRef(watering);
-  useEffect(() => {
-    wateringNow.current = watering;
-  });
-  const clearWatering = useCallback((key: number) => {
-    const done = wateringNow.current.find((w) => w.key === key);
-    setWatering((was) => was.filter((w) => w.key !== key));
-    if (done) setPlotCard({ plot: done.plot, key: Date.now() });
-  }, []);
+  const clearWatering = useCallback(() => setWatering(null), []);
   const [planting, setPlanting] = useState<{ plot: number; crop: CropId; key: number } | null>(null);
   const [gain, setGain] = useState<{ text: string; key: number } | null>(null);
   const [bagBump, setBagBump] = useState(0);
@@ -1111,7 +1099,7 @@ export const WorldScreen = ({
     }
     const g = growth(plant, latest.serverNow());
     if (g.thirsty) {
-      setWatering((was) => [...was.filter((w) => w.plot !== plot), { plot, key: Date.now() }]);
+      setWatering({ plot, key: Date.now() });
       void farmNowLive.water(plot).then((problem) => problem && setNote(problem));
     } else if (plants.mine && g.stage === "ripe") {
       void farmNowLive.harvest(plot).then((reply) => {
@@ -1244,23 +1232,6 @@ export const WorldScreen = ({
     [settleNow]
   );
   const clearFeeding = useCallback(() => setFeeding(null), []);
-  // Where a cow is milked: at the fence in the middle of her part of the barn, with you outside it.
-  const milkStandOf = (id: string) => {
-    const cows = shownAnimals.filter((a) => a.kind === "cow");
-    return milkStand(milkU(zoneOf(Math.max(0, cows.findIndex((a) => a.id === id)), Math.max(BUILDINGS.barn.capacity, cows.length))));
-  };
-  const milkedRef = useRef<{ id: string; good: GoodId } | null>(null);
-  // True from asking the server for the milk until it answers.
-  const milkAsked = useRef(false);
-  // The animals whose egg or milk is being asked for: a second tap before the answer would ask again and get
-  // "Nothing to collect yet.", undoing what the first is showing.
-  const collectAsked = useRef(new Set<string>());
-  const clearMilking = useCallback(() => {
-    setMilking(null);
-    const milked = milkedRef.current;
-    milkedRef.current = null;
-    if (milked) setCollecting({ id: milked.id, good: milked.good, key: Date.now() });
-  }, []);
   const collectedGood = collecting?.good;
   const clearCollecting = useCallback(() => {
     setCollecting(null);
@@ -1274,23 +1245,12 @@ export const WorldScreen = ({
     const animal = yardLive.view?.animals.find((a) => a.id === id);
     if (!animal || !yardLive.view) return;
     const l = life(animal, latest.serverNow());
-    // A cow with milk, once you're at the fence: she's milked there, then the milk goes to the bag.
-    // (A hen's egg is picked up off the ground instead: pickEgg.)
-    if (yardLive.view.mine && l.ready && animal.kind === "cow") {
-      if (collectAsked.current.has(id)) return;
-      collectAsked.current.add(id);
-      setMilking((was) => ({ id, key: was?.id === id ? was.key : Date.now(), milk: false }));
-      milkAsked.current = true;
+    if (yardLive.view.mine && l.ready) {
       void yardLive.collect(id).then((reply) => {
-        milkAsked.current = false;
-        collectAsked.current.delete(id);
-        if (typeof reply === "string") {
-          setMilking(null);
-          setNote(reply);
-        } else if (isGood(reply.good)) {
+        if (typeof reply === "string") setNote(reply);
+        else if (isGood(reply.good)) {
           setYardNow(reply.serverNow);
-          milkedRef.current = { id, good: reply.good };
-          setMilking((was) => (was?.id === id ? { ...was, milk: true } : { id, key: Date.now(), milk: true }));
+          setCollecting({ id, good: reply.good, key: Date.now() });
         }
       });
     } else if (l.mood === "hungry" || l.mood === "frail") {
@@ -1302,23 +1262,9 @@ export const WorldScreen = ({
       });
     }
   };
-  const pickEgg = (id: string, egg: number) => {
-    if (collectAsked.current.has(id)) return;
-    collectAsked.current.add(id);
-    void live.current.animals.collect(id).then((reply) => {
-      collectAsked.current.delete(id);
-      if (typeof reply === "string") setNote(reply);
-      else if (isGood(reply.good)) {
-        setYardNow(reply.serverNow);
-        setCollecting({ id, good: reply.good, key: Date.now(), egg });
-      }
-    });
-  };
   const animalActRef = useRef(actOnAnimal);
-  const eggActRef = useRef(pickEgg);
   useEffect(() => {
     animalActRef.current = actOnAnimal;
-    eggActRef.current = pickEgg;
   });
   const tapAnimal = (id: string) => {
     const animal = animalOn(id);
@@ -1334,15 +1280,12 @@ export const WorldScreen = ({
     const at = buildingFor(isAnimal(animal.kind) ? animal.kind : "chicken");
     const l = life(animal, world.serverNow());
     const hungry = l.mood === "hungry" || l.mood === "frail";
-    // Only a cow is collected from by tapping her now; a hen's egg is tapped where it lies.
-    const milk = yardView.mine && l.ready && animal.kind === "cow";
-    const noFeed = !milk && hungry && (farm.bag?.feed[feedOf(animal.kind)] ?? 0) < 1;
+    const collect = yardView.mine && l.ready;
+    const noFeed = !collect && hungry && (farm.bag?.feed[feedOf(animal.kind)] ?? 0) < 1;
     setPlotCard(null);
     setYardCard({ at, id, extra: noFeed ? `Get feed from ${FARMER.name.split(" ")[0]}` : null, key: world.serverNow() });
-    if (noFeed || !(hungry || milk)) return;
-    // To be milked she walks to the fence, and you to the spot outside it.
-    const spot = milk ? milkStandOf(id) : penStand(at);
-    if (milk) setMilking({ id, key: Date.now(), milk: false });
+    if (noFeed || !(hungry || collect)) return;
+    const spot = penStand(at);
     const mine = world.people.find((p) => p.isMe);
     const mePose = mine?.walk ? posAt(mine.walk, world.serverNow()) : null;
     if (mePose && distance(mePose, spot) <= AT_OBJECT) {
@@ -1351,37 +1294,12 @@ export const WorldScreen = ({
       return;
     }
     world.walkTo(spot.x, spot.z);
-    setAnimalTrip({ id, since: world.serverNow(), spot });
-  };
-  const tapEgg = (id: string) => {
-    const animal = animalOn(id);
-    if (!animal || !yardView?.mine) return;
-    const egg = eggKeyOf(animal, life(animal, world.serverNow()));
-    if (egg === undefined) return;
-    setGuideOpen(false);
-    setPerson(null);
-    setApproach(null);
-    setTray(false);
-    setPropTrip(null);
-    setSeatTrip(null);
-    setPlotTrip(null);
-    setPlotCard(null);
-    setYardCard(null);
-    if (milking && !milking.milk) setMilking(null);
-    const spot = penStand("coop");
-    const mine = world.people.find((p) => p.isMe);
-    const mePose = mine?.walk ? posAt(mine.walk, world.serverNow()) : null;
-    if (mePose && distance(mePose, spot) <= AT_OBJECT) {
-      setAnimalTrip(null);
-      pickEgg(id, egg);
-      return;
-    }
-    world.walkTo(spot.x, spot.z);
-    setAnimalTrip({ id, since: world.serverNow(), spot, egg });
+    setAnimalTrip({ id, since: world.serverNow() });
   };
   useEffect(() => {
     if (animalTrip === null) return;
-    const { spot } = animalTrip;
+    const animal = live.current.animals.view?.animals.find((a) => a.id === animalTrip.id);
+    const spot = penStand(buildingFor(animal && isAnimal(animal.kind) ? animal.kind : "chicken"));
     const id = setInterval(() => {
       const { world: latest } = live.current;
       const at = latest.serverNow();
@@ -1393,17 +1311,10 @@ export const WorldScreen = ({
       const strayed = !still || pose === null || (!pose.walking && at - pose.arrivesAt > 400) || at - animalTrip.since > OBJECT_TRIP_MS;
       if (!arrived && !strayed) return;
       setAnimalTrip(null);
-      if (arrived && animalTrip.egg !== undefined) eggActRef.current(animalTrip.id, animalTrip.egg);
-      else if (arrived) animalActRef.current(animalTrip.id);
-      // Walked off instead: a cow waiting at the fence goes back to her wander.
-      else setMilking((was) => (was?.id === animalTrip.id && !was.milk ? null : was));
+      if (arrived) animalActRef.current(animalTrip.id);
     }, 120);
     return () => clearInterval(id);
   }, [animalTrip]);
-  // Any other walk or tap ends a walk to milk: a cow waiting at the fence goes back to her wander.
-  useEffect(() => {
-    if (milking && !milking.milk && !milkAsked.current && animalTrip?.id !== milking.id) setMilking(null);
-  }, [milking, animalTrip]);
   useEffect(() => {
     if (yardCard === null) return;
     const id = setTimeout(() => setYardCard(null), STATUS_CARD_MS);
@@ -1448,7 +1359,7 @@ export const WorldScreen = ({
     const needsFeed = l.mood === "frail" || l.mood === "hungry";
     const badge = l.mood === "gone" ? "Wandered off" : l.mood === "frail" ? "Frail" : l.mood === "hungry" ? "Hungry" : l.ready ? readyWord : "Fed";
     const tone: FarmCardData["tone"] = l.mood === "gone" ? "muted" : needsFeed ? "warn" : l.ready ? "ready" : "good";
-    const collect = l.ready && yardView.mine ? [kind === "cow" ? "Tap to milk" : "Tap the egg to pick it up"] : [];
+    const collect = l.ready && yardView.mine ? ["Tap to collect"] : [];
     const detail =
       l.mood === "gone"
         ? [stageLabel(animal.kind, l.stage)]
@@ -1473,9 +1384,6 @@ export const WorldScreen = ({
         const l = life(animal, farmNow);
         const fed = l.fedAt === null ? undefined : animal.feedings.find((f) => f.at === l.fedAt);
         const by = !fed?.by ? null : fed.mine ? "you" : worldName(fed.by);
-        // A picked-up egg leaves the ground at once, while it flies to the bag.
-        const picked = collecting?.id === animal.id && collecting.good === "egg";
-        const egg = picked ? undefined : eggKeyOf(animal, l);
         return {
           id: animal.id,
           kind: animal.kind === "cow" ? ("cow" as const) : ("chicken" as const),
@@ -1484,12 +1392,11 @@ export const WorldScreen = ({
           progress: l.progress,
           mood: l.mood,
           ready: l.ready,
-          ...(egg === undefined ? {} : { egg }),
           label: animalLabel(animal, farmNow),
           ...(by ? { note: `Fed by ${by}` } : {}),
         };
       }),
-    [shownAnimals, farmNow, worldName, collecting]
+    [shownAnimals, farmNow, worldName]
   );
   const gardenYard: GardenYard | null = yardView
     ? {
@@ -1499,13 +1406,10 @@ export const WorldScreen = ({
         animals: penAnimals,
         card: yardCard && yardCardData ? { at: yardCard.at, data: yardCardData } : null,
         feeding,
-        milking,
         collecting,
         onTapAnimal: tapAnimal,
-        onTapEgg: tapEgg,
         onTapBuilding: tapBuilding,
         onFed: clearFeeding,
-        onMilked: clearMilking,
         onCollected: clearCollecting,
         onLeft: onAnimalLeft,
       }
@@ -2228,10 +2132,6 @@ export const WorldScreen = ({
     </View>
   );
 };
-
-/** The key of a hen's egg waiting on the ground (Animals' eggSpot): the same until it's picked up. */
-const eggKeyOf = (animal: { kind: string; collectedAt?: number }, l: ReturnType<typeof life>) =>
-  animal.kind !== "cow" && l.ready ? (animal.collectedAt ?? l.adultAt ?? undefined) : undefined;
 
 const latestYardTime = (animals: readonly { feedings: readonly { at: number }[]; collectedAt?: number }[] | undefined) =>
   (animals ?? []).reduce((latest, a) => Math.max(latest, a.collectedAt ?? 0, ...a.feedings.map((f) => f.at)), 0);

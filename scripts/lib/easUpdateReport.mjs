@@ -38,39 +38,16 @@ export const checkUpdate = (update, lastBuild) => {
   };
 };
 
-// The platforms whose older production build (a runtime in
-// LEGACY_RUNTIME_VERSIONS with a store build, `hasBuild(platform, runtime)`)
-// hasn't been sent this update. A listed runtime that is the one this update
-// was just published for is main's own, not an older build: the older-build
-// workflow skips it as current, so it must not hold anything here.
-export const olderBuildsWaiting = ({ checks, runtimes, hasBuild }) =>
-  checks
-    .filter((check) => runtimes.some((runtime) => runtime !== check.runtime && hasBuild(check.platform, runtime)))
-    .map((check) => check.platform);
-
 export const stranded = (checks) => checks.filter((check) => check.result !== "match");
 
 const PRODUCTION_DEPLOY_KEY_PREFIX = "prod:";
 
-// waiting: platforms with an older production store build (named in
-// LEGACY_RUNTIME_VERSIONS) that hasn't been sent this update yet. Raising the
-// latest over-the-air version there would point those phones at a version
-// they can't get over the air, so their "Update" button would open a store
-// that has nothing newer. The older-build publish raises it once it has gone
-// out (scripts/eas-update-legacy.mjs).
-export const recommendationPlan = ({ checks, published, deployKey, waiting = [] }) => {
+export const recommendationPlan = ({ checks, published, deployKey }) => {
   if (!published) return [];
   const production = (deployKey ?? "").startsWith(PRODUCTION_DEPLOY_KEY_PREFIX);
   return checks.map((check) => ({
     platform: check.platform,
-    action:
-      check.result !== "match"
-        ? "stranded"
-        : waiting.includes(check.platform)
-          ? "older-build"
-          : production
-            ? "raise"
-            : "no-key",
+    action: check.result !== "match" ? "stranded" : production ? "raise" : "no-key",
   }));
 };
 
@@ -101,8 +78,6 @@ const recommendationText = (version, outcome) => {
       return "not changed, because this update reaches no store build";
     case "dry-run":
       return `would be raised to ${version} (dry run, not changed)`;
-    case "older-build":
-      return "not changed yet: phones on the older build get it once this update is published for them too";
     case "no-key":
       return "not changed, because the workflow has no production Convex deploy key";
     default:

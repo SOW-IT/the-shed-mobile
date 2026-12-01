@@ -85,25 +85,3 @@ export const swishAt = (phase: number, seed: number) => {
   "worklet";
   return Math.sin((phase * 19 + unit(seed, 3)) * Math.PI * 2);
 };
-
-/** How far down her part of the coop an egg lies: in front of the 0.9 she walks to. */
-const EGG_V = 0.97;
-
-/**
- * Where a hen's egg lies: along the front of her part of the coop, just in
- * front of anywhere she walks (spotAt keeps her within 0.2 to 0.9 of it), so
- * she never stands on it and hides it. `key` is something that stays the same
- * until the egg is picked up (when she was last collected from, or grew up),
- * so the egg stays where it was laid, through a reload or a visit away,
- * however many days it waits.
- */
-export const eggSpot = (seed: number, key: number, zone: Zone) => {
-  const along = spotAt(seed + 211, Math.floor(phaseAt(key) * SEGMENTS), zone);
-  return { u: along.u, v: zone.v0 + (zone.v1 - zone.v0) * EGG_V };
-};
-
-/** How far across the pen a cow stands at the front fence to be milked: the middle of her part of the barn. */
-export const milkU = (zone: Zone) => (zone.u0 + zone.u1) / 2;
-
-/** The cow's spot at the front fence, in the pen's own terms. */
-export const MILK_V = 1;

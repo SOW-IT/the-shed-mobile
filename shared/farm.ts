@@ -120,20 +120,6 @@ const PEN_STAND_ASIDE = 1.15;
 
 export const penStand = (id: BuildingId) => ({ x: PENS[id].x + (id === "coop" ? PEN_STAND_ASIDE : -PEN_STAND_ASIDE), z: PENS[id].front + PEN_GATE_REACH });
 
-/** How far inside its fence an animal keeps; the World draws a pen's ground this far in. */
-export const PEN_INSET = 0.25;
-
-/**
- * Where you stand to milk a cow, outside the barn's front fence: `u` of the
- * way across the pen as the World draws it (0 its left side, 1 its right),
- * where the cow comes to stand inside the fence.
- */
-export const milkStand = (u: number) => {
-  const pen = PENS.barn;
-  const left = pen.x - pen.w / 2 + PEN_INSET;
-  return { x: left + (pen.w - 2 * PEN_INSET) * Math.min(1, Math.max(0, u)), z: pen.front + PEN_GATE_REACH };
-};
-
 type Watering = { at: number };
 type PlantTimes = { crop: string; plantedAt: number; waterings: readonly Watering[] };
 export type Stage = "seed" | "sprout" | "half" | "ripe" | "dead";

@@ -117,15 +117,13 @@ describe("the backyard", () => {
     }
   });
 
-  test("has a hen with an egg, a chick, a calf and a cow with milk, in pens that are built", () => {
+  test("has a hen with an egg, a chick and a calf, in pens that are built", () => {
     for (const now of HOURS) {
       const { worldAnimals: animals, worldBuildings: buildings, worldFarms: [farm] } = rows(now);
       const byName = Object.fromEntries(animals.map((animal) => [animal.name, life(animal, now)]));
       expect(byName.Henrietta).toMatchObject({ grown: true, ready: true, mood: "hungry" });
       expect(byName.Pip).toMatchObject({ grown: false, stage: 0, mood: "fed" });
       expect(byName.Daisy).toMatchObject({ grown: false, mood: "hungry" });
-      expect(byName.Bessie).toMatchObject({ grown: true, ready: true, mood: "hungry" });
-      expect(animals.filter((animal) => animal.kind === "cow").length).toBeLessThanOrEqual(2);
       expect(buildings.map((building) => building.kind).sort()).toEqual(["barn", "coop"]);
       expect(rows(now).worldPlants.every((plant) => plant.plot < farm.plots)).toBe(true);
     }

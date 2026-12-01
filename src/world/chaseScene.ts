@@ -173,6 +173,15 @@ const stroke = (b: Builder, cam: ChaseCamera, a: Vec3, c: Vec3, units: number, c
   b.line(a, c, Math.min(MAX_INK + 1, Math.max(1, units * cam.project(a).scale)), colour);
 };
 
+/** How high the thing you slide under stands: far above any jump (CHASE.jumpSpeed), so the only way is under. */
+const OVERHEAD_REACH = 3.1;
+
+/** Ink round a box's near face, so it stands off what's behind it. */
+const outline = (b: Builder, cam: ChaseCamera, frame: Frame, s: number, lat0: number, lat1: number, y0: number, y1: number) => {
+  const corners = [at(frame, s, lat0, y1), at(frame, s, lat1, y1), at(frame, s, lat1, y0), at(frame, s, lat0, y0)];
+  for (let i = 0; i < 4; i++) stroke(b, cam, corners[i], corners[(i + 1) % 4], 0.035, garden.ink);
+};
+
 /** A disc lying flat, as the ellipse the camera sees, whichever way the camera faces. */
 const disc = (b: Builder, cam: ChaseCamera, centre: Vec3, r: number, fill: string, name: string) => {
   const c = cam.project(centre);
@@ -551,6 +560,8 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
       if (filled) wallPrims(b, cam, seg, s0, s1, (i - 1) * LANE);
     });
   } else if (row.kind === "fence") {
+    // Something to jump: it stands off the path by its cast shadow, inked
+    // edges, and a bold top in a colour the scenery around it doesn't use.
     const { height } = CHASE.obstacles.fence;
     const world = worldOf(seg);
     row.lanes.forEach((filled, i) => {
@@ -558,47 +569,76 @@ const rowPrims = (b: Builder, cam: ChaseCamera, seg: Segment, row: Row) => {
       const mid = (i - 1) * LANE;
       const left = mid - LANE / 2 + 0.06;
       const right = mid + LANE / 2 - 0.06;
+      patch(b, cam, [at(seg, s0 - 0.1, left, 0.012), at(seg, s0 - 0.1, right, 0.012), at(seg, s1 + 0.45, right, 0.012), at(seg, s1 + 0.45, left, 0.012)], cc.obstacleShadow);
       if (world === "forest") {
-        // A fallen log across the lane.
-        prism(b, cam, seg, s0, s1, left - 0.06, right + 0.06, 0, height * 0.85, cc.log, 0.03);
+        // A fallen log across the lane, its cut end pale.
+        prism(b, cam, seg, s0, s1, left - 0.06, right + 0.06, 0, height * 0.85, cc.jumpLog, 0.05);
+        outline(b, cam, seg, s0, left - 0.06, right + 0.06, 0, height * 0.85);
         return;
       }
       if (world === "farm") {
-        // A water trough.
-        prism(b, cam, seg, s0, s1, left, right, 0, height, cc.trough, 0.03);
+        // A water trough with a red rim.
+        prism(b, cam, seg, s0, s1, left, right, 0, height - 0.1, cc.trough, 0.04);
+        prism(b, cam, seg, s0 - 0.03, s1 + 0.03, left - 0.03, right + 0.03, height - 0.1, height, cc.jumpRail, 0.05);
         prism(b, cam, seg, s0 + 0.04, s1 - 0.04, left + 0.06, right - 0.06, height - 0.02, height, cc.stream);
+        outline(b, cam, seg, s0 - 0.03, left, right, 0, height);
         return;
       }
-      for (const y of [height * 0.35, height * 0.72]) prism(b, cam, seg, s0 + 0.08, s1 - 0.08, left, right, y, y + 0.07, garden.wood);
+      // The garden: white pickets under a red-and-white pole, as a show jump.
       for (let k = 0; k < 4; k++) {
         const x = left + ((right - left) * (k + 0.5)) / 4;
-        prism(b, cam, seg, s0, s1, x - 0.06, x + 0.06, 0, height, cc.picket);
+        prism(b, cam, seg, s0, s1, x - 0.06, x + 0.06, 0, height - 0.1, cc.picket, 0.04);
+        outline(b, cam, seg, s0, x - 0.06, x + 0.06, 0, height - 0.1);
       }
+      const bands = 4;
+      for (let k = 0; k < bands; k++) {
+        const a = left + ((right - left) * k) / bands;
+        const z = left + ((right - left) * (k + 1)) / bands;
+        prism(b, cam, seg, s0 - 0.03, s1 + 0.03, a, z, height - 0.12, height, k % 2 ? cc.picket : cc.jumpRail, 0.05, [true, true]);
+      }
+      outline(b, cam, seg, s0 - 0.03, left, right, height - 0.12, height);
     });
-  } else if (row.kind === "branch" && worldOf(seg) !== "forest") {
-    // Under it: in the garden a low rose arch, on the farm a gate's top bar.
+  } else if (row.kind === "branch") {
+    // Something to slide under, never to jump: it stands far above the
+    // runner, from the bar at head height up, and the gap under it is lit.
     const { bottom, top } = CHASE.obstacles.branch;
-    const farm = worldOf(seg) === "farm";
+    const world = worldOf(seg);
+    patch(b, cam, [at(seg, s0 - 0.5, -PATH_HALF, 0.012), at(seg, s0 - 0.5, PATH_HALF, 0.012), at(seg, s1 + 0.5, PATH_HALF, 0.012), at(seg, s1 + 0.5, -PATH_HALF, 0.012)], cc.slideGap);
+    const post = (side: -1 | 1, fill: string) => {
+      const x = side * (PATH_HALF + 0.08);
+      prism(b, cam, seg, s0, s1, x - 0.12, x + 0.12, 0, OVERHEAD_REACH, fill, 0.05);
+      outline(b, cam, seg, s0, x - 0.12, x + 0.12, 0, OVERHEAD_REACH);
+    };
+    if (world === "forest") {
+      // A fallen tree lodged high between two trunks, its leaves hanging down to the bar.
+      post(-1, garden.trunk);
+      post(1, garden.trunk);
+      prism(b, cam, seg, s0, s1, -PATH_HALF - 0.4, PATH_HALF + 0.4, bottom, top, cc.jumpLog, 0.05);
+      outline(b, cam, seg, s0, -PATH_HALF - 0.4, PATH_HALF + 0.4, bottom, top);
+      prism(b, cam, seg, s0, s1, -PATH_HALF - 0.2, PATH_HALF + 0.2, top, OVERHEAD_REACH - 0.4, cc.slideBanner);
+      for (let k = 0; k < 6; k++) {
+        const leaf = at(seg, (s0 + s1) / 2, -PATH_HALF + (k * PATH_HALF * 2) / 5, OVERHEAD_REACH - 0.25);
+        if (inFront(cam, [leaf], 0.3)) b.ball(leaf, 0.42, k % 2 ? garden.canopyLight : garden.leaves, { ink: 0.03, squashY: 0.7 });
+      }
+      return;
+    }
+    // The garden's rose arch and the farm's gate, both raised high: tall
+    // posts, a crossbar at the top, a banner between, the bar at head height.
+    const farm = world === "farm";
     const fill = farm ? cc.rail : cc.arch;
-    for (const side of [-1, 1] as const) prism(b, cam, seg, s0, s1, side * (PATH_HALF + 0.05) - 0.1, side * (PATH_HALF + 0.05) + 0.1, 0, top, fill);
-    prism(b, cam, seg, s0, s1, -PATH_HALF - 0.3, PATH_HALF + 0.3, bottom, top, fill, 0.035);
+    post(-1, fill);
+    post(1, fill);
+    prism(b, cam, seg, s0, s1, -PATH_HALF - 0.3, PATH_HALF + 0.3, OVERHEAD_REACH - 0.3, OVERHEAD_REACH, fill, 0.05);
+    prism(b, cam, seg, s0 + 0.1, s1 - 0.1, -PATH_HALF, PATH_HALF, top, OVERHEAD_REACH - 0.3, cc.slideBanner);
+    prism(b, cam, seg, s0, s1, -PATH_HALF - 0.3, PATH_HALF + 0.3, bottom, top, cc.jumpRail, 0.05);
+    outline(b, cam, seg, s0, -PATH_HALF - 0.3, PATH_HALF + 0.3, bottom, top);
+    outline(b, cam, seg, s0, -PATH_HALF - 0.3, PATH_HALF + 0.3, OVERHEAD_REACH - 0.3, OVERHEAD_REACH);
     if (!farm) {
       for (let k = 0; k <= 4; k++) {
-        const c = cam.project(at(seg, (s0 + s1) / 2, -PATH_HALF + (k * PATH_HALF) / 2, top + 0.08));
+        const c = cam.project(at(seg, (s0 + s1) / 2, -PATH_HALF + (k * PATH_HALF) / 2, OVERHEAD_REACH + 0.08));
         if (c.depth > NEAR + 0.4) b.prims.push({ kind: "ellipse", key: `${b.prims.length}-r`, cx: c.x, cy: c.y, rx: 0.34 * c.scale, ry: 0.24 * c.scale, fill: k % 2 ? cc.archRose : cc.archLeaf });
       }
     }
-  } else if (row.kind === "branch") {
-    const { bottom, top } = CHASE.obstacles.branch;
-    prism(b, cam, seg, s0, s1, -PATH_HALF - 0.4, PATH_HALF + 0.4, bottom, top, garden.trunk, 0.035);
-    for (let k = 0; k < 5; k++) {
-      const leaf = at(seg, (s0 + s1) / 2, -PATH_HALF + (k * PATH_HALF * 2) / 4, top + 0.1);
-      if (inFront(cam, [leaf], 0.3)) b.ball(leaf, 0.32, k % 2 ? garden.canopyLight : garden.leaves, { ink: 0.03, squashY: 0.7 });
-    }
-    // Its tree stands behind the hedge, a crown over the path.
-    const side = row.id % 2 === 0 ? -1 : 1;
-    const crown = at(seg, (s0 + s1) / 2, side * (PATH_HALF + HEDGE_WIDTH + 0.5), 2.5);
-    if (inFront(cam, [crown], 1.2)) b.ball(crown, 1.0, garden.canopy, { ink: 0.05 });
   } else if (row.kind === "pit") {
     // Roped off at its sides: stakes at each end, a rope between.
     for (const [left, right] of laneRuns(row)) {

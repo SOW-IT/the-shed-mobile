@@ -235,10 +235,6 @@ jobs:
           BUILD_PROFILE: production
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           PUBLISH_OUTCOME: ${{ steps.production.outcome }}
-          # Platforms with an older build still listed here keep their latest
-          # over-the-air version until EAS Update (older builds) publishes
-          # this commit for it too.
-          LEGACY_RUNTIME_VERSIONS: ${{ vars.LEGACY_RUNTIME_VERSIONS }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.DEPLOYED_SHA }}
