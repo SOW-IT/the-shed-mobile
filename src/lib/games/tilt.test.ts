@@ -26,8 +26,8 @@ describe("rollOf", () => {
 
 describe("steerOf", () => {
   it("steers nothing inside the dead zone", () => {
-    expect(steerOf(2.9, 0, HOP_TILT)).toBe(0);
-    expect(steerOf(-2.9, 0, HOP_TILT)).toBe(0);
+    expect(steerOf(HOP_TILT.dead - 0.1, 0, HOP_TILT)).toBe(0);
+    expect(steerOf(-(HOP_TILT.dead - 0.1), 0, HOP_TILT)).toBe(0);
   });
 
   it("steers in proportion past the dead zone, capped at full", () => {
@@ -47,8 +47,19 @@ describe("steerOf", () => {
   });
 
   it("gives Garden Dash a wider dead zone than Hop", () => {
-    expect(steerOf(3.5, 0, HOP_TILT)).toBeGreaterThan(0);
-    expect(steerOf(3.5, 0, CHASE_TILT)).toBe(0);
+    expect(steerOf(1.8, 0, HOP_TILT)).toBeGreaterThan(0);
+    expect(steerOf(1.8, 0, CHASE_TILT)).toBe(0);
+  });
+
+  it("is sensitive: full speed by a small tilt, well short of the phone on its side", () => {
+    for (const feel of [HOP_TILT, CHASE_TILT]) {
+      expect(feel.full).toBeLessThanOrEqual(10);
+      expect(feel.dead).toBeLessThanOrEqual(2);
+      expect(steerOf(feel.full, 0, feel)).toBe(1);
+      expect(steerOf(-feel.full, 0, feel)).toBe(-1);
+    }
+    // A slight 4° lean already steers at about half speed in Hop.
+    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(0.45, 1);
   });
 });
 

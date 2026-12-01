@@ -34,13 +34,17 @@ type TiltFeel = {
   full: number;
 };
 
-/** Hop: a comfortable wrist tilt (20°) steers as fast as holding a side does. */
-export const HOP_TILT: TiltFeel = { dead: 3, full: 20 };
+// The sensitivity: change these two numbers to tune tilt. Daniel, 2 Dec 2026:
+// "a lot more sensitive so i don't have to tilt much to have full speed".
+// They were 20° and 22° to full speed, with 3° and 4° dead zones.
+
+/** Hop: a slight lean steers, and 7° is as fast as holding a side. */
+export const HOP_TILT: TiltFeel = { dead: 1.5, full: 7 };
 /**
- * Garden Dash: a wider dead zone, since the run's swipes (a jump, a slide, a
- * turn) shake the phone, and the drift is slower to start than a lane swipe.
+ * Garden Dash: 8° drifts at full speed. Its dead zone is a little wider than
+ * Hop's, since the run's swipes (a jump, a slide, a turn) shake the phone.
  */
-export const CHASE_TILT: TiltFeel = { dead: 4, full: 22 };
+export const CHASE_TILT: TiltFeel = { dead: 2, full: 8 };
 
 /**
  * How hard the tilt steers, -1 to 1: nothing inside the dead zone, then in
