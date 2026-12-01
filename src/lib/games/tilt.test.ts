@@ -58,9 +58,9 @@ describe("steerOf", () => {
       expect(steerOf(feel.full, 0, feel)).toBe(1);
       expect(steerOf(-feel.full, 0, feel)).toBe(-1);
     }
-    // Hop: a 4° lean barely moves, 7.5° (halfway past its dead zone) is half speed.
-    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(1 / 9);
-    expect(steerOf(7.5, 0, HOP_TILT)).toBeCloseTo(0.5);
+    // Hop: a 4° lean barely moves, 6.5° (halfway past its dead zone) is half speed.
+    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(1 / 7);
+    expect(steerOf(6.5, 0, HOP_TILT)).toBeCloseTo(0.5);
   });
 });
 
