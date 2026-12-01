@@ -77,7 +77,6 @@ import {
   POKE_ARRIVAL_MS,
   type StateBucket,
   JOINED_WORLD,
-  seatAhead,
 } from "../shared/world";
 import { accountName, shortName } from "../shared/names";
 import { HOME_CAP, homeObstacles, seatHere, type Placed } from "../shared/home";
@@ -755,8 +754,7 @@ export const sit = mutation({
     const place = placeOf(member);
     // At a home the seats are its placed furniture's.
     const items = await homeItemsOf(ctx, member);
-    // Or one the app doesn't draw yet: the garden table's chairs (SEATS_AHEAD).
-    const seat = seatHere(place, args.seat, items) ?? seatAhead(place, args.seat);
+    const seat = seatHere(place, args.seat, items);
     if (!seat) throw new ConvexError("That isn't somewhere you can sit.");
     const now = Date.now();
     const token = spend("move", state, now);

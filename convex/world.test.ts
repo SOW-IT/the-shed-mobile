@@ -28,7 +28,6 @@ import {
   portalReached,
   ELSEWHERE_NAMES,
   SEATS,
-  SEATS_AHEAD,
   STANDS,
   PLACE_OBSTACLES,
   clampTarget,
@@ -524,10 +523,10 @@ describe("places", () => {
     expect(await anna.mutation(api.world.sit, { seat: pew.id })).toMatchObject({ ok: true, toX: pew.x, toZ: pew.z });
   });
 
-  test("the garden table's chairs can be sat on ahead of the app drawing them, in the Garden only", async () => {
+  test("the garden table's chairs can be sat on, in the Garden only", async () => {
     const { t, anna, a } = await two();
     await standAt(t, a.memberId, 0, 0);
-    const chairs = SEATS_AHEAD.garden!;
+    const chairs = SEATS.garden.filter((seat) => seat.id.startsWith("garden-table-"));
     expect(chairs.map((chair) => chair.id)).toEqual(["garden-table-0", "garden-table-1", "garden-table-2"]);
     const chair = chairs[1];
     const sat = await anna.mutation(api.world.sit, { seat: chair.id });

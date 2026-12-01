@@ -119,6 +119,13 @@ export type GardenYard = {
 };
 
 
+/** Where each of the garden table's chairs is, as you look at it, for VoiceOver. */
+const GARDEN_CHAIR_SIDES: Record<string, string> = {
+  "garden-table-0": "far",
+  "garden-table-1": "right",
+  "garden-table-2": "left",
+};
+
 const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern"]);
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
   value !== undefined && INTERACTIVE_PROPS.has(value);
@@ -1049,6 +1056,13 @@ export const Garden = ({
     if (!at) continue;
     const point = cam.project([seat.x, seat.height + 0.2, seat.z]);
     targets.push({ key: `a11y-${seat.id}`, label: `Mahjong ${MAHJONG_TABLE_NAMES[at.table]}, ${seatPlace(at.seat)} seat`, x: point.x, y: point.y, onActivate: () => onTapSeat(seat.id) });
+  }
+  // The garden table's chairs, for VoiceOver (a tap there sits you).
+  for (const seat of SEATS[place]) {
+    const side = GARDEN_CHAIR_SIDES[seat.id];
+    if (!side) continue;
+    const point = cam.project([seat.x, seat.height + 0.2, seat.z]);
+    targets.push({ key: `a11y-${seat.id}`, label: `Garden table, ${side} chair, sit down`, x: point.x, y: point.y, onActivate: () => onTapSeat(seat.id) });
   }
   // A home's chairs, beanbags, sofas and bed, for VoiceOver (a tap there sits you); while decorating a tap picks it up instead.
   if (!decor) {
