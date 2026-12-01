@@ -4,7 +4,7 @@ import { requireOptionalNativeModule } from "expo";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 
-type Sensors = typeof import("expo-sensors");
+type Sensors = typeof import("expo-sensors"); // native-guarded: a type only, nothing loads
 
 // expo-sensors' JS throws on import without its native module (an app built
 // before it), so it's only imported once the module is known to be there.
@@ -14,7 +14,7 @@ const native = Platform.OS !== "web" && requireOptionalNativeModule("ExponentAcc
 let sensors: Promise<Sensors | null> | null = null;
 const loadSensors = () =>
   (sensors ??= native
-    ? import("expo-sensors").then(
+    ? import("expo-sensors").then( // native-guarded: only once ExponentAccelerometer is known to be there
         (module) => module,
         () => null
       )

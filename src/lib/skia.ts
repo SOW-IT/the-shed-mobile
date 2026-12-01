@@ -1,6 +1,6 @@
 import { Platform, TurboModuleRegistry } from "react-native";
 
-type SkiaModule = typeof import("@shopify/react-native-skia");
+type SkiaModule = typeof import("@shopify/react-native-skia"); // native-guarded: a type only, nothing loads
 
 /**
  * Whether this build has Skia's native module. Skia's JS asks for it with
@@ -19,7 +19,7 @@ let skia: Promise<SkiaModule | null> | null = null;
  */
 export const loadSkia = () =>
   (skia ??= hasSkia()
-    ? import("@shopify/react-native-skia").then(
+    ? import("@shopify/react-native-skia").then( // native-guarded: only once hasSkia() has found RNSkiaModule
         (module) => module,
         () => null
       )

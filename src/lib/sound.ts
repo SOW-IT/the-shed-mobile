@@ -15,7 +15,7 @@ import { Platform } from "react-native";
  */
 const available = Platform.OS !== "web" && requireOptionalNativeModule("ExpoAudio") !== null;
 
-type ExpoAudio = typeof import("expo-audio");
+type ExpoAudio = typeof import("expo-audio"); // native-guarded: a type only, nothing loads
 type Player = ReturnType<ExpoAudio["createAudioPlayer"]>;
 
 let on = false;
@@ -24,7 +24,7 @@ const players = new Map<number, Player>();
 
 const load = () =>
   (audio ??= available
-    ? import("expo-audio").then(
+    ? import("expo-audio").then( // native-guarded: only once ExpoAudio is known to be there
         async (module) => {
           await module.setAudioModeAsync({
             playsInSilentMode: false,
