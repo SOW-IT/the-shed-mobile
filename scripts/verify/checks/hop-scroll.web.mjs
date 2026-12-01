@@ -14,9 +14,10 @@
 // slowed (4× by default, `--throttle <n>`), early in a run and past the night
 // change, for `--seconds <n>` each (12 by default): frame times and how long
 // each frame's step and React render took, split by whether the camera
-// moved, and React commits a second. Those numbers are printed and saved in
-// hop-scroll.json, not judged.
+// moved, and React commits a second, with the machine's load average. Those
+// numbers are printed and saved in hop-scroll.json, not judged.
 import { mkdirSync, writeFileSync } from "node:fs";
+import { loadavg } from "node:os";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
@@ -260,6 +261,8 @@ const timed = async (scene, path) => {
     const result = {
       scene,
       throttle: THROTTLE,
+      // The machine's 1-minute load average when the window ended: timings taken on a busy machine mean little.
+      load: round(loadavg()[0]),
       commitsPerS: round(live.length / span),
       platformsDrawn: median(live.map((c) => c.drawn)),
       still: side(false),
