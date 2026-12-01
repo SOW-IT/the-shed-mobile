@@ -119,8 +119,10 @@ describe("two people on one spot", () => {
   });
 
   test("a free spot is one nobody has picked, not only one nobody keeps", () => {
-    // e picked 2, so c, moving off 0, skips it.
-    const others = [claim("a", 0, NOW - 10_000), claim("e", 2, NOW)];
-    expect(arcadeSpotToMove(claim("c", 0, NOW), others, NOW)).toBe(1);
+    // e picked 1 but is worked out after c (by id), so 1 isn't kept yet when
+    // c moves off 0: c still skips it, for 2.
+    const others = [claim("a", 0, NOW - 10_000), claim("e", 1, NOW)];
+    expect(arcadeSpotToMove(claim("c", 0, NOW), others, NOW)).toBe(2);
+    expect(arcadeSpotToMove(claim("e", 1, NOW), [claim("a", 0, NOW - 10_000), claim("c", 0, NOW)], NOW)).toBeNull();
   });
 });
