@@ -22,6 +22,8 @@ describe("smokeFlow", () => {
     expect(flow).toContain('- openLink: "theshedmobile://home"');
     // Each link says Open when iOS asks first.
     expect(flow.match(/- openLink:/g).length).toBe(flow.match(/- tapOn: "Open"/g).length);
+    // ...and taps again, once the dialog settles, for as long as it stays up.
+    expect(flow.match(/- repeat:\n {4}while:\n {6}visible: "Open in \.\*"\n {4}times: 5\n {4}commands:\n {6}- waitForAnimationToEnd:\n {10}timeout: 2000\n {6}- tapOn: "Open"/g).length).toBe(flow.match(/- openLink:/g).length);
     expect(flow).toContain('- assertNotVisible: "Sign in"');
     // Waits for the sign-in to finish, not just for its spinner.
     const signIn = flow.indexOf("e2e-auth?email=");
