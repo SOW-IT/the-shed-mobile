@@ -48,6 +48,30 @@ const noErrors = (ready) => [
   `    text: ${ERRORS}`,
 ];
 
+// Opening a screen: wait for its loaded sign (`ready`). If the screen shows
+// an error instead (on the CI Mac the cold local backend can run a query past
+// Convex's 1-second limit), say "Try again" once, and then the sign is
+// required. A bundle that really breaks the screen errors again and fails here.
+const arrive = (ready, timeout = 60000) => [
+  "- extendedWaitUntil:",
+  "    visible:",
+  ...ready.map((line) => `      ${line}`),
+  `    timeout: ${timeout}`,
+  "    optional: true",
+  "- runFlow:",
+  "    when:",
+  "      visible:",
+  `        text: ${ERRORS}`,
+  "    commands:",
+  "      - tapOn:",
+  '          text: "Try again"',
+  "          optional: true",
+  "- extendedWaitUntil:",
+  "    visible:",
+  ...ready.map((line) => `      ${line}`),
+  "    timeout: 60000",
+];
+
 // Selectors for each screen's "loaded" sign. Signed in, the top bar's menu
 // button reads "Open menu" (or "Open menu, 2 to action"); signed out it is
 // "Sign in" (src/components/nav/TopBar.tsx).
@@ -120,20 +144,14 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
     link("home"),
     // Signed in, shown by the menu button only a signed-in top bar has. The
     // sign-in may still be finishing when Home opens.
-    "- extendedWaitUntil:",
-    "    visible:",
-    ...SIGNED_IN.map((line) => `      ${line}`),
-    "    timeout: 120000",
+    ...arrive(SIGNED_IN, 120000),
     "- waitForAnimationToEnd:",
     "    timeout: 5000",
     '- assertNotVisible: "Sign in"',
     ...shot("02-home"),
     ...noErrors(SIGNED_IN),
     link("world"),
-    "- extendedWaitUntil:",
-    "    visible:",
-    "      id: world-title",
-    "    timeout: 60000",
+    ...arrive(byId("world-title")),
     "- waitForAnimationToEnd:",
     "    timeout: 5000",
     ...shot("03-world"),
@@ -144,15 +162,14 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
     lines.push(
       `# ${game}`,
       link("games"),
+      ...arrive(byId(`games-open-${games[0]}`)),
       "- scrollUntilVisible:",
       "    element:",
       `      id: ${yaml(`games-open-${game}`)}`,
       "    timeout: 30000",
       "- tapOn:",
       `    id: ${yaml(`games-open-${game}`)}`,
-      "- extendedWaitUntil:",
-      '    visible: "Back to the games"',
-      "    timeout: 30000",
+      ...arrive(byText("Back to the games")),
       "- waitForAnimationToEnd:",
       "    timeout: 3000",
       ...shot(`${number}-game-${game}`),

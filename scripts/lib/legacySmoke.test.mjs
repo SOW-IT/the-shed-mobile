@@ -36,8 +36,12 @@ describe("smokeFlow", () => {
     // Signed in only once the signed-in top bar shows, not when "Sign in" goes.
     const home = flow.indexOf('- openLink: "theshedmobile://home"');
     expect(flow.indexOf('      text: "Open menu.*"\n    timeout: 120000', home)).toBeGreaterThan(home);
+    // A screen that errors on the way in gets one "Try again", then must load.
+    const world = flow.indexOf('- openLink: "theshedmobile://world"');
+    const opening = flow.slice(world, flow.indexOf("takeScreenshot", world));
+    expect(opening).toMatch(/id: "world-title"\n {4}timeout: 60000\n {4}optional: true\n- runFlow:[^]*Try again[^]*\n- extendedWaitUntil:\n {4}visible:\n {6}id: "world-title"\n {4}timeout: 60000\n/);
     expect(flow.indexOf('    notVisible: "Sign in"')).toBe(-1);
-    expect(flow).toContain("      id: world-title");
+    expect(flow).toContain('      id: "world-title"');
     for (const game of ["hop", "glider"]) {
       expect(flow).toContain(`    id: "games-open-${game}"`);
       expect(flow).toMatch(new RegExp(`- takeScreenshot: "\\d+-game-${game}"`));
