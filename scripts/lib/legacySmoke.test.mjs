@@ -23,6 +23,14 @@ describe("smokeFlow", () => {
     // Each link says Open when iOS asks first.
     expect(flow.match(/- openLink:/g).length).toBe(flow.match(/- tapOn: "Open"/g).length);
     expect(flow).toContain('- assertNotVisible: "Sign in"');
+    // Waits for the sign-in to finish, not just for its spinner.
+    const signIn = flow.indexOf("e2e-auth?email=");
+    const busy = flow.indexOf('    notVisible:\n      id: "e2e-auth-busy"', signIn);
+    expect(busy).toBeGreaterThan(signIn);
+    expect(busy).toBeLessThan(flow.indexOf("theshedmobile://home", signIn));
+    // One "Try again" on an error screen, then the check that fails the run.
+    expect(flow).toContain('          text: "Try again"');
+    expect(flow).toMatch(/Try again"\n {10}optional: true\n {6}- waitForAnimationToEnd:[^]*?\n- assertNotVisible:\n {4}text: "\(\?i\)/);
     expect(flow).toContain("      id: world-title");
     for (const game of ["hop", "glider"]) {
       expect(flow).toContain(`    id: "games-open-${game}"`);

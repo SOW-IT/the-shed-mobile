@@ -25,7 +25,41 @@ const yaml = (value) => JSON.stringify(value);
 // screenshot path outside it.
 const shot = (name) => [`- takeScreenshot: ${yaml(name)}`];
 
-const noErrors = () => ["- assertNotVisible:", `    text: ${ERRORS}`];
+// A screen that hit an error gets one "Try again" before the check fails: on
+// the CI Mac a query can run past Convex's 1-second limit while the local
+// backend is cold, and the screen recovers. A bundle that really breaks on the
+// older build fails again, and the check after it fails the run.
+const noErrors = () => [
+  "- runFlow:",
+  "    when:",
+  "      visible:",
+  `        text: ${ERRORS}`,
+  "    commands:",
+  "      - tapOn:",
+    '          text: "Try again"',
+    "          optional: true",
+  "      - waitForAnimationToEnd:",
+  "          timeout: 10000",
+  "- assertNotVisible:",
+  `    text: ${ERRORS}`,
+];
+
+// The e2e-auth screen is up until its sign-in or sign-out has finished, then
+// replaces itself with Home. On the CI Mac that can take most of a minute
+// after the "Open in" dialog, so wait for it rather than for "Sign in" to go
+// (the screen's spinner has no "Sign in" either).
+// It may take a moment to come up after the link, so see it first.
+const authDone = () => [
+  "- extendedWaitUntil:",
+  "    visible:",
+  '      id: "e2e-auth-busy"',
+  "    timeout: 10000",
+  "    optional: true",
+  "- extendedWaitUntil:",
+  "    notVisible:",
+  '      id: "e2e-auth-busy"',
+  "    timeout: 120000",
+];
 
 const absent = (entry) =>
   entry.startsWith("id:") ? ["- assertNotVisible:", `    id: ${yaml(entry.slice(3))}`] : ["- assertNotVisible:", `    text: ${yaml(entry)}`];
@@ -62,12 +96,14 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
     // itself with it once done): a sign-in link that arrives while that
     // screen is still up lands on the same screen, which has already run.
     link("e2e-auth?signout=1"),
+    ...authDone(),
     "- extendedWaitUntil:",
     '    visible: "Sign in"',
     "    timeout: 30000",
     "- waitForAnimationToEnd:",
     "    timeout: 3000",
     link(`e2e-auth?email=${encodeURIComponent(ADMIN)}&secret=${encodeURIComponent(secret)}`),
+    ...authDone(),
     "- extendedWaitUntil:",
     '    notVisible: "Sign in"',
     "    timeout: 30000",

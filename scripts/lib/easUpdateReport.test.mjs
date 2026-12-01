@@ -224,6 +224,19 @@ describe("recommendationPlan", () => {
     ]);
   });
 
+  test("holds a platform whose older build hasn't been sent the update yet", () => {
+    expect(recommendationPlan({ checks: matching, published: true, deployKey: PROD_KEY, waiting: ["ios"] })).toEqual([
+      { platform: "ios", action: "older-build" },
+      { platform: "android", action: "raise" },
+    ]);
+  });
+
+  test("says why a held platform wasn't raised", () => {
+    expect(
+      summaryMarkdown({ ...details, checks: matching, recommendations: [{ platform: "ios", action: "older-build" }] })
+    ).toContain("iOS not changed yet: phones on the older build get it once this update is published for them too");
+  });
+
   test("does nothing when the production publish didn't succeed", () => {
     expect(recommendationPlan({ checks: matching, published: false, deployKey: PROD_KEY })).toEqual([]);
   });
