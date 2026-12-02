@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.102] - 2026-12-02
+
+### Fixed
+- The check before an update goes to phones on the older app reuses the older app built by an earlier release, instead of building it again for 30 to 40 minutes on every release.
+
 ## [2.14.101] - 2026-12-02
 
 ### Changed
