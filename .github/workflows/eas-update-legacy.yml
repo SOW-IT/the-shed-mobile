@@ -427,7 +427,7 @@ jobs:
               summary "- Attempt ${attempt} passed."
               exit 0
             fi
-            why="$(head -1 "$dir/reason.txt" 2>/dev/null)"
+            why="$(head -1 "$dir/reason.txt" 2>/dev/null || true)"
             summary "- Attempt ${attempt} failed: ${why:-the flow passed but the screenshot check didn't (see this step's log)}."
             xcrun simctl terminate "$SIM_UDID" "$(defaults read "$SMOKE_APP/Info.plist" CFBundleIdentifier)" 2>/dev/null || true
           done

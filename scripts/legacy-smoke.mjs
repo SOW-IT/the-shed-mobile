@@ -130,10 +130,17 @@ const attempt = async (dir, flow) => {
   });
   clearTimeout(timer);
   if (timedOut) signal(-child.pid, "SIGKILL");
+  stopDrivers(udid);
+  // Maestro's last lines (the error the reason comes from) can still be in
+  // the pipes when "exit" fires: let them drain, for 5 seconds at most, as a
+  // pipe a leftover process inherited may never end.
+  const drained = (stream) => (!stream || stream.readableEnded ? Promise.resolve() : new Promise((resolve) => stream.once("end", resolve).once("error", resolve)));
+  let bound;
+  await Promise.race([Promise.all([drained(child.stdout), drained(child.stderr)]), new Promise((resolve) => (bound = setTimeout(resolve, 5000)))]);
+  clearTimeout(bound);
   child.stdout?.destroy();
   child.stderr?.destroy();
   await new Promise((resolve) => log.end(resolve));
-  stopDrivers(udid);
   if (code === 0 && !timedOut) return 0;
   const reason = failureReason({ report: readOr(report), log: readOr(logFile), code, timedOut, minutes });
   writeFileSync(join(dir, "reason.txt"), `${reason}\n`);
