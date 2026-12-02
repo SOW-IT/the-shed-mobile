@@ -818,7 +818,16 @@ const CafeSheet = ({
                   <Text style={[styles.seconds, { color: c.secs }]} accessibilityLabel={`${seconds} seconds left`} testID="cafe-seconds">{`${seconds}s`}</Text>
                 </View>
                 <TurnBar endsAt={game.turnEndsAt} side={game.board.turn} now={now} serverNow={serverNow} calm={calm} />
-                {passNote ? (
+                {kind === "memoryMatch" ? (
+                  // Memory Match's note comes and goes every turn, so its line is always kept: the board never moves.
+                  <View style={styles.noteSlot} testID="cafe-note-slot">
+                    {passNote ? (
+                      <Text style={[styles.passNote, styles.slotNote, { color: c.muted }]} numberOfLines={1} accessibilityLiveRegion="polite" testID="cafe-pass">
+                        {passNote}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : passNote ? (
                   <Text style={[styles.passNote, { color: c.muted }]} accessibilityLiveRegion="polite" testID="cafe-pass">
                     {passNote}
                   </Text>
@@ -1118,6 +1127,8 @@ const styles = StyleSheet.create({
   scoreText: { fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
   turnStrip: { gap: 6 },
   passNote: { textAlign: "center", fontSize: 13, fontWeight: "700" },
+  noteSlot: { height: 18, justifyContent: "center" },
+  slotNote: { lineHeight: 18 },
   turnRow: { flexDirection: "row", alignItems: "center", gap: 6, height: 20 },
   turnDot: { width: 7, height: 7, borderRadius: 3.5 },
   turnText: { flex: 1, fontFamily: fonts.display, fontSize: 14 },
