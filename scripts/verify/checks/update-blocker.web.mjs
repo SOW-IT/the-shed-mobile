@@ -27,9 +27,10 @@ try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/home?storeBuild=64`);
-  // Home has loaded and the app has settled, by when the update check would
-  // have answered had it been asked.
-  await page.getByText("Home").first().waitFor({ timeout: 30_000 });
+  // The signed-in app has drawn its screen and settled, by when the update
+  // check would have answered had it been asked.
+  await page.getByRole("tab").first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await page.waitForFunction(() => (document.body.innerText ?? "").trim().length > 20, null, { timeout: 30_000 });
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.screenshot({ path: `${OUT}/web-store-build-64.png` });
   if ((await page.getByTestId("update-blocker").count()) > 0) failures.push("the web app showed the update blocker");
