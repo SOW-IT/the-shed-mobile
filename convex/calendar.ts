@@ -24,7 +24,7 @@ const LONGEST_EVENT_MS = MAX_SPAN_MS;
 const canEditEntry = async (ctx: Ctx, caller: CallerContext, entry: Doc<"calendarEntries">) =>
   entry.createdBy === caller.email || (await isAdminProfile(ctx, caller.profile));
 
-async function checkedEntry(ctx: Ctx, args: Omit<Doc<"calendarEntries">, "_id" | "_creationTime" | "createdBy">) {
+async function checkedEntry(_ctx: Ctx, args: Omit<Doc<"calendarEntries">, "_id" | "_creationTime" | "createdBy">) {
   const entry = normalizeEntry(args);
   const problem = entryProblem(entry);
   if (problem) throw new ConvexError(problem);
@@ -138,7 +138,7 @@ export const range = query({
       });
       return {
         kind: "attendance" as const,
-        id: event._id as string,
+        id: event._id,
         name: event.name,
         dateStart: event.dateStart,
         dateEnd: event.dateEnd,
@@ -155,7 +155,7 @@ export const range = query({
     }));
     const fromEntries = await Promise.all(entries.map(async (entry) => ({
       kind: "entry" as const,
-      id: entry._id as string,
+      id: entry._id,
       name: entry.name,
       dateStart: entry.dateStart,
       dateEnd: entry.dateEnd,

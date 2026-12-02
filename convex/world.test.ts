@@ -653,7 +653,7 @@ describe("places", () => {
     const caraId = await t.run(async (ctx) => (await ctx.db.query("worldMembers").collect()).find((m) => m.email === CARA)!._id);
     const found = await anna.query(api.world.elsewhere, {});
     expect(found).toMatchObject([{ place: "chapel", count: 1, names: ["ben"] }]);
-    expect(found[0]!.people.map((p) => p.memberId)).not.toContain(caraId);
+    expect(found[0].people.map((p) => p.memberId)).not.toContain(caraId);
   });
 
   test("nobody follows someone to their room: travel takes no one to follow", async () => {
@@ -1765,7 +1765,7 @@ describe("write budget per player", () => {
 });
 
 describe("typing", () => {
-  const typingOf = async (t: T, viewer: ReturnType<typeof asUser>, memberId: Id<"worldMembers">) =>
+  const typingOf = async (_t: T, viewer: ReturnType<typeof asUser>, memberId: Id<"worldMembers">) =>
     (await viewer.query(api.world.state, { memberId }))?.typing;
 
   test("shows while someone types, refreshes at most every few seconds, and clears on send or stop", async () => {

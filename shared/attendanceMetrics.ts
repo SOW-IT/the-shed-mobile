@@ -170,13 +170,13 @@ export function computeSubgroupMetrics(input: ComputeInput): SubgroupMetricsData
     if (!set) attendeesByEvent.set(row.eventId, (set = new Set()));
     if (set.has(row.personKey)) continue;
     set.add(row.personKey);
-    (timeline.get(row.personKey) ?? setDefault(timeline, row.personKey)).push(
+    (timeline.get(row.personKey) ?? setDefault(timeline, row.personKey, [])).push(
       event.dateStart
     );
     if (event.isWeeklyMeeting) {
       (
         weeklyTimeline.get(row.personKey) ??
-        setDefault(weeklyTimeline, row.personKey)
+        setDefault(weeklyTimeline, row.personKey, [])
       ).push(event.dateStart);
     }
   }
@@ -472,7 +472,7 @@ export function computeSubgroupMetrics(input: ComputeInput): SubgroupMetricsData
     for (const [field, value] of Object.entries(breakdown)) {
       if (!value) continue;
       let byValue = breakdownFields.get(field);
-      if (!byValue) breakdownFields.set(field, (byValue = new Map()));
+      if (!byValue) breakdownFields.set(field, (byValue = new Map<string, Set<string>>()));
       (byValue.get(value) ?? setDefault(byValue, value, new Set())).add(key);
     }
   }
@@ -515,10 +515,9 @@ export function computeSubgroupMetrics(input: ComputeInput): SubgroupMetricsData
   };
 }
 
-function setDefault<K, V>(map: Map<K, V>, key: K, value?: V): V {
-  const v = value ?? ([] as unknown as V);
-  map.set(key, v);
-  return v;
+function setDefault<K, V>(map: Map<K, V>, key: K, value: V): V {
+  map.set(key, value);
+  return value;
 }
 
 export const rangeStartFor = (

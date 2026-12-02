@@ -1,4 +1,4 @@
-import Google from "@auth/core/providers/google";
+import Google, { type GoogleProfile } from "@auth/core/providers/google";
 import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials";
 import { convexAuth, createAccount, retrieveAccount } from "@convex-dev/auth/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -27,9 +27,11 @@ const E2eLogin = ConvexCredentials<DataModel>({
       throw new Error("E2E auth is not enabled on this deployment");
     }
     const expected = env("E2E_AUTH_SECRET");
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- the sign-in screens send strings; String() keeps the coercion this has always had
     if (!expected || String(credentials.secret ?? "") !== expected) {
       throw new Error("Invalid E2E secret");
     }
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- the sign-in screens send strings; String() keeps the coercion this has always had
     const email = String(credentials.email ?? "")
       .toLowerCase()
       .trim();
@@ -64,14 +66,16 @@ const verifyAppleJwt = async (
     issuer: APPLE_ISSUER,
     audience: audiences,
   });
-  return payload as Record<string, unknown>;
+  return payload;
 };
 
 const AppleLogin = ConvexCredentials<DataModel>({
   id: "apple",
   authorize: async (credentials, ctx) => {
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- the sign-in screens send strings; String() keeps the coercion this has always had
     const identityToken = String(credentials.identityToken ?? "");
     const rawNonce =
+      // eslint-disable-next-line @typescript-eslint/no-base-to-string -- the sign-in screens send strings; String() keeps the coercion this has always had
       credentials.rawNonce != null ? String(credentials.rawNonce) : undefined;
     const fullName =
       typeof credentials.fullName === "string" && credentials.fullName.trim()
@@ -143,7 +147,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     },
   },
   providers: [
-    Google({
+    Google<GoogleProfile>({
       authorization: { params: { hd: allowedDomain, prompt: "select_account" } },
       profile(profile) {
         const email = (profile.email ?? "").toLowerCase();

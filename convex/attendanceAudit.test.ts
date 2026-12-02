@@ -157,12 +157,12 @@ describe("attendance audit logging", () => {
     await staff.mutation(api.attendance.signIn, { eventId, memberId });
 
     const real = Intl.DateTimeFormat;
-    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(((
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation((
       ...args: ConstructorParameters<typeof Intl.DateTimeFormat>
     ) => {
       if (args[1]?.timeZone) throw new RangeError("Invalid time zone specified");
       return new real(...args);
-    }) as unknown as typeof Intl.DateTimeFormat);
+    });
     try {
       await asUser(t, ADMIN).mutation(api.attendanceMembers.remove, { memberId });
     } finally {

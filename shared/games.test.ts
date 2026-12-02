@@ -66,7 +66,7 @@ describe("scoreProblem", () => {
   test.each<[string, Partial<QueuedScore>, RegExp]>([
     ["a missing run id", { runId: "x" }, /no usable id/],
     ["an unknown game", { game: "snake" as QueuedScore["game"] }, /isn't one of the games/],
-    ["an unknown version", { version: 3 as QueuedScore["version"] }, /isn't a version/],
+    ["an unknown version", { version: 3 }, /isn't a version/],
     ["a zero score", { score: 0 }, /whole number/],
     ["a fractional score", { score: 1.5 }, /whole number/],
     ["a zero-length run", { durationMs: 0 }, /length/],

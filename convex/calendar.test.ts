@@ -72,7 +72,7 @@ const googleFetch = (statuses: number[]) => {
     calls.push({
       method: init?.method ?? "GET",
       url: String(url),
-      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      body: init?.body ? JSON.parse(init.body as string) : undefined,
     });
     const status = statuses.shift() ?? 200;
     return new Response(status === 204 ? null : "{}", { status });
@@ -476,7 +476,7 @@ describe("googleCalendar.createSharedCalendar", () => {
         if (String(url).includes("oauth2")) {
           return new Response(JSON.stringify({ access_token: "token" }), { status: 200 });
         }
-        calls.push({ url: String(url), body: JSON.parse(String(init!.body)) });
+        calls.push({ url: String(url), body: JSON.parse(init!.body as string) });
         return new Response(JSON.stringify({ id: "abc@group.calendar.google.com" }), { status: 200 });
       })
     );
@@ -537,7 +537,7 @@ describe("review follow-ups", () => {
         if (String(url).includes("oauth2")) {
           return new Response(JSON.stringify({ access_token: "token" }), { status: 200 });
         }
-        puts.push(JSON.parse(String(init!.body)).summary);
+        puts.push(JSON.parse(init!.body as string).summary);
         if (first) {
           first = false;
           // While this write is in flight, the event changes and a second sync starts.
@@ -604,7 +604,7 @@ describe("regression fixes", () => {
         if (String(url).includes("oauth2")) {
           return new Response(JSON.stringify({ access_token: "token" }), { status: 200 });
         }
-        puts.push(JSON.parse(String(init!.body)).summary);
+        puts.push(JSON.parse(init!.body as string).summary);
         if (first) {
           first = false;
           await t.run((ctx) => ctx.db.patch("events", eventId, { name: "New name" }));

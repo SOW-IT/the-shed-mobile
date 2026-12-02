@@ -156,7 +156,7 @@ export const buy = mutation({
     const wallet = await ensureWallet(ctx, me.email, now);
     const furniture = isFurniture(item);
     if (!furniture && !isWallpaper(item)) throw new ConvexError("Sijin doesn't sell that.");
-    const price = furniture ? FURNITURE[item].price : WALLPAPERS[item as keyof typeof WALLPAPERS].price;
+    const price = furniture ? FURNITURE[item].price : WALLPAPERS[item].price;
     if (!furniture && (price === 0 || wallet.wallpapers.includes(item))) throw new ConvexError("You already have that wallpaper.");
     if (furniture && (wallet.items[item] ?? 0) >= MAX_OWNED_EACH) throw new ConvexError(`You have ${MAX_OWNED_EACH} of those already.`);
     if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);

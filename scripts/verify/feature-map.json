@@ -15,6 +15,7 @@
     ".coderabbit.yaml",
     ".greptile/**",
     "knip.jsonc",
+    "eslint-suppressions.json",
     "skills-lock.json",
     "vitest.config.ts",
     "test/**",

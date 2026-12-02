@@ -165,7 +165,7 @@ export async function computeStaffTrends(ctx: QueryCtx): Promise<StaffTrends> {
           .map((a) => a.university as string)
       );
       let perCampus = campusByYear.get(profile.year);
-      if (!perCampus) campusByYear.set(profile.year, (perCampus = new Map()));
+      if (!perCampus) campusByYear.set(profile.year, (perCampus = new Map<string, Set<string>>()));
       for (const campus of campuses) {
         campusSet.add(campus);
         (perCampus.get(campus) ?? setDefault(perCampus, campus)).add(key);

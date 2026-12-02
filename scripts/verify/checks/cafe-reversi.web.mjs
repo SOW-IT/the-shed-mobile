@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -96,7 +97,7 @@ try {
     // A square that flips nothing does nothing.
     await tap("cafe-square-0");
     await expect("bot: a square that flips nothing is ignored", Promise.resolve((await text("cafe-local-turn")) === "Your turn"));
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await pauseClock(page, 100);
     await tap("cafe-square-19");
     await expect("bot: after my move it's Bot's", turnSays("Bot's turn"));
     await page.clock.runFor(2_000);

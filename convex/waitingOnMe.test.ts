@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
-import { Id } from "./_generated/dataModel";
 import { mayReviewReimbursements } from "./requests";
 import { SONGS_COUNTED } from "../shared/praiseList";
 import { type T, YEAR, ADMIN, asUser, pinClock } from "../test/convexFixture";
@@ -82,7 +81,7 @@ describe("waitingOnMe.summary", () => {
     const t = await setup();
     await asUser(t, RACHEL).mutation(api.requests.submit, { description: "Tents", amount: 90 });
     const [request] = (await asUser(t, RACHEL).query(api.requests.myRequests, {}))!;
-    const id = request._id as Id<"requests">;
+    const id = request._id;
     await asUser(t, EDDIE).mutation(api.requests.approve, { requestId: id, step: "hod" });
     await asUser(t, BELLA).mutation(api.requests.approve, { requestId: id, step: "budgetManager" });
     await asUser(t, FIONA).mutation(api.requests.approve, { requestId: id, step: "financeHead" });

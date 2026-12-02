@@ -249,18 +249,18 @@ describe("availableYears", () => {
 describe("orgChart", () => {
   test("public (1.7.0): readable signed out, next staff year stays hidden", async () => {
     const t = await setup();
-    const chart = (await t.query(api.directory.orgChart, {}))!;
+    const chart = (await t.query(api.directory.orgChart, {}));
     expect(chart.year).toBe(YEAR);
     expect(chart.director?.email).toBe(DAN);
     expect(chart.nextYear).toBeNull();
     expect(chart.availableYears.every((y) => y <= YEAR)).toBe(true);
-    const clamped = (await t.query(api.directory.orgChart, { year: YEAR + 1 }))!;
+    const clamped = (await t.query(api.directory.orgChart, { year: YEAR + 1 }));
     expect(clamped.year).toBe(YEAR);
   });
 
   test("a past year without divisions is still in the year list once it's open", async () => {
     const t = await setup();
-    const chart = (await t.query(api.directory.orgChart, { year: YEAR - 9 }))!;
+    const chart = (await t.query(api.directory.orgChart, { year: YEAR - 9 }));
     expect(chart.year).toBe(YEAR - 9);
     expect(chart.availableYears).toContain(YEAR - 9);
   });
@@ -270,7 +270,7 @@ describe("orgChart", () => {
     await t.run((ctx) =>
       ctx.db.insert("directoryUsers", { email: HENRY, name: "Henry from Directory" })
     );
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     const marketing = chart.divisions
       .flatMap((d) => d.departments)
       .find((d) => d.name === "Marketing");
@@ -286,7 +286,7 @@ describe("orgChart", () => {
         assignments: [{ role: "Interim Director" }],
       })
     );
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.director?.email).toBe(DAN);
     expect(chart.director?.role).toBe("Director");
     expect(chart.staff.some((s) => s.email === DAN)).toBe(false);
@@ -310,7 +310,7 @@ describe("orgChart", () => {
         assignments: [{ role: "Interim Director" }],
       });
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.director?.email).toBe("interim@sow.org.au");
     expect(chart.director?.role).toBe("Interim Director");
     expect(chart.staff.some((s) => s.email === "interim@sow.org.au")).toBe(false);
@@ -332,7 +332,7 @@ describe("orgChart", () => {
         assignments: [{ role: "Staff" }],
       });
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.staff.some((s) => s.email === "floater@sow.org.au")).toBe(true);
     expect(chart.staff.find((s) => s.email === "floater@sow.org.au")?.role).toBe("Staff");
     const emails = chart.staff.map((s) => s.email);
@@ -349,7 +349,7 @@ describe("orgChart", () => {
         assignments: [{ role: "President" }],
       })
     );
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.staff.some((s) => s.email === "prez@sow.org.au")).toBe(false);
   });
 
@@ -372,7 +372,7 @@ describe("orgChart", () => {
         ],
       });
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     const usyd = chart.universities.find((u) => u.name === USYD)!;
     expect(usyd.members.map((m) => [m.email, m.role])).toEqual([
       ["prez@sow.org.au", "President"],
@@ -390,7 +390,7 @@ describe("orgChart", () => {
         assignments: [{ role: "Staff", division: "General" }],
       });
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.divisions.some((d) => d.name === "General")).toBe(true);
     expect(chart.staff.some((s) => s.email === "general@sow.org.au")).toBe(true);
   });
@@ -411,7 +411,7 @@ describe("orgChart", () => {
         assignments: [{ role: "President", university: "UNSW" }],
       });
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, { year: OLD }))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, { year: OLD }));
     const general = chart.divisions.find((d) => d.name === "General");
     expect(general).toBeDefined();
     const staffDept = general!.departments.find((d) => d.name === "Staff");
@@ -427,20 +427,20 @@ describe("orgChart", () => {
       ctx.db.insert("divisions", { year: YEAR + 1, name: "Engagement" })
     );
 
-    const rachel = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const rachel = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(rachel.availableYears).not.toContain(YEAR + 1);
     expect(rachel.nextYear).toBeNull();
     const rachelNext = (await asUser(t, RACHEL).query(api.directory.orgChart, {
       year: YEAR + 1,
-    }))!;
+    }));
     expect(rachelNext.year).toBe(YEAR);
 
-    const admin = (await asUser(t, ADMIN).query(api.directory.orgChart, {}))!;
+    const admin = (await asUser(t, ADMIN).query(api.directory.orgChart, {}));
     expect(admin.availableYears).toContain(YEAR + 1);
     expect(admin.nextYear).toBe(YEAR + 1);
     const adminNext = (await asUser(t, ADMIN).query(api.directory.orgChart, {
       year: YEAR + 1,
-    }))!;
+    }));
     expect(adminNext.year).toBe(YEAR + 1);
   });
 });

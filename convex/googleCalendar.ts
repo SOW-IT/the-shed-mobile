@@ -82,7 +82,7 @@ export const eventBodiesPage = internalQuery({
     return {
       ...page,
       page: await Promise.all(
-        page.page.map(async (event) => ({ id: event._id as string, body: await eventBodyFor(ctx, event) }))
+        page.page.map(async (event) => ({ id: event._id, body: await eventBodyFor(ctx, event) }))
       ),
     };
   },
@@ -95,7 +95,7 @@ export const entryBodiesPage = internalQuery({
       .query("calendarEntries")
       .withIndex("by_dateStart", (q) => q.gte("dateStart", from))
       .paginate({ numItems: BACKFILL_PAGE, cursor });
-    return { ...page, page: page.page.map((entry) => ({ id: entry._id as string, body: entryBodyFor(entry) })) };
+    return { ...page, page: page.page.map((entry) => ({ id: entry._id, body: entryBodyFor(entry) })) };
   },
 });
 
@@ -195,7 +195,7 @@ async function sync(
     } catch (error) {
       await ctx.runMutation(internal.googleCalendar.finishSync, { targetId: id, owner, failed: true });
       if (retriesLeft) {
-        await retryAfter(RETRY_DELAYS_MS[attempt]).catch((scheduleError) => {
+        await retryAfter(RETRY_DELAYS_MS[attempt]).catch((scheduleError: unknown) => {
           console.error("Could not schedule a Google Calendar retry", scheduleError);
         });
       }
