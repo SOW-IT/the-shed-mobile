@@ -8,10 +8,11 @@ appId: au.org.sow.theshed
 # landscape, and off, the table follows the phone, so either way the table
 # is in landscape and Maestro finds things where the app draws them.
 - setOrientation: LANDSCAPE_LEFT
-- openLink: "theshedmobile://world?preview=mahjong-turn"
+# Watching: its ✕ closes the table without asking (on your turn it asks whether to leave).
+- openLink: "theshedmobile://world?preview=mahjong-watch"
 - extendedWaitUntil:
     visible:
-      id: mahjong-table
+      id: mahjong-watching
     timeout: 60000
 - runFlow:
     when:
@@ -47,3 +48,7 @@ appId: au.org.sow.theshed
     id: mahjong-leave
     retryTapIfNoChange: false
 - setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
