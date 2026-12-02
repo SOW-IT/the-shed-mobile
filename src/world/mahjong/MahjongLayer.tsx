@@ -93,6 +93,7 @@ export const MahjongLayer = ({
   chatLog,
   onChat,
   chatOpen,
+  onCloseChat,
   preview,
   onEndPreview,
 }: {
@@ -118,6 +119,8 @@ export const MahjongLayer = ({
   /** On a phone on its side the World's chat bar hides; this opens it (and the table shows its chat log while it's open). */
   onChat: () => void;
   chatOpen: boolean;
+  /** Closes the chat that onChat opened (a tap on the table while it's open). */
+  onCloseChat: () => void;
   /** A made-up table (see preview.ts) shown instead of any real one, until its ✕ calls onEndPreview. */
   preview: MahjongPreview | null;
   onEndPreview: () => void;
@@ -281,6 +284,7 @@ export const MahjongLayer = ({
           chatLog={chatLog}
           onChat={onChat}
           chatOpen={chatOpen}
+          onCloseChat={onCloseChat}
           onMove={() => undefined}
           onAgain={() => undefined}
           onLeave={onEndPreview}
@@ -309,6 +313,7 @@ export const MahjongLayer = ({
           chatLog={chatLog}
           onChat={onChat}
           chatOpen={chatOpen}
+          onCloseChat={onCloseChat}
           onMove={move}
           onAgain={() =>
             void againM({})
@@ -341,6 +346,7 @@ export const MahjongLayer = ({
           chatLog={chatLog}
           onChat={onChat}
           chatOpen={chatOpen}
+          onCloseChat={onCloseChat}
           onMove={() => undefined}
           onAgain={() => undefined}
           onLeave={onStopWatching}

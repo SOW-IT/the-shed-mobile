@@ -58,6 +58,7 @@ type TableProps = {
   /** Sideways the World's chat bar hides: this opens it, and the chat log shows over the table while it's open. */
   onChat: () => void;
   chatOpen: boolean;
+  onCloseChat: () => void;
   onMove: (move: Move) => void;
   onAgain: () => void;
   onLeave: () => void;
@@ -71,7 +72,7 @@ const plateName = (seat: MahjongSeatView, nameOf: (n: string) => string) => (!se
 const faceKind = (seat: MahjongSeatView) => (seat.kind === "human" && seat.away ? "bot" : seat.kind);
 
 /** A seat's chat line and emote, over their face. On the right-hand seat it grows leftward, so it stays on screen. */
-const Bubble = ({ text, emote, inward = "right" }: { text: string | null; emote: string | null; inward?: "left" | "right" }) => (
+const Bubble = ({ text, emote, inward = "right", below = false }: { text: string | null; emote: string | null; inward?: "left" | "right"; below?: boolean }) => (
   <>
     {emote ? (
       <Text style={[styles.emote, inward === "left" && styles.emoteLeft]} accessibilityLabel={`Emote ${emote}`}>
@@ -79,7 +80,7 @@ const Bubble = ({ text, emote, inward = "right" }: { text: string | null; emote:
       </Text>
     ) : null}
     {text ? (
-      <View style={[styles.bubble, inward === "left" ? styles.bubbleLeft : styles.bubbleRight]} testID="mahjong-bubble">
+      <View style={[styles.bubble, inward === "left" ? styles.bubbleLeft : styles.bubbleRight, below && styles.bubbleBelow]} testID="mahjong-bubble">
         <Text style={styles.bubbleText} numberOfLines={3}>
           {text}
         </Text>
@@ -156,12 +157,15 @@ type PlateProps = {
   forCoins: boolean;
   vertical: boolean;
   /** Which way the seat's bubble grows: away from the screen's edge. */
-  inward?: "left" | "right";  /** Opens this seat's tiles (shown and let go). */
+  inward?: "left" | "right";
+  /** The bubble hangs below the face, not above it: the across seat in the top bar, sideways, has no room above. */
+  below?: boolean;
+  /** Opens this seat's tiles (shown and let go). */
   onOpen: (seat: number) => void;
 };
 
 /** A seat's face, name, wind and score, and how many tiles they hold (which the table no longer draws). */
-const SeatPlate = ({ seat, index, hand, look, active, concealed, nameOf, said, emote, forCoins, vertical, inward, onOpen }: PlateProps) => {
+const SeatPlate = ({ seat, index, hand, look, active, concealed, nameOf, said, emote, forCoins, vertical, inward, below, onOpen }: PlateProps) => {
   const wind = hand.seats[index].wind;
   const name = plateName(seat, nameOf);
   const dealer = index === hand.dealer;
@@ -176,7 +180,7 @@ const SeatPlate = ({ seat, index, hand, look, active, concealed, nameOf, said, e
     >
       <View>
         <SeatFace kind={faceKind(seat)} look={look} name={seat.name} size={vertical ? 26 : 28} />
-        <Bubble text={said} emote={emote} inward={inward} />
+        <Bubble text={said} emote={emote} inward={inward} below={below} />
       </View>
       <View style={vertical ? styles.sideText : null}>
         <Text style={styles.seatName} numberOfLines={1}>
@@ -776,7 +780,7 @@ type Sizes = { key: string; across: number; side: number };
  * Each seat's bubble and emote show beside them. Watching (no seat), East
  * sits at the bottom and every hand is face down.
  */
-export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now, serverNow, nameOf, top, bottom, busy, forCoins, minFaan, turnSeconds, claimSeconds, giveUpCost, chatLog, onChat, chatOpen, onMove, onAgain, onLeave }: TableProps) => {
+export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now, serverNow, nameOf, top, bottom, busy, forCoins, minFaan, turnSeconds, claimSeconds, giveUpCost, chatLog, onChat, chatOpen, onCloseChat, onMove, onAgain, onLeave }: TableProps) => {
   // The space the table really has (on the web the World sits beside the app's menu), the window's until it's measured.
   const window_ = useWindowDimensions();
   const [space, setSpace] = useState<{ width: number; height: number } | null>(null);
@@ -935,7 +939,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   const drawnFrom = { x: layout.inner / 2 - (rowLead + (handBox + lastRowWidth) / 2 - handSize / 2), y: -compassAbove };
   const fromSeat = { mine: { x: 0, y: handTop + acrossHeight / 2 }, across: { x: 0, y: -(ACROSS_SEAT_HEIGHT / 2 + acrossHeight / 2) } };
   const plate = (i: number, vertical: boolean) => (
-    <SeatPlate seat={seats[i]} index={i} hand={hand} look={lookOf(seats[i])} active={active === i} concealed={concealedOf(i)} nameOf={nameOf} said={saidOf(seats[i])} emote={actOf(seats[i])} forCoins={forCoins} vertical={vertical} inward={i === right ? "left" : "right"} onOpen={setZoomed} />
+    <SeatPlate seat={seats[i]} index={i} hand={hand} look={lookOf(seats[i])} active={active === i} concealed={concealedOf(i)} nameOf={nameOf} said={saidOf(seats[i])} emote={actOf(seats[i])} forCoins={forCoins} vertical={vertical} inward={i === right ? "left" : "right"} below={sideways && i === across} onOpen={setZoomed} />
   );
   const sideSeat = (i: number, turn: number) => (
     <View style={[styles.sideSeat, { height: region, width: layout.side }]} testID={`mahjong-player-${i}`}>
@@ -975,7 +979,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
         {yourTurnNow ? "Your turn" : ""}
       </Text>
       <View ref={column} style={[styles.column, { width: layout.width }]}>
-        <View style={[styles.header, { paddingTop: top }]}>
+        <View style={[styles.header, { paddingTop: top }, sideways && styles.headerSideways]}>
           <View style={sideways ? styles.titleBlockSideways : styles.titleBlock} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${subtitle}`}>
             <Text style={styles.title} numberOfLines={1}>
               {title}
@@ -1115,6 +1119,10 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
         />
       ) : null}
       {sideways && chatOpen ? (
+        // Tapping the table closes the chat. It sits under the chat log, so the log still scrolls and its lines still open (the World's chat bar is above both).
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCloseChat} accessibilityRole="button" accessibilityLabel="Close chat" testID="mahjong-chat-close" />
+      ) : null}
+      {sideways && chatOpen ? (
         <View style={[styles.chatOver, { top: headerBottom, left: edgeLeft + PAD }]} pointerEvents="box-none" testID="mahjong-chat-log">
           {chatLog}
         </View>
@@ -1139,7 +1147,9 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   table: { flex: 1, paddingHorizontal: PAD },
   acrossSeat: { height: ACROSS_SEAT_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  acrossSeatBar: { flex: 1, minWidth: 0, height: 44, overflow: "hidden" },
+  // Not clipped, so B's bubble can hang below the bar over the table (their melds are sized to fit beside the plate).
+  acrossSeatBar: { flex: 1, minWidth: 0, height: 44, zIndex: 5 },
+  headerSideways: { zIndex: 5 },
   acrossHead: { flexDirection: "row", alignItems: "center", gap: 6, padding: 3, borderRadius: 10 },
   region: { marginTop: TABLE_GAP, flexDirection: "row", gap: TABLE_GAP },
   sideSeat: { width: SIDE_COLUMN, alignItems: "center", gap: 6 },
@@ -1164,6 +1174,7 @@ const styles = StyleSheet.create({
   emote: { position: "absolute", right: -10, top: -10, fontSize: 20 },
   bubble: { position: "absolute", zIndex: 5, bottom: "100%", marginBottom: 4, width: 150, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 10, backgroundColor: m.tile },
   bubbleRight: { left: -6 },
+  bubbleBelow: { bottom: undefined, top: "100%", marginBottom: 0, marginTop: 4 },
   bubbleLeft: { right: -6 },
   emoteLeft: { right: undefined, left: -10 },
   bubbleText: { fontSize: 12.5, fontWeight: "600", color: m.honour },

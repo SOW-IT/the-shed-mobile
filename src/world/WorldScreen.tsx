@@ -2195,22 +2195,14 @@ export const WorldScreen = ({
         chatLog={<ChatLog roomId={world.status === "in" ? world.roomId : null} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={tableLog.lines} text={tableLog.text} fresh={chatFresh} />}
         onChat={() => setTableChat(true)}
         chatOpen={tableChat}
+        onCloseChat={() => {
+          Keyboard.dismiss();
+          setTableChat(false);
+        }}
         preview={shownPreview}
         onEndPreview={() => setPreviewClosed(mahjongPreview ?? null)}
       />
       {keyboard.open && mahjongCovers ? <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss} accessibilityRole="button" accessibilityLabel="Hide keyboard" testID="mahjong-keyboard-dismiss" /> : null}
-      {tableSideways && tableChat ? (
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => {
-            Keyboard.dismiss();
-            setTableChat(false);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Close chat"
-          testID="mahjong-chat-close"
-        />
-      ) : null}
       <Reanimated.View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }, chatLift]} pointerEvents="box-none">
         <DuelCard {...duelProps} />
         {myHome && !decorating ? (
