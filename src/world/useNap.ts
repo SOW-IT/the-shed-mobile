@@ -102,7 +102,7 @@ export const useNap = ({
         });
         return;
       }
-      const later = stampCheckAt({ inputAt: input, shownAt: shown });
+      const later = stampCheckAt({ inputAt: input, shownAt: shown, busy: engaged });
       if (later !== null) id = setTimeout(check, Math.max(0, later - now) + 50);
     };
     poke.current = check;

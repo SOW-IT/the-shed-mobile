@@ -87,6 +87,10 @@ export const stampDue = ({ inputAt, shownAt, now }: { inputAt: number | null; sh
   return Math.min(inputAt, now);
 };
 
-/** When to look again for a stamp that isn't due yet (null: nothing waiting). */
-export const stampCheckAt = ({ inputAt, shownAt }: { inputAt: number | null; shownAt: number | null }) =>
-  inputAt === null || shownAt === null || inputAt <= shownAt ? null : shownAt + ACTIVE_STAMP_MS;
+/**
+ * When to look again for a stamp that isn't due yet (null: nothing waiting).
+ * Someone `busy` (a menu open) is busy from now on, so they're looked at
+ * again even while what others see is still ahead (a walk not yet over).
+ */
+export const stampCheckAt = ({ inputAt, shownAt, busy = false }: { inputAt: number | null; shownAt: number | null; busy?: boolean }) =>
+  shownAt === null ? null : busy || (inputAt !== null && inputAt > shownAt) ? shownAt + ACTIVE_STAMP_MS : null;

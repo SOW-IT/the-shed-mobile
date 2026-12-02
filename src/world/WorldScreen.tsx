@@ -549,12 +549,18 @@ export const WorldScreen = ({
   const mahjongTagged = mahjongTags(mahjong.tables);
   // Napping (shared/nap.ts): busy with a menu, decorating or watching a
   // game keeps you awake; anything you touch or type wakes you.
+  // Seated at a mahjong table, waiting in its lobby too (mahjongTags only
+  // names tables mid-hand): nobody naps at the table.
+  const atMahjong = new Set<string>(
+    mahjong.tables.flatMap((t) => t.seats.flatMap((s) => (s.kind === "human" && s.member !== null && !s.away ? [s.member] : [])))
+  );
   const nap = useNap({
     people: world.people,
-    playing: (memberId) => playingNow.tags.has(memberId) || mahjongTagged.has(memberId),
+    playing: (memberId) => playingNow.tags.has(memberId) || mahjongTagged.has(memberId) || atMahjong.has(memberId),
     engaged: Boolean(
       watching || mahjongWatch || decorating || editing || person || sheet || picking ||
-        tray || guideOpen || peopleOpen || placesOpen || settingsOpen || shopOpen || coinsOpen || boardOpen || bagOpen || arcadeOpen
+        tray || guideOpen || peopleOpen || placesOpen || settingsOpen || shopOpen || coinsOpen || boardOpen || bagOpen || arcadeOpen ||
+        penSheet || pickPlot !== null || buildingOffer || offerOpen || plotCard || yardCard
     ),
     serverNow: world.serverNow,
     enabled: world.status === "in",

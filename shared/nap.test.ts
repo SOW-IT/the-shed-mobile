@@ -68,6 +68,19 @@ describe("the busy stamp", () => {
     expect(stampDue({ inputAt: tap, shownAt: T0, now: T0 + ACTIVE_STAMP_MS })).toBe(tap);
   });
 
+  test("a menu opened mid-walk is looked at again once the walk's time is old", () => {
+    const arrives = T0 + 8000;
+    const now = T0 + 2000;
+    // The walk isn't over: nothing to send yet, and a tap alone sets no timer.
+    expect(stampDue({ inputAt: now, shownAt: arrives, now })).toBeNull();
+    expect(stampCheckAt({ inputAt: now, shownAt: arrives })).toBeNull();
+    // Busy in the menu, the phone looks again ACTIVE_STAMP_MS after arriving, and stamps then.
+    expect(stampCheckAt({ inputAt: now, shownAt: arrives, busy: true })).toBe(arrives + ACTIVE_STAMP_MS);
+    const later = arrives + ACTIVE_STAMP_MS;
+    expect(stampDue({ inputAt: later, shownAt: arrives, now: later })).toBe(later);
+    expect(isNapping({ activeAt: arrives }, later)).toBe(false);
+  });
+
   test("waking from a nap is sent at once", () => {
     const now = T0 + 60_000;
     expect(stampDue({ inputAt: now, shownAt: T0, now })).toBe(now);
