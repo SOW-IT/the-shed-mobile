@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { lobbyChatLines, tableChatLog, worldChatLog } from "./chatLogSize";
+import { lobbyChatLines, logBoxHeight, tableChatLog, worldChatLog } from "./chatLogSize";
 
 describe("the chat log's size", () => {
   it("keeps the phone sizes on phones up to an iPhone 17 Pro", () => {
     for (const [w, h] of [[375, 667], [402, 874]]) {
-      expect(worldChatLog(w, h)).toEqual({ lines: 7, maxWidth: 460, text: 1 });
+      expect(worldChatLog(w, h)).toEqual({ lines: 5, maxWidth: 460, text: 1 });
       expect(tableChatLog(w, h).lines).toBe(3);
     }
   });
@@ -13,8 +13,8 @@ describe("the chat log's size", () => {
     const big = worldChatLog(440, 956);
     const web = worldChatLog(1280, 800);
     const huge = worldChatLog(1920, 1080);
-    expect(big.lines).toBeGreaterThanOrEqual(7);
-    expect(web.lines).toBeGreaterThan(7);
+    expect(big.lines).toBeGreaterThanOrEqual(5);
+    expect(web.lines).toBeGreaterThan(5);
     expect(huge.lines).toBeGreaterThan(web.lines);
     expect(web.maxWidth).toBeGreaterThan(460);
     expect(web.text).toBeGreaterThan(1);
@@ -33,5 +33,24 @@ describe("the chat log's size", () => {
     expect(tableChatLog(1280, 800).lines).toBe(3);
     expect(tableChatLog(1920, 1080).lines).toBeGreaterThan(3);
     expect(tableChatLog(1280, 800).text).toBeGreaterThan(1);
+  });
+});
+
+describe("the chat log's box", () => {
+  it("is five rows tall with plenty of chat", () => {
+    expect(logBoxHeight(Array(25).fill(19), 19, 5)).toBe(95);
+  });
+  it("is only as tall as its content with fewer than five lines", () => {
+    expect(logBoxHeight([19], 19, 5)).toBe(19);
+    expect(logBoxHeight([19, 19, 19], 19, 5)).toBe(57);
+    expect(logBoxHeight([], 19, 5)).toBe(0);
+  });
+  it("still fills its rows when an older line wraps (it used to drop to the one newest row)", () => {
+    expect(logBoxHeight([95, 19], 19, 5)).toBe(95);
+    expect(logBoxHeight([38, 19], 19, 2)).toBe(38);
+  });
+  it("counts a wrapped line's rows, up to the box's", () => {
+    expect(logBoxHeight([57, 19], 19, 5)).toBe(76);
+    expect(logBoxHeight([24, 24, 24, 24, 24, 24], 24, 5)).toBe(120);
   });
 });

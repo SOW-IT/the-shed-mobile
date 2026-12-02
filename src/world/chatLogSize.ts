@@ -11,8 +11,8 @@ const MOST_SCALE = 2;
 const BASE_WIDTH = 460;
 const MOST_WIDTH_SCALE = 1.4;
 const MOST_TEXT_SCALE = 1.25;
-/** In the World and the backyard. */
-const WORLD_LINES = 7;
+/** In the World and the backyard: five lines on a phone, at the newest line and reading back alike. */
+const WORLD_LINES = 5;
 /** At the mahjong table, a bit shorter than in the World: three lines on a phone. */
 const TABLE_LINES = 3;
 const TABLE_TALL_FROM = 760;
@@ -50,3 +50,13 @@ export const tableChatLog = (width: number, height: number) => ({
   lines: TABLE_LINES + clamp(Math.floor((height - TABLE_TALL_FROM) / TABLE_EXTRA_LINE), 0, TABLE_MOST_EXTRA),
   text: Math.min(scaleFor(width, height), MOST_TABLE_TEXT_SCALE),
 });
+
+/**
+ * How tall the log's box is: the lines' measured heights (a wrapped line
+ * is several rows), up to `rows` rows of `rowHeight`. A log with less
+ * chat than that is as tall as its content. The box never shrinks below
+ * its rows when there's chat to fill them, whether you're at the newest
+ * line or reading back, and however long ago it was said.
+ */
+export const logBoxHeight = (heights: readonly number[], rowHeight: number, rows: number) =>
+  Math.min(rowHeight * rows, heights.reduce((total, height) => total + height, 0));
