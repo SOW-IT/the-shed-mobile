@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.110] - 2026-12-02
+
+### Changed
+- The World's chat log shows join and leave lines only from the hour before you came in, and every one while you're there. Older ones are deleted from the log; what people said is unchanged.
+
 ## [2.14.109] - 2026-12-02
 
 ### Fixed
