@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.116] - 2026-12-02
+
+### Fixed
+- The person-card verify check now walks each player to the Garden through the World's title menu, so it passes after a check that leaves the admin in their backyard (it had been failing the World shard of every PR's Verify web).
+
 ## [2.14.115] - 2026-12-02
 
 ### Added
