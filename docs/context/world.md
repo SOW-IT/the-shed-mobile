@@ -46,6 +46,13 @@ _Avoid_: avatar (that's the profile photo), skin
 The people in your room. **Not here right now** lists Staff who aren't in the
 World, and anyone there can be poked.
 
+**Napping**:
+How someone is drawn after 20 seconds without doing anything: eyes shut, head
+down, "z z z" by their name, wherever they are, chair included. Anything they
+do wakes them. At the arcade, reading a devotional or playing a game, nobody
+naps. Worked out on each phone; a still person writes nothing.
+_Avoid_: AFK, idle, away (that's the arcade)
+
 **Poke**:
 A ping that asks someone to come to the World, or to your home. Opening it puts
 them beside you.

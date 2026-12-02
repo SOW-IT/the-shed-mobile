@@ -69,6 +69,8 @@ export type WorldMember = {
   reading?: boolean;
   seat?: string;
   typing?: number;
+  /** The last time they were busy with something only their phone sees (shared/nap.ts). */
+  activeAt?: number;
   ping?: number;
 };
 
@@ -1094,7 +1096,7 @@ export const useWorld = (
   const myBars = pingMs === null ? null : pingBars(pingMs);
   const people: WorldMember[] = useMemo(() => members.map((m) => {
     const row = states[m.memberId] as
-      | (Walk & Pick<WorldMember, "say" | "act" | "ask" | "reply" | "answered" | "away" | "playing" | "reading" | "seat" | "typing">)
+      | (Walk & Pick<WorldMember, "say" | "act" | "ask" | "reply" | "answered" | "away" | "playing" | "reading" | "seat" | "typing" | "activeAt">)
       | null
       | undefined
       | Error;
@@ -1116,6 +1118,7 @@ export const useWorld = (
       reading: state?.reading,
       seat: m.isMe ? (mySeat ?? undefined) : state?.seat,
       typing: state?.typing,
+      activeAt: state?.activeAt,
       ping: m.isMe ? (myBars ?? undefined) : undefined,
     };
   }), [members, states, myWalk, mySeat, myBars]);

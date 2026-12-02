@@ -374,6 +374,7 @@ export const PeoplePanel = ({
   onClose,
   pokeListOpen = false,
   playing,
+  napping,
 }: {
   open: boolean;
   top: number;
@@ -390,6 +391,8 @@ export const PeoplePanel = ({
   onClose: () => void;
   pokeListOpen?: boolean;
   playing?: ReadonlyMap<string, string>;
+  /** Who's napping (shared/nap.ts). */
+  napping?: ReadonlySet<string>;
 }) => {
   const overlay = useOverlayClock(open);
   const { width, height } = useWindowDimensions();
@@ -438,7 +441,7 @@ export const PeoplePanel = ({
               <PersonRow
                 look={p.look}
                 name={p.isMe ? `${worldName(p.name)} (you)` : worldName(p.name)}
-                where={gameWhere(p.playing) ?? (p.away ? "🕹️ At the arcade" : (playing?.get(p.memberId) ?? placeLabel(place)))}
+                where={gameWhere(p.playing) ?? (p.away ? "🕹️ At the arcade" : (playing?.get(p.memberId) ?? (napping?.has(p.memberId) ? "💤 Napping" : placeLabel(place))))}
                 ping={p.isMe ? p.ping : barsOf.get(p.memberId)}
                 label={p.isMe ? `${worldName(p.name)} (you)` : worldName(p.name)}
                 onPress={p.isMe ? undefined : () => onPerson(p.memberId, p.name, p.look)}
