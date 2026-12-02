@@ -63,105 +63,130 @@ const sessionIn = () =>
   Object.keys(window.localStorage).some(
     (key) => key.startsWith("__convexAuthJWT_") && (window.localStorage.getItem(key) ?? "").length > 20
   );
-const hasSession = () => page.evaluate(sessionIn);
 
-const bundling = new Map();
 const BUNDLE_WAIT_MS = 60_000;
 // Metro builds each chunk the first time a page asks for it. Signed out never
 // loads the World's screen, so it's first built in the first signed-in pass
 // (13s on CI). One budget for the whole run was spent by the signed-out pass,
 // and that build then counted against the World's 15s. Each pass gets its own.
 const BUNDLE_BUDGET_MS = 120_000;
-let bundleBudgetMs = BUNDLE_BUDGET_MS;
 const isBundle = (request) => new URL(request.url()).pathname.endsWith(".bundle");
-const watchBundles = (page) => {
-  page.on("request", (request) => isBundle(request) && bundling.set(request, Date.now()));
-  page.on("requestfinished", (request) => bundling.delete(request));
-  page.on("requestfailed", (request) => bundling.delete(request));
-};
-const openPage = (url, options) => {
-  bundling.clear();
-  return page.goto(url, options);
-};
-
-const waitUntilSettled = async () => {
-  let started = Date.now();
-  let last = "";
-  let stableSince = Date.now();
-  while (Date.now() - started < READY_TIMEOUT_MS) {
-    for (const [request, since] of bundling) if (Date.now() - since > BUNDLE_WAIT_MS) bundling.delete(request);
-    if (bundling.size > 0 && bundleBudgetMs > 0) {
-      await page.waitForTimeout(200);
-      bundleBudgetMs -= 200;
-      started = Date.now();
-      stableSince = Date.now();
-      continue;
-    }
-    const text = await page
-      .evaluate(() => document.body.innerText.replace(/\s+/g, " "))
-      .catch(() => "");
-    const loading = await page
-      .evaluate(() => Boolean(document.querySelector('[aria-busy="true"], [role="progressbar"]')))
-      .catch(() => false);
-    if (text !== last || loading || text.trim().length === 0) {
-      last = text;
-      stableSince = Date.now();
-    } else if (Date.now() - stableSince >= STABLE_FOR_MS) {
-      return true;
-    }
-    await page.waitForTimeout(200);
-  }
-  return false;
-};
-
-mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch();
-const VIEWPORT = { width: 430, height: 900 };
-const context = await browser.newContext({ ...PINNED, viewport: VIEWPORT });
-const page = await context.newPage();
-watchBundles(page);
-const results = [];
-
-const settle = (ms) => page.waitForTimeout(ms);
 
 // The text can be still while something still moves (a spinner, a sliding
 // tab), so the screenshot waits for two identical frames as well.
 const FRAME_GAP_MS = 150;
-const frames = frameJudge();
-const screenshot = async (name) => {
-  for (;;) {
-    const frame = await page.screenshot();
-    if (frames.judge(name, frame).settled) return writeFileSync(`${OUT}/${name}.png`, frame);
-    await page.waitForTimeout(FRAME_GAP_MS);
-  }
-};
-
 // Every tap target on the screen under 44×44, measured at phone size
 // (scripts/lib/tapTargets.mjs). The layout reflows after the resize, so it
 // takes the first of two readings in a row that agree.
 const TAP_AUDIT_MS = 3_000;
-const auditTapTargets = async () => {
-  await page.setViewportSize(AUDIT_VIEWPORT);
-  try {
-    const deadline = Date.now() + TAP_AUDIT_MS;
-    let last = null;
-    for (;;) {
-      await page.waitForTimeout(200);
-      const next = await page.evaluate(findSmallTargets, MIN_TARGET);
-      if ((last && JSON.stringify(next) === JSON.stringify(last)) || Date.now() > deadline) return next;
-      last = next;
-    }
-  } finally {
-    await page.setViewportSize(VIEWPORT);
-  }
+const VIEWPORT = { width: 430, height: 900 };
+
+// Where each screen's time goes (results.json `ms`, and a line at the end),
+// so a slower sweep shows which part grew.
+const stopwatch = () => {
+  let last = Date.now();
+  const laps = {};
+  return {
+    laps,
+    lap: (name) => {
+      laps[name] = Date.now() - last;
+      last = Date.now();
+    },
+  };
+};
+
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+
+/**
+ * A browser context of its own, with what a screen is judged by: the Metro
+ * builds its page is waiting on, and the frames it has taken. The signed-out
+ * pass and the signed-in ones each have one (see the passes below).
+ */
+const openSession = async () => {
+  const context = await browser.newContext({ ...PINNED, viewport: VIEWPORT });
+  const page = await context.newPage();
+  const bundling = new Map();
+  page.on("request", (request) => isBundle(request) && bundling.set(request, Date.now()));
+  page.on("requestfinished", (request) => bundling.delete(request));
+  page.on("requestfailed", (request) => bundling.delete(request));
+  const frames = frameJudge();
+  const session = {
+    page,
+    frames,
+    bundleBudgetMs: BUNDLE_BUDGET_MS,
+    close: () => context.close(),
+    hasSession: () => page.evaluate(sessionIn),
+    settle: (ms) => page.waitForTimeout(ms),
+    openPage: (url, options) => {
+      bundling.clear();
+      return page.goto(url, options);
+    },
+    waitUntilSettled: async () => {
+      let started = Date.now();
+      let last = "";
+      let stableSince = Date.now();
+      while (Date.now() - started < READY_TIMEOUT_MS) {
+        for (const [request, since] of bundling) if (Date.now() - since > BUNDLE_WAIT_MS) bundling.delete(request);
+        if (bundling.size > 0 && session.bundleBudgetMs > 0) {
+          await page.waitForTimeout(200);
+          session.bundleBudgetMs -= 200;
+          started = Date.now();
+          stableSince = Date.now();
+          continue;
+        }
+        const text = await page
+          .evaluate(() => document.body.innerText.replace(/\s+/g, " "))
+          .catch(() => "");
+        const loading = await page
+          .evaluate(() => Boolean(document.querySelector('[aria-busy="true"], [role="progressbar"]')))
+          .catch(() => false);
+        if (text !== last || loading || text.trim().length === 0) {
+          last = text;
+          stableSince = Date.now();
+        } else if (Date.now() - stableSince >= STABLE_FOR_MS) {
+          return true;
+        }
+        await page.waitForTimeout(200);
+      }
+      return false;
+    },
+    screenshot: async (name) => {
+      for (;;) {
+        const frame = await page.screenshot();
+        if (frames.judge(name, frame).settled) return writeFileSync(`${OUT}/${name}.png`, frame);
+        await page.waitForTimeout(FRAME_GAP_MS);
+      }
+    },
+    auditTapTargets: async () => {
+      await page.setViewportSize(AUDIT_VIEWPORT);
+      try {
+        const deadline = Date.now() + TAP_AUDIT_MS;
+        let last = null;
+        for (;;) {
+          await page.waitForTimeout(200);
+          const next = await page.evaluate(findSmallTargets, MIN_TARGET);
+          if ((last && JSON.stringify(next) === JSON.stringify(last)) || Date.now() > deadline) return next;
+          last = next;
+        }
+      } finally {
+        await page.setViewportSize(VIEWPORT);
+      }
+    },
+  };
+  return session;
 };
 
 const WARM_UP_TIMEOUT_MS = 180_000;
-await openPage(`${BASE}/org`, { waitUntil: "domcontentloaded", timeout: WARM_UP_TIMEOUT_MS }).catch(() => {});
-await page
-  .waitForFunction(() => document.body.innerText.trim().length > 0, null, { timeout: WARM_UP_TIMEOUT_MS })
-  .catch(() => {});
-await waitUntilSettled();
+{
+  const warm = await openSession();
+  await warm.openPage(`${BASE}/org`, { waitUntil: "domcontentloaded", timeout: WARM_UP_TIMEOUT_MS }).catch(() => {});
+  await warm.page
+    .waitForFunction(() => document.body.innerText.trim().length > 0, null, { timeout: WARM_UP_TIMEOUT_MS })
+    .catch(() => {});
+  await warm.waitUntilSettled();
+  await warm.close();
+}
 
 const signInUrl = (email) => `${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`;
 
@@ -199,16 +224,18 @@ if (warmEmail && !(await warmWorld(warmEmail))) {
   console.log("World warm-up failed; leader's /world may count the World's build");
 }
 
-for (const { role: [role, email], routes: passRoutes } of passes) {
-  bundleBudgetMs = BUNDLE_BUDGET_MS;
-  await openPage(`${BASE}/e2e-auth?signout=1`, { waitUntil: "domcontentloaded" });
-  await settle(2500);
+/** Opens one role's screens in `session`, signing it in first. */
+const sweepPass = async (session, { role: [role, email], routes: passRoutes }) => {
+  const { page } = session;
+  const results = [];
+  session.bundleBudgetMs = BUNDLE_BUDGET_MS;
+  await session.openPage(`${BASE}/e2e-auth?signout=1`, { waitUntil: "domcontentloaded" });
+  await session.settle(2500);
   if (email) {
-    await openPage(signInUrl(email), { waitUntil: "domcontentloaded" });
-    await waitUntilSettled();
-    if (!(await hasSession())) {
-      results.push({ role, route: "(sign-in)", bad: true, errors: ["e2e sign-in did not take"], consoleErrors: [], text: "" });
-      continue;
+    await session.openPage(signInUrl(email), { waitUntil: "domcontentloaded" });
+    await session.waitUntilSettled();
+    if (!(await session.hasSession())) {
+      return [{ role, route: "(sign-in)", bad: true, errors: ["e2e sign-in did not take"], consoleErrors: [], text: "" }];
     }
   }
   for (const { template, route } of passRoutes) {
@@ -220,9 +247,11 @@ for (const { role: [role, email], routes: passRoutes } of passes) {
     };
     page.on("pageerror", onError);
     page.on("console", onConsole);
+    const clock = stopwatch();
     try {
-      await openPage(BASE + route, { waitUntil: "domcontentloaded" });
-      if (!(await waitUntilSettled())) errors.push(`still changing after ${READY_TIMEOUT_MS / 1000}s`);
+      await session.openPage(BASE + route, { waitUntil: "domcontentloaded" });
+      clock.lap("load");
+      if (!(await session.waitUntilSettled())) errors.push(`still changing after ${READY_TIMEOUT_MS / 1000}s`);
     } catch (error) {
       errors.push(`navigation: ${String(error).slice(0, 200)}`);
     }
@@ -230,18 +259,21 @@ for (const { role: [role, email], routes: passRoutes } of passes) {
       .evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 300))
       .catch(() => "");
     const expectedMissing = EXPECTED_MISSING.has(route);
-    const lostSession = email !== null && (SIGNED_OUT.test(text) || !(await hasSession()));
+    const lostSession = email !== null && (SIGNED_OUT.test(text) || !(await session.hasSession()));
     if (lostSession) errors.push("landed signed out");
-    if (email === null && (await hasSession())) errors.push("signed in on the signed-out pass");
-    await screenshot(`${role}-${routeSlug(template)}`).catch(() => {});
+    if (email === null && (await session.hasSession())) errors.push("signed in on the signed-out pass");
+    clock.lap("settle");
+    await session.screenshot(`${role}-${routeSlug(template)}`).catch(() => {});
+    clock.lap("screenshot");
     let tapTargets = { failing: [], allowed: [] };
     if (!expectedMissing && !lostSession) {
       try {
-        tapTargets = judgeTargets(await auditTapTargets(), template, tapAllowList);
+        tapTargets = judgeTargets(await session.auditTapTargets(), template, tapAllowList);
       } catch (error) {
         errors.push(`tap-target audit: ${String(error).slice(0, 200)}`);
       }
     }
+    clock.lap("tapAudit");
     // After the screenshot, so an error during the frame wait still counts.
     const unexpectedConsole = expectedMissing
       ? []
@@ -253,9 +285,39 @@ for (const { role: [role, email], routes: passRoutes } of passes) {
       tapTargets.failing.length > 0;
     page.off("pageerror", onError);
     page.off("console", onConsole);
-    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, tapTargets, text });
+    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, tapTargets, text, ms: clock.laps });
   }
-}
+  return results;
+};
+
+/** Opens `list`'s passes one after another in one session. */
+const sweepPasses = async (list) => {
+  if (list.length === 0) return { results: [], moving: [] };
+  const session = await openSession();
+  try {
+    const results = [];
+    for (const pass of list) results.push(...(await sweepPass(session, pass)));
+    return { results, moving: session.frames.moving };
+  } finally {
+    await session.close();
+  }
+};
+
+// The signed-out pass runs side by side with the signed-in ones, in a browser
+// context of its own: about half of a sweep's time is screens waiting to hold
+// still, so a second page costs the runner little. Signed out, the app shows
+// nothing that depends on who else is on (presence, the World), so a screen
+// looks the same whether or not a signed-in page is open beside it. The
+// signed-in passes stay one after another: they see each other (presence, who
+// is in the World). SWEEP_ONE_AT_A_TIME=1 runs every pass in turn, as before.
+const signedOut = passes.filter(({ role: [, email] }) => !email);
+const signedIn = passes.filter(({ role: [, email] }) => email);
+const sideBySide = process.env.SWEEP_ONE_AT_A_TIME !== "1";
+const runs = sideBySide
+  ? await Promise.all([sweepPasses(signedOut), sweepPasses(signedIn)])
+  : [await sweepPasses([...signedOut, ...signedIn])];
+const results = runs.flatMap((run) => run.results);
+const frames = { moving: runs.flatMap((run) => run.moving) };
 
 await browser.close();
 
@@ -281,5 +343,13 @@ const smallNote =
   smallCount > 0
     ? `, ${smallCount} tap target(s) under ${MIN_TARGET}×${MIN_TARGET} (fix them, or list them with a reason in scripts/verify/tap-targets-allow.json)`
     : "";
+const timed = results.filter((r) => r.ms);
+if (timed.length > 0) {
+  const parts = Object.keys(timed[0].ms).map((name) => {
+    const total = timed.reduce((sum, r) => sum + (r.ms[name] ?? 0), 0);
+    return `${name} ${(total / timed.length / 1000).toFixed(1)}s`;
+  });
+  console.log(`\nTime a screen, on average: ${parts.join(", ")}.`);
+}
 console.log(`\n${results.length} screens, ${broken.length} broken${smallNote}${moving}.`);
 if (broken.length > 0) process.exit(1);

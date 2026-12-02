@@ -40,7 +40,7 @@ describe("packChecks", () => {
 
   test("never more shards than the cap or than there are checks", () => {
     expect(packChecks(["mahjong"], { repeat: 3 })).toEqual([["mahjong"]]);
-    // 30 usual checks are 1200 s: three shards of about 420 s, and a short target hits the cap of six.
+    // 30 usual checks are 900 s: three shards of about 330 s, and a short target hits the cap of six.
     expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(3);
     expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 150 }).length).toBe(6);
   });
@@ -66,16 +66,16 @@ describe("planCiVerify", () => {
 
   test("an area with checks: screen jobs sliced by route, and its web checks", () => {
     const result = plan(["src/games/Hop.tsx"]);
-    // 42 routes as two roles is 84 screens: four slices.
+    // 42 routes, each one signed-in screen before and one after (signed out
+    // opens beside them), at 7 s a screen is 588 s: three slices of 240 s.
     expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.args)).toEqual([
-      "--no-ios --before --skip static,checks --route-shard 1/4",
-      "--no-ios --before --skip static,checks,fingerprint --route-shard 2/4",
-      "--no-ios --before --skip static,checks,fingerprint --route-shard 3/4",
-      "--no-ios --before --skip static,checks,fingerprint --route-shard 4/4",
+      "--no-ios --before --skip static,checks --route-shard 1/3",
+      "--no-ios --before --skip static,checks,fingerprint --route-shard 2/3",
+      "--no-ios --before --skip static,checks,fingerprint --route-shard 3/3",
     ]);
     // ios-only has no web check file.
     expect(result.checks).toEqual([{ name: "hop", repeat: 1 }, { name: "coins", repeat: 1 }]);
-    // 170 s and 40 s fit one job of about 420 s.
+    // 160 s and 30 s fit one job of about 330 s.
     expect(argsOf(result, "checks-1")).toBe("--no-ios --full --no-before --skip static,fingerprint,routes --check hop,coins");
     expect(argsOf(result, "checks-2")).toBeUndefined();
   });
@@ -173,9 +173,10 @@ describe("the screens standing in for the Web sweep", () => {
   test("an app change: the same routes as the sweep, so the after pass opens all four roles, in jobs sized for them", () => {
     const result = withSweep(["src/games/Hop.tsx"]);
     expect(result.coversSweep).toBe(true);
-    // 42 routes as 2 roles before and 4 after is 252 screens: six jobs of about 48 (two passes of 24).
+    // 42 routes, each one signed-in screen before and three after, at 7 s a
+    // screen is 1,176 s: five jobs of about 240 s.
     expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.args)).toEqual(
-      Array.from({ length: 6 }, (_, i) => `--no-ios --before --skip static,checks${i === 0 ? "" : ",fingerprint"} --all-roles --route-shard ${i + 1}/6`)
+      Array.from({ length: 5 }, (_, i) => `--no-ios --before --skip static,checks${i === 0 ? "" : ",fingerprint"} --all-roles --route-shard ${i + 1}/5`)
     );
     expect(result.reasons.some((reason) => /stand in for its jobs/.test(reason))).toBe(true);
   });
