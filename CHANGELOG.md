@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.114] - 2026-12-02
+
+### Fixed
+- The hourly App Store lookup asks Apple for a fresh reply instead of a cached one, so a phone on an older store build is sent to the App Store as soon as the new build is live, and an older (stale) reply never lowers the live version it has recorded.
+
 ## [2.14.113] - 2026-12-02
 
 ### Added
