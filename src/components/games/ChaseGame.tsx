@@ -31,7 +31,7 @@ import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
 import { hasSkia } from "@/lib/skia";
 import { chaseStageKind, type StageKind } from "@/lib/games/chaseRenderer";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { hapticSelect } from "@/components/ui";
 import { ControlsChoice } from "./ControlsChoice";
@@ -299,8 +299,8 @@ export const ChaseGame = ({
   const startAt = chaseSpeed === undefined ? 0 : distanceAtSpeed(chaseSpeed);
 
   // Tilt to steer, if chosen and the phone can: the tilt is where you are across the path
-  // (turns, jumps and slides stay on swipes). Level is taken as each run
-  // starts, and the sensor runs only while the game is on screen.
+  // (turns, jumps and slides stay on swipes), measured from true level, and
+  // the sensor runs only while the game is on screen.
   const tiltReady = useTiltAvailable();
   const [controls, setControls] = useControls("chase");
   // A sensor that won't start (no permission, an error) leaves this visit on touch.
@@ -309,7 +309,6 @@ export const ChaseGame = ({
   const tilting = tiltReady && !tiltFailed && controls === "tilt" && !practice && !chaseScene;
   const roll = useTilt(tilting && active, onTiltFail);
   useUpright(tilting && active);
-  const level = useRef<number | null>(null);
   const latest = useLatest({ session, still: !!chaseScene, practice, from: startAt, lanes: !!chaseDrill?.lanes, cornerDrill: !!chaseDrill?.corners, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
@@ -332,13 +331,9 @@ export const ChaseGame = ({
       if (!state) return state;
       let steered = state;
       if (tilting) {
-        // Where the tilt holds you: level (taken as the run started, or at the
-        // sensor's first reading) is the middle. Before any reading, the middle.
-        // Only a real number steers: anything else holds the middle, and is never kept as the level.
-        const reading = Number.isFinite(roll.current) ? roll.current : null;
-        if (reading !== null && !Number.isFinite(level.current)) level.current = reading;
-        const middle = Number.isFinite(level.current) ? level.current : null;
-        const at = reading === null || middle === null ? 0 : positionOf(reading, middle);
+        // Where the tilt holds you: true level is the middle. Before any
+        // reading, or anything but a real number, the middle.
+        const at = positionOf(roll.current);
         steered = withDrift(state, Number.isFinite(at) ? at : 0);
       } else if (state.drift !== null) {
         // The sensor has stopped mid-run: swipes steer again from the lane the tilt held.
@@ -359,7 +354,6 @@ export const ChaseGame = ({
     // A run that plays itself, or a drill, is never saved.
     // The corner drill is always the same course, so a check knows which way its first corner turns.
     const seed = cornerDrill ? CORNER_DRILL_SEED : newSeed();
-    level.current = roll.current;
     const fresh = lanes ? clearFirstStretch(newChase(seed, from)) : newChase(seed, from);
     current.begin(tilting ? withDrift(fresh, 0) : fresh, unsaved);
     // Each run is metered on its own: Play again starts the readings afresh (a pause keeps them).
