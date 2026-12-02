@@ -1118,6 +1118,8 @@ export const POKE_ARRIVAL_MS = 24 * 60 * 60_000;
 export const INVITE_MS = 24 * 60 * 60_000;
 export const INVITE_CARD_MS = 2 * 60_000;
 export const KNOCK_MS = 2 * 60_000;
+/** How long after asking to visit someone's home before you can ask them again, answered or not. */
+export const KNOCK_AGAIN_MS = 10 * 60_000;
 export const ARRIVE_NEAR = 1.4;
 
 export const cleanPoke = (raw: string): string | null => {

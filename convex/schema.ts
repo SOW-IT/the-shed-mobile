@@ -411,6 +411,9 @@ export default defineSchema({
     guestName: v.string(),
     at: v.number(),
     expiresAt: v.number(),
+    // The owner said "Not now". The row stays (already expired) until
+    // KNOCK_AGAIN_MS after `at`, so the guest can't ask again at once.
+    declined: v.optional(v.boolean()),
   })
     .index("by_owner_and_guest", ["owner", "guest"])
     .index("by_owner_and_at", ["owner", "at"])
@@ -592,6 +595,21 @@ export default defineSchema({
     losses: v.number(),
     draws: v.number(),
   }).index("by_email_and_kind", ["email", "kind"]),
+
+  // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind
+  // and "mahjong" (hands both sat at the same table). `a` sorts before `b`.
+  // Café games before then are only in cafeVersus, as one total.
+  worldVersus: defineTable({
+    a: v.string(),
+    b: v.string(),
+    game: v.string(),
+    played: v.number(),
+    aWins: v.number(),
+    bWins: v.number(),
+    draws: v.number(),
+  })
+    .index("by_a_and_b_and_game", ["a", "b", "game"])
+    .index("by_b", ["b"]),
 
   cafeVersus: defineTable({
     a: v.string(),

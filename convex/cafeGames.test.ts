@@ -586,6 +586,15 @@ describe("head-to-head", () => {
     await anna.who.mutation(api.cafeGames.move, { gameId: third._id, move: 8 });
     expect(await ben.who.query(api.cafeGames.versus, { memberId: anna.memberId })).toEqual({ mine: 1, theirs: 1, draws: 1 });
     expect((await t.run((ctx) => ctx.db.query("cafeVersus").collect())).length).toBe(1);
+    // The profile's head to head splits them by game; nothing is older than the split.
+    const split = await ben.who.query(api.versus.headToHead, { memberId: anna.memberId });
+    expect(split?.earlierCafe).toBeNull();
+    expect(split?.games).toEqual(
+      expect.arrayContaining([
+        { game: (await rows(t)).games[0].kind, played: 2, mine: 1, theirs: 1, draws: 0 },
+        { game: "ticTacToe", played: 1, mine: 0, theirs: 0, draws: 1 },
+      ])
+    );
     expect(await anna.who.query(api.cafeGames.versus, { memberId: anna.memberId })).toBeNull();
     expect(await cara.who.query(api.cafeGames.versus, { memberId: anna.memberId })).toBeNull();
     expect(await t.query(api.cafeGames.versus, { memberId: anna.memberId })).toBeNull();
@@ -600,6 +609,7 @@ describe("head-to-head", () => {
     later(CAFE_AWAY_GRACE_MS);
     await t.mutation(internal.cafeGames.checkAway, { gameId });
     expect(await t.run((ctx) => ctx.db.query("cafeVersus").collect())).toEqual([]);
+    expect(await t.run((ctx) => ctx.db.query("worldVersus").collect())).toEqual([]);
   });
 });
 

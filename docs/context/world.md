@@ -58,6 +58,20 @@ A ping that asks someone to come to the World, or to your home. Opening it puts
 them beside you.
 _Avoid_: invite, nudge (that's for a Request)
 
+**Profile** (in the World):
+Another person's card, opened from More in the menu you get by tapping them,
+from the People list or from their name in the chat: their character drawn
+large, where they are, your **head to head** with them, their Café record,
+and the actions (visit, invite, play, mute, block, report).
+_Avoid_: card (in copy), avatar (that's the profile photo)
+
+**Head to head**:
+Your games against one person, per game: played, your wins, theirs and
+draws. Counted per game for the Café tables and mahjong hands you both sat
+from 2 Dec 2026; Café games before then show as one "Earlier Café games" row.
+Arcade scores and scissors paper rock duels aren't head to head.
+_Avoid_: versus, rivalry
+
 ## Talking
 
 **Line**:
@@ -85,7 +99,14 @@ for good.
 
 **Home**:
 A private place each person has, which they decorate with furniture they own.
-Others come in only when invited, or by asking while the owner is home.
+Others come in only when invited.
+
+**Ask to visit**:
+The door button on someone in the World: asks them to invite you to their
+home, wherever they are. They answer **Invite** (you get the usual invite) or
+Not now (you're told it wasn't taken up). One open ask per pair, ten minutes
+before asking the same person again, and none between blocked people.
+_Avoid_: knock (in copy), request (that's a reimbursement Request)
 _Avoid_: room, house (in copy)
 
 **Backyard**:

@@ -933,15 +933,16 @@ export const useWorld = (
   );
 
   const knockM = useMutation(api.world.knock);
+  /** Asks to be invited to someone's home. A live invite from them comes back instead of a request. */
   const knock = useCallback(
-    async (memberId: MemberId): Promise<string | null> => {
+    async (memberId: MemberId): Promise<{ problem: string } | { sentAt: number } | { invite: Id<"worldInvites"> }> => {
       try {
         const reply = await knockM({ memberId });
-        if (reply.ok) return null;
-        return turnedAwayText(reply);
+        if (!reply.ok) return { problem: turnedAwayText(reply) };
+        return reply.invite ? { invite: reply.invite } : { sentAt: reply.serverNow };
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return { problem: e instanceof ConvexError ? String(e.data) : "That didn't send." };
       }
     },
     [knockM, recover]

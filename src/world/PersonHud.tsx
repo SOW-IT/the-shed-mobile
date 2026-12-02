@@ -15,6 +15,9 @@ export type HudAction = {
 };
 
 const ITEM = 58;
+// Six actions at full width overflow a 375pt phone, so from six on each is narrower.
+const NARROW_ITEM = 50;
+const NARROW_FROM = 6;
 const GAP = 6;
 const PAD = 7;
 const INK = 2.5;
@@ -22,7 +25,8 @@ const TAIL = 9;
 const EDGE = 6;
 export const HUD_HEIGHT = ITEM + PAD * 2 + INK * 2 + TAIL;
 
-const hudWidth = (count: number) => count * ITEM + (count - 1) * GAP + PAD * 2 + INK * 2;
+const itemWidth = (count: number) => (count >= NARROW_FROM ? NARROW_ITEM : ITEM);
+export const hudWidth = (count: number) => count * itemWidth(count) + (count - 1) * GAP + PAD * 2 + INK * 2;
 const nativeDriver = Platform.OS !== "web";
 
 export const PersonHud = ({
@@ -91,7 +95,7 @@ export const PersonHud = ({
             accessibilityRole="button"
             accessibilityLabel={action.hint}
             testID={`world-hud-${action.id}`}
-            style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.item, { width: itemWidth(actions.length) }, pressed && styles.pressed]}
           >
             {action.emoji ? (
               <Text style={styles.emoji}>{action.emoji}</Text>
