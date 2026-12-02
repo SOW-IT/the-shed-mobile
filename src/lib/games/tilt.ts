@@ -48,9 +48,10 @@ export const HOP_TILT: TiltFeel = { dead: 3, full: 10 };
  * run started) is the middle, this many degrees either way is the path's far
  * edge, and in between is a straight line, with no dead zone. Daniel, 2 Dec
  * 2026: "like a spectrum (like temple run)", "make dash tilt more
- * sensitive": 5° (the drift it replaces reached full speed at 8°).
+ * sensitive": 5°; then, 1:26pm, "make the tilt less sensitive than
+ * current": 8°, the orchestrator's pick, as he named no number.
  */
-export const CHASE_TILT_EDGE = 5;
+export const CHASE_TILT_EDGE = 8;
 
 /**
  * Where the tilt holds you across the path, -1 (the far left edge) to 1 (the

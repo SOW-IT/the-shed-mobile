@@ -1,6 +1,7 @@
 appId: au.org.sow.theshed
 ---
-# Garden Dash drawn by Skia beside the same moment drawn with views
+# Garden Dash drawn by Skia (?renderer=skia: off by default since the crash
+# on a release iPhone, 2 Dec 2026) beside the same moment drawn with views
 # (?renderer=views, test builds only), for each world, a corner, a fork, a
 # pit, a stream, an obstacle chain, the figures squashed, tipped and hugging,
 # dusk and night, and the less-animation scene (?calm=1). Each pair should
@@ -12,7 +13,7 @@ appId: au.org.sow.theshed
       id: games-open-chase
     timeout: 30000
 # The start.
-- openLink: "theshedmobile://games/chase?preview=start"
+- openLink: "theshedmobile://games/chase?preview=start&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -42,7 +43,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-start"
 # A corner.
-- openLink: "theshedmobile://games/chase?preview=corner"
+- openLink: "theshedmobile://games/chase?preview=corner&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -72,7 +73,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-corner"
 # A fork.
-- openLink: "theshedmobile://games/chase?preview=fork"
+- openLink: "theshedmobile://games/chase?preview=fork&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -102,7 +103,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-fork"
 # Beside a pit.
-- openLink: "theshedmobile://games/chase?preview=pit"
+- openLink: "theshedmobile://games/chase?preview=pit&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -132,7 +133,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-pit"
 # Over a stream.
-- openLink: "theshedmobile://games/chase?preview=jump"
+- openLink: "theshedmobile://games/chase?preview=jump&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -162,7 +163,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-jump"
 # An obstacle chain.
-- openLink: "theshedmobile://games/chase?preview=chain"
+- openLink: "theshedmobile://games/chase?preview=chain&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -192,7 +193,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-chain"
 # A slide (squashed).
-- openLink: "theshedmobile://games/chase?preview=slide"
+- openLink: "theshedmobile://games/chase?preview=slide&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -222,7 +223,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-slide"
 # A stumble (tipped).
-- openLink: "theshedmobile://games/chase?preview=stumble"
+- openLink: "theshedmobile://games/chase?preview=stumble&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -252,7 +253,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-stumble"
 # The Forest.
-- openLink: "theshedmobile://games/chase?preview=forest"
+- openLink: "theshedmobile://games/chase?preview=forest&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -282,7 +283,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-forest"
 # The Farm.
-- openLink: "theshedmobile://games/chase?preview=farm"
+- openLink: "theshedmobile://games/chase?preview=farm&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -312,7 +313,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-farm"
 # Dusk.
-- openLink: "theshedmobile://games/chase?preview=dusk"
+- openLink: "theshedmobile://games/chase?preview=dusk&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -342,7 +343,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-dusk"
 # Night.
-- openLink: "theshedmobile://games/chase?preview=night"
+- openLink: "theshedmobile://games/chase?preview=night&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -372,7 +373,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-night"
 # The group hug.
-- openLink: "theshedmobile://games/chase?preview=caught"
+- openLink: "theshedmobile://games/chase?preview=caught&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
@@ -402,7 +403,7 @@ appId: au.org.sow.theshed
     timeout: 3000
 - takeScreenshot: "${OUT}/check-chase-views-caught"
 # The less-animation scene.
-- openLink: "theshedmobile://games/chase?preview=start&calm=1"
+- openLink: "theshedmobile://games/chase?preview=start&calm=1&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: chase-board
