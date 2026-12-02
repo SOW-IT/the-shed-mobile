@@ -5,6 +5,9 @@ import { lastActiveAt, napState, stampCheckAt, stampDue, type NapSigns } from "@
 import { isAppActive, subscribeForeground } from "./useForeground";
 import type { WorldMember } from "./useWorld";
 
+/** How long after a failed busy stamp the phone tries again. */
+const STAMP_RETRY_MS = 3000;
+
 type NapPerson = Pick<WorldMember, "memberId" | "isMe" | "walk" | "act" | "say" | "ask" | "reply" | "typing" | "activeAt" | "away" | "reading">;
 
 /** What every phone knows of someone, for shared/nap.ts. */
@@ -85,6 +88,9 @@ export const useNap = ({
   const poke = useRef<() => void>(() => undefined);
   useEffect(() => {
     let id: ReturnType<typeof setTimeout> | null = null;
+    // False once this effect is replaced or the World closes: a stamp that
+    // fails after that schedules nothing (the new effect has checked already).
+    let current = true;
     const check = () => {
       if (id !== null) clearTimeout(id);
       id = null;
@@ -99,6 +105,10 @@ export const useNap = ({
         sentAt.current = at;
         activeM({ at }).catch(() => {
           if (sentAt.current === at) sentAt.current = null;
+          if (!current) return;
+          // Try again a little later, not at once, while it keeps failing.
+          if (id !== null) clearTimeout(id);
+          id = setTimeout(check, STAMP_RETRY_MS);
         });
         return;
       }
@@ -108,6 +118,7 @@ export const useNap = ({
     poke.current = check;
     check();
     return () => {
+      current = false;
       if (id !== null) clearTimeout(id);
       poke.current = () => undefined;
     };

@@ -112,17 +112,19 @@ try {
   const admin = await signedIn(seed.people.admin, 0);
   const staff = await signedIn(seed.people.staff, 1);
   const staffName = worldNameOf(seed.people.staff);
+  // Each is timed from their own last action: Staff from sitting down, Admin
+  // from stopping on the lawn. Nobody touches anything after that.
   await clickMiddle(staff, chair(staff, "right"));
   if (!(await myPose(staff, "You, sitting"))) failures.push(`the right chair didn't seat ${staffName}`);
+  const staffStill = Date.now();
   await lawn(admin, 0);
   await settled(admin);
-  await settled(staff);
-  // Both stopped moving: nobody touches anything from here.
-  const stillSince = Date.now();
-  await hold(15_000);
-  if (await zzz(admin, `${staffName} is napping`).count()) failures.push(`${staffName} napped before 20 seconds still`);
-  if (await zzz(admin, "You're napping").count()) failures.push("Admin napped on their own screen before 20 seconds still");
-  await hold(Math.max(0, stillSince + 21_500 - Date.now()));
+  const adminStill = Date.now();
+  // 15 seconds after Staff sat (and less after Admin stopped), nobody naps yet.
+  await hold(Math.max(0, staffStill + 15_000 - Date.now()));
+  if (Date.now() - staffStill < 19_000 && (await zzz(admin, `${staffName} is napping`).count())) failures.push(`${staffName} napped before 20 seconds still`);
+  if (Date.now() - adminStill < 19_000 && (await zzz(admin, "You're napping").count())) failures.push("Admin napped on their own screen before 20 seconds still");
+  await hold(Math.max(0, Math.max(staffStill, adminStill) + 21_500 - Date.now()));
   if (!(await napsWithin(admin, `${staffName} is napping`, 5_000))) failures.push(`after 21 seconds still, Admin doesn't see ${staffName} napping`);
   if (!(await napsWithin(admin, "You're napping", 5_000))) failures.push("after 21 seconds still, Admin isn't napping on their own screen");
   if (!(await napsWithin(staff, "You're napping", 5_000))) failures.push(`after 21 seconds still, ${staffName} isn't napping on their own screen`);
