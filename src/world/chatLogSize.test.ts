@@ -9,13 +9,10 @@ describe("the chat log's size", () => {
     }
   });
 
-  it("grows taller, wider and a little bigger on bigger screens, more on bigger ones", () => {
-    const big = worldChatLog(440, 956);
+  it("grows wider and a little bigger on bigger screens, but keeps its five lines (more covered the backyard's coop on a laptop)", () => {
     const web = worldChatLog(1280, 800);
     const huge = worldChatLog(1920, 1080);
-    expect(big.lines).toBeGreaterThanOrEqual(5);
-    expect(web.lines).toBeGreaterThan(5);
-    expect(huge.lines).toBeGreaterThan(web.lines);
+    for (const [w, h] of [[440, 956], [1280, 800], [1920, 1080], [1024, 1366], [667, 375]]) expect(worldChatLog(w, h).lines).toBe(5);
     expect(web.maxWidth).toBeGreaterThan(460);
     expect(web.text).toBeGreaterThan(1);
     expect(huge.maxWidth).toBeLessThan(1920 / 2);
@@ -28,8 +25,8 @@ describe("the chat log's size", () => {
     for (const [w, h] of [[375, 667], [402, 874], [1280, 800]]) expect(lobbyChatLines(w, h)).toBeLessThanOrEqual(worldChatLog(w, h).lines);
   });
 
-  it("stays shorter at the mahjong table than in the World, and only grows there on a tall window", () => {
-    for (const [w, h] of [[402, 874], [1280, 800], [1920, 1080], [1024, 1366]]) expect(tableChatLog(w, h).lines).toBeLessThan(worldChatLog(w, h).lines);
+  it("stays shorter at the mahjong table than in the World on a phone or laptop, and only grows there on a tall window", () => {
+    for (const [w, h] of [[375, 667], [402, 874], [1280, 800]]) expect(tableChatLog(w, h).lines).toBeLessThan(worldChatLog(w, h).lines);
     expect(tableChatLog(1280, 800).lines).toBe(3);
     expect(tableChatLog(1920, 1080).lines).toBeGreaterThan(3);
     expect(tableChatLog(1280, 800).text).toBeGreaterThan(1);
