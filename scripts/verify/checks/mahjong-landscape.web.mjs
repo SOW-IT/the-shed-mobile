@@ -43,11 +43,27 @@ const open = async (viewport) => {
   return { context, page };
 };
 
+/** The table has stopped moving: every tile on it was where it is for five polls running (the drawn tile and the last discard fly in). */
+const still = (page) =>
+  page.waitForFunction(
+    () => {
+      const now = [...document.querySelectorAll('[data-testid^="mahjong-"]')].map((e) => {
+        const r = e.getBoundingClientRect();
+        return `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}`;
+      }).join("|");
+      const last = window.__tableStill;
+      window.__tableStill = { now, count: last?.now === now ? last.count + 1 : 0 };
+      return window.__tableStill.count >= 5;
+    },
+    null,
+    { polling: 100, timeout: 15_000 }
+  );
+
 const atTable = async (page, preview) => {
   await page.goto(`${BASE}/world?preview=mahjong-${preview}`);
   await page.locator('[data-testid="mahjong-table"], [data-testid="mahjong-watching"]').first().waitFor();
-  await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
-  await page.waitForTimeout(800);
+  await page.evaluate(() => document.fonts.ready);
+  await still(page);
 };
 
 const boxes = (page, selector) => page.locator(selector).evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-testid"), ...e.getBoundingClientRect().toJSON() })).filter((b) => b.width > 0));
@@ -114,7 +130,7 @@ const asBefore = async (name, viewport) => {
     // Turning the window: the same table, one row, the picked tile still picked.
     await page.locator('[data-testid^="mahjong-tile-"]').nth(1).click();
     await page.setViewportSize({ width: viewport.height, height: viewport.width });
-    await page.waitForTimeout(800);
+    await still(page);
     const turned = viewport.height > viewport.width;
     if (turned) {
       await page.screenshot({ path: `${OUT}/mahjong-landscape-turned-from-${name}.png` });
