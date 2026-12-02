@@ -12,6 +12,9 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-crossing
     timeout: 30000
+# Let the list settle first: a tap straight after it appears was lost (as in hop).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: games-open-crossing
 - extendedWaitUntil:
