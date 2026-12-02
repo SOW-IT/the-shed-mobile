@@ -226,7 +226,11 @@ jobs:
           restore-keys: playwright-debs-${{ runner.os }}-
       - name: Install Chromium for Playwright
         run: bash scripts/ci-install-chromium.sh
-        timeout-minutes: 4
+        # The runner's mirror (azure.archive.ubuntu.com) can drop each large
+        # font package after about 20 s before apt fetches it from
+        # archive.ubuntu.com: slow, not stuck, about 3 to 4 min in all. At 4
+        # it failed 3 shards on 1 Dec 2026, stopped mid-download each time.
+        timeout-minutes: 10
       - name: Save Playwright's system packages
         if: matrix.shard == 1 && steps.playwright-debs.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -369,7 +373,11 @@ jobs:
           restore-keys: playwright-debs-${{ runner.os }}-
       - name: Install Chromium for Playwright
         run: bash scripts/ci-install-chromium.sh
-        timeout-minutes: 4
+        # The runner's mirror (azure.archive.ubuntu.com) can drop each large
+        # font package after about 20 s before apt fetches it from
+        # archive.ubuntu.com: slow, not stuck, about 3 to 4 min in all. At 4
+        # it failed 3 shards on 1 Dec 2026, stopped mid-download each time.
+        timeout-minutes: 10
       # verify starts the backend binary itself and expects it downloaded.
       - name: Download the local Convex backend binary if the cache had none
         run: |

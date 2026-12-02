@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.109] - 2026-12-02
+
+### Fixed
+- The World's chat: one scroll to the top brings in one page of earlier lines, not two, and keeps your place, on a slow phone too.
+- iOS checks: the taps that leave a sideways game are made once, the arcade check no longer leaves the checks after it unable to start, and the first tap on a screen waits for it to settle.
+
+## [2.14.108] - 2026-12-02
+
+### Fixed
+- In your backyard, a chat bubble (and the name under it) is now drawn over the farm's price tags and plot notes instead of under them, so what someone says over the plots can be read. Plot and pen cards still show on top.
+
+## [2.14.107] - 2026-12-02
+
+### Changed
+- Tilt in Hop and Garden Dash now counts from the phone's true level, not from however it was held when the run started: upright with no lean to either side is always the middle, and an 8° lean puts Dash at the path's edge however you started.
+
 ## [2.14.106] - 2026-12-02
 
 ### Changed

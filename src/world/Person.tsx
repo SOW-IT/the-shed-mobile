@@ -2163,6 +2163,7 @@ const TagView = ({
       {line ? (
         <View
           onLayout={(e) => setBubbleWidth(e.nativeEvent.layout.width)}
+          testID="world-bubble"
           style={[
             styles.bubble,
             calm

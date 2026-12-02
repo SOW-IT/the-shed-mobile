@@ -65,6 +65,8 @@ onFlowComplete:
 - takeScreenshot: "${OUT}/check-landscape-runner-over"
 - tapOn:
     id: game-over-back
+    # Leaving turns the screen upright: a retry, seeing it still turning, would tap the Games list.
+    retryTapIfNoChange: false
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
@@ -110,6 +112,8 @@ onFlowComplete:
 - takeScreenshot: "${OUT}/check-landscape-glider-over"
 - tapOn:
     id: game-over-back
+    # Leaving turns the screen upright: a retry, seeing it still turning, would tap the Games list.
+    retryTapIfNoChange: false
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000

@@ -4,7 +4,7 @@
 // to tap), and is scrolled up as a mouse wheel would, a notch at a time,
 // until it reaches its top. Three times: each brings in the next 25 earlier
 // lines (75 in all, from the seed's history), and the line at the top stays
-// where it was when they arrive.
+// where it was when they arrive. On a CPU slowed down six times.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -31,6 +31,10 @@ const expect = (what, ok) => {
 const LINES = '[data-testid="world-chat-line"], [data-testid="world-chat-system"]';
 const context = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
 const page = await context.newPage();
+// As a slow phone (or a busy CI runner): six times slower. Unthrottled on
+// this Mac, a scroll that fetched two pages at once (50 lines, not 25) passed
+// every run; throttled, it failed every run, as it did now and then in CI.
+await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
 page.setDefaultTimeout(TIMEOUT_MS);
 const shot = (what) => page.screenshot({ path: `${OUT}/world-chat-paging-${what}.png` });
 const lineCount = () => page.locator(LINES).count();
