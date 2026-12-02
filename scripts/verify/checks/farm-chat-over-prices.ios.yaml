@@ -1,0 +1,77 @@
+appId: au.org.sow.theshed
+---
+# Chat over the farm's price tags, in the admin's backyard (the seed's): you
+# stand in front of plot 5 and say something long, so your bubble rises over
+# the locked plots' price tags behind you. The bubble must be on top of them;
+# Maestro can't tell what is drawn over what, so look at the screenshot (the
+# web check, farm-chat-over-prices, asks the page).
+#
+# Tapping plot 5's target walks you there and opens its sheet (Plant, or its
+# card), which is closed again. A bubble lasts 8 s and hiding the keyboard
+# takes Maestro about 15 s, so the shot is taken as soon as the line is sent.
+# The World never settles, so taps cap their wait at 2 s (see backyard-chat).
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      notVisible:
+        id: world-title
+        text: "(?i).*backyard.*"
+    commands:
+      - runFlow: flows/open-world-menu.yaml
+      - extendedWaitUntil:
+          visible:
+            id: world-menu-backyard
+          timeout: 10000
+      - tapOn:
+          id: world-menu-backyard
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+      text: "(?i).*backyard.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "(?i)Plot 9, locked.*"
+    timeout: 20000
+- tapOn:
+    text: "(?i)Plot 5,.*"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible:
+        id: world-plant-picker-close
+    commands:
+      - tapOn:
+          id: world-plant-picker-close
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- takeScreenshot: "${OUT}/check-farm-chat-over-prices-standing"
+- tapOn:
+    id: world-chat-input
+    waitToSettleTimeoutMs: 2000
+- inputText: "Has anyone seen how much the plots behind me cost these days"
+- tapOn:
+    id: world-send
+    waitToSettleTimeoutMs: 2000
+- takeScreenshot: "${OUT}/check-farm-chat-over-prices-said"
+- extendedWaitUntil:
+    visible: "(?i)You said Has anyone seen how much the plots behind me cost these days.*"
+    timeout: 15000
+- runFlow:
+    when:
+      visible:
+        id: world-keyboard-close
+    commands:
+      - tapOn:
+          id: world-keyboard-close
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
