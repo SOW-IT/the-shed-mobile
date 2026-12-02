@@ -343,6 +343,10 @@ export default defineSchema({
     // The place someone was in when they went to a home, where its door
     // takes them back. Kept after they leave the World.
     homeFrom: v.optional(v.string()),
+    // When their visit to the World began. Coming back within the leave
+    // grace carries it on, so the join and leave lines they could see
+    // (convex/world.ts, comingShown) stay. Missing on rows from before it.
+    arrivedAt: v.optional(v.number()),
   })
     .index("by_email", ["email"])
     .index("by_lastSeenAt", ["lastSeenAt"]),

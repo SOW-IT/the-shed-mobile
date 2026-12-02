@@ -224,7 +224,7 @@ const visitorOf = (ctx: Ctx, email: string) =>
 
 type LeftAt = { lastPlace: Place; lastX: number; lastZ: number };
 
-const markSeen = async (ctx: MutationCtx, email: string, name: string, now: number, leftAt?: LeftAt) => {
+const markSeen = async (ctx: MutationCtx, email: string, name: string, now: number, leftAt?: LeftAt | { arrivedAt: number }) => {
   const row = await visitorOf(ctx, email);
   if (row) await ctx.db.patch("worldVisitors", row._id, { name, lastSeenAt: now, ...leftAt });
   else await ctx.db.insert("worldVisitors", { email, name, lastSeenAt: now, ...leftAt });
@@ -596,7 +596,10 @@ export const join = mutation({
     const email = await requireEmail(ctx);
     const now = Date.now();
     const backyardKnown = args.backyard === true;
-    const quietReturn = backWithinGrace(await visitorOf(ctx, email), now);
+    const lastVisit = await visitorOf(ctx, email);
+    const quietReturn = backWithinGrace(lastVisit, now);
+    // Back within the grace, it's the same visit: it keeps its arrival.
+    const arrivedAt = quietReturn ? (lastVisit?.arrivedAt ?? now) : now;
     let member = await memberByEmail(ctx, email);
     if (member && !(await stateOf(ctx, member._id))) {
       await removeMember(ctx, member);
@@ -630,7 +633,7 @@ export const join = mutation({
         email,
         name: await nameFor(ctx, email),
         look: withHeight((await savedLook(ctx, email))?.look ?? lookFor(email), email),
-        joinedAt: now,
+        joinedAt: arrivedAt,
         ...(back && back.place !== WORLD_PLACE ? { place: back.place } : {}),
       });
       await ctx.db.insert("worldState", {
@@ -646,7 +649,7 @@ export const join = mutation({
       member = (await ctx.db.get("worldMembers", memberId))!;
       await cafeMoved(ctx, email, room._id, now);
       await mahjongMoved(ctx, email, room._id, now);
-      await markSeen(ctx, email, member.name, now);
+      await markSeen(ctx, email, member.name, now, { arrivedAt });
       if (!quietReturn) await addChatLine(ctx, speakerOf(member), joinedLine(member), now);
     } else {
       // Another tab or device joining the same member: count the visit.
@@ -1505,7 +1508,14 @@ const chatLineValidator = v.object({
  * Where an older page starts: just before this line (by time, then by when
  * it was written), or with no `id`, at and before `at`.
  */
-const chatCursorValidator = v.object({ at: v.number(), id: v.optional(v.id("worldChat")) });
+const chatCursorValidator = v.object({
+  at: v.number(),
+  id: v.optional(v.id("worldChat")),
+  // The line's _creationTime, so the page after it starts in the right place
+  // even once the line is gone (an old join or leave line, deleted). Older
+  // apps send cursors without it.
+  seq: v.optional(v.number()),
+});
 /** A page that stops on a line you can't see says only which minute it stopped in. */
 const HIDDEN_CURSOR_MS = 60_000;
 
@@ -1605,9 +1615,10 @@ export const chatPage = query({
     // Lines written in the same millisecond as the cursor's come first, the
     // ones written before it; then everything older.
     const from = before.id === undefined ? null : await ctx.db.get("worldChat", before.id);
+    const seq = from ? (from.at === before.at ? from._creationTime : undefined) : before.id === undefined ? undefined : before.seq;
     const same = ctx.db
       .query("worldChat")
-      .withIndex("by_at", (q) => (from?.at === before.at ? q.eq("at", before.at).lt("_creationTime", from._creationTime) : q.eq("at", before.at)))
+      .withIndex("by_at", (q) => (seq !== undefined ? q.eq("at", before.at).lt("_creationTime", seq) : q.eq("at", before.at)))
       .order("desc");
     const older = ctx.db
       .query("worldChat")
@@ -1617,13 +1628,15 @@ export const chatPage = query({
     let scanned = 0;
     let last: { row: Doc<"worldChat">; seen: boolean } | null = null;
     const ats: number[] = [];
-    const nextFrom = (stop: NonNullable<typeof last>) => {
-      if (stop.seen) return { at: stop.row.at, id: stop.row._id };
+    type Cursor = { at: number; id?: Id<"worldChat">; seq?: number };
+    const exactly = (row: Doc<"worldChat">): Cursor => ({ at: row.at, id: row._id, seq: row._creationTime });
+    const nextFrom = (stop: NonNullable<typeof last>): Cursor => {
+      if (stop.seen) return exactly(stop.row);
       const minute = Math.ceil(stop.row.at / HIDDEN_CURSOR_MS) * HIDDEN_CURSOR_MS;
       // The next page reads again what this one read in that minute. Only if
       // that was all of it would it never move on; then the exact line it is.
       const again = ats.filter((at) => at <= minute).length;
-      return minute < before.at && again < ats.length ? { at: minute } : { at: stop.row.at, id: stop.row._id };
+      return minute < before.at && again < ats.length ? { at: minute } : exactly(stop.row);
     };
     for (const rows of [same, older]) {
       for await (const row of rows) {
@@ -2246,7 +2259,13 @@ const COMINGS_PURGE_BATCH = 100;
  */
 const purgeOldComings = async (ctx: MutationCtx, now: number) => {
   const earliest = await ctx.db.query("worldMembers").withIndex("by_joinedAt").first();
-  const before = Math.min(now - COMINGS_KEEP_MS, earliest ? earliest.joinedAt - COMINGS_SHOWN_MS : Infinity);
+  // Someone who left inside the leave grace may come back to the same visit.
+  const returning = await ctx.db
+    .query("worldVisitors")
+    .withIndex("by_lastSeenAt", (q) => q.gt("lastSeenAt", now - LEAVE_GRACE_MS))
+    .take(COMINGS_PURGE_BATCH);
+  const arrivals = [earliest?.joinedAt, ...returning.map((row) => row.arrivedAt)].filter((at): at is number => at !== undefined);
+  const before = Math.min(now - COMINGS_KEEP_MS, ...arrivals.map((at) => at - COMINGS_SHOWN_MS));
   let more = false;
   for (const kind of ["join", "leave"] as const) {
     const old = await ctx.db

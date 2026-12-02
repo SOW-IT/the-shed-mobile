@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { asUser, HOUR, MINUTE, DAY, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
-import { CHAT_PAGE, COMINGS_KEEP_MS, COMINGS_SHOWN_MS, JOINED_WORLD } from "../shared/world";
+import { CHAT_PAGE, COMINGS_KEEP_MS, COMINGS_SHOWN_MS, JOINED_WORLD, LEAVE_GRACE_MS } from "../shared/world";
 
 // Join and leave lines are worth seeing only around the time you're there:
 // the log shows the ones from an hour before you came into the World and
@@ -58,6 +58,7 @@ const scrollBack = async (t: T, email: string, roomId: Id<"worldRooms">) => {
 };
 
 const texts = (lines: readonly { text: string }[]) => lines.map((line) => line.text);
+const comingRows = async (t: T) => (await allRows(t)).filter((row) => row.kind !== undefined);
 
 describe("which join and leave lines the log shows", () => {
   test("from 59 minutes before you came in, not 61, in the live log and in older pages", async () => {
@@ -184,10 +185,11 @@ describe("deleting old join and leave lines", () => {
       const after = await ctx.meta.getTransactionMetrics();
       return { documentsRead: after.documentsRead.used - before.documentsRead.used, queries: after.databaseQueries.used - before.databaseQueries.used };
     });
-    // The earliest member (none), then 100 join rows and 100 leave rows, each
-    // counted again as it's deleted: none of the 16 lines people said.
-    expect(cost.documentsRead).toBeLessThanOrEqual(2 * 200 + 1);
-    expect(cost.queries).toBeLessThanOrEqual(3);
+    // The earliest member (none), whoever left inside the grace (Anna), then
+    // 100 join rows and 100 leave rows, each counted again as it's deleted:
+    // none of the 16 lines people said.
+    expect(cost.documentsRead).toBeLessThanOrEqual(2 * 200 + 2);
+    expect(cost.queries).toBeLessThanOrEqual(4);
   });
 
   test("rows without a kind survive, however old", async () => {
@@ -227,6 +229,78 @@ describe("deleting old join and leave lines", () => {
     await t.mutation(internal.world.sweep, {});
     const meta = await t.run((ctx) => ctx.db.query("worldMeta").first());
     expect(meta?.sweepAt).toBeLessThanOrEqual(PINNED_NOW + COMINGS_KEEP_MS + 1000);
+  });
+});
+
+describe("coming straight back is the same visit", () => {
+  test("back within the grace, the join and leave lines from earlier in the visit still show", async () => {
+    const t = newConvex();
+    await joinGarden(t, ANNA);
+    later(10 * MINUTE);
+    await joinGarden(t, BEN);
+    later(3 * HOUR);
+    await asUser(t, ANNA).mutation(api.world.leave, {});
+    later(30_000);
+    const back = await joinGarden(t, ANNA);
+    const log = (await asUser(t, ANNA).query(api.world.chatLog, { roomId: back.roomId }))!;
+    expect(log.filter((line) => line.kind === "join").map((line) => line.name)).toEqual(["ben", "anna"]);
+  });
+
+  test("back after the grace is a new visit, with a new hour before it", async () => {
+    const t = newConvex();
+    await joinGarden(t, ANNA);
+    later(10 * MINUTE);
+    await joinGarden(t, BEN);
+    later(3 * HOUR);
+    await asUser(t, ANNA).mutation(api.world.leave, {});
+    later(LEAVE_GRACE_MS + 30_000);
+    const back = await joinGarden(t, ANNA);
+    const log = (await asUser(t, ANNA).query(api.world.chatLog, { roomId: back.roomId }))!;
+    expect(log.filter((line) => line.kind === "join").map((line) => line.name)).toEqual(["anna"]);
+  });
+
+  test("the clean-up keeps what someone inside the grace can come back to", async () => {
+    const t = newConvex();
+    await joinGarden(t, ANNA);
+    later(5 * HOUR);
+    await asUser(t, ANNA).mutation(api.world.heartbeat, {});
+    await asUser(t, ANNA).mutation(api.world.leave, {});
+    later(20_000);
+    await t.mutation(internal.world.purgeComings, {});
+    expect((await comingRows(t)).map((row) => row.name)).toEqual(["anna"]);
+    // Once the grace is over, they've gone, and so has their five-hour-old line.
+    later(LEAVE_GRACE_MS);
+    await t.mutation(internal.world.purgeComings, {});
+    expect(await comingRows(t)).toEqual([]);
+  });
+});
+
+describe("an older page whose cursor line was deleted", () => {
+  test("starts just before where that line was, so no line comes twice", async () => {
+    const t = newConvex();
+    const anna = await joinGarden(t, ANNA);
+    const at = PINNED_NOW - 30 * MINUTE;
+    // In one millisecond, in this order: a line said, a join line, another line said.
+    await seed(t, anna, [{ at: at - MINUTE, text: "earlier" }, { at, text: "first" }, { at, text: JOINED_WORLD, kind: "join" }, { at, text: "after" }]);
+    const rows = await allRows(t);
+    const join = rows.find((row) => row.kind === "join" && row.at === at)!;
+    // A page stopped on the join line: its cursor carries where it was written.
+    const cursor = { at, id: join._id, seq: join._creationTime };
+    await t.run((ctx) => ctx.db.delete("worldChat", join._id));
+    const page = (await asUser(t, ANNA).query(api.world.chatPage, { roomId: anna.roomId, before: cursor }))!;
+    expect(texts(page.lines)).toEqual(["first", "earlier"]);
+  });
+
+  test("a page that stops on a line says where it was written", async () => {
+    const t = newConvex();
+    const anna = await joinGarden(t, ANNA);
+    await seed(t, anna, Array.from({ length: CHAT_PAGE * 2 }, (_, i) => ({ at: PINNED_NOW - DAY + i * MINUTE, text: `line ${i}` })));
+    const live = (await asUser(t, ANNA).query(api.world.chatLog, { roomId: anna.roomId, limit: CHAT_PAGE }))!;
+    const last = live[live.length - 1];
+    const page = (await asUser(t, ANNA).query(api.world.chatPage, { roomId: anna.roomId, before: { at: last.at, id: last.id } }))!;
+    const rows = await allRows(t);
+    const stop = rows.find((row) => row._id === page.next?.id)!;
+    expect(page.next).toEqual({ at: stop.at, id: stop._id, seq: stop._creationTime });
   });
 });
 
