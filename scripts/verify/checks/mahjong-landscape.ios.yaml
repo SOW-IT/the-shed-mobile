@@ -54,9 +54,10 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-turn"
+# The same made-up hand as upright, so its third tile is still picked: picking the fourth moves the pick.
 - tapOn:
     id: "mahjong-tile-.*"
-    index: 2
+    index: 3
     retryTapIfNoChange: false
 - extendedWaitUntil:
     visible:
