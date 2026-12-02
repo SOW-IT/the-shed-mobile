@@ -745,6 +745,10 @@ export const Garden = ({
     const base = cam.project([FIRE.x, 0, FIRE.z]);
     actors.push({ depth: base.depth - 0.001, key: "fire-flames", node: <CampfireFlames x={base.x} y={base.y} scale={base.scale} live={!paused && !saver} /> });
   }
+  // The farm's price tags and notes go in the depth order as name tags do, at
+  // the front of their plot or pen, so a chat bubble rising over them from in
+  // front is drawn on top. farmLabels (the cards, and a harvest flying to the
+  // bag) stay over everything, chat included.
   const farmLabels: ReactNode[] = [];
   if (farm && place === BACKYARD) {
     const live = !paused && !saver;
@@ -767,7 +771,7 @@ export const Garden = ({
       });
       if (plant.note && !quiet) {
         const below = cam.project([spot.x, 0, spot.z + PLOT_SIZE.d / 2 - 0.1]);
-        farmLabels.push(<PlotNote key={`note-${plant.plot}`} x={below.x} y={below.y - 18} text={plant.note} />);
+        actors.push({ depth: below.depth, key: `note-${plant.plot}`, tag: true, node: <PlotNote x={below.x} y={below.y - 18} text={plant.note} /> });
       }
     }
     if (farm.mine) {
@@ -775,7 +779,9 @@ export const Garden = ({
         const price = plotPrice(spot.index);
         if (spot.index < farm.plots || price === null) continue;
         const at = cam.project([spot.x, 0, spot.z]);
-        farmLabels.push(<PriceTag key={`price-${spot.index}`} x={at.x} y={at.y} price={price} />);
+        // Just in front of the locked plot's little fence (placeScenes), so the fence stays under it.
+        const front = cam.project([spot.x, 0, spot.z + PLOT_SIZE.d / 2 + 0.1]);
+        actors.push({ depth: front.depth, key: `price-${spot.index}`, tag: true, node: <PriceTag x={at.x} y={at.y} price={price} /> });
       }
     }
     for (const pour of farm.watering) {
@@ -809,7 +815,7 @@ export const Garden = ({
     for (const id of BUILDING_IDS) {
       const pen = pens[id];
       if (!yard[id]) {
-        if (yard.mine) farmLabels.push(<PriceTag key={`price-${id}`} x={pen.middle.x} y={pen.middle.y} price={BUILDINGS[id].price} />);
+        if (yard.mine) actors.push({ depth: pen.gate.depth, key: `price-${id}`, tag: true, node: <PriceTag x={pen.middle.x} y={pen.middle.y} price={BUILDINGS[id].price} /> });
         continue;
       }
       const here = penHerds[id];
@@ -1337,7 +1343,7 @@ const plotAtScreen = (cam: ReturnType<typeof makeCamera>, x: number, y: number):
 };
 type PenScreen = {
   corners: PenCorners;
-  gate: { x: number; y: number; scale: number };
+  gate: { x: number; y: number; scale: number; depth: number };
   exit: { x: number; y: number; scale: number };
   middle: { x: number; y: number; depth: number };
   top: { x: number; y: number };

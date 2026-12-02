@@ -512,7 +512,7 @@ export const GainChip = ({ text, x, y, live, onDone }: { text: string; x: number
 };
 
 export const PriceTag = ({ x, y, price }: { x: number; y: number; price: number }) => (
-  <View pointerEvents="none" style={[styles.tag, { left: x - 28, top: y - 10 }]}>
+  <View pointerEvents="none" style={[styles.tag, { left: x - 28, top: y - 10 }]} testID="world-price-tag">
     <GoldCoin size={11} />
     <Text style={styles.tagText}>{price}</Text>
   </View>
