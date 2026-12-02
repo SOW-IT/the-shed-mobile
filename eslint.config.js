@@ -40,6 +40,14 @@ const asNever = {
   message: "`as never` turns type checking off. Give the value its real type, or assert to the type the call expects.",
 };
 
+// `as unknown as X` makes any value an X, like `as never`. The web-only
+// escapes that need one live in src/lib/webOnly.ts.
+const doubleCast = {
+  selector: "TSAsExpression > TSAsExpression.expression[typeAnnotation.type='TSUnknownKeyword']",
+  message:
+    "`as unknown as` turns type checking off. Give the value its real type; for a web-only style or DOM node use the helpers in src/lib/webOnly.ts.",
+};
+
 const droppedTransform = {
   selector:
     "Property[key.name='transform'] > ConditionalExpression.value > :matches(Identifier[name='undefined'], Literal[raw='null']), Property[key.name='transform'] > LogicalExpression.value",
@@ -77,7 +85,7 @@ const copyPlugin = {
         type: "suggestion",
         schema: [],
         messages: {
-          dot: "Don't join values with a middle dot or bullet. Give each its own line or column, or a label and a value (AGENTS.md, \"No separators between values\").",
+          dot: "Don't join values with a middle dot or bullet. Give each its own line or column, or a label and a value (CODING_STANDARDS.md, \"Screens\").",
         },
       },
       create(context) {
@@ -127,8 +135,17 @@ module.exports = defineConfig([
           selector: "CallExpression[callee.property.name=/^new(Page|Context)$/][callee.object.name=/^(browser|chromium)$/]:not(:has(ObjectExpression > SpreadElement > Identifier[name='PINNED']))",
           message: "Open pages with { ...PINNED, ... } from scripts/lib/pinnedBrowser.mjs, so times read the same on CI and this Mac.",
         },
+        {
+          // #711: the time can pass between reading it and pausing.
+          selector: "CallExpression[callee.property.name='pauseAt'][callee.object.property.name='clock']",
+          message: "Pause the page's clock with pauseClock(page, ms) from scripts/lib/pageClock.mjs, which copes with the time passing before the pause arrives.",
+        },
       ],
     },
+  },
+  {
+    files: ["scripts/lib/pageClock.mjs"],
+    rules: { "no-restricted-syntax": "off" },
   },
   {
     files: ["**/*.ts", "**/*.tsx"],
@@ -149,13 +166,34 @@ module.exports = defineConfig([
       ],
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: true, arguments: false } }],
-      "no-restricted-syntax": ["error", asNever],
+      // docs/agent-retro.md says what each of these stops. Hits in code older
+      // than a rule are listed in eslint-suppressions.json, which can only
+      // shrink: fix one and run `npx eslint . --prune-suppressions`.
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unsafe-argument": "error",
+      "@typescript-eslint/no-unsafe-assignment": "error",
+      "@typescript-eslint/no-unsafe-call": "error",
+      "@typescript-eslint/no-unsafe-member-access": "error",
+      "@typescript-eslint/no-unsafe-return": "error",
+      "@typescript-eslint/no-non-null-assertion": "error",
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+      "@typescript-eslint/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description", minimumDescriptionLength: 10 }],
+      "@typescript-eslint/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: true }],
+      "@typescript-eslint/await-thenable": "error",
+      "@typescript-eslint/only-throw-error": "error",
+      "@typescript-eslint/prefer-promise-reject-errors": "error",
+      "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
+      "@typescript-eslint/no-base-to-string": "error",
+      // Spreading a string by code point is how this code counts characters.
+      "@typescript-eslint/no-misused-spread": ["error", { allow: [{ from: "lib", name: "string" }] }],
+      "@typescript-eslint/restrict-template-expressions": "error",
+      "no-restricted-syntax": ["error", asNever, doubleCast],
     },
   },
   {
     files: ["src/**/*.ts", "src/**/*.tsx"],
     rules: {
-      "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, colourLiteral, asNever, droppedTransform],
+      "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, colourLiteral, asNever, doubleCast, droppedTransform],
       // An index key hands a row's state to its neighbour when a row is added
       // or removed above it. Key on the item (keysFor/keyed in
       // src/lib/listKeys.ts), or useRowIds for an editable list.
@@ -165,7 +203,7 @@ module.exports = defineConfig([
   {
     // The palettes themselves.
     files: ["src/theme.ts", "src/components/calendar/categoryColours.ts", "src/world/palette.ts", "src/worldColours.ts"],
-    rules: { "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, asNever, droppedTransform] },
+    rules: { "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, asNever, doubleCast, droppedTransform] },
   },
   {
     // The garden loads lazily (src/app/world.tsx imports it with import()).
@@ -213,6 +251,7 @@ module.exports = defineConfig([
           message: "Schedule internal functions (internal.*), not public api.*, so the scheduled work can't also be called from a client.",
         },
         asNever,
+        doubleCast,
       ],
     },
   },
@@ -225,7 +264,7 @@ module.exports = defineConfig([
   },
   {
     files: ["convex/**/*.test.ts"],
-    rules: { "@convex-dev/no-filter-in-query": "off", "no-restricted-syntax": ["error", asNever] },
+    rules: { "@convex-dev/no-filter-in-query": "off", "no-restricted-syntax": ["error", asNever, doubleCast] },
   },
   {
     ignores: ["dist/**", "coverage/**", "convex/_generated/**", ".expo/**", ".verify/**", "ios/**", "android/**"],

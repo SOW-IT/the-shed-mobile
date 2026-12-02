@@ -271,7 +271,7 @@ async function pageByName(
   const pageMembers = picked.flatMap((p) => ("member" in p ? [p.member] : []));
   const roleOf = await memberRolesFor(ctx, fields, pageMembers);
   const page = await Promise.all(
-    picked.map((p) =>
+    picked.map(async (p) =>
       "member" in p
         ? memberRowOf(fields, viewingYear, p.member, roleOf(p.member).role)
         : withPhoto(ctx, p.staff.row, p.staff.source.profile)
@@ -459,7 +459,7 @@ export const list = query({
         pageRows.flatMap((row) => memberByKey.get(row.key) ?? [])
       ));
     const page = await Promise.all(
-      pageRows.map((row) => {
+      pageRows.map(async (row) => {
         const profile = profileByKey.get(row.key);
         if (profile) return withPhoto(ctx, row, profile);
         const member = memberByKey.get(row.key);
@@ -979,7 +979,7 @@ const mergeOptionsFor = (keep: MergeKeep, fields: MetadataField[]) => {
           identityLocked: true,
           lockedFieldIds: fields
             .filter((f) => f.key === CAMPUS_FIELD_KEY || f.key === ROLE_FIELD_KEY)
-            .map((f) => f._id as string),
+            .map((f) => f._id),
         }
       : {}),
   };

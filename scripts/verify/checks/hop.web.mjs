@@ -12,6 +12,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -127,7 +128,7 @@ const steering = async (page, label, steps) => {
   let fell = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     await freshRun(page);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await pauseClock(page);
     notes = [];
     try {
       await steps((what, ok) => notes.push([what, ok]));
@@ -537,7 +538,7 @@ for (const [size, viewport] of [["se", { width: 375, height: 667 }], ["promax", 
       await page.goto(`${BASE}/games/hop?preview=at${height}`);
       await id(page, "hop-scene").waitFor();
       await page.evaluate(() => document.fonts.ready);
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+      await pauseClock(page);
       await drawn(page);
       const drawnColours = await page.evaluate(() => {
         const scene = document.querySelector('[data-testid="hop-scene"]');

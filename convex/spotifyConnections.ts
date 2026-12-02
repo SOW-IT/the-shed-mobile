@@ -217,11 +217,11 @@ export const connect = action({
       );
     }
 
-    const tokens: {
+    const tokens = (await response.json()) as {
       access_token: string;
       refresh_token?: string;
       expires_in: number;
-    } = await response.json();
+    };
 
     if (!tokens.refresh_token) {
       throw new ConvexError("Spotify didn't finish connecting. Try connecting again.");
@@ -336,8 +336,9 @@ export const importPlaylist = action({
       );
 
       if (!refreshResponse.ok) {
-        const failure: { error?: string } | null = await refreshResponse
+        const failure = await refreshResponse
           .json()
+          .then((body: unknown) => body as { error?: string } | null)
           .catch(() => null);
         if (failure?.error === "invalid_grant") throw await forgetConnection();
         throw new ConvexError(
@@ -345,11 +346,11 @@ export const importPlaylist = action({
         );
       }
 
-      const refreshed: {
+      const refreshed = (await refreshResponse.json()) as {
         access_token: string;
         refresh_token?: string;
         expires_in: number;
-      } = await refreshResponse.json();
+      };
 
       accessToken = refreshed.access_token;
       const refreshedCiphertext = await encryptSpotifyToken(
@@ -393,7 +394,7 @@ export const importPlaylist = action({
       );
     }
 
-    const metadata: { name?: string } = await metadataResponse.json();
+    const metadata = (await metadataResponse.json()) as { name?: string };
 
     const response = await fetch(
       `https://api.spotify.com/v1/playlists/${id}/items?limit=50&offset=0`,
@@ -407,7 +408,7 @@ export const importPlaylist = action({
       );
     }
 
-    const page: PlaylistPage = await response.json();
+    const page = (await response.json()) as PlaylistPage;
     const seen = new Set<string>();
 
     const songs = (page.items ?? []).flatMap((entry) => {

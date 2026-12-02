@@ -4,7 +4,6 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
 import { yearLabel } from "@shared/flow";
 import { matchesSearch } from "@shared/mentoring";
 import {
@@ -429,9 +428,9 @@ export default function MentoringScreen() {
         onConfirm={() => {
           const target = confirmingRemove;
           if (!target) return;
-          void removePairing({ id: target.id as Id<"mentorships"> })
+          void removePairing({ id: target.id })
             .then(() => setToast({ text: `Removed ${target.mentee.name}'s pairing` }))
-            .catch((e) => setError(errorMessage(e)));
+            .catch((e: unknown) => setError(errorMessage(e)));
         }}
         onClose={() => setConfirmingRemove(null)}
       />

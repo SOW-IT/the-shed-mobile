@@ -590,6 +590,7 @@ export default function EventAttendanceScreen() {
     if (enteringKeys.size === 0) return withExiting;
     // eslint-disable-next-line react-hooks/purity -- optimistic placeholder timestamp, replaced on confirm
     const now = Date.now();
+    // eslint-disable-next-line no-restricted-syntax -- an optimistic row has no `kind`, and null ids, until the server confirms it (docs/agent-retro.md, follow-ups)
     const pending = [...enteringKeys]
       .map((key) => rosterByKey.get(key))
       .filter((m): m is RosterEntry => m != null)
@@ -848,7 +849,7 @@ export default function EventAttendanceScreen() {
   const onMemberCreated = (memberId: Id<"attendanceMembers">) => {
     if (!canEdit) return;
     hapticSelect();
-    void signIn({ eventId: evId, memberId }).catch((e) =>
+    void signIn({ eventId: evId, memberId }).catch((e: unknown) =>
       setToast({ text: errorMessage(e) })
     );
     setSearch("");
@@ -901,7 +902,7 @@ export default function EventAttendanceScreen() {
     hapticSelect();
     setRemovingGuests((prev) => new Set(prev).add(guest._id));
     void removeGuest({ guestId: guest._id })
-      .catch((e) => setToast({ text: errorMessage(e) }))
+      .catch((e: unknown) => setToast({ text: errorMessage(e) }))
       .finally(() => setRemovingGuests((prev) => withoutKey(prev, guest._id)));
   };
 
@@ -1138,7 +1139,7 @@ export default function EventAttendanceScreen() {
         const busy = isAnimating || leavingSignedIn.has(aKey);
         const isSuppressed = suppressFadeIn.has(aKey);
         const signOutLocked = !canReverseSignIn(event, a.addedAt ?? a.signInTime, clock);
-        const rowKey = `${aKey || (a._id as string)}#${rowRetries.get(aKey) ?? 0}`;
+        const rowKey = `${aKey || (a._id)}#${rowRetries.get(aKey) ?? 0}`;
         const row = (
           <RollCallRow
             rowKey={aKey}

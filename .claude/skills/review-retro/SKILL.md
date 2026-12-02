@@ -5,8 +5,8 @@ description: >-
   reviews missed: big PRs that merged with no CodeRabbit review, fix PRs that
   went back over another recent PR's code, PRs that shipped a Convex function
   or value in the same PR as the app code using it, and review threads nobody
-  answered. Then turn any pattern into a gate (CI check, lint rule or AGENTS.md
-  rule) in one PR. Use in the nightly review, or when asked for a review
+  answered. Then turn any pattern into a gate (CI check, lint rule or
+  CODING_STANDARDS.md rule) in one PR. Use in the nightly review, or when asked for a review
   retro, a post-merge retro, or "what did the reviews miss".
 ---
 
@@ -81,8 +81,10 @@ the finding still applies.
 - A bucket with one bug: list it in the summary, and fix it only if it's
   still live.
 - A pattern (two or more of the same shape, or one that can lose data):
-  make it a gate. Prefer a CI check or lint rule that fails the next PR over
-  an AGENTS.md sentence. Run the new check over the window's merges (the
+  make it a gate. A mechanical mistake (a pattern, a banned API, a file's
+  place) gets a CI check or lint rule that fails the next PR; only a
+  judgement call gets a rule in `CODING_STANDARDS.md`, which review reads.
+  Neither goes in AGENTS.md (docs/agent-retro.md). Run the new check over the window's merges (the
   `--json` file has every merge sha) and report what it would have caught and
   that it passes the PRs that did it right.
 - Don't redo a gate that exists. If an existing gate was bypassed (a

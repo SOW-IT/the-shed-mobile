@@ -470,10 +470,10 @@ const MusicRequestSheetContent = ({
         throw new Error("Couldn't get that video's details from YouTube. Check the link and try again.");
       }
 
-      const data: {
+      const data = (await response.json()) as {
         title: string;
         author_name: string;
-      } = await response.json();
+      };
       if (version !== autofillVersion.current) return;
 
       const { title, artist } = parseYouTubeSong(data.title, data.author_name);

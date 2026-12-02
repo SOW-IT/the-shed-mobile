@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -110,7 +111,7 @@ try {
     await expect("bot: a finger shows the stones' path", shows(id("cafe-board-mancala-preview"), 3_000));
     await page.screenshot({ path: `${OUT}/bot-preview.png` });
     await page.mouse.up();
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await pauseClock(page, 100);
     await expect("bot: after my sowing it's Bot's", turnSays("Bot's turn"));
     // Pit 3's four stones fall in 4, 5, the store and Bot's first pit, a stone at a time.
     await page.clock.runFor(200);

@@ -450,7 +450,7 @@ describe("a hand", () => {
     if (after.stage.kind === "turn" && after.stage.seat === 2) expect(after.seats[2].melds.at(-1)).toMatchObject({ type: "pong", claimed: red });
     else expect(after.stage).toMatchObject({ kind: "turn", seat: 1, deadline: answeredAt + 10_000 });
     expect(answeredAt).toBeLessThan(state.stage.kind === "claim" ? state.stage.deadline : 0);
-    expect(await t.mutation(api.mahjong.setSettings, { settings: { ...DEFAULT_SETTINGS, turnSeconds: 61 } }).catch((e: Error) => e.message)).toContain("Those settings don't work");
+    expect(await t.mutation(api.mahjong.setSettings, { settings: { ...DEFAULT_SETTINGS, turnSeconds: 61 } }).catch((e: unknown) => (e as Error).message)).toContain("Those settings don't work");
     void anna;
   });
 

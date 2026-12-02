@@ -392,7 +392,7 @@ describe("nightly builds only redo what changed", () => {
     const { t } = await setup();
     vi.setSystemTime(wed(2026, 12, 2));
     await rebuild(t);
-    const yearView = async () => (await viewDocs(t))[`${UNSW}|2026`].blocks as Block[];
+    const yearView = async () => (await viewDocs(t))[`${UNSW}|2026`].blocks;
     expect(block(await yearView(), "multiBars", "Weeklies average by term").subtitle).toBe("Against 2025 up to T2 week 10");
     expect((await indexDoc(t))!.nextCompareAt).toBe(Date.UTC(2026, 11, 31, 13));
     vi.setSystemTime(Date.UTC(2026, 11, 31, 16));
@@ -650,7 +650,7 @@ describe("member page", () => {
     });
     const details = async (personKey: string) => {
       const page = (await leader.query(api.weeklyInsights.member, { personKey, subgroup: UNSW }))!;
-      return block(page.blocks as Block[], "keyValues")?.rows ?? [];
+      return block(page.blocks, "keyValues")?.rows ?? [];
     };
     const churchRow = { label: "Church", value: "Grace Church", link: expect.stringMatching(/^\/churches\?church=/) };
     expect(await details(`member:${ids.ana}`)).toContainEqual(churchRow);
@@ -664,7 +664,7 @@ describe("member page", () => {
     await rebuild(t);
     const page = (await leader.query(api.weeklyInsights.member, { personKey: `member:${ids.ana}`, subgroup: UNSW }))!;
     expect(page.title).toBe("Ana Doe");
-    const blocks = page.blocks as Block[];
+    const blocks = page.blocks;
     expect(blocks.map((b) => b.type)).toEqual(["memberHeader", "keyValues", "termHistory", "weekGrid", "eventList"]);
     expect(blocks[0]).toMatchObject({
       lines: ["UNSW"],
@@ -685,7 +685,7 @@ describe("member page", () => {
     await rebuild(t);
     vi.setSystemTime(T2_2026[6] + 19 * DAY);
     const page = (await leader.query(api.weeklyInsights.member, { personKey: `member:${ids.ana}`, subgroup: UNSW }))!;
-    expect(block(page.blocks as Block[], "weekGrid")).toMatchObject({ title: "T2 2026", subtitle: "Weeklies attended" });
+    expect(block(page.blocks, "weekGrid")).toMatchObject({ title: "T2 2026", subtitle: "Weeklies attended" });
   });
 
   test("opened without a campus, it shows who they are this staff year and every event", async () => {
@@ -701,7 +701,7 @@ describe("member page", () => {
     const { t, leader, ids } = await setup();
     const events = async () => {
       const page = (await leader.query(api.weeklyInsights.member, { personKey: `member:${ids.ana}`, subgroup: UNSW }))!;
-      return block(page.blocks as Block[], "eventList").rows;
+      return block(page.blocks, "eventList").rows;
     };
     const before = await events();
     await t.run(async (ctx) => {
@@ -900,19 +900,19 @@ describe("the Weeklies tag on events", () => {
     const { leader, ids } = await setup();
     const next = (await leader.query(api.weeklyInsights.suggestWeekly, { subgroup: UNSW, dateStart: wed(2026, 8, 12) }))!;
     expect(next.previous).toEqual({ dateStart: wed(2026, 8, 5), dateEnd: wed(2026, 8, 5) + 2 * 3600_000 });
-    expect(next.taken!.map((w) => `${w.year}-${w.slot}-${w.week}`)).toEqual([
+    expect(next.taken.map((w) => `${w.year}-${w.slot}-${w.week}`)).toEqual([
       ...[1, 2, 3, 4].map((w) => `2026-1-${w}`),
       ...[1, 2, 3, 4, 5, 7, 8, 9, 10].map((w) => `2026-2-${w}`),
     ]);
-    expect(next.taken!.every((w) => w.name === "Weeklies")).toBe(true);
+    expect(next.taken.every((w) => w.name === "Weeklies")).toBe(true);
     const lastYear = (await leader.query(api.weeklyInsights.suggestWeekly, { subgroup: UNSW, dateStart: wed(2025, 6, 25) }))!;
-    expect(lastYear.taken!.map((w) => w.week)).toEqual([1, 2, 3]);
+    expect(lastYear.taken.map((w) => w.week)).toEqual([1, 2, 3]);
     const editing = (await leader.query(api.weeklyInsights.suggestWeekly, {
       subgroup: UNSW,
       dateStart: wed(2026, 8, 5),
       eventId: ids.weeklies.at(-1)!,
     }))!;
-    expect(editing.taken!.some((w) => w.slot === 2 && w.week === 9)).toBe(false);
+    expect(editing.taken.some((w) => w.slot === 2 && w.week === 9)).toBe(false);
     const none = (await leader.query(api.weeklyInsights.suggestWeekly, { subgroup: MQ, dateStart: wed(2026, 8, 12) }))!;
     expect(none).toMatchObject({ previous: null, taken: [] });
   });

@@ -14,7 +14,7 @@ const request = (overrides: Partial<Doc<"requests">> = {}): Doc<"requests"> =>
     approvedByBudgetManager: "APPROVED",
     approvedByFinanceHead: "APPROVED",
     ...overrides,
-  }) as Doc<"requests">;
+  });
 
 describe("buildRequestsCsv", () => {
   test("writes money with two decimals, never raw float drift", () => {

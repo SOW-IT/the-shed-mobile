@@ -9,7 +9,7 @@ const store = storedValue<OpenGroups>({
   initial: {},
   restore: (saved, current) => {
     try {
-      return { ...JSON.parse(saved), ...current };
+      return { ...(JSON.parse(saved) as OpenGroups), ...current };
     } catch {
       return null;
     }

@@ -441,7 +441,7 @@ describe("admins see every view by default", () => {
       isDirector: false,
       headedDepartments: [],
     });
-    const org = (await asUser(t, ADMIN).query(api.directory.orgChart, { year: YEAR + 1 }))!;
+    const org = (await asUser(t, ADMIN).query(api.directory.orgChart, { year: YEAR + 1 }));
     expect(org.nextYear).toBe(YEAR + 1);
     expect(await asUser(t, ADMIN).query(api.directory.availableYears, {})).toContain(YEAR + 1);
   });
@@ -676,7 +676,7 @@ describe("acting as Marketing staff", () => {
     expect(await admin.query(api.requests.receiptAttachments, { requestId: requests.pay })).toBeNull();
     expect(await admin.query(api.comments.list, { requestId: requests.hod })).toBeNull();
     expect(await admin.query(api.comments.unreadCount, { requestId: requests.hod })).toBeNull();
-    const org = (await admin.query(api.directory.orgChart, { year: YEAR + 1 }))!;
+    const org = (await admin.query(api.directory.orgChart, { year: YEAR + 1 }));
     expect(org.nextYear).toBeNull();
     expect(org.year).toBe(YEAR);
     expect(await admin.query(api.directory.availableYears, {})).not.toContain(YEAR + 1);
@@ -871,7 +871,7 @@ describe("acting as a campus leader", () => {
   const settled = <V>(promise: Promise<V>) =>
     promise.then(
       (value) => ({ value }),
-      (error: Error) => ({ error: error.message })
+      (error: unknown) => ({ error: (error as Error).message })
     );
 
   const screens = async (t: T, email: string) => {
@@ -900,7 +900,7 @@ describe("acting as a campus leader", () => {
       waiting: await user.query(api.waitingOnMe.summary, {}),
       homeEditor: (await user.query(api.homeContent.view, {})).canEdit,
       years: await user.query(api.directory.availableYears, {}),
-      nextYearOrg: (await user.query(api.directory.orgChart, { year: YEAR + 1 }))!.nextYear,
+      nextYearOrg: (await user.query(api.directory.orgChart, { year: YEAR + 1 })).nextYear,
       attendanceSettings: (await user.query(api.attendanceMetadata.list, {})) !== null,
     };
   };

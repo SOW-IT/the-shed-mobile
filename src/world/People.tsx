@@ -499,7 +499,7 @@ export const PeoplePanel = ({
               {blocked.map((b) => (
                 <View key={b.id} style={styles.offlineHead}>
                   <Text style={[styles.name, styles.grow]}>{worldName(b.name)}</Text>
-                  <GlassPill label="Unblock" onPress={() => void unblock({ blockId: b.id as Id<"worldBlocks"> })} />
+                  <GlassPill label="Unblock" onPress={() => void unblock({ blockId: b.id })} />
                 </View>
               ))}
             </Animated.View>

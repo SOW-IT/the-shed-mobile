@@ -13,6 +13,32 @@ automated check; judgement calls go to `CODING_STANDARDS.md`, which review
 reads. `AGENTS.md` and `CLAUDE.md` load into every session, so they hold
 **context pointers**, not rules.
 
+## Dictionary entries behind the changes
+
+- [Automated check](https://www.aihero.dev/ai-coding-dictionary/automated-check):
+  deterministic, pass or fail, and the agent corrects itself from the
+  output. Hence lint rules and compiler flags rather than sentences, and
+  `pauseClock`: a check that throws on a busy runner is a flaky check, "a
+  broken check, not a non-check".
+- [AX](https://www.aihero.dev/ai-coding-dictionary/ax): strict types, fast
+  checks, lean steering files. Hence the compiler flags, and `AGENTS.md`
+  losing what a check or `CODING_STANDARDS.md` now holds.
+- [Automated review](https://www.aihero.dev/ai-coding-dictionary/automated-review)
+  and [human review](https://www.aihero.dev/ai-coding-dictionary/human-review):
+  judgement belongs to the reviewer, who has a fresh context window. Hence
+  `CODING_STANDARDS.md`, wired into CodeRabbit and Greptile.
+- [AGENTS.md](https://www.aihero.dev/ai-coding-dictionary/agents-md),
+  [context pointer](https://www.aihero.dev/ai-coding-dictionary/context-pointer)
+  and [progressive disclosure](https://www.aihero.dev/ai-coding-dictionary/progressive-disclosure):
+  what loads every session is paid for every turn. Hence pointers in place of
+  rules, and follow-up 2.
+- [Primary source](https://www.aihero.dev/ai-coding-dictionary/primary-source):
+  the evidence is the review threads and CI results, not summaries of them.
+
+The dictionary asks writers to avoid "feedback loop" and "backpressure",
+which lump checks in with review, so this doc doesn't use them. It has no
+entry for "guardrail" or "steering file"; those words are the retro skill's.
+
 ## Sources
 
 - **Review threads**: the 77 threads CodeRabbit (47) and Greptile (30) left
@@ -49,7 +75,7 @@ What was missing is below.
 | # | Category | Evidence | Fix | Kind |
 |---|----------|----------|-----|------|
 | 1 | Automated checks | `any` reached app and Convex code with nothing to stop it: 4 explicit `any`, and 78 places in app, `shared/` and `convex/` (260 in tests) where an `any` from `require()` of an image, `res.json()`, `JSON.parse`, a Google Maps global or an untyped native module flowed on unchecked, including the Google sign-in profile in `convex/auth.ts`. TS7006/TS7031 (implicit `any`) are among the ten commonest compiler errors in the sessions. Daniel named it. | `no-explicit-any` and the five `no-unsafe-*` rules as errors. App, `shared/` and `convex/` fixed with real types; test files' existing hits in the ESLint suppressions baseline. | Deterministic |
-| 2 | Automated checks | `as never` was banned but its twin `as unknown as` was not: 30 double casts (27 in `src/`), most of them the same four web-only escapes (a web style, a DOM node from a ref, a measurable ref, an optimistic id) written out again in each file. Non-null `!`: 1,849 (160 outside tests). 117 type assertions that change nothing. | Ban `as unknown as` everywhere; the web-only escapes become named helpers in `src/lib/webOnly.ts`, where the one cast lives with its reason. `no-non-null-assertion` on, existing ones in the baseline. `no-unnecessary-type-assertion` on (autofixed). | Deterministic |
+| 2 | Automated checks | `as never` was banned but its twin `as unknown as` was not: 30 double casts (27 in `src/`), most of them the same four web-only escapes (a web style, a DOM node from a ref, a measurable ref, an optimistic id) written out again in each file. Non-null `!`: 1,849 (160 outside tests). 117 type assertions that change nothing. | Ban `as unknown as` everywhere; the web-only escapes become named helpers in `src/lib/webOnly.ts` (`webStyle`, `domNode`, `webMatrix3d`). `no-non-null-assertion` on, existing ones in the baseline. `no-unnecessary-type-assertion` on (autofixed). | Deterministic |
 | 3 | Automated checks | Verify checks were the biggest kind of thread: 22 threads on 15 PRs about a web or iOS check that could pass or fail for the wrong reason (#679, #680 x2, #692 x2, #700, #704 x2, #709, #711 x2, #716 x2, #732, #733). One is a fixed pattern: `page.clock.pauseAt(Date.now() + n)` throws "Cannot fast-forward to the past" on a slow runner (#711); Slicer's check got a retry, six other checks still had the bare call. | A shared `pauseClock(page, ms)` in `scripts/lib/pageClock.mjs`, and a lint rule that sends every `clock.pauseAt` in a check through it. The rest are judgement (wait for the state you assert, measure from the event, pin randomness): `CODING_STANDARDS.md`. | Deterministic + judgement |
 | 4 | Coding standards | A ratchet the same PR can raise is not a ratchet: #701 gave a new check a fixed-wait budget of 4 (CodeRabbit caught it), #714 gave a new check 1. The new ESLint baseline has the same weakness. | Standard: a PR that raises `sleep-budget.json`, `eslint-suppressions.json` or any other baseline says why in its body; review refuses it otherwise. | Judgement |
 | 5 | Coding standards | CI and deploy scripts that fail open: 10 threads on 5 PRs (#693 x2, #703 x2, #708 x4, #716, #725). #708's empty `gh api` reply let older phones get an update after a failed prod deploy; both reviewers found it. | Standard: a gate that can't read its input stops (fails closed); a GitHub list call pages to the end. | Judgement |
@@ -64,6 +90,65 @@ What was missing is below.
 The other 34 threads were logic bugs in a feature (a nap timer that never
 re-arms, a request that races a second tap). Those are what automated review
 is for; no check stands in for them.
+
+## What this PR built
+
+Every check below runs in the commands CI already runs (`npx eslint .
+--max-warnings 0`, `npx tsc --noEmit`, `npx vitest run`), so a local run and
+CI agree.
+
+- **Lint, as errors** (`eslint.config.js`): `no-explicit-any`, the five
+  `no-unsafe-*`, `no-non-null-assertion`, `no-unnecessary-type-assertion`,
+  `ban-ts-comment` (`@ts-expect-error` only with a reason of 10 or more
+  characters), `switch-exhaustiveness-check`, `await-thenable`,
+  `only-throw-error`, `prefer-promise-reject-errors`,
+  `use-unknown-in-catch-callback-variable`, `no-base-to-string`,
+  `no-misused-spread` (strings allowed: this code spreads them on purpose, to
+  count characters), `restrict-template-expressions`; `as unknown as` banned
+  next to the existing `as never`; `clock.pauseAt` in scripts goes through
+  `pauseClock` (`scripts/lib/pageClock.mjs`).
+- **Compiler flags** (`tsconfig.json`): `noImplicitOverride`,
+  `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUnusedLocals`,
+  `noUnusedParameters`, `allowUnreachableCode: false`,
+  `allowUnusedLabels: false`.
+- **A baseline that only shrinks**: `eslint-suppressions.json` holds the
+  non-null `!` (1,787; 142 of them outside tests) and the test files'
+  `no-unsafe-*` hits (255). ESLint fails a file that gains one and fails
+  while an entry is stale; `scripts/lib/eslintSuppressions.test.mjs` fails
+  if a rule is added to the file or a total rises.
+- **Review reads `CODING_STANDARDS.md`**: `.coderabbit.yaml`
+  (`knowledge_base.code_guidelines`) and `.greptile/config.json`
+  (`instructions`) point at it.
+
+| In `src/`, `shared/`, `convex/` | Before | After |
+|---|---|---|
+| Explicit `any` (lint) | 2 | 0 |
+| `no-unsafe-*` outside tests | 78 | 0 |
+| `no-unsafe-*` in tests | 260 | 255, baselined |
+| `as unknown as` | 30 | 6, each with a disable and a reason |
+| Non-null `!` | 1,849 | 1,787, baselined |
+| Type assertions that change nothing | 117 | 0 |
+| `@ts-ignore` | 0 | 0, banned |
+| `@ts-expect-error` | 2 | 3, each with a reason |
+| `eslint-disable` lines | 115 | 126: the 11 new ones are the 6 casts above, 4 in `convex/auth.ts` keeping `String()` on sign-in credentials, and one rethrow |
+
+Two real type gaps came out of the fixes. `ChurchMap.tsx` called the Google
+Maps API with no types at all: the `google` namespace never loaded, so
+every call was `any` (now `/// <reference types="google.maps" />`, with
+`@types/google.maps` listed). And the roll call's optimistic sign-in rows
+don't match the row type (no `kind`, `null` ids): see follow-ups.
+
+## Follow-ups
+
+1. The roll call's optimistic rows (`src/app/attendance/event/[eventId].tsx`)
+   should be built as real rows, with `kind`; today one cast covers them.
+   Giving them `kind` changes what the screen does with them, so it is its
+   own PR.
+2. Move the CodeRabbit, Greptile and release-chain sections out of
+   `AGENTS.md` and `CLAUDE.md` into `docs/`, behind pointers. A dozen
+   scripts, skills and one test quote those sections by name, so it is its
+   own PR.
+3. The flags and rules in "Next steps" below.
 
 ## Considered and not built
 

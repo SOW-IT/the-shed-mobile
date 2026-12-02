@@ -162,7 +162,7 @@ function ReorderableRow({
 
   return (
     <View
-      ref={(node) => registerCard(id, node as unknown as Measurable | null)}
+      ref={(node) => registerCard(id, node)}
       collapsable={false}
       onLayout={(e: LayoutChangeEvent) => {
         heightsRef.current.set(id, e.nativeEvent.layout.height);
@@ -392,7 +392,7 @@ export function ReorderableList<T>({
   return (
     <View
       ref={(node) => {
-        containerRef.current = node as unknown as Measurable | null;
+        containerRef.current = node;
       }}
     >
       {/* eslint-disable react-hooks/refs -- lazy Animated.Value cache per row */}

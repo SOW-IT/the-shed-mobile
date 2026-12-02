@@ -144,7 +144,7 @@ async function candidateEntries(
   const members = candidates.flatMap((c) => (c.profile || !c.member ? [] : [c.member]));
   const roleOf = await memberRolesFor(ctx, fields, members, eventCampuses(event.subgroups));
   return await Promise.all(
-    candidates.map((c) =>
+    candidates.map(async (c) =>
       c.profile
         ? staffEntry(ctx, c.profile, c.member, fields, memberYear)
         : memberEntry(c.member!, fields, memberYear, roleOf(c.member!).role)

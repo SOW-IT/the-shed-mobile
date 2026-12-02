@@ -9,19 +9,19 @@ export class ErrorBoundary extends Component<
   { children: ReactNode },
   { error: Error | null; reloading: boolean }
 > {
-  state = { error: null as Error | null, reloading: false };
+  override state = { error: null as Error | null, reloading: false };
 
   static getDerivedStateFromError(error: Error) {
     return { error, reloading: isStaleReleaseError(error) && staleReload.canReload() };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, info: ErrorInfo) {
     if (isStaleReleaseError(error) && staleReload.reload()) return;
     if (this.state.reloading) this.setState({ reloading: false });
     reportError(error, info.componentStack);
   }
 
-  render() {
+  override render() {
     if (this.state.reloading) return <ReloadingNotice />;
     if (this.state.error) {
       return (

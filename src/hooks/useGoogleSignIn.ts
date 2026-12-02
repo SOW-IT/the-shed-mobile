@@ -85,6 +85,7 @@ export const useWebAuthCodeExchange = () => {
       };
     }
     exchange();
+    return undefined;
   }, [signIn]);
 
   const clearError = useCallback(() => setError(null), []);
@@ -163,7 +164,7 @@ export const useGoogleSignIn = () => {
               startGrace();
             }
           },
-          (e) => {
+          (e: unknown) => {
             sessionError = e;
             startGrace();
           },
@@ -175,6 +176,7 @@ export const useGoogleSignIn = () => {
         setBusy(false);
         return "signed-in";
       }
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- rethrows the auth session's own rejection unchanged
       if (outcome.error) throw outcome.error;
       setBusy(false);
       return outcome.rejected ? "rejected" : "cancelled";

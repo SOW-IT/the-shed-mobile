@@ -3,7 +3,7 @@ import { useMutation } from "convex/react";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import { type Href, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { consumeNotificationDeepLink } from "../../shared/deepLinks";
@@ -95,7 +95,7 @@ export const usePushRegistration = (opts?: {
         Notifications.clearLastNotificationResponse();
       }
       if (url && response) {
-        router.push(withReopenToken(url, response.notification.request.identifier) as Href);
+        router.push(withReopenToken(url, response.notification.request.identifier));
       }
     };
 

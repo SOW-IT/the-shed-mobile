@@ -58,10 +58,18 @@ const FigureSheet = ({ wanted, onDone, onFailed }: { wanted: Wanted[]; onDone: (
     let live = true;
     const snap = async () => {
       await afterPaint();
-      const images = await Promise.all(refs.current.slice(0, wanted.length * 3).map((view) => makeImageFromView({ current: view } as unknown as RefObject<number>)));
+      const images = await Promise.all(
+        // eslint-disable-next-line no-restricted-syntax -- Skia types the ref as a class component; a View's ref is a host instance, which it takes at run time
+        refs.current.slice(0, wanted.length * 3).map((view) => makeImageFromView({ current: view } as unknown as RefObject<number>)),
+      );
       if (!live) return;
       if (images.some((image) => !image)) throw new Error("A figure came back empty");
-      wanted.forEach((want, i) => art.set(want.key, images.slice(i * 3, i * 3 + 3) as unknown as FigureArt));
+      const sheets = wanted.map((want, i): [string, FigureArt] => {
+        const [a, b, c] = images.slice(i * 3, i * 3 + 3);
+        if (!a || !b || !c) throw new Error("A figure came back empty");
+        return [want.key, [a, b, c]];
+      });
+      for (const [key, figure] of sheets) art.set(key, figure);
       onDone();
     };
     snap().catch(() => live && onFailed());

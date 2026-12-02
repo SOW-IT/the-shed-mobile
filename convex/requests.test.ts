@@ -790,7 +790,7 @@ describe("admin and per-year rules", () => {
 
   test("org chart groups director, divisions, heads and members", async () => {
     const t = await setup();
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.year).toBe(YEAR);
     expect(chart.director?.email).toBe(DAN);
 
@@ -824,14 +824,14 @@ describe("admin and per-year rules", () => {
 
     const past = (await asUser(t, RACHEL).query(api.directory.orgChart, {
       year: 2020,
-    }))!;
+    }));
     expect(past.year).toBe(2020);
     expect(past.availableYears).toContain(2020);
     expect(past.availableYears).toContain(YEAR);
     expect(past.divisions.map((d) => d.name)).toEqual(["Old Division"]);
     expect(past.divisions[0].departments[0].head?.email).toBe(HENRY);
 
-    const current = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const current = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(current.year).toBe(YEAR);
   });
 
@@ -897,7 +897,7 @@ describe("admin and per-year rules", () => {
     expect(updated.photo).not.toBe("https://lh3.googleusercontent.com/google-default");
     expect(updated.photo).toBeTruthy();
 
-    const chart = (await asUser(t, HENRY).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, HENRY).query(api.directory.orgChart, {}));
     const marketing = chart.divisions
       .flatMap((d) => d.departments)
       .find((d) => d.name === "Marketing");
@@ -1018,7 +1018,7 @@ describe("admin and per-year rules", () => {
       ctx.db.insert("pushTokens", { email: HENRY, token: "ExponentPushToken[henry]" })
     );
 
-    const calls: { url: string; body: any }[] = [];
+    const calls: { url: string; body: unknown }[] = [];
     const fetchMock = vi.fn().mockImplementation((url: string, opts: { body: string }) => {
       calls.push({ url, body: JSON.parse(opts.body) });
       return Promise.resolve({
@@ -1041,13 +1041,13 @@ describe("admin and per-year rules", () => {
 
     const pushedTokens = calls
       .filter((c) => c.url.includes("exp.host"))
-      .flatMap((c) => c.body.map((m: { to: string }) => m.to));
+      .flatMap((c) => (c.body as { to: string }[]).map((m) => m.to));
     expect(pushedTokens).not.toContain("ExponentPushToken[rachel]");
     expect(pushedTokens).toContain("ExponentPushToken[henry]");
 
     const emailedTo = calls
       .filter((c) => c.url.includes("resend.com"))
-      .flatMap((c) => c.body.to as string[]);
+      .flatMap((c) => (c.body as { to: string[] }).to);
     expect(emailedTo).toContain(RACHEL);
   });
 
@@ -2060,7 +2060,7 @@ describe("deadlock prevention and validation fixes", () => {
     await admin.mutation(api.admin.upsertDepartment, {
       year: YEAR, name: "Marketing", division: "Engagement", headEmail: "maria@sow.org.au",
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     const engagement = chart.divisions.find((d) => d.name === "Engagement");
     expect(engagement?.head?.email).toBe("maria@sow.org.au");
     const marketing = engagement?.departments.find((d) => d.name === "Marketing");
@@ -2088,7 +2088,7 @@ describe("deadlock prevention and validation fixes", () => {
     await admin.mutation(api.admin.upsertDivision, {
       year: YEAR, name: "Operations", headEmail: FIONA,
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.divisions.find((d) => d.name === "Operations")?.head?.email).toBe(FIONA);
     expect(
       chart.divisions
@@ -2110,7 +2110,7 @@ describe("deadlock prevention and validation fixes", () => {
     await admin.mutation(api.admin.upsertDivision, {
       year: YEAR, name: "Governance", headEmail: "gina@sow.org.au",
     });
-    const chart2 = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart2 = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart2.divisions.find((d) => d.name === "Governance")?.head?.email).toBe(
       "gina@sow.org.au"
     );
@@ -2129,7 +2129,7 @@ describe("deadlock prevention and validation fixes", () => {
     await admin.mutation(api.admin.upsertDivision, {
       year: YEAR, name: "Engagement", headEmail: "diana@sow.org.au",
     });
-    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}))!;
+    const chart = (await asUser(t, RACHEL).query(api.directory.orgChart, {}));
     expect(chart.divisions.find((d) => d.name === "Engagement")?.head?.email).toBe(
       "diana@sow.org.au"
     );
@@ -2469,7 +2469,7 @@ describe("stepInfo", () => {
       step: "hod",
     }))!;
     expect(hodAgain.events.length).toBeGreaterThanOrEqual(2);
-    expect(hodAgain.events[0]!.at).toBeGreaterThanOrEqual(hodAgain.events[1]!.at);
+    expect(hodAgain.events[0].at).toBeGreaterThanOrEqual(hodAgain.events[1].at);
 
     const director = (await asUser(t, RACHEL).query(api.requests.stepInfo, {
       requestId: id,

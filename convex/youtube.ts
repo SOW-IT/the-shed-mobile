@@ -87,11 +87,11 @@ export const importPlaylist = action({
       );
     }
 
-    const data: {
+    const data = (await response.json()) as {
       items?: YouTubePlaylistItem[];
       nextPageToken?: string;
       pageInfo?: { totalResults?: number };
-    } = await response.json();
+    };
 
     const songs = (data.items ?? [])
       .filter((item) => {

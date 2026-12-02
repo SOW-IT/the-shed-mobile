@@ -3,13 +3,14 @@ import { fonts } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { elsewhereTitle, PLACE_TITLES, type Look, type Place } from "@shared/world";
 import { memo, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { glass, hud, signal, signalColour } from "./palette";
 import { Avatar } from "./Person";
 import { backdropOf, BUST_BORDER, bustFigure } from "./bust";
 import { ITEM_MS, LEAD_MS, overlayTiming, presenceTiming, STAGGER_MS, STAGGERED } from "./overlayTiming";
 import { useBatterySaver } from "./settings";
 import { PlaceThumb } from "./Thumb";
+import { webStyle } from "@/lib/webOnly";
 
 const NATIVE = Platform.OS !== "web";
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -97,7 +98,7 @@ export const itemStyle = ({ clock, calm }: OverlayClock, index: number) => {
   return { opacity: eased(clock, start, 0, 1), transform: [{ translateY: eased(clock, start, -8, 0) }] };
 };
 
-export const blurBehind = (Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {}) as unknown as ViewStyle;
+export const blurBehind = webStyle(Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {});
 
 const BUST_POSE = { x: 0, z: 0, walking: false, arrivesAt: 0, heading: 0 };
 

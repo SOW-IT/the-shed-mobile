@@ -217,7 +217,7 @@ describe("week numbers and marks", () => {
 describe("categories", () => {
   test("staff, leaders, visitors, newcomers, regulars and irregulars", () => {
     const prev = T1_2026.map((at, i) => [at, ["reg", "irr", ...(i < 2 ? ["was"] : [])]] as [number, string[]]);
-    const now = T2_2026.slice(0, 6).map((at, i) => [
+    const now = T2_2026.slice(0, 6).map((at, i): [number, string[]] => [
       at,
       [
         "staff",
@@ -228,7 +228,7 @@ describe("categories", () => {
         ...(i < 4 ? ["away"] : []),
         "noCampus",
       ],
-    ]) as [number, string[]][];
+    ]);
     const terms = build([...prev, ...now]);
     const people = [
       person("staff", { roles: ["Alumni"] }),

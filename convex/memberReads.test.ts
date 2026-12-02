@@ -15,11 +15,11 @@ import {
   seeded,
 } from "../test/convexFixture";
 
-const sources = import.meta.glob(["./**/*.ts", "!./**/*.test.ts", "!./_generated/**"], {
+const sources = import.meta.glob<string>(["./**/*.ts", "!./**/*.test.ts", "!./_generated/**"], {
   query: "?raw",
   import: "default",
   eager: true,
-}) as Record<string, string>;
+});
 
 const NO_SHADOW = "noshadow@sow.org.au";
 
@@ -39,7 +39,7 @@ async function setup() {
     const field = (await ctx.db.query("attendanceMetadata").collect()).find((f) => f.key === "Campus")!;
     const option = (label: string) =>
       Object.entries(field.values ?? {}).find(([, value]) => value === label)?.[0] ?? label;
-    return { fieldId: field._id as string, usyd: option(USYD), unsw: option(UNSW) };
+    return { fieldId: field._id, usyd: option(USYD), unsw: option(UNSW) };
   });
   const member = (name: string, place?: "usyd" | "unsw") =>
     t.run((ctx) =>

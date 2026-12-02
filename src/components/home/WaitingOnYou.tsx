@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
-import { type Href, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { songsToReviewLabel } from "@shared/praiseList";
@@ -95,7 +95,7 @@ export const WaitingOnYou = () => {
             key={row.key}
             accessibilityRole="button"
             accessibilityLabel={row.label}
-            onPress={() => router.navigate(row.href as Href)}
+            onPress={() => router.navigate(row.href)}
             style={({ pressed }) => [
               styles.row,
               i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator },

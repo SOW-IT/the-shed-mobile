@@ -26,6 +26,7 @@ import { handInTwoRows, useBatterySaver, useWorldSetting } from "../settings";
 import type { MahjongSeatView } from "./useMahjong";
 import { ACROSS_SEAT_HEIGHT, acrossHeightOf, acrossRows, CENTRE, DRAWN_GAP, HAND_GAP, MELD_GAP, meldOrder, meldRun, meldSize, PAD, pileCap, pileSizes, RIVER_GAP, SIDE_COLUMN, sideSpot, TABLE_GAP, tableLayout, type PileCounts } from "./layout";
 import { isSlideDown, isSlideUp, slideSoFar, startsScrub, startsSlide, tileUnder, type TileRect } from "./tap";
+import { domNode } from "@/lib/webOnly";
 
 type Person = { memberId: string; look: Look; say?: { text: string; at: number }; act?: { emote: string; at: number } };
 type Settled = { deltas: number[]; fromBank: number[] } | null;
@@ -729,7 +730,7 @@ const ResultCard = ({
         {settled ? (
           <View style={styles.transfers} testID="mahjong-transfers">
             <Text style={styles.transferHead}>{forCoins ? "Points, and SOW coins at 8 points a coin (bots never pay or collect)" : "Points (no coins on this table)"}</Text>
-            {seats.map((seat, i) => (
+            {seats.map((_seat, i) => (
               <View key={windBadge(hand.seats[i].wind)} style={styles.transfer}>
                 <Text style={styles.transferName} numberOfLines={1}>
                   {names[i]}
@@ -786,7 +787,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   // scrim); when they close, focus goes back to the Options button.
   useEffect(() => {
     if (Platform.OS === "web") {
-      const node = column.current as unknown as HTMLElement | null;
+      const node = domNode(column.current);
       if (options) node?.setAttribute("inert", "");
       else node?.removeAttribute("inert");
     }
