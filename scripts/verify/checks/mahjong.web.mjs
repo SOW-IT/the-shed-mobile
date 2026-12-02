@@ -231,8 +231,14 @@ const playTurn = async (who, seen) => {
     seen.picked = true;
     await who.page.waitForTimeout(200);
     await shot(who, "turn");
+    // A second tap on the picked tile puts it back (it never discards); a third picks it again.
+    await expect(who, "a picked tile shows the Discard button", shown(who, "mahjong-discard"));
+    await last.click().catch(() => {});
+    await expect(who, "tapping the picked tile again puts it back, with no Discard button and nothing thrown", (async () => !(await shown(who, "mahjong-discard")) && (await tiles.count()) === count && (await shown(who, "mahjong-turn")))());
+    await last.click().catch(() => {});
   }
-  await last.click().catch(() => {});
+  // The Discard button lets the picked tile go.
+  await id(who, "mahjong-discard").click().catch(() => {});
 };
 
 try {

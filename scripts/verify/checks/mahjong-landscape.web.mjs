@@ -7,6 +7,11 @@
 // table covers a tile, B sits in the top bar with the clock, and the World's
 // chat bar waits behind the table's chat button. Upright, and in a big
 // desktop window, the table is laid out as before (no chat button).
+//
+// Either way up: a tap picks a tile and brings the Discard button (44 or
+// more, on screen, clear of the hand), a second tap puts the tile back, and
+// the middle of the table is a small wall (no count), bigger on a desktop,
+// with the stakes up in the top bar.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -96,12 +101,15 @@ const sideways = async (device, preview) => {
       }
     }
     if (!(await page.getByTestId("mahjong-round").isVisible())) failures.push(`${label}: no table name and round in the top bar`);
+    await wallAndStakes(page, label, 40);
     if (preview === "pung" && !(await page.getByTestId("mahjong-claim-pong").isVisible())) failures.push(`${label}: no Pong chip`);
     if (await page.getByPlaceholder(CHAT_BOX).isVisible()) failures.push(`${label}: the World's chat bar shows over the table`);
     if (preview === "turn") {
       // A tap picks a tile, and the chat button brings back the chat bar (over the table) with the chat log.
+      await pickAndPutBack(page, label, { width, height });
+      await swipes(page, label);
       await page.locator('[data-testid^="mahjong-tile-"]').nth(2).click();
-      if ((await page.locator('[data-testid^="mahjong-tile-"][aria-selected="true"]').count()) !== 1) failures.push(`${label}: a tap didn't pick the tile`);
+      await still(page);
       await page.screenshot({ path: `${OUT}/mahjong-landscape-picked-${device.name}.png` });
       await page.getByTestId("mahjong-chat").click();
       if (!(await page.getByPlaceholder(CHAT_BOX).isVisible())) failures.push(`${label}: the chat button didn't bring the chat bar`);
@@ -119,6 +127,84 @@ const sideways = async (device, preview) => {
   }
 };
 
+/** The middle of the table is the wall, not a number, and the stakes sit in the top bar. */
+const wallAndStakes = async (page, label, least) => {
+  const wall = (await boxes(page, '[data-testid="mahjong-compass"]'))[0];
+  if (!wall) failures.push(`${label}: no wall in the middle`);
+  else if (wall.width < least) failures.push(`${label}: the wall is ${Math.round(wall.width)} across, under ${least}`);
+  if (!(await page.getByTestId("mahjong-wall-left").getAttribute("aria-label"))?.endsWith("tiles left in the wall")) failures.push(`${label}: the wall doesn't say how many tiles are left`);
+  if (/\d/.test((await page.getByTestId("mahjong-compass").innerText()) ?? "")) failures.push(`${label}: the middle still shows a number`);
+  const stakes = (await boxes(page, '[data-testid="mahjong-stakes"]'))[0];
+  const leave = (await boxes(page, '[data-testid="mahjong-leave"]'))[0];
+  if (!stakes || !leave || Math.abs(stakes.y + stakes.height / 2 - (leave.y + leave.height / 2)) > leave.height / 2) failures.push(`${label}: the stakes aren't in the top bar beside ✕`);
+  return wall;
+};
+
+/**
+ * A tap picks a tile and brings the Discard button: 44 or more, on screen,
+ * clear of every tile in the hand. A second tap on it puts it back, and the
+ * button goes; nothing is thrown.
+ */
+const pickAndPutBack = async (page, label, { width, height }) => {
+  const tiles = page.locator('[data-testid^="mahjong-tile-"]');
+  const before = await tiles.count();
+  await tiles.nth(2).click();
+  if ((await page.locator('[data-testid^="mahjong-tile-"][aria-selected="true"]').count()) !== 1) failures.push(`${label}: a tap didn't pick the tile`);
+  const discard = (await boxes(page, '[data-testid="mahjong-discard"]'))[0];
+  if (!discard) failures.push(`${label}: no Discard button with a tile picked`);
+  else {
+    if (discard.height < 44 || discard.width < 44) failures.push(`${label}: the Discard button is ${Math.round(discard.width)}x${Math.round(discard.height)}, under 44`);
+    if (discard.x < 0 || discard.y < 0 || discard.x + discard.width > width || discard.y + discard.height > height) failures.push(`${label}: the Discard button is off the screen`);
+    for (const t of await boxes(page, '[data-testid^="mahjong-tile-"]')) if (overlaps(t, discard)) failures.push(`${label}: the Discard button covers ${t.id}`);
+  }
+  await tiles.nth(2).click();
+  if ((await page.locator('[data-testid^="mahjong-tile-"][aria-selected="true"]').count()) !== 0) failures.push(`${label}: a second tap didn't put the tile back`);
+  if (await page.getByTestId("mahjong-discard").count()) failures.push(`${label}: the Discard button stayed with nothing picked`);
+  if ((await tiles.count()) !== before) failures.push(`${label}: a second tap threw the tile`);
+};
+
+/**
+ * The swipes: a nudge up (about 25) picks a tile, a slide down puts it
+ * back, and dragging the picked tile along the hand never lifts another.
+ */
+const swipes = async (page, label) => {
+  const tiles = page.locator('[data-testid^="mahjong-tile-"]');
+  const picked = page.locator('[data-testid^="mahjong-tile-"][aria-selected="true"]');
+  const box = await tiles.nth(3).boundingBox();
+  const id = await tiles.nth(3).getAttribute("data-testid");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const pickedIds = async () => (await picked.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).join(", ") || "none";
+  const drag = async (points) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (const [dx, dy] of points) await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up();
+    await still(page);
+  };
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const [dx, dy] of [[0, -6], [0, -14], [0, -20], [1, -26]]) await page.mouse.move(x + dx, y + dy);
+  await page.mouse.up();
+  await still(page);
+  if ((await picked.count()) !== 1 || (await picked.first().getAttribute("data-testid")) !== id) failures.push(`${label}: a nudge up didn't pick ${id} (picked: ${await pickedIds()})`);
+  // Held and dragged sideways over three tiles, then up a little: only the held one is ever up.
+  let others = 0;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 12; step++) {
+    await page.mouse.move(x - step * box.width * 0.25, y - (step > 8 ? (step - 8) * 4 : 0));
+    others = Math.max(others, await page.locator(`[data-testid^="mahjong-tile-"][aria-selected="true"]:not([data-testid="${id}"])`).count());
+  }
+  await page.mouse.move(x, y);
+  await page.mouse.up();
+  await still(page);
+  if (others > 0) failures.push(`${label}: dragging the picked tile lifted another tile`);
+  if ((await picked.count()) !== 1 || (await picked.first().getAttribute("data-testid")) !== id) failures.push(`${label}: dragging the picked tile around lost it (picked: ${await pickedIds()})`);
+  await drag([[0, 6], [0, 14], [0, 24]]);
+  if ((await picked.count()) !== 0) failures.push(`${label}: a slide down didn't put the tile back`);
+};
+
 /** Upright and on a desktop the table is the one it was: no chat button, and the World's chat bar below. */
 const asBefore = async (name, viewport) => {
   const { context, page } = await open(viewport);
@@ -127,6 +213,14 @@ const asBefore = async (name, viewport) => {
     await page.screenshot({ path: `${OUT}/mahjong-landscape-turn-${name}.png` });
     if (await page.getByTestId("mahjong-chat").count()) failures.push(`${name}: a chat button upright`);
     if (!(await page.getByPlaceholder(CHAT_BOX).isVisible())) failures.push(`${name}: no chat bar upright`);
+    // Bigger screens get a bigger wall.
+    await wallAndStakes(page, name, viewport.width >= 1000 ? 70 : 40);
+    await pickAndPutBack(page, name, viewport);
+    await swipes(page, name);
+    await page.locator('[data-testid^="mahjong-tile-"]').nth(1).click();
+    await still(page);
+    await page.screenshot({ path: `${OUT}/mahjong-landscape-picked-${name}.png` });
+    await page.locator('[data-testid^="mahjong-tile-"]').nth(1).click();
     // Turning the window: the same table, one row, the picked tile still picked.
     await page.locator('[data-testid^="mahjong-tile-"]').nth(1).click();
     await page.setViewportSize({ width: viewport.height, height: viewport.width });

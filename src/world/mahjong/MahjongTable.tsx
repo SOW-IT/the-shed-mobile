@@ -26,7 +26,9 @@ import { handInTwoRows, useBatterySaver, useWorldSetting } from "../settings";
 import type { MahjongSeatView } from "./useMahjong";
 import { ACROSS_PLATE, ACROSS_SEAT_HEIGHT, acrossHeightOf, acrossRows, CENTRE, DRAWN_GAP, HAND_GAP, isSideways, MELD_GAP, meldHalves, meldLength, meldOrder, meldRun, meldSize, meldSizeSideways, PAD, pileCap, pileSizes, RIVER_GAP, ROW_GAP, ROW_PLATE, rowFit, SIDE_COLUMN, sideSpot, TABLE_GAP, tableLayout, type PileCounts } from "./layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { isSlideDown, isSlideUp, slideSoFar, startsScrub, startsSlide, tileUnder, type TileRect } from "./tap";
+import { slideAction, slideSoFar, startsScrub, startsSlide, tapPick, tileUnder, type TileRect } from "./tap";
+import { TableWall } from "./TableWall";
+import { backTaken, dealtSoFar, frontSpot, frontTaken, stackOffset, WALL_TILES } from "./wall";
 
 type Person = { memberId: string; look: Look; say?: { text: string; at: number }; act?: { emote: string; at: number } };
 type Settled = { deltas: number[]; fromBank: number[] } | null;
@@ -203,6 +205,10 @@ type RiverProps = { seat: HandSeat; index: number; name: string; lastDiscard: { 
 
 /** How long a tile takes to fly: drawn into your hand, or thrown into a pile. */
 const FLY_MS = 300;
+/** How soon after a slide ends a press on the same tile is the slide's own (see HandTile), not a tap. */
+const SLID_TAP_MS = 300;
+/** A discard's flight into its pile: small and quick. */
+const THROW_MS = 200;
 /** Room kept above your hand for a picked tile to rise into, as a share of a tile; it may rise over your plate row too. */
 const LIFT_ROOM = 0.2;
 /** Between your plate and melds and your hand: tight, so the discards get the room. */
@@ -223,7 +229,7 @@ const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size,
         <View key={r === 0 ? "first" : "second"} style={styles.riverRow}>
           {row.map((d) =>
             isLast(lastDiscard, index, d.tile) ? (
-              <Arrive key={d.tile} from={thrownFrom} scale={1.4} arc={20} duration={FLY_MS} calm={calm}>
+              <Arrive key={d.tile} from={thrownFrom} scale={1.15} arc={8} duration={THROW_MS} calm={calm}>
                 <Tile tile={d.tile} width={size} lit testID="mahjong-last-discard" />
               </Arrive>
             ) : (
@@ -247,7 +253,7 @@ const SideRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, w
         return (
           <View key={d.tile} style={[styles.spot, { left: at.x, top: at.y }]}>
             {isLast(lastDiscard, index, d.tile) ? (
-              <Arrive from={{ x: side === "left" ? -70 : 70, y: 0 }} scale={1.4} arc={20} duration={FLY_MS} calm={calm}>
+              <Arrive from={{ x: side === "left" ? -70 : 70, y: 0 }} scale={1.15} arc={8} duration={THROW_MS} calm={calm}>
                 <Upright tile={d.tile} width={size} turn={turn} lit testID="mahjong-last-discard" />
               </Arrive>
             ) : (
@@ -327,16 +333,10 @@ const Callout = ({ hand, names, calm }: { hand: HandView; names: readonly string
   );
 };
 
-const Centre = ({ hand, forCoins }: { hand: HandView & { minFaan: number }; forCoins: boolean }) => (
-  <View style={[styles.centre, { width: CENTRE }]} testID="mahjong-compass">
-    <Text style={styles.centreWind}>{windBadge(hand.roundWind)}</Text>
-    <Text style={styles.centreLeft} accessibilityLabel={`${hand.wallLeft} tiles left in the wall`} testID="mahjong-wall-left">
-      {hand.wallLeft}
-    </Text>
-    <Text style={[styles.centreStake, forCoins && styles.centreCoins]} testID="mahjong-stakes" accessibilityLabel={`${forCoins ? "For SOW coins" : "For points"}, ${hand.minFaan} faan to win`}>
-      {forCoins ? "🪙" : "pts"}
-    </Text>
-    <Text style={styles.centreStake}>{`≥${hand.minFaan}`}</Text>
+/** The table's stakes, small, beside its name in the top bar: coins or points, and the faan a win needs. */
+const Stakes = ({ forCoins, minFaan }: { forCoins: boolean; minFaan: number }) => (
+  <View style={styles.stakes} accessible accessibilityLabel={`${forCoins ? "For SOW coins" : "For points"}, ${minFaan} faan to win`} testID="mahjong-stakes">
+    <Text style={[styles.stakesText, forCoins && styles.centreCoins]}>{`${forCoins ? "🪙 " : ""}min ${minFaan} faan`}</Text>
   </View>
 );
 
@@ -406,7 +406,7 @@ type Choices = ReturnType<typeof claimChoices>;
  * turn. The chips float, see-through, over your own discards (never the
  * pile the claimed tile is in), so they take no row of their own.
  */
-const Actions = ({ hand, mySeat, choices, focus, busy, size, onFocus, onMove }: { hand: HandView; mySeat: number; choices: Choices | null; focus: string | null; busy: boolean; size: number; onFocus: (key: string) => void; onMove: (move: Move) => void }) => {
+const Actions = ({ hand, mySeat, choices, focus, busy, size, picked, onFocus, onMove }: { hand: HandView; mySeat: number; choices: Choices | null; focus: string | null; busy: boolean; size: number; picked: number | null; onFocus: (key: string) => void; onMove: (move: Move) => void }) => {
   const mine = hand.mine;
   const stage = hand.stage;
   if (!mine || busy) return null;
@@ -440,9 +440,18 @@ const Actions = ({ hand, mySeat, choices, focus, busy, size, onFocus, onMove }: 
       </View>
     );
   }
-  if (stage.kind === "turn" && stage.seat === mySeat && (mine.win || mine.kongs.length > 0)) {
+  if (stage.kind === "turn" && stage.seat === mySeat && (mine.win || mine.kongs.length > 0 || picked !== null)) {
     return (
       <View style={styles.actionRow} testID="mahjong-turn-actions">
+        {/* The tile you've picked goes when you say so: a tap only picks, or puts back. */}
+        {picked !== null ? (
+          <Chip tone="primary" size={size} onPress={() => onMove({ kind: "discard", tile: picked })} testID="mahjong-discard" a11y={`Discard ${tileLabel(picked)}`}>
+            <View style={styles.chowTiles}>
+              <Text style={[words, { color: m.shout }]}>Discard</Text>
+              <Tile tile={picked} width={tileWidth} />
+            </View>
+          </Chip>
+        ) : null}
         {mine.win ? (
           <Chip tone="win" size={size} onPress={() => onMove({ kind: "win" })} testID="mahjong-self-win" a11y={`Hu, ${mine.win.faan} faan`}>
             <View style={styles.huRow}>
@@ -470,40 +479,72 @@ const Actions = ({ hand, mySeat, choices, focus, busy, size, onFocus, onMove }: 
  * with the beat, so the whole hand says it's your go; the drawn tile keeps
  * its lit edge on top of that, and the picked one its own bigger glow.
  */
-const HandTile = ({ tile, width, lifted, lit, enabled, drawn, drawnFrom, dealing, calm, onTap, onSlide, onSlideDown, beat }: { tile: number; width: number; lifted: boolean; lit: boolean; enabled: boolean; drawn: boolean; drawnFrom: { x: number; y: number }; dealing: boolean; calm: boolean; onTap: () => void; onSlide: () => void; onSlideDown: () => void; beat: SharedValue<number> | null }) => {
+const HandTile = ({ tile, width, lifted, lit, enabled, drawn, drawnFrom, dealing, calm, onTap, onSlide, onSlidePick, onSlideDown, onHold, beat }: { tile: number; width: number; lifted: boolean; lit: boolean; enabled: boolean; drawn: boolean; drawnFrom: { x: number; y: number }; dealing: boolean; calm: boolean; onTap: () => void; onSlide: () => void; onSlidePick: () => void; onSlideDown: () => void; onHold: (held: boolean) => void; beat: SharedValue<number> | null }) => {
   const [lift] = useState(() => new Animated.Value(0));
   const taken = useRef({ dx: 0, dy: 0 });
-  const live = useRef({ enabled, onSlide, onSlideDown });
+  // When this tile's last slide ended: on the web the tile's press still fires as the finger lifts inside it, and that tap mustn't undo the slide.
+  const slidAt = useRef(0);
+  const live = useRef({ enabled, lifted, onSlide, onSlidePick, onSlideDown, onHold });
   useEffect(() => {
-    live.current = { enabled, onSlide, onSlideDown };
+    live.current = { enabled, lifted, onSlide, onSlidePick, onSlideDown, onHold };
   });
   // eslint-disable-next-line react-hooks/refs -- the ref is read only inside the gesture callbacks, never while rendering
   const [responder] = useState(() =>
     PanResponder.create({
       // Up or down, a slide is the tile's: a slide down must never end as a tap, which on a picked tile would discard it.
+      // Pressing the picked tile holds it from the start, before the hand's scrub is asked about the first move (see useScrub).
+      onStartShouldSetPanResponderCapture: () => {
+        if (live.current.enabled && live.current.lifted) live.current.onHold(true);
+        return false;
+      },
+      // The picked tile takes a drag any way it goes; any other tile only one mostly up or down (sideways is the scrub's).
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        const takes = live.current.enabled && startsSlide(g.dx, g.dy);
+        const takes = live.current.enabled && (startsSlide(g.dx, g.dy) || (live.current.lifted && Math.hypot(g.dx, g.dy) > 10));
         // The responder counts from here once it has the touch; keep how far the slide had already gone.
-        if (takes) taken.current = { dx: g.dx, dy: g.dy };
+        if (takes) {
+          taken.current = { dx: g.dx, dy: g.dy };
+          // While this tile is held, the hand's sideways scrub stays out of it (see useScrub).
+          live.current.onHold(true);
+        }
         return takes;
       },
       onPanResponderMove: (_, g) => lift.setValue(Math.min(0, slideSoFar(taken.current, g).dy)),
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
         lift.setValue(0);
+        live.current.onHold(false);
+        slidAt.current = Date.now();
         if (!live.current.enabled) return;
         const { dx, dy } = slideSoFar(taken.current, g);
-        if (isSlideUp(dx, dy)) live.current.onSlide();
-        else if (isSlideDown(dx, dy)) live.current.onSlideDown();
+        const action = slideAction(dx, dy);
+        if (action === "discard") live.current.onSlide();
+        else if (action === "pick") live.current.onSlidePick();
+        else if (action === "unpick") live.current.onSlideDown();
       },
-      onPanResponderTerminate: () => lift.setValue(0),
+      onPanResponderTerminate: () => {
+        lift.setValue(0);
+        live.current.onHold(false);
+      },
     })
   );
   return (
-    <Arrive from={drawn ? drawnFrom : dealing ? { x: 0, y: -90 } : { x: 0, y: 0 }} scale={drawn ? 0.7 : 1} duration={drawn ? FLY_MS : 240} calm={calm || (!drawn && !dealing)} style={{ ...(drawn ? { marginLeft: DRAWN_GAP } : {}), ...(lifted ? { zIndex: 2 } : {}) }}>
+    <Arrive from={drawn || dealing ? drawnFrom : { x: 0, y: 0 }} scale={drawn || dealing ? 0.6 : 1} duration={drawn ? FLY_MS : 260} calm={calm || (!drawn && !dealing)} style={{ ...(drawn ? { marginLeft: DRAWN_GAP } : {}), ...(lifted ? { zIndex: 2 } : {}) }}>
       <Animated.View style={{ transform: [{ translateY: lift }] }} {...responder.panHandlers}>
         {beat && !lifted ? <Glow beat={beat} style={{ ...styles.turnGlow, borderRadius: Math.max(3, width * 0.2) }} testID="mahjong-turn-glow" /> : null}
-        <Tile tile={tile} width={width} lifted={lifted} lit={lit} onPress={enabled ? onTap : undefined} testID={`mahjong-tile-${tile}`} />
+        <Tile
+          tile={tile}
+          width={width}
+          lifted={lifted}
+          lit={lit}
+          onPress={
+            enabled
+              ? () => {
+                  if (Date.now() - slidAt.current > SLID_TAP_MS) onTap();
+                }
+              : undefined
+          }
+          testID={`mahjong-tile-${tile}`}
+        />
       </Animated.View>
     </Arrive>
   );
@@ -524,7 +565,7 @@ type HandShape = { rows: readonly (readonly number[])[]; size: number; drawn: nu
  * The measurement comes back later, so the tile under the finger is picked
  * again once it's in, in case the hand had moved since the last one.
  */
-const useScrub = (shape: HandShape, onPick: (tile: number) => void, enabled: boolean) => {
+const useScrub = (shape: HandShape, onPick: (tile: number) => void, enabled: boolean, held: { current: boolean }) => {
   const rowViews = useRef<(ViewInstance | null)[]>([]);
   const rowBoxes = useRef<({ key: string } & Box)[]>([]);
   const live = useRef({ shape, onPick, enabled });
@@ -558,6 +599,7 @@ const useScrub = (shape: HandShape, onPick: (tile: number) => void, enabled: boo
     });
   };
   const pickAt = (pageX: number, pageY: number) => {
+    if (held.current) return;
     finger.current = { x: pageX, y: pageY };
     const tile = tileUnder(rects(), pageX, pageY);
     if (tile !== null) live.current.onPick(tile);
@@ -565,7 +607,13 @@ const useScrub = (shape: HandShape, onPick: (tile: number) => void, enabled: boo
   // eslint-disable-next-line react-hooks/refs -- the refs are read only inside the gesture callbacks, never while rendering
   const [responder] = useState(() =>
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => live.current.enabled && startsScrub(g.dx, g.dy),
+      // Each touch starts with nothing held; the tile it lands on, asked after this, holds itself if it's the picked one.
+      onStartShouldSetPanResponderCapture: () => {
+        held.current = false;
+        return false;
+      },
+      // Never while a tile is held: dragging a tile (one being slid, or the picked one) over the others mustn't lift them.
+      onMoveShouldSetPanResponderCapture: (_, g) => live.current.enabled && !held.current && startsScrub(g.dx, g.dy),
       onPanResponderGrant: (_, g) => {
         measure();
         pickAt(g.x0, g.y0);
@@ -839,6 +887,8 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   const inRow = row !== null && !row.above;
   const rowLead = inRow ? ROW_PLATE + ROW_GAP + (myRun.tiles === 0 ? 0 : meldLength(myRun, myMeld) + ROW_GAP) : 0;
   const [chosen, setSelected] = useState<{ tile: number; step: number } | null>(null);
+  // A tile of yours being slid up or down: the hand's sideways scrub leaves the other tiles alone meanwhile.
+  const held = useRef(false);
   const [focused, setFocused] = useState<{ key: string; step: number } | null>(null);
   const [confirmingHand, setConfirmingHand] = useState<number | null>(null);
   const [zoom, setZoom] = useState<{ seat: number; hand: number } | null>(null);
@@ -881,17 +931,19 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
     (tile) => {
       if (myTurn && (chosen?.tile !== tile || chosen.step !== hand.step)) setSelected({ tile, step: hand.step });
     },
-    myTurn
+    myTurn,
+    held
   );
   const discard = (tile: number) => {
     if (!myTurn) return;
     setSelected(null);
     onMove({ kind: "discard", tile });
   };
+  // A tap picks a tile, or puts the picked one back; the Discard chip (or a slide up) lets it go.
   const pick = (tile: number) => {
     if (!myTurn) return;
-    if (selected === tile) discard(tile);
-    else setSelected({ tile, step: hand.step });
+    const next = tapPick(selected, tile);
+    setSelected(next === null ? null : { tile: next, step: hand.step });
   };
   const question = leaveQuestion(stage.kind, mySeat !== null, forCoins, giveUpCost);
   const leave = () => {
@@ -928,6 +980,9 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   // B's pile and yours take the height of the size they're drawn at (it may be kept smaller than this split's), and the middle the rest.
   const acrossHeight = acrossHeightOf(sizes.across);
   const middle = Math.max(0, region - 2 * acrossHeight - 2 * TABLE_GAP);
+  // The wall's size: CENTRE on a phone, bigger on a big screen, never taller than the middle of the table.
+  const wallAt = Math.max(CENTRE, Math.min(layout.wall, middle - 4));
+  const kongCount = hand.seats.reduce((n, s) => n + s.melds.filter((meld) => meld.type === "kong").length, 0);
   // Where tiles fly from, roughly: the wall (the compass) for your draw, and each seat for its discard.
   const mineTopHeight = Math.max(34, myMeld * TILE_RATIO + 4);
   const handTop = inRow ? 0 : mineTopHeight + MINE_GAP;
@@ -936,7 +991,10 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   const lastRowWidth = lastRow.length * (handSize + HAND_GAP) + DRAWN_GAP;
   // The hand is centred in what's left of its row after your plate and melds (sideways), and the compass is mid-table.
   const handBox = layout.inner - rowLead;
-  const drawnFrom = { x: layout.inner / 2 - (rowLead + (handBox + lastRowWidth) / 2 - handSize / 2), y: -compassAbove };
+  const wallMiddle = { x: layout.inner / 2 - (rowLead + (handBox + lastRowWidth) / 2 - handSize / 2), y: -compassAbove };
+  // A draw comes off its own stack of the wall (the one just taken), not the wall's middle.
+  const stackAt = hand.last?.kind === "draw" ? stackOffset(frontSpot({ dealer: hand.dealer, breakAt: hand.breakAt, n: frontTaken(hand.wallLeft, kongCount) - 1 }), viewer, wallAt) : { x: 0, y: 0 };
+  const drawnFrom = { x: wallMiddle.x + stackAt.x, y: wallMiddle.y + stackAt.y };
   const fromSeat = { mine: { x: 0, y: handTop + acrossHeight / 2 }, across: { x: 0, y: -(ACROSS_SEAT_HEIGHT / 2 + acrossHeight / 2) } };
   const plate = (i: number, vertical: boolean) => (
     <SeatPlate seat={seats[i]} index={i} hand={hand} look={lookOf(seats[i])} active={active === i} concealed={concealedOf(i)} nameOf={nameOf} said={saidOf(seats[i])} emote={actOf(seats[i])} forCoins={forCoins} vertical={vertical} inward={i === right ? "left" : "right"} below={sideways && i === across} onOpen={setZoomed} />
@@ -949,6 +1007,25 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   );
   const riverProps = (i: number) => ({ seat: hand.seats[i], index: i, name: names[i], lastDiscard, from: stage.kind === "claim" && stage.from === i, calm, onOpen: setZoomed });
   const intro_ = stage.kind === "intro";
+  // The wall: tiles gone from the front (the deal and each draw) and from the back (a kong's replacement). Mid-deal it empties as the tiles go out.
+  const front = intro !== null && !calm ? dealtSoFar(hand.dealer, (intro - INTRO.deal) / (INTRO.dealt - INTRO.deal)) : frontTaken(hand.wallLeft, kongCount);
+  const drewNow = hand.last?.kind === "draw" ? hand.last : null;
+  const tableWall = (size: number) => (
+    <TableWall
+      size={size}
+      dealer={hand.dealer}
+      breakAt={hand.breakAt}
+      front={front}
+      back={backTaken(kongCount)}
+      viewer={viewer}
+      roundWind={intro_ ? null : windBadge(hand.roundWind)}
+      wallLeft={intro !== null ? WALL_TILES - front : hand.wallLeft}
+      taken={drewNow ? frontSpot({ dealer: hand.dealer, breakAt: hand.breakAt, n: front - 1 }) : null}
+      takenKey={drewNow ? `${handNo}:${drewNow.step}` : null}
+      calm={calm}
+      testID="mahjong-compass"
+    />
+  );
   const title = isMahjongTable(table) ? MAHJONG_TABLE_NAMES[table] : "Mahjong";
   const subtitle = `${roundWords(hand.roundWind)}, hand ${handNo}`;
   const timerWho = stage.kind === "claim" ? (choices ? "Claim?" : "Claims") : active === null ? "" : active === mySeat ? "You" : names[active];
@@ -989,6 +1066,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
             </Text>
           </View>
           {sideways ? acrossSeat : null}
+          <Stakes forCoins={forCoins} minFaan={minFaan} />
           {sideways && timer ? <View style={styles.timerInBar}>{timer}</View> : null}
           {mySeat === null ? (
             <View style={styles.watchPill} testID="mahjong-watch-pill">
@@ -1022,7 +1100,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
                 {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(across)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.across} />}
                 <View style={[styles.middle, { height: middle }]}>
                   {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(left)} size={sizes.side} width={layout.sideWidth} height={middle} side="left" />}
-                  <View style={[styles.centreBox, { width: CENTRE }]}>{intro_ ? null : <Centre hand={{ ...hand, minFaan }} forCoins={forCoins} />}</View>
+                  <View style={[styles.centreBox, { width: layout.wall }]}>{intro_ ? null : tableWall(wallAt)}</View>
                   {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(right)} size={sizes.side} width={layout.sideWidth} height={middle} side="right" />}
                 </View>
                 {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(viewer)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.mine} />}
@@ -1031,14 +1109,14 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
               {/* Over your own pile, across the table's whole width (not just its centre, where A's and C's newest discards are), so even on an iPhone SE the big chips fit in one row. */}
               {mySeat !== null && !intro_ ? (
                 <View style={[styles.actionsOver, { minHeight: acrossHeight }]} pointerEvents="box-none">
-                  <Actions hand={hand} mySeat={mySeat} choices={choices} focus={focusKey} busy={busy} size={sideways ? claimChipHeightSideways(screenHeight) : claimChipHeight(layout.inner)} onFocus={(key) => setFocused({ key, step: hand.step })} onMove={onMove} />
+                  <Actions hand={hand} mySeat={mySeat} choices={choices} focus={focusKey} busy={busy} picked={selected} size={sideways ? claimChipHeightSideways(screenHeight) : claimChipHeight(layout.inner)} onFocus={(key) => setFocused({ key, step: hand.step })} onMove={onMove} />
                 </View>
               ) : null}
             </View>
           ) : null}
           {intro_ ? (
             <View style={styles.introOver} pointerEvents="none">
-              <Intro dice={hand.dice} breakAt={hand.breakAt} dealer={hand.dealer} dealerName={names[hand.dealer]} until={stage.until} now={now} calm={calm} />
+              <Intro dice={hand.dice} dealer={hand.dealer} dealerName={names[hand.dealer]} viewer={viewer} wall={tableWall} until={stage.until} now={now} calm={calm} />
             </View>
           ) : null}
         </View>
@@ -1089,7 +1167,13 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
                       calm={calm}
                       onTap={() => pick(tile)}
                       onSlide={() => discard(tile)}
+                      onSlidePick={() => {
+                        if (myTurn) setSelected({ tile, step: hand.step });
+                      }}
                       onSlideDown={() => setSelected(null)}
+                      onHold={(on) => {
+                        held.current = on;
+                      }}
                       beat={myTurn ? beat : null}
                     />
                   ))}
@@ -1193,10 +1277,8 @@ const styles = StyleSheet.create({
   sideRiver: { borderRadius: 6 },
   spot: { position: "absolute" },
   riverFrom: { backgroundColor: m.litSoft },
-  centre: { alignItems: "center", gap: 2, paddingVertical: 6, borderRadius: 12, backgroundColor: m.chip },
-  centreWind: { fontSize: 14, fontWeight: "800", color: m.muted },
-  centreLeft: { fontFamily: fonts.display, fontSize: 18, color: m.text, fontVariant: ["tabular-nums"] },
-  centreStake: { fontSize: 11, fontWeight: "800", color: m.muted },
+  stakes: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: m.chip },
+  stakesText: { fontSize: 11, fontWeight: "800", color: m.muted },
   centreCoins: { color: m.win },
   timerAt: { position: "absolute", left: PAD, right: PAD },
   timer: { alignItems: "flex-end" },

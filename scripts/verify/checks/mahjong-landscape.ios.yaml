@@ -17,6 +17,28 @@ onFlowComplete:
 # pixels, so the table looks turned in the file. Your hand is one row along
 # the long edge with your plate and melds beside it, clear of the Dynamic
 # Island and the home bar; B and the clock sit in the top bar.
+# Either way up, a tapped tile brings the Discard button, the middle of the
+# table is a small wall (no count) and the stakes are in the top bar.
+- openLink: "theshedmobile://world?preview=mahjong-turn"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-table
+    timeout: 60000
+- assertVisible:
+    id: mahjong-stakes
+- assertVisible:
+    id: mahjong-compass
+- tapOn:
+    id: "mahjong-tile-.*"
+    index: 2
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: mahjong-discard
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-picked-upright"
 - openLink: "theshedmobile://world?preview=mahjong-turn-sideways"
 - waitForAnimationToEnd:
     timeout: 5000
@@ -36,6 +58,10 @@ onFlowComplete:
     id: "mahjong-tile-.*"
     index: 2
     retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: mahjong-discard
+    timeout: 5000
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-picked"

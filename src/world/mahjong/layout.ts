@@ -72,9 +72,13 @@ export const tableLayout = (screenWidth: number, screenHeight: number, sideways 
   // A's and C's seat columns run the table's full height; B's and your discards sit between them.
   const side = sideways ? SIDE_COLUMN_WIDE : SIDE_COLUMN;
   const centre = inner - 2 * (side + TABLE_GAP);
-  const sideWidth = Math.floor((centre - CENTRE - 2 * TABLE_GAP) / 2);
-  return { width, inner, hand, handTwo, oneRow, zoom, side, centre, sideWidth, sideways, myMeld: sideways ? rowMeld(hand) : clamp(Math.round(hand * 0.7), 14, 36) };
+  const wall = wallSize(inner);
+  const sideWidth = Math.floor((centre - wall - 2 * TABLE_GAP) / 2);
+  return { width, inner, hand, handTwo, oneRow, zoom, side, centre, wall, sideWidth, sideways, myMeld: sideways ? rowMeld(hand) : clamp(Math.round(hand * 0.7), 14, 36) };
 };
+
+/** The wall in the middle: CENTRE across on a phone, bigger on a tablet or a desktop window (up to 120). */
+const wallSize = (inner: number) => clamp(Math.round(inner * 0.11), CENTRE, 120);
 
 /** Sideways, a meld of yours beside a hand of `size` tiles. */
 const rowMeld = (size: number) => Math.max(14, Math.round(size * ROW_MELD));

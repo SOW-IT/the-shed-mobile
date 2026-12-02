@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botSeatUnder, isSlideDown, isSlideUp, mahjongTags, mahjongTap, slideSoFar, startsScrub, startsSlide, tableToWatch, takeoverSeats, tileUnder, type TableSummary } from "./tap";
+import { botSeatUnder, isSlideDown, isSlideUp, mahjongTags, mahjongTap, SLIDE_TO_DISCARD, SLIDE_TO_PICK, slideAction, slideSoFar, startsScrub, startsSlide, tableToWatch, tapPick, takeoverSeats, tileUnder, type TableSummary } from "./tap";
 
 const seat = (kind: "empty" | "human" | "bot", member: string | null = null, name = "") => ({ kind, member, name, away: false });
 const table = (phase: TableSummary["phase"], seats: TableSummary["seats"]): TableSummary => ({ id: "t1", table: "mahjong-a", phase, seats });
@@ -56,14 +56,14 @@ describe("the World's tags for mahjong players", () => {
 
 describe("sliding a tile up to discard", () => {
   it("needs a clear upward travel", () => {
-    expect(isSlideUp(0, -40)).toBe(true);
+    expect(isSlideUp(0, -52)).toBe(true);
     expect(isSlideUp(10, -60)).toBe(true);
-    expect(isSlideUp(0, -30)).toBe(false);
+    expect(isSlideUp(0, -40)).toBe(false);
     expect(isSlideUp(0, 60)).toBe(false);
   });
 
   it("never counts a sideways or sloppy move", () => {
-    expect(isSlideUp(50, -45)).toBe(false);
+    expect(isSlideUp(50, -55)).toBe(false);
     expect(isSlideUp(-80, -50)).toBe(false);
     expect(startsSlide(30, -12)).toBe(false);
     expect(startsSlide(2, -4)).toBe(false);
@@ -83,9 +83,9 @@ describe("sliding a tile up to discard", () => {
   it("counts the whole slide, adding what it had gone when the tile took the touch to what it reports after", () => {
     // On iOS a 60 point flick: taken at 26, reported 34 since.
     expect(slideSoFar({ dx: 1, dy: 26 }, { dx: 0, dy: 34 })).toEqual({ dx: 1, dy: 60 });
-    const up = slideSoFar({ dx: 0, dy: -14 }, { dx: 2, dy: -30 });
+    const up = slideSoFar({ dx: 0, dy: -14 }, { dx: 2, dy: -40 });
     expect(isSlideUp(up.dx, up.dy)).toBe(true);
-    expect(isSlideUp(2, -30)).toBe(false);
+    expect(isSlideUp(2, -40)).toBe(false);
   });
 
   it("leaves no drag past the thresholds to end as a tap: it's a slide or a scrub", () => {
@@ -94,6 +94,44 @@ describe("sliding a tile up to discard", () => {
     }
     expect(startsSlide(30, -30)).toBe(true);
     expect(startsScrub(24, -18)).toBe(true);
+  });
+});
+
+describe("what letting go of a slid tile does", () => {
+  it("a slide well up discards, a nudge up picks, and a smaller one does nothing", () => {
+    expect(slideAction(0, -SLIDE_TO_DISCARD)).toBe("discard");
+    expect(slideAction(0, -SLIDE_TO_DISCARD + 1)).toBe("pick");
+    expect(slideAction(0, -SLIDE_TO_PICK)).toBe("pick");
+    expect(slideAction(0, -SLIDE_TO_PICK + 1)).toBeNull();
+    expect(slideAction(0, 0)).toBeNull();
+  });
+
+  it("any slide down puts the tile back, a short one or a long one", () => {
+    expect(slideAction(0, 11)).toBe("unpick");
+    expect(slideAction(0, 60)).toBe("unpick");
+  });
+
+  it("leaves a slide that's mostly sideways to the scrub", () => {
+    expect(slideAction(40, -20)).toBeNull();
+    expect(slideAction(-60, 30)).toBeNull();
+  });
+
+  it("keeps picking and discarding far enough apart to feel different", () => {
+    expect(SLIDE_TO_PICK).toBeLessThan(SLIDE_TO_DISCARD);
+    expect(SLIDE_TO_DISCARD - SLIDE_TO_PICK).toBeGreaterThanOrEqual(30);
+    // A nudge is still more than the wobble a tap has (startsSlide takes over past 10).
+    expect(SLIDE_TO_PICK).toBeGreaterThan(10);
+  });
+});
+
+describe("tapping a tile of yours on your turn", () => {
+  it("picks it, and a tap on the picked one puts it back instead of discarding it", () => {
+    expect(tapPick(null, 5)).toBe(5);
+    expect(tapPick(5, 5)).toBeNull();
+  });
+
+  it("moves the pick to another tile", () => {
+    expect(tapPick(5, 9)).toBe(9);
   });
 });
 
