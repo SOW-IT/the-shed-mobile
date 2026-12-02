@@ -1,7 +1,7 @@
 import { fixedColours } from "@/theme";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 
-const MARK = require("../../../assets/images/mark-dark.png");
+const MARK = require("../../../assets/images/mark-dark.png") as ImageSourcePropType;
 const coin = fixedColours.games.coin;
 
 export const GoldCoin = ({ size }: { size: number }) => (

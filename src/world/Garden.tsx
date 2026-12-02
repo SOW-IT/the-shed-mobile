@@ -29,7 +29,7 @@ import {
 } from "@shared/world";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
@@ -66,6 +66,7 @@ import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/t
 import { myPoseLabel } from "./myPose";
 import { bubbleAge, mouthAt, nextFlapAt, talkAge } from "./talk";
 import { BALL_PLACE, BALL_RADIUS, ballAt, KICK_GAP_MS, KICK_TAP_REACH, KICK_TOUCH, kickDirection, restingBall, type Ball, type RollingBall } from "@shared/ball";
+import { webStyle } from "@/lib/webOnly";
 
 type GardenPerson = {
   memberId: string;
@@ -450,7 +451,7 @@ export const Garden = ({
     !p.muted && p.typing !== undefined && now - p.typing < TYPING_MS && (!p.say || p.say.at < p.typing) ? p.typing : undefined
   );
   // Who's standing at the arcade, and on which of its spots (arcadeSpots.ts).
-  const arcadeSpots = people.map((p, i) => {
+  const arcadeSpots = people.map((_p, i) => {
     const pose = poses[i];
     if (place !== "garden" || !pose || pose.walking || sitting[i]) return null;
     return arcadeSpotAt(pose);
@@ -1379,7 +1380,7 @@ const penScreens = (cam: ReturnType<typeof makeCamera>): Record<BuildingId, PenS
   return { coop: one("coop"), barn: one("barn") };
 };
 
-const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingId, PenScreen>, yard: GardenYard, x: number, y: number, live: boolean): Hit | null => {
+const yardAtScreen = (_cam: ReturnType<typeof makeCamera>, pens: Record<BuildingId, PenScreen>, yard: GardenYard, x: number, y: number, live: boolean): Hit | null => {
   for (const id of BUILDING_IDS) {
     const pen = pens[id];
     const { box } = pen;
@@ -1515,7 +1516,7 @@ const TAP_SLOP = 10;
  * select text. react-native-web passes these through; React Native's types
  * don't list them.
  */
-const noBrowserGestures = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as unknown as ViewStyle;
+const noBrowserGestures = webStyle(Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {});
 
 /** Height of an ask card, for stacking them. */
 const PROMPT_HEIGHT = 128;

@@ -440,7 +440,7 @@ const autoDir = (state: SnakesState): Dir | null => {
 };
 
 /** How many squares are open from `cell`, the snake's body where it is. */
-const roomAfter = (state: SnakesState, cell: number, blocked: Uint8Array) => {
+const roomAfter = (_state: SnakesState, cell: number, blocked: Uint8Array) => {
   const seen = flood(cell, blocked);
   let count = 0;
   for (let i = 0; i < CELLS; i++) count += seen[i];

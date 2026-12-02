@@ -14,11 +14,11 @@ import {
 
 const play = (game: LocalCafeGame, moves: number[]) => moves.reduce(playLocal, game);
 
-const offlineSources = import.meta.glob(["./cafeLocal.ts", "../../components/games/CafeTableGames.tsx", "../../components/games/cafe/CafeParts.tsx", "../../components/games/cafe/CafeBoards.tsx", "../../components/games/cafe/BoardTouch.tsx", "./cafePick.ts"], {
+const offlineSources = import.meta.glob<string>(["./cafeLocal.ts", "../../components/games/CafeTableGames.tsx", "../../components/games/cafe/CafeParts.tsx", "../../components/games/cafe/CafeBoards.tsx", "../../components/games/cafe/BoardTouch.tsx", "./cafePick.ts"], {
   query: "?raw",
   import: "default",
   eager: true,
-}) as Record<string, string>;
+});
 
 describe("a pass-and-play game", () => {
   test("Player 1 starts and turns alternate", () => {

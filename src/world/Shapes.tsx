@@ -4,6 +4,7 @@ import { QUAD_SIZE, quadMatrix } from "./camera";
 import { flatPieces, parallelogramWarp } from "./flatQuad";
 import type { Prim } from "./gardenScene";
 import { shade } from "./palette";
+import { webMatrix3d } from "@/lib/webOnly";
 
 /**
  * The transform that warps a quad into place. iOS takes a 16-value `matrix`;
@@ -14,7 +15,7 @@ export const quadTransform = (q: readonly { x: number; y: number }[]) => {
   if (Platform.OS === "android") return parallelogramWarp(q) ?? HIDDEN;
   const matrix = quadMatrix(q);
   // react-native-web reads the key; React Native's types only know `matrix`.
-  return Platform.OS === "web" ? [{ matrix3d: matrix } as unknown as { matrix: number[] }] : [{ matrix }];
+  return Platform.OS === "web" ? [webMatrix3d(matrix)] : [{ matrix }];
 };
 
 const HIDDEN = [{ scale: 0 }];

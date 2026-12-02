@@ -1,7 +1,6 @@
 import { useConvexAuth, useQuery } from "convex/react";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { api } from "../../../convex/_generated/api";
-import { Id } from "../../../convex/_generated/dataModel";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { EmptyState, LoadingState, Screen } from "@/components/ui";
 
@@ -11,7 +10,7 @@ export default function RequestRedirectScreen() {
   const me = useQuery(api.directory.me);
   const request = useQuery(
     api.requests.get,
-    id ? { requestId: id as Id<"requests"> } : "skip"
+    id ? { requestId: id } : "skip"
   );
 
   if (!authLoading && !isAuthenticated) {

@@ -661,7 +661,7 @@ const ReceiptSheet = ({
               })
             }
             onForget={(id) =>
-              void forgetAccount({ id }).catch((e) => setError(errorMessage(e)))
+              void forgetAccount({ id }).catch((e: unknown) => setError(errorMessage(e)))
             }
           />
           <Field

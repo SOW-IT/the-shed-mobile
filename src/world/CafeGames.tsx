@@ -976,10 +976,10 @@ export const CafeLayer = ({
             challenge={challenge}
             look={lookOf(challenge.other)}
             now={now}
-            onPick={(kind) => void games.pick(challenge.id as Id<"cafeChallenges">, kind).then(say)}
+            onPick={(kind) => void games.pick(challenge.id, kind).then(say)}
             onAnswer={(accept) => {
               if (!accept) hide(challenge);
-              void games.respond(challenge.id as Id<"cafeChallenges">, accept).then(say);
+              void games.respond(challenge.id, accept).then(say);
             }}
           />
         </View>

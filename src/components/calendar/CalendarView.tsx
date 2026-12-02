@@ -27,7 +27,6 @@ import { togglePicked } from "@shared/churches";
 import { ChromeScreen } from "@/components/ChromeScreen";
 import { useBottomLift } from "@/components/nav/tabBarShown";
 import { useWideLayout } from "@/components/nav/layout";
-import type { Id } from "../../../convex/_generated/dataModel";
 import { type AttendanceDraft, CreateEventSheet } from "@/components/attendance/CreateEventSheet";
 import { CalendarEntrySheet, type EditableEntry } from "@/components/calendar/CalendarEntrySheet";
 import { CATEGORY_COLOURS, eventColour } from "@/components/calendar/categoryColours";
@@ -381,7 +380,7 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
         : event.canEdit
           ? () =>
               setEditing({
-                id: event.id as Id<"calendarEntries">,
+                id: event.id,
                 name: event.name,
                 dateStart: event.dateStart,
                 dateEnd: event.dateEnd,

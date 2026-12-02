@@ -1,10 +1,11 @@
 import { Children, ReactNode, useEffect, useState } from "react";
-import { Animated, Easing, Image, Modal, Platform, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle } from "react-native";
+import { Animated, Easing, Image, Modal, Platform, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle, type ImageSourcePropType } from "react-native";
 import Reanimated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming, Easing as ReanimatedEasing } from "react-native-reanimated";
 import { USE_NATIVE_DRIVER, durations, typography, useAppTheme } from "@/theme";
 import { keyed } from "@/lib/listKeys";
 import { touchBoundary } from "@shared/modalTouches";
 import { styles } from "./styles";
+import { webStyle } from "@/lib/webOnly";
 
 const ReanimatedImage = Reanimated.createAnimatedComponent(Image);
 
@@ -23,12 +24,12 @@ const webLoop = (
   ms: number,
   timing: string
 ): ViewStyle =>
-  ({
+  webStyle({
     animationKeyframes: frames,
     animationDuration: `${ms}ms`,
     animationTimingFunction: timing,
     animationIterationCount: "infinite",
-  }) as unknown as ViewStyle;
+  });
 
 const SPIN_MS = 1200;
 const PULSE_MS = 650;
@@ -268,8 +269,8 @@ type SpinnerProps = { size?: number; onDark?: boolean };
 
 // 256 px copies of the splash marks: the spinner is at most 64 pt, and
 // the 1024 px originals cost about 4 MB of decoded bitmap each.
-const spinnerImage = (dark: boolean) =>
-  dark ? require("../../../assets/images/spinner-dark.png") : require("../../../assets/images/spinner.png");
+const spinnerImage = (dark: boolean): ImageSourcePropType =>
+  dark ? (require("../../../assets/images/spinner-dark.png") as ImageSourcePropType) : (require("../../../assets/images/spinner.png") as ImageSourcePropType);
 
 /** On web the turn is a CSS animation, so a spinner left on screen costs no JavaScript. */
 const WebSpinner = ({ size = 64, onDark }: SpinnerProps) => {
