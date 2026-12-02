@@ -148,8 +148,13 @@ export default defineSchema({
     email: v.string(),
     platform: v.union(v.literal("ios"), v.literal("android")),
     version: v.string(),
+    // The store build it runs (iOS build number, Android version code), when
+    // the app can tell: what a minimum store build would block.
+    build: v.optional(v.number()),
     seenAt: v.number(),
-  }).index("by_email_and_platform", ["email", "platform"]),
+  })
+    .index("by_email_and_platform", ["email", "platform"])
+    .index("by_seenAt", ["seenAt"]),
 
   // Each person's best run of each offline mini-game, for its leaderboard.
   // Shed World, the Garden (convex/world.ts). Storage grows with the people
@@ -184,7 +189,10 @@ export default defineSchema({
     pingAt: v.optional(v.number()),
   })
     .index("by_roomId", ["roomId"])
-    .index("by_email", ["email"]),
+    .index("by_email", ["email"])
+    // The earliest arrival still in the World: join and leave lines they can
+    // see aren't deleted.
+    .index("by_joinedAt", ["joinedAt"]),
 
   // Each member's latest walk, emote and line: upserted, never appended. The
   // rate-limit buckets live here too, so checking one writes nothing.
@@ -299,7 +307,10 @@ export default defineSchema({
   })
     .index("by_roomId_and_at", ["roomId", "at"])
     .index("by_roomId_and_email_and_at", ["roomId", "email", "at"])
-    .index("by_at", ["at"]),
+    .index("by_at", ["at"])
+    // Join and leave lines by age, for deleting old ones. Lines people said
+    // have no kind, so no range of this index can reach them.
+    .index("by_kind_and_at", ["kind", "at"]),
 
   // A look someone saved in the character editor, kept across visits. The
   // roster reads it, so a save shows on everyone's screen with no new query.
@@ -341,6 +352,10 @@ export default defineSchema({
     // The place someone was in when they went to a home, where its door
     // takes them back. Kept after they leave the World.
     homeFrom: v.optional(v.string()),
+    // When their visit to the World began. Coming back within the leave
+    // grace carries it on, so the join and leave lines they could see
+    // (convex/world.ts, comingShown) stay. Missing on rows from before it.
+    arrivedAt: v.optional(v.number()),
   })
     .index("by_email", ["email"])
     .index("by_lastSeenAt", ["lastSeenAt"]),
@@ -721,6 +736,11 @@ export default defineSchema({
     // The version the store has live, looked up hourly (iOS only: Google Play
     // has no dependable public lookup).
     storeLive: v.optional(v.string()),
+    // The oldest store build allowed (iOS build number, Android version code),
+    // and the version that build shipped with: iOS enforces it only once
+    // storeLive reaches that version (shared/appLinks.ts, minimumBuildInForce).
+    minimumBuild: v.optional(v.number()),
+    minimumBuildVersion: v.optional(v.string()),
   }).index("by_platform", ["platform"]),
 
   lastSeen: defineTable({

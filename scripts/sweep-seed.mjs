@@ -188,6 +188,15 @@ if (hasTable("worldChat")) {
   importTables(chatHistoryRows(now, { roomId, memberId }), "--replace");
 }
 
+// A minimum store build in force on iOS (build 65, with the App Store live on
+// its version), for verify's update-blocker check: a dev app asking as build
+// 64 (`?storeBuild=64`) gets the blocker. Apps that send no build, as every
+// other check's does, are unaffected.
+if (schema.includes("minimumBuild:")) {
+  run("appInstalls:recordStoreVersion", { platform: "ios", version: "2.14.90" });
+  run("appInstalls:setUpdatePolicy", { platform: "ios", minimumBuild: 65 });
+}
+
 const seeded = {
   year,
   eventId,

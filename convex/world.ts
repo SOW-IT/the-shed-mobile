@@ -8,6 +8,8 @@ import {
   CHAT_LOG_SIZE,
   CHAT_KEEP_MS,
   CHAT_PAGE,
+  COMINGS_KEEP_MS,
+  COMINGS_SHOWN_MS,
   CHAT_ROOM_CAP,
   CHAT_ROOM_CAP_MS,
   SAY_KEEP_MS,
@@ -223,7 +225,7 @@ const visitorOf = (ctx: Ctx, email: string) =>
 
 type LeftAt = { lastPlace: Place; lastX: number; lastZ: number };
 
-const markSeen = async (ctx: MutationCtx, email: string, name: string, now: number, leftAt?: LeftAt) => {
+const markSeen = async (ctx: MutationCtx, email: string, name: string, now: number, leftAt?: LeftAt | { arrivedAt: number }) => {
   const row = await visitorOf(ctx, email);
   if (row) await ctx.db.patch("worldVisitors", row._id, { name, lastSeenAt: now, ...leftAt });
   else await ctx.db.insert("worldVisitors", { email, name, lastSeenAt: now, ...leftAt });
@@ -595,7 +597,10 @@ export const join = mutation({
     const email = await requireEmail(ctx);
     const now = Date.now();
     const backyardKnown = args.backyard === true;
-    const quietReturn = backWithinGrace(await visitorOf(ctx, email), now);
+    const lastVisit = await visitorOf(ctx, email);
+    const quietReturn = backWithinGrace(lastVisit, now);
+    // Back within the grace, it's the same visit: it keeps its arrival.
+    const arrivedAt = quietReturn ? (lastVisit?.arrivedAt ?? now) : now;
     let member = await memberByEmail(ctx, email);
     if (member && !(await stateOf(ctx, member._id))) {
       await removeMember(ctx, member);
@@ -629,7 +634,7 @@ export const join = mutation({
         email,
         name: await nameFor(ctx, email),
         look: withHeight((await savedLook(ctx, email))?.look ?? lookFor(email), email),
-        joinedAt: now,
+        joinedAt: arrivedAt,
         ...(back && back.place !== WORLD_PLACE ? { place: back.place } : {}),
       });
       await ctx.db.insert("worldState", {
@@ -645,7 +650,7 @@ export const join = mutation({
       member = (await ctx.db.get("worldMembers", memberId))!;
       await cafeMoved(ctx, email, room._id, now);
       await mahjongMoved(ctx, email, room._id, now);
-      await markSeen(ctx, email, member.name, now);
+      await markSeen(ctx, email, member.name, now, { arrivedAt });
       if (!quietReturn) await addChatLine(ctx, speakerOf(member), joinedLine(member), now);
     } else {
       // Another tab or device joining the same member: count the visit.
@@ -1529,7 +1534,14 @@ const chatLineValidator = v.object({
  * Where an older page starts: just before this line (by time, then by when
  * it was written), or with no `id`, at and before `at`.
  */
-const chatCursorValidator = v.object({ at: v.number(), id: v.optional(v.id("worldChat")) });
+const chatCursorValidator = v.object({
+  at: v.number(),
+  id: v.optional(v.id("worldChat")),
+  // The line's _creationTime, so the page after it starts in the right place
+  // even once the line is gone (an old join or leave line, deleted). Older
+  // apps send cursors without it.
+  seq: v.optional(v.number()),
+});
 /** A page that stops on a line you can't see says only which minute it stopped in. */
 const HIDDEN_CURSOR_MS = 60_000;
 
@@ -1562,6 +1574,19 @@ const chatReader = async (ctx: Ctx, roomId: Id<"worldRooms">, me: Doc<"worldMemb
 };
 
 /**
+ * Whether a row that passed chatReader shows to `me`: lines people said
+ * always do; a join or leave line only from COMINGS_SHOWN_MS before they
+ * came into the World. The cutoff is fixed by their arrival, so a line
+ * that came in while they're here never goes from under them, and pages
+ * fetched later agree with the live log. A released app needs nothing new:
+ * it just gets fewer of these lines.
+ */
+const comingShown = (me: Doc<"worldMembers">) => {
+  const from = me.joinedAt - COMINGS_SHOWN_MS;
+  return (row: Doc<"worldChat">) => row.kind === undefined || row.at >= from;
+};
+
+/**
  * The room's latest lines, newest first: the live end of the log. `after`
  * keeps it to the lines since then, so a new line re-reads only those.
  */
@@ -1573,6 +1598,7 @@ export const chatLog = query({
     if (!me) return null;
     const cap = limit === undefined || !Number.isFinite(limit) ? CHAT_LOG_SIZE : Math.min(CHAT_LOG_SIZE, Math.max(1, Math.floor(limit)));
     const see = await chatReader(ctx, roomId, me);
+    const shown = comingShown(me);
     const oldest = Date.now() - CHAT_KEEP_MS;
     const rows = ctx.db
       .query("worldChat")
@@ -1586,7 +1612,7 @@ export const chatLog = query({
     for await (const row of rows) {
       if (lines.length === cap || scanned++ === CHAT_SCAN) break;
       const line = await see(row);
-      if (line) lines.push(line);
+      if (line && shown(row)) lines.push(line);
     }
     return lines;
   },
@@ -1611,12 +1637,14 @@ export const chatPage = query({
     const oldest = Date.now() - CHAT_KEEP_MS;
     if (before.at <= oldest) return { lines: [], next: null };
     const see = await chatReader(ctx, roomId, me);
+    const shown = comingShown(me);
     // Lines written in the same millisecond as the cursor's come first, the
     // ones written before it; then everything older.
     const from = before.id === undefined ? null : await ctx.db.get("worldChat", before.id);
+    const seq = from ? (from.at === before.at ? from._creationTime : undefined) : before.id === undefined ? undefined : before.seq;
     const same = ctx.db
       .query("worldChat")
-      .withIndex("by_at", (q) => (from?.at === before.at ? q.eq("at", before.at).lt("_creationTime", from._creationTime) : q.eq("at", before.at)))
+      .withIndex("by_at", (q) => (seq !== undefined ? q.eq("at", before.at).lt("_creationTime", seq) : q.eq("at", before.at)))
       .order("desc");
     const older = ctx.db
       .query("worldChat")
@@ -1626,13 +1654,15 @@ export const chatPage = query({
     let scanned = 0;
     let last: { row: Doc<"worldChat">; seen: boolean } | null = null;
     const ats: number[] = [];
-    const nextFrom = (stop: NonNullable<typeof last>) => {
-      if (stop.seen) return { at: stop.row.at, id: stop.row._id };
+    type Cursor = { at: number; id?: Id<"worldChat">; seq?: number };
+    const exactly = (row: Doc<"worldChat">): Cursor => ({ at: row.at, id: row._id, seq: row._creationTime });
+    const nextFrom = (stop: NonNullable<typeof last>): Cursor => {
+      if (stop.seen) return exactly(stop.row);
       const minute = Math.ceil(stop.row.at / HIDDEN_CURSOR_MS) * HIDDEN_CURSOR_MS;
       // The next page reads again what this one read in that minute. Only if
       // that was all of it would it never move on; then the exact line it is.
       const again = ats.filter((at) => at <= minute).length;
-      return minute < before.at && again < ats.length ? { at: minute } : { at: stop.row.at, id: stop.row._id };
+      return minute < before.at && again < ats.length ? { at: minute } : exactly(stop.row);
     };
     for (const rows of [same, older]) {
       for await (const row of rows) {
@@ -1641,7 +1671,9 @@ export const chatPage = query({
         ats.push(row.at);
         const line = await see(row);
         last = { row, seen: line !== null };
-        if (line && line.id !== before.id) lines.push(line);
+        // An old join or leave line is skipped but isn't secret, so the
+        // page can still stop on it exactly.
+        if (line && line.id !== before.id && shown(row)) lines.push(line);
       }
     }
     return { lines, next: null };
@@ -2239,6 +2271,51 @@ const purgeOldChat = async (ctx: MutationCtx, now: number) => {
   return old.length === CHAT_PURGE_BATCH;
 };
 
+/** Join and leave lines deleted per kind per run; a full batch schedules another run straight away. */
+const COMINGS_PURGE_BATCH = 100;
+
+/**
+ * Deletes join and leave lines nobody can see any more: older than
+ * COMINGS_KEEP_MS, and older than the window of whoever has been in the
+ * World longest (chatLog shows them lines from COMINGS_SHOWN_MS before they
+ * came in). Reads only rows with kind "join" or "leave" by the
+ * `by_kind_and_at` index, oldest first, a batch of each; a line someone
+ * said has no kind, so it is never read here, let alone deleted. Says
+ * whether more may be left.
+ */
+const purgeOldComings = async (ctx: MutationCtx, now: number) => {
+  const earliest = await ctx.db.query("worldMembers").withIndex("by_joinedAt").first();
+  // Someone who left inside the leave grace may come back to the same visit.
+  const returning = await ctx.db
+    .query("worldVisitors")
+    .withIndex("by_lastSeenAt", (q) => q.gt("lastSeenAt", now - LEAVE_GRACE_MS))
+    .take(COMINGS_PURGE_BATCH);
+  const arrivals = [earliest?.joinedAt, ...returning.map((row) => row.arrivedAt)].filter((at): at is number => at !== undefined);
+  const before = Math.min(now - COMINGS_KEEP_MS, ...arrivals.map((at) => at - COMINGS_SHOWN_MS));
+  let more = false;
+  for (const kind of ["join", "leave"] as const) {
+    const old = await ctx.db
+      .query("worldChat")
+      .withIndex("by_kind_and_at", (q) => q.eq("kind", kind).lt("at", before))
+      .take(COMINGS_PURGE_BATCH);
+    for (const row of old) {
+      if (row.kind === kind) await ctx.db.delete("worldChat", row._id);
+    }
+    if (old.length === COMINGS_PURGE_BATCH) more = true;
+  }
+  return more;
+};
+
+/** Carries on deleting old join and leave lines until none are left. */
+export const purgeComings = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (await purgeOldComings(ctx, Date.now())) await ctx.scheduler.runAfter(0, internal.world.purgeComings, {});
+    return null;
+  },
+});
+
 /** Carries on deleting expired chat lines until none are left. */
 export const purgeChat = internalMutation({
   args: {},
@@ -2269,20 +2346,31 @@ export const clearSays = internalMutation({
 
 /**
  * When the sweeper next needs to run: soon while anyone is in, at the next
- * expiry while only chat lines or kept rate limits are left, or never.
+ * expiry while only chat lines (join and leave lines go first) or kept rate
+ * limits are left, or never.
  */
 const nextSweep = async (ctx: MutationCtx, now: number): Promise<number | undefined> => {
   if ((await ctx.db.query("worldPresence").first()) !== null) return now + SWEEP_EVERY_MS;
   const chat = await ctx.db.query("worldChat").withIndex("by_at").first();
   const kept = await ctx.db.query("worldThrottle").withIndex("by_at").first();
-  const due = [chat && chat.at + CHAT_KEEP_MS, kept && kept.at + THROTTLE_KEEP_MS].filter((at): at is number => typeof at === "number");
+  // Only with no member left is age all that holds a join or leave line
+  // back; waking for one a member still holds would wake again and again.
+  const anyone = (await ctx.db.query("worldMembers").first()) !== null;
+  const comings = anyone
+    ? []
+    : await Promise.all(
+        (["join", "leave"] as const).map((kind) => ctx.db.query("worldChat").withIndex("by_kind_and_at", (q) => q.eq("kind", kind)).first())
+      );
+  const due = [chat && chat.at + CHAT_KEEP_MS, kept && kept.at + THROTTLE_KEEP_MS, ...comings.map((row) => row && row.at + COMINGS_KEEP_MS)].filter(
+    (at): at is number => typeof at === "number"
+  );
   if (due.length === 0) return undefined;
   return Math.max(Math.min(...due) + 1000, now + SWEEP_EVERY_MS);
 };
 
 /**
  * Removes people who went quiet, old chat lines (from the log and from the
- * bubbles on state rows), kept rate limits and empty rooms. Runs every
+ * bubbles on state rows), join and leave lines nobody can see any more, kept rate limits and empty rooms. Runs every
  * SWEEP_EVERY_MS while anyone is in the world, then once more when the last
  * lines expire, and once a day as a backstop.
  */
@@ -2305,6 +2393,8 @@ export const sweep = internalMutation({
     // only ages lines out: reading every room's week each run would cost
     // far more than the lines do.
     if (await purgeOldChat(ctx, now)) await ctx.scheduler.runAfter(0, internal.world.purgeChat, {});
+    // Join and leave lines go much sooner, once nobody in the World can see them.
+    if (await purgeOldComings(ctx, now)) await ctx.scheduler.runAfter(0, internal.world.purgeComings, {});
     // A line someone said long ago stays on their state row until they say
     // another; take it off once it's past SAY_KEEP_MS.
     if (await clearOldSays(ctx, now)) await ctx.scheduler.runAfter(0, internal.world.clearSays, {});

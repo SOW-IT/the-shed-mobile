@@ -209,6 +209,8 @@ describe("over-the-air versions", () => {
       recommended: "2.12.20",
       latestOta: "2.12.40",
       message: null,
+      minimumBuild: null,
+      minimumBuildVersion: null,
     });
     await t.mutation(internal.appInstalls.setUpdatePolicy, { platform: "ios", latestOta: null });
     expect((await policy(t)).map(({ latestOta }) => latestOta)).toEqual([undefined]);
@@ -354,5 +356,157 @@ describe("the top bar's Update button, end to end", () => {
   test("a platform with no store lookup (Android): the hand-set recommended version decides", async () => {
     expect(await topBar({ installed: "2.11.10", recommended: "2.14.90", fetchable: false })).toBe("store");
     expect(await topBar({ installed: "2.11.10", recommended: "2.11.10", latestOta: "2.14.94", fetchable: false })).toBeNull();
+  });
+});
+
+// The minimum store build (2 Dec 2026): build 65 (2.14.90) waits for the App
+// Store while build 64 phones run today's update, so they report 2.14.10x and
+// `minimum` can't hold them back.
+describe("minimum store build", () => {
+  const TODAY = "2.14.106";
+  const setBuild = (t: Awaited<ReturnType<typeof seeded>>, args: Record<string, unknown>) =>
+    t.mutation(internal.appInstalls.setUpdatePolicy, { platform: "ios", ...args });
+  const status = (
+    t: Awaited<ReturnType<typeof seeded>>,
+    build: number | undefined,
+    platform: "ios" | "android" = "ios",
+    ota = true
+  ) =>
+    t.query(api.appInstalls.updateStatus, {
+      platform,
+      version: TODAY,
+      ...(ota ? { ota: true as const } : {}),
+      ...(build === undefined ? {} : { build }),
+    });
+  const liveIos = async () => {
+    const t = await seeded();
+    await t.mutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version: "2.14.90" });
+    await setBuild(t, { minimumBuild: 65 });
+    return t;
+  };
+
+  test("an older build than the minimum is required to go to the store, whatever its over-the-air version", async () => {
+    const t = await liveIos();
+    expect(await status(t, 64)).toMatchObject({ status: "required", belowMinimumBuild: true });
+    expect(await status(t, 64, "ios", false)).toEqual({
+      status: "required",
+      latest: "2.14.90",
+      message: null,
+      belowMinimumBuild: true,
+    });
+  });
+
+  test("never blocks the minimum build or a newer one", async () => {
+    const t = await liveIos();
+    for (const build of [65, 66, 120]) {
+      const answer = await status(t, build);
+      expect(answer.status).toBe("ok");
+      expect(answer).not.toHaveProperty("belowMinimumBuild");
+    }
+  });
+
+  test("apps that send no build (released before it, web, dev, staging, unknown builds) are answered exactly as before", async () => {
+    const t = await liveIos();
+    expect(await status(t, undefined, "ios", false)).toEqual({ status: "ok", latest: "2.14.90", message: null });
+    expect(await status(t, undefined)).toEqual({
+      status: "ok",
+      latest: "2.14.90",
+      message: null,
+      storeVersion: "2.14.90",
+      storeLive: "2.14.90",
+      latestOta: null,
+    });
+  });
+
+  test("iOS: nothing changes until the App Store has that build's version live", async () => {
+    const t = await seeded();
+    await setBuild(t, { minimumBuild: 65 });
+    expect((await status(t, 64)).status).toBe("ok");
+    await t.mutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version: "2.11.10" });
+    expect((await status(t, 64)).status).toBe("ok");
+    await t.mutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version: "2.14.90" });
+    expect((await status(t, 64)).status).toBe("required");
+  });
+
+  test("Android: in force as soon as it's set, as there's no store lookup", async () => {
+    const t = await seeded();
+    await t.mutation(internal.appInstalls.setUpdatePolicy, { platform: "android", minimumBuild: 59 });
+    expect(await status(t, 55, "android")).toMatchObject({ status: "required", belowMinimumBuild: true });
+    expect((await status(t, 59, "android")).status).toBe("ok");
+    expect((await status(t, 55)).status).toBe("ok");
+  });
+
+  test("setting it to null lifts the blocker on the open query at once", async () => {
+    const t = await liveIos();
+    const watched = () => status(t, 64);
+    expect((await watched()).status).toBe("required");
+    expect(await setBuild(t, { minimumBuild: null })).toMatchObject({ minimumBuild: null, minimumBuildVersion: null });
+    expect((await watched()).status).toBe("ok");
+  });
+
+  test("other settings leave it alone", async () => {
+    const t = await liveIos();
+    await setBuild(t, { recommended: "2.14.90", message: "Please update" });
+    expect(await status(t, 64)).toMatchObject({ status: "required", message: "Please update" });
+  });
+
+  test("refuses a value that isn't a positive whole number", async () => {
+    const t = await seeded();
+    for (const minimumBuild of [0, -3, 64.5, Number.NaN]) {
+      await expect(setBuild(t, { minimumBuild })).rejects.toThrow(/whole number above 0/);
+    }
+    await expect(
+      t.mutation(api.appInstalls.report, { platform: "ios", version: TODAY, build: 0 })
+    ).resolves.toBeNull();
+    await expect(
+      asUser(t, EVA).mutation(api.appInstalls.report, { platform: "ios", version: TODAY, build: 1.5 })
+    ).rejects.toThrow(/isn't a store build/);
+  });
+
+  test("iOS needs the version the build shipped with, and it must agree with the known builds", async () => {
+    const t = await seeded();
+    expect(await setBuild(t, { minimumBuild: 65 })).toMatchObject({ minimumBuild: 65, minimumBuildVersion: "2.14.90" });
+    await expect(setBuild(t, { minimumBuild: 66 })).rejects.toThrow(/pass minimumBuildVersion/);
+    await expect(setBuild(t, { minimumBuild: 65, minimumBuildVersion: "2.14.91" })).rejects.toThrow(/shipped with 2.14.90/);
+    await expect(setBuild(t, { minimumBuild: 66, minimumBuildVersion: "soon" })).rejects.toThrow(/isn't an app version/);
+    expect(await setBuild(t, { minimumBuild: 66, minimumBuildVersion: "2.15.0" })).toMatchObject({
+      minimumBuild: 66,
+      minimumBuildVersion: "2.15.0",
+    });
+  });
+
+  test("Android refuses a minimum newer than any build the app can recognise, and a version to wait for", async () => {
+    const t = await seeded();
+    const android = (args: Record<string, unknown>) =>
+      t.mutation(internal.appInstalls.setUpdatePolicy, { platform: "android", ...args });
+    await expect(android({ minimumBuild: 60 })).rejects.toThrow(/can't recognise Android builds after 59/);
+    await expect(android({ minimumBuild: 59, minimumBuildVersion: "2.14.104" })).rejects.toThrow(/leave minimumBuildVersion out/);
+    expect(await android({ minimumBuild: 59 })).toMatchObject({ minimumBuild: 59, minimumBuildVersion: null });
+  });
+
+  test("installs report their build, and installsByBuild counts the last 30 days per build", async () => {
+    const t = await seeded();
+    await asUser(t, EVA).mutation(api.appInstalls.report, { platform: "ios", version: TODAY, build: 64 });
+    await asUser(t, ADMIN).mutation(api.appInstalls.report, { platform: "ios", version: TODAY, build: 65 });
+    await asUser(t, ADMIN).mutation(api.appInstalls.report, { platform: "android", version: TODAY, build: 55 });
+    await asUser(t, "old@sow.org.au").mutation(api.appInstalls.report, { platform: "ios", version: "2.11.10" });
+    await asUser(t, "gone@sow.org.au").mutation(api.appInstalls.report, { platform: "ios", version: TODAY, build: 63 });
+    await t.run(async (ctx) => {
+      const gone = await ctx.db
+        .query("appInstalls")
+        .withIndex("by_email_and_platform", (q) => q.eq("email", "gone@sow.org.au").eq("platform", "ios"))
+        .unique();
+      await ctx.db.patch("appInstalls", gone!._id, { seenAt: Date.now() - 31 * 24 * 60 * 60 * 1000 });
+    });
+    expect(await t.query(internal.appInstalls.installsByBuild, {})).toEqual([
+      { platform: "android", build: 55, installs: 1 },
+      { platform: "ios", build: null, installs: 1 },
+      { platform: "ios", build: 64, installs: 1 },
+      { platform: "ios", build: 65, installs: 1 },
+    ]);
+    // An app reporting without a build (an older bundle on the same phone) clears the last one.
+    await asUser(t, EVA).mutation(api.appInstalls.report, { platform: "ios", version: "2.11.10" });
+    const rows = await t.run((ctx) => ctx.db.query("appInstalls").collect());
+    expect(rows.find((r) => r.email === EVA)?.build).toBeUndefined();
   });
 });

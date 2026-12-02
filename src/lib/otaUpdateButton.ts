@@ -194,3 +194,31 @@ export const previewFromSearch = (search: string | undefined): UpdateButtonPrevi
 export const startPreview = (preview: UpdateButtonPreview | null): void => {
   if (preview && preview.phase !== "idle") setPhase(preview.phase);
 };
+
+type BlockerCheck = {
+  storeOnly: boolean;
+  failed: boolean;
+  route: "restart" | "store" | "wait" | null;
+  message: string | null;
+  version: string | undefined;
+  latest: string | null;
+  storeVersion: string | null;
+  store: string;
+};
+
+/**
+ * The full-screen blocker's text. An install older than the minimum store
+ * build hears that its version is no longer supported and which store to
+ * update in, or the policy's own message when one is set.
+ */
+export const blockerText = (check: BlockerCheck): string => {
+  if (check.storeOnly) {
+    return check.message ?? `This version of The SHED is no longer supported. Update in the ${check.store} to keep using it.`;
+  }
+  if (check.failed) return "The update didn't download. Check your connection and try again.";
+  if (check.route === "restart") {
+    return `This version (${check.version}) is no longer supported. Version ${check.latest ?? "the latest version"} is ready: restart The SHED to start using it.`;
+  }
+  if (check.message) return check.message;
+  return `This version (${check.version}) is no longer supported. Update to ${check.storeVersion ?? "the latest version"} in the ${check.store} to keep using The SHED.`;
+};
