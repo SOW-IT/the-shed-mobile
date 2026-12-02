@@ -93,6 +93,11 @@ is for; no check stands in for them.
 
 ## What this PR built
 
+It lands in two PRs, because CodeRabbit reviews at most 100 files: #739 has
+the rules, the baseline and these docs for `convex/`, `shared/` and
+`scripts/`; the next PR stacked on it fixes `src/`, turns the compiler flags
+on and widens the rules to `src/`. The counts below are for both together.
+
 Every check below runs in the commands CI already runs (`npx eslint .
 --max-warnings 0`, `npx tsc --noEmit`, `npx vitest run`), so a local run and
 CI agree.
