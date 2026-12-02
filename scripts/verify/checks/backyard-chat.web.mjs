@@ -160,22 +160,25 @@ try {
   // join line now, and a left line a minute on (by the time the log is paged back).
   const before = await comings(neighbour);
   const visitor = await person(seed.people.finance, "visitor");
-  // Their name as the neighbour's log shows it, from the join line that just came in.
+  // Their name as the neighbour's log shows it, from the join line that just
+  // came in: one more of it than before (a rerun on the same backend has the last run's).
   const visitorJoin = await neighbour.page
     .waitForFunction(
-      (known) =>
-        [...document.querySelectorAll('[data-testid="world-chat-system"]')]
-          .map((line) => line.getAttribute("aria-label") ?? "")
-          .find((label) => label.endsWith(" joined the World") && !known.includes(label)) ?? null,
+      (known) => {
+        const labels = [...document.querySelectorAll('[data-testid="world-chat-system"]')].map((line) => line.getAttribute("aria-label") ?? "");
+        const count = (list, label) => list.filter((one) => one === label).length;
+        return labels.find((label) => label.endsWith(" joined the World") && count(labels, label) > count(known, label)) ?? null;
+      },
       before,
       { timeout: HEAR_MS }
     )
     .then((found) => found.jsonValue(), () => null);
   expect("garden: the visitor's join line didn't come in", visitorJoin !== null);
   const visitorName = visitorJoin?.replace(/ joined the World$/, "") ?? "(no visitor)";
-  await visitor.page.goto(`${BASE}/`);
-  // Leaving the World's screen says goodbye. Should the page close before
-  // that's sent, the sweep notices they went quiet instead, a few minutes on.
+  // Leaving from the menu, as a person would: the app says goodbye (a page
+  // load wouldn't, and the sweep would notice only minutes later).
+  expect("visitor: no Leave in the menu", await menu(visitor, "leave"));
+  await visitor.page.getByTestId("world-leave-confirm").click();
   await visitor.page.getByTestId("world-title").waitFor({ state: "detached" });
   await visitor.page.context().close();
   const visitorLines = Date.now();
@@ -214,9 +217,11 @@ try {
   // The visitor's left line comes a minute after they went.
   await neighbour.page
     .waitForFunction(
-      (name) => [...document.querySelectorAll('[data-testid="world-chat-system"]')].some((line) => (line.getAttribute("aria-label") ?? "").startsWith(`${name} left`)),
-      visitorName,
-      { timeout: Math.max(5_000, visitorLines + 240_000 - Date.now()) }
+      ({ name, known }) =>
+        [...document.querySelectorAll('[data-testid="world-chat-system"]')].filter((line) => (line.getAttribute("aria-label") ?? "").startsWith(`${name} left`)).length >
+        known.filter((label) => label.startsWith(`${name} left`)).length,
+      { name: visitorName, known: before },
+      { timeout: Math.max(5_000, visitorLines + 120_000 - Date.now()) }
     )
     .catch(() => {});
 
@@ -231,7 +236,8 @@ try {
   const old = shown.filter(fromSeed);
   expect(`garden: old join and leave lines showed: ${old.slice(0, 3).join("; ")}`, old.length === 0);
   expect(`garden: the visitor's join line didn't show (${shown.join("; ")})`, shown.includes(`${visitorName} joined the World`));
-  expect(`garden: the visitor's left line didn't show (${shown.join("; ")})`, shown.some((label) => label.startsWith(`${visitorName} left`)));
+  const leftLines = (labels) => labels.filter((label) => label.startsWith(`${visitorName} left`)).length;
+  expect(`garden: the visitor's left line didn't show (${shown.join("; ")})`, leftLines(shown) > leftLines(before));
   await shot(neighbour, "comings");
 
   // Reading old lines: a new one doesn't pull the log down, a cue says it's there.
