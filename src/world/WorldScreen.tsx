@@ -92,6 +92,7 @@ import { useCafe } from "./useCafe";
 import { MahjongLayer } from "./mahjong/MahjongLayer";
 import { mahjongPreviewOf, type MahjongPreview } from "./mahjong/preview";
 import { isSideways } from "./mahjong/layout";
+import { drawnTurned } from "./mahjong/turned";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -544,7 +545,13 @@ export const WorldScreen = ({
   useAnyWayUp(inFront && tableLandscape === "off");
   // A sideways preview forces landscape too, but only while it's the screen in front (like the hold above).
   useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
-  const tableSideways = mahjongCovers && (tableLandscape === "on" || isSideways(screen.width, screen.height));
+  // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
+  // sideways (the app landscape), chat waits behind its button; upright (a tall desktop window with the option on), the bar stays.
+  const tableTurned = mahjongCovers && tableLandscape === "on" && drawnTurned(screen);
+  const tableSideways =
+    mahjongCovers &&
+    !tableTurned &&
+    (isSideways(screen.width, screen.height) || (tableLandscape === "on" && screen.width > screen.height));
   const [tableChat, setTableChat] = useState(false);
   if (!tableSideways && tableChat) setTableChat(false);
   if (editorAsked && me && opening !== "poke") {
@@ -2341,7 +2348,7 @@ export const WorldScreen = ({
             </View>
           </>
         ) : null}
-        {!tableSideways || tableChat ? (
+        {!(tableSideways || tableTurned) || tableChat ? (
           <ChatBar
             keyboardOpen={keyboard.open}
             tray={tray}

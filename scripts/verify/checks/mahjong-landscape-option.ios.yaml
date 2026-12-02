@@ -2,13 +2,20 @@ appId: au.org.sow.theshed
 # The table's "On its side" option is made off at the start: it's kept in
 # the Keychain, which the simulator's app reset leaves alone, so a run that
 # stopped half way could have left it on (flows/mahjong-landscape-off.yaml).
-# The flow turns it off again at its end. Taps at the table wait only 2 s to settle: the
+# The flow turns it off again at its end, and if a step failed before that,
+# onFlowComplete runs the off flow too (a passing run ends on the options
+# with the "off" marker showing, so it skips it). Taps at the table wait only 2 s to settle: the
 # table never stops moving, and a full wait each would run past verify's
 # limit.
 onFlowStart:
   - runFlow: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 onFlowComplete:
+  - runFlow:
+      when:
+        notVisible:
+          id: mahjong-landscape-off
+      file: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 ---
 # The mahjong table's "On its side" option, set from an upright table's

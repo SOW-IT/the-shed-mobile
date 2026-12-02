@@ -46,8 +46,8 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
-const open = async (viewport) => {
-  const context = await browser.newContext({ ...PINNED, viewport, isMobile: true, hasTouch: true });
+const open = async (viewport, touch = true) => {
+  const context = await browser.newContext({ ...PINNED, viewport, isMobile: touch, hasTouch: touch });
   // A browser with touch looks like an iPad, so the page's first load tries to open the app (src/app/+html.tsx).
   await context.addInitScript(() => sessionStorage.setItem("shedAppBounce", "1"));
   const page = await context.newPage();
@@ -312,6 +312,15 @@ const settingTurned = async () => {
     // Scrubbing along the turned hand (down the screen) picks the tile the finger ends on.
     await drag([[0, 12], [0, box.height], [0, box.height * 2]]);
     if ((await picked.count()) !== 1) failures.push(`${name}: scrubbing along the turned hand picked nothing`);
+    // Chatting with the phone on its side, then holding it upright again: the table is drawn turned, so chat closes.
+    await page.setViewportSize({ width: viewport.height, height: viewport.width });
+    await still(page);
+    await page.getByTestId("mahjong-chat").click();
+    if (!(await page.getByPlaceholder(CHAT_BOX).isVisible())) failures.push(`${name}: on its side, the chat button didn't bring the chat bar`);
+    await page.setViewportSize(viewport);
+    await still(page);
+    if (await page.getByPlaceholder(CHAT_BOX).isVisible()) failures.push(`${name}: the chat bar stayed over the table turned upright`);
+    if (await page.getByTestId("mahjong-chat-log").count()) failures.push(`${name}: the chat log stayed over the table turned upright`);
     await setLandscape(page, false);
     if (await page.getByTestId("mahjong-turned").count()) failures.push(`${name}: still turned with the option off`);
     await page.screenshot({ path: `${OUT}/mahjong-landscape-setting-off.png` });
@@ -326,7 +335,8 @@ const settingTurned = async () => {
 /** "On its side" in a desktop window: the sideways table, its hand in one row. */
 const settingDesktop = async () => {
   const name = "setting desktop";
-  const { context, page } = await open({ width: 1280, height: 800 });
+  // A desktop browser: a mouse, not a touch screen.
+  const { context, page } = await open({ width: 1280, height: 800 }, false);
   try {
     await atTable(page, "turn");
     await setLandscape(page, true);
@@ -334,6 +344,12 @@ const settingDesktop = async () => {
     const bottoms = (await boxes(page, '[data-testid^="mahjong-tile-"]')).map((t) => Math.round(t.y + t.height));
     if (Math.max(...bottoms) - Math.min(...bottoms) > 2) failures.push(`${name}: the hand is more than one row`);
     await page.screenshot({ path: `${OUT}/mahjong-landscape-setting-desktop.png` });
+    // A tall desktop window isn't turned either, so the table stays upright and keeps the World's chat bar.
+    await page.setViewportSize({ width: 800, height: 1100 });
+    await page.waitForTimeout(300);
+    if (await page.getByTestId("mahjong-turned").count()) failures.push(`${name}: a tall desktop window is drawn turned`);
+    if (!(await page.getByPlaceholder(CHAT_BOX).isVisible())) failures.push(`${name}: no chat bar in a tall desktop window`);
+    await page.screenshot({ path: `${OUT}/mahjong-landscape-setting-desktop-tall.png` });
   } catch (error) {
     failures.push(`${name}: ${String(error).split("\n")[0]}`);
     await page.screenshot({ path: `${OUT}/failed-mahjong-landscape-setting-desktop.png` }).catch(() => {});
