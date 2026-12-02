@@ -485,6 +485,11 @@ describe("coins", () => {
     expect(table).toMatchObject({ phase: "ended", net: [2, -2, 0, 0] });
     const state = await t.run((ctx) => ctx.db.query("worldState").collect());
     expect(state.some((s) => s.act?.emote === "cheer")).toBe(true);
+    // Anna and Ben both sat the hand: it counts in their head to head, and the bots don't.
+    const [a, b] = [ANNA, BEN].sort();
+    expect(await t.run((ctx) => ctx.db.query("worldVersus").collect())).toMatchObject([
+      { a, b, game: "mahjong", played: 1, aWins: a === ANNA ? 1 : 0, bWins: b === ANNA ? 1 : 0, draws: 0 },
+    ]);
   });
 
   test("nobody pays more than they have", async () => {

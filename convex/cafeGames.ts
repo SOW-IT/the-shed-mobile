@@ -29,6 +29,7 @@ import { DUEL_LOSER_EMOTE, DUEL_WINNER_EMOTE, ROOM_CAP, takeToken, type EmoteId 
 import { cafeBoardValidator, cafeResultValidator, cafeSideValidator } from "./cafeGamesData";
 import { Ctx, optionalEmail, requireEmail } from "./model";
 import { blockedEither, memberByEmail, placeOf, requireMe } from "./world";
+import { countVersus } from "./versus";
 
 type Game = Doc<"cafeGames">;
 type Why = NonNullable<Game["result"]>["why"];
@@ -230,6 +231,7 @@ const bumpVersus = async (ctx: MutationCtx, game: Game, winner: Winner) => {
   const change = winnerEmail === null ? "draws" : winnerEmail === a ? "aWins" : "bWins";
   if (row) await ctx.db.patch("cafeVersus", row._id, { [change]: row[change] + 1 });
   else await ctx.db.insert("cafeVersus", { a, b, aWins: 0, bWins: 0, draws: 0, [change]: 1 });
+  await countVersus(ctx, game.a, game.b, game.kind, winnerEmail === null ? "draw" : { winner: winnerEmail });
 };
 
 const emote = async (ctx: MutationCtx, email: string, roomId: Id<"worldRooms">, id: EmoteId, now: number) => {

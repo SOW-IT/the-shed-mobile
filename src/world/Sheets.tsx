@@ -1,23 +1,34 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Btn, Field, Muted, Sheet } from "@/components/ui";
 import { spacing, typography, useAppTheme } from "@/theme";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { Look } from "@shared/world";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { useWorldName } from "./settings";
 import type { WorldMember } from "./useWorld";
-import { CafeStats } from "./CafeGames";
+import { CafeStats, HeadToHead } from "./CafeGames";
+import { Bust } from "./Overlays";
+import type { VisitButton } from "./visitAsk";
 
 export const problem = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't work. Try again.");
 
 /**
- * Someone you tapped: wave, mute their bubbles for this visit, block them
- * for good, or report them to the leaders.
+ * Someone's profile in the World, from More or the People list: their
+ * character drawn large, where they are, your games against them and their
+ * Café record; then asking to visit their home, inviting them to yours,
+ * playing, and muting, blocking or reporting them.
  */
 export const PersonSheet = ({
   person,
+  where,
+  visit,
+  onVisit,
+  onInvite,
+  onWalkOver,
   safetyOnly = false,
   muted,
   onToggleMute,
@@ -30,7 +41,15 @@ export const PersonSheet = ({
   onDone,
   onBlocked,
 }: {
-  person: Pick<WorldMember, "memberId" | "name"> | null;
+  person: (Pick<WorldMember, "memberId" | "name"> & { look?: Look }) | null;
+  /** Where they are, e.g. "🌳 The Garden". */
+  where?: string | null;
+  /** The door button's words for them, or null when there's no door to ask at. */
+  visit?: VisitButton | null;
+  onVisit?: (to: Id<"worldMembers">, name: string) => void;
+  onInvite?: (to: Id<"worldMembers">, name: string) => void;
+  /** Only for someone in your room. */
+  onWalkOver?: (to: Id<"worldMembers">) => void;
   safetyOnly?: boolean;
   muted: boolean;
   onToggleMute: (memberId: string) => void;
@@ -74,7 +93,7 @@ export const PersonSheet = ({
   const visible = person !== null;
   const name = person ? worldName(person.name) : "";
   return (
-    <Sheet visible={visible} onClose={close} title={name}>
+    <Sheet visible={visible} onClose={close} title={reporting ? name : "Profile"}>
       {reporting ? (
         <View style={styles.stack}>
           <Muted>
@@ -94,6 +113,27 @@ export const PersonSheet = ({
         </View>
       ) : (
         <View style={styles.stack}>
+          <View style={styles.hero} testID="world-profile">
+            {person?.look ? <Bust look={person.look} size={128} /> : null}
+            <Text style={[typography.title, { color: t.text, textAlign: "center" }]} testID="world-profile-name">
+              {name}
+            </Text>
+            {where ? <Muted>{where}</Muted> : null}
+          </View>
+          {person && (visit || onInvite || onWalkOver) ? (
+            <View style={styles.actions}>
+              {visit && onVisit ? (
+                <ProfileAction icon="home-outline" label={visit.label} hint={visit.hint} testID="world-profile-visit" onPress={() => onVisit(person.memberId, person.name)} />
+              ) : null}
+              {onInvite ? (
+                <ProfileAction icon="mail-outline" label="Invite" hint={`Invite ${name} to your home`} testID="world-profile-invite" onPress={() => onInvite(person.memberId, person.name)} />
+              ) : null}
+              {onWalkOver ? (
+                <ProfileAction icon="walk-outline" label="Walk over" hint={`Walk over to ${name}`} testID="world-profile-walk" onPress={() => onWalkOver(person.memberId)} />
+              ) : null}
+            </View>
+          ) : null}
+          {person ? <HeadToHead memberId={person.memberId} name={name} testID="world-person-h2h" /> : null}
           {person ? <CafeStats memberId={person.memberId} name={name} testID="world-person-record" /> : null}
           {onSpectate ? (
             <Btn title="Spectate" icon="eye-outline" onPress={onSpectate} />
@@ -161,6 +201,28 @@ export const PersonSheet = ({
   );
 };
 
+/** One of the profile's big square buttons, the HUD's actions at sheet size. */
+const ProfileAction = ({ icon, label, hint, testID, onPress }: { icon: "home-outline" | "mail-outline" | "walk-outline"; label: string; hint: string; testID: string; onPress: () => void }) => {
+  const t = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={hint}
+      testID={testID}
+      style={({ pressed }) => [styles.action, { backgroundColor: t.primarySoft }, pressed && { opacity: 0.7 }]}
+    >
+      <Ionicons name={icon} size={22} color={t.dark ? t.text : t.primary} />
+      <Text style={[typography.caption, { color: t.dark ? t.text : t.primary, fontWeight: "700" }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
+
 const styles = StyleSheet.create({
   stack: { gap: spacing.md, paddingBottom: spacing.lg },
+  hero: { alignItems: "center", gap: spacing.sm },
+  actions: { flexDirection: "row", gap: spacing.sm },
+  action: { flex: 1, minHeight: 64, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 6 },
 });

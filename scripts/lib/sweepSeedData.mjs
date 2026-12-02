@@ -259,6 +259,13 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
     worldWallets: [{ email: admin, balance: 100, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] }],
     worldHomes: [seededHome(admin, now)],
     devotionals: devotionalRows(now),
+    // The admin's games against the leader, for the profile's head to head:
+    // two games counted by kind and three Café games from before that.
+    worldVersus: [
+      { a: admin, b: leader, game: "fourInARow", played: 3, aWins: 2, bWins: 1, draws: 0 },
+      { a: admin, b: leader, game: "mahjong", played: 5, aWins: 1, bWins: 2, draws: 1 },
+    ],
+    cafeVersus: [{ a: admin, b: leader, aWins: 3, bWins: 2, draws: 1 }],
     // Newest first on the board, so the first of the list is pinned last.
     worldNotices: NOTICES.map((notice, i) => ({ authorEmail: admin, authorName: admin, ...notice, _creationTime: now - (i + 1) * DAY })),
     ...backyardRows(now),

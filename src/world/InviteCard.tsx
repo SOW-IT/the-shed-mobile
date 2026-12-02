@@ -100,10 +100,10 @@ export const KnockCard = ({ name, look, onAnswer, onGone }: { name: string; look
   return (
     <HomeCard
       emoji="🚪"
-      text={`${display} wants to visit your home`}
+      text={`${display} would like to visit your home`}
       look={look}
-      yesLabel="Let in"
-      yesHint={`Let ${display} into your home`}
+      yesLabel="Invite"
+      yesHint={`Invite ${display} to your home`}
       yesTestID="world-knock-allow"
       laterTestID="world-knock-later"
       testID="world-knock"

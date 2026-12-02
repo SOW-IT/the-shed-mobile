@@ -493,6 +493,9 @@ describe("account.wipe", () => {
       await ctx.db.insert("cafeVersus", { a: "aaron@sow.org.au", b: GUEST, aWins: 1, bWins: 0, draws: 0 });
       await ctx.db.insert("cafeVersus", { a: GUEST, b: OTHER, aWins: 1, bWins: 0, draws: 0 });
       await ctx.db.insert("cafeVersus", { a: OTHER, b: THIRD, aWins: 0, bWins: 2, draws: 1 });
+      await ctx.db.insert("worldVersus", { a: "aaron@sow.org.au", b: GUEST, game: "mahjong", played: 3, aWins: 1, bWins: 1, draws: 0 });
+      await ctx.db.insert("worldVersus", { a: GUEST, b: OTHER, game: "ticTacToe", played: 1, aWins: 1, bWins: 0, draws: 0 });
+      await ctx.db.insert("worldVersus", { a: OTHER, b: THIRD, game: "mahjong", played: 2, aWins: 0, bWins: 0, draws: 2 });
       return userId;
     });
     await t.mutation(internal.account.wipe, { userId });
@@ -500,6 +503,7 @@ describe("account.wipe", () => {
     await t.run(async (ctx) => {
       expect(await ctx.db.query("cafeRecords").collect()).toMatchObject([{ email: OTHER }]);
       expect(await ctx.db.query("cafeVersus").collect()).toMatchObject([{ a: OTHER, b: THIRD }]);
+      expect(await ctx.db.query("worldVersus").collect()).toMatchObject([{ a: OTHER, b: THIRD }]);
     });
   });
 

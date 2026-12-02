@@ -73,6 +73,7 @@ import {
   isPrivatePlace,
   ARRIVE_NEAR,
   INVITE_MS,
+  KNOCK_AGAIN_MS,
   KNOCK_MS,
   POKE_ARRIVAL_MS,
   type StateBucket,
@@ -1852,29 +1853,87 @@ export const invites = query({
 const INVITES_SHOWN = 5;
 const KNOCKS_SCAN = 50;
 
+/**
+ * Asks someone in the World to invite you to their home, wherever they are.
+ * One open request per pair, none again within KNOCK_AGAIN_MS of the last
+ * (answered or not), and none between people who have blocked each other.
+ * Holding a live invite from them already sends nothing: the reply carries
+ * the invite so the phone takes you there.
+ */
 export const knock = mutation({
   args: { memberId: v.id("worldMembers") },
-  returns: v.union(v.object({ ok: v.literal(true), serverNow: v.number() }), turnedAway, refused),
+  returns: v.union(v.object({ ok: v.literal(true), serverNow: v.number(), invite: v.optional(v.id("worldInvites")) }), turnedAway, refused),
   handler: async (ctx, { memberId }) => {
     const me = await requireMe(ctx);
     const now = Date.now();
     const other = await ctx.db.get("worldMembers", memberId);
     if (!other || (await blockedEither(ctx, me.email, other.email))) return { ok: false as const, reason: "They've left the World.", serverNow: now };
     if (other.email === me.email) return { ok: false as const, reason: "That's you.", serverNow: now };
-    if ((await ownerOf(ctx, other)) !== other.email) return { ok: false as const, reason: "They aren't home right now.", serverNow: now };
     if ((await ownerOf(ctx, me.member)) === other.email) return { ok: false as const, reason: "You're already at their home.", serverNow: now };
-    const token = spend("act", me.state, now);
-    if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
-    await ctx.db.patch("worldState", me.state._id, { actBucket: token.bucket });
-    await touchPresence(ctx, me.member._id, now);
+    const invite = await liveInvite(ctx, other.email, me.email, now);
+    if (invite) return { ok: true as const, serverNow: now, invite: invite._id };
     const found = await ctx.db
       .query("worldKnocks")
       .withIndex("by_owner_and_guest", (q) => q.eq("owner", other.email).eq("guest", me.email))
       .first();
+    const name = shortName(other.name);
+    if (found && found.expiresAt > now) return { ok: false as const, reason: `You've asked ${name} already. Give them a moment to answer.`, serverNow: now };
+    if (found && now < found.at + KNOCK_AGAIN_MS) {
+      const minutes = Math.ceil((found.at + KNOCK_AGAIN_MS - now) / 60_000);
+      return { ok: false as const, reason: `You asked ${name} a little while ago. Try again in ${minutes} min.`, serverNow: now };
+    }
+    const token = spend("act", me.state, now);
+    if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
+    await ctx.db.patch("worldState", me.state._id, { actBucket: token.bucket });
+    await touchPresence(ctx, me.member._id, now);
     const fields = { guestName: me.member.name, at: now, expiresAt: now + KNOCK_MS };
-    if (found) await ctx.db.patch("worldKnocks", found._id, fields);
+    if (found) await ctx.db.patch("worldKnocks", found._id, { ...fields, declined: undefined });
     else await ctx.db.insert("worldKnocks", { owner: other.email, guest: me.email, ...fields });
     return { ok: true as const, serverNow: now };
+  },
+});
+
+const VISIT_ASKS_SHOWN = 10;
+
+/**
+ * The caller's side of visiting homes, for the door button: who in the World
+ * has a live invite out to them, and their requests to visit (open, or
+ * within the wait before asking again). Reads at most INVITES_SHOWN invites
+ * and VISIT_ASKS_SHOWN requests, by the guest's index.
+ */
+export const visits = query({
+  args: {},
+  returns: v.object({
+    invited: v.array(v.object({ memberId: v.id("worldMembers"), inviteId: v.id("worldInvites") })),
+    asked: v.array(v.object({ memberId: v.id("worldMembers"), name: v.string(), at: v.number(), expiresAt: v.number(), declined: v.boolean() })),
+  }),
+  handler: async (ctx) => {
+    const email = await optionalEmail(ctx);
+    if (!email) return { invited: [], asked: [] };
+    const now = Date.now();
+    const invites = await ctx.db
+      .query("worldInvites")
+      .withIndex("by_guest_and_at", (q) => q.eq("guest", email))
+      .order("desc")
+      .take(INVITES_SHOWN);
+    const knocks = await ctx.db
+      .query("worldKnocks")
+      .withIndex("by_guest", (q) => q.eq("guest", email))
+      .take(VISIT_ASKS_SHOWN);
+    const isBlocked = invites.length + knocks.length > 0 ? await loadBlockFilter(ctx, email) : null;
+    const invited = [];
+    for (const row of invites) {
+      if (row.expiresAt <= now || (isBlocked !== null && (await isBlocked(row.owner)))) continue;
+      const owner = await memberByEmail(ctx, row.owner);
+      if (owner) invited.push({ memberId: owner._id, inviteId: row._id });
+    }
+    const asked = [];
+    for (const row of knocks) {
+      if (row.at + KNOCK_AGAIN_MS <= now || (isBlocked !== null && (await isBlocked(row.owner)))) continue;
+      const owner = await memberByEmail(ctx, row.owner);
+      if (owner) asked.push({ memberId: owner._id, name: owner.name, at: row.at, expiresAt: row.expiresAt, declined: row.declined === true });
+    }
+    return { invited, asked };
   },
 });
 
@@ -1912,14 +1971,12 @@ export const answerKnock = mutation({
     const now = Date.now();
     const row = await ctx.db.get("worldKnocks", knockId);
     if (!row || row.owner !== me.email) return { ok: false as const, reason: "That request has gone.", serverNow: now };
+    // Not now: the row stays, already over, so they can't ask again at once (the sweep clears it).
     if (!allow) {
-      await ctx.db.delete("worldKnocks", row._id);
+      if (row.expiresAt > now) await ctx.db.patch("worldKnocks", row._id, { expiresAt: now, declined: true });
       return { ok: true as const, serverNow: now };
     }
-    if (row.expiresAt <= now) {
-      await ctx.db.delete("worldKnocks", row._id);
-      return { ok: false as const, reason: "That request has run out.", serverNow: now };
-    }
+    if (row.expiresAt <= now) return { ok: false as const, reason: "That request has run out.", serverNow: now };
     const guest = await memberByEmail(ctx, row.guest);
     if (!guest || (await blockedEither(ctx, me.email, row.guest))) {
       await ctx.db.delete("worldKnocks", row._id);
@@ -2304,7 +2361,7 @@ export const sweep = internalMutation({
     for (const row of oldInvites) await ctx.db.delete("worldInvites", row._id);
     const oldKnocks = await ctx.db
       .query("worldKnocks")
-      .withIndex("by_expiresAt", (q) => q.lte("expiresAt", now))
+      .withIndex("by_expiresAt", (q) => q.lte("expiresAt", now - KNOCK_AGAIN_MS))
       .take(SWEEP_BATCH);
     for (const row of oldKnocks) await ctx.db.delete("worldKnocks", row._id);
     await dropStaleWatches(ctx, now);

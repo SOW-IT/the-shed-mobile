@@ -6,7 +6,7 @@ import { currentStaffYear } from "./model";
 import { removeFromWorld } from "./world";
 import { START_COINS } from "../shared/coins";
 import { BACK_DOOR, DOOR_CLEAR, FURNITURE, HOME_CAP, HOME_DOOR, footprint, placementProblem } from "../shared/home";
-import { ARRIVE_APART, BUCKETS, HOME_ARRIVAL, INVITE_MS, KNOCK_MS, NPC, POKE_EVERY_MS, POKE_ARRIVAL_MS, ROOM_CAP, WALK_BOUNDS, distance, posAt } from "../shared/world";
+import { ARRIVE_APART, BUCKETS, HOME_ARRIVAL, INVITE_MS, KNOCK_AGAIN_MS, KNOCK_MS, NPC, POKE_EVERY_MS, POKE_ARRIVAL_MS, ROOM_CAP, WALK_BOUNDS, distance, posAt } from "../shared/world";
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -539,19 +539,21 @@ describe("decorating", () => {
 });
 
 describe("asking to visit someone's home", () => {
-  test("you can ask to visit someone who is home, and letting you in sends an invite", async () => {
+  test("you can ask anyone in the World, not only someone at home, and inviting you sends the normal invite", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const ben = asUser(t, BEN);
     const { memberId: annaId } = await anna.mutation(api.world.join, {});
     await ben.mutation(api.world.join, {});
-    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: false, reason: "They aren't home right now." });
-
-    await goTo(t, ANNA, "home");
-    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: true });
+    // Anna is in the Garden, not at home.
+    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toEqual({ ok: true, serverNow: expect.any(Number) });
     const knocks = await anna.query(api.world.knocks, {});
     expect(knocks).toHaveLength(1);
     expect(knocks[0]).toMatchObject({ guestName: expect.any(String), at: expect.closeTo(Date.now(), -2), expiresAt: expect.closeTo(Date.now() + KNOCK_MS, -2) });
+    expect(await ben.query(api.world.visits, {})).toEqual({
+      invited: [],
+      asked: [{ memberId: annaId, name: expect.any(String), at: knocks[0].at, expiresAt: knocks[0].at + KNOCK_MS, declined: false }],
+    });
 
     // Only the homeowner can answer the request.
     expect(await ben.mutation(api.world.answerKnock, { knockId: knocks[0].id, allow: true })).toMatchObject({ ok: false, reason: "That request has gone." });
@@ -560,11 +562,16 @@ describe("asking to visit someone's home", () => {
     expect(await anna.query(api.world.knocks, {})).toEqual([]);
     const [card] = await ben.query(api.world.invites, {});
     expect(card).toMatchObject({ ownerName: expect.any(String) });
+    expect(await ben.query(api.world.visits, {})).toEqual({ invited: [{ memberId: annaId, inviteId: card.id }], asked: [] });
+
+    // Asking again while holding the invite sends nothing and hands the invite back.
+    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toEqual({ ok: true, serverNow: expect.any(Number), invite: card.id });
+    expect(await t.run((ctx) => ctx.db.query("worldKnocks").collect())).toEqual([]);
     expect(await ben.mutation(api.world.travel, { to: "home", invite: card.id })).toMatchObject({ ok: true, place: "home" });
     expect((await memberOf(t, BEN)).room?.owner).toBe(ANNA);
   });
 
-  test("asking works when they are in their backyard, refreshes on repeat, and refuses when you're already there", async () => {
+  test("one open request per pair, then a wait before asking the same person again", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const ben = asUser(t, BEN);
@@ -574,11 +581,18 @@ describe("asking to visit someone's home", () => {
     await goTo(t, ANNA, "backyard");
     expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: true });
     later(5000);
+    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: false, reason: expect.stringContaining("already") });
+    // Unanswered, it runs out, but asking again still waits for KNOCK_AGAIN_MS from the first ask.
+    later(KNOCK_MS);
+    expect(await anna.query(api.world.knocks, {})).toEqual([]);
+    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: false, reason: expect.stringMatching(/Try again in \d+ min/) });
+    expect(await t.run((ctx) => ctx.db.query("worldKnocks").collect())).toHaveLength(1);
+    later(KNOCK_AGAIN_MS);
     expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: true });
     expect(await t.run((ctx) => ctx.db.query("worldKnocks").collect())).toHaveLength(1);
     expect(await ben.mutation(api.world.knock, { memberId: benId })).toMatchObject({ ok: false, reason: "That's you." });
 
-    // Once Ben is in Anna's home (even while Anna is in the backyard), knocking is refused.
+    // Once Ben is in Anna's home (even while Anna is in the backyard), asking is refused.
     const [knock] = await anna.query(api.world.knocks, {});
     await anna.mutation(api.world.answerKnock, { knockId: knock.id, allow: true });
     const [invite] = await ben.query(api.world.invites, {});
@@ -586,7 +600,79 @@ describe("asking to visit someone's home", () => {
     expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: false, reason: "You're already at their home." });
   });
 
-  test("declining clears the request without inviting, and expired or blocked requests are rejected and swept", async () => {
+  test("the act rate limit still applies across different people", async () => {
+    const t = newConvex();
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    const replies = [];
+    for (let i = 0; i < BUCKETS.act.burst + 1; i++) {
+      const { memberId } = await asUser(t, `host${i}@sow.org.au`).mutation(api.world.join, {});
+      replies.push(await ben.mutation(api.world.knock, { memberId }));
+    }
+    expect(replies.at(-1)).toMatchObject({ ok: false, retryInMs: expect.any(Number) });
+  });
+
+  test("Not now invites nobody, shows the asker it wasn't taken up, and keeps the wait", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    const ben = asUser(t, BEN);
+    const { memberId: annaId } = await anna.mutation(api.world.join, {});
+    await ben.mutation(api.world.join, {});
+
+    await ben.mutation(api.world.knock, { memberId: annaId });
+    const [first] = await anna.query(api.world.knocks, {});
+    later(1000);
+    expect(await anna.mutation(api.world.answerKnock, { knockId: first.id, allow: false })).toMatchObject({ ok: true });
+    expect(await anna.query(api.world.knocks, {})).toEqual([]);
+    expect(await ben.query(api.world.invites, {})).toEqual([]);
+    expect((await ben.query(api.world.visits, {})).asked).toMatchObject([{ memberId: annaId, declined: true, expiresAt: expect.closeTo(Date.now(), -2) }]);
+    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: false, reason: expect.stringMatching(/Try again in/) });
+
+    // The sweep keeps it until the wait is over, then clears it.
+    later(KNOCK_AGAIN_MS - 5000);
+    await t.mutation(internal.world.sweep, {});
+    expect(await t.run((ctx) => ctx.db.query("worldKnocks").collect())).toHaveLength(1);
+    later(10_000);
+    expect((await ben.query(api.world.visits, {})).asked).toEqual([]);
+    await t.mutation(internal.world.sweep, {});
+    expect(await t.run((ctx) => ctx.db.query("worldKnocks").collect())).toEqual([]);
+  });
+
+  test("a request released apps send (to someone at home) still shows and answers the old way", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    const ben = asUser(t, BEN);
+    const { memberId: annaId } = await anna.mutation(api.world.join, {});
+    await ben.mutation(api.world.join, {});
+    await goTo(t, ANNA, "home");
+    // An older app sends the same mutation and reads only ok.
+    expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: true });
+    const [knock] = await anna.query(api.world.knocks, {});
+    expect(Object.keys(knock).sort()).toEqual(["at", "expiresAt", "guestName", "id", "look"]);
+    expect(await anna.mutation(api.world.answerKnock, { knockId: knock.id, allow: true })).toMatchObject({ ok: true });
+    expect(await ben.query(api.world.invites, {})).toHaveLength(1);
+  });
+
+  test("visits leaves out the signed out, run-out invites, blocked owners and people who left", async () => {
+    const t = newConvex();
+    expect(await t.query(api.world.visits, {})).toEqual({ invited: [], asked: [] });
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    const { memberId: caraId } = await asUser(t, CARA).mutation(api.world.join, {});
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("worldInvites", { owner: ANNA, ownerName: "Anna", guest: BEN, at: now - INVITE_MS - 1, expiresAt: now - 1 });
+      await ctx.db.insert("worldInvites", { owner: "gone@sow.org.au", ownerName: "Gone", guest: BEN, at: now, expiresAt: now + INVITE_MS });
+      await ctx.db.insert("worldKnocks", { owner: "gone@sow.org.au", guest: BEN, guestName: "Ben", at: now, expiresAt: now + KNOCK_MS });
+      await ctx.db.insert("worldInvites", { owner: CARA, ownerName: "Cara", guest: BEN, at: now, expiresAt: now + INVITE_MS });
+      await ctx.db.insert("worldKnocks", { owner: CARA, guest: BEN, guestName: "Ben", at: now, expiresAt: now + KNOCK_MS });
+    });
+    expect(await ben.query(api.world.visits, {})).toMatchObject({ invited: [{ memberId: caraId }], asked: [{ memberId: caraId, declined: false }] });
+    await asUser(t, CARA).mutation(api.world.block, { memberId: (await memberOf(t, BEN)).member!._id });
+    expect(await ben.query(api.world.visits, {})).toEqual({ invited: [], asked: [] });
+  });
+
+  test("blocked pairs can't ask, and expired requests can't be answered and get swept", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     const ben = asUser(t, BEN);
@@ -596,24 +682,25 @@ describe("asking to visit someone's home", () => {
     await cara.mutation(api.world.join, {});
     await goTo(t, ANNA, "home");
 
-    await ben.mutation(api.world.knock, { memberId: annaId });
-    const [first] = await anna.query(api.world.knocks, {});
-    expect(await anna.mutation(api.world.answerKnock, { knockId: first.id, allow: false })).toMatchObject({ ok: true });
-    expect(await anna.query(api.world.knocks, {})).toEqual([]);
-    expect(await ben.query(api.world.invites, {})).toEqual([]);
-
-    // Blocked guests are hidden from knocks and refused.
+    // Blocked guests are hidden from knocks and refused, whichever of them blocked.
     await ben.mutation(api.world.knock, { memberId: annaId });
     await anna.mutation(api.world.block, { memberId: benId });
     expect(await anna.query(api.world.knocks, {})).toEqual([]);
     expect(await ben.mutation(api.world.knock, { memberId: annaId })).toMatchObject({ ok: false, reason: "They've left the World." });
+    expect(await ben.query(api.world.visits, {})).toEqual({ invited: [], asked: [] });
+    await cara.mutation(api.world.block, { memberId: annaId });
+    expect(await anna.mutation(api.world.knock, { memberId: (await memberOf(t, CARA)).member!._id })).toMatchObject({ ok: false, reason: "They've left the World." });
+    const [blocked] = await cara.query(api.world.myBlocks, {});
+    await cara.mutation(api.world.unblock, { blockId: blocked.id });
 
-    // Expired requests are hidden from knocks, can't be allowed, and get cleaned up by sweep.
+    // Expired requests are hidden from knocks, can't be allowed, and get cleaned up by sweep after the wait.
     await cara.mutation(api.world.knock, { memberId: annaId });
     const [caras] = await anna.query(api.world.knocks, {});
     later(KNOCK_MS + 1);
     expect(await anna.query(api.world.knocks, {})).toEqual([]);
     expect(await anna.mutation(api.world.answerKnock, { knockId: caras.id, allow: true })).toMatchObject({ ok: false, reason: "That request has run out." });
+    expect(await cara.query(api.world.invites, {})).toEqual([]);
+    later(KNOCK_AGAIN_MS);
     await t.mutation(internal.world.sweep, {});
     expect(await t.run((ctx) => ctx.db.query("worldKnocks").collect())).toEqual([]);
   });
