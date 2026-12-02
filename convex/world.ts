@@ -82,6 +82,7 @@ import { accountName, shortName } from "../shared/names";
 import { HOME_CAP, homeObstacles, seatHere, type Placed } from "../shared/home";
 import { BALL_PLACE, ballAt, KICK_GAP_MS, KICK_REACH, kickBall as rollFromKick, kickDirection, restingBall } from "../shared/ball";
 import { sanitizePath } from "../shared/worldPath";
+import { NAP_AFTER_MS } from "../shared/nap";
 import { isGameId, type GameId } from "../shared/games";
 import { gameIdValidator } from "./gameScoreData";
 import { worldAskValidator, worldLookValidator, worldReplyValidator, worldWalkFields, worldWaypointValidator } from "./worldData";
@@ -989,6 +990,30 @@ export const away = mutation({
   },
 });
 
+/** Stamps closer together than this write nothing (see shared/nap.ts). */
+const ACTIVE_DEDUPE_MS = 5000;
+
+/**
+ * "Busy here": the time this person last did something only their own phone
+ * sees, so other phones don't draw them napping. The phone sends it at most
+ * every ACTIVE_STAMP_MS while they're busy, and never while they're still.
+ * The time is clamped to the last NAP_AFTER_MS, and one close to the last
+ * stamp writes nothing.
+ */
+export const active = mutation({
+  args: { at: v.number() },
+  returns: done,
+  handler: async (ctx, { at }) => {
+    const { member, state } = await requireMe(ctx);
+    const now = Date.now();
+    const stamp = Math.round(Math.min(now, Math.max(now - NAP_AFTER_MS, at)));
+    if (state.activeAt !== undefined && stamp - state.activeAt < ACTIVE_DEDUPE_MS) return { ok: true as const, serverNow: now };
+    await ctx.db.patch("worldState", state._id, { activeAt: stamp });
+    await touchPresence(ctx, member._id, now);
+    return { ok: true as const, serverNow: now };
+  },
+});
+
 export const reading = mutation({
   args: { on: v.boolean() },
   returns: done,
@@ -1467,6 +1492,7 @@ export const state = query({
       reading: v.optional(v.boolean()),
       seat: v.optional(v.string()),
       typing: v.optional(v.number()),
+      activeAt: v.optional(v.number()),
     })
   ),
   handler: async (ctx, { memberId }) => {
@@ -1475,10 +1501,10 @@ export const state = query({
     if (!member || !me || (member._id !== me._id && (await blockedEither(ctx, me.email, member.email)))) return null;
     const row = withoutOldSay(await stateOf(ctx, memberId));
     if (!row) return null;
-    const { fromX, fromZ, toX, toZ, startedAt, path, heading, act, say, ask, reply, answered, away: awayAt, reading: readingFlag, seat } = row;
+    const { fromX, fromZ, toX, toZ, startedAt, path, heading, act, say, ask, reply, answered, away: awayAt, reading: readingFlag, seat, activeAt } = row;
     const typingAt = row.typing?.on ? row.typing.at : undefined;
     const playing = await gameOf(ctx, member.email);
-    return { fromX, fromZ, toX, toZ, startedAt, path, heading, act, say, ask, reply, answered, away: awayAt, playing, reading: readingFlag, seat, typing: typingAt };
+    return { fromX, fromZ, toX, toZ, startedAt, path, heading, act, say, ask, reply, answered, away: awayAt, playing, reading: readingFlag, seat, typing: typingAt, activeAt };
   },
 });
 

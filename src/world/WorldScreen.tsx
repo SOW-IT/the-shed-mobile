@@ -55,6 +55,7 @@ import { NoticeBoardPanel } from "./NoticeBoard";
 import { PeoplePanel } from "./People";
 import { Bust, connectionLabel, DevotionalPromptDialog, LeaveDialog, WifiBars, WorldMenu, type MenuEntry } from "./Overlays";
 import { useWorld } from "./useWorld";
+import { useNap } from "./useNap";
 import { useForeground } from "./useForeground";
 import { ChatBar, CHAT_BAR_HEIGHT } from "./ChatBar";
 import { ChatLog } from "./ChatLog";
@@ -546,6 +547,18 @@ export const WorldScreen = ({
 
   const playingNow = playingByPerson(cafe.playing, nameOf);
   const mahjongTagged = mahjongTags(mahjong.tables);
+  // Napping (shared/nap.ts): busy with a menu, decorating, watching a game
+  // or typing keeps you awake; anything you touch wakes you.
+  const nap = useNap({
+    people: world.people,
+    playing: (memberId) => playingNow.tags.has(memberId) || mahjongTagged.has(memberId),
+    engaged: Boolean(
+      watching || mahjongWatch || decorating || editing || typingAt !== null || person || sheet || picking ||
+        tray || guideOpen || peopleOpen || placesOpen || settingsOpen || shopOpen || coinsOpen || boardOpen || bagOpen || arcadeOpen
+    ),
+    serverNow: world.serverNow,
+    enabled: world.status === "in",
+  });
   const botStools = takeoverSeats(mahjong.tables);
   const challengeTo = (to: Id<"worldMembers">, kind: string) => {
     setPicking(null);
@@ -1755,6 +1768,7 @@ export const WorldScreen = ({
         onInvite={invitePerson}
         onAskToVisit={askToVisit}
         playing={playingNow.lines}
+        napping={nap.napping}
         onClose={() => setPeopleOpen(false)}
         pokeListOpen={opening === "poke"}
       />
@@ -1918,7 +1932,13 @@ export const WorldScreen = ({
   if (away) return <View style={styles.fill} />;
 
   return (
-    <View style={styles.fill}>
+    <View
+      style={styles.fill}
+      onStartShouldSetResponderCapture={() => {
+        nap.wake();
+        return false;
+      }}
+    >
       {liveNote}
       <Garden
         people={[
@@ -1940,6 +1960,7 @@ export const WorldScreen = ({
             seat: p.seat,
             typing: p.isMe ? (typingAt ?? undefined) : p.typing,
             playing: playingNow.tags.get(p.memberId) ?? mahjongTagged.get(p.memberId),
+            napping: nap.napping.has(p.memberId),
           })),
           ...(crowdPreview && world.place === "garden" ? ARCADE_CROWD.map((p) => ({ ...p, me: false, muted: false })) : []),
           ...(tablePreview && world.place === "garden" ? TABLE_PREVIEW.map((p) => ({ ...p, me: false, muted: false })) : []),

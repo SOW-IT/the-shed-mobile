@@ -86,6 +86,8 @@ type GardenPerson = {
   seat?: string;
   typing?: number;
   playing?: PlayingTag;
+  /** Still for a while (shared/nap.ts): eyes shut, head down, "z z z". */
+  napping?: boolean;
 };
 
 export type GardenFarm = {
@@ -972,10 +974,10 @@ export const Garden = ({
         <Sway clock={swayClock} seed={seed} weight={swaying && !swimming && !d ? 1 - pose.strideAmp : 0} frame={swayFrame(cam, figure, p.look, seatRise)}>
           {swimming ? (
             <Paddle live={!saver && !paused && !pose.walking && !(pose.strideAmp > 0) && !d} t={saver && !pose.walking && !(pose.strideAmp > 0) && !d ? 0 : t} serverNow={serverNow}>
-              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} layer={layer} />}
+              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} layer={layer} nap={p.napping} />}
             </Paddle>
           ) : (
-            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} layer={layer} />
+            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} layer={layer} nap={p.napping} />
           )}
         </Sway>
       );
@@ -1007,7 +1009,7 @@ export const Garden = ({
     const name = p.me ? "You" : worldName(p.name);
     const typing = line || waiting ? undefined : typingSince[i];
     // Everyone at the arcade shows their name, so who's there can be told apart.
-    const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing) || arcadeSpots[i] !== null || typing !== undefined;
+    const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing || p.napping) || arcadeSpots[i] !== null || typing !== undefined;
     if (!tagShown({ mode: tagMode, me: p.me, distance: mine ? Math.hypot(pose.x - mine.x, pose.z - mine.z) : null, speaking })) return;
     actors.push({
       depth: figure.foot.depth,
@@ -1027,6 +1029,7 @@ export const Garden = ({
           lineFade={line && !chant ? bubbleFades[i] : 1}
           status={p.away ? AWAY_STATUS : playingStatus(p.playing, pose, poses[people.findIndex((o) => o.memberId === p.playing?.with)])}
           reading={p.reading}
+          napping={p.napping && !emote}
           shout={chant !== undefined && SHOUTS.has(chant)}
           calm={saver}
         />
