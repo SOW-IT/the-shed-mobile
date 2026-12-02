@@ -10,12 +10,17 @@ type Spot = ReturnType<typeof frontSpot>;
 /** How long a stack takes to fade when its tile is drawn. */
 const TAKE_MS = 360;
 
-/** A tile just drawn off the wall: there a moment, then shrinking and fading where it was. */
-const Taken = ({ box }: { box: { x: number; y: number; width: number; height: number } }) => {
+/**
+ * A tile just drawn off the wall: there a moment, then growing a little
+ * and fading where it was. Mounted once per draw (keyed by it), and kept
+ * mounted through `calm`, which only finishes it at once: so turning the
+ * phone (a frame of calm) never plays a finished draw again.
+ */
+const Taken = ({ box, calm }: { box: { x: number; y: number; width: number; height: number }; calm: boolean }) => {
   const t = useSharedValue(0);
   useEffect(() => {
-    t.set(withTiming(1, { duration: TAKE_MS, easing: Easing.in(Easing.quad) }));
-  }, [t]);
+    t.set(calm ? 1 : withTiming(1, { duration: TAKE_MS, easing: Easing.in(Easing.quad) }));
+  }, [t, calm]);
   const fading = useAnimatedStyle(() => ({ opacity: 1 - t.get(), transform: [{ scale: 1 + 0.6 * t.get() }] }));
   return <Reanimated.View pointerEvents="none" style={[styles.stack, styles.taken, { left: box.x, top: box.y, width: box.width, height: box.height }, fading]} />;
 };
@@ -63,7 +68,7 @@ export const TableWall = memo(function TableWall({
           const box = stackBox(stack, viewer, size);
           return <View key={stack.key} style={[styles.stack, stack.left === 1 && styles.single, { left: box.x, top: box.y, width: box.width, height: box.height }]} />;
         })}
-        {taken && takenKey && !calm ? <Taken key={takenKey} box={stackBox(taken, viewer, size)} /> : null}
+        {taken && takenKey ? <Taken key={takenKey} box={stackBox(taken, viewer, size)} calm={calm} /> : null}
       </View>
       {roundWind ? (
         <View style={styles.middle} pointerEvents="none">

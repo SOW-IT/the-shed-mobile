@@ -27,6 +27,15 @@ describe("the wall's stacks", () => {
     expect(stacks.at(-2)?.left).toBe(1);
   });
 
+  it("breaks the wall past the end of a side when the dice say 17 or 18", () => {
+    // 17 from the dealer (seat 0) counts to the dealer's own side, and 17 stacks along it is the next side's start.
+    expect(frontSpot({ dealer: 0, breakAt: 17, n: 0 })).toEqual({ side: 1, along: 0 });
+    // 18 counts to seat 1's side, and 18 along it is one into seat 2's.
+    expect(frontSpot({ dealer: 0, breakAt: 18, n: 0 })).toEqual({ side: 2, along: 1 });
+    // Below 17 nothing changes: 9 from the dealer is seat 0's side, 9 along.
+    expect(frontSpot({ dealer: 0, breakAt: 9, n: 0 })).toEqual({ side: 0, along: 9 });
+  });
+
   it("counts what has gone from the front and from the back", () => {
     expect(frontTaken(83, 0)).toBe(53);
     expect(frontTaken(80, 1)).toBe(55);

@@ -18,7 +18,8 @@ type StackSpot = { side: number; along: number };
 /** The ring's stack where the live wall starts (the first stack after the break). */
 const breakStack = (dealer: number, breakAt: number) => {
   const side = (dealer + Math.max(1, breakAt) - 1) % 4;
-  return side * STACKS_PER_SIDE + (breakAt % STACKS_PER_SIDE);
+  // The full count along (spotOf wraps it round the ring): dice of 17 or 18 run past the end of that side.
+  return side * STACKS_PER_SIDE + breakAt;
 };
 
 const spotOf = (ring: number): StackSpot => {

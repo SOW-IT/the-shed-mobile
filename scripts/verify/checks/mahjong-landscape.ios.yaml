@@ -55,14 +55,18 @@ onFlowComplete:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-turn"
 # The same made-up hand as upright, so its third tile is still picked: picking the fourth moves the pick.
+# The fourth is the second 5 of dots, tile 17 (src/world/mahjong/preview.ts), and a picked tile says so in its name.
 - tapOn:
     id: "mahjong-tile-.*"
     index: 3
     retryTapIfNoChange: false
 - extendedWaitUntil:
     visible:
-      id: mahjong-discard
+      id: mahjong-tile-17
+      text: ".*, picked"
     timeout: 5000
+- assertVisible:
+    id: mahjong-discard
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-picked"

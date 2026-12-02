@@ -80,17 +80,21 @@ const Packet = ({ place, tiles, reach }: { place: number; tiles: number; reach: 
  */
 export const Intro = ({ dice, dealer, dealerName, viewer, wall, until, now, calm }: { dice: number[]; dealer: number; dealerName: string; viewer: number; wall: (size: number) => ReactNode; until: number; now: number; calm: boolean }) => {
   const elapsed = introElapsed(until, now);
-  // The packet of the deal leaving the wall now, if any (none once the deal is done, or with less animation).
-  const share = (elapsed - INTRO.deal) / (INTRO.dealt - INTRO.deal);
-  const packets = dealPackets(dealer);
-  const packetNow = calm || share < 0 || share >= 1 ? -1 : packets.findLastIndex((p) => p.at <= share);
-  const packet = packetNow >= 0 ? packets[packetNow] : null;
+  // The packets of the deal in flight now: one leaves every ~106 ms and each flies for PACKET_MS, so a few overlap. None with less animation.
+  const inFlight = calm
+    ? []
+    : dealPackets(dealer).flatMap((p, i) => {
+        const leaves = INTRO.deal + p.at * (INTRO.dealt - INTRO.deal);
+        return elapsed >= leaves && elapsed < leaves + PACKET_MS ? [{ ...p, i }] : [];
+      });
   const landed = calm || elapsed >= INTRO.diceLand;
   const total = dice.reduce((a, b) => a + b, 0);
   return (
     <View style={styles.intro} testID="mahjong-intro" accessibilityLiveRegion="polite">
       {elapsed >= INTRO.wall || calm ? <View style={styles.wall}>{wall(WALL_BOX)}</View> : null}
-      {packet ? <Packet key={packetNow} place={(packet.seat - viewer + 4) % 4} tiles={packet.tiles} reach={WALL_BOX * 0.9} /> : null}
+      {inFlight.map((p) => (
+        <Packet key={p.i} place={(p.seat - viewer + 4) % 4} tiles={p.tiles} reach={WALL_BOX * 0.9} />
+      ))}
       <View style={styles.dice} testID="mahjong-dice">
         {dice.map((value, i) => (
           // The three dice never change places, so their order is their key.

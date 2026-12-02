@@ -1139,7 +1139,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
             <SeatMelds melds={hand.seats[viewer].melds} size={myMeld} turn={0} calm={calm} seat={meldSeat(viewer)} wrap={!inRow} testID="mahjong-melds-bottom" />
           </View>
           {/* Your turn lights your tiles (see HandTile); this wrapper only names it, and is always here so the tiles never remount when it starts. */}
-          <View style={inRow ? styles.handInRow : undefined} testID={myTurn ? "mahjong-turn" : undefined} accessibilityLabel={myTurn ? "Your turn: tap a tile to pick it, then tap it again or slide it up to discard" : undefined}>
+          <View style={inRow ? styles.handInRow : undefined} testID={myTurn ? "mahjong-turn" : undefined} accessibilityLabel={myTurn ? "Your turn: tap a tile to pick it, then tap Discard or slide it up to discard it. Tap a picked tile again to put it back" : undefined}>
           <View
             onLayout={scrub.measure}
             {...scrub.handlers}
