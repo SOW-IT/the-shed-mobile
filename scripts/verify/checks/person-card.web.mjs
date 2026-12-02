@@ -7,7 +7,7 @@
 // Screenshots of each, on both phones. The World's accessible targets don't
 // take clicks themselves (the stage above them does), so a click lands at a
 // target's middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
@@ -94,63 +94,83 @@ const closeSheet = async (page) => {
   await page.getByTestId("world-profile").waitFor({ state: "hidden", timeout: 10_000 });
 };
 
+// Repeated runs (verify --repeat, CI's ×3) share one backend, and an ask
+// that was answered leaves the asker holding an invite, so the door then
+// says Go. Each run takes the next pair that hasn't asked yet. None of them
+// is the admin and the leader, whose seeded games the People list step reads.
+const PAIRS = [
+  ["admin", "staff"],
+  ["staff", "admin"],
+  ["leader", "staff"],
+  ["staff", "leader"],
+];
+const RUNS = `${OUT}/.person-card-runs`;
+const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
+writeFileSync(RUNS, String(run + 1));
+const [askerRole, ownerRole] = PAIRS[run % PAIRS.length];
+console.log(`run ${run + 1}: ${askerRole} asks ${ownerRole}`);
+
 try {
-  const admin = await signedIn(seed.people.admin);
-  const staff = await signedIn(seed.people.staff);
-  await signedIn(seed.people.leader);
+  const pages = {};
+  for (const role of ["admin", "staff", "leader"]) pages[role] = await signedIn(seed.people[role]);
+  const { admin } = pages;
+  const asker = pages[askerRole];
+  const owner = pages[ownerRole];
+  const ownerEmail = seed.people[ownerRole];
 
   // The menu, with the door.
-  await tapPerson(admin, seed.people.staff);
-  const door = admin.getByTestId("world-hud-visit");
-  await admin.getByTestId("world-person-hud").screenshot({ path: `${OUT}/person-menu.png` });
+  await tapPerson(asker, ownerEmail);
+  const door = asker.getByTestId("world-hud-visit");
+  await asker.getByTestId("world-person-hud").screenshot({ path: `${OUT}/person-menu.png` });
   const doorLabel = await door.getAttribute("aria-label");
   console.log(`door button: "${(await door.innerText()).replace(/\n/g, " / ")}", read as "${doorLabel}"`);
-  await expect(admin, "the door asks them to invite you", /invite you to their home/.test(doorLabel ?? ""));
-  const hud = await admin.getByTestId("world-person-hud").boundingBox();
-  await expect(admin, "the menu fits the phone", hud.x >= 0 && hud.x + hud.width <= 430);
+  await expect(asker, "the door asks them to invite you", /invite you to their home/.test(doorLabel ?? ""));
+  const hud = await asker.getByTestId("world-person-hud").boundingBox();
+  await expect(asker, "the menu fits the phone", hud.x >= 0 && hud.x + hud.width <= 430);
   await door.click();
 
-  // Staff: the request card.
-  const card = staff.getByTestId("world-knock").first();
+  // The owner: the request card.
+  const card = owner.getByTestId("world-knock").first();
   await card.waitFor({ timeout: 30_000 });
   await settled(card);
   await card.screenshot({ path: `${OUT}/request-card.png` });
-  await staff.screenshot({ path: `${OUT}/request-owner.png` });
-  await expect(staff, "the card says they'd like to visit", /would like to visit your home/.test(await card.innerText()));
-  await admin.screenshot({ path: `${OUT}/request-asker.png` });
+  await owner.screenshot({ path: `${OUT}/request-owner.png` });
+  await expect(owner, "the card says they'd like to visit", /would like to visit your home/.test(await card.innerText()));
+  await asker.screenshot({ path: `${OUT}/request-asker.png` });
 
   // Asking again while it's open says so instead of sending another.
-  await tapPerson(admin, seed.people.staff);
-  await expect(admin, "the door says it has asked", (await admin.getByTestId("world-hud-visit").innerText()).includes("Asked"));
+  await tapPerson(asker, ownerEmail);
+  await expect(asker, "the door says it has asked", (await asker.getByTestId("world-hud-visit").innerText()).includes("Asked"));
   // Pressing it again only says you're waiting (and closes the menu).
-  await admin.getByTestId("world-hud-visit").click();
+  await asker.getByTestId("world-hud-visit").click();
 
   // Invite: the asker gets the normal invite card.
-  await staff.getByTestId("world-knock-allow").first().click();
-  const invite = admin.getByTestId("world-invite").first();
+  await owner.getByTestId("world-knock-allow").first().click();
+  const invite = asker.getByTestId("world-invite").first();
   await invite.waitFor({ timeout: 30_000 });
   await settled(invite);
   await invite.screenshot({ path: `${OUT}/invite-card.png` });
-  await admin.screenshot({ path: `${OUT}/invite-asker.png` });
-  await admin.getByTestId("world-invite-later").click();
+  await asker.screenshot({ path: `${OUT}/invite-asker.png` });
+  await asker.getByTestId("world-invite-later").click();
 
   // More: the profile, with no games against them.
-  await tapPerson(admin, seed.people.staff);
-  await admin.getByTestId("world-hud-more").click();
-  await admin.getByTestId("world-profile").waitFor();
-  await admin.getByTestId("world-h2h-none").waitFor({ timeout: 15_000 });
-  await settled(admin.getByTestId("world-profile"));
-  await admin.screenshot({ path: `${OUT}/profile-more-no-games.png` });
-  const visit = admin.getByTestId("world-profile-visit");
-  await expect(admin, "holding their invite, the profile's door says Go", (await visit.innerText()).includes("Go"));
-  await closeSheet(admin);
+  await tapPerson(asker, ownerEmail);
+  await asker.getByTestId("world-hud-more").click();
+  await asker.getByTestId("world-profile").waitFor();
+  await asker.getByTestId("world-h2h-none").waitFor({ timeout: 15_000 });
+  await settled(asker.getByTestId("world-profile"));
+  await asker.screenshot({ path: `${OUT}/profile-more-no-games.png` });
+  const visit = asker.getByTestId("world-profile-visit");
+  await expect(asker, "holding their invite, the profile's door says Go", (await visit.innerText()).includes("Go"));
+  await closeSheet(asker);
 
   // The People list opens the same profile, here with games.
   await admin.getByTestId("world-people").click();
   await admin.getByTestId("world-people-panel").waitFor();
   await settled(admin.getByTestId("world-people-panel"));
   await admin.screenshot({ path: `${OUT}/people-list.png` });
-  const leaderRow = admin.getByRole("button", { name: new RegExp(`^${worldNameOf(seed.people.leader).replace(".", "\\.")}`) }).first();
+  // In the panel: the leader's figure in the World behind it has the same name, and the stage takes clicks meant for it.
+  const leaderRow = admin.getByTestId("world-people-panel").getByRole("button", { name: new RegExp(`^${worldNameOf(seed.people.leader).replace(".", "\\.")}`) }).first();
   await leaderRow.click();
   await admin.getByTestId("world-profile").waitFor();
   await admin.getByTestId("world-h2h-mahjong").waitFor({ timeout: 15_000 });
