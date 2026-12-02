@@ -42,6 +42,13 @@ for attempt in $(seq 1 "$attempts"); do
     pause=$((attempt * 5))
     echo "::warning title=Chromium install failed::Attempt ${attempt} of ${attempts} failed or took over ${attempt_seconds}s; trying again in ${pause}s."
     sleep "$pause"
+    # `timeout` stops npx, not the apt-get it started under sudo, which
+    # goes on holding dpkg's lock: every later attempt then failed at once
+    # ("dpkg frontend lock was locked by /usr/bin/apt-get", #741's first
+    # run). Stop whatever holds apt's and dpkg's locks first.
+    sudo fuser -k -TERM /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock /var/lib/apt/lists/lock 2>/dev/null || true
+    sleep 2
+    sudo fuser -k -KILL /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock /var/lib/apt/lists/lock 2>/dev/null || true
     # A stopped attempt may have stopped dpkg mid-install. Packages it had
     # already fetched stay in apt's archive, so the next attempt goes on
     # from there.

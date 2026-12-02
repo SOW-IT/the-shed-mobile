@@ -180,8 +180,8 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      times instead of 8 (2 before, 2 after, 4 in the sweep). The signed-out
      screens open side by side with the signed-in ones, in a browser context
      of their own (`scripts/sweep.mjs`), so a job's length is its signed-in
-     screens, at about 7 s each on a runner. The routes are sliced across up
-     to six jobs of about 4 minutes of those (`--route-shard i/n`), a
+     screens, at about 6 s each on a runner. The routes are sliced across up
+     to nine jobs of about 4 minutes of those (`--route-shard i/n`), a
      screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
      (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about

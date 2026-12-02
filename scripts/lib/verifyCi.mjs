@@ -6,7 +6,6 @@
 // CI"). Node built-ins only: the plan job runs before `npm ci`.
 import { existsSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
-import { MAX_SHARDS } from "./sweepShards.mjs";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
 import { planVerification } from "./verifyPlan.mjs";
 
@@ -66,19 +65,27 @@ const MAX_CHECK_SHARDS = 6;
 const CHANGED_CHECK_REPEAT = 3;
 
 /**
- * Seconds a screen takes in a CI job: loading, holding still, two identical
- * frames and the tap-target audit (6.9 s a screen in the 6-shard runs of
- * 1-2 Dec 2026, where they were 3.6 s when the sweep was first split).
+ * Seconds a signed-in screen takes in a CI job: loading, holding still, two
+ * identical frames and the tap-target audit, with the signed-out pass open
+ * beside it. 5.3 s in #741's first run (sweep shard 1: 78 signed-in screens
+ * in 448 s, 27 signed-out ones in 178 s beside them); a little over that
+ * for the first screens Metro builds.
  */
-const SCREEN_SECONDS = 7;
+const SCREEN_SECONDS = 6;
 /**
  * Seconds of screens one job opens, before and after together. With about
  * 4.5 min of setup, two backends and two Metro starts, a job ends at about
  * 8.5 min, next to the `ci` job's 8.
  */
 const SCREEN_JOB_SECONDS = 240;
-/** At most this many screen shards: the sweep's own limit (sweepShards.mjs). */
-const MAX_SCREEN_SHARDS = MAX_SHARDS;
+/**
+ * At most this many screen shards. A core change opens every route as four
+ * roles before and after: at the sweep's 6 jobs (sweepShards.mjs) each one
+ * ran 25-30 min, the slowest part of CI on about half the PRs of 1-2 Dec
+ * 2026, and #740's overran its 30-minute limit. At 9 it is about 15 min a
+ * job, and fewer runner-minutes in all than 6 jobs of 28.
+ */
+const MAX_SCREEN_SHARDS = 9;
 
 const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;

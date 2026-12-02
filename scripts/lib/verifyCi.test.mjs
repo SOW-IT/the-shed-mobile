@@ -93,8 +93,15 @@ describe("planCiVerify", () => {
     const result = plan(["src/theme.ts"]);
     expect(result.tier).toBe("full");
     expect(result.checks.map((check) => check.name)).toEqual(["hop", "coins", "mahjong", "pews"]);
-    // Capped at 6 (MAX_SCREEN_SHARDS): at 4 a core change ran past the job's 30 minutes (#662).
-    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).length).toBe(6);
+    // 45 routes, each three signed-in screens before and three after, at 6 s a screen: seven jobs of about 240 s.
+    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).length).toBe(7);
+  });
+
+  test("a core change on the real map: capped at nine screen jobs", () => {
+    // At six (the sweep's cap) a core change's screen jobs ran 25-30 min, and #740's past its 30-minute limit.
+    const result = planCiVerify({ changed: ["src/theme.ts"], map: { ...realMap, core: [...realMap.core, "src/theme.ts"] }, webChecks: realChecks });
+    expect(result.tier).toBe("full");
+    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).length).toBe(9);
   });
 
   test("a changed check runs three times in a job of its own, with no screens", () => {
