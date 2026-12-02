@@ -1,12 +1,15 @@
 appId: au.org.sow.theshed
-# The table's "On its side" option is off at the start and at the end, even
-# when a step fails: it's kept in the Keychain, which the simulator's app
-# reset leaves alone (flows/mahjong-landscape-off.yaml).
+# The table's "On its side" option is made off at the start: it's kept in
+# the Keychain, which the simulator's app reset leaves alone, so a run that
+# stopped half way could have left it on (flows/mahjong-landscape-off.yaml).
+# The flow turns it off again at its end, and mahjong-landscape makes sure
+# of it at its own start too. Taps at the table wait only 2 s to settle: the
+# table never stops moving, and a full wait each would run past verify's
+# limit.
 onFlowStart:
   - runFlow: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 onFlowComplete:
-  - runFlow: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 ---
 # The mahjong table's "On its side" option, set from an upright table's
@@ -30,11 +33,13 @@ onFlowComplete:
       - tapOn:
           id: world-arcade-close
           retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
       - waitForAnimationToEnd:
           timeout: 2000
 - tapOn:
     id: mahjong-options
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
       id: mahjong-landscape-off
@@ -42,6 +47,7 @@ onFlowComplete:
 - tapOn:
     id: mahjong-option-landscape
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 # The app has turned itself to landscape: tell Maestro, so it finds things where the app now draws them.
 - waitForAnimationToEnd:
     timeout: 3000
@@ -53,6 +59,7 @@ onFlowComplete:
 - tapOn:
     id: mahjong-options-x
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-option-on"
@@ -60,6 +67,7 @@ onFlowComplete:
     id: "mahjong-tile-.*"
     index: 4
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
       id: mahjong-discard
@@ -69,3 +77,16 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-option-picked"
+# Off again, from the table it's on.
+- tapOn:
+    id: mahjong-options
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: mahjong-option-landscape
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-landscape-off
+    timeout: 5000

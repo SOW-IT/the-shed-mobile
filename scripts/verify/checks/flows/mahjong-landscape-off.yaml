@@ -24,9 +24,11 @@ appId: au.org.sow.theshed
       - tapOn:
           id: world-arcade-close
           retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
 - tapOn:
     id: mahjong-options
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
       id: mahjong-option-landscape
@@ -39,6 +41,7 @@ appId: au.org.sow.theshed
       - tapOn:
           id: mahjong-option-landscape
           retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
       id: mahjong-landscape-off
@@ -46,9 +49,11 @@ appId: au.org.sow.theshed
 - tapOn:
     id: mahjong-options-x
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - tapOn:
     id: mahjong-leave
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
