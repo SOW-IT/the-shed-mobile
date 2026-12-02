@@ -8,6 +8,32 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.108] - 2026-12-02
+
+### Fixed
+- In your backyard, a chat bubble (and the name under it) is now drawn over the farm's price tags and plot notes instead of under them, so what someone says over the plots can be read. Plot and pen cards still show on top.
+
+## [2.14.107] - 2026-12-02
+
+### Changed
+- Tilt in Hop and Garden Dash now counts from the phone's true level, not from however it was held when the run started: upright with no lean to either side is always the middle, and an 8° lean puts Dash at the path's edge however you started.
+
+## [2.14.106] - 2026-12-02
+
+### Changed
+- Dash's tilt is gentler: the runner reaches the edge of the path at 8 degrees of tilt instead of 5.
+
+### Fixed
+- Dash no longer crashes as it opens on the new iOS build. It is drawn the way it was before the new Skia renderer, which stays off until it has been tested in a release build on a phone.
+- Tilt steering in Dash can't stop the game: a sensor that won't start puts the run back on touch, and a reading that isn't a number is skipped.
+- If the tilt sensor stops during a run, sideways swipes steer Dash again from where the tilt left you.
+
+## [2.14.105] - 2026-12-02
+
+### Fixed
+- **One failed iOS check no longer fails every check after it.** verify reopens the app (signed in, on the Games list) after a check fails, so the next check starts clean. In the native release's full iOS passes on 1 Dec a single failure was followed by up to 15 more.
+- **CI's Chromium install no longer waits on a slow Ubuntu mirror.** The fonts it installs are cached between runs, a stalled download is retried within the step's time limit, and apt gives up on a stalled connection after 20 seconds. 11 of 760 installs on 30 Nov to 1 Dec ran out of time, one of them on main.
+
 ## [2.14.104] - 2026-12-02
 
 ### Fixed

@@ -30,7 +30,8 @@ import type { Size } from "@/lib/games/fit";
 import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
 import { hasSkia } from "@/lib/skia";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { chaseStageKind, type StageKind } from "@/lib/games/chaseRenderer";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { hapticSelect } from "@/components/ui";
 import { ControlsChoice } from "./ControlsChoice";
@@ -166,18 +167,11 @@ const HowTo = ({ tilting }: { tilting: boolean }) => (
 type StageProps = { state: ChaseState; width: number; height: number; look: Look; calm?: boolean };
 type Stage = ComponentType<StageProps>;
 
-/**
- * Where the scene is drawn: one Skia canvas on a build that has Skia's
- * native module, React Native views everywhere else (web, and a phone still
- * on a build from before Skia). Test builds can ask for the views (`views`),
- * to compare the two.
- */
+/** Each renderer's stage, loaded once (chaseRenderer.ts says which one draws). */
 const stageLoads: { views: Promise<Stage> | null; skia: Promise<Stage> | null } = { views: null, skia: null };
 const loadedStages: { views: Stage | null; skia: Stage | null } = { views: null, skia: null };
 
-type StageKind = "views" | "skia";
-
-const stageKind = (views: boolean): StageKind => (!views && hasSkia() ? "skia" : "views");
+const stageKind = (renderer: StageKind | undefined): StageKind => chaseStageKind(renderer, hasSkia());
 
 const importStage = (kind: StageKind): Promise<Stage> =>
   kind === "skia"
@@ -199,8 +193,8 @@ const loadStage = (kind: StageKind): Promise<Stage> =>
  * The scene's drawing, loaded on first use. A failed load can be tried
  * again (`retry`); one that worked is kept for every later visit.
  */
-const useStageLoad = (views: boolean) => {
-  const kind = stageKind(views);
+const useStageLoad = (renderer: StageKind | undefined) => {
+  const kind = stageKind(renderer);
   const [loaded, setLoaded] = useState<{ kind: StageKind; stage: Stage } | null>(() => {
     const stage = loadedStages[kind];
     return stage ? { kind, stage } : null;
@@ -268,7 +262,7 @@ export const ChaseGame = ({
   autoplay,
   chaseDrill,
   chaseMeter = false,
-  chaseViews = false,
+  chaseRenderer,
   chaseSpeed,
   chaseCalm,
 }: {
@@ -284,8 +278,8 @@ export const ChaseGame = ({
   chaseDrill?: { corners: boolean; lanes?: boolean; slow: number };
   /** Test builds only: time every frame, and show how they went when the run ends. */
   chaseMeter?: boolean;
-  /** Test builds only: draw with React Native views even where Skia could, to compare the two. */
-  chaseViews?: boolean;
+  /** Test builds only: draw with Skia (where the build has it) or with views, to compare the two. */
+  chaseRenderer?: StageKind;
   /** Test builds only: a practice run that starts this far in, where the run goes at this speed. */
   chaseSpeed?: number;
   /** Test builds only: the less-animation scene (the World's battery saver), whatever the setting. */
@@ -295,7 +289,7 @@ export const ChaseGame = ({
   const picked = useGameLook("chase");
   const look = picked ?? ORIGINAL_RUNNER;
   const art = useAvatarArt(true);
-  const { stage, failed: stageFailed, retry: retryStage } = useStageLoad(chaseViews);
+  const { stage, failed: stageFailed, retry: retryStage } = useStageLoad(chaseRenderer);
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
@@ -305,14 +299,16 @@ export const ChaseGame = ({
   const startAt = chaseSpeed === undefined ? 0 : distanceAtSpeed(chaseSpeed);
 
   // Tilt to steer, if chosen and the phone can: the tilt is where you are across the path
-  // (turns, jumps and slides stay on swipes). Level is taken as each run
-  // starts, and the sensor runs only while the game is on screen.
+  // (turns, jumps and slides stay on swipes), measured from true level, and
+  // the sensor runs only while the game is on screen.
   const tiltReady = useTiltAvailable();
   const [controls, setControls] = useControls("chase");
-  const tilting = tiltReady && controls === "tilt" && !practice && !chaseScene;
-  const roll = useTilt(tilting && active);
+  // A sensor that won't start (no permission, an error) leaves this visit on touch.
+  const [tiltFailed, setTiltFailed] = useState(false);
+  const onTiltFail = useCallback(() => setTiltFailed(true), []);
+  const tilting = tiltReady && !tiltFailed && controls === "tilt" && !practice && !chaseScene;
+  const roll = useTilt(tilting && active, onTiltFail);
   useUpright(tilting && active);
-  const level = useRef<number | null>(null);
   const latest = useLatest({ session, still: !!chaseScene, practice, from: startAt, lanes: !!chaseDrill?.lanes, cornerDrill: !!chaseDrill?.corners, stage, stageFailed, retryStage });
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
@@ -335,11 +331,13 @@ export const ChaseGame = ({
       if (!state) return state;
       let steered = state;
       if (tilting) {
-        // Where the tilt holds you: level (taken as the run started, or at the
-        // sensor's first reading) is the middle. Before any reading, the middle.
-        const reading = roll.current;
-        if (reading !== null && level.current === null) level.current = reading;
-        steered = withDrift(state, reading === null || level.current === null ? 0 : positionOf(reading, level.current));
+        // Where the tilt holds you: true level is the middle. Before any
+        // reading, or anything but a real number, the middle.
+        const at = positionOf(roll.current);
+        steered = withDrift(state, Number.isFinite(at) ? at : 0);
+      } else if (state.drift !== null) {
+        // The sensor has stopped mid-run: swipes steer again from the lane the tilt held.
+        steered = withDrift(state, null);
       }
       return advance(steered, dt * (corners && !inTurnWindow(state) ? 1 : slow), step);
     });
@@ -356,7 +354,6 @@ export const ChaseGame = ({
     // A run that plays itself, or a drill, is never saved.
     // The corner drill is always the same course, so a check knows which way its first corner turns.
     const seed = cornerDrill ? CORNER_DRILL_SEED : newSeed();
-    level.current = roll.current;
     const fresh = lanes ? clearFirstStretch(newChase(seed, from)) : newChase(seed, from);
     current.begin(tilting ? withDrift(fresh, 0) : fresh, unsaved);
     // Each run is metered on its own: Play again starts the readings afresh (a pause keeps them).

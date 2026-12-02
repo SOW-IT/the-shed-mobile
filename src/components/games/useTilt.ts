@@ -32,7 +32,7 @@ export const useTiltAvailable = () => {
     loadSensors()
       .then((module) => module?.Accelerometer.isAvailableAsync() ?? false)
       .then(
-        (yes) => live && setAvailable(yes),
+        (yes) => live && setAvailable(yes === true),
         () => undefined
       );
     return () => {
@@ -62,14 +62,30 @@ export const useControls = (game: keyof typeof CONTROLS) => {
   return [controls, store.set] as const;
 };
 
+const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/** A reading with three real numbers, or null for anything else the sensor sends. */
+const gravityOf = (reading: unknown): { x: number; y: number; z: number } | null => {
+  if (!reading || typeof reading !== "object") return null;
+  const { x, y, z } = reading as Record<string, unknown>;
+  return finite(x) && finite(y) && finite(z) ? { x, y, z } : null;
+};
+
 /**
- * The phone's sideways roll in degrees, smoothed, read from the accelerometer
- * while `on` and the app is in front; the sensor stops otherwise, to save the
- * battery. The game reads `.current` each frame: null until the sensor's
- * first reading, so a level is never taken from a reading that wasn't made,
- * and null while the screen isn't the right way up.
+ * The phone's sideways lean from true level in degrees (rollOf), smoothed,
+ * read from the accelerometer while `on` and the app is in front; the
+ * sensor stops otherwise, to save the battery. The game reads `.current`
+ * each frame: null until the sensor's first reading (the games hold the
+ * middle until then), and null while the screen isn't the right way up.
+ *
+ * The sensor can never take the game down: a reading that isn't three
+ * numbers is skipped, a reading with no gravity in it (free fall) or a roll
+ * that isn't a number is dropped, keeping the last good one, and if the
+ * sensor won't start (no module, no permission, an error) the roll stays
+ * null and `onFail` is called, so the game can go back to touch. Pass a
+ * stable `onFail` (useCallback): a new one restarts the sensor.
  */
-export const useTilt = (on: boolean) => {
+export const useTilt = (on: boolean, onFail?: () => void) => {
   const roll = useRef<number | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState === "active");
   useEffect(() => {
@@ -96,24 +112,47 @@ export const useTilt = (on: boolean) => {
       });
     checkUpright();
     const turns = Dimensions.addEventListener("change", checkUpright);
-    void loadSensors().then((module) => {
-      if (!module || !live) return;
+    const fail = () => {
+      if (!live) return;
+      roll.current = null;
+      last = null;
+      onFail?.();
+    };
+    loadSensors().then((module) => {
+      if (!live) return;
+      if (!module) {
+        fail();
+        return;
+      }
       module.Accelerometer.setUpdateInterval(16);
       subscription = module.Accelerometer.addListener((reading) => {
-        if (!upright) return;
-        const now = Date.now();
-        const next = rollOf(towardGround(reading, Platform.OS));
-        // The first reading is taken as it is, so the level taken at a run's start is right away true.
-        roll.current = last === null || roll.current === null ? next : smooth(roll.current, next, (now - last) / 1000);
-        last = now;
+        try {
+          if (!upright) return;
+          const gravity = gravityOf(reading);
+          if (!gravity) return;
+          const now = Date.now();
+          const next = rollOf(towardGround(gravity, Platform.OS));
+          if (!finite(next)) return;
+          // The first reading is taken as it is, so the lean is right from the first frame it arrives.
+          const smoothed = last === null || roll.current === null ? next : smooth(roll.current, next, (now - last) / 1000);
+          roll.current = finite(smoothed) ? smoothed : next;
+          last = now;
+        } catch {
+          roll.current = null;
+          last = null;
+        }
       });
-    });
+    }).catch(fail);
     return () => {
       live = false;
       turns.remove();
-      subscription?.remove();
+      try {
+        subscription?.remove();
+      } catch {
+        // Already gone with the sensor.
+      }
       roll.current = null;
     };
-  }, [on, foreground]);
+  }, [on, foreground, onFail]);
   return roll;
 };
