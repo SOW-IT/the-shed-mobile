@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.104] - 2026-12-02
+
+### Fixed
+- The Android app no longer asks for the physical activity permission. The motion sensors library for tilt steering added it, and Google Play treats it as a health feature, which stopped the Android release going up. Tilt steering doesn't need it.
+
+## [2.14.103] - 2026-12-02
+
+### Fixed
+- **Sitting at the garden table.** On the side chairs you sit on the seat again, not above it: your trousers (or skirt, dress or top) show, and your legs rest along the seat and go under the table top, with your feet still under the table.
+
+## [2.14.102] - 2026-12-02
+
+### Fixed
+- The check before an update goes to phones on the older app reuses the older app built by an earlier release, instead of building it again for 30 to 40 minutes on every release.
+
 ## [2.14.101] - 2026-12-02
 
 ### Changed

@@ -4,7 +4,7 @@ import { makeCamera } from "./camera";
 import { homeSeats } from "../../shared/home";
 import { TABLE_PREVIEW } from "./gardenTable";
 import { buildScene } from "./placeScenes";
-import { sameFurniture, seatAt, seatsTaken, sitterDepth } from "./seats";
+import { legsDepth, legsUnderTable, sameFurniture, seatAt, seatsTaken } from "./seats";
 import { layerOrder } from "./tags";
 
 const cam = makeCamera(402, 700, { x: 0, z: -2.6 });
@@ -132,26 +132,42 @@ describe("sitting at the garden table", () => {
     return { key: id, depth: found.depth };
   };
   const chairs = SEATS.garden.filter((seat) => seat.id.startsWith("garden-table-"));
+  const side = SEATS.garden.find((s) => s.id === "garden-table-1")!;
 
-  test("the table is drawn over every sitter's legs, and the chair behind them; at the sides their name stays over the table", () => {
+  // #713 drew the whole sitter behind the table: the table covered their hips
+  // and trousers too, so they floated over the seat. Only the legs go under.
+  test("the chair, then the legs, then the table; at the side chairs the body (hips and trousers) and the name over the table", () => {
     expect(chairs).toHaveLength(3);
     for (const seat of chairs) {
+      expect(legsUnderTable(seat), seat.id).toBe(true);
       const at = cam.project([seat.x, 0, seat.z]).depth;
-      const sitter = { key: "sitter", depth: sitterDepth(seat, at) };
+      const legs = { key: "legs", depth: legsDepth(seat, at) };
+      const body = { key: "body", depth: at };
       const name = { key: "name", depth: at, tag: true };
-      const order = layerOrder([prop("garden-table"), sitter, name, prop(seat.id), prop(`${seat.id}-back`)]).map((a) => a.key);
-      expect(order.indexOf(seat.id), seat.id).toBeLessThan(order.indexOf("sitter"));
-      expect(order.indexOf(`${seat.id}-back`), seat.id).toBeLessThan(order.indexOf("sitter"));
-      expect(order.indexOf("sitter"), seat.id).toBeLessThan(order.indexOf("garden-table"));
-      expect(order.indexOf("sitter"), seat.id).toBeLessThan(order.indexOf("name"));
-      // Level with the table (the side chairs), the name and bubble stay over it.
-      if (seat.z === SEATS.garden.find((s) => s.id === "garden-table-1")!.z) expect(order.indexOf("garden-table"), seat.id).toBeLessThan(order.indexOf("name"));
+      const order = layerOrder([prop("garden-table"), legs, body, name, prop(seat.id), prop(`${seat.id}-back`)]).map((a) => a.key);
+      const before = (a: string, b: string) => expect(order.indexOf(a), `${seat.id}: ${a} before ${b}`).toBeLessThan(order.indexOf(b));
+      before(seat.id, "legs");
+      before(`${seat.id}-back`, "legs");
+      before(seat.id, "body");
+      before("legs", "garden-table");
+      before("legs", "body");
+      before("body", "name");
+      // Level with the table (the side chairs), the body, name and bubble are
+      // over it; the far chair's sitter is behind it, as a real one would be.
+      if (seat.z === side.z) {
+        before("garden-table", "body");
+        before("garden-table", "name");
+      } else before("body", "garden-table");
     }
   });
 
-  test("standing people and every other seat sort as before", () => {
-    expect(sitterDepth(null, 7)).toBe(7);
+  test("standing people and every other seat, pews and mahjong stools included, are drawn whole at their own depth", () => {
+    expect(legsUnderTable(null)).toBe(false);
+    expect(legsDepth(null, 7)).toBe(7);
     for (const place of ["garden", "cafe", "chapel", "library", "campfire", "beach"] as const)
-      for (const seat of SEATS[place].filter((s) => !s.id.startsWith("garden-table-"))) expect(sitterDepth(seat, 7), seat.id).toBe(7);
+      for (const seat of SEATS[place].filter((s) => !s.id.startsWith("garden-table-"))) {
+        expect(legsUnderTable(seat), seat.id).toBe(false);
+        expect(legsDepth(seat, 7), seat.id).toBe(7);
+      }
   });
 });

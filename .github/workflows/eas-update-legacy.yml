@@ -231,18 +231,42 @@ jobs:
           key: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}-macos-26
       # A run started by EAS Update (a workflow_run on main) can read the cache
       # but not write to it ("cache write denied: token has no writable
-      # scopes"), so on main the app is also kept as this run's artifact: a
-      # re-run of a failed job takes it from there instead of building it
-      # again for 30 to 40 minutes.
-      - name: Take the older app from an earlier attempt of this run
+      # scopes"), so the app is also kept as an artifact, and a cache miss
+      # takes the newest one an earlier run (or attempt) on main or this
+      # branch left, instead of building it again for 30 to 40 minutes.
+      # Only this repository's runs on those branches count, so a fork or
+      # another branch can't hand the gate its own app.
+      - name: Find the older app from an earlier run
+        id: old-app-run
+        if: steps.old-app.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
+          BRANCH: ${{ github.ref_name }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          # Every page, so other branches' artifacts can't push main's out.
+          run_id="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${NAME}&per_page=100" |
+            jq -r --arg branch "$BRANCH" --argjson repo "$REPO_ID" '
+              [.[].artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo
+                and (.workflow_run.head_branch == "main" or .workflow_run.head_branch == $branch))]
+              | sort_by(.created_at) | last | .workflow_run.id // empty')"
+          if [ -n "$run_id" ]; then
+            echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+            echo "The older app comes from run $run_id."
+          else
+            echo "No earlier run kept the older app; building it."
+          fi
+      - name: Take the older app from that run
         id: old-app-artifact
-        if: steps.old-app.outputs.cache-hit != 'true' && github.run_attempt != '1'
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-run.outputs.run-id != ''
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
           path: .legacy-app-tar
-          run-id: ${{ github.run_id }}
+          run-id: ${{ steps.old-app-run.outputs.run-id }}
           github-token: ${{ github.token }}
       - name: Unpack the older app
         id: old-app-unpacked
@@ -278,17 +302,17 @@ jobs:
           path: .legacy-app
           key: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}-macos-26
       # tar keeps the app's executable bits, which an artifact's zip drops.
-      - name: Pack the older app for a re-run
+      - name: Pack the older app for later runs
         if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
         run: tar -cf legacy-app.tar -C .legacy-app .
-      - name: Keep the older app for a re-run
+      - name: Keep the older app for later runs
         if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
           path: legacy-app.tar
-          retention-days: 3
+          retention-days: 30
 
       - run: npm ci
       - name: Restore the local Convex backend binary
