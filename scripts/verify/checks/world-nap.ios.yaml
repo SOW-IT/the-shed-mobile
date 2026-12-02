@@ -1,0 +1,62 @@
+appId: au.org.sow.theshed
+---
+# Napping (shared/nap.ts): 20 seconds without touching anything and you're
+# drawn asleep, eyes shut, head down, "z z z" by your name, here sitting on a
+# garden chair. A tap wakes you at once. `?preview=garden-table` sits two
+# made-up people at the table for company; they never nap (nothing to go on).
+# The web check (world-nap.web.mjs) covers someone else napping on your screen.
+#
+# The World's accessible targets don't take touches themselves: tapping one
+# by its label lands on the scene under it, as a finger would.
+- openLink: "theshedmobile://world?preview=garden-table"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+# Another check can leave you somewhere else; the menu's Garden row goes back.
+- runFlow:
+    when:
+      notVisible:
+        id: world-title
+        text: "(?i).*garden.*"
+    commands:
+      - runFlow: flows/open-world-menu.yaml
+      - tapOn:
+          id: world-menu-garden
+          waitToSettleTimeoutMs: 2000
+      - extendedWaitUntil:
+          visible:
+            id: world-title
+            text: "(?i).*garden.*"
+          timeout: 30000
+- tapOn:
+    text: "Garden table, left chair, sit down"
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-me
+      text: "You, sitting"
+    timeout: 30000
+# Hands off: about 20 seconds after you sat down, you nod off on the chair.
+- extendedWaitUntil:
+    visible:
+      id: world-napping
+      text: "You're napping"
+    timeout: 40000
+- takeScreenshot: "${OUT}/check-world-nap-asleep"
+# Any touch wakes you at once: the paved circle stands you up, awake.
+- tapOn:
+    point: "30%, 45%"
+    waitToSettleTimeoutMs: 1000
+- extendedWaitUntil:
+    notVisible:
+      id: world-napping
+    timeout: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-me
+      text: "You"
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-world-nap-awake"

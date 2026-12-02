@@ -213,6 +213,10 @@ export default defineSchema({
     reading: v.optional(v.boolean()),
     seat: v.optional(v.string()),
     typing: v.optional(v.object({ at: v.number(), on: v.boolean() })),
+    // The last time this person was busy with something only their own
+    // phone sees (a menu, decorating), stamped only while they're busy, so
+    // other phones can tell them from someone napping (shared/nap.ts).
+    activeAt: v.optional(v.number()),
     moveBucket: worldBucketValidator,
     actBucket: worldBucketValidator,
     sayBucket: worldBucketValidator,
