@@ -80,21 +80,23 @@ describe("smooth", () => {
 });
 
 describe("positionOf (Dash)", () => {
-  it("is the middle at level, the far edges at 5°, and a straight line between, with no dead zone", () => {
-    expect(CHASE_TILT_EDGE).toBe(5);
+  it("is the middle at level, the far edges at 8°, and a straight line between, with no dead zone", () => {
+    expect(CHASE_TILT_EDGE).toBe(8);
     expect(positionOf(0, 0)).toBe(0);
     expect(positionOf(CHASE_TILT_EDGE, 0)).toBe(1);
     expect(positionOf(-CHASE_TILT_EDGE, 0)).toBe(-1);
     expect(positionOf(CHASE_TILT_EDGE / 2, 0)).toBeCloseTo(0.5);
     expect(positionOf(-CHASE_TILT_EDGE / 4, 0)).toBeCloseTo(-0.25);
+    // 5° (the edge before) is now most of the way, not all of it.
+    expect(positionOf(5, 0)).toBeCloseTo(0.625);
     // The slightest tilt moves you.
     expect(positionOf(0.3, 0)).toBeGreaterThan(0);
   });
 
-  it("stays at the edge past 5°, and counts from the level taken at the start", () => {
+  it("stays at the edge past 8°, and counts from the level taken at the start", () => {
     expect(positionOf(40, 0)).toBe(1);
     expect(positionOf(-40, 0)).toBe(-1);
-    expect(positionOf(12.5, 10)).toBeCloseTo(0.5);
+    expect(positionOf(10 + CHASE_TILT_EDGE / 2, 10)).toBeCloseTo(0.5);
   });
 });
 
