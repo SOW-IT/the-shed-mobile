@@ -37,7 +37,8 @@ import { farm as farmPalette, garden, hud, places } from "./palette";
 import { popShadow } from "./popShadow";
 import { buildScene, type HomeLook } from "./placeScenes";
 import { fitInRoom, footprint, FURNITURE, isFurniture, isTurn, seatsHere } from "@shared/home";
-import { Avatar, figureFor, headTop, hitBox, palmHeight, sitRise, swimSink, Tag, touchK, type Doing } from "./Person";
+import { Avatar, figureFor, headTop, hitBox, palmHeight, swimSink, Tag, touchK, type Doing } from "./Person";
+import { sitRise } from "./sitFoot";
 import { accepted } from "./announce";
 import type { DrawnPose, Gait } from "./gait";
 import { Marker } from "./Marker";
@@ -52,14 +53,14 @@ import { layerOrder } from "./tags";
 import { tapTarget } from "./personHit";
 import { CampfireFlames } from "./Campfire";
 import { CropThumb, FlyingCrop, PlantingPuff, PlantView, PlotCard, PlotNote, PriceTag, WateringCan, type FarmCardData } from "./Farm";
-import { BUILDING_IDS, FREE_PLOTS, PENS, PLOT_SIZE, PLOTS, plotPrice, type BuildingId, type CropId, type Stage } from "@shared/farm";
+import { BUILDING_IDS, FREE_PLOTS, PEN_INSET, PENS, PLOT_SIZE, PLOTS, plotPrice, type BuildingId, type CropId, type Stage } from "@shared/farm";
 import { animalFor, buildingFor, BUILDINGS } from "@shared/animals";
-import { animalAt, GoodThumb, PenAnimals, type PenAnimal } from "./Animals";
-import { penPoint, phaseFor, zoneOf, type PenCorners } from "./animalMotion";
+import { animalAt, eggAt, GoodThumb, milkAt, PenAnimals, type Milking, type PenAnimal } from "./Animals";
+import { phaseFor, zoneOf, type PenCorners } from "./animalMotion";
 import { useGlide } from "./useGlide";
 import { Paddle, Sway, useSwayClock } from "./Sway";
 import type { SwayFrame } from "./swayTransform";
-import { seatAt, sitterDepth } from "./seats";
+import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
 import { myPoseLabel } from "./myPose";
@@ -92,11 +93,12 @@ export type GardenFarm = {
   mine: boolean;
   plants: readonly { plot: number; crop: string; stage: Stage; progress: number; wilted: boolean; thirsty: boolean; wet: boolean; note?: string }[];
   card: { plot: number; data: FarmCardData } | null;
-  watering: { plot: number; key: number } | null;
+  /** Each plot being watered now, with its can's key. While its can pours, the plot shows no status over it. */
+  watering: readonly { plot: number; key: number }[];
   flying: { plot: number; crop: CropId; key: number } | null;
   bagAt: { x: number; y: number };
   onTapPlot: (plot: number) => void;
-  onWatered: () => void;
+  onWatered: (key: number) => void;
   onFlown: () => void;
   planting: { plot: number; crop: CropId; key: number } | null;
   onPlanted: () => void;
@@ -110,10 +112,15 @@ export type GardenYard = {
   animals: readonly (PenAnimal & { label: string })[];
   card: { at: BuildingId; data: FarmCardData } | null;
   feeding: { id: string; key: number } | null;
-  collecting: { id: string; good: "egg" | "milk"; key: number } | null;
+  milking: Milking | null;
+  /** An egg or milk on its way to the bag; `egg` is the picked-up egg's key, to start it where it lay. */
+  collecting: { id: string; good: "egg" | "milk"; key: number; egg?: number } | null;
   onTapAnimal: (id: string) => void;
+  /** A tap on a hen's egg on the ground. */
+  onTapEgg: (id: string) => void;
   onTapBuilding: (kind: BuildingId) => void;
   onFed: () => void;
+  onMilked: () => void;
   onCollected: () => void;
   onLeft: (id: string) => void;
 };
@@ -667,6 +674,7 @@ export const Garden = ({
     else if (p.hit.kind === "farmer") onTapFarmer?.();
     else if (p.hit.kind === "plot") farm?.onTapPlot(p.hit.index);
     else if (p.hit.kind === "animal") yard?.onTapAnimal(p.hit.id);
+    else if (p.hit.kind === "egg") yard?.onTapEgg(p.hit.id);
     else if (p.hit.kind === "building") yard?.onTapBuilding(p.hit.id);
     else if (p.hit.kind === "ball" && placed && rolled) {
       const dir = kickDirection(placed, rolled);
@@ -738,9 +746,12 @@ export const Garden = ({
   const farmLabels: ReactNode[] = [];
   if (farm && place === BACKYARD) {
     const live = !paused && !saver;
+    const pouring = new Set(farm.watering.map((w) => w.plot));
     for (const plant of farm.plants) {
       const spot = PLOTS[plant.plot];
       if (!spot || farm.planting?.plot === plant.plot) continue;
+      // While its can pours, nothing over the plant: no thirsty drop, no note.
+      const quiet = pouring.has(plant.plot);
       const at = cam.project([spot.x, 0, spot.z]);
       if (plant.wet) {
         const wet = new Builder(cam, `wet-${plant.plot}`);
@@ -750,9 +761,9 @@ export const Garden = ({
       actors.push({
         depth: at.depth,
         key: `plant-${plant.plot}`,
-        node: <PlantView x={at.x} y={at.y} scale={at.scale * PLANT_SCALE} crop={plant.crop} stage={plant.stage} progress={plant.progress} wilted={plant.wilted} thirsty={plant.thirsty} live={live} />,
+        node: <PlantView x={at.x} y={at.y} scale={at.scale * PLANT_SCALE} crop={plant.crop} stage={plant.stage} progress={plant.progress} wilted={plant.wilted} thirsty={plant.thirsty && !quiet} quiet={quiet} live={live} />,
       });
-      if (plant.note) {
+      if (plant.note && !quiet) {
         const below = cam.project([spot.x, 0, spot.z + PLOT_SIZE.d / 2 - 0.1]);
         farmLabels.push(<PlotNote key={`note-${plant.plot}`} x={below.x} y={below.y - 18} text={plant.note} />);
       }
@@ -765,17 +776,18 @@ export const Garden = ({
         farmLabels.push(<PriceTag key={`price-${spot.index}`} x={at.x} y={at.y} price={price} />);
       }
     }
-    if (farm.watering) {
-      const spot = PLOTS[farm.watering.plot];
+    for (const pour of farm.watering) {
+      const spot = PLOTS[pour.plot];
       const at = cam.project([spot.x, 0, spot.z]);
-      actors.push({ depth: at.depth - 0.5, key: `can-${farm.watering.key}`, node: <WateringCan x={at.x} y={at.y} scale={at.scale * PLANT_SCALE * 0.8} live={live} onDone={farm.onWatered} /> });
+      actors.push({ depth: at.depth - 0.5, key: `can-${pour.key}`, node: <WateringCan x={at.x} y={at.y} scale={at.scale * PLANT_SCALE * 0.8} live={live} id={pour.key} onDone={farm.onWatered} /> });
     }
     if (farm.planting) {
       const spot = PLOTS[farm.planting.plot];
       const at = cam.project([spot.x, 0, spot.z]);
       actors.push({ depth: at.depth, key: `planting-${farm.planting.key}`, node: <PlantingPuff x={at.x} y={at.y} scale={at.scale * PLANT_SCALE} crop={farm.planting.crop} live={live} onDone={farm.onPlanted} /> });
     }
-    if (farm.card) {
+    // The card waits while a can pours (WorldScreen shows it again after).
+    if (farm.card && pouring.size === 0) {
       const spot = PLOTS[farm.card.plot];
       const top = cam.project([spot.x, 1.1, spot.z]);
       farmLabels.push(<PlotCard key="card" x={top.x} y={top.y} card={farm.card.data} stageWidth={cam.width} minTop={cardTop} />);
@@ -802,7 +814,22 @@ export const Garden = ({
       actors.push({
         depth: pen.middle.depth,
         key: `animals-${id}`,
-        node: <PenAnimals slots={BUILDINGS[id].capacity} pen={pen.corners} gate={pen.gate} exit={pen.exit} animals={here} live={live} feeding={yard.feeding} onFed={yard.onFed} onLeft={yard.onLeft} highlight={highlighted?.kind === "animal" ? highlighted.id : null} />,
+        node: (
+          <PenAnimals
+            slots={BUILDINGS[id].capacity}
+            pen={pen.corners}
+            gate={pen.gate}
+            exit={pen.exit}
+            animals={here}
+            live={live}
+            feeding={yard.feeding}
+            onFed={yard.onFed}
+            milking={yard.milking}
+            onMilked={yard.onMilked}
+            onLeft={yard.onLeft}
+            highlight={highlighted?.kind === "animal" ? highlighted.id : null}
+          />
+        ),
       });
     }
     // With onYardCardAt the World draws the animal card itself, in front of its chat log.
@@ -816,7 +843,15 @@ export const Garden = ({
       if (animal) {
         const building = buildingFor(animal.kind);
         const here = yard.animals.filter((a) => buildingFor(a.kind) === building);
-        const at = animalAt(pens[building].corners, id, animal.mood, phaseFor(live, yard.collecting.key), zoneOf(here.indexOf(animal), Math.max(BUILDINGS[building].capacity, here.length)));
+        const zone = zoneOf(here.indexOf(animal), Math.max(BUILDINGS[building].capacity, here.length));
+        const { egg } = yard.collecting;
+        // An egg flies up from where it lay, milk from the cow at the fence.
+        const at =
+          good === "egg" && egg !== undefined
+            ? eggAt(pens[building].corners, id, egg, zone)
+            : good === "milk"
+              ? milkAt(pens[building].corners, zone)
+              : animalAt(pens[building].corners, id, animal.mood, phaseFor(live, yard.collecting.key), zone);
         farmLabels.push(
           <FlyingCrop key={`collect-${yard.collecting.key}`} from={{ x: at.x, y: at.y - 0.4 * at.scale }} to={farm?.bagAt ?? { x: 54, y: 30 }} live={live} onDone={yard.onCollected}>
             <GoodThumb good={good} size={48} />
@@ -924,12 +959,10 @@ export const Garden = ({
       planned?.kind === "mutual" && touch
         ? { ...planned, reach: (({ x, y }) => ({ x, y }))(cam.project([touch.x, touch.y + figure.bob, touch.z])) }
         : planned;
-    actors.push({
-      depth: sitterDepth(seat, figure.foot.depth),
-      key: p.memberId,
-      // Only someone moving needs the clock; for the rest t stays 0, so their
-      // memoized avatar isn't redrawn while others walk.
-      node: p.away ? (
+    // Only someone moving needs the clock; for the rest t stays 0, so their
+    // memoized avatar isn't redrawn while others walk.
+    const avatar = (layer?: "legs" | "body") =>
+      p.away ? (
         <View style={[StyleSheet.absoluteFill, styles.away]} pointerEvents="none">
           <Avatar figure={figure} pose={turned} look={p.look} t={0} seed={seed} stride={stride} />
         </View>
@@ -939,14 +972,20 @@ export const Garden = ({
         <Sway clock={swayClock} seed={seed} weight={swaying && !swimming && !d ? 1 - pose.strideAmp : 0} frame={swayFrame(cam, figure, p.look, seatRise)}>
           {swimming ? (
             <Paddle live={!saver && !paused && !pose.walking && !(pose.strideAmp > 0) && !d} t={saver && !pose.walking && !(pose.strideAmp > 0) && !d ? 0 : t} serverNow={serverNow}>
-              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} />}
+              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} layer={layer} />}
             </Paddle>
           ) : (
-            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} />
+            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} layer={layer} />
           )}
         </Sway>
-      ),
-    });
+      );
+    // At the garden table, the legs and feet go under the table top and the
+    // body stays at the seat, over it (legsUnderTable). Someone away is drawn
+    // whole, faded, standing.
+    if (legsUnderTable(seat) && !p.away) {
+      actors.push({ depth: legsDepth(seat, figure.foot.depth), key: `${p.memberId}:legs`, node: avatar("legs") });
+      actors.push({ depth: figure.foot.depth, key: p.memberId, node: avatar("body") });
+    } else actors.push({ depth: figure.foot.depth, key: p.memberId, node: avatar() });
     const duelLook = duelLooks[i];
     const chant = duelLook?.chant ?? undefined;
     const line = chant ?? (bubbleFades[i] > 0 ? p.say?.text : undefined);
@@ -1079,10 +1118,19 @@ export const Garden = ({
       if (!yard[id] && !yard.mine) continue;
       const label = yard[id] ? `${BUILDINGS[id].short}, ${yard.animals.filter((a) => a.kind === animalFor(id) && a.mood !== "gone").length} of ${BUILDINGS[id].capacity}` : `${BUILDINGS[id].short}, locked, ${BUILDINGS[id].price} coins`;
       targets.push({ key: `a11y-building-${id}`, label, x: pen.house.x, y: pen.house.y, onActivate: () => yard.onTapBuilding(id) });
-      yard.animals.forEach((animal, i) => {
-        if (animal.kind !== animalFor(id) || animal.mood === "gone") return;
-        const at = pen.slots[i % pen.slots.length];
-        targets.push({ key: `a11y-animal-${animal.id}`, label: animal.label, x: at.x, y: at.y, onActivate: () => yard.onTapAnimal(animal.id) });
+      // Each animal where it is as the stage draws (it moves on between draws, so a tap may land a little behind it).
+      const here = yard.animals.filter((a) => a.kind === animalFor(id));
+      const phase = phaseFor(!paused && !saver, now);
+      here.forEach((animal, slot) => {
+        if (animal.mood === "gone") return;
+        const at = animalAt(pen.corners, animal.id, animal.mood, phase, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
+        targets.push({ key: `a11y-animal-${animal.id}`, label: animal.label, x: at.x, y: at.y - 0.35 * at.scale, onActivate: () => yard.onTapAnimal(animal.id) });
+      });
+      // Each egg on the coop's floor, where it lies.
+      here.forEach((animal, slot) => {
+        if (animal.egg === undefined || !yard.mine) return;
+        const at = eggAt(pen.corners, animal.id, animal.egg, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
+        targets.push({ key: `a11y-egg-${animal.id}`, label: `${animal.name}'s egg, pick up`, x: at.x, y: at.y - 0.18 * at.scale, onActivate: () => yard.onTapEgg(animal.id) });
       });
     }
   }
@@ -1264,6 +1312,7 @@ type Hit =
   | { kind: "item"; key: string }
   | { kind: "plot"; index: number }
   | { kind: "animal"; id: string }
+  | { kind: "egg"; id: string }
   | { kind: "building"; id: BuildingId }
   | { kind: "floor" }
   | { kind: "ground" };
@@ -1291,14 +1340,13 @@ type PenScreen = {
   top: { x: number; y: number };
   house: { x: number; y: number };
   box: { left: number; right: number; top: number; bottom: number };
-  slots: { x: number; y: number }[];
 };
 
 const penScreens = (cam: ReturnType<typeof makeCamera>): Record<BuildingId, PenScreen> => {
   const one = (id: BuildingId): PenScreen => {
     const pen = PENS[id];
-    const x0 = pen.x - pen.w / 2 + 0.25;
-    const x1 = pen.x + pen.w / 2 - 0.25;
+    const x0 = pen.x - pen.w / 2 + PEN_INSET;
+    const x1 = pen.x + pen.w / 2 - PEN_INSET;
     const back = pen.back + 0.2;
     const front = pen.front - 0.25;
     const corners = { backLeft: cam.project([x0, 0, back]), backRight: cam.project([x1, 0, back]), frontLeft: cam.project([x0, 0, front]), frontRight: cam.project([x1, 0, front]) };
@@ -1309,7 +1357,6 @@ const penScreens = (cam: ReturnType<typeof makeCamera>): Record<BuildingId, PenS
     const house = cam.project([pen.house.x, 1.2, pen.house.z + pen.house.d / 2]);
     const left = cam.project([pen.x - pen.w / 2 - 0.1, 0, pen.front]).x;
     const right = cam.project([pen.x + pen.w / 2 + 0.1, 0, pen.front]).x;
-    const slots = [0.25, 0.75].flatMap((v) => [0.25, 0.75].map((u) => penPoint(corners, u, v)));
     return {
       corners,
       gate,
@@ -1318,7 +1365,6 @@ const penScreens = (cam: ReturnType<typeof makeCamera>): Record<BuildingId, PenS
       top: { x: top.x, y: top.y },
       house: { x: house.x, y: house.y },
       box: { left, right, top: cam.project([pen.house.x, 2.4, pen.house.z]).y, bottom: cam.project([pen.x, 0, pen.front + 0.15]).y },
-      slots,
     };
   };
   return { coop: one("coop"), barn: one("barn") };
@@ -1333,6 +1379,17 @@ const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingI
     const phase = phaseFor(live, Date.now());
     let best: { id: string; d: number } | null = null;
     const here = yard.animals.filter((a) => buildingFor(a.kind) === id);
+    // An egg on the ground comes before the hens walking over it: it's what you'd aim for.
+    if (yard.mine) {
+      let egg: { id: string; d: number } | null = null;
+      for (const [slot, animal] of here.entries()) {
+        if (animal.egg === undefined) continue;
+        const at = eggAt(pen.corners, animal.id, animal.egg, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
+        const d = Math.hypot(at.x - x, at.y - 0.18 * at.scale - y);
+        if (d <= Math.max(EGG_REACH * at.scale, TARGET / 2) && (!egg || d < egg.d)) egg = { id: animal.id, d };
+      }
+      if (egg) return { kind: "egg", id: egg.id };
+    }
     for (const [slot, animal] of here.entries()) {
       if (animal.mood === "gone") continue;
       const at = animalAt(pen.corners, animal.id, animal.mood, phase, zoneOf(slot, Math.max(BUILDINGS[id].capacity, here.length)));
@@ -1345,6 +1402,8 @@ const yardAtScreen = (cam: ReturnType<typeof makeCamera>, pens: Record<BuildingI
 };
 
 const ANIMAL_REACH = 1.1;
+// Around the egg's middle, in pen units; never under a 44pt target (TARGET) however small the yard is drawn.
+const EGG_REACH = 0.5;
 
 /** Where Sway leans an avatar from: its body's foot (raised by a stride's bob or a seat), not the ground. */
 const swayFrame = (cam: ReturnType<typeof makeCamera>, figure: ReturnType<typeof figureFor>, look: Look, seatRise: number): SwayFrame => ({

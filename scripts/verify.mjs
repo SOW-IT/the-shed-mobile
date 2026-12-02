@@ -12,6 +12,7 @@ import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stable
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
 import { DRIVER_BUNDLE_ID, formatBytes, maestroOpts, maestroTestFlags } from "./lib/maestroDriver.mjs";
 import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
+import { relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
@@ -859,10 +860,31 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     const screens = result.status === 0
       ? { failed: false, text: frames.moving.length > 0 ? `${shots} screenshots; still moving after ${FRAME_TRIES} frames: ${frames.moving.join(", ")}` : `${shots} screenshots, every one settled` }
       : { failed: true, text: `maestro failed${result.timedOut ? " (timed out)" : ""}, see ${relative(ROOT, join(work, "logs/maestro.log"))} ${result.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join(" ")}`.trim() };
+    // After a failed check the app is stopped and opened again, so the next
+    // check doesn't start on the screen the failure left (iosRelaunch.mjs).
+    const relaunch = relaunchTracker();
+    const relaunchFile = join(work, "relaunch.yaml");
+    writeFileSync(relaunchFile, relaunchFlow({ bundleId: BUNDLE_ID, scheme: APP_SCHEME, adminEmail: seed.people.admin, secret: E2E_SECRET }));
+    if (screens.failed) relaunch.failed("the route pass");
     return await recordChecks({
       label, platform: "ios", checks, repeat, screens,
       runOne: async ({ name, file }, attempt) => {
         mkdirSync(join(out, "checks"), { recursive: true });
+        const after = relaunch.take();
+        if (after) {
+          log(`relaunching the app before ${name}: ${after} failed and may have left it on any screen`);
+          spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID]);
+          sh("xcrun", ["simctl", "openurl", udid, devClientUrl], { timeout: 60_000 });
+          const fresh = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), relaunchFile], {
+            cwd: work, env: maestroEnv, timeout: 180_000,
+          });
+          if (fresh.status !== 0) {
+            const relaunchLog = join(work, `logs/check-${name}-ios-relaunch${attempt > 1 ? `-${attempt}` : ""}.log`);
+            writeFileSync(relaunchLog, `${fresh.stdout}\n${fresh.stderr}`);
+            relaunch.failed(after);
+            return `the app couldn't be opened again after ${after} failed${fresh.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, relaunchLog)}`;
+          }
+        }
         // Maestro's driver keeps the screen's size from when it last looked,
         // and a check that left a sideways game in landscape left it 874 wide
         // and 402 tall: every check after it called anything below 402 off
@@ -890,6 +912,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         if (reset.status !== 0) {
           const resetLog = join(work, `logs/check-${name}-ios-reset${attempt > 1 ? `-${attempt}` : ""}.log`);
           writeFileSync(resetLog, `${reset.stdout}\n${reset.stderr}`);
+          relaunch.failed(name);
           return `the upright reset before it failed${reset.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, resetLog)}`;
         }
         const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
@@ -898,6 +921,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
         writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
         if (check.status === 0) return null;
+        relaunch.failed(name);
         if (check.timedOut) return `${timedOutWhy}, see ${relative(ROOT, logFile)}`;
         const failedLines = check.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join(" ");
         return `see ${relative(ROOT, logFile)}${failedLines ? ` (${failedLines})` : ""}`;

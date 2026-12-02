@@ -16,7 +16,8 @@
         "EXPO_PUBLIC_CONVEX_URL": "https://successful-lynx-56.ap-southeast-2.convex.cloud"
       },
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease --no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process"
       },
       "channel": "preview"
     },
@@ -27,14 +28,20 @@
         "APP_VARIANT": "staging",
         "EXPO_PUBLIC_CONVEX_URL": "https://successful-lynx-56.ap-southeast-2.convex.cloud"
       },
-      "channel": "staging"
+      "channel": "staging",
+      "android": {
+        "gradleCommand": ":app:bundleRelease --no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process"
+      }
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://giant-bloodhound-191.ap-southeast-2.convex.cloud"
       },
-      "channel": "production"
+      "channel": "production",
+      "android": {
+        "gradleCommand": ":app:bundleRelease --no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process"
+      }
     }
   },
   "submit": {

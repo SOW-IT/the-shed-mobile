@@ -57,7 +57,7 @@ import { FACE_MIN } from "./talk";
 import { AFRO_RISE, sitsOnAfro, tagRise } from "./hatHeight";
 import { strideBob, strideSwing } from "./gait";
 import { limbsFor } from "./limbs";
-import { seatedFoot } from "./sitFoot";
+import { seatedFoot, seatedLeg, sitRise } from "./sitFoot";
 import { fonts } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -154,10 +154,7 @@ const SUN_HAT = { brimY: 0.6, brimRadius: 1.7, bandY: 0.86, topY: 1.22, baseRadi
 const HEADPHONES = { across: 1.04, top: 1.03, ears: -0.12, cup: 1.02 };
 const OVER_AFRO = { across: 1.3, top: 1.55, ears: -0.12, cup: 1.26 };
 
-const ON_BENCH_ABOVE_SEAT = 0.1;
-const ON_GROUND_SINK = 0.08;
 const SWIM_SINK = 0.4;
-const LAP_HEIGHT = 0.24;
 const SHOULDER_HEIGHT = 0.6;
 const ARM_RAISED = 0.85;
 const MIN_COLLAR = 0.02;
@@ -165,11 +162,6 @@ const MIN_COLLAR = 0.02;
 const FORESHORTEN = 0.5;
 /** How much of a hand's forward swing shows across the screen, seen side on. */
 const SWING_ACROSS = 0.3;
-
-export const sitRise = (seatHeight: number | undefined, look: Look) =>
-  seatHeight === undefined
-    ? 0
-    : (seatHeight > 0 ? seatHeight - ON_BENCH_ABOVE_SEAT : -ON_GROUND_SINK) + LAP_HEIGHT * (1 - bodyScale(look).height);
 
 export const swimSink = (look: Look) => SWIM_SINK * bodyScale(look).height;
 
@@ -276,6 +268,24 @@ const halfPlane = (key: string, from: Point, to: Point, keep: Point, children: R
       </View>
     </View>
   );
+};
+
+/**
+ * What a seated leg is drawn in: the thigh in what covers the lap (trousers,
+ * shorts, a skirt, a dress, or a top worn with "Match top"), the shin in the
+ * same, or bare skin below shorts, a skirt or a dress.
+ */
+const legColours = (look: Look, skin: string) => {
+  const outfit = lookPart(look, "outfit");
+  const shirt = shirtColour(look);
+  if (outfit === OUTFIT.Jumpsuit) return { thigh: shirt, shin: shirt };
+  if (outfit === OUTFIT.Overalls) return { thigh: people.denim, shin: people.denim };
+  if (outfit === OUTFIT.Skirt) return { thigh: shade(shirt, -0.28), shin: skin };
+  if (outfit === OUTFIT.Dress || outfit === OUTFIT.Sundress) return { thigh: shirt, shin: skin };
+  const pants = lookPart(look, "pants");
+  if (pants === 0) return { thigh: shirt, shin: shirt };
+  const bottoms = pantsColour(look);
+  return { thigh: bottoms, shin: pants === 1 ? bottoms : skin };
 };
 
 const capsule = (a: { x: number; y: number }, b: { x: number; y: number }, width: number, fill: string, key: string) => {
@@ -478,6 +488,7 @@ const AvatarView = ({
   shadow = true,
   swim = false,
   talk,
+  layer,
 }: {
   figure: Figure;
   pose: Pose;
@@ -490,6 +501,12 @@ const AvatarView = ({
   shadow?: boolean;
   swim?: boolean;
   talk?: boolean;
+  /**
+   * Seated at the garden table, a person is drawn in two layers: their legs
+   * and feet ("legs"), under the table top, and the rest ("body"), in front
+   * of it. Left out, the whole person is drawn, as everywhere else.
+   */
+  layer?: "legs" | "body";
 }) => {
   const { foot, s, up } = figure;
   const move = motion(doing, t);
@@ -730,8 +747,25 @@ const AvatarView = ({
       parts.push(<Ellipse key={`foot${e}`} cx={p.x} cy={p.y} rx={0.1 * s} ry={0.09 * s} fill={favourite ?? people.favourites[0]} ink={ink * 0.8} inkColour={garden.ink} />);
     }
   };
+  if (layer === "legs") {
+    // Side on, a leg each from the hip along the seat and under the table to
+    // the foot, in what covers the lap: trousers, a skirt or dress, or the top.
+    if (seated && sit > 0 && Math.abs(side) > 0.5) {
+      const { thigh, shin } = legColours(look, skin);
+      // The far leg first: it staggers up the screen, as the far foot does.
+      for (const e of side > 0 ? ([1, -1] as const) : ([-1, 1] as const)) {
+        const leg = seatedLeg({ foot, s, up, sit, facing, side, e });
+        parts.push(capsule(leg.knee, leg.foot, leg.width * 0.8 + ink * 2, garden.ink, `shinInk${e}`));
+        parts.push(capsule(leg.knee, leg.foot, leg.width * 0.8, shin, `shin${e}`));
+        parts.push(capsule(leg.hip, leg.knee, leg.width + ink * 2, garden.ink, `thighInk${e}`));
+        parts.push(capsule(leg.hip, leg.knee, leg.width, thigh, `thigh${e}`));
+      }
+    }
+    feet();
+    return <>{parts}</>;
+  }
   const feetInFront = seated && facing >= 0;
-  if (!feetInFront && !swim) feet();
+  if (!feetInFront && !swim && layer !== "body") feet();
   const chin = Math.min(0.7, ((foot.y - (head.y + hh / 2 - (hh - r * 2) * 0.25)) / up - bob) / body.height);
   const accessory = look.accessory ?? 0;
   const pack = accessory === 2 ? backpackPose(bodyView) : null;
@@ -1161,7 +1195,7 @@ const AvatarView = ({
     }
     if (neck.pendant) ball("pendant", neck.pendant.x, neck.pendant.y, 0.04 * s, fav(garden.blooms[0]));
   }
-  if (feetInFront) feet();
+  if (feetInFront && layer !== "body") feet();
   arms("front");
 
   const bun = look.hair === 1 && !hidesBun(hat) ? headPoint(onScreen, [0, 1.02, -0.36]) : null;
@@ -2067,6 +2101,7 @@ export const Avatar = memo(
     a.shadow === b.shadow &&
     a.swim === b.swim &&
     a.talk === b.talk &&
+    a.layer === b.layer &&
     sameDoing(a.doing ?? null, b.doing ?? null)
 );
 

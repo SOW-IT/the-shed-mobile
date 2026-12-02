@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHASE_TILT, HOP_TILT, rollOf, smooth, steerOf, tiltNow, towardGround } from "./tilt";
+import { CHASE_TILT_EDGE, HOP_TILT, positionOf, rollOf, smooth, steerOf, tiltNow, towardGround } from "./tilt";
 
 const at = (degrees: number, pitch = 60) => {
   // Rolled `degrees` to the right, tipped back `pitch` from flat.
@@ -41,25 +41,25 @@ describe("steerOf", () => {
 
   it("measures from the level taken when the run started", () => {
     // Held rolled 10° to start with: that's level.
-    expect(steerOf(10, 10, CHASE_TILT)).toBe(0);
-    expect(steerOf(10 + CHASE_TILT.full, 10, CHASE_TILT)).toBe(1);
-    expect(steerOf(10 - CHASE_TILT.full, 10, CHASE_TILT)).toBe(-1);
+    expect(steerOf(10, 10, HOP_TILT)).toBe(0);
+    expect(steerOf(10 + HOP_TILT.full, 10, HOP_TILT)).toBe(1);
+    expect(steerOf(10 - HOP_TILT.full, 10, HOP_TILT)).toBe(-1);
   });
 
-  it("gives Garden Dash a wider dead zone than Hop", () => {
-    expect(steerOf(1.8, 0, HOP_TILT)).toBeGreaterThan(0);
-    expect(steerOf(1.8, 0, CHASE_TILT)).toBe(0);
+  it("ignores a 1.8° wobble in Hop", () => {
+    expect(steerOf(1.8, 0, HOP_TILT)).toBe(0);
   });
 
   it("is sensitive: full speed by a small tilt, well short of the phone on its side", () => {
-    for (const feel of [HOP_TILT, CHASE_TILT]) {
-      expect(feel.full).toBeLessThanOrEqual(10);
-      expect(feel.dead).toBeLessThanOrEqual(2);
+    for (const feel of [HOP_TILT]) {
+      expect(feel.full).toBeLessThanOrEqual(12);
+      expect(feel.dead).toBeLessThanOrEqual(3);
       expect(steerOf(feel.full, 0, feel)).toBe(1);
       expect(steerOf(-feel.full, 0, feel)).toBe(-1);
     }
-    // A slight 4° lean already steers at about half speed in Hop.
-    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(0.45, 1);
+    // Hop: a 4° lean barely moves, 6.5° (halfway past its dead zone) is half speed.
+    expect(steerOf(4, 0, HOP_TILT)).toBeCloseTo(1 / 7);
+    expect(steerOf(6.5, 0, HOP_TILT)).toBeCloseTo(0.5);
   });
 });
 
@@ -76,6 +76,27 @@ describe("smooth", () => {
 
   it("ignores a frame with no time in it", () => {
     expect(smooth(0.3, 1, 0)).toBe(0.3);
+  });
+});
+
+describe("positionOf (Dash)", () => {
+  it("is the middle at level, the far edges at 8°, and a straight line between, with no dead zone", () => {
+    expect(CHASE_TILT_EDGE).toBe(8);
+    expect(positionOf(0, 0)).toBe(0);
+    expect(positionOf(CHASE_TILT_EDGE, 0)).toBe(1);
+    expect(positionOf(-CHASE_TILT_EDGE, 0)).toBe(-1);
+    expect(positionOf(CHASE_TILT_EDGE / 2, 0)).toBeCloseTo(0.5);
+    expect(positionOf(-CHASE_TILT_EDGE / 4, 0)).toBeCloseTo(-0.25);
+    // 5° (the edge before) is now most of the way, not all of it.
+    expect(positionOf(5, 0)).toBeCloseTo(0.625);
+    // The slightest tilt moves you.
+    expect(positionOf(0.3, 0)).toBeGreaterThan(0);
+  });
+
+  it("stays at the edge past 8°, and counts from the level taken at the start", () => {
+    expect(positionOf(40, 0)).toBe(1);
+    expect(positionOf(-40, 0)).toBe(-1);
+    expect(positionOf(10 + CHASE_TILT_EDGE / 2, 10)).toBeCloseTo(0.5);
   });
 });
 

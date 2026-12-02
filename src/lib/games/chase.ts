@@ -129,9 +129,10 @@ export type ChaseState = {
   lane: ChaseLane;
   laneX: number;
   /**
-   * Tilting to steer: how hard, -1 (left) to 1 (right), and you drift across
-   * the path instead of changing lanes. Null when steering by swipes. Hits,
-   * pits and coins all go by `laneX`, so both work the same way.
+   * Tilting to steer: where the tilt holds you across the path, -1 (the far
+   * left edge) to 1 (the far right), instead of changing lanes. Null when
+   * steering by swipes. Hits, pits and coins all go by `laneX`, so both work
+   * the same way.
    */
   drift: number | null;
   y: number;
@@ -752,8 +753,8 @@ export const hitAt = (
     if (to + CHASE.half <= row.s || from - CHASE.half >= end) continue;
     const inLane = row.lanes.some((filled, i) => filled && lanes[i]);
     if (row.kind === "branch") {
-      const { bottom, top: branchTop } = CHASE.obstacles.branch;
-      if (top > bottom && state.y < branchTop) return { row, kind: "crash" };
+      // Only a slide gets under it: it's drawn reaching far above any jump, so a jump never clears it.
+      if (top > CHASE.obstacles.branch.bottom) return { row, kind: "crash" };
     } else if (row.kind === "wall") {
       if (inLane && state.y < CHASE.obstacles.wall.height) return { row, kind: "crash" };
     } else if (inLane && state.y < CHASE.obstacles.fence.height && !state.hit.includes(row.id)) {
@@ -805,8 +806,8 @@ const stepOnce = (state: ChaseState, dt: number): ChaseState => {
   const laneX =
     drift === null
       ? approach(state.laneX, state.lane, CHASE.laneSpeed, dt)
-      : clamp(state.laneX + clamp(drift, -1, 1) * CHASE.drift.speed * dt, -CHASE.drift.edge, CHASE.drift.edge);
-  // Drifting, the lane is the one you're nearest (a corner keeps it).
+      : approach(state.laneX, clamp(drift, -1, 1) * CHASE.drift.edge, CHASE.drift.speed, dt);
+  // Tilting, the lane is the one you're nearest (a corner keeps it).
   const lane = drift === null ? state.lane : (clamp(Math.round(laneX), -1, 1) as ChaseLane);
   let y = state.y;
   let vy = state.vy;
@@ -930,19 +931,18 @@ export const autopilot = (state: ChaseState, early = false): Swipe | null => {
   return null;
 };
 
-/** Tilt steering for a step: how hard, -1 to 1 (or null to steer by swipes). */
+/** Tilt steering for a step: where the tilt holds you, -1 to 1 (or null to steer by swipes). */
 export const withDrift = (state: ChaseState, drift: number | null): ChaseState => (state.drift === drift ? state : { ...state, drift });
 
 /**
- * The tilt a careful player holds now, when steering by tilt: toward the
- * lane the autopilot would take for what's ahead, full tilt until nearly
- * there, then easing off to stop in it.
+ * The tilt a careful player holds now, when steering by tilt: the place of
+ * the lane the autopilot would take for what's ahead.
  */
 const driftPilot = (state: ChaseState): number => {
   const row = rowsAhead(state)[0];
   const blocks = row && !inTurnWindow(state) && (row.kind === "wall" || row.kind === "fence" || (row.kind === "pit" && !row.lanes.every(Boolean)));
   const target = blocks ? laneFor(row, state.lane) : state.lane;
-  return clamp((target - state.laneX) * 6, -1, 1);
+  return clamp(target / CHASE.drift.edge, -1, 1);
 };
 
 /** An autopilot step steering by tilt: the tilt it holds, its jumps, slides and turns, then the step. */
@@ -1012,6 +1012,10 @@ export const CHASE_PREVIEWS = [
   "forest",
   "farm",
   "chain",
+  "fence",
+  "fence-night",
+  "overhead",
+  "overhead-night",
 ] as const;
 export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
 export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
@@ -1118,6 +1122,19 @@ export const previewChase = (kind: ChasePreview): ChaseState => {
         return ahead.length > 1 && ahead[1].chain === true && ahead[0].s - s.s < 9 && ahead[0].s - s.s > 5;
       };
       return runUntil(start, chained);
+    }
+    case "fence":
+    case "fence-night":
+    case "overhead":
+    case "overhead-night": {
+      // Running up to a fence to jump, or a branch to slide under, a few strides off: by day, or by night.
+      const want: RowKind = kind.startsWith("fence") ? "fence" : "branch";
+      const from = kind.endsWith("night") ? CHASE.sky.nightAt + 300 : 0;
+      const coming = (s: ChaseState) => {
+        const row = rowsAhead(s)[0];
+        return s.distance >= from && row?.kind === want && row.s - s.s < 7 && row.s - s.s > 4.5 && !inTurnWindow(s);
+      };
+      return runUntil(start, coming);
     }
     case "caught": {
       const crashed = runUntil(start, (s) => s.end !== null, autoStepTo(150));

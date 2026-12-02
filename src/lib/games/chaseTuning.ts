@@ -14,20 +14,28 @@ export const CHASE = {
   /** How close to a lane's middle you count as in it: past half, a change in progress is in both. */
   occupy: 0.55,
   /**
-   * Tilt to steer: you drift across the path, not lane by lane. At full tilt
-   * this many lanes a second, so a wall in your lane is cleared (0.55 of a
-   * lane, see occupy) in about a sixth of a second, well inside a chain's
-   * dodge time. And this far either side of the middle, in lanes: the outside
+   * Tilt to steer: the tilt is where you are across the path, not lane by
+   * lane (tilt.ts, CHASE_TILT_EDGE). You run to that place at up to this many
+   * lanes a second: quick enough to feel like the phone moves you (a wall in
+   * your lane, 0.55 of a lane, see occupy, is cleared in under a twentieth
+   * of a second), without jumping across the path between frames. The far
+   * edges are this far either side of the middle, in lanes: the outside
    * lanes' middles and a little past, still clear of the hedge.
    */
-  drift: { speed: 3.2, edge: 1.2 },
+  drift: { speed: 12, edge: 1.2 },
   /** Half the runner's length along the path, for hits. */
   half: 0.3,
   standHeight: 1.5,
   slideHeight: 0.6,
-  /** A jump: up at this speed, under this gravity. Air time is 2 × jump ÷ gravity. */
-  jumpSpeed: 7.2,
-  gravity: 22,
+  /**
+   * A jump: up at this speed, under this gravity. Air time is 2 × jump ÷
+   * gravity, the peak jump² ÷ (2 × gravity). Daniel, 2 Dec 2026: "make
+   * jumping go higher". Both went up 1.4 times (from 7.2 and 22), so the peak
+   * is 1.4 times as high (1.65 from 1.18) and the air time is the same 0.65 s:
+   * the spacing of everything on the path still fits.
+   */
+  jumpSpeed: 10.08,
+  gravity: 30.8,
   /** Swiping down in the air drops you at least this fast. */
   fastFall: 9,
   slideSeconds: 0.6,

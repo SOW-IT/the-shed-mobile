@@ -178,7 +178,10 @@ jobs:
     if: ${{ needs.plan.outputs.any == 'true' && needs.plan.outputs.smoke != '[]' }}
     # GitHub's macOS runners are free for this public repository. The older
     # app takes about 30 to 40 minutes to build the first time and is cached
-    # by commit; each run after that is about 15 minutes.
+    # by commit; each run after that is about 15 minutes. A job GitHub finds
+    # no macOS runner for is cancelled by GitHub after about 15 minutes
+    # ("not acquired by Runner"); no setting here waits longer, so re-run
+    # the failed jobs.
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
@@ -192,6 +195,14 @@ jobs:
       # all take APP_VARIANT, so a staging update is tested as staging.
       PROFILE: ${{ matrix.old.profile }}
       APP_VARIANT: ${{ matrix.old.profile == 'staging' && 'staging' || '' }}
+      # The local test backend's limit on a query or mutation, read by the
+      # backend binary (convex dev passes its environment on). The default,
+      # 1 second, is the cloud's; on this runner, while the simulator launches
+      # the app, a first query (directory:orgChart, world:join) ran past it
+      # and the screen showed "Something went wrong", which "Try again" can't
+      # clear because the client keeps the failed result. This only gives
+      # the slow runner time; it doesn't hide an error the bundle causes.
+      DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -218,8 +229,55 @@ jobs:
         with:
           path: .legacy-app
           key: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}-macos-26
-      - name: Build the older app for the simulator
+      # A run started by EAS Update (a workflow_run on main) can read the cache
+      # but not write to it ("cache write denied: token has no writable
+      # scopes"), so the app is also kept as an artifact, and a cache miss
+      # takes the newest one an earlier run (or attempt) on main or this
+      # branch left, instead of building it again for 30 to 40 minutes.
+      # Only this repository's runs on those branches count, so a fork or
+      # another branch can't hand the gate its own app.
+      - name: Find the older app from an earlier run
+        id: old-app-run
         if: steps.old-app.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
+          BRANCH: ${{ github.ref_name }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          # Every page, so other branches' artifacts can't push main's out.
+          run_id="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${NAME}&per_page=100" |
+            jq -r --arg branch "$BRANCH" --argjson repo "$REPO_ID" '
+              [.[].artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo
+                and (.workflow_run.head_branch == "main" or .workflow_run.head_branch == $branch))]
+              | sort_by(.created_at) | last | .workflow_run.id // empty')"
+          if [ -n "$run_id" ]; then
+            echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+            echo "The older app comes from run $run_id."
+          else
+            echo "No earlier run kept the older app; building it."
+          fi
+      - name: Take the older app from that run
+        id: old-app-artifact
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-run.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
+          path: .legacy-app-tar
+          run-id: ${{ steps.old-app-run.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: Unpack the older app
+        id: old-app-unpacked
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-artifact.outcome == 'success'
+        run: |
+          mkdir -p .legacy-app
+          tar -xf .legacy-app-tar/legacy-app.tar -C .legacy-app
+          ls -d .legacy-app/*.app
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: Build the older app for the simulator
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
         working-directory: .legacy-old
         timeout-minutes: 60
         env:
@@ -237,11 +295,24 @@ jobs:
           mkdir -p ../.legacy-app
           cp -R build/Build/Products/Release-iphonesimulator/*.app ../.legacy-app/
       - name: Save the older app
-        if: steps.old-app.outputs.cache-hit != 'true'
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
+        continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .legacy-app
           key: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}-macos-26
+      # tar keeps the app's executable bits, which an artifact's zip drops.
+      - name: Pack the older app for later runs
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
+        run: tar -cf legacy-app.tar -C .legacy-app .
+      - name: Keep the older app for later runs
+        if: steps.old-app.outputs.cache-hit != 'true' && steps.old-app-unpacked.outputs.ok != 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legacy-ios-app-${{ matrix.old.profile }}-${{ matrix.old.commit }}
+          path: legacy-app.tar
+          retention-days: 30
 
       - run: npm ci
       - name: Restore the local Convex backend binary
@@ -250,9 +321,19 @@ jobs:
           path: ~/.cache/convex/binaries
           key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: convex-backend-${{ runner.os }}-
+      # Up to three tries: a download it makes from GitHub (the backend or
+      # its dashboard) has failed once with a 404 and taken the backend down.
       - name: Start a local Convex backend and seed it
-        run: bash scripts/sweep-backend.sh
-        timeout-minutes: 8
+        timeout-minutes: 20
+        run: |
+          for attempt in 1 2 3; do
+            if bash scripts/sweep-backend.sh; then exit 0; fi
+            echo "::warning title=Local backend didn't start::Attempt ${attempt}; see convex-dev.log."
+            [ -f convex-dev.pid ] && kill "$(cat convex-dev.pid)" 2>/dev/null || true
+            pkill -f convex-local-backend || true
+            sleep 10
+          done
+          exit 1
 
       # This commit's bundle, made as EAS Update makes it (Hermes bytecode
       # from this commit's compiler), with the test sign-in on, in place of
@@ -288,21 +369,54 @@ jobs:
           xcrun simctl install "$udid" "$SMOKE_APP"
           echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
 
+      # The installer exits 0 when its download fails (a 502 once), so it
+      # counts only when maestro runs; up to three tries.
       - name: Install Maestro
         run: |
           # The version verify uses on the Mac (docs/verification.md).
-          curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.6.1 bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          for attempt in 1 2 3; do
+            curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.6.1 bash || true
+            if "$HOME/.maestro/bin/maestro" --version; then
+              echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+              exit 0
+            fi
+            echo "::warning title=Maestro didn't install::Attempt ${attempt}."
+            sleep 15
+          done
+          exit 1
 
+      - name: Warm the local backend
+        timeout-minutes: 5
+        run: node scripts/legacy-smoke.mjs warm
+
+      # Twice at most, each from a fresh launch (the flow clears the app's
+      # state). The CI Mac has failed this in a different way each time
+      # (slow sign-in, a cold backend, a download); a bundle that really
+      # breaks on the older build fails both attempts, and only then the
+      # gate. Each attempt keeps its own screenshots, logs and report.
       - name: Open the app, sign in, Home, the World and each game
-        timeout-minutes: 30
+        timeout-minutes: 60
         run: |
           mkdir -p legacy-smoke
           node scripts/legacy-smoke.mjs flow legacy-smoke/flow.yaml
           xcrun simctl spawn "$SIM_UDID" log stream --level error --predicate 'process BEGINSWITH "TheSHED"' > legacy-smoke/device.log 2>&1 &
-          maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml --test-output-dir legacy-smoke/shots \
-            --format junit --output legacy-smoke/report.xml --debug-output legacy-smoke/maestro
-          node scripts/legacy-smoke.mjs check legacy-smoke/shots
+          summary() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          summary "### Smoke run on the older ${PROFILE} build"
+          for attempt in 1 2; do
+            dir="legacy-smoke/attempt-${attempt}"
+            mkdir -p "$dir"
+            if maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml --test-output-dir "$dir/shots" \
+                --format junit --output "$dir/report.xml" --debug-output "$dir/maestro" \
+              && node scripts/legacy-smoke.mjs check "$dir/shots"; then
+              summary "- Attempt ${attempt} passed."
+              exit 0
+            fi
+            why="$(grep -o '<failure>[^<]*' "$dir/report.xml" 2>/dev/null | head -1 | sed 's/<failure>//')"
+            summary "- Attempt ${attempt} failed: ${why:-no Maestro report, see this attempt in the artifact}."
+            xcrun simctl terminate "$SIM_UDID" "$(defaults read "$SMOKE_APP/Info.plist" CFBundleIdentifier)" 2>/dev/null || true
+          done
+          summary "Both attempts failed, so this commit isn't published for the older builds."
+          exit 1
 
       - name: Keep the screenshots and logs
         if: always()

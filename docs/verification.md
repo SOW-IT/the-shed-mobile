@@ -320,7 +320,7 @@ real:
 | Invite Members | Dara, Eli and Fern can be invited; the members and invitees are listed as already there. |
 | `/attendance/merges` | Two people on staff who look like a member (the same name; a shortened first name), and two pairs of members of the same name. |
 | The World's notice board | Three notices. |
-| The admin's backyard | Six plots: lettuce ready to pick, a carrot on its first day, a thirsty tomato, a wilted strawberry. A coop with a hen (an egg to collect) and a chick, a barn with a calf. |
+| The admin's backyard | Six plots: lettuce ready to pick, a carrot on its first day, a thirsty tomato, a wilted strawberry. A coop with a hen (an egg laid on the ground) and a chick, a barn with a calf and a grown cow (milk ready). |
 | The admin's home | One of each seat (as before). |
 
 Three rules keep it the same on every run:
@@ -418,6 +418,12 @@ Everything a run starts lives under `.verify/`, which ignores itself
    check doesn't stop the rest: every check runs, and the step names each
    one that failed (`scripts/lib/verifyChecks.mjs`). The checks run even
    when a route screen failed, and a failing web step doesn't stop iOS.
+   On iOS each check starts upright (the device turned to landscape and
+   back), and after a check fails, or the route pass did, the app is
+   stopped and opened again from Metro, signed in, on the Games list
+   (`scripts/lib/iosRelaunch.mjs`): a failure used to leave the app on its
+   screen, and every check after it failed too (16 of 22 in one of #696's
+   full passes). A check that passes leaves the app as it is.
 
    A screenshot waits until the screen has stopped moving: it keeps taking
    frames until two in a row are identical, up to ten

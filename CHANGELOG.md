@@ -8,6 +8,79 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.106] - 2026-12-02
+
+### Changed
+- Dash's tilt is gentler: the runner reaches the edge of the path at 8 degrees of tilt instead of 5.
+
+### Fixed
+- Dash no longer crashes as it opens on the new iOS build. It is drawn the way it was before the new Skia renderer, which stays off until it has been tested in a release build on a phone.
+- Tilt steering in Dash can't stop the game: a sensor that won't start puts the run back on touch, and a reading that isn't a number is skipped.
+- If the tilt sensor stops during a run, sideways swipes steer Dash again from where the tilt left you.
+
+## [2.14.105] - 2026-12-02
+
+### Fixed
+- **One failed iOS check no longer fails every check after it.** verify reopens the app (signed in, on the Games list) after a check fails, so the next check starts clean. In the native release's full iOS passes on 1 Dec a single failure was followed by up to 15 more.
+- **CI's Chromium install no longer waits on a slow Ubuntu mirror.** The fonts it installs are cached between runs, a stalled download is retried within the step's time limit, and apt gives up on a stalled connection after 20 seconds. 11 of 760 installs on 30 Nov to 1 Dec ran out of time, one of them on main.
+
+## [2.14.104] - 2026-12-02
+
+### Fixed
+- The Android app no longer asks for the physical activity permission. The motion sensors library for tilt steering added it, and Google Play treats it as a health feature, which stopped the Android release going up. Tilt steering doesn't need it.
+
+## [2.14.103] - 2026-12-02
+
+### Fixed
+- **Sitting at the garden table.** On the side chairs you sit on the seat again, not above it: your trousers (or skirt, dress or top) show, and your legs rest along the seat and go under the table top, with your feet still under the table.
+
+## [2.14.102] - 2026-12-02
+
+### Fixed
+- The check before an update goes to phones on the older app reuses the older app built by an earlier release, instead of building it again for 30 to 40 minutes on every release.
+
+## [2.14.101] - 2026-12-02
+
+### Changed
+- Dash's tilt now puts you in a place across the path instead of setting your speed: hold the phone level for the middle, tilt 5° for the far edge, with no dead zone. Level is still taken as each run starts, so any comfortable grip counts as level.
+- Jumps in Dash go 1.4 times as high, with the same time in the air, so the spacing of everything on the path still fits.
+- The fence you jump in Dash stands out: a red-and-white pole over inked pickets in the garden, a red-rimmed trough on the farm and a dark log in the forest, each with a shadow on the path.
+- The bar you slide under in Dash can't be mistaken for a jump: tall posts, a crossbar and a banner reach far above the runner, and the gap under the bar is lit.
+
+## [2.14.100] - 2026-12-02
+
+### Fixed
+- The top bar's Update button that opens the App Store only shows when the App Store really has a newer version than the one on the phone. Phones on build 64 stop seeing it while the new build waits for Apple's review, as soon as the backend deploys, with no app update needed. The App Store's live version is looked up every hour, so there's nothing to set when a new build goes live (Android still follows the recommended version set by hand).
+
+## [2.14.99] - 2026-12-02
+
+### Fixed
+- The check before an update goes to phones on the older app no longer fails when iOS's "Open in The SHED?" question stays up after the first tap, and a re-run of that check no longer rebuilds the older app from scratch.
+
+## [2.14.98] - 2026-12-02
+
+### Changed
+- Hop's tilt is a little gentler: full speed now comes at 10° (was 7°), and a tilt under 3° (was 1.5°) doesn't steer. Garden Dash's tilt is unchanged.
+
+## [2.14.97] - 2026-12-02
+
+### Fixed
+- Phones on the older store build get updates again. The check that runs each update on the older build gave up on the test sign-in after 30 seconds, before the sign-in had finished, so every update was held back from them. It now waits for the sign-in to finish, and gives a screen that hit an error one "Try again" before failing.
+- Phones on the older build no longer see an "Update" button that opens an App Store with nothing newer. The latest over-the-air version is raised for a platform only once its older build has been sent the update too.
+
+## [2.14.96] - 2026-12-02
+
+### Changed
+- **Hens lay their eggs on the ground, and you tap the egg to pick it up.** A grown hen's egg lies on the coop floor, in a little nest, until you tap it; you walk to the coop and it goes in your bag. Tapping the hen no longer collects it, and the egg is still there when you leave and come back.
+- **A cow with milk comes to the fence to be milked.** Tap her and she walks to the barn's front fence while you walk to the spot outside it; a pail fills, then the milk goes in your bag.
+- **Watering shows the water.** While a plant is watered nothing sits over it (its thirsty drop, note or card), so you see the can pour; its card comes back afterwards, updated. Several plants can be watered at once.
+- **How to farm says to tap the egg**, and that a cow with milk comes to the fence to be milked.
+
+## [2.14.95] - 2026-12-02
+
+### Fixed
+- Android store builds finish again: EAS runs Gradle with less work at once, so the Skia C++ build no longer runs the builder out of memory.
+
 ## [2.14.94] - 2026-12-02
 
 ### Changed

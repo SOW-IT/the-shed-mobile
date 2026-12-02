@@ -1,5 +1,5 @@
-// Garden Dash steered by tilt: you drift across the path instead of changing
-// lanes, and everything that hits or picks up goes by where you are.
+// Dash steered by tilt: the tilt is where you are across the path, instead
+// of changing lanes, and everything that hits or picks up goes by where you are.
 import { describe, expect, test } from "vitest";
 import {
   chainGap,
@@ -42,25 +42,30 @@ const hold = (state: ChaseState, drift: number, seconds: number) => {
 };
 
 describe("drifting", () => {
-  test("a held tilt drifts you that way, in proportion, and level stops you anywhere between the lanes", () => {
+  test("a tilt holds you at its place across the path, and level brings you back to the middle", () => {
     const start = onRows([]);
-    const full = hold(start, 1, 0.1);
-    const half = hold(start, 0.5, 0.1);
-    expect(full.laneX).toBeCloseTo(CHASE.drift.speed * 0.1, 1);
-    expect(half.laneX).toBeCloseTo(full.laneX / 2, 1);
-    const stopped = hold(full, 0, 0.5);
-    expect(stopped.laneX).toBe(full.laneX);
-    expect(hold(start, -1, 0.1).laneX).toBeCloseTo(-full.laneX, 5);
+    expect(hold(start, 1, 0.5).laneX).toBeCloseTo(CHASE.drift.edge, 5);
+    expect(hold(start, 0.5, 0.5).laneX).toBeCloseTo(CHASE.drift.edge / 2, 5);
+    expect(hold(start, -0.25, 0.5).laneX).toBeCloseTo(-CHASE.drift.edge / 4, 5);
+    const back = hold(hold(start, 1, 0.5), 0, 0.5);
+    expect(back.laneX).toBeCloseTo(0, 5);
   });
 
-  test("you stop at the path's edges, and your lane is the one you're nearest", () => {
+  test("you get there fast: the far edge from the middle in about a tenth of a second", () => {
+    const moved = hold(onRows([]), 1, 0.1);
+    expect(moved.laneX).toBeCloseTo(CHASE.drift.edge, 5);
+    // Not in one frame, though: no jump across the path.
+    expect(hold(onRows([]), 1, DT).laneX).toBeLessThan(0.25);
+  });
+
+  test("the far edges are as far as you go, and your lane is the one you're nearest", () => {
     const right = hold(onRows([]), 1, 3);
     expect(right.laneX).toBe(CHASE.drift.edge);
     expect(right.lane).toBe(1);
     const left = hold(onRows([]), -1, 3);
     expect(left.laneX).toBe(-CHASE.drift.edge);
     expect(left.lane).toBe(-1);
-    expect(hold(onRows([]), 1, 0.1).lane).toBe(0);
+    expect(hold(onRows([]), 0.3, 1).lane).toBe(0);
   });
 
   test("a sideways swipe doesn't change lanes while tilting, but jumps and slides still work", () => {
@@ -89,6 +94,13 @@ describe("drifting", () => {
     expect(moved.laneX).toBe(1);
   });
 
+  test("when the tilt stops mid-run, swipes steer again from the lane it held", () => {
+    const tilted = hold(onRows([]), -1, 1);
+    expect(tilted.lane).toBe(-1);
+    const touch = withDrift(tilted, null);
+    expect(swipe(touch, "right").lane).toBe(0);
+  });
+
   test("between two lanes you're in both: a wall in either one stops you", () => {
     const between = { laneX: 0.5, y: 0, slideFor: 0, hit: [] };
     expect(hitAt(between, [row("wall", 10, [false, true, false])], 9.9, 10.1)?.kind).toBe("crash");
@@ -99,7 +111,7 @@ describe("drifting", () => {
     expect(hitAt(clear, [row("wall", 10, [false, false, true])], 9.9, 10.1)).toBeNull();
   });
 
-  test("a wall in your lane is drifted clear well inside a chain's dodge time, at full tilt", () => {
+  test("a wall in your lane is cleared well inside a chain's dodge time", () => {
     const seconds = CHASE.occupy / CHASE.drift.speed;
     for (const speed of [CHASE.speed.start, 25, ...FAST]) {
       const room = (chainGap(speed, "dodge") - CHASE.half) / speed;
