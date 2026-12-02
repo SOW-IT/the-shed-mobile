@@ -3,7 +3,8 @@
 // and a third, in the Garden, sees them both seated with their names. One
 // talks while sitting and stays sitting; tapping the lawn stands them up.
 // The watcher takes the third chair, for a close-up of all three taken.
-// Then `?preview=garden-table`, two made-up people at the table.
+// Then `?preview=garden-table`, two made-up people at the table in trousers
+// and a dress, and the watcher on the third chair: a close-up of each chair.
 //
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a click lands at a target's middle, as a finger would.
@@ -79,8 +80,9 @@ const lawn = async (page, step) => {
   const stage = await page.getByTestId("world-stage").boundingBox();
   await page.mouse.click(stage.x + stage.width * (0.35 + 0.1 * step), stage.y + stage.height * 0.5);
 };
-const signedIn = async (email, step) => {
-  const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
+// The watcher's screen is drawn at 3x, so its close-ups of each chair are sharp.
+const signedIn = async (email, step, scale = 1) => {
+  const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 }, deviceScaleFactor: scale })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -105,12 +107,21 @@ const tableShot = async (page, name) => {
   const ys = at.map((p) => p.y);
   const clip = { x: Math.min(...xs) - 60, y: Math.min(...ys) - 90, width: Math.max(...xs) - Math.min(...xs) + 120, height: Math.max(...ys) - Math.min(...ys) + 150 };
   await page.screenshot({ path: `${OUT}/garden-chairs-${name}-close.png`, clip });
+  // And each chair on its own, close enough to see the sitter's hips on the
+  // seat, their pants, and their feet under the table top.
+  for (const [i, side] of ["far", "left", "right"].entries()) {
+    const box = boxes[i];
+    if (!box) continue;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.screenshot({ path: `${OUT}/garden-chairs-${name}-${side}.png`, clip: { x: x - 70, y: y - 95, width: 140, height: 140 } });
+  }
 };
 
 try {
   const a = await signedIn(seed.people.admin, 0);
   const b = await signedIn(seed.people.staff, 1);
-  const watcher = await signedIn(seed.people.leader, 2);
+  const watcher = await signedIn(seed.people.leader, 2, 3);
   await settled(watcher);
   await shot(watcher, "table");
 
@@ -163,17 +174,27 @@ try {
   await lawn(watcher, 2);
   await myPose(watcher, "You");
 
-  // The preview: two made-up people at the table.
-  await a.goto(`${BASE}/world?preview=garden-table`);
-  await a.getByTestId("world-title").waitFor();
-  await toGarden(a);
+  // The preview: two made-up people at the table, Ada in a dress on the far
+  // chair and Ben in trousers on the right. The watcher takes the left chair.
+  await watcher.goto(`${BASE}/world?preview=garden-table`);
+  await watcher.getByTestId("world-title").waitFor();
+  await toGarden(watcher);
   const crowd = ["Ada T.", "Ben T."];
   for (const name of crowd) {
-    const there = await a.getByRole("button", { name, exact: true }).first().waitFor({ state: "attached", timeout: 20_000 }).then(() => true, () => false);
+    const there = await watcher.getByRole("button", { name, exact: true }).first().waitFor({ state: "attached", timeout: 20_000 }).then(() => true, () => false);
     if (!there) failures.push(`preview: ${name} isn't at the table`);
   }
-  await settled(a);
-  await shot(a, "preview");
+  await settled(watcher);
+  await shot(watcher, "preview");
+  await clickMiddle(watcher, chair(watcher, "left"));
+  if (!(await myPose(watcher, "You, sitting"))) failures.push("preview: the left chair didn't seat you");
+  await settled(watcher);
+  // Look at each: the hips rest on the seat, the lap (Ben's trousers, Ada's
+  // dress, your top) shows down to the seat and, side on, along the thigh to
+  // the table's edge, and the feet are under the table top. #713 drew the
+  // whole sitter behind the table and the seeded accounts wear no trousers,
+  // so its check never saw a lap go missing.
+  await tableShot(watcher, "preview");
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
 } finally {

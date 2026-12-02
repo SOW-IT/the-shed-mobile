@@ -37,7 +37,8 @@ import { farm as farmPalette, garden, hud, places } from "./palette";
 import { popShadow } from "./popShadow";
 import { buildScene, type HomeLook } from "./placeScenes";
 import { fitInRoom, footprint, FURNITURE, isFurniture, isTurn, seatsHere } from "@shared/home";
-import { Avatar, figureFor, headTop, hitBox, palmHeight, sitRise, swimSink, Tag, touchK, type Doing } from "./Person";
+import { Avatar, figureFor, headTop, hitBox, palmHeight, swimSink, Tag, touchK, type Doing } from "./Person";
+import { sitRise } from "./sitFoot";
 import { accepted } from "./announce";
 import type { DrawnPose, Gait } from "./gait";
 import { Marker } from "./Marker";
@@ -59,7 +60,7 @@ import { phaseFor, zoneOf, type PenCorners } from "./animalMotion";
 import { useGlide } from "./useGlide";
 import { Paddle, Sway, useSwayClock } from "./Sway";
 import type { SwayFrame } from "./swayTransform";
-import { seatAt, sitterDepth } from "./seats";
+import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
 import { myPoseLabel } from "./myPose";
@@ -958,12 +959,10 @@ export const Garden = ({
       planned?.kind === "mutual" && touch
         ? { ...planned, reach: (({ x, y }) => ({ x, y }))(cam.project([touch.x, touch.y + figure.bob, touch.z])) }
         : planned;
-    actors.push({
-      depth: sitterDepth(seat, figure.foot.depth),
-      key: p.memberId,
-      // Only someone moving needs the clock; for the rest t stays 0, so their
-      // memoized avatar isn't redrawn while others walk.
-      node: p.away ? (
+    // Only someone moving needs the clock; for the rest t stays 0, so their
+    // memoized avatar isn't redrawn while others walk.
+    const avatar = (layer?: "legs" | "body") =>
+      p.away ? (
         <View style={[StyleSheet.absoluteFill, styles.away]} pointerEvents="none">
           <Avatar figure={figure} pose={turned} look={p.look} t={0} seed={seed} stride={stride} />
         </View>
@@ -973,14 +972,20 @@ export const Garden = ({
         <Sway clock={swayClock} seed={seed} weight={swaying && !swimming && !d ? 1 - pose.strideAmp : 0} frame={swayFrame(cam, figure, p.look, seatRise)}>
           {swimming ? (
             <Paddle live={!saver && !paused && !pose.walking && !(pose.strideAmp > 0) && !d} t={saver && !pose.walking && !(pose.strideAmp > 0) && !d ? 0 : t} serverNow={serverNow}>
-              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} />}
+              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} layer={layer} />}
             </Paddle>
           ) : (
-            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} />
+            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} layer={layer} />
           )}
         </Sway>
-      ),
-    });
+      );
+    // At the garden table, the legs and feet go under the table top and the
+    // body stays at the seat, over it (legsUnderTable). Someone away is drawn
+    // whole, faded, standing.
+    if (legsUnderTable(seat) && !p.away) {
+      actors.push({ depth: legsDepth(seat, figure.foot.depth), key: `${p.memberId}:legs`, node: avatar("legs") });
+      actors.push({ depth: figure.foot.depth, key: p.memberId, node: avatar("body") });
+    } else actors.push({ depth: figure.foot.depth, key: p.memberId, node: avatar() });
     const duelLook = duelLooks[i];
     const chant = duelLook?.chant ?? undefined;
     const line = chant ?? (bubbleFades[i] > 0 ? p.say?.text : undefined);
