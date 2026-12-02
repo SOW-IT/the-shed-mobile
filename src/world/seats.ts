@@ -64,15 +64,22 @@ const SAME_FURNITURE = 1.7;
 export const sameFurniture = (place: Place, a: { id: string; x: number; z: number }, b: { id: string; x: number; z: number }) =>
   homeSeatPiece(a.id) === homeSeatPiece(b.id) && (place === HOME || Math.hypot(a.x - b.x, a.z - b.z) <= SAME_FURNITURE);
 
-/** How far behind their seat someone at the garden table is drawn. */
+/** How far behind their seat the legs of someone at the garden table are drawn. */
 const UNDER_THE_TABLE = 0.01;
 
 /**
- * The depth a seated person is drawn at. The garden table's side chairs stand
- * level with the table, at its depth, so a sitter there was drawn over it,
- * legs and feet on the table top. Drawn just behind it, the top and pedestal
- * cover their legs, as a real table would. The far chair is behind the table
- * anyway. Only the sitter moves: their name and chat bubble stay at the
- * seat's own depth, over the table, and nobody standing is sorted differently.
+ * Whether a seated person's legs and feet are drawn as a layer of their own,
+ * under a table: on the garden table's chairs. The side chairs stand level
+ * with the table, at its depth. Drawn whole behind it, the table covered
+ * their hips and lap too, so they floated over the seat with no trousers
+ * (#713). Drawn whole in front, their shoes lay on the table top.
  */
-export const sitterDepth = (seat: Seat | null, depth: number) => (seat?.id.startsWith("garden-table-") ? depth + UNDER_THE_TABLE : depth);
+export const legsUnderTable = (seat: Seat | null) => seat?.id.startsWith("garden-table-") ?? false;
+
+/**
+ * The depth a seated person's legs and feet are drawn at: just behind the
+ * garden table, so its top and pedestal cover them, as a real table would.
+ * Their body, name and chat bubble keep the seat's own depth, in front of the
+ * table at the side chairs, and nobody else is sorted differently.
+ */
+export const legsDepth = (seat: Seat | null, depth: number) => (legsUnderTable(seat) ? depth + UNDER_THE_TABLE : depth);
