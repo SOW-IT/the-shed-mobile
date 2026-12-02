@@ -121,6 +121,10 @@ _Avoid_: to-do, tasks
   release that adds a linked page raises the update policy's minimum version.
   The web never hands `/checkin` to the app
   ([ADR 0012](./docs/adr/0012-check-in-links-open-the-app.md)).
+- **Minimum store build**: the oldest store build (iOS build number, Android
+  version code) the update policy lets in. Unlike the minimum version, an
+  over-the-air update can't get a phone past it; an older build is sent to
+  its store (README, "Forcing phones onto a new store build").
 - **The warehouse**: a weekly BigQuery copy of production Convex, for SQL and
   reports. A snapshot, never a source of truth; the app doesn't read it. See
   [ADR 0004](./docs/adr/0004-convex-to-bigquery-snapshot.md),
