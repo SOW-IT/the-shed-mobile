@@ -340,6 +340,9 @@ export const ChaseGame = ({
         const middle = Number.isFinite(level.current) ? level.current : null;
         const at = reading === null || middle === null ? 0 : positionOf(reading, middle);
         steered = withDrift(state, Number.isFinite(at) ? at : 0);
+      } else if (state.drift !== null) {
+        // The sensor has stopped mid-run: swipes steer again from the lane the tilt held.
+        steered = withDrift(state, null);
       }
       return advance(steered, dt * (corners && !inTurnWindow(state) ? 1 : slow), step);
     });
