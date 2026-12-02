@@ -23,10 +23,12 @@ const HOME = Platform.OS === "ios" && Platform.isPad ? LOCK.DEFAULT : LOCK.PORTR
 
 let holds = 0;
 let uprightHolds = 0;
+let anyWayHolds = 0;
 
 const apply = () => {
   const landscape = holds > 0;
-  orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : uprightHolds > 0 ? LOCK.PORTRAIT_UP : HOME).catch(() => undefined);
+  // LOCK.DEFAULT lets iOS turn portrait or sideways, leaving out upside down on an iPhone.
+  orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : uprightHolds > 0 ? LOCK.PORTRAIT_UP : anyWayHolds > 0 ? LOCK.DEFAULT : HOME).catch(() => undefined);
   edges?.setDeferred(landscape);
 };
 
@@ -61,6 +63,24 @@ export const useUpright = (on: boolean) => {
     apply();
     return () => {
       uprightHolds -= 1;
+      apply();
+    };
+  }, [on]);
+};
+
+/**
+ * While `on`, the phone may be held either way: upright or on either side
+ * (iOS's DEFAULT lock, which leaves out upside down on an iPhone). It
+ * turns back upright when `on` goes false or the screen unmounts. A build
+ * without the module stays upright, as before.
+ */
+export const useAnyWayUp = (on: boolean) => {
+  useEffect(() => {
+    if (!on) return;
+    anyWayHolds += 1;
+    apply();
+    return () => {
+      anyWayHolds -= 1;
       apply();
     };
   }, [on]);

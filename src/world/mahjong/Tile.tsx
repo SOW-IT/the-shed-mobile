@@ -79,7 +79,7 @@ export const Tile = memo(function Tile({
     );
   }
   return (
-    // "picked" is in the name: a button can't carry a selected state, and the next press discards it rather than unpicking it.
+    // "picked" is in the name: a button can't carry a selected state. The next press puts the tile back (the Discard button lets it go).
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={lifted ? `${tileLabel(tile)}, picked` : tileLabel(tile)} aria-selected={lifted} testID={testID} hitSlop={2}>
       {body}
     </Pressable>
