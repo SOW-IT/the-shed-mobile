@@ -516,6 +516,13 @@ to send anyone to and never asks.
 - **iOS** waits for the App Store: the minimum is enforced only once the hourly
   lookup shows the version that build shipped with live
   (`IOS_STORE_BUILDS`), so it can be set as soon as the build is submitted.
+- The hourly lookup asks Apple for a fresh reply (a changing `t=` parameter:
+  Apple serves a cached reply for a URL it has seen, and on 2 Dec 2026 the
+  bare URL still answered 2.11.10 after 2.14.90 went live), and it only ever
+  raises `storeLive`: an older answer is logged and ignored, so a stale reply
+  can't lift the minimum. If a release is pulled from the App Store, set the
+  live version back by hand (run without `onlyRaise`, it sets any version):
+  `npx convex run --prod appInstalls:recordStoreVersion '{"platform":"ios","version":"2.11.10"}'`.
 - **Android** has no lookup, so it's enforced as soon as it's set: set it only
   once the Play release is live for everyone (100% rollout).
 - A new store build goes in `IOS_STORE_BUILDS` or `ANDROID_BUILDS_BY_RUNTIME`
