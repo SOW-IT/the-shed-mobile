@@ -246,9 +246,10 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           REPO_ID: ${{ github.repository_id }}
         run: |
-          run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${NAME}&per_page=50" |
+          # Every page, so other branches' artifacts can't push main's out.
+          run_id="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${NAME}&per_page=100" |
             jq -r --arg branch "$BRANCH" --argjson repo "$REPO_ID" '
-              [.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo
+              [.[].artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $repo
                 and (.workflow_run.head_branch == "main" or .workflow_run.head_branch == $branch))]
               | sort_by(.created_at) | last | .workflow_run.id // empty')"
           if [ -n "$run_id" ]; then
