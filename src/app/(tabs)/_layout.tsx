@@ -106,14 +106,14 @@ const AnimatedTabBarButton = ({
   const { scale, onPressIn: scaleIn, onPressOut: scaleOut } = usePressScale();
   const handlePress = (e: GestureResponderEvent) => {
     if (Platform.OS === "web" && rest.href != null) {
-      // On the web the press is a click, which also carries its keys and button.
-      const we: GestureResponderEvent & {
+      const we = e as unknown as {
+        preventDefault?: () => void;
         metaKey?: boolean;
         altKey?: boolean;
         ctrlKey?: boolean;
         shiftKey?: boolean;
         button?: number | null;
-      } = e;
+      };
       const hasModifier = we.metaKey || we.altKey || we.ctrlKey || we.shiftKey;
       const isLeftClick = we.button == null || we.button === 0;
       if (!hasModifier && isLeftClick) {

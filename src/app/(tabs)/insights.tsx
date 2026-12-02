@@ -137,7 +137,7 @@ export default function InsightsScreen() {
           <PeriodFab
             periods={weeklyView.periods}
             value={weeklyView.period}
-            onChange={(key) => setPeriodByCampus((current) => ({ ...current, [campus]: key }))}
+            onChange={(key) => setPeriodByCampus((current) => ({ ...current, [campus!]: key }))}
             sheetTitle={weeklyView.pickerTitle}
             placeholder={weeklyView.pickerLabel}
           />

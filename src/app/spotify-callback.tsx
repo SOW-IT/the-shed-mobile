@@ -13,7 +13,7 @@ export default function SpotifyCallback() {
     // Only use the handoff for local development.
     if (window.location.hostname !== "127.0.0.1") return;
 
-    const opener = window.opener as Window | null;
+    const opener = window.opener;
     if (!opener) return;
 
     const params = new URLSearchParams(window.location.search);

@@ -31,7 +31,7 @@ const waitingOn = (request: Doc<"requests">): string | null => {
   if (status === "AWAITING RECEIPT") return "Waiting on the requester's receipt";
   if (status === "AWAITING PAYMENT") return "Waiting on payment from the Finance Head";
   const step = currentStep(request);
-  return step ? `Waiting on the ${STEP_LABELS[step]}` : "Waiting";
+  return step ? `Waiting on the ${STEP_LABELS[step as ApprovalStep]}` : "Waiting";
 };
 
 export const RequestTimeline = ({ request }: { request: Doc<"requests"> }) => {

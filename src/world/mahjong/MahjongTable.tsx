@@ -29,7 +29,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { slideAction, slideSoFar, startsScrub, startsSlide, tapPick, tileUnder, type TileRect } from "./tap";
 import { TableWall } from "./TableWall";
 import { backTaken, dealtSoFar, frontSpot, frontTaken, stackOffset, WALL_TILES } from "./wall";
-import { domNode } from "@/lib/webOnly";
 
 type Person = { memberId: string; look: Look; say?: { text: string; at: number }; act?: { emote: string; at: number } };
 type Settled = { deltas: number[]; fromBank: number[] } | null;
@@ -788,7 +787,7 @@ const ResultCard = ({
         {settled ? (
           <View style={styles.transfers} testID="mahjong-transfers">
             <Text style={styles.transferHead}>{forCoins ? "Points, and SOW coins at 8 points a coin (bots never pay or collect)" : "Points (no coins on this table)"}</Text>
-            {seats.map((_seat, i) => (
+            {seats.map((seat, i) => (
               <View key={windBadge(hand.seats[i].wind)} style={styles.transfer}>
                 <Text style={styles.transferName} numberOfLines={1}>
                   {names[i]}
@@ -845,7 +844,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   // scrim); when they close, focus goes back to the Options button.
   useEffect(() => {
     if (Platform.OS === "web") {
-      const node = domNode(column.current);
+      const node = column.current as unknown as HTMLElement | null;
       if (options) node?.setAttribute("inert", "");
       else node?.removeAttribute("inert");
     }

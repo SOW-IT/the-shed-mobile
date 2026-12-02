@@ -1,6 +1,6 @@
 import type { Mood } from "@shared/animals";
 import { memo, useEffect, useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, { cancelAnimation, Easing, runOnJS, type SharedValue, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { eggSpot, MILK_V, milkU, PACE, peckAt, penPoint, phaseAt, seedOf, STILL_PHASE, swishAt, wanderAt, WANDER_LOOP_MS, zoneOf, type PenCorners, type Zone } from "./animalMotion";
 import { Ellipse } from "./Shapes";
@@ -442,7 +442,7 @@ const Critter = ({
         <Animated.View style={[styles.abs, facing]}>
           {a.kind === "cow" ? (
             <>
-              <Animated.View style={[styles.abs, { left: -0.5 * u, top: -0.66 * u, transformOrigin: "top" }, tail]}>
+              <Animated.View style={[styles.abs, { left: -0.5 * u, top: -0.66 * u, transformOrigin: "top" } as ViewStyle, tail]}>
                 <CowTail u={u} look={look} />
               </Animated.View>
               <CowBody u={u} look={look} />
@@ -620,7 +620,7 @@ export const AnimalThumb = memo(function AnimalThumb({ kind, stage, size, mood =
   const u = (kind === "cow" ? 0.62 : 1.25) * size;
   return (
     <View pointerEvents="none" style={{ width: size, height: size }}>
-      <View style={[styles.abs, { left: size / 2 - (kind === "cow" ? 0.06 : 0.04) * u, top: size * 0.9, transform: [{ scale: sizeOf(look) }], transformOrigin: "bottom" }]}>
+      <View style={[styles.abs, { left: size / 2 - (kind === "cow" ? 0.06 : 0.04) * u, top: size * 0.9, transform: [{ scale: sizeOf(look) }], transformOrigin: "bottom" } as ViewStyle]}>
         {kind === "cow" ? (
           <>
             <View style={[styles.abs, { left: -0.5 * u, top: -0.66 * u }]}>

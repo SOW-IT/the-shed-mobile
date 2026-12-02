@@ -314,7 +314,7 @@ export function ExportSheet({
           <View style={{ height: spacing.md }} />
           <MultiSelect
             label="Tags"
-            values={selectedTags}
+            values={selectedTags as unknown as string[]}
             options={(() => {
               const labels = tagFilterLabels(tags ?? []);
               return (tags ?? []).map((tag, i) => ({ label: labels[i], value: tag._id }));

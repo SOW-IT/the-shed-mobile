@@ -503,7 +503,7 @@ export const useWorld = (
   );
   const states = useHeldStates(useQueries(dormant ? NO_REQUESTS : requests), holdRoom, roomKey);
 
-  const myRow: unknown = session ? states[session.memberId] : undefined;
+  const myRow = session ? states[session.memberId] : undefined;
   const myServerWalk = myRow && !(myRow instanceof Error) ? (myRow as Walk) : null;
   useEffect(() => {
     myServerWalkRef.current = myServerWalk;
@@ -1127,7 +1127,7 @@ export const useWorld = (
     status: error ? ("error" as const) : roster ? ("in" as const) : ("joining" as const),
     error,
     instance: roster?.instance ?? session?.instance ?? 1,
-    place: session?.place ?? ("garden"),
+    place: session?.place ?? ("garden" as Place),
     placeCounts,
     home: session?.place === "home" ? (home ?? null) : null,
     homeLoading: session?.place === "home" && home === undefined,

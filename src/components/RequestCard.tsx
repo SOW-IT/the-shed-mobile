@@ -38,7 +38,6 @@ import { sydneyDateTime } from "@/lib/sydneyTime";
 import { useMinuteTick } from "@/hooks/useMinuteTick";
 import { ReceiptRecipientList } from "./ReceiptRecipientList";
 import { eventLabel, RequestTimeline } from "./RequestTimeline";
-import { webStyle } from "@/lib/webOnly";
 
 const WAITING_LONG_DAYS = 7;
 
@@ -56,12 +55,12 @@ const WEB_SWEEP = Platform.OS === "web";
  */
 const cssLoop = (frames: Record<string, { transform: string }>): ViewStyle =>
   WEB_SWEEP
-    ? webStyle({
+    ? ({
         animationKeyframes: frames,
         animationDuration: `${SWEEP_MS}ms`,
         animationTimingFunction: "linear",
         animationIterationCount: "infinite",
-      })
+      } as unknown as ViewStyle)
     : {};
 
 const stepStatus = (request: Doc<"requests">, step: ApprovalStep): ApprovalStatus | undefined =>

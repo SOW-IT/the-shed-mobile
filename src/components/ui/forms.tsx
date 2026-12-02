@@ -10,7 +10,6 @@ import { FastModal, SowSpinner, Txt } from "./primitives";
 import { useRevealFocusedInput } from "./revealFocus";
 import { styles } from "./styles";
 import { useSwipeToClose } from "./swipeToClose";
-import { domNode } from "@/lib/webOnly";
 
 const MAX_WEB_MULTILINE_HEIGHT = 320;
 
@@ -67,15 +66,15 @@ export const Field = ({
   const growOnWeb = Boolean(multiline) && Platform.OS === "web";
   useLayoutEffect(() => {
     if (!growOnWeb) return;
-    const el = domNode<HTMLTextAreaElement>(inputRef.current);
-    if (!el) return;
+    const el = inputRef.current as unknown as HTMLTextAreaElement | null;
+    if (!el?.style) return;
     fitTextarea(el);
   }, [growOnWeb, value]);
   // The same text wraps onto more or fewer lines when the width changes.
   useEffect(() => {
     if (!growOnWeb || typeof ResizeObserver === "undefined") return;
-    const el = domNode<HTMLTextAreaElement>(inputRef.current);
-    if (!el) return;
+    const el = inputRef.current as unknown as HTMLTextAreaElement | null;
+    if (!el?.style) return;
     let width = el.clientWidth;
     const observer = new ResizeObserver(() => {
       if (el.clientWidth === width) return;

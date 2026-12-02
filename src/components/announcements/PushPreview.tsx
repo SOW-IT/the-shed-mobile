@@ -1,4 +1,4 @@
-import { Image, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { spacing, useAppTheme } from "@/theme";
 
 export const PushPreview = ({ title, message }: { title: string; message: string }) => {
@@ -16,7 +16,7 @@ export const PushPreview = ({ title, message }: { title: string; message: string
     >
       <View style={[styles.banner, t.surfaceEdge, { backgroundColor: banner }]}>
         <Image
-          source={require("../../../assets/images/icon.png") as ImageSourcePropType}
+          source={require("../../../assets/images/icon.png")}
           style={styles.icon}
           accessibilityIgnoresInvertColors
         />

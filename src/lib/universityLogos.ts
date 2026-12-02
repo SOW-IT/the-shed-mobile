@@ -3,17 +3,17 @@ import { acronym } from "../../shared/flow";
 import { SOW_SUBGROUP } from "../../shared/rollcall";
 
 const LOGOS: Record<string, ImageSourcePropType> = {
-  USYD: require("../../assets/images/USYD-red.png") as ImageSourcePropType,
-  UNSW: require("../../assets/images/UNSW-green.png") as ImageSourcePropType,
-  UTS: require("../../assets/images/UTS-blue.png") as ImageSourcePropType,
-  MACQ: require("../../assets/images/MQU-yellow.png") as ImageSourcePropType,
-  WSU: require("../../assets/images/WSU-crimson.png") as ImageSourcePropType,
+  USYD: require("../../assets/images/USYD-red.png"),
+  UNSW: require("../../assets/images/UNSW-green.png"),
+  UTS: require("../../assets/images/UTS-blue.png"),
+  MACQ: require("../../assets/images/MQU-yellow.png"),
+  WSU: require("../../assets/images/WSU-crimson.png"),
 };
 
 const sowLogo = (darkTheme: boolean): ImageSourcePropType =>
   darkTheme
-    ? require("../../assets/images/mark-cream.png") as ImageSourcePropType
-    : require("../../assets/images/mark-dark.png") as ImageSourcePropType;
+    ? require("../../assets/images/mark-cream.png")
+    : require("../../assets/images/mark-dark.png");
 
 export const universityLogo = (name: string): ImageSourcePropType | null =>
   LOGOS[acronym(name)] ?? null;

@@ -168,7 +168,6 @@ const DrawerOverlay = () => {
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
     }
-    return undefined;
   }, [close]);
 
   const pan = useMemo(

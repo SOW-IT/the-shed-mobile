@@ -1,7 +1,7 @@
 import { growthLook, isCrop, type CropId, type Stage } from "@shared/farm";
 import { cardTopFor } from "./cards";
 import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, { cancelAnimation, Easing, runOnJS, type SharedValue, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { Ellipse } from "./Shapes";
@@ -333,7 +333,7 @@ export const PlantView = memo(function PlantView({
     <View pointerEvents="none" style={[styles.abs, { left: x, top: y }]} testID={`world-plant-${kind}-${look.step}${wilted ? "-wilted" : ""}${stage === "dead" ? "-dead" : ""}`}>
       <Ellipse cx={0} cy={0} rx={0.32 * scale} ry={0.08 * scale} fill={garden.shadow} />
       <Animated.View style={[styles.abs, bob]}>
-        <Animated.View style={[styles.abs, { transformOrigin: "top" }, upright]}>{body}</Animated.View>
+        <Animated.View style={[styles.abs, { transformOrigin: "top" } as ViewStyle, upright]}>{body}</Animated.View>
       </Animated.View>
       {stage === "ripe" && (live || sparkle) ? (
         <>
@@ -389,7 +389,7 @@ export const WateringCan = ({ x, y, scale, live, id, onDone }: { x: number; y: n
       {[0, 1, 2].map((i) => (
         <Splash key={`s${i}`} clock={clock} i={i} u={u} />
       ))}
-      <Animated.View style={[styles.abs, { left: -0.22 * u, top: -0.18 * u, width: 0.44 * u, height: 0.36 * u, transformOrigin: "left" }, tilt]}>
+      <Animated.View style={[styles.abs, { left: -0.22 * u, top: -0.18 * u, width: 0.44 * u, height: 0.36 * u, transformOrigin: "left" } as ViewStyle, tilt]}>
         <View style={[styles.canSpout, { left: -0.3 * u, top: 0.06 * u, width: 0.36 * u, height: Math.max(3, 0.06 * u), borderWidth: Math.max(1, 0.02 * u) }]} />
         <View style={[styles.canBody, { width: 0.44 * u, height: 0.36 * u, borderRadius: 0.08 * u, borderWidth: Math.max(1.5, 0.025 * u) }]} />
         <View style={[styles.canHandle, { left: 0.1 * u, top: -0.12 * u, width: 0.24 * u, height: 0.18 * u, borderRadius: 0.09 * u, borderWidth: Math.max(2, 0.04 * u) }]} />

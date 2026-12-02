@@ -1,5 +1,5 @@
 import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { type StyleProp, StyleSheet, View, type ViewInstance, type ViewStyle } from "react-native";
+import { Platform, type StyleProp, StyleSheet, View, type ViewInstance, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -10,7 +10,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { heightBetween, swipePage } from "@/lib/swipePage";
-import { domNode } from "@/lib/webOnly";
 
 const PAGE_MS = 260;
 const MIN_MS = 120;
@@ -89,8 +88,8 @@ const Pager = ({ index, onLand, renderPage, style, ref }: PagerProps) => {
   const dragged = useSharedValue(false);
   const frameRef = useRef<ViewInstance>(null);
   useEffect(() => {
-    const node = domNode(frameRef.current);
-    if (!node) return;
+    const node = frameRef.current as unknown as HTMLElement | null;
+    if (Platform.OS !== "web" || !node) return;
     const reset = () => dragged.set(false);
     const swallow = (e: Event) => {
       if (!dragged.get()) return;
@@ -180,8 +179,7 @@ const Pager = ({ index, onLand, renderPage, style, ref }: PagerProps) => {
                   aria-hidden={by !== 0}
                 // aria-hidden doesn't stop Tab reaching the dates off screen; inert does.
                 ref={(node) => {
-                  const el = domNode(node);
-                  if (el) el.inert = by !== 0;
+                  if (Platform.OS === "web" && node) (node as unknown as HTMLElement).inert = by !== 0;
                 }}
                   style={[by !== 0 && styles.aside, width > 0 && { width, left: page * width }]}
                   onLayout={(e) => {

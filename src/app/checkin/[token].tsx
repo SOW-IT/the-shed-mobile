@@ -371,7 +371,7 @@ function CheckInBody({ token }: { token: string | undefined }) {
               {prefilled ? (
                 <Pressable accessibilityRole="button" onPress={startFresh} hitSlop={8}>
                   <Text style={[typography.caption, { color: t.primary, fontWeight: "700" }]}>
-                    Not {remembered.name}? Start fresh
+                    Not {remembered!.name}? Start fresh
                   </Text>
                 </Pressable>
               ) : null}

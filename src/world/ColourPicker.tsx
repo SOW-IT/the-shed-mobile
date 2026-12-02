@@ -1,14 +1,13 @@
 import { typography, useAppTheme } from "@/theme";
 import { useRef, useState } from "react";
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { hslToRgb, parseHex, rgbToHsl, sliderColour, type Hsl } from "./colourPick";
 import { hud, rgbHex } from "./palette";
 import { isSideways, SIDEWAYS_SLOP } from "./sideways";
-import { webStyle } from "@/lib/webOnly";
 
 const SEGMENTS = 24;
 // The browser may still scroll the page up and down from a slider; sideways is the slider's.
-const noBrowserGestures = webStyle(Platform.OS === "web" ? { touchAction: "pan-y", userSelect: "none" } : {});
+const noBrowserGestures = (Platform.OS === "web" ? { touchAction: "pan-y", userSelect: "none" } : {}) as unknown as ViewStyle;
 const THUMB = 26;
 const ROWS = [
   { key: "h", name: "Hue" },

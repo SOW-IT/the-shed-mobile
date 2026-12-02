@@ -119,7 +119,7 @@ export const buildAttendanceMatrixCsv = (
   const personColCount = 2 + metadataKeys.length + 1;
   const totalsRow = csvLine([
     "Total Attendance",
-    ...Array<string>(personColCount - 1).fill(""),
+    ...Array(personColCount - 1).fill(""),
     ...events.map((e) => String(e.attendanceCount)),
   ]);
   const header = csvLine([

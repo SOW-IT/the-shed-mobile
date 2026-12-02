@@ -2,7 +2,7 @@ import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View, Image, type ImageSourcePropType } from "react-native";
+import { Pressable, StyleSheet, Text, View, Image } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { universityColour } from "../../../shared/flow";
 import {
@@ -135,8 +135,8 @@ const Hero = ({ eyebrow, text }: { eyebrow: string; text: string }) => {
       <Image
         source={
           t.dark
-            ? require("../../../assets/images/mark-cream.png") as ImageSourcePropType
-            : require("../../../assets/images/mark-dark.png") as ImageSourcePropType
+            ? require("../../../assets/images/mark-cream.png")
+            : require("../../../assets/images/mark-dark.png")
         }
         style={styles.heroMark}
         resizeMode="contain"

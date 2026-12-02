@@ -32,7 +32,7 @@ const LONGITUDE_ROOM = 1.6;
 const LABEL_LIFT = 0.08;
 
 const regionFor = (placedKey: string) => {
-  const coordinates = JSON.parse(placedKey) as Coordinate[];
+  const coordinates: Coordinate[] = JSON.parse(placedKey);
   if (coordinates.length === 0) return SYDNEY;
   const latitudes = coordinates.map((c) => c.latitude);
   const longitudes = coordinates.map((c) => c.longitude);

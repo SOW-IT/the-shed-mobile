@@ -4,7 +4,7 @@ import { useNoSwipeBack } from "@/hooks/useNoSwipeBack";
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { backOr } from "@/lib/goBack";
 import { useConvexAuth } from "convex/react";
-import { useFocusEffect, useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
+import { type Href, useFocusEffect, useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 
 // Loaded when someone opens the garden, not at startup. On web it's its own
@@ -100,7 +100,7 @@ export default function World() {
         onOpenLink={(url) => {
           setAwayKind("browse");
           // A notification's stored link; typed routes can't check it here.
-          router.push(url);
+          router.push(url as Href);
         }}
         onDevotional={() => {
           setAwayKind("devotional");

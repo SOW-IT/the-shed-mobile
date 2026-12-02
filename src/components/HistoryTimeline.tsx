@@ -38,7 +38,7 @@ const LOOKS: Record<string, { icon: IconName; tone: Tone }> = {
   imported: { icon: "archive-outline", tone: "quiet" },
 };
 
-const lookOf = (action: string) => LOOKS[action] ?? { icon: "ellipse-outline", tone: "primary" as const };
+const lookOf = (action: string) => LOOKS[action] ?? { icon: "ellipse-outline" as IconName, tone: "primary" as const };
 
 const toneColour = (t: AppTheme, tone: Tone) =>
   ({ primary: t.primary, success: t.success, danger: t.danger, quiet: t.faint })[tone];

@@ -1,7 +1,7 @@
 import { useAppTheme } from "@/theme";
 import { worldColours } from "@/worldColours";
 import type { ReactNode } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
@@ -10,13 +10,12 @@ import { FocusedStatusBar } from "./FocusedStatusBar";
 import { GamesPanelHeader } from "./GamesMenu";
 import { LeaderboardBoards, LeaderboardHub, PlayButton } from "./Leaderboard";
 import { OnlineBanner } from "./OnlineBanner";
-import { webStyle } from "@/lib/webOnly";
 
 const { glass } = worldColours;
 
 
 /** The web blurs what's behind the glass. */
-const blurBehind = webStyle(Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {});
+const blurBehind = (Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {}) as unknown as ViewStyle;
 
 /**
  * The leaderboard as the World's arcade shows it, inside a glass panel: the

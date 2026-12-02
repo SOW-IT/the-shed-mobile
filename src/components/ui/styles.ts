@@ -92,7 +92,7 @@ export const styles = StyleSheet.create({
   // On the web a long unbroken value (a URL, an email) won't shrink below its
   // width or break without these, and runs past its card.
   fact: Platform.select({
-    web: { flexShrink: 1, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "break-word" },
+    web: { flexShrink: 1, minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "break-word" } as object,
     default: { flexShrink: 1 },
   }),
   row: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap", alignItems: "center" },

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, RefObject, useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Keyboard,
@@ -254,7 +254,7 @@ export const Sheet = ({
             {scrollable ? (
               <ScrollView
                 ref={scrollRef}
-                innerViewRef={innerRef}
+                innerViewRef={innerRef as RefObject<ViewInstance>}
                 style={styles.sheetScroll}
                 contentContainerStyle={bodyStyle}
                 keyboardShouldPersistTaps="handled"

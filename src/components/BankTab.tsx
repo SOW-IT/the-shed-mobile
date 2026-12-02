@@ -153,7 +153,7 @@ export const BankTab = () => {
   const animatedWrap = (id: string, children: ReactNode) => (
     <View
       key={id}
-      ref={(node) => registerCard(id, node)}
+      ref={(node) => registerCard(id, node as unknown as Measurable | null)}
       collapsable={false}
     >
       <Animated.View style={{ transform: [{ translateY: getTranslateY(id) }] }}>
@@ -353,7 +353,7 @@ export const BankTab = () => {
                       accessibilityRole="button"
                       accessibilityLabel="Set as preferred"
                       onPress={() =>
-                        void setPreferred({ id: account.id }).catch((e: unknown) =>
+                        void setPreferred({ id: account.id }).catch((e) =>
                           setError(errorMessage(e))
                         )
                       }
@@ -408,7 +408,7 @@ export const BankTab = () => {
         confirmLabel="Delete bank account"
         onConfirm={() => {
           if (deleteTarget) {
-            void removeAccount({ id: deleteTarget.id }).catch((e: unknown) =>
+            void removeAccount({ id: deleteTarget.id }).catch((e) =>
               setError(errorMessage(e))
             );
           }

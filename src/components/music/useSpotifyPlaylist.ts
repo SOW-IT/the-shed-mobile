@@ -113,7 +113,7 @@ export function useSpotifyPlaylist() {
       if (event.origin !== "http://127.0.0.1:8081") return;
       if (event.source == null) return;
 
-      const data = event.data as { type?: unknown; state?: unknown; error?: unknown; code?: unknown } | null;
+      const data = event.data;
 
       if (
         !data ||
