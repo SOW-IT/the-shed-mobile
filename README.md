@@ -545,8 +545,15 @@ npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"android","minimu
 A blocked phone sees "Update The SHED" and "This version of The SHED is no
 longer supported. Update in the App Store to keep using it." (Play Store on
 Android, or the policy's `message` when one is set), with one button that
-opens its store page. Once a platform's minimum is enforced, its older
-build's runtime can come out of `LEGACY_RUNTIME_VERSIONS`.
+opens its store page.
+
+A phone only reports its build once it has an update from this release on
+(older bundles send none, and `minimumBuild` can't block them). So an older
+build's runtime comes out of `LEGACY_RUNTIME_VERSIONS` only when both hold:
+its platform's minimum is enforced, and `installsByBuild` shows that
+platform's phones reporting their build (few or no `build: null` rows left).
+Taken out sooner, a phone still on a bundle from before this release gets no
+more updates and is never blocked.
 
 ## Production backend + web hosting
 

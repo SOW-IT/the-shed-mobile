@@ -27,10 +27,11 @@ try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/calendar?storeBuild=64`);
-  // The signed-in app has drawn its screen and settled, by when the update
-  // check would have answered had it been asked.
-  await page.getByRole("tab").first().waitFor({ timeout: 30_000 }).catch(() => {});
-  await page.waitForFunction(() => (document.body.innerText ?? "").trim().length > 20, null, { timeout: 30_000 });
+  // The calendar has drawn (its Today and Month buttons are up), by when the
+  // update check would have answered had it been asked. A loading or error
+  // screen fails here rather than passing for "no blocker".
+  await page.getByText("Today", { exact: true }).first().waitFor({ timeout: 30_000 });
+  await page.getByText("Month", { exact: true }).first().waitFor({ timeout: 30_000 });
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.screenshot({ path: `${OUT}/web-store-build-64.png` });
   if ((await page.getByTestId("update-blocker").count()) > 0) failures.push("the web app showed the update blocker");

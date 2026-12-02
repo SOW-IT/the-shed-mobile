@@ -208,7 +208,8 @@ const INSTALLS_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
  * platform (build null: an app too old to say, or one that never reports a
  * build), so the count a minimum store build would block is known before
  * it's set. Run by hand: `npx convex run --prod appInstalls:installsByBuild`.
- * It reads the whole table, one row per person per platform.
+ * It reads only installs seen in the window (one row per person per
+ * platform, a few hundred).
  */
 export const installsByBuild = internalQuery({
   args: {},
@@ -218,8 +219,8 @@ export const installsByBuild = internalQuery({
   handler: async (ctx) => {
     const since = Date.now() - INSTALLS_WINDOW_MS;
     const counts = new Map<string, { platform: Infer<typeof platformValidator>; build: number | null; installs: number }>();
-    for await (const install of ctx.db.query("appInstalls")) {
-      if (install.seenAt < since) continue;
+    const recent = ctx.db.query("appInstalls").withIndex("by_seenAt", (q) => q.gte("seenAt", since));
+    for await (const install of recent) {
       const build = install.build ?? null;
       const key = `${install.platform}:${build}`;
       const row = counts.get(key) ?? { platform: install.platform, build, installs: 0 };

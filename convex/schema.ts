@@ -152,7 +152,9 @@ export default defineSchema({
     // the app can tell: what a minimum store build would block.
     build: v.optional(v.number()),
     seenAt: v.number(),
-  }).index("by_email_and_platform", ["email", "platform"]),
+  })
+    .index("by_email_and_platform", ["email", "platform"])
+    .index("by_seenAt", ["seenAt"]),
 
   // Each person's best run of each offline mini-game, for its leaderboard.
   // Shed World, the Garden (convex/world.ts). Storage grows with the people
