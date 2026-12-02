@@ -536,10 +536,13 @@ export const WorldScreen = ({
   const shownPreview: MahjongPreview | null = asked?.kind ?? null;
   const mahjongCovers = shownPreview !== null || playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
   // At the mahjong table the phone may turn on its side (the table lays itself out for it), and then the chat bar waits behind the table's chat button.
-  useAnyWayUp(mahjongCovers && active && awayKind === null);
-  // A sideways preview forces landscape, but only while it's the screen in front (like the hold above).
-  useLandscape(asked?.sideways === true && active && awayKind === null);
-  const tableSideways = mahjongCovers && isSideways(screen.width, screen.height);
+  // With the table's "On its side" option it's always landscape: the app turns where the build can, and otherwise the table is drawn turned (see MahjongTable).
+  const [tableLandscape] = useWorldSetting("mahjongLandscape");
+  const inFront = mahjongCovers && active && awayKind === null;
+  useAnyWayUp(inFront && tableLandscape === "off");
+  // A sideways preview forces landscape too, but only while it's the screen in front (like the hold above).
+  useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
+  const tableSideways = mahjongCovers && (tableLandscape === "on" || isSideways(screen.width, screen.height));
   const [tableChat, setTableChat] = useState(false);
   if (!tableSideways && tableChat) setTableChat(false);
   if (editorAsked && me && opening !== "poke") {

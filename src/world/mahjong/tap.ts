@@ -127,3 +127,21 @@ export const tileUnder = (rects: readonly TileRect[], x: number, y: number): num
 
 /** A slide down puts a picked tile back: any slide down the tile took (see startsSlide), since putting a tile back is harmless. */
 export const isSlideDown = (dx: number, dy: number) => startsSlide(dx, dy) && dy > 0;
+
+/**
+ * The table drawn turned a quarter turn clockwise (the "On its side" option
+ * on a build that can't turn the app; see Sideways): touches still arrive in
+ * the screen's directions, so they're turned back into the table's. `width`
+ * is the window's width, where the turned table's top-left corner sits.
+ */
+export type Turn = { turned: boolean; width: number };
+
+/** A move (a drag's dx and dy) in the table's directions: the screen's down is the table's right, and its left the table's down. */
+export const turnMove = (turn: Turn, move: { dx: number; dy: number }) => (turn.turned ? { dx: move.dy, dy: -move.dx } : move);
+
+/** A point on the screen, in the table's own coordinates. */
+export const turnPoint = (turn: Turn, x: number, y: number) => (turn.turned ? { x: y, y: turn.width - x } : { x, y });
+
+/** A box measured on the screen (the turned view's bounding box), in the table's own coordinates. */
+export const turnBox = <B extends { x: number; y: number; width: number; height: number }>(turn: Turn, box: B): B =>
+  turn.turned ? { ...box, x: box.y, y: turn.width - box.x - box.width, width: box.height, height: box.width } : box;
