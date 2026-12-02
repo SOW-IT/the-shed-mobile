@@ -11,6 +11,7 @@ const storeWith = (mine: Home, theirs: Home) => {
     { args: { roomId: "mine" }, value: mine as Home | undefined },
     { args: { roomId: "theirs" }, value: theirs as Home | undefined },
   ];
+  // eslint-disable-next-line no-restricted-syntax -- a fake store with only the two methods the code under test calls
   const store = {
     getAllQueries: () => rows.map((row) => ({ ...row })),
     setQuery: (_query: unknown, args: { roomId: string }, value: Home) => {

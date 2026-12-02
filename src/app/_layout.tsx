@@ -38,7 +38,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CONVEX_URL } from "@/env";
 import { notify } from "@/lib/notify";
 
-const DevMenuPreferences = requireOptionalNativeModule("DevMenuPreferences");
+const DevMenuPreferences = requireOptionalNativeModule<{
+  setPreferencesAsync(preferences: { showFloatingActionButton: boolean }): Promise<void>;
+}>("DevMenuPreferences");
 
 const convex = CONVEX_URL
   ? new ConvexReactClient(CONVEX_URL, {

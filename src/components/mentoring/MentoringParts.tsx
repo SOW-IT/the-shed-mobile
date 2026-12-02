@@ -415,7 +415,7 @@ export const ExternalMentorSheet = ({
           deleting.current = true;
           void remove({ id: editing.id })
             .then(close)
-            .catch((e) => {
+            .catch((e: unknown) => {
               deleting.current = false;
               setError(errorMessage(e));
               setConfirmingDelete(false);

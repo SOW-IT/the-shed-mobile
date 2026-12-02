@@ -32,7 +32,7 @@ export const useRetained = <T,>(current: T | undefined): T | undefined => {
 export const optimisticComment = <T extends TableNames, E extends object>(_table: T, body: string, extra: E) => {
   const now = Date.now();
   return {
-    id: `optimistic-${now}` as unknown as Id<T>,
+    id: `optimistic-${now}` as Id<T>,
     authorEmail: "",
     body: body.trim(),
     at: now,

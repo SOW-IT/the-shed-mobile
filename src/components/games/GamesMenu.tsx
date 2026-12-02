@@ -9,7 +9,7 @@ import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useState, type ReactNode } from "react";
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
@@ -23,11 +23,12 @@ import { LeaderboardScreen } from "./LeaderboardMenu";
 import { OnlineBanner } from "./OnlineBanner";
 import { GAME_ICONS } from "./gameIcons";
 import { useNowPlaying, type NowPlaying } from "./usePlayingNow";
+import { webStyle } from "@/lib/webOnly";
 
 const { hud, glass, gold } = worldColours;
 
 /** The World's panels let the garden show through, blurred, on the web. */
-const blurBehind = (Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {}) as unknown as ViewStyle;
+const blurBehind = webStyle(Platform.OS === "web" ? { backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } : {});
 
 /**
  * Your coin balance for the Games list: undefined while it loads, and null

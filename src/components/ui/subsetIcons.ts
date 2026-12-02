@@ -21,11 +21,11 @@ export const MaterialSubsetIcons = createIconSet(
     "exit-run": 0xf0a48,
   },
   "material-community-subset",
-  require("../../../assets/fonts/MaterialCommunityIcons-subset.ttf")
+  require("../../../assets/fonts/MaterialCommunityIcons-subset.ttf") as number
 );
 
 export const FontAwesomeSubsetIcons = createIconSet(
   { spotify: 0xf1bc },
   "font-awesome-subset",
-  require("../../../assets/fonts/FontAwesome-subset.ttf")
+  require("../../../assets/fonts/FontAwesome-subset.ttf") as number
 );

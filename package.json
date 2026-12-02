@@ -59,6 +59,7 @@
     "@convex-dev/eslint-plugin": "^5.0.1",
     "@edge-runtime/vm": "^5.0.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@types/google.maps": "^3.67.0",
     "@types/pngjs": "^6.0.5",
     "@types/react": "~19.3.0",
     "@vitest/coverage-v8": "^5.0.3",

@@ -38,7 +38,7 @@ const EDGE_SHADE_HEIGHT = spacing.lg;
 export const gradientStyle = (gradient: string): ViewStyle =>
   (Platform.OS === "web"
     ? { backgroundImage: gradient }
-    : { experimental_backgroundImage: gradient }) as ViewStyle;
+    : { experimental_backgroundImage: gradient });
 
 const EdgeShade = ({
   edge,

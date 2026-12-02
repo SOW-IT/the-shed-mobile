@@ -1,3 +1,4 @@
+/// <reference types="google.maps" />
 import { AdvancedMarker, APIProvider, Map, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
@@ -31,7 +32,7 @@ function FitToChurches({ placedKey }: { placedKey: string }) {
   const core = useMapsLibrary("core");
   useEffect(() => {
     if (!map || !core) return;
-    const positions: { lat: number; lng: number }[] = JSON.parse(placedKey);
+    const positions = JSON.parse(placedKey) as { lat: number; lng: number }[];
     if (positions.length === 1) {
       map.setCenter(positions[0]);
       map.setZoom(SINGLE_CHURCH_ZOOM);

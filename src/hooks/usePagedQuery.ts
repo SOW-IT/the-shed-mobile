@@ -1,11 +1,11 @@
 import { useQueries } from "convex/react";
-import { type FunctionReference, getFunctionName, makeFunctionReference } from "convex/server";
+import { type DefaultFunctionArgs, type FunctionReference, getFunctionName, makeFunctionReference } from "convex/server";
 import { convexToJson, type JSONValue, jsonToConvex, type Value } from "convex/values";
 import { type MutableRefObject, useCallback, useEffect, useMemo, useState } from "react";
 
 type PageResult = { isDone: boolean; continueCursor: string | null };
 
-type PagedQueryRef = FunctionReference<"query", "public", any, PageResult | null>;
+type PagedQueryRef = FunctionReference<"query", "public", DefaultFunctionArgs, PageResult | null>;
 
 type Requests = Record<string, { query: FunctionReference<"query">; args: Record<string, Value> }>;
 
@@ -63,6 +63,7 @@ export function usePagedQuery<Query extends PagedQueryRef, Row>(
   const argsKey = JSON.stringify(
     cursors.map((cursor) => {
       const args = opts.args(cursor);
+      // A function's args are Convex values; its validators say so at run time.
       return args === "skip" ? null : convexToJson(args as Value);
     })
   );
@@ -79,7 +80,7 @@ export function usePagedQuery<Query extends PagedQueryRef, Row>(
   }, [argsKey, queryName]);
   const results = useQueries(requests);
   const pages = cursors.map((_, i) => {
-    const result = results[String(i)];
+    const result: unknown = results[String(i)];
     if (result instanceof Error) throw result;
     return result as Query["_returnType"] | undefined;
   });
@@ -107,7 +108,7 @@ export function usePagedQuery<Query extends PagedQueryRef, Row>(
   const seen = new Set<string>();
   for (const page of holding ? held.pages : shown) {
     if (page == null) continue;
-    for (const row of rowsOf(page as NonNullable<Query["_returnType"]>)) {
+    for (const row of rowsOf(page)) {
       const key = keyOf(row);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -126,7 +127,7 @@ export function usePagedQuery<Query extends PagedQueryRef, Row>(
     lastFresh != null &&
     nextCursor != null &&
     nextCursor !== cursors[pageCount - 1] &&
-    rowsOf(lastFresh as NonNullable<Query["_returnType"]>).length === 0;
+    rowsOf(lastFresh).length === 0;
   if (lastPageEmpty) setPaging({ scopeKey, cursors: [...cursors, nextCursor] });
 
   const loadMore = useCallback(() => {
@@ -146,7 +147,7 @@ export function usePagedQuery<Query extends PagedQueryRef, Row>(
   }, [loadMoreRef, hasMore, loadMore]);
 
   return {
-    rows: holding || rows.length > 0 ? rows : (EMPTY as Row[]),
+    rows: holding || rows.length > 0 ? rows : (EMPTY),
     result: shown[0],
     hasMore,
     loadMore,

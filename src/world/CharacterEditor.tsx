@@ -37,7 +37,7 @@ import {
   type NudgePart,
 } from "@shared/world";
 import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from "react";
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ColourPicker } from "./ColourPicker";
 import { garden, hexRgb, hud, isLight, lightToDark, people, rgbHex, shade } from "./palette";
@@ -77,6 +77,7 @@ import {
 import { useBatterySaver } from "./settings";
 import { Ellipse } from "./Shapes";
 import { useForeground } from "./useForeground";
+import { domNode, webStyle } from "@/lib/webOnly";
 
 const BASE_PREVIEW = 148;
 const MAX_PREVIEW = 300;
@@ -309,8 +310,8 @@ const Preview = ({ look, active, height, shot }: { look: Look; active: boolean; 
 
   const { low, high } = limits;
   useEffect(() => {
-    const node = box.current as unknown as HTMLElement | null;
-    if (Platform.OS !== "web" || !node) return;
+    const node = domNode(box.current);
+    if (!node) return;
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
@@ -457,7 +458,7 @@ const ZoomSlider = ({ zoom, onPick }: { zoom: number; onPick: (zoom: number) => 
 };
 
 /** On the web, a drag on the preview mustn't scroll the page or select text. */
-const noBrowserGestures = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as unknown as ViewStyle;
+const noBrowserGestures = webStyle(Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {});
 
 const Swatches = ({
   colours,

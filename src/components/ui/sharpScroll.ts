@@ -38,7 +38,7 @@ export const splitScrollStyle = (style: Readonly<ViewStyle> | null | undefined) 
   }
   const flexSet = outer.flex !== undefined;
   return {
-    outer: { ...(flexSet ? null : FILL), ...outer } as ViewStyle,
-    inner: { ...inner, ...FILL } as ViewStyle,
+    outer: { ...(flexSet ? null : FILL), ...outer },
+    inner: { ...inner, ...FILL },
   };
 };

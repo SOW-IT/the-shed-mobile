@@ -232,7 +232,7 @@ export function MembersTab({
                 } else if (row.email) {
                   void ensureForStaff({ staffEmail: row.email, staffYear: year })
                     .then(onEditMember)
-                    .catch((e) =>
+                    .catch((e: unknown) =>
                       setOpenError(`Couldn't open ${row.name}: ${errorMessage(e)}`)
                     );
                 }

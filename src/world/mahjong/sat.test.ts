@@ -10,7 +10,9 @@ const seat = { x: 4, z: 2 };
 const walkOver: Walk = { fromX: 2, fromZ: 2, toX: seat.x, toZ: seat.z, startedAt: 10_000 };
 const arrives = 10_000 + (2 / WALK_SPEED) * 1000;
 const standingOn: Walk = { fromX: seat.x, fromZ: seat.z, toX: seat.x, toZ: seat.z, startedAt: 10_000 };
+// eslint-disable-next-line no-restricted-syntax -- only the fields sat() reads
 const lobby = { table: "mahjong-a", mySeat: 0, phase: "lobby", hand: null } as unknown as MahjongMine;
+// eslint-disable-next-line no-restricted-syntax -- only the fields sat() reads
 const playing = { table: "mahjong-a", mySeat: 0, phase: "playing", hand: {} } as unknown as MahjongMine;
 
 describe("sitting down at a mahjong seat", () => {

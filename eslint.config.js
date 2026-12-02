@@ -166,14 +166,6 @@ module.exports = defineConfig([
       ],
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: true, arguments: false } }],
-      "no-restricted-syntax": ["error", asNever, doubleCast],
-    },
-  },
-  {
-    // src/ gets these with its fixes in the PR after this one.
-    files: ["**/*.ts", "**/*.tsx"],
-    ignores: ["src/**"],
-    rules: {
       // docs/agent-retro.md says what each of these stops. Hits in code older
       // than a rule are listed in eslint-suppressions.json, which can only
       // shrink: fix one and run `npx eslint . --prune-suppressions`.
@@ -184,7 +176,9 @@ module.exports = defineConfig([
       "@typescript-eslint/no-unsafe-member-access": "error",
       "@typescript-eslint/no-unsafe-return": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
-      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+      // `as Href` is needed when expo-router's typed routes are generated
+      // (.expo/types, by Metro) and looks unneeded when they aren't (CI).
+      "@typescript-eslint/no-unnecessary-type-assertion": ["error", { typesToIgnore: ["Href"] }],
       "@typescript-eslint/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description", minimumDescriptionLength: 10 }],
       "@typescript-eslint/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: true }],
       "@typescript-eslint/await-thenable": "error",
@@ -195,12 +189,13 @@ module.exports = defineConfig([
       // Spreading a string by code point is how this code counts characters.
       "@typescript-eslint/no-misused-spread": ["error", { allow: [{ from: "lib", name: "string" }] }],
       "@typescript-eslint/restrict-template-expressions": "error",
+      "no-restricted-syntax": ["error", asNever, doubleCast],
     },
   },
   {
     files: ["src/**/*.ts", "src/**/*.tsx"],
     rules: {
-      "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, colourLiteral, asNever, droppedTransform],
+      "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, colourLiteral, asNever, doubleCast, droppedTransform],
       // An index key hands a row's state to its neighbour when a row is added
       // or removed above it. Key on the item (keysFor/keyed in
       // src/lib/listKeys.ts), or useRowIds for an editable list.
@@ -210,7 +205,7 @@ module.exports = defineConfig([
   {
     // The palettes themselves.
     files: ["src/theme.ts", "src/components/calendar/categoryColours.ts", "src/world/palette.ts", "src/worldColours.ts"],
-    rules: { "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, asNever, droppedTransform] },
+    rules: { "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, asNever, doubleCast, droppedTransform] },
   },
   {
     // The garden loads lazily (src/app/world.tsx imports it with import()).
