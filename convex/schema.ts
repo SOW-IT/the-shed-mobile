@@ -184,7 +184,10 @@ export default defineSchema({
     pingAt: v.optional(v.number()),
   })
     .index("by_roomId", ["roomId"])
-    .index("by_email", ["email"]),
+    .index("by_email", ["email"])
+    // The earliest arrival still in the World: join and leave lines they can
+    // see aren't deleted.
+    .index("by_joinedAt", ["joinedAt"]),
 
   // Each member's latest walk, emote and line: upserted, never appended. The
   // rate-limit buckets live here too, so checking one writes nothing.
@@ -295,7 +298,10 @@ export default defineSchema({
   })
     .index("by_roomId_and_at", ["roomId", "at"])
     .index("by_roomId_and_email_and_at", ["roomId", "email", "at"])
-    .index("by_at", ["at"]),
+    .index("by_at", ["at"])
+    // Join and leave lines by age, for deleting old ones. Lines people said
+    // have no kind, so no range of this index can reach them.
+    .index("by_kind_and_at", ["kind", "at"]),
 
   // A look someone saved in the character editor, kept across visits. The
   // roster reads it, so a save shows on everyone's screen with no new query.
@@ -337,6 +343,10 @@ export default defineSchema({
     // The place someone was in when they went to a home, where its door
     // takes them back. Kept after they leave the World.
     homeFrom: v.optional(v.string()),
+    // When their visit to the World began. Coming back within the leave
+    // grace carries it on, so the join and leave lines they could see
+    // (convex/world.ts, comingShown) stay. Missing on rows from before it.
+    arrivedAt: v.optional(v.number()),
   })
     .index("by_email", ["email"])
     .index("by_lastSeenAt", ["lastSeenAt"]),

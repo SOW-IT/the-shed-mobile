@@ -26,6 +26,19 @@ export const JOINED_WORLD = "joined the World";
 /** How long a chat line stays in the log (a report copies it for longer). */
 export const CHAT_KEEP_MS = 7 * 24 * 60 * 60_000;
 /**
+ * Join and leave lines are worth seeing only around the time you're there:
+ * the log shows the ones from this long before you came into the World,
+ * and every one after, however long you stay. Older ones are hidden, and
+ * deleted (COMINGS_KEEP_MS).
+ */
+export const COMINGS_SHOWN_MS = 60 * 60_000;
+/**
+ * Join and leave lines older than this are deleted, unless someone still in
+ * the World came in early enough to see them. The hour past COMINGS_SHOWN_MS
+ * is a margin: a row goes well after the last person who could see it.
+ */
+export const COMINGS_KEEP_MS = 2 * 60 * 60_000;
+/**
  * How long a line stays on its speaker's state row, the speech bubble's
  * source. The bubble itself fades sooner on the phone (BUBBLE_MS); this was
  * the log's hour too until the log kept a week.

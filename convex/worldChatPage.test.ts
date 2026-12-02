@@ -220,8 +220,10 @@ describe("paging shows nothing the live log would hide", () => {
       // Said to the World from a backyard: everyone hears it.
       if (pick === 5) await seed(t, { roomId: yard, memberId: c.memberId }, CARA, [at(i)], { place: BACKYARD, toWorld: true });
     }
-    // Join and leave lines show in the log, and so in its pages.
-    await seed(t, c, CARA, [at(3)], { kind: "leave", text: "left the World" });
+    // Recent join and leave lines show in the log, and so in its pages; old
+    // ones show in neither (worldComings.test.ts).
+    await seed(t, c, CARA, [PINNED_NOW - 30 * MINUTE], { kind: "leave", text: "left the World" });
+    await seed(t, c, CARA, [at(3)], { kind: "leave", text: "left days ago" });
     return { t, a, b };
   };
 
@@ -241,6 +243,7 @@ describe("paging shows nothing the live log would hide", () => {
     expect(all.filter((line) => line.place === BACKYARD)).toHaveLength(20);
     expect(all.some((line) => line.kind === "join")).toBe(true);
     expect(all.some((line) => line.kind === "leave")).toBe(true);
+    expect(texts(all)).not.toContain("left days ago");
   });
 
   test("a member someone blocked is hidden from them in every page, both ways", async () => {
