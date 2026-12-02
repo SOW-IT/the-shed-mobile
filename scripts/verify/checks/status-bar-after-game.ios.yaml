@@ -17,6 +17,9 @@ onFlowComplete:
     visible:
       id: games-open-flappy
     timeout: 30000
+# Let the list settle first: a tap straight after it appears was lost (as in hop).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: games-open-flappy
 - extendedWaitUntil:

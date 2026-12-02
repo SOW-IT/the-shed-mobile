@@ -90,5 +90,16 @@ export const TOP_SLACK = 24;
 export const reachedTop = (frame: { offset: number; content: number; viewport: number }, slack: number) =>
   frame.offset <= TOP_SLACK && frame.content > frame.viewport + slack;
 
+/**
+ * Whether a scroll that reached the top fetches the next older page. Not
+ * while lines that came in above (`grewFrom`: the content's height before
+ * they did) are drawn but the log hasn't yet scrolled down by them: until
+ * it does, its offset still reads the top it was at, and a scroll event
+ * then (the end of a wheel notch, a slow phone's late layout) fetched a
+ * second page straight after the first, and lost your place.
+ */
+export const olderDue = (frame: { offset: number; content: number; viewport: number }, slack: number, grewFrom: number | null) =>
+  reachedTop(frame, slack) && (grewFrom === null || grewFrom === frame.content);
+
 /** A log of `shown` lines in a box of `fits` lines doesn't scroll: it has no top to reach, so it fetches by itself. */
 export const tooShortToScroll = (shown: number, fits: number) => shown <= fits;

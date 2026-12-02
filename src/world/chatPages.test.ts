@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CHAT_KEEP_MS } from "../../shared/world";
-import { addPage, CHAT_ROLL, freshPages, joinPages, liveLimit, olderFrom, reachedTop, roll, TAIL_LIMIT, TOP_SLACK, tooShortToScroll, type ChatCursor, type ChatPages } from "./chatPages";
+import { addPage, CHAT_ROLL, freshPages, joinPages, liveLimit, olderDue, olderFrom, reachedTop, roll, TAIL_LIMIT, TOP_SLACK, tooShortToScroll, type ChatCursor, type ChatPages } from "./chatPages";
 
 type L = { id: string; at: number };
 const lines = (ats: number[], tag = "l") => ats.map((at) => ({ id: `${tag}${at}`, at }));
@@ -156,6 +156,18 @@ describe("when the next older page is due", () => {
     expect(reachedTop({ offset: 0, content: 600, viewport: 140 }, 6)).toBe(true);
     expect(reachedTop({ offset: TOP_SLACK, content: 600, viewport: 140 }, 6)).toBe(true);
     expect(reachedTop({ offset: TOP_SLACK + 1, content: 600, viewport: 140 }, 6)).toBe(false);
+  });
+
+  test("a page that came in above holds off the next until the log has scrolled down by it", () => {
+    const top = { offset: 0, content: 600, viewport: 140 };
+    // Nothing on its way: the top fetches.
+    expect(olderDue(top, 6, null)).toBe(true);
+    // 25 lines drawn above (600 was 125 before), the log not yet moved down: a scroll event still reads the old top.
+    expect(olderDue(top, 6, 125)).toBe(false);
+    // What came in didn't change the height (every line in it muted): nothing to wait for.
+    expect(olderDue(top, 6, 600)).toBe(true);
+    // Not at the top: no page either way.
+    expect(olderDue({ ...top, offset: 300 }, 6, null)).toBe(false);
   });
 
   test("a log no taller than its box has no top to reach: it fills itself instead", () => {
