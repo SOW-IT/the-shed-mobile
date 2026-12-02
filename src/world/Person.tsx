@@ -2158,7 +2158,7 @@ const TagView = ({
   lineFade?: number;
   status?: string;
   reading?: boolean;
-  /** A still "z z z" beside the name; the name and any line stay as they are. */
+  /** A still "z z z" in the name's pill; the name and any line stay as they are. */
   napping?: boolean;
   shout?: boolean;
   calm?: boolean;
@@ -2208,18 +2208,20 @@ const TagView = ({
           <Ionicons name="book-outline" size={14} color={hud.cream} />
         </View>
       ) : null}
-      {napping ? (
-        <Text style={styles.zzz} accessibilityLabel={me ? "You're napping" : `${name} is napping`} testID="world-napping">
-          z z z
-        </Text>
-      ) : null}
       {status ? (
         <Text style={styles.status} numberOfLines={1}>
           {status}
         </Text>
       ) : null}
-      <Text style={[styles.name, me && styles.meName, npc && styles.npcName]} numberOfLines={1} testID={npc ? "world-npc-tag" : undefined}>
+      {/* Napping: "z z z" inside the name's own pill, so it never lands on a neighbour's tag. */}
+      <Text
+        style={[styles.name, me && styles.meName, npc && styles.npcName]}
+        numberOfLines={1}
+        testID={npc ? "world-npc-tag" : napping ? "world-napping" : undefined}
+        accessibilityLabel={napping ? (me ? "You're napping" : `${name} is napping`) : undefined}
+      >
         {name}
+        {napping ? <Text style={styles.zzz}> z z z</Text> : null}
       </Text>
     </View>
   );
@@ -2259,17 +2261,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginBottom: -6,
   },
-  zzz: {
-    alignSelf: "center",
-    transform: [{ translateX: 22 }, { rotate: "-12deg" }],
-    fontFamily: fonts.display,
-    fontSize: 15,
-    letterSpacing: 1,
-    color: hud.forest,
-    textShadowColor: hud.cream,
-    textShadowRadius: 3,
-    marginBottom: -8,
-  },
+  zzz: { fontSize: 10, letterSpacing: 0.5 },
+
   readingBadge: {
     width: 26,
     height: 26,

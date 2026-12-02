@@ -139,7 +139,14 @@ try {
   // Admin's people list marks Staff napping. (An open list keeps Admin awake.)
   await clickMiddle(admin, admin.getByTestId("world-people"));
   await admin.getByTestId("world-people-panel").waitFor();
-  if (!(await admin.getByText("💤 Napping").first().isVisible().catch(() => false))) failures.push(`the people list doesn't say ${staffName} is napping`);
+  const marked = await admin
+    .getByText("💤 Napping")
+    .first()
+    .waitFor({ timeout: 5_000 })
+    .then(() => true, () => false);
+  if (!marked) failures.push(`the people list doesn't say ${staffName} is napping`);
+  // The panel and its rows fade in one after another: the picture waits for them.
+  await hold(1_200);
   await shot(admin, "people-list");
   await admin.getByTestId("world-people-x").click();
 
