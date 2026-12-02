@@ -5,12 +5,15 @@
 // in, and the chat is still there both ways. Then, in the Garden, the log
 // pages back through the week's chat (the seed's history) as it's scrolled
 // up, to its start; and a line said while someone reads older ones shows a
-// "New messages" cue instead of pulling their log down.
+// "New messages" cue instead of pulling their log down. Join and leave lines:
+// someone who comes and goes while you're there shows in your log, and the
+// seed's week of old ones never does, however far back.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a pad is clicked at its middle, as a finger would.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { CHAT_COMINGS_PEOPLE } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -140,12 +143,45 @@ const scrollToStart = async (who) => {
   return counts;
 };
 
+// The seed's people whose old join and leave lines are in the week's chat
+// (chatHistoryRows): a line's label starts with their first name.
+const SEEDED = new Set(CHAT_COMINGS_PEOPLE.map((who) => who.name.split(" ")[0]));
+const fromSeed = (label) => SEEDED.has(label.split(" ")[0]);
+// Every join and leave line in the log, by its label.
+const comings = ({ page }) => page.locator('[data-testid="world-chat-system"]').evaluateAll((lines) => lines.map((line) => line.getAttribute("aria-label") ?? ""));
+
 let owner;
 let neighbour;
 try {
   owner = await person(seed.people.admin, "owner");
   neighbour = await person(seed.people.staff, "garden");
   if (!(await titled(neighbour, /Garden/))) await toGarden(neighbour);
+  // Someone comes into the World and goes while the neighbour is there: a
+  // join line now, and a left line a minute on (by the time the log is paged back).
+  const before = await comings(neighbour);
+  const visitor = await person(seed.people.finance, "visitor");
+  // Their name as the neighbour's log shows it, from the join line that just
+  // came in: one more of it than before (a rerun on the same backend has the last run's).
+  const visitorJoin = await neighbour.page
+    .waitForFunction(
+      (known) => {
+        const labels = [...document.querySelectorAll('[data-testid="world-chat-system"]')].map((line) => line.getAttribute("aria-label") ?? "");
+        const count = (list, label) => list.filter((one) => one === label).length;
+        return labels.find((label) => label.endsWith(" joined the World") && count(labels, label) > count(known, label)) ?? null;
+      },
+      before,
+      { timeout: HEAR_MS }
+    )
+    .then((found) => found.jsonValue(), () => null);
+  expect("garden: the visitor's join line didn't come in", visitorJoin !== null);
+  const visitorName = visitorJoin?.replace(/ joined the World$/, "") ?? "(no visitor)";
+  // Leaving from the menu, as a person would: the app says goodbye (a page
+  // load wouldn't, and the sweep would notice only minutes later).
+  expect("visitor: no Leave in the menu", await menu(visitor, "leave"));
+  await visitor.page.getByTestId("world-leave-confirm").click();
+  await visitor.page.getByTestId("world-title").waitFor({ state: "detached" });
+  await visitor.page.context().close();
+  const visitorLines = Date.now();
 
   expect("owner: didn't get into the backyard", await intoBackyard(owner));
   await owner.page.waitForTimeout(1500);
@@ -178,11 +214,31 @@ try {
   expect("back in the backyard: your earlier line went missing", await hears(owner, FROM_YARD, "Backyard"));
   await shot(owner, "back-in-backyard");
 
+  // The visitor's left line comes a minute after they went.
+  await neighbour.page
+    .waitForFunction(
+      ({ name, known }) =>
+        [...document.querySelectorAll('[data-testid="world-chat-system"]')].filter((line) => (line.getAttribute("aria-label") ?? "").startsWith(`${name} left`)).length >
+        known.filter((label) => label.startsWith(`${name} left`)).length,
+      { name: visitorName, known: before },
+      { timeout: Math.max(5_000, visitorLines + 120_000 - Date.now()) }
+    )
+    .catch(() => {});
+
   // The week's chat, 25 lines at a time: the neighbour scrolls their log up in the Garden.
   const counts = await scrollToStart(neighbour);
   expect(`garden: scrolling up didn't page back (lines shown: ${counts.join(", ")})`, counts[counts.length - 1] >= counts[0] + 60);
   expect("garden: no 'start of the week's chat' at the top", (await neighbour.page.getByTestId("world-chat-start").count()) === 1 && (await logAt(neighbour)).top < 30);
   await shot(neighbour, "start-of-week");
+
+  // Join and leave lines, back to the start of the week: the visitor's, and none of the seed's old ones.
+  const shown = await comings(neighbour);
+  const old = shown.filter(fromSeed);
+  expect(`garden: old join and leave lines showed: ${old.slice(0, 3).join("; ")}`, old.length === 0);
+  expect(`garden: the visitor's join line didn't show (${shown.join("; ")})`, shown.includes(`${visitorName} joined the World`));
+  const leftLines = (labels) => labels.filter((label) => label.startsWith(`${visitorName} left`)).length;
+  expect(`garden: the visitor's left line didn't show (${shown.join("; ")})`, leftLines(shown) > leftLines(before));
+  await shot(neighbour, "comings");
 
   // Reading old lines: a new one doesn't pull the log down, a cue says it's there.
   const LATE = `While you scrolled ${STAMP}`;
@@ -220,7 +276,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Backyard: the World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back. The log pages back to the start of the week, and a new line while you read shows a cue."
+    ? "Backyard: the World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back. The log pages back to the start of the week, showing the join and leave lines from while you're there and none of the week's old ones, and a new line while you read shows a cue."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -289,8 +289,18 @@ const CHAT_HISTORY_SAID = [
  * came and went (`memberId`, `roomId`): the log's older pages, for the
  * `?preview=chat-older` and `chat-start` screens. The newest is two hours
  * before the seed's hour, so it's in the past whenever the run starts; one
- * more line is past the week and never shows.
+ * more line is past the week and never shows. Every tenth line has someone
+ * coming in and going just after it: join and leave lines that old never
+ * show (COMINGS_SHOWN_MS), so the log is the same 120 lines said
+ * (backyard-chat checks none of them shows).
  */
+/**
+ * The people whose old join and leave lines are in the week's chat. Not
+ * person 0, who the seed brings into the World and out again for real, so
+ * their left line is new.
+ */
+export const CHAT_COMINGS_PEOPLE = [3, 8, 1, 6, 11, 4, 9, 2, 7, 5, 10].map(person);
+
 export const chatHistoryRows = (now, { roomId, memberId }) => {
   const newest = now - 2 * 60 * 60_000;
   const span = 6.5 * DAY;
@@ -298,10 +308,16 @@ export const chatHistoryRows = (now, { roomId, memberId }) => {
     const who = person(i % 12);
     return { roomId, memberId, place: "garden", email: who.email, name: who.name, text: `${CHAT_HISTORY_SAID[i % CHAT_HISTORY_SAID.length]} (${i + 1})`, at };
   };
-  return {
-    worldChat: [
-      line(CHAT_HISTORY_LINES, now - 8 * DAY),
-      ...Array.from({ length: CHAT_HISTORY_LINES }, (_, i) => line(i, Math.round(newest - span + (span * i) / (CHAT_HISTORY_LINES - 1)))),
-    ],
-  };
+  const said = Array.from({ length: CHAT_HISTORY_LINES }, (_, i) => line(i, Math.round(newest - span + (span * i) / (CHAT_HISTORY_LINES - 1))));
+  const comings = said
+    .filter((_, i) => i % 10 === 5)
+    .flatMap((row, i) => {
+      const who = CHAT_COMINGS_PEOPLE[i % CHAT_COMINGS_PEOPLE.length];
+      const base = { roomId, memberId, place: "garden", email: who.email, name: who.name };
+      return [
+        { ...base, text: "joined the World", kind: "join", at: row.at + 60_000 },
+        { ...base, text: "left", kind: "leave", at: row.at + 120_000 },
+      ];
+    });
+  return { worldChat: [line(CHAT_HISTORY_LINES, now - 8 * DAY), ...said, ...comings] };
 };

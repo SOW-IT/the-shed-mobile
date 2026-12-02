@@ -5,9 +5,10 @@ import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, ty
 import { gradientStyle } from "@/components/ui/Grid";
 import type { Id } from "../../convex/_generated/dataModel";
 import { chatLineParts } from "./chatFormat";
+import { logBoxHeight } from "./chatLogSize";
 import { chatLog } from "./palette";
 import { useWorldSetting } from "./settings";
-import { reachedTop, tooShortToScroll } from "./chatPages";
+import { olderDue, tooShortToScroll } from "./chatPages";
 import { useChatLog } from "./useChatLog";
 import { PENDING } from "./useWorld";
 import { saidLabel } from "./view";
@@ -15,29 +16,10 @@ import { scrollEdges, type ScrollEdges } from "./scrollEdges";
 import { styledName } from "@shared/names";
 
 const LINE_HEIGHT = 19;
-const SHOWN_LINES = 7;
+const SHOWN_LINES = 5;
 const END_SLACK = 6;
 const PAD = 2;
-const MOST = LINE_HEIGHT * SHOWN_LINES;
 const FADE_HEIGHT = 18;
-/**
- * At the newest line the box is only as tall as the last hour's lines, and
- * at least QUIET_LINES: a quiet World's log shrinks to a strip and stops
- * covering the World (the backyard's coop sits under a full box on a
- * laptop). It's still a scroll box: scrolling it up loads earlier chat, and
- * while you read back it's its full height.
- */
-const QUIET_MS = 60 * 60_000;
-const QUIET_LINES = 2;
-
-const fitWhole = (heights: readonly number[], most = MOST) => {
-  let total = 0;
-  for (let i = heights.length - 1; i >= 0; i--) {
-    if (total > 0 && total + heights[i] > most) break;
-    total += heights[i];
-  }
-  return Math.min(most, total);
-};
 
 const blocky = Platform.select({
   ios: "Menlo",
@@ -78,8 +60,8 @@ export const ChatLog = ({
   const format = { times: times === "on", names };
   const [now, setNow] = useState(serverNow);
   const nextExpiry = (log ?? []).reduce<number | null>((soonest, line) => {
-    const gone = [line.at + QUIET_MS, line.at + CHAT_KEEP_MS].find((at) => at > now);
-    return gone !== undefined && (soonest === null || gone < soonest) ? gone : soonest;
+    const gone = line.at + CHAT_KEEP_MS;
+    return gone > now && (soonest === null || gone < soonest) ? gone : soonest;
   }, null);
   useEffect(() => {
     if (nextExpiry === null) return;
@@ -118,10 +100,6 @@ export const ChatLog = ({
     fetchedAt.current = log.length;
     loadOlder();
   }, [preview, ended, loading, log, lines.length, shownLines, loadOlder]);
-  // Reading older lines (scrolled up from the newest): the box is its full height.
-  const [back, setBack] = useState(false);
-  const recent = lines.filter((line) => now - line.at < QUIET_MS).length + (status ? 1 : 0);
-  const boxLines = back || preview ? shownLines : Math.min(shownLines, Math.max(QUIET_LINES, recent));
   // New lines while you're reading older ones don't pull the log down;
   // a cue says they're there. Your own line takes you down to it.
   const newest = lines[lines.length - 1];
@@ -132,7 +110,6 @@ export const ChatLog = ({
       atEnd.current = true;
       scroller.current?.scrollToEnd({ animated: true });
       setUnseen(false);
-      setBack(false);
     } else if (!atEnd.current) setUnseen(true);
   }, [newest?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- only when a newer line arrives
   // A preview pages back by itself, then shows the top of what it loaded.
@@ -148,7 +125,6 @@ export const ChatLog = ({
   const toEnd = () => {
     atEnd.current = true;
     setUnseen(false);
-    setBack(false);
     scroller.current?.scrollToEnd({ animated: true });
   };
   const showing = new Set(["status", ...lines.map((line) => line.id)]);
@@ -164,24 +140,20 @@ export const ChatLog = ({
   if (!status && lines.length === 0 && !loading) return null;
   const lineHeight = Math.round(LINE_HEIGHT * text);
   const type = text === 1 ? null : { fontSize: Math.round(13.5 * text * 2) / 2, lineHeight };
-  const shown = fitWhole(
+  // Always its full rows (fewer only when there's less chat): it doesn't
+  // shrink at the newest line, or grow when you scroll up.
+  const shown = logBoxHeight(
     [...(status ? [heights.status ?? lineHeight] : []), ...lines.map((line) => heights[line.id] ?? lineHeight)],
-    lineHeight * boxLines
+    lineHeight,
+    shownLines
   );
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const movedDown = contentOffset.y > frame.current.offset;
     atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_SLACK;
     if (atEnd.current && unseen) setUnseen(false);
-    // Scrolled up from the newest: the box grows to its full height. Only
-    // scrolling back down to the newest shrinks it again: growing can leave
-    // the newest line in view (the browser pulls the offset up to fit), and
-    // that isn't you going back down.
-    if (!back && !atEnd.current) setBack(true);
-    else if (back && atEnd.current && movedDown) setBack(false);
     // Reaching the top of the log fetches the next older page, every time, until the week runs out.
-    const atTop = reachedTop({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height }, END_SLACK);
-    if (atTop && !preview && !ended) loadOlder();
+    const due = olderDue({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height }, END_SLACK, grewAbove.current);
+    if (due && !preview && !ended) loadOlder();
     showEdges({ offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height });
   };
   return (

@@ -8,6 +8,32 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.112] - 2026-12-02
+
+### Fixed
+- The World's chat log no longer shrinks to a line or two when you're at the newest message. It stays five lines tall on every screen, whether you're at the newest line or scrolling back, and is only shorter when there's less chat than that. A long message that wraps no longer squeezes the lines below it down to one row.
+
+## [2.14.111] - 2026-12-02
+
+### Added
+- **A minimum store build sends phones on an older store build to the App Store or Google Play.** Over-the-air updates raise the version an old build reports, so the minimum version couldn't hold back build 64 once it ran today's update. Each platform now has a minimum store build, set by hand: an install from an older build gets the full-screen "Update The SHED" with a button to its store, whatever update it runs. On iOS it waits until the App Store has that build live; on Android it counts from when it's set. Apps now report their store build, and `appInstalls:installsByBuild` shows how many phones a minimum would block before it's set (README, "Forcing phones onto a new store build").
+
+## [2.14.110] - 2026-12-02
+
+### Changed
+- The World's chat log shows join and leave lines only from the hour before you came in, and every one while you're there. Older ones are deleted from the log; what people said is unchanged.
+
+## [2.14.109] - 2026-12-02
+
+### Fixed
+- The World's chat: one scroll to the top brings in one page of earlier lines, not two, and keeps your place, on a slow phone too.
+- iOS checks: the taps that leave a sideways game are made once, the arcade check no longer leaves the checks after it unable to start, and the first tap on a screen waits for it to settle.
+
+## [2.14.108] - 2026-12-02
+
+### Fixed
+- In your backyard, a chat bubble (and the name under it) is now drawn over the farm's price tags and plot notes instead of under them, so what someone says over the plots can be read. Plot and pen cards still show on top.
+
 ## [2.14.107] - 2026-12-02
 
 ### Changed

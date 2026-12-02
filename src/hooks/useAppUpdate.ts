@@ -1,9 +1,10 @@
 import { useQuery } from "convex/react";
+import { useGlobalSearchParams } from "expo-router";
 import { useEffect, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { appLinkForScheme, storeHasNewer, updateRouteFor, updateStatusArgs } from "../../shared/appLinks";
-import { appScheme, appVersion } from "@/hooks/useReportAppVersion";
+import { appScheme, appStoreBuild, appVersion } from "@/hooks/useReportAppVersion";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { otaUpdateDriver, otaUpdates, useOtaState } from "@/lib/otaUpdates";
 import {
@@ -39,15 +40,31 @@ const failLater = () =>
 
 const previewDriver: UpdateDriver = { fetch: failLater, reload: failLater, isActive: () => true };
 
+// Dev only: `?storeBuild=64` makes this app ask as store build 64, to see the
+// minimum store build's blocker (verify's update-blocker check). Web and the
+// staging app never ask, so it shows nothing there.
+const previewBuild = (value: string | string[] | undefined): number | undefined =>
+  typeof value === "string" && /^\d+$/.test(value) ? Number(value) : undefined;
+
+const usePreviewBuild: () => number | undefined = __DEV__
+  ? () => previewBuild(useGlobalSearchParams().storeBuild)
+  : () => undefined;
+
+const storeBuild = appStoreBuild();
+
 export const useAppUpdate = () => {
   const platform = nativePlatform();
   const version = appVersion();
   const link = appLinkForScheme(appScheme());
   const storeUrl = platform === "ios" ? link.iosStore : platform === "android" ? link.androidStore : null;
+  const build = usePreviewBuild() ?? storeBuild;
   const check = useQuery(
     api.appInstalls.updateStatus,
-    platform && version && storeUrl ? updateStatusArgs(platform, version, otaUpdates !== null) : "skip"
+    platform && version && storeUrl ? updateStatusArgs(platform, version, otaUpdates !== null, build) : "skip"
   );
+  // An install older than the minimum store build can only update from the
+  // store: no over-the-air update changes its native code.
+  const storeOnly = !!storeUrl && check?.belowMinimumBuild === true;
   const ota = useOtaState();
   const phase = useSyncExternalStore(subscribeUpdatePhase, updatePhase, updatePhase);
   const status = storeUrl ? check?.status : undefined;
@@ -77,7 +94,8 @@ export const useAppUpdate = () => {
   };
   return {
     status,
-    route: route === "store" && !storeNewer ? null : route,
+    route: storeOnly ? "store" : route === "store" && !storeNewer ? null : route,
+    storeOnly,
     button,
     latest,
     storeVersion: check?.storeVersion ?? latest,

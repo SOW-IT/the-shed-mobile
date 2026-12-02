@@ -149,6 +149,8 @@ appId: au.org.sow.theshed
 # A new run: hold the left half to start and steer left, then slide to the
 # right half without lifting. Steering off the first platform can miss the
 # rest and fall off, so either way the run is left after.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: games-open-hop
 - extendedWaitUntil:

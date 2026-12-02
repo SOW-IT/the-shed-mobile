@@ -78,8 +78,105 @@ export const appStoreLookupVersion = (reply: unknown): string | null => {
   return typeof version === "string" && isAppVersion(version) ? version : null;
 };
 
-export const updateStatusArgs = (platform: "ios" | "android", version: string, otaEnabled: boolean) =>
-  otaEnabled ? { platform, version, ota: true as const } : { platform, version };
+export const updateStatusArgs = (
+  platform: "ios" | "android",
+  version: string,
+  otaEnabled: boolean,
+  build?: number
+) => ({
+  platform,
+  version,
+  ...(otaEnabled ? { ota: true as const } : {}),
+  ...(build === undefined ? {} : { build }),
+});
+
+/**
+ * Production iOS store builds and the version each shipped with, from
+ * `eas build:list --platform ios --profile production`. A minimum store build
+ * is enforced on iOS only once the App Store has that version live, so a
+ * build named here can't block anyone while it waits for review. Add each new
+ * store build when it's made, before setting it as a minimum.
+ */
+export const IOS_STORE_BUILDS: Readonly<Record<number, string>> = {
+  64: "2.11.10",
+  65: "2.14.90",
+};
+
+/**
+ * Production Android builds by runtime version (the native fingerprint),
+ * from `eas build:list --platform android --profile production`. Android's
+ * version code isn't readable from the native modules builds 55 and 59 have
+ * (expo-constants gives it on iOS only, and expo-application isn't in them),
+ * but expo-updates gives the runtime. Builds that share a runtime have the
+ * same native code; each runtime maps to its newest build, so a phone is never
+ * taken for older than it is. A runtime not listed (a newer build, a preview
+ * build) is unknown, and unknown is never blocked. Add each new store build's
+ * runtime when it's made, before setting it as a minimum.
+ */
+export const ANDROID_BUILDS_BY_RUNTIME: Readonly<Record<string, number>> = {
+  "4f94dbc2d3d5f80a1b70b69ceaf259df590ebd0e": 54,
+  ff959e96ad34947a1d94fc4014d4d61227cb222b: 55,
+  ee1e99f527486634ce7ba97de9ccd9877f5f23bf: 59,
+};
+
+/** The newest Android build the table above knows. */
+export const newestKnownAndroidBuild = (): number => Math.max(...Object.values(ANDROID_BUILDS_BY_RUNTIME));
+
+export const isStoreBuild = (value: number): boolean => Number.isSafeInteger(value) && value > 0;
+
+/**
+ * This install's store build number, or undefined when it can't tell or
+ * mustn't say: the web app, a development build, and any build that doesn't
+ * take production updates (staging, preview, updates switched off) never
+ * report one, so a minimum store build can never block them.
+ */
+export const storeBuildFor = ({
+  platform,
+  dev,
+  channel,
+  iosBuildNumber,
+  runtimeVersion,
+}: {
+  platform: string;
+  dev: boolean;
+  channel: string | null | undefined;
+  iosBuildNumber: string | null | undefined;
+  runtimeVersion: string | null | undefined;
+}): number | undefined => {
+  if (dev || channel !== "production") return undefined;
+  if (platform === "ios") {
+    const build = /^\d+$/.test(iosBuildNumber ?? "") ? Number(iosBuildNumber) : 0;
+    return isStoreBuild(build) ? build : undefined;
+  }
+  if (platform === "android") return runtimeVersion ? ANDROID_BUILDS_BY_RUNTIME[runtimeVersion] : undefined;
+  return undefined;
+};
+
+type BuildPolicy = { minimumBuild?: number; minimumBuildVersion?: string; storeLive?: string };
+
+/**
+ * Whether this policy's minimum store build is in force. iOS waits until the
+ * App Store's live version (looked up hourly) reaches the version that build
+ * shipped with; Android has no lookup, so its minimum counts from when it's
+ * set.
+ */
+export const minimumBuildInForce = (platform: "ios" | "android", policy: BuildPolicy | null): boolean => {
+  if (!policy?.minimumBuild) return false;
+  if (platform === "android") return true;
+  const { minimumBuildVersion: shipped, storeLive } = policy;
+  return !!shipped && !!storeLive && compareVersions(storeLive, shipped) >= 0;
+};
+
+/** Whether an install on `build` is older than the minimum store build in force. Unknown builds never are. */
+export const belowMinimumBuild = (
+  platform: "ios" | "android",
+  build: number | undefined,
+  policy: BuildPolicy | null
+): boolean =>
+  build !== undefined &&
+  isStoreBuild(build) &&
+  minimumBuildInForce(platform, policy) &&
+  build < (policy?.minimumBuild ?? 0);
 
 export const updateStatusFor = (version: string, policy: UpdatePolicy | null): UpdateStatus => {
   if (!isAppVersion(version) || !policy) return "ok";

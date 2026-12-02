@@ -44,7 +44,10 @@ onFlowComplete:
     visible: "Back to the games"
     timeout: 20000
 - takeScreenshot: "${OUT}/check-arcade-game"
-- tapOn: "Back to the games"
+- tapOn:
+    text: "Back to the games"
+    # Leaving turns the screen upright: a retry, seeing it still turning, would tap the World behind.
+    retryTapIfNoChange: false
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
@@ -102,7 +105,10 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Back to the games"
     timeout: 20000
-- tapOn: "Back to the games"
+- tapOn:
+    text: "Back to the games"
+    # Leaving turns the screen upright: a retry, seeing it still turning, would tap the World behind.
+    retryTapIfNoChange: false
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
@@ -130,7 +136,7 @@ onFlowComplete:
 - assertVisible:
     id: world-arcade
 - takeScreenshot: "${OUT}/check-arcade-after-leaderboard"
-# Close the panel, so the next check (chapel-pews) starts on a bare World.
+# Close the panel: it closes and the World stays.
 - tapOn:
     id: world-arcade-close
     retryTapIfNoChange: false
@@ -143,3 +149,13 @@ onFlowComplete:
 - assertVisible:
     id: world-stage
 - takeScreenshot: "${OUT}/check-arcade-closed"
+# Leave the World for the Games list. Left on the World after a sideways
+# game, the next Maestro run hung on its first setOrientation PORTRAIT
+# (verify's upright reset before each check), and every check after this
+# one failed without running (3 runs on main, 2 Dec 2026). Ending on the
+# Games list, the next reset passed. The next check opens its own screen.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-runner
+    timeout: 30000
