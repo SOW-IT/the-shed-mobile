@@ -1,6 +1,6 @@
 appId: au.org.sow.theshed
 ---
-# Garden Dash's frame times, drawn by Skia and then with views
+# Garden Dash's frame times, drawn by Skia (?renderer=skia, off by default) and then with views
 # (?renderer=views), on practice runs that play themselves (test builds
 # only, never saved) with the frame meter on (?meter=1): from the start, from
 # where the run goes at speed 30, and at speed 50 (?speed=, a run an hour
@@ -13,7 +13,7 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-chase
     timeout: 30000
-- openLink: "theshedmobile://games/chase?autoplay=500&meter=1"
+- openLink: "theshedmobile://games/chase?autoplay=500&meter=1&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -44,7 +44,7 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-chase
     timeout: 20000
-- openLink: "theshedmobile://games/chase?autoplay=500&speed=30&meter=1"
+- openLink: "theshedmobile://games/chase?autoplay=500&speed=30&meter=1&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: game-play-area
@@ -75,7 +75,7 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-chase
     timeout: 20000
-- openLink: "theshedmobile://games/chase?autoplay=800&speed=50&meter=1"
+- openLink: "theshedmobile://games/chase?autoplay=800&speed=50&meter=1&renderer=skia"
 - extendedWaitUntil:
     visible:
       id: game-play-area
