@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { appStoreLookupUrl } from "./appInstalls";
 import { notify } from "./requests";
 import { ADMIN, asUser, seeded } from "../test/convexFixture";
 import { storeHasNewer } from "../shared/appLinks";
@@ -257,8 +258,64 @@ describe("the App Store's live version", () => {
     const fetch = answer({ resultCount: 1, results: [{ version: "2.11.10" }] });
     vi.stubGlobal("fetch", fetch);
     await t.action(internal.appInstalls.checkStoreVersions, {});
-    expect(String((fetch.mock.calls[0] as unknown[])[0])).toMatch(/itunes\.apple\.com\/lookup\?id=6781592871&country=au/);
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toMatch(/itunes\.apple\.com\/lookup\?id=6781592871&country=au&t=\d+$/);
     expect(await storeLive(t)).toEqual([["ios", "2.11.10"]]);
+  });
+
+  test("asks for a fresh reply every time, past Apple's cache and the fetch cache", async () => {
+    const t = await seeded();
+    const fetch = answer({ resultCount: 1, results: [{ version: "2.14.90" }] });
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(Date, "now").mockReturnValueOnce(1_000).mockReturnValueOnce(2_000);
+    await t.action(internal.appInstalls.checkStoreVersions, {});
+    await t.action(internal.appInstalls.checkStoreVersions, {});
+    const [first, second] = fetch.mock.calls.map((call) => call as unknown[]);
+    expect(String(first[0])).not.toBe(String(second[0]));
+    expect(first[1]).toMatchObject({ cache: "no-store" });
+    expect(appStoreLookupUrl(1_000)).toBe("https://itunes.apple.com/lookup?id=6781592871&country=au&t=1000");
+  });
+
+  test("a stale lookup never lowers the live version; a newer one is recorded", async () => {
+    const t = await seeded();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const lookUp = async (version: string) => {
+      vi.stubGlobal("fetch", answer({ resultCount: 1, results: [{ version }] }));
+      await t.action(internal.appInstalls.checkStoreVersions, {});
+      return storeLive(t);
+    };
+    await t.mutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version: "2.14.90" });
+    expect(await lookUp("2.11.10")).toEqual([["ios", "2.14.90"]]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("older than 2.14.90"));
+    expect(await lookUp("2.14.95")).toEqual([["ios", "2.14.95"]]);
+  });
+
+  test("the guard is the lookup's: an older answer writes nothing, an equal one writes nothing, by hand sets any version", async () => {
+    const t = await seeded();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const record = (version: string, onlyRaise?: boolean) =>
+      t.mutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version, onlyRaise });
+    expect(await record("2.14.90", true)).toEqual({ changed: true, previous: null });
+    expect(await record("2.11.10", true)).toEqual({ changed: false, previous: "2.14.90" });
+    expect(await record("2.14.90", true)).toEqual({ changed: false, previous: "2.14.90" });
+    expect(await storeLive(t)).toEqual([["ios", "2.14.90"]]);
+    expect(await record("2.11.10")).toEqual({ changed: true, previous: "2.14.90" });
+    expect(await storeLive(t)).toEqual([["ios", "2.11.10"]]);
+  });
+
+  test("a stale lookup can't lift a minimum store build in force", async () => {
+    const t = await seeded();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await t.mutation(internal.appInstalls.setUpdatePolicy, { platform: "ios", minimumBuild: 65 });
+    await t.mutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version: "2.14.90" });
+    vi.stubGlobal("fetch", answer({ resultCount: 1, results: [{ version: "2.11.10" }] }));
+    await t.action(internal.appInstalls.checkStoreVersions, {});
+    const check = await t.query(api.appInstalls.updateStatus, {
+      platform: "ios",
+      version: "2.14.111",
+      ota: true,
+      build: 64,
+    });
+    expect(check).toMatchObject({ status: "required", belowMinimumBuild: true, storeLive: "2.14.90" });
   });
 
   test("a failed or empty lookup keeps the last version", async () => {
