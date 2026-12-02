@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -120,7 +121,7 @@ try {
     await page.mouse.up();
     // From here only runFor() moves time, so a slow runner can't use up the
     // 1.3 s that two cards which don't match stay face up.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await pauseClock(page, 100);
     await page.clock.runFor(400);
     await expect("bot: the first card turns over and it's still my turn", Promise.resolve((await label(5)).includes("turned over") && (await text("cafe-local-turn")) === "Your turn"));
     await tap("cafe-card-5");

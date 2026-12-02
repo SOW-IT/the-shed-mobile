@@ -90,7 +90,7 @@ export const likelihoodInputKey = (target: LikelihoodEvent, history: LikelihoodH
     .map((i) => {
       const event = history.events[i];
       const attendees = [...(history.attendees[i] ?? [])].sort().join(",");
-      return `${event.eventId}:${event.dateStart}:${seriesKey(event.subgroups)}:${[...event.tagIds].sort()}:${event.weekly ? 1 : 0}:${attendees}`;
+      return `${event.eventId}:${event.dateStart}:${seriesKey(event.subgroups)}:${[...event.tagIds].sort().join(",")}:${event.weekly ? 1 : 0}:${attendees}`;
     })
     .sort()
     .join(";");

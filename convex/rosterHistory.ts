@@ -86,7 +86,7 @@ export const rebuild = internalMutation({
     const previous = await latestSnapshot(ctx);
     const full = args.full === true || !previous?.fullAt || now - previous.fullAt >= FULL_REBUILD_MS;
     const windowStart = now - SNAPSHOT_MS;
-    const refreshFrom = full ? windowStart : Math.max(windowStart, previous!.builtAt - REFRESH_MS);
+    const refreshFrom = full ? windowStart : Math.max(windowStart, previous.builtAt - REFRESH_MS);
     const known = new Map<string, { count?: number; attendees: Id<"attendanceMembers">[] }>();
     const history: RosterHistory = { events: [], attendees: [] };
     if (previous && !full) {
@@ -139,13 +139,13 @@ export const rebuild = internalMutation({
     const doc = {
       year: currentStaffYear(),
       builtAt: now,
-      fullAt: full ? now : previous!.fullAt,
+      fullAt: full ? now : previous.fullAt,
       events: history.events,
       memberIds: [...eventsByMember.keys()],
       memberEvents: [...eventsByMember.values()].map((indexes) => indexes.map((index) => index.toString(36)).join(".")),
     };
     const existing = full || !previous ? await ctx.db.query("rosterHistorySnapshots").take(20) : [previous];
-    const unchanged = !full && sameHistory(previous!, doc);
+    const unchanged = !full && sameHistory(previous, doc);
     if (!unchanged && existing.length === 0) {
       await ctx.db.insert("rosterHistorySnapshots", doc);
     } else if (!unchanged) {

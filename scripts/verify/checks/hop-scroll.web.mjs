@@ -20,6 +20,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -188,7 +189,7 @@ const take = (page) => page.evaluate(() => {
   const { context, page } = await open("/games/hop?autoplay=900");
   try {
     await page.clock.install();
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await pauseClock(page);
     await take(page);
     await page.clock.runFor(60 * FRAME_MS);
     await drawn(page);

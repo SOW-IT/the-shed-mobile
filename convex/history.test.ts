@@ -127,7 +127,7 @@ describe("a year's own role titles", () => {
     const t = await setup();
     await overseer(t);
     const admin = asUser(t, ADMIN);
-    const chart = (await admin.query(api.directory.orgChart, { year: PAST }))!;
+    const chart = (await admin.query(api.directory.orgChart, { year: PAST }));
     expect(chart.roleTitles).toEqual({ "Head of Department": "Department Overseer" });
     const structure = (await admin.query(api.directory.yearStructure, { year: PAST }))!;
     expect(structure.roles).toEqual(["Campus Chaplain"]);
@@ -167,7 +167,7 @@ describe("a year's own role titles", () => {
         assignments: [{ role: "Head of Division", division: "Operations" }],
       });
     });
-    const chart = (await asUser(t, ADMIN).query(api.directory.orgChart, { year: PAST }))!;
+    const chart = (await asUser(t, ADMIN).query(api.directory.orgChart, { year: PAST }));
     expect(chart.director?.role).toBe("Executive Director");
     const operations = chart.divisions.find((d) => d.name === "Operations")!;
     expect(operations.head?.role).toBe("Division Overseer");

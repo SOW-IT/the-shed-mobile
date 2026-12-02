@@ -88,7 +88,7 @@ const requestedRanges = (raw?: number[]): number[] => {
 const MEMBER_PREFIX = "member:";
 
 const sanitize = (data: SubgroupMetricsData): SubgroupMetricsData =>
-  JSON.parse(JSON.stringify(data));
+  JSON.parse(JSON.stringify(data)) as SubgroupMetricsData;
 
 export const gatherEvents = internalQuery({
   args: {

@@ -1150,12 +1150,12 @@ async function authorizeStep(
   if (request.requesterEmail === caller.email) {
     throw new ConvexError("You can't review your own request.");
   }
-  const approvers = await getApprovers(ctx, reqYear!, request.department);
+  const approvers = await getApprovers(ctx, reqYear, request.department);
   const currentApprovers =
     reqYear === caller.year
       ? approvers
       : await getApprovers(ctx, caller.year, request.department);
-  const actAsRequest = await actAsEmails(ctx, reqYear!, caller.email);
+  const actAsRequest = await actAsEmails(ctx, reqYear, caller.email);
   const actAsCurrent =
     reqYear === caller.year
       ? actAsRequest
@@ -1171,7 +1171,7 @@ async function authorizeStep(
   const requestYearProfile =
     reqYear === caller.year
       ? caller.profile
-      : await getProfile(ctx, caller.email, reqYear!);
+      : await getProfile(ctx, caller.email, reqYear);
   const isDirector =
     rolesOf(caller.profile).includes(DIRECTOR) ||
     (requestYearProfile !== null &&
@@ -1723,7 +1723,7 @@ async function resolveStepDisplay(
       officeholderEmail
     );
     if (delegateEmails.length > 0) {
-      const primary = delegateEmails[0]!;
+      const primary = delegateEmails[0];
       const name = await resolveName(ctx, primary, reqYear);
       const otherDelegateNames: string[] = [];
       for (const d of delegateEmails.slice(1)) {
@@ -1971,10 +1971,10 @@ export const pay = mutation({
     ) {
       throw new ConvexError("We couldn't find that request. It may have been removed.");
     }
-    const approvers = await financeApprovers(ctx, reqYear!);
+    const approvers = await financeApprovers(ctx, reqYear);
     const currentApprovers =
       reqYear === caller.year ? approvers : await financeApprovers(ctx, caller.year);
-    const actAsRequest = await actAsEmails(ctx, reqYear!, caller.email);
+    const actAsRequest = await actAsEmails(ctx, reqYear, caller.email);
     const actAsCurrent =
       reqYear === caller.year
         ? actAsRequest
@@ -2000,7 +2000,7 @@ export const pay = mutation({
       paidTime: Date.now(),
     });
     await logEvent(ctx, args.requestId, caller.email, "paid", undefined, `$${formatAmount(args.paidAmount)}`);
-    const payerName = await displayName(ctx, caller.email, reqYear!);
+    const payerName = await displayName(ctx, caller.email, reqYear);
     await notify(ctx, {
       to: request.requesterEmail,
       actor: caller.email,
@@ -2011,7 +2011,7 @@ export const pay = mutation({
       requestId: request._id,
     });
     if (toCents(args.paidAmount) !== toCents(request.amount)) {
-      const yearApprovers = await getApprovers(ctx, reqYear!, request.department);
+      const yearApprovers = await getApprovers(ctx, reqYear, request.department);
       await notify(ctx, {
         to: yearApprovers.budgetManagerEmail,
         actor: caller.email,

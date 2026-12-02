@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { applyMove, CAFE_GAME_ORDER, newBoard, type CafeBoard, type CafeGameKind, type Side, type Winner } from "../cafeGames";
+import { applyMove, CAFE_GAME_ORDER, newBoard, type CafeBoard, type CafeGameKind, type Side } from "../cafeGames";
 import { CAFE_BOT_NAME, cafeBotMove, hasCafeBot } from ".";
 import { bestOrSlip, pickOf } from "./common";
 import { boxesClosedBy } from "./dotsAndBoxes";
@@ -28,7 +28,8 @@ const randomMove = (kind: CafeGameKind, board: CafeBoard, random: () => number) 
 // from, with how long it took (in ms), to `times`.
 type Timed = { board: CafeBoard; ms: number };
 const playOut = (kind: CafeGameKind, players: Record<Side, Player>, random: () => number, times: Timed[] = []) => {
-  let board = { ...newBoard(kind), turn: (random() < 0.5 ? "a" : "b") as Side };
+  const turn: Side = random() < 0.5 ? "a" : "b";
+  let board: CafeBoard = { ...newBoard(kind), turn };
   // No game here lasts longer than this many moves.
   const limit = kind === "mancala" ? 400 : board.cells.length + 1;
   for (let moves = 0; moves < limit; moves++) {
@@ -43,7 +44,7 @@ const playOut = (kind: CafeGameKind, players: Record<Side, Player>, random: () =
     const result = applyMove(kind, board, side, move);
     if (!result.ok) throw new Error(`${kind}: the bot's ${move} was refused (${result.reason})`);
     board = result.board;
-    if (result.winner !== undefined) return result.winner as Winner;
+    if (result.winner !== undefined) return result.winner;
   }
   throw new Error(`${kind}: the game didn't end in ${limit} moves`);
 };

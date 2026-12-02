@@ -77,9 +77,9 @@ const shootUntil = async (what, done, ms, every = 450) => {
   return false;
 };
 /** The middle of what an animal's drawing covers (its own box is a point at its feet). */
-const drawnMiddle = (testIdPrefix) =>
-  page.evaluate((prefix) => {
-    const root = document.querySelector(`[data-testid^="${prefix}"]`);
+const drawnMiddle = (selector) =>
+  page.evaluate((css) => {
+    const root = document.querySelector(css);
     if (!root) return null;
     const boxes = [...root.querySelectorAll("*")].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     if (boxes.length === 0) return null;
@@ -88,7 +88,11 @@ const drawnMiddle = (testIdPrefix) =>
     const top = Math.min(...boxes.map((r) => r.top));
     const bottom = Math.max(...boxes.map((r) => r.bottom));
     return { x: (left + right) / 2, y: top + (bottom - top) * 0.6 };
-  }, testIdPrefix);
+  }, selector);
+// Bessie, the grown cow, in any mood: her testID is
+// world-animal-cow-2-<mood>, and on CI she has been drawn hungry on some runs
+// and fed on others (#739's run 46880900636), which isn't what this check is about.
+const BESSIE = '[data-testid^="world-animal-cow-2-"]';
 const opacityOf = (testId) =>
   page.evaluate((tid) => {
     const el = document.querySelector(`[data-testid="${tid}"]`);
@@ -143,7 +147,7 @@ try {
 
   // The milk: tap Bessie; she comes to the fence and is milked there.
   if (!milkReady) console.log("· Bessie was milked by an earlier run on this backend");
-  const cowAt = milkReady ? await drawnMiddle("world-animal-cow-2-hungry-ready") : null;
+  const cowAt = milkReady ? await drawnMiddle(`${BESSIE}[data-testid$="-ready"]`) : null;
   if (milkReady) expect("Bessie has milk ready, but no grown cow with milk is drawn in the barn", cowAt !== null);
   if (cowAt) {
     const gain = id("world-gain-chip");
@@ -152,7 +156,7 @@ try {
     const milked = await shootUntil(
       "milk",
       async () => {
-        if (pail === null && (await opacityOf("world-cow-pail")) > 0) pail = await drawnMiddle("world-animal-cow-2-hungry");
+        if (pail === null && (await opacityOf("world-cow-pail")) > 0) pail = await drawnMiddle(BESSIE);
         return (await gain.count()) > 0 && /Milk/.test(await gain.innerText());
       },
       WALK_MS,

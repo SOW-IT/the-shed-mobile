@@ -300,10 +300,10 @@ describe("after a team job moves", () => {
 
   test("Home editing follows the design team", async () => {
     const { t, admin } = await setup();
-    expect((await asUser(t, MIA).query(api.homeContent.view, {}))!.canEdit).toBe(true);
+    expect((await asUser(t, MIA).query(api.homeContent.view, {})).canEdit).toBe(true);
     await admin.mutation(api.teams.set, { year: YEAR, job: "design", department: "Events" });
-    expect((await asUser(t, MIA).query(api.homeContent.view, {}))!.canEdit).toBe(false);
-    expect((await asUser(t, EVAN).query(api.homeContent.view, {}))!.canEdit).toBe(true);
+    expect((await asUser(t, MIA).query(api.homeContent.view, {})).canEdit).toBe(false);
+    expect((await asUser(t, EVAN).query(api.homeContent.view, {})).canEdit).toBe(true);
   });
 });
 

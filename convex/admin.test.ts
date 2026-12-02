@@ -1383,10 +1383,10 @@ describe("prefillNextStaffYear", () => {
     ]);
     const email = emails[0];
     expect(email).toBeDefined();
-    expect((email!.args[0] as { subject: string }).subject).toContain(
+    expect((email.args[0] as { subject: string }).subject).toContain(
       `${FROM} copied to ${TO}`,
     );
-    const emailBody = (email!.args[0] as { body: string }).body;
+    const emailBody = (email.args[0] as { body: string }).body;
     expect(emailBody).toContain("Deployment:");
     expect(emailBody).toContain("Universities: 5");
     expect(emailBody).toContain("Roles:        1");

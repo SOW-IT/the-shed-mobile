@@ -6,7 +6,7 @@ import { CAFE_PLACE } from "../shared/cafeGames";
 import { START_COINS } from "../shared/coins";
 import { coinsToSit, giveUpCoins, pointsOnly, settle, splitAmong } from "../shared/mahjong/coins";
 import { actors, begin, deadlineOf, newHand, nextDealer, timeOut, type Hand, type Result } from "../shared/mahjong/game";
-import { applyMove, playBots, type Move } from "../shared/mahjong/play";
+import { applyMove, playBots } from "../shared/mahjong/play";
 import { seeded } from "../shared/mahjong/tiles";
 import { viewHand } from "../shared/mahjong/view";
 import { env } from "./environment";
@@ -395,7 +395,7 @@ export const play = mutation({
     if (!row) return refuse("There's no hand being played.");
     const deadline = deadlineOf(row.state);
     if (deadline !== null && now > deadline) return refuse("Time's up.");
-    const step = applyMove(row.state, held.seat, move as Move, now);
+    const step = applyMove(row.state, held.seat, move, now);
     if (!step.ok) return refuse(step.reason);
     await saveHand(ctx, held.table, row, step.hand, now);
     return done;

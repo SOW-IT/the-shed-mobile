@@ -83,7 +83,7 @@ describe("heads of multiple scopes", () => {
       rows.filter((row) => row.headEmail === email).map((row) => row.name).sort();
     expect(headed(structure.departments)).toEqual(["Alumni", "Marketing"]);
     expect(headed(structure.divisions)).toEqual(["Engagement", "Operations"]);
-    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }))!;
+    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }));
     expect(
       chart.divisions.filter((d) => d.head?.email === email).map((d) => d.name).sort()
     ).toEqual(["Engagement", "Operations"]);
@@ -120,7 +120,7 @@ describe("heads of multiple scopes", () => {
       { role: "Head of Department", department: "Marketing" },
     ]);
 
-    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }))!;
+    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }));
     const marketing = chart.divisions
       .flatMap((d) => d.departments)
       .find((d) => d.name === "Marketing")!;
@@ -149,7 +149,7 @@ describe("mixed person in the org chart", () => {
     expect(p.assignments).toContainEqual({ role: "Head of Department", department: "Finance" });
     expect(p.assignments).toContainEqual({ role: "Head of Division", division: "Operations" });
 
-    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }))!;
+    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }));
     const allDepts = chart.divisions.flatMap((d) => d.departments);
     const marketing = allDepts.find((d) => d.name === "Marketing")!;
     const finance = allDepts.find((d) => d.name === "Finance")!;
@@ -181,7 +181,7 @@ describe("chaplaincy roles", () => {
       },
     ]);
     expect(isMemberOfDepartment(p, CHAPLAINCY_DEPARTMENT)).toBe(true);
-    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }))!;
+    const chart = (await admin.query(api.directory.orgChart, { year: YEAR }));
     const usyd = chart.universities.find((u) => u.name === "University of Sydney");
     expect(usyd?.members.map((m) => m.email) ?? []).not.toContain(email);
   });

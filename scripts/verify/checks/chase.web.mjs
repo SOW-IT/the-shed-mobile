@@ -16,6 +16,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -204,7 +205,7 @@ await run("corners", async (page) => {
   await page.waitForTimeout(600);
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("ArrowUp");
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await pauseClock(page);
   try {
     // The first corner: its zone shows the way to swipe. Step to the clean moment, then turn.
     await expect(page, "the run reaches its first corner's zone", framesUntil(page, attached(page, "chase-turn-cue"), 400));

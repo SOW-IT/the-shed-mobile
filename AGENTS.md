@@ -27,10 +27,16 @@ web sweep, and on PRs the web half of `verify` (not required to merge yet). `npm
 script changes the native fingerprint; it moves to the full command with the
 next release that needs a store build.
 
-The lint rules encode mistakes that past reviews kept catching; the PR that
-added each rule cites them. Fix what a rule reports. When a site
-really is the exception, disable the rule on that line with a reason after
-`--`; a disable with no reason fails lint.
+The lint rules and compiler flags encode mistakes that past reviews kept
+catching; `docs/agent-retro.md` and the PR that added each rule cite them.
+Fix what a rule reports. When a site really is the exception, disable the
+rule on that line with a reason after `--`. Hits older than a rule sit in
+`eslint-suppressions.json`, which only shrinks: when you fix one, run
+`npx eslint . --prune-suppressions` and lower the count in
+`scripts/lib/eslintSuppressions.test.mjs`.
+
+Review (CodeRabbit, Greptile, you on someone else's diff) applies
+`CODING_STANDARDS.md`: the judgement calls no check can make.
 
 No formatter runs on this code, and `.prettierignore` turns Prettier off so an
 editor's format-on-save can't rewrite a whole file (the music-form merge
@@ -42,15 +48,6 @@ that context in `docs/context/`, and use its terms in code, copy and PRs.
 
 Submitting a reimbursement request needs a Head for its department, a Finance
 Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only).
-
-## No separators between values
-
-Don't string values along one line with a middle dot ("Best 4,210 · 3rd"),
-and don't swap it for a bullet, pipe, dash or slash: Daniel finds it reads as
-machine-made. Lay the values out: a line or a column each, a label and its
-value, an icon beside a number, or leave out the one nobody needs. Ordinary
-sentences keep their commas. Lint (`copy/no-dot-separator`) catches the dot and
-the bullet in `src/` and `shared/`.
 
 ## Feature workflow
 
@@ -145,17 +142,8 @@ app code that uses it. (Until 1 Dec 2026 the update went first and the
 Convex part had to merge in its own PR first; #643, #649 and #651 broke
 that.)
 
-Phones keep running the bundle they have until the app has been opened
-twice, and phones on an older store build keep an older bundle for days. So
-a Convex change must keep every released app working:
-
-- Schema changes are additive: a new optional field or table, never a
-  removed or retyped one while released code still reads or writes it.
-- Don't remove or rename a public function, an argument, or a validator
-  value (a `v.literal`) that released app code uses. Stop the app using it
-  first, and remove it in a later release, once no supported build calls it.
-
-Nothing checks the second rule yet; review does.
+Phones keep an older bundle for days, so a Convex change keeps every
+released app working: `CODING_STANDARDS.md`, "Released apps keep working".
 
 ## Review retro
 
@@ -201,10 +189,9 @@ is the Convex usage this app goes over first (3.25 GB on production from 4 to
   10.5 MiB, Nov 2026). The weekly `convex-backup.yml` is the only scheduled
   export. Don't export production by hand, or run the `convex-backup` or
   `convex-migrate-rehearse` drills against it, unless asked.
-- An index probe costs bytes even when it finds nothing, so a query that looks
-  something up for every row of a list (every request, every member) costs
-  more than one range read over the table. `convex/bandwidthReadCost.test.ts`
-  and `convex/memberReadCost.test.ts` pin the busiest ones.
+- How to keep a query's reads down: `CODING_STANDARDS.md`, "Convex reads".
+  `convex/bandwidthReadCost.test.ts` and `convex/memberReadCost.test.ts` pin
+  the busiest ones.
 
 ## This Mac
 

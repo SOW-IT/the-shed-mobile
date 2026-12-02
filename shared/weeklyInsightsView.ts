@@ -488,7 +488,7 @@ export function buildMemberBlocks(input: {
   if (input.history.length) {
     blocks.push({
       type: "termHistory",
-      title: `Weeklies by ${termWord(latest!.term.system)}`,
+      title: `Weeklies by ${termWord(latest.term.system)}`,
       rows: input.history.map(({ term, row }) => ({
         key: term.key,
         label: term.label,
@@ -498,11 +498,11 @@ export function buildMemberBlocks(input: {
     });
     blocks.push({
       type: "weekGrid",
-      title: latest!.term.label,
-      subtitle: input.current ? `Weeklies attended this ${termWord(latest!.term.system)}` : "Weeklies attended",
-      weeks: weekLabels(latest!.term.weeklies).map((label, i) => ({
+      title: latest.term.label,
+      subtitle: input.current ? `Weeklies attended this ${termWord(latest.term.system)}` : "Weeklies attended",
+      weeks: weekLabels(latest.term.weeklies).map((label, i) => ({
         label,
-        came: latest!.row.indexes.includes(i),
+        came: latest.row.indexes.includes(i),
       })),
     });
   }

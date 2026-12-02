@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { type FormAnswers } from "../shared/forms";
 import { api } from "./_generated/api";
-import { Id } from "./_generated/dataModel";
 import { median } from "./stepTiming";
 import { type T, DAY, YEAR, ADMIN, asUser, pinClock } from "../test/convexFixture";
 import {
@@ -36,7 +35,7 @@ const marketing = (): FormAnswers => ({
 });
 
 const myRequestId = async (t: T, email: string) =>
-  (await asUser(t, email).query(api.requests.myRequests, {}))![0]._id as Id<"requests">;
+  (await asUser(t, email).query(api.requests.myRequests, {}))![0]._id;
 
 const stepsOf = (sections: NonNullable<Awaited<ReturnType<typeof summary>>>, key: string) =>
   sections.find((s) => s.key === key)!.steps;

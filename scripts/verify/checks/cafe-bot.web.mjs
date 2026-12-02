@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -113,7 +114,7 @@ try {
       await id(`cafe-local-${kind}`).click();
       await id(`cafe-board-${kind}`).waitFor();
       await expect(`offline ${kind}: you go first`, turnSays("Your turn"));
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+      await pauseClock(page, 100);
       await tap(move);
       await expect(`offline ${kind}: after my move it's Bot's`, turnSays("Bot's turn"));
       await page.clock.runFor(2_000);

@@ -14,7 +14,6 @@ import {
   offeredOptions,
   questionNumber,
   sydneyDateTimeAnswer,
-  type FormAnswers,
   type FormField,
 } from "./forms";
 
@@ -56,7 +55,7 @@ describe("the field kinds event requests added", () => {
 
   test("checks choices, counts, date-times and links", () => {
     const problem = (over: Record<string, unknown>, previous?: Record<string, string>) =>
-      answersProblem(FIELDS, { ...good, ...over } as FormAnswers, TODAY, previous);
+      answersProblem(FIELDS, { ...good, ...over }, TODAY, previous);
     expect(problem({})).toBeNull();
     expect(answersProblem(FIELDS, {}, TODAY)).toMatch(/Pick an answer for "Audience"/);
     expect(problem({ goal: undefined })).toMatch(/Enter a number for "Goal"/);

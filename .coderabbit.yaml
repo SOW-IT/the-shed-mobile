@@ -4,3 +4,10 @@ reviews:
     enabled: false
     drafts: false
     auto_incremental_review: false
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    # The judgement calls review applies (CODING_STANDARDS.md); the defaults
+    # already read AGENTS.md and CLAUDE.md.
+    filePatterns:
+      - CODING_STANDARDS.md
