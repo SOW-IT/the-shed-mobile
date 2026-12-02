@@ -2,13 +2,9 @@ appId: au.org.sow.theshed
 # This flow tells Maestro the device is sideways while the table is open.
 # Upright at the start and at the end, even when a step fails, so the next
 # flow on the shared simulator reads an upright app.
-# The table's "On its side" option is off at the start and at the end, even
-# when a step fails (flows/mahjong-landscape-off.yaml: it outlives resets).
 onFlowStart:
-  - runFlow: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 onFlowComplete:
-  - runFlow: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 ---
 # The mahjong table on its side, from the made-up tables at
@@ -23,9 +19,7 @@ onFlowComplete:
 # Island and the home bar; B and the clock sit in the top bar.
 # Either way up, a tapped tile brings the Discard button, the middle of the
 # table is a small wall (no count) and the stakes are in the top bar.
-# Last, the table's "On its side" option, from an upright table: the app
-# turns to landscape by itself (this build has the orientation module), a
-# tap brings the big Discard button, and the option is turned off again.
+# The table's "On its side" option has its own check, mahjong-landscape-option.
 - openLink: "theshedmobile://world?preview=mahjong-turn"
 - extendedWaitUntil:
     visible:
@@ -126,44 +120,3 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-upright-again"
-# "On its side": set from the table's options, the table turns by itself.
-- openLink: "theshedmobile://world?preview=mahjong-turn"
-- extendedWaitUntil:
-    visible:
-      id: mahjong-table
-    timeout: 60000
-- tapOn:
-    id: mahjong-options
-    retryTapIfNoChange: false
-- tapOn:
-    id: mahjong-option-landscape
-    retryTapIfNoChange: false
-# The app has turned itself to landscape: tell Maestro, so it finds things where the app now draws them (see games-landscape).
-- waitForAnimationToEnd:
-    timeout: 3000
-- setOrientation: LANDSCAPE_LEFT
-- tapOn:
-    id: mahjong-options-x
-    retryTapIfNoChange: false
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: "${OUT}/check-mahjong-landscape-setting-on"
-- tapOn:
-    id: "mahjong-tile-.*"
-    index: 4
-    retryTapIfNoChange: false
-- extendedWaitUntil:
-    visible:
-      id: mahjong-discard
-    timeout: 5000
-- assertVisible:
-    id: mahjong-status-left
-- waitForAnimationToEnd:
-    timeout: 2000
-- takeScreenshot: "${OUT}/check-mahjong-landscape-setting-picked"
-# Off again (onFlowComplete makes sure), and ✕: the World is back upright.
-- runFlow: flows/mahjong-landscape-off.yaml
-- extendedWaitUntil:
-    visible:
-      id: world-title
-    timeout: 30000

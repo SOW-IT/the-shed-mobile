@@ -1,0 +1,71 @@
+appId: au.org.sow.theshed
+# The table's "On its side" option is off at the start and at the end, even
+# when a step fails: it's kept in the Keychain, which the simulator's app
+# reset leaves alone (flows/mahjong-landscape-off.yaml).
+onFlowStart:
+  - runFlow: flows/mahjong-landscape-off.yaml
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - runFlow: flows/mahjong-landscape-off.yaml
+  - setOrientation: PORTRAIT
+---
+# The mahjong table's "On its side" option, set from an upright table's
+# options: the app turns itself to landscape (this build has the orientation
+# module; a build without it draws the table turned, which the web check
+# covers on an upright phone browser), the hand is one row, a tap brings the
+# big Discard button, and the status chips are in the top bar.
+# Screenshots only for the look: read them. The simulator saves every frame
+# in portrait pixels, so the table looks turned in the file.
+- openLink: "theshedmobile://world?preview=mahjong-turn"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-table
+    timeout: 60000
+# The route screens before this flow end on /world?sheet=arcade, and the arcade can still be open over the table.
+- runFlow:
+    when:
+      visible:
+        id: world-arcade-close
+    commands:
+      - tapOn:
+          id: world-arcade-close
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn:
+    id: mahjong-options
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: mahjong-landscape-off
+    timeout: 5000
+- tapOn:
+    id: mahjong-option-landscape
+    retryTapIfNoChange: false
+# The app has turned itself to landscape: tell Maestro, so it finds things where the app now draws them.
+- waitForAnimationToEnd:
+    timeout: 3000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: mahjong-landscape-on
+    timeout: 5000
+- tapOn:
+    id: mahjong-options-x
+    retryTapIfNoChange: false
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-option-on"
+- tapOn:
+    id: "mahjong-tile-.*"
+    index: 4
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: mahjong-discard
+    timeout: 5000
+- assertVisible:
+    id: mahjong-status-left
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-option-picked"
