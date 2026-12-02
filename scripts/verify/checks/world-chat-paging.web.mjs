@@ -119,18 +119,23 @@ try {
   // The log keeps your place itself: the browser's scroll anchoring would move it a second time.
   const anchoring = await page.getByTestId("world-chat-log").evaluate((el) => getComputedStyle(el).overflowAnchor);
   expect(`the log leaves the browser's scroll anchoring on (overflow-anchor: ${anchoring})`, anchoring === "none");
-  // A small scroll up from the quiet strip opens the box to its full height
-  // and leaves it there. (With a busy last hour the box is already full: nothing to see.)
-  const strip = await page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight);
-  const full = await page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight >= Math.min(el.scrollHeight, 7 * 19));
+  // At the newest line the box is its five rows (this window is a phone's
+  // size), however long ago the lines were said: it used to shrink to a
+  // strip when the last hour was quiet. Scrolling up a little and back down
+  // to the newest leaves it the same height: it doesn't grow, or retract.
+  const boxHeight = () => page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight);
+  const atNewest = await boxHeight();
+  expect(`at the newest line the log isn't five rows tall (${atNewest}px)`, atNewest >= 5 * 19);
   const logBox = await page.getByTestId("world-chat-log").boundingBox();
   await page.mouse.move(logBox.x + logBox.width / 2, logBox.y + logBox.height / 2);
-  await page.mouse.wheel(0, -10);
+  await page.mouse.wheel(0, -40);
   await settled();
+  const readingBack = await boxHeight();
+  await page.mouse.wheel(0, 400);
   await settled();
-  const grown = await page.getByTestId("world-chat-log").evaluate((el) => el.clientHeight);
-  expect(`a small scroll up from the strip didn't keep the box open (${strip}px, then ${grown}px)`, full || grown > strip);
-  console.log(full ? `the log opened full height (${strip}px): a busy last hour` : `strip ${strip}px, open ${grown}px`);
+  const backAtNewest = await boxHeight();
+  expect(`the log changed height scrolling up and back down (${atNewest}px, ${readingBack}px, then ${backAtNewest}px)`, readingBack === atNewest && backAtNewest === atNewest);
+  console.log(`the log stays ${atNewest}px tall at the newest line and reading back`);
 
   for (let round = 1; round <= SCROLLS; round++) {
     const shown = counts[counts.length - 1];

@@ -344,6 +344,9 @@ const EXPRESSIONS: Record<EmoteId, Expression> = {
   pray: { eyes: "closed", mouth: "smile" },
 };
 
+/** Asleep: the sleepy emote's shut eyes, with a small round mouth. */
+const NAP_FACE: Expression = EXPRESSIONS.sleepy;
+
 const IDLE_MOUTHS: Mouth[] = ["none", "smile", "open", "o", "flat", "cat", "tongue"];
 const closedMouth = (idle: Mouth): Mouth => (idle === "open" || idle === "tongue" || idle === "o" ? "smile" : idle);
 
@@ -489,6 +492,7 @@ const AvatarView = ({
   swim = false,
   talk,
   layer,
+  nap = false,
 }: {
   figure: Figure;
   pose: Pose;
@@ -507,9 +511,15 @@ const AvatarView = ({
    * of it. Left out, the whole person is drawn, as everywhere else.
    */
   layer?: "legs" | "body";
+  /** Napping (shared/nap.ts): eyes shut and the head dropped, still. Breathing is Sway's. */
+  nap?: boolean;
 }) => {
   const { foot, s, up } = figure;
   const move = motion(doing, t);
+  if (nap && !doing) {
+    move.nod = 0.8;
+    move.sink = 0.03;
+  }
   // Arms and feet move with the body: they swing and step on the stride
   // that bobs it. Standing still, the stage breathes and sways the avatar
   // as a whole, on the UI thread (Sway).
@@ -726,7 +736,9 @@ const AvatarView = ({
       ? EXPRESSIONS[doing.id]
       : doing?.kind === "mutual"
         ? { eyes: "happy", mouth: "open" }
-        : { eyes: "dot", mouth: talk === undefined ? "none" : talk ? "open" : closedMouth(idleMouth) };
+        : nap
+          ? NAP_FACE
+          : { eyes: "dot", mouth: talk === undefined ? "none" : talk ? "open" : closedMouth(idleMouth) };
   const parts = [];
   const ball = (key: string, x: number, y: number, rad: number, fill: string) =>
     parts.push(<Ellipse key={key} cx={x} cy={y} rx={rad} ry={rad} fill={fill} ink={ink * 0.8} inkColour={garden.ink} ramp />);
@@ -2102,6 +2114,7 @@ export const Avatar = memo(
     a.swim === b.swim &&
     a.talk === b.talk &&
     a.layer === b.layer &&
+    a.nap === b.nap &&
     sameDoing(a.doing ?? null, b.doing ?? null)
 );
 
@@ -2127,6 +2140,7 @@ const TagView = ({
   lineFade = 1,
   status,
   reading = false,
+  napping = false,
   shout = false,
   calm = false,
 }: {
@@ -2144,6 +2158,8 @@ const TagView = ({
   lineFade?: number;
   status?: string;
   reading?: boolean;
+  /** A still "z z z" in the name's pill; the name and any line stay as they are. */
+  napping?: boolean;
   shout?: boolean;
   calm?: boolean;
 }) => {
@@ -2198,8 +2214,15 @@ const TagView = ({
           {status}
         </Text>
       ) : null}
-      <Text style={[styles.name, me && styles.meName, npc && styles.npcName]} numberOfLines={1} testID={npc ? "world-npc-tag" : undefined}>
+      {/* Napping: "z z z" inside the name's own pill, so it never lands on a neighbour's tag. */}
+      <Text
+        style={[styles.name, me && styles.meName, npc && styles.npcName]}
+        numberOfLines={1}
+        testID={npc ? "world-npc-tag" : napping ? "world-napping" : undefined}
+        accessibilityLabel={napping ? (me ? "You're napping" : `${name} is napping`) : undefined}
+      >
         {name}
+        {napping ? <Text style={styles.zzz}> z z z</Text> : null}
       </Text>
     </View>
   );
@@ -2239,6 +2262,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginBottom: -6,
   },
+  zzz: { fontSize: 10, letterSpacing: 0.5 },
+
   readingBadge: {
     width: 26,
     height: 26,
