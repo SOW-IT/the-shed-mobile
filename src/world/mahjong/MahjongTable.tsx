@@ -715,6 +715,8 @@ const TableOptions = ({ open, top, right, width, twoRows, rowsMatter, labels, la
           {/* Where a whole hand fits in one row at the bigger size (a tablet, a desktop window), there's nothing to choose. */}
           <Row icon="📱" title="On its side" note="Landscape, your hand in one row" style={itemStyle(overlay, 1)}>
             <Toggle on={landscape} label="Play the table on its side" onChange={onLandscape} testID="mahjong-option-landscape" />
+            {/* Says which way it's set, for the iOS check, which can't read a switch: the option is kept in the Keychain, past the simulator's resets. */}
+            <View collapsable={false} style={styles.marker} testID={landscape ? "mahjong-landscape-on" : "mahjong-landscape-off"} />
           </Row>
           {/* Your hand is one row on its side, so there's nothing to choose then. */}
           {rowsMatter && !landscape ? (
@@ -1449,4 +1451,5 @@ const styles = StyleSheet.create({
   optionsClose: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   optionsRows: { gap: 6, paddingHorizontal: 8, paddingBottom: 10 },
   grow: { flex: 1 },
+  marker: { width: 1, height: 1 },
 });

@@ -2,9 +2,13 @@ appId: au.org.sow.theshed
 # This flow tells Maestro the device is sideways while the table is open.
 # Upright at the start and at the end, even when a step fails, so the next
 # flow on the shared simulator reads an upright app.
+# The table's "On its side" option is off at the start and at the end, even
+# when a step fails (flows/mahjong-landscape-off.yaml: it outlives resets).
 onFlowStart:
+  - runFlow: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 onFlowComplete:
+  - runFlow: flows/mahjong-landscape-off.yaml
   - setOrientation: PORTRAIT
 ---
 # The mahjong table on its side, from the made-up tables at
@@ -157,20 +161,8 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-setting-picked"
-# Off again, so the next flow on the shared simulator gets the usual table.
-- tapOn:
-    id: mahjong-options
-    retryTapIfNoChange: false
-- tapOn:
-    id: mahjong-option-landscape
-    retryTapIfNoChange: false
-- tapOn:
-    id: mahjong-options-x
-    retryTapIfNoChange: false
-- tapOn:
-    id: mahjong-leave
-    retryTapIfNoChange: false
-- setOrientation: PORTRAIT
+# Off again (onFlowComplete makes sure), and ✕: the World is back upright.
+- runFlow: flows/mahjong-landscape-off.yaml
 - extendedWaitUntil:
     visible:
       id: world-title
