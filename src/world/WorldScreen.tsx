@@ -67,6 +67,7 @@ import { duelFor } from "./duel";
 import { DuelCard } from "./DuelCard";
 import { CoinsPanel, useCoins } from "./Coins";
 import { CoinCounter } from "@/components/games/CoinCounter";
+import { useAnyWayUp, useLandscape } from "@/components/games/landscape";
 import type { GameId } from "@shared/games";
 import { ArcadePanel, type ArcadeView } from "./ArcadePanel";
 import { arcadeStep, AWAY_FROM_ARCADE } from "./arcadeReach";
@@ -85,6 +86,8 @@ import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
 import { CafeLayer, CafePicker } from "./CafeGames";
 import { useCafe } from "./useCafe";
 import { MahjongLayer } from "./mahjong/MahjongLayer";
+import { mahjongPreviewOf, type MahjongPreview } from "./mahjong/preview";
+import { isSideways } from "./mahjong/layout";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -273,6 +276,7 @@ export const WorldScreen = ({
   chatPreview,
   crowdPreview = false,
   tablePreview = false,
+  mahjongPreview,
 }: {
   /** `?preview=chat-older` / `chat-start`: the chat log scrolled back, for screenshots (ChatLog's `preview`). */
   chatPreview?: ChatPreview;
@@ -280,6 +284,8 @@ export const WorldScreen = ({
   crowdPreview?: boolean;
   /** `?preview=garden-table`: made-up people at the garden table, on your screen only, for screenshots (TABLE_PREVIEW). */
   tablePreview?: boolean;
+  /** `mahjong-…`: a made-up mahjong table over the World (see mahjong/preview), until its ✕. */
+  mahjongPreview?: string;
   arrival?: { poke?: string; invite?: string };
   leaveAsked?: boolean;
   onStay: () => void;
@@ -517,7 +523,16 @@ export const WorldScreen = ({
   const sat = useSatIn(me, seatHere(world.place, me?.seat, world.home?.items), world.serverNow);
   // Sitting down at a mahjong table opens its lobby, which closes the arcade: the arcade's card would cover the lobby's buttons (Table 2 is beside the cabinet).
   if (arcadeOpen && inLobbyAt(mahjong.mine, sat)) setArcadeOpen(false);
-  const mahjongCovers = playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
+  const [previewClosed, setPreviewClosed] = useState<string | null>(null);
+  const asked = previewClosed === mahjongPreview ? null : mahjongPreviewOf(mahjongPreview);
+  const shownPreview: MahjongPreview | null = asked?.kind ?? null;
+  useLandscape(asked?.sideways === true);
+  const mahjongCovers = shownPreview !== null || playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
+  // At the mahjong table the phone may turn on its side (the table lays itself out for it), and then the chat bar waits behind the table's chat button.
+  useAnyWayUp(mahjongCovers && active && awayKind === null);
+  const tableSideways = mahjongCovers && isSideways(screen.width, screen.height);
+  const [tableChat, setTableChat] = useState(false);
+  if (!tableSideways && tableChat) setTableChat(false);
   if (editorAsked && me && opening !== "poke") {
     setEditorAsked(false);
     setEditing(true);
@@ -2145,8 +2160,24 @@ export const WorldScreen = ({
         onSitBack={world.sitOn}
         keyboardOpen={keyboard.open}
         chatLog={<ChatLog roomId={world.status === "in" ? world.roomId : null} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={tableLog.lines} text={tableLog.text} fresh={chatFresh} />}
+        onChat={() => setTableChat(true)}
+        chatOpen={tableChat}
+        preview={shownPreview}
+        onEndPreview={() => setPreviewClosed(mahjongPreview ?? null)}
       />
       {keyboard.open && mahjongCovers ? <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss} accessibilityRole="button" accessibilityLabel="Hide keyboard" testID="mahjong-keyboard-dismiss" /> : null}
+      {tableSideways && tableChat ? (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => {
+            Keyboard.dismiss();
+            setTableChat(false);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Close chat"
+          testID="mahjong-chat-close"
+        />
+      ) : null}
       <Reanimated.View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }, chatLift]} pointerEvents="box-none">
         <DuelCard {...duelProps} />
         {myHome && !decorating ? (
@@ -2201,24 +2232,27 @@ export const WorldScreen = ({
             </View>
           </>
         ) : null}
-        <ChatBar
-          keyboardOpen={keyboard.open}
-          tray={tray}
-          onTray={(open) => {
-            setTray(open);
-            if (open) setGuideOpen(false);
-          }}
-          onEmote={emote}
-          say={world.say}
-          typing={world.typing}
-          onTypingAt={setTypingAt}
-          serverNow={world.serverNow}
-          onNote={setNote}
-          savedDraft={savedDraft}
-          keepDraft={keepDraft}
-          // Typing puts How to farm away, on web too, where the keyboard isn't reported.
-          onFocusChat={() => setGuideOpen(false)}
-        />
+        {!tableSideways || tableChat ? (
+          <ChatBar
+            keyboardOpen={keyboard.open}
+            tray={tray}
+            onTray={(open) => {
+              setTray(open);
+              if (open) setGuideOpen(false);
+            }}
+            onEmote={emote}
+            say={world.say}
+            typing={world.typing}
+            onTypingAt={setTypingAt}
+            serverNow={world.serverNow}
+            onNote={setNote}
+            savedDraft={savedDraft}
+            keepDraft={keepDraft}
+            // Typing puts How to farm away, on web too, where the keyboard isn't reported.
+            onFocusChat={() => setGuideOpen(false)}
+            autoFocus={tableSideways}
+          />
+        ) : null}
       </Reanimated.View>
       <Animated.View style={[StyleSheet.absoluteFill, styles.veil, { opacity: fade }]} pointerEvents="none" />
       <WorldMenu open={placesOpen} top={insets.top + TOP_BAR_GAP} entries={menuEntries} onClose={() => setPlacesOpen(false)} />

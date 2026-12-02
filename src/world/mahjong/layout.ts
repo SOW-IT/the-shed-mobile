@@ -17,7 +17,7 @@ export const ACROSS_SEAT_HEIGHT = 58;
 /** A side seat's avatar, name and badges, above its melds. */
 const SIDE_PLATE = 80;
 /** The across seat's avatar, name and badges, before its melds. */
-const ACROSS_PLATE = 120;
+export const ACROSS_PLATE = 120;
 export const MELD_GAP = 4;
 /** The compass between A's and C's discards needs this much height. */
 export const MIDDLE_MIN = 84;
@@ -27,10 +27,31 @@ const COMPACT_MIN = 5;
 const MELD_MAX = 40;
 const MELD_MIN = 8;
 
+/** Taller than this, a window wider than tall (a tablet, a desktop) keeps the upright table, which already has room for a one-row hand. */
+const SIDEWAYS_MAX_HEIGHT = 560;
+/** Sideways, A's and C's columns are this wide: room for their melds in two columns. */
+export const SIDE_COLUMN_WIDE = 76;
+/** Sideways, your plate at the start of your row: face, wind and score, stacked. */
+export const ROW_PLATE = 44;
+/** Sideways, between your plate, your melds and your hand. */
+export const ROW_GAP = 6;
+/** Sideways, the smallest your hand's tiles get before your melds move up, above the row. */
+export const ROW_TILE_MIN = 34;
+/** Sideways, your melds are this share of a hand tile. */
+const ROW_MELD = 0.75;
+/** Sideways, B's melds sit in the top bar, so they're never taller than this. */
+const BAR_MELD_HEIGHT = 38;
+
+/** A phone on its side: wider than tall, and too short for the upright table. */
+export const isSideways = (width: number, height: number) => width > height && height < SIDEWAYS_MAX_HEIGHT;
+
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 /** The biggest hand tile that fits `perRow` tiles (the drawn one set apart) across `inner`. */
 const handFit = (inner: number, perRow: number) => Math.floor((inner - DRAWN_GAP - (perRow - 1) * HAND_GAP) / perRow);
+
+/** Sideways, the biggest your hand's tiles get: a little under an eighth of the screen's height. */
+const rowMost = (screenHeight: number) => clamp(Math.floor(screenHeight * 0.125), 40, 64);
 
 /**
  * The table's sizes. Your hand is as big as the width allows, up to a
@@ -39,18 +60,51 @@ const handFit = (inner: number, perRow: number) => Math.floor((inner - DRAWN_GAP
  * one row at BIG_TILE or more (`oneRow`), it's one row; otherwise two rows
  * of seven (`handTwo`) are bigger.
  */
-export const tableLayout = (screenWidth: number, screenHeight: number) => {
-  const width = Math.min(screenWidth, clamp(Math.round(screenHeight * TABLE_ASPECT), TABLE_MIN_WIDTH, TABLE_MAX_WIDTH));
+export const tableLayout = (screenWidth: number, screenHeight: number, sideways = false) => {
+  // Sideways (see isSideways) the table takes the whole width inside the safe area (`screenWidth`), your hand is one row along the bottom, and A's and C's columns are wider.
+  const width = sideways ? screenWidth : Math.min(screenWidth, clamp(Math.round(screenHeight * TABLE_ASPECT), TABLE_MIN_WIDTH, TABLE_MAX_WIDTH));
   const inner = width - PAD * 2;
   const most = clamp(Math.round(screenHeight * 0.1), BIG_TILE, 96);
-  const oneRow = handFit(inner, 14) >= BIG_TILE;
-  const hand = clamp(handFit(inner, 14), 18, most);
-  const handTwo = clamp(handFit(inner, 7), 18, most);
+  const oneRow = sideways || handFit(inner, 14) >= BIG_TILE;
+  const hand = sideways ? rowTile(inner, screenHeight) : clamp(handFit(inner, 14), 18, most);
+  const handTwo = sideways ? hand : clamp(handFit(inner, 7), 18, most);
   const zoom = clamp(Math.floor((Math.min(inner, 400) - 32 - 7 * RIVER_GAP) / 7), 30, 48);
   // A's and C's seat columns run the table's full height; B's and your discards sit between them.
-  const centre = inner - 2 * (SIDE_COLUMN + TABLE_GAP);
+  const side = sideways ? SIDE_COLUMN_WIDE : SIDE_COLUMN;
+  const centre = inner - 2 * (side + TABLE_GAP);
   const sideWidth = Math.floor((centre - CENTRE - 2 * TABLE_GAP) / 2);
-  return { width, inner, hand, handTwo, oneRow, zoom, centre, sideWidth, myMeld: clamp(Math.round(hand * 0.7), 14, 36) };
+  return { width, inner, hand, handTwo, oneRow, zoom, side, centre, sideWidth, sideways, myMeld: sideways ? rowMeld(hand) : clamp(Math.round(hand * 0.7), 14, 36) };
+};
+
+/** Sideways, a meld of yours beside a hand of `size` tiles. */
+const rowMeld = (size: number) => Math.max(14, Math.round(size * ROW_MELD));
+
+/** How long your hand is in a row: `held` tiles a point apart, with room for the drawn one set apart. */
+const handLength = (held: number, size: number) => held * size + Math.max(0, held - 1) * HAND_GAP + DRAWN_GAP;
+
+/** How long a run of melds is at `size`, each sideways tile a tile and a third long (see runFit). */
+export const meldLength = (run: MeldRun, size: number) => (run.tiles === 0 ? 0 : Math.ceil(size * (run.tiles + run.sideways * (TILE_TALL - 1))) + run.tiles + (run.melds - 1) * MELD_GAP);
+
+/** Sideways, the biggest hand tile that fits a full hand of 14 after your plate, up to rowMost. */
+const rowTile = (inner: number, screenHeight: number) => Math.max(ROW_TILE_MIN, Math.min(rowMost(screenHeight), handFit(inner - ROW_PLATE - ROW_GAP, 14)));
+
+/**
+ * Sideways, your row: your plate, your melds, then your hand, in one line
+ * along the bottom. The tiles are as big as a full hand (14) fits
+ * (`layout.hand`), and stay that size as you claim, since a meld takes less
+ * room than the three tiles it came from; only kongs make the row longer.
+ * Then the tiles shrink, down to ROW_TILE_MIN, and if the row still doesn't
+ * fit, the melds go up above it (`above`) and the hand keeps its size. The
+ * hand is never two rows.
+ */
+export const rowFit = (layout: TableLayout, run: MeldRun) => {
+  // What you hold, the drawn tile included, is 14 less 3 for each meld (a kong's fourth tile is made up by its replacement).
+  const held = 14 - 3 * run.melds;
+  const length = (size: number) => ROW_PLATE + ROW_GAP + handLength(held, size) + (run.tiles === 0 ? 0 : meldLength(run, rowMeld(size)) + ROW_GAP);
+  for (let size = layout.hand; size >= ROW_TILE_MIN; size--) {
+    if (length(size) <= layout.inner) return { size, meld: rowMeld(size), above: false, length: length(size) };
+  }
+  return { size: layout.hand, meld: rowMeld(layout.hand), above: true, length: ROW_PLATE + ROW_GAP + handLength(held, layout.hand) };
 };
 
 type TableLayout = ReturnType<typeof tableLayout>;
@@ -143,6 +197,7 @@ export const pileCap = (layout: TableLayout, handSize: number) => Math.min(handS
 
 /** A seat's melds end to end: how many tiles, in how many melds, and how many of those tiles lie sideways (each a tile and a third long). */
 type MeldRun = { tiles: number; melds: number; sideways: number };
+type MeldLike = { tiles: readonly number[]; from: number | null; claimed: number | null; concealed: boolean };
 const runFit = (run: MeldRun, length: number) =>
   run.tiles === 0 ? Infinity : Math.floor((length - (run.melds - 1) * MELD_GAP - run.tiles) / (run.tiles + run.sideways * (TILE_TALL - 1)));
 
@@ -155,6 +210,32 @@ export const meldSize = ({ layout, height, across, left, right }: { layout: Tabl
   const acrossLength = layout.inner - ACROSS_PLATE - 8;
   const sideLength = height - SIDE_PLATE;
   const fit = Math.min(MELD_MAX, Math.floor(SIDE_COLUMN / TILE_TALL), runFit(across, acrossLength), runFit(left, sideLength), runFit(right, sideLength));
+  return Math.max(MELD_MIN, fit);
+};
+
+/** A side seat's melds split in two, the first half the bigger: sideways they may run down two columns. */
+export const meldHalves = (melds: readonly MeldLike[], owner: number, viewer: number) => {
+  const first = Math.ceil(melds.length / 2);
+  return [meldRun(melds.slice(0, first), owner, viewer), meldRun(melds.slice(first), owner, viewer)] as const;
+};
+
+const joined = ([a, b]: readonly [MeldRun, MeldRun]): MeldRun => ({ tiles: a.tiles + b.tiles, melds: a.melds + b.melds, sideways: a.sideways + b.sideways });
+
+/** The biggest meld tile for a side seat's melds down a column `length` long and `width` wide: in one column, or two (each half its own). */
+const downFit = (halves: readonly [MeldRun, MeldRun], length: number, width: number) => {
+  const one = Math.min(runFit(joined(halves), length), Math.floor(width / TILE_TALL));
+  const two = halves[1].tiles === 0 ? 0 : Math.min(runFit(halves[0], length), runFit(halves[1], length), Math.floor((width - MELD_GAP) / 2 / TILE_TALL));
+  return Math.max(one, two);
+};
+
+/**
+ * Sideways, one size for A's, B's and C's melds: B's along the top bar
+ * beside B's plate (`acrossLength`) and no taller than the bar, A's and C's
+ * down their wider columns, in two columns when that's bigger.
+ */
+export const meldSizeSideways = ({ layout, height, acrossLength, across, left, right }: { layout: TableLayout; height: number; acrossLength: number; across: MeldRun; left: readonly [MeldRun, MeldRun]; right: readonly [MeldRun, MeldRun] }) => {
+  const sideLength = height - SIDE_PLATE;
+  const fit = Math.min(MELD_MAX, Math.floor(BAR_MELD_HEIGHT / TILE_TALL), runFit(across, acrossLength), downFit(left, sideLength, layout.side), downFit(right, sideLength, layout.side));
   return Math.max(MELD_MIN, fit);
 };
 
@@ -182,7 +263,7 @@ export const meldOrder = (meld: { tiles: readonly number[]; from: number | null;
 };
 
 /** The run for a seat's melds (see meldSize). */
-export const meldRun = (melds: readonly { tiles: readonly number[]; from: number | null; claimed: number | null; concealed: boolean }[], owner: number, viewer: number): MeldRun => ({
+export const meldRun = (melds: readonly MeldLike[], owner: number, viewer: number): MeldRun => ({
   tiles: melds.reduce((n, meld) => n + meld.tiles.length, 0),
   melds: melds.length,
   sideways: melds.filter((meld) => meldOrder(meld, owner, viewer).sideways !== null).length,

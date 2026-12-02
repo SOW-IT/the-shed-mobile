@@ -13,6 +13,7 @@ import { glass } from "../palette";
 import { BotFace } from "./Faces";
 import { MahjongLobby } from "./MahjongLobby";
 import { MahjongTable } from "./MahjongTable";
+import { previewTable, type MahjongPreview } from "./preview";
 import { botSeatUnder } from "./tap";
 import { useTableClock } from "./clock";
 import { inLobbyAt, playingAtTable } from "./sat";
@@ -90,6 +91,10 @@ export const MahjongLayer = ({
   onSitBack,
   keyboardOpen,
   chatLog,
+  onChat,
+  chatOpen,
+  preview,
+  onEndPreview,
 }: {
   mahjong: Mahjong;
   people: readonly Person[];
@@ -110,6 +115,12 @@ export const MahjongLayer = ({
   onSitBack: (seatId: string) => void;
   keyboardOpen: boolean;
   chatLog: React.ReactNode;
+  /** On a phone on its side the World's chat bar hides; this opens it (and the table shows its chat log while it's open). */
+  onChat: () => void;
+  chatOpen: boolean;
+  /** A made-up table (see preview.ts) shown instead of any real one, until its ✕ calls onEndPreview. */
+  preview: MahjongPreview | null;
+  onEndPreview: () => void;
 }) => {
   const { mine, tables } = mahjong;
   const lookOf = (memberId: string | null) => (memberId ? (people.find((p) => p.memberId === memberId)?.look ?? null) : null);
@@ -164,6 +175,8 @@ export const MahjongLayer = ({
   useEffect(() => {
     offered.current = bot !== null && dismissed !== botKey ? botKey : null;
   });
+  const [previewAt] = useState(() => serverNow());
+  const shownPreview = preview ? previewTable(preview, previewAt) : null;
   const move = (m: Move) => {
     if (busy) return;
     setBusy(true);
@@ -244,7 +257,35 @@ export const MahjongLayer = ({
         testID="mahjong-sit-back"
         buttons={[{ label: "Sit back down", primary: true, testID: "mahjong-sit-back-go", onPress: () => mySeatId && onSitBack(mySeatId) }]}
       />
-      {playing && mine?.hand ? (
+      {shownPreview ? (
+        <MahjongTable
+          table="mahjong-a"
+          seats={shownPreview.seats}
+          hand={shownPreview.hand}
+          settled={null}
+          handNo={shownPreview.handNo}
+          mySeat={shownPreview.mySeat}
+          people={people}
+          muted={muted}
+          now={previewAt}
+          serverNow={serverNow}
+          nameOf={nameOf}
+          top={safeTop + 6}
+          bottom={bottom}
+          busy={false}
+          forCoins={false}
+          minFaan={3}
+          turnSeconds={TURN_SECONDS.fallback}
+          claimSeconds={CLAIM_SECONDS.fallback}
+          giveUpCost={0}
+          chatLog={chatLog}
+          onChat={onChat}
+          chatOpen={chatOpen}
+          onMove={() => undefined}
+          onAgain={() => undefined}
+          onLeave={onEndPreview}
+        />
+      ) : playing && mine?.hand ? (
         <MahjongTable
           table={mine.table}
           seats={mine.seats}
@@ -266,6 +307,8 @@ export const MahjongLayer = ({
           claimSeconds={mine.settings.claimSeconds ?? CLAIM_SECONDS.fallback}
           giveUpCost={mine.giveUpCost}
           chatLog={chatLog}
+          onChat={onChat}
+          chatOpen={chatOpen}
           onMove={move}
           onAgain={() =>
             void againM({})
@@ -296,6 +339,8 @@ export const MahjongLayer = ({
           claimSeconds={watching.settings.claimSeconds ?? CLAIM_SECONDS.fallback}
           giveUpCost={0}
           chatLog={chatLog}
+          onChat={onChat}
+          chatOpen={chatOpen}
           onMove={() => undefined}
           onAgain={() => undefined}
           onLeave={onStopWatching}

@@ -43,6 +43,7 @@ export const ChatBar = ({
   savedDraft,
   keepDraft,
   onFocusChat,
+  autoFocus,
 }: {
   keyboardOpen: boolean;
   tray: boolean;
@@ -57,6 +58,8 @@ export const ChatBar = ({
   keepDraft: (text: string, onlyIfEmpty?: boolean) => void;
   /** The chat box took focus, which on a phone brings up the keyboard (web doesn't report that keyboard). */
   onFocusChat?: () => void;
+  /** Focus the box as soon as the bar shows (the bar was hidden behind a button). */
+  autoFocus?: boolean;
 }) => {
   const [draft, setDraftState] = useState(savedDraft);
   const setDraft = (text: string) => {
@@ -137,6 +140,7 @@ export const ChatBar = ({
         <TextInput
           value={draft}
           onChangeText={editDraft}
+          autoFocus={autoFocus}
           onFocus={() => {
             onTray(false);
             onFocusChat?.();
