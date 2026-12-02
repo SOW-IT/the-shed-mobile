@@ -4,12 +4,14 @@ appId: au.org.sow.theshed
 # kept in the Keychain, which the simulator's app reset leaves alone, so a
 # run that stopped half way could leave it on for the next flow.
 #
-# The device is told it's sideways first: on, the app has turned itself to
-# landscape, and off, the table follows the phone, so either way the table
-# is in landscape and Maestro finds things where the app draws them.
+# The sideways preview turns the app to landscape whatever the option says
+# (the simulator never turns an app for a device turn), and the device is
+# told it's sideways, so Maestro finds things where the app draws them.
+# Watching: its ✕ closes the table without asking (on your turn it asks).
+- openLink: "theshedmobile://world?preview=mahjong-watch-sideways"
+- waitForAnimationToEnd:
+    timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
-# Watching: its ✕ closes the table without asking (on your turn it asks whether to leave).
-- openLink: "theshedmobile://world?preview=mahjong-watch"
 - extendedWaitUntil:
     visible:
       id: mahjong-watching
