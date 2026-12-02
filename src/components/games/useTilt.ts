@@ -72,14 +72,15 @@ const gravityOf = (reading: unknown): { x: number; y: number; z: number } | null
 };
 
 /**
- * The phone's sideways roll in degrees, smoothed, read from the accelerometer
- * while `on` and the app is in front; the sensor stops otherwise, to save the
- * battery. The game reads `.current` each frame: null until the sensor's
- * first reading, so a level is never taken from a reading that wasn't made,
- * and null while the screen isn't the right way up.
+ * The phone's sideways lean from true level in degrees (rollOf), smoothed,
+ * read from the accelerometer while `on` and the app is in front; the
+ * sensor stops otherwise, to save the battery. The game reads `.current`
+ * each frame: null until the sensor's first reading (the games hold the
+ * middle until then), and null while the screen isn't the right way up.
  *
  * The sensor can never take the game down: a reading that isn't three
- * numbers is skipped, a roll that isn't a number is dropped, and if the
+ * numbers is skipped, a reading with no gravity in it (free fall) or a roll
+ * that isn't a number is dropped, keeping the last good one, and if the
  * sensor won't start (no module, no permission, an error) the roll stays
  * null and `onFail` is called, so the game can go back to touch. Pass a
  * stable `onFail` (useCallback): a new one restarts the sensor.
@@ -132,7 +133,7 @@ export const useTilt = (on: boolean, onFail?: () => void) => {
           const now = Date.now();
           const next = rollOf(towardGround(gravity, Platform.OS));
           if (!finite(next)) return;
-          // The first reading is taken as it is, so the level taken at a run's start is right away true.
+          // The first reading is taken as it is, so the lean is right from the first frame it arrives.
           const smoothed = last === null || roll.current === null ? next : smooth(roll.current, next, (now - last) / 1000);
           roll.current = finite(smoothed) ? smoothed : next;
           last = now;

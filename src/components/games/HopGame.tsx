@@ -22,7 +22,7 @@ import {
 } from "@/lib/games/hop";
 import { blend } from "@/lib/games/glider";
 import { HOP, HOP_MARK_EVERY } from "@/lib/games/hopTuning";
-import { HOP_TILT, tiltNow } from "@/lib/games/tilt";
+import { HOP_TILT, steerOf as steerByTilt } from "@/lib/games/tilt";
 import { fingers as heldFingers, lift, liftFingers, press, steerOf, type HeldStack } from "@/lib/games/hopSteer";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours, fonts } from "@/theme";
@@ -723,20 +723,15 @@ export const HopGame = ({
     () => (hopScene ? previewHop(hopScene, width, height) : newHop(width, height, 1)),
     [hopScene, width, height]
   );
-  // Tilt to steer, if chosen and the phone can: level is taken as each run
-  // starts, and the sensor runs only while the game is on screen.
+  // Tilt to steer, if chosen and the phone can: the lean from true level
+  // steers, and the sensor runs only while the game is on screen.
   const tiltReady = useTiltAvailable();
   const [controls, setControls] = useControls("hop");
   const tilting = tiltReady && controls === "tilt" && !autoplay && !hopScene;
   const roll = useTilt(tilting && active);
   useUpright(tilting && active);
-  const level = useRef<number | null>(null);
-  const tilted = (state: HopState) => {
-    if (!tilting || state.over || state.dying) return state;
-    const now = tiltNow(roll.current, level.current, HOP_TILT);
-    level.current = now.level;
-    return withSteer(state, now.steer);
-  };
+  const tilted = (state: HopState) =>
+    !tilting || state.over || state.dying ? state : withSteer(state, steerByTilt(roll.current, HOP_TILT));
 
   const latest = useLatest({ session, width, height, startScore, still: !!hopScene, autoplay, tilting });
   const scene = run ?? preview;
@@ -783,7 +778,6 @@ export const HopGame = ({
     const { session: current, width: w, height: h, startScore: from, still, autoplay: auto } = latest.current;
     if (current.phase !== "ready" || w <= 0 || still) return;
     const seed = newSeed();
-    level.current = roll.current;
     // A practice start or a run that plays itself is never saved.
     current.begin(from ? hopAt(w, h, seed, from, current.best) : newHop(w, h, seed, current.best), !!from || !!auto);
   };
