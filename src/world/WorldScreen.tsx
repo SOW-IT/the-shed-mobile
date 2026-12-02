@@ -547,18 +547,24 @@ export const WorldScreen = ({
 
   const playingNow = playingByPerson(cafe.playing, nameOf);
   const mahjongTagged = mahjongTags(mahjong.tables);
-  // Napping (shared/nap.ts): busy with a menu, decorating, watching a game
-  // or typing keeps you awake; anything you touch wakes you.
+  // Napping (shared/nap.ts): busy with a menu, decorating or watching a
+  // game keeps you awake; anything you touch or type wakes you.
   const nap = useNap({
     people: world.people,
     playing: (memberId) => playingNow.tags.has(memberId) || mahjongTagged.has(memberId),
     engaged: Boolean(
-      watching || mahjongWatch || decorating || editing || typingAt !== null || person || sheet || picking ||
+      watching || mahjongWatch || decorating || editing || person || sheet || picking ||
         tray || guideOpen || peopleOpen || placesOpen || settingsOpen || shopOpen || coinsOpen || boardOpen || bagOpen || arcadeOpen
     ),
     serverNow: world.serverNow,
     enabled: world.status === "in",
   });
+  // Typing is input as it happens (ChatBar reports it every few seconds); a
+  // draft left in the bar doesn't keep you awake.
+  const { wake } = nap;
+  useEffect(() => {
+    if (typingAt !== null) wake();
+  }, [typingAt, wake]);
   const botStools = takeoverSeats(mahjong.tables);
   const challengeTo = (to: Id<"worldMembers">, kind: string) => {
     setPicking(null);
