@@ -16,15 +16,38 @@ export const towardGround = (reading: Gravity, os: string): Gravity =>
   os === "android" ? { x: -reading.x, y: -reading.y, z: -reading.z } : reading;
 
 /**
- * How far the phone is rolled to the side, in degrees, right edge down
- * positive. It reads gravity's share along the phone's x axis, so it's the
- * same whether the phone is held up in front of you, tipped back, or lying
- * nearly flat: only the sideways roll counts.
+ * Which way round the screen is, by where the phone's top points as the
+ * player looks at it. Hop and Dash are held upright (useUpright), so they
+ * read "portrait"; the sideways ones are here so a landscape game can steer
+ * by tilt with the same zero.
  */
-export const rollOf = ({ x, y, z }: Gravity): number => {
-  const size = Math.hypot(x, y, z);
-  if (size < 0.2) return 0;
-  return (Math.asin(Math.max(-1, Math.min(1, x / size))) * 180) / Math.PI;
+export type ScreenTurn = "portrait" | "top-left" | "top-right";
+
+/** The screen's right, as the player sees it, in the phone's own axes. */
+const SCREEN_RIGHT: Record<ScreenTurn, (g: Gravity) => number> = {
+  portrait: (g) => g.x,
+  "top-left": (g) => -g.y,
+  "top-right": (g) => g.y,
+};
+
+/**
+ * How far the phone leans to the side, in degrees from true level, right
+ * side down positive (the right as the player sees the screen). Zero is
+ * always level with the ground: upright and facing you with no lean is 0°,
+ * however the phone was held when the run began. It reads gravity's share
+ * along the screen's left-to-right line, so tipping the phone back toward
+ * you, or holding it low, changes nothing: only the sideways lean counts.
+ * Lying flat on a table, or held overhead, there's no lean to read and it
+ * comes out level, the middle, with no jumping from side to side.
+ *
+ * Null when there's no gravity to read (free fall, a bad sample): the
+ * caller keeps the last good lean.
+ */
+export const rollOf = (gravity: Gravity, turn: ScreenTurn = "portrait"): number | null => {
+  const size = Math.hypot(gravity.x, gravity.y, gravity.z);
+  if (!(size >= 0.2)) return null;
+  const across = SCREEN_RIGHT[turn](gravity) / size;
+  return (Math.asin(Math.max(-1, Math.min(1, across))) * 180) / Math.PI;
 };
 
 type TiltFeel = {
@@ -44,8 +67,8 @@ type TiltFeel = {
 /** Hop: a slight lean steers, and 10° is as fast as holding a side. */
 export const HOP_TILT: TiltFeel = { dead: 3, full: 10 };
 /**
- * Dash: tilt is where you are across the path, not a speed. Level (as the
- * run started) is the middle, this many degrees either way is the path's far
+ * Dash: tilt is where you are across the path, not a speed. True level is
+ * the middle, this many degrees either way is the path's far
  * edge, and in between is a straight line, with no dead zone. Daniel, 2 Dec
  * 2026: "like a spectrum (like temple run)", "make dash tilt more
  * sensitive": 5°; then, 1:26pm, "make the tilt less sensitive than
@@ -55,21 +78,25 @@ export const CHASE_TILT_EDGE = 8;
 
 /**
  * Where the tilt holds you across the path, -1 (the far left edge) to 1 (the
- * far right), in proportion to the tilt from level, capped at the edges.
+ * far right), in proportion to the lean from true level, capped at the
+ * edges. No reading yet (null) holds the middle.
  */
-export const positionOf = (roll: number, level: number, edge = CHASE_TILT_EDGE): number =>
-  Math.max(-1, Math.min(1, (roll - level) / edge));
+export const positionOf = (roll: number | null, edge = CHASE_TILT_EDGE): number =>
+  roll === null || !Number.isFinite(roll) ? 0 : Math.max(-1, Math.min(1, roll / edge));
 
 /**
  * How hard the tilt steers, -1 to 1: nothing inside the dead zone, then in
- * proportion to the tilt past it, capped at full. `level` is the roll when
- * the run started, so the phone can be held at any angle.
+ * proportion to the lean past it, capped at full. The lean is from true
+ * level (Daniel, 2 Dec 2026: "don't start the tilt where you start with but
+ * where it is global 0deg for the phone"); until then each run took the
+ * phone's angle as it started as its level. No reading yet (null) steers
+ * nothing.
  */
-export const steerOf = (roll: number, level: number, { dead, full }: TiltFeel): number => {
-  const tilt = roll - level;
-  const past = Math.abs(tilt) - dead;
+export const steerOf = (roll: number | null, { dead, full }: TiltFeel): number => {
+  if (roll === null || !Number.isFinite(roll)) return 0;
+  const past = Math.abs(roll) - dead;
   if (past <= 0) return 0;
-  return Math.sign(tilt) * Math.min(1, past / (full - dead));
+  return Math.sign(roll) * Math.min(1, past / (full - dead));
 };
 
 /**
@@ -82,11 +109,3 @@ export const smooth = (previous: number, next: number, dt: number, seconds = 0.0
   const keep = Math.exp(-dt / seconds);
   return previous * keep + next * (1 - keep);
 };
-
-/**
- * This frame's steering, and the level to keep. Nothing steers until the
- * sensor's first reading comes in, and a run with no level yet (started
- * before that reading) takes that first reading as its level.
- */
-export const tiltNow = (roll: number | null, level: number | null, feel: TiltFeel) =>
-  roll === null ? { steer: 0, level } : level === null ? { steer: 0, level: roll } : { steer: steerOf(roll, level, feel), level };
