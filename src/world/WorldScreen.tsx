@@ -1789,14 +1789,22 @@ export const WorldScreen = ({
           setSheet(null);
           invitePerson(to, name);
         }}
-        onWalkOver={tappedHere ? walkOver : undefined}
+        onWalkOver={
+          tappedHere
+            ? (to) => {
+                setSheet(null);
+                walkOver(to);
+              }
+            : undefined
+        }
         safetyOnly={sheet?.safetyOnly ?? false}
         muted={sheet !== null && muted.has(sheet.memberId)}
         onToggleMute={toggleMute}
         onWave={() => emote("wave")}
         onHighFive={highFive}
         onDuel={(to) => walkOverAndAsk(to, "rps")}
-        onPlay={world.place === "cafe" && tapped && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
+        // A Café game needs both at the same table room: not someone opened from Elsewhere.
+        onPlay={world.place === "cafe" && tapped && tappedHere && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
         onSpectate={tappedGame ? () => spectate(tappedGame) : undefined}
         onClose={() => setSheet(null)}
         onDone={setNote}

@@ -216,7 +216,7 @@ export const HeadToHead = ({ memberId, name, testID }: { memberId: Id<"worldMemb
             >
               <View style={styles.statGame}>
                 {row.glyph}
-                <Text style={[styles.statLabel, { color: c.text }]} numberOfLines={1}>
+                <Text style={[styles.statLabel, { color: c.text }]} numberOfLines={2}>
                   {row.label}
                 </Text>
               </View>

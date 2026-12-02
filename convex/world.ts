@@ -1852,6 +1852,8 @@ export const invites = query({
 
 const INVITES_SHOWN = 5;
 const KNOCKS_SCAN = 50;
+/** The most asks to visit one person can have in play (open, or in their wait), and all that visits reads. */
+const VISIT_ASKS_SHOWN = 10;
 
 /**
  * Asks someone in the World to invite you to their home, wherever they are.
@@ -1882,18 +1884,33 @@ export const knock = mutation({
       const minutes = Math.ceil((found.at + KNOCK_AGAIN_MS - now) / 60_000);
       return { ok: false as const, reason: `You asked ${name} a little while ago. Try again in ${minutes} min.`, serverNow: now };
     }
+    // Your own asks past their wait go now (the sweep would later), so the
+    // asks still in play are all there are, and never more than visits reads.
+    const mine = await ctx.db
+      .query("worldKnocks")
+      .withIndex("by_guest", (q) => q.eq("guest", me.email))
+      .take(VISIT_ASKS_SHOWN * 2);
+    let inPlay = 0;
+    for (const row of mine) {
+      if (row._id === found?._id) continue;
+      if (row.at + KNOCK_AGAIN_MS <= now) await ctx.db.delete("worldKnocks", row._id);
+      else inPlay++;
+    }
+    if (inPlay >= VISIT_ASKS_SHOWN) {
+      return { ok: false as const, reason: "You've asked a lot of people just now. Give them a few minutes to answer.", serverNow: now };
+    }
     const token = spend("act", me.state, now);
     if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
     await ctx.db.patch("worldState", me.state._id, { actBucket: token.bucket });
     await touchPresence(ctx, me.member._id, now);
     const fields = { guestName: me.member.name, at: now, expiresAt: now + KNOCK_MS };
+    // A row for them here is past its wait (newer ones were refused above): reuse it.
     if (found) await ctx.db.patch("worldKnocks", found._id, { ...fields, declined: undefined });
     else await ctx.db.insert("worldKnocks", { owner: other.email, guest: me.email, ...fields });
     return { ok: true as const, serverNow: now };
   },
 });
 
-const VISIT_ASKS_SHOWN = 10;
 
 /**
  * The caller's side of visiting homes, for the door button: who in the World
@@ -1919,7 +1936,7 @@ export const visits = query({
     const knocks = await ctx.db
       .query("worldKnocks")
       .withIndex("by_guest", (q) => q.eq("guest", email))
-      .take(VISIT_ASKS_SHOWN);
+      .take(VISIT_ASKS_SHOWN * 2);
     const isBlocked = invites.length + knocks.length > 0 ? await loadBlockFilter(ctx, email) : null;
     const invited = [];
     for (const row of invites) {

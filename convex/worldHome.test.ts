@@ -612,6 +612,29 @@ describe("asking to visit someone's home", () => {
     expect(replies.at(-1)).toMatchObject({ ok: false, retryInMs: expect.any(Number) });
   });
 
+  test("at most 10 asks in play at once, every one in visits; your own past their wait are cleared when you ask", async () => {
+    const t = newConvex();
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    const hosts = [];
+    for (let i = 0; i < 12; i++) hosts.push((await asUser(t, `host${i}@sow.org.au`).mutation(api.world.join, {})).memberId);
+    for (const memberId of hosts.slice(0, 10)) {
+      later(BUCKETS.act.refillMs);
+      expect(await ben.mutation(api.world.knock, { memberId })).toMatchObject({ ok: true });
+    }
+    later(BUCKETS.act.refillMs);
+    expect(await ben.mutation(api.world.knock, { memberId: hosts[10] })).toMatchObject({ ok: false, reason: expect.stringContaining("a lot of people") });
+    expect((await ben.query(api.world.visits, {})).asked).toHaveLength(10);
+
+    // Once the first are past their wait, asking clears them and goes through.
+    await t.run(async (ctx) => {
+      for (const row of (await ctx.db.query("worldKnocks").collect()).slice(0, 2)) await ctx.db.patch("worldKnocks", row._id, { at: Date.now() - KNOCK_AGAIN_MS, expiresAt: Date.now() - KNOCK_AGAIN_MS + KNOCK_MS });
+    });
+    expect(await ben.mutation(api.world.knock, { memberId: hosts[10] })).toMatchObject({ ok: true });
+    expect(await t.run((ctx) => ctx.db.query("worldKnocks").collect())).toHaveLength(9);
+    expect((await ben.query(api.world.visits, {})).asked.map((a) => a.memberId)).toContain(hosts[10]);
+  });
+
   test("Not now invites nobody, shows the asker it wasn't taken up, and keeps the wait", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
