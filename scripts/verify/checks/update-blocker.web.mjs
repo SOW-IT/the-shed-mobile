@@ -47,7 +47,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Update blocker on web: /home?storeBuild=64 with an iOS minimum store build of 65 in force shows no blocker."
+    ? "Update blocker on web: /calendar?storeBuild=64 with an iOS minimum store build of 65 in force shows no blocker."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
