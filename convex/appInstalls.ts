@@ -1,11 +1,15 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, mutation, query } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import {
   appStoreLookupVersion,
+  belowMinimumBuild,
   compareVersions,
   IOS_APP_ID,
+  IOS_STORE_BUILDS,
   isAppVersion,
+  isStoreBuild,
+  newestKnownAndroidBuild,
   storeTargetFor,
   updateStatusFor,
 } from "../shared/appLinks";
@@ -13,12 +17,15 @@ import { Ctx, optionalEmail } from "./model";
 
 const platformValidator = v.union(v.literal("ios"), v.literal("android"));
 
+// `build` is the store build, from apps that can tell it (since the minimum
+// store build); an install that reports without one has its last build cleared.
 export const report = mutation({
-  args: { platform: platformValidator, version: v.string() },
+  args: { platform: platformValidator, version: v.string(), build: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const email = await optionalEmail(ctx);
     if (!email) return null;
     if (!isAppVersion(args.version)) throw new ConvexError("That isn't an app version.");
+    if (args.build !== undefined && !isStoreBuild(args.build)) throw new ConvexError("That isn't a store build.");
     const existing = await ctx.db
       .query("appInstalls")
       .withIndex("by_email_and_platform", (q) =>
@@ -27,7 +34,7 @@ export const report = mutation({
       .unique();
     const seenAt = Date.now();
     if (existing) {
-      await ctx.db.patch("appInstalls", existing._id, { version: args.version, seenAt });
+      await ctx.db.patch("appInstalls", existing._id, { version: args.version, build: args.build, seenAt });
     } else {
       await ctx.db.insert("appInstalls", { email, ...args, seenAt });
     }
@@ -57,8 +64,19 @@ const newestOf = (...versions: (string | undefined)[]): string | null =>
 // that ask with `ota: true` hear `latestOta` apart, to check for the update
 // sooner; apps released before it never read it, and get their restart button
 // from the update itself.
+//
+// Apps that send their store `build` are also held to the minimum store
+// build: one below it is "required" with `belowMinimumBuild`, which sends
+// it to the store whatever its over-the-air version (an update raises the
+// version an old build reports, so `minimum` can't catch it). Apps that send
+// no build are answered as before.
 export const updateStatus = query({
-  args: { platform: platformValidator, version: v.string(), ota: v.optional(v.literal(true)) },
+  args: {
+    platform: platformValidator,
+    version: v.string(),
+    ota: v.optional(v.literal(true)),
+    build: v.optional(v.number()),
+  },
   returns: v.object({
     status: v.union(v.literal("ok"), v.literal("recommended"), v.literal("required")),
     latest: v.union(v.string(), v.null()),
@@ -66,18 +84,23 @@ export const updateStatus = query({
     storeVersion: v.optional(v.union(v.string(), v.null())),
     storeLive: v.optional(v.union(v.string(), v.null())),
     latestOta: v.optional(v.union(v.string(), v.null())),
+    belowMinimumBuild: v.optional(v.literal(true)),
   }),
-  handler: async (ctx, { platform, version, ota }) => {
+  handler: async (ctx, { platform, version, ota, build }) => {
     const policy = await policyFor(ctx, platform);
     const recommended = storeTargetFor(policy);
-    const status = updateStatusFor(version, policy && { minimum: policy.minimum, recommended });
+    const tooOld = belowMinimumBuild(platform, build, policy);
+    const status = tooOld ? "required" : updateStatusFor(version, policy && { minimum: policy.minimum, recommended });
     const latest = newestOf(recommended, policy?.minimum);
     const message = policy?.message ?? null;
-    if (!ota) return { status, latest, message };
+    // Left out (undefined) unless it's true, so older apps see no new field.
+    const tooOldFlag = tooOld ? (true as const) : undefined;
+    if (!ota) return { status, latest, message, belowMinimumBuild: tooOldFlag };
     return {
       status,
       latest,
       message,
+      belowMinimumBuild: tooOldFlag,
       storeVersion: latest,
       storeLive: policy?.storeLive ?? null,
       latestOta: policy?.latestOta ?? null,
@@ -92,19 +115,33 @@ export const setUpdatePolicy = internalMutation({
     recommended: v.optional(v.union(v.string(), v.null())),
     latestOta: v.optional(v.union(v.string(), v.null())),
     message: v.optional(v.union(v.string(), v.null())),
+    // The oldest store build allowed (null lifts it). Typed loosely so a
+    // wrong value gets a plain refusal rather than a validator error.
+    minimumBuild: v.optional(v.union(v.number(), v.null())),
+    // iOS: the version that build shipped with, when IOS_STORE_BUILDS doesn't list it.
+    minimumBuildVersion: v.optional(v.string()),
   },
   returns: v.object({
     minimum: v.union(v.string(), v.null()),
     recommended: v.union(v.string(), v.null()),
     latestOta: v.union(v.string(), v.null()),
     message: v.union(v.string(), v.null()),
+    minimumBuild: v.union(v.number(), v.null()),
+    minimumBuildVersion: v.union(v.string(), v.null()),
   }),
-  handler: async (ctx, { platform, minimum, recommended, latestOta, message }) => {
+  handler: async (ctx, { platform, minimum, recommended, latestOta, message, minimumBuild, minimumBuildVersion }) => {
     for (const value of [minimum, recommended, latestOta]) {
       if (value && !isAppVersion(value)) throw new ConvexError(`"${value}" isn't an app version like 2.9.0.`);
     }
     const existing = await policyFor(ctx, platform);
+    const build =
+      minimumBuild === undefined
+        ? { minimumBuild: existing?.minimumBuild, minimumBuildVersion: existing?.minimumBuildVersion }
+        : minimumBuild === null
+          ? { minimumBuild: undefined, minimumBuildVersion: undefined }
+          : checkedMinimumBuild(platform, minimumBuild, minimumBuildVersion);
     const next = {
+      ...build,
       storeLive: existing?.storeLive,
       minimum: (minimum === undefined ? existing?.minimum : minimum) ?? undefined,
       recommended: (recommended === undefined ? existing?.recommended : recommended) ?? undefined,
@@ -118,7 +155,80 @@ export const setUpdatePolicy = internalMutation({
       recommended: next.recommended ?? null,
       latestOta: next.latestOta ?? null,
       message: next.message ?? null,
+      minimumBuild: next.minimumBuild ?? null,
+      minimumBuildVersion: next.minimumBuildVersion ?? null,
     };
+  },
+});
+
+// The guards on a minimum store build that would otherwise lock people out:
+// a whole positive number; on iOS, the version the build shipped with (from
+// IOS_STORE_BUILDS, or given and agreeing with it), so the App Store lookup can
+// hold it back until that build is live; on Android, no newer than the newest
+// build the app can recognise (ANDROID_BUILDS_BY_RUNTIME), since a phone on a
+// build it can't recognise would be taken for an older one.
+const checkedMinimumBuild = (
+  platform: Infer<typeof platformValidator>,
+  minimumBuild: number,
+  minimumBuildVersion: string | undefined
+): { minimumBuild: number; minimumBuildVersion: string | undefined } => {
+  if (!isStoreBuild(minimumBuild)) {
+    throw new ConvexError(`minimumBuild must be a whole number above 0, like 65 (got ${minimumBuild}).`);
+  }
+  if (platform === "android") {
+    if (minimumBuildVersion !== undefined) {
+      throw new ConvexError("Android has no store lookup to wait for: leave minimumBuildVersion out.");
+    }
+    const newest = newestKnownAndroidBuild();
+    if (minimumBuild > newest) {
+      throw new ConvexError(
+        `The app can't recognise Android builds after ${newest}, so a minimum of ${minimumBuild} would block every phone. Add the build's runtime to ANDROID_BUILDS_BY_RUNTIME (shared/appLinks.ts) and release it first.`
+      );
+    }
+    return { minimumBuild, minimumBuildVersion: undefined };
+  }
+  const listed = IOS_STORE_BUILDS[minimumBuild];
+  const shipped = minimumBuildVersion ?? listed;
+  if (!shipped) {
+    throw new ConvexError(
+      `iOS build ${minimumBuild} isn't in IOS_STORE_BUILDS: pass minimumBuildVersion, the version it shipped with (like 2.14.90).`
+    );
+  }
+  if (!isAppVersion(shipped)) throw new ConvexError(`"${shipped}" isn't an app version like 2.9.0.`);
+  if (listed && listed !== shipped) {
+    throw new ConvexError(`iOS build ${minimumBuild} shipped with ${listed}, not ${shipped}.`);
+  }
+  return { minimumBuild, minimumBuildVersion: shipped };
+};
+
+const INSTALLS_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * How many installs seen in the last 30 days are on each store build, per
+ * platform (build null: an app too old to say, or one that never reports a
+ * build), so the count a minimum store build would block is known before
+ * it's set. Run by hand: `npx convex run --prod appInstalls:installsByBuild`.
+ * It reads the whole table, one row per person per platform.
+ */
+export const installsByBuild = internalQuery({
+  args: {},
+  returns: v.array(
+    v.object({ platform: platformValidator, build: v.union(v.number(), v.null()), installs: v.number() })
+  ),
+  handler: async (ctx) => {
+    const since = Date.now() - INSTALLS_WINDOW_MS;
+    const counts = new Map<string, { platform: Infer<typeof platformValidator>; build: number | null; installs: number }>();
+    for await (const install of ctx.db.query("appInstalls")) {
+      if (install.seenAt < since) continue;
+      const build = install.build ?? null;
+      const key = `${install.platform}:${build}`;
+      const row = counts.get(key) ?? { platform: install.platform, build, installs: 0 };
+      row.installs += 1;
+      counts.set(key, row);
+    }
+    return [...counts.values()].sort(
+      (a, b) => a.platform.localeCompare(b.platform) || (a.build ?? -1) - (b.build ?? -1)
+    );
   },
 });
 

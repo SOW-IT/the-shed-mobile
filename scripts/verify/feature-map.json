@@ -386,6 +386,11 @@
       ],
       "routes": ["/devotionals", "/devotionals?tab=groups", "/devotionals/groups/{devotionalGroupId}", "/devotionals/{devotionalDate}", "/devotionals/{devotionalEmptyDate}", "/devotionals/{devotionalMultiDate}"],
       "checks": ["passage-picker-close", "passage-multi", "devotional-invite"]
+    },
+    "app-update": {
+      "files": ["scripts/verify/checks/update-blocker.*"],
+      "routes": ["/home"],
+      "checks": ["update-blocker"]
     }
   },
   "nativeFiles": ["**/*.native.ts", "**/*.native.tsx", "**/*.ios.ts", "**/*.ios.tsx", "src/hooks/useNoSwipeBack.ts"],

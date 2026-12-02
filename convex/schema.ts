@@ -148,6 +148,9 @@ export default defineSchema({
     email: v.string(),
     platform: v.union(v.literal("ios"), v.literal("android")),
     version: v.string(),
+    // The store build it runs (iOS build number, Android version code), when
+    // the app can tell: what a minimum store build would block.
+    build: v.optional(v.number()),
     seenAt: v.number(),
   }).index("by_email_and_platform", ["email", "platform"]),
 
@@ -717,6 +720,11 @@ export default defineSchema({
     // The version the store has live, looked up hourly (iOS only: Google Play
     // has no dependable public lookup).
     storeLive: v.optional(v.string()),
+    // The oldest store build allowed (iOS build number, Android version code),
+    // and the version that build shipped with: iOS enforces it only once
+    // storeLive reaches that version (shared/appLinks.ts, minimumBuildInForce).
+    minimumBuild: v.optional(v.number()),
+    minimumBuildVersion: v.optional(v.string()),
   }).index("by_platform", ["platform"]),
 
   lastSeen: defineTable({

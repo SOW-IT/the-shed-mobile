@@ -1,0 +1,30 @@
+appId: au.org.sow.theshed
+---
+# The minimum store build's blocker. The seed puts an iOS minimum store build
+# of 65 in force (the App Store live on its version, 2.14.90); a dev app
+# asks as the build `?storeBuild=` names (dev only). Build 64 gets the
+# full-screen "Update The SHED" with the App Store button, whatever its
+# over-the-air version; build 65 and an app that sends no build get nothing.
+# Read the screenshots: the blocker's text names the App Store and says why.
+- openLink: "theshedmobile://home?storeBuild=64"
+- extendedWaitUntil:
+    visible:
+      id: update-blocker
+    timeout: 30000
+- assertVisible: "Update The SHED"
+- assertVisible: "This version of The SHED is no longer supported. Update in the App Store to keep using it."
+- assertVisible: "Open the App Store"
+- takeScreenshot: "${OUT}/check-update-blocker-build-64"
+- openLink: "theshedmobile://home?storeBuild=65"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible:
+    id: update-blocker
+- takeScreenshot: "${OUT}/check-update-blocker-build-65"
+# Leave the app as the next check expects it: no build in the link.
+- openLink: "theshedmobile://home"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible:
+    id: update-blocker
+- takeScreenshot: "${OUT}/check-update-blocker-no-build"

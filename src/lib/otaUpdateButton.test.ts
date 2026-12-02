@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   behindKey,
+  blockerText,
   CHECK_INTERVAL_MS,
   checkDue,
   checkKeyFor,
@@ -368,5 +369,43 @@ describe("checkKeyFor", () => {
     expect(checkKeyFor("recommended 2.14.90", null)).toBe("recommended 2.14.90");
     expect(checkKeyFor(null, "ota 2.14.94")).toBe("ota 2.14.94");
     expect(checkKeyFor(null, null)).toBeNull();
+  });
+});
+
+describe("the blocker's text", () => {
+  const check = {
+    storeOnly: false,
+    failed: false,
+    route: "store" as const,
+    message: null,
+    version: "2.14.106",
+    latest: "2.14.90",
+    storeVersion: "2.14.90",
+    store: "App Store",
+  };
+
+  test("a build older than the minimum: no longer supported, update in the store it names", () => {
+    expect(blockerText({ ...check, storeOnly: true })).toBe(
+      "This version of The SHED is no longer supported. Update in the App Store to keep using it."
+    );
+    expect(blockerText({ ...check, storeOnly: true, store: "Play Store" })).toBe(
+      "This version of The SHED is no longer supported. Update in the Play Store to keep using it."
+    );
+  });
+
+  test("the policy's message wins when it's set", () => {
+    expect(blockerText({ ...check, storeOnly: true, message: "Get the new SHED from the store." })).toBe(
+      "Get the new SHED from the store."
+    );
+  });
+
+  test("a restart or a failed download doesn't apply to a build that only the store can update", () => {
+    expect(blockerText({ ...check, storeOnly: true, route: "restart", failed: true })).toMatch(/^This version of The SHED/);
+  });
+
+  test("the version minimum keeps its text", () => {
+    expect(blockerText(check)).toBe(
+      "This version (2.14.106) is no longer supported. Update to 2.14.90 in the App Store to keep using The SHED."
+    );
   });
 });
