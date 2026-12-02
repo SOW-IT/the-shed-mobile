@@ -33,8 +33,6 @@ onFlowComplete:
           id: world-arcade-close
           retryTapIfNoChange: false
           waitToSettleTimeoutMs: 2000
-      - waitForAnimationToEnd:
-          timeout: 2000
 - tapOn:
     id: mahjong-options
     retryTapIfNoChange: false
@@ -60,7 +58,7 @@ onFlowComplete:
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 2000
 - waitForAnimationToEnd:
-    timeout: 5000
+    timeout: 2000
 - takeScreenshot: "${OUT}/check-mahjong-landscape-option-on"
 - tapOn:
     id: "mahjong-tile-.*"

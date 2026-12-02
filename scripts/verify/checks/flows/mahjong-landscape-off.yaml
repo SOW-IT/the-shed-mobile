@@ -6,12 +6,11 @@ appId: au.org.sow.theshed
 #
 # The sideways preview turns the app to landscape whatever the option says
 # (the simulator never turns an app for a device turn), and the device is
-# told it's sideways, so Maestro finds things where the app draws them. The
-# table is left open: the next openLink replaces it. Taps wait only 2 s to
-# settle, since the table never stops moving.
+# told it's sideways, so Maestro finds things where the app draws them. Then
+# it leaves the table (✕, and Leave when it asks), which turns the app
+# upright again: the simulator never turns an app back by itself. Taps wait
+# only 2 s to settle, since the table never stops moving.
 - openLink: "theshedmobile://world?preview=mahjong-turn-sideways"
-- waitForAnimationToEnd:
-    timeout: 3000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
@@ -42,4 +41,21 @@ appId: au.org.sow.theshed
     id: mahjong-options-x
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: mahjong-leave
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- runFlow:
+    when:
+      visible:
+        id: mahjong-give-up-confirm
+    commands:
+      - tapOn:
+          id: mahjong-give-up-confirm
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
 - setOrientation: PORTRAIT
+- extendedWaitUntil:
+    notVisible:
+      id: mahjong-table
+    timeout: 10000
