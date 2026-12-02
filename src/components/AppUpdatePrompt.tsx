@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Btn } from "@/components/ui";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
+import { blockerText } from "@/lib/otaUpdateButton";
 import { fixedColours, radius, spacing, typography, useAppTheme } from "@/theme";
 
 type UpdateCheck = ReturnType<typeof useAppUpdate>;
@@ -18,21 +19,13 @@ const BlockerButton = ({ check }: { check: UpdateCheck }) =>
     <Btn title={`Open the ${check.store}`} icon="arrow-down-circle-outline" onPress={check.openStore} />
   );
 
-const blockerText = (check: UpdateCheck) => {
-  if (check.failed) return "The update didn't download. Check your connection and try again.";
-  if (check.route === "restart") {
-    return `This version (${check.version}) is no longer supported. Version ${check.latest ?? "the latest version"} is ready: restart The SHED to start using it.`;
-  }
-  if (check.message) return check.message;
-  return `This version (${check.version}) is no longer supported. Update to ${check.storeVersion ?? "the latest version"} in the ${check.store} to keep using The SHED.`;
-};
-
 export function AppUpdatePrompt() {
   const t = useAppTheme();
   const check = useAppUpdate();
   if (check.status !== "required" || !check.route || check.route === "wait") return null;
   return (
     <View
+      testID="update-blocker"
       style={[StyleSheet.absoluteFill, styles.blocker, { backgroundColor: t.background }]}
       accessibilityViewIsModal
     >

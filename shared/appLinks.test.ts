@@ -1,14 +1,19 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
+  ANDROID_BUILDS_BY_RUNTIME,
   APP_LINKS,
   appLinkFor,
   appLinkForScheme,
   appStoreLookupVersion,
   appVariantFrom,
+  belowMinimumBuild,
   compareVersions,
   isAppVersion,
+  minimumBuildInForce,
+  newestKnownAndroidBuild,
   searchWithoutSignInParams,
+  storeBuildFor,
   storeHasNewer,
   storeTargetFor,
   updateRouteFor,
@@ -225,5 +230,85 @@ describe("the store's live version", () => {
     expect(appStoreLookupVersion({ results: [{ version: 2 }] })).toBeNull();
     expect(appStoreLookupVersion({ results: "nope" })).toBeNull();
     expect(appStoreLookupVersion(null)).toBeNull();
+  });
+});
+
+describe("the store build", () => {
+  const ios = { platform: "ios", dev: false, channel: "production", iosBuildNumber: "64", runtimeVersion: "d1da5791" };
+  const android = {
+    platform: "android",
+    dev: false,
+    channel: "production",
+    iosBuildNumber: null,
+    runtimeVersion: "ff959e96ad34947a1d94fc4014d4d61227cb222b",
+  };
+
+  test("iOS reads the binary's build number; Android looks its runtime up", () => {
+    expect(storeBuildFor(ios)).toBe(64);
+    expect(storeBuildFor(android)).toBe(55);
+    expect(storeBuildFor({ ...android, runtimeVersion: "ee1e99f527486634ce7ba97de9ccd9877f5f23bf" })).toBe(59);
+  });
+
+  test("builds 58 and 59 share a runtime, which counts as 59 so a phone is never taken for older than it is", () => {
+    expect(ANDROID_BUILDS_BY_RUNTIME.ee1e99f527486634ce7ba97de9ccd9877f5f23bf).toBe(59);
+    expect(newestKnownAndroidBuild()).toBe(59);
+  });
+
+  test("unknown when it can't tell, and never for web, dev, staging or preview builds", () => {
+    expect(storeBuildFor({ ...ios, iosBuildNumber: null })).toBeUndefined();
+    expect(storeBuildFor({ ...ios, iosBuildNumber: "64.1" })).toBeUndefined();
+    expect(storeBuildFor({ ...ios, iosBuildNumber: "0" })).toBeUndefined();
+    expect(storeBuildFor({ ...android, runtimeVersion: "a-newer-build" })).toBeUndefined();
+    expect(storeBuildFor({ ...android, runtimeVersion: null })).toBeUndefined();
+    expect(storeBuildFor({ ...ios, platform: "web" })).toBeUndefined();
+    expect(storeBuildFor({ ...ios, dev: true })).toBeUndefined();
+    for (const channel of ["staging", "preview", "development", "", null, undefined]) {
+      expect(storeBuildFor({ ...ios, channel })).toBeUndefined();
+      expect(storeBuildFor({ ...android, channel })).toBeUndefined();
+    }
+  });
+
+  test("the staging app has no store to send anyone to, so it never asks", () => {
+    const staging = appLinkForScheme(APP_LINKS.staging.scheme);
+    expect([staging.iosStore, staging.androidStore]).toEqual([null, null]);
+  });
+
+  test("the build goes with the update check only when the app knows it", () => {
+    expect(updateStatusArgs("ios", "2.14.106", true, 64)).toEqual({
+      platform: "ios",
+      version: "2.14.106",
+      ota: true,
+      build: 64,
+    });
+    expect(updateStatusArgs("ios", "2.14.106", true, undefined)).not.toHaveProperty("build");
+  });
+});
+
+describe("the minimum store build", () => {
+  const policy = { minimumBuild: 65, minimumBuildVersion: "2.14.90", storeLive: "2.14.90" };
+
+  test("iOS waits for the App Store to have that build's version live", () => {
+    expect(minimumBuildInForce("ios", { ...policy, storeLive: undefined })).toBe(false);
+    expect(minimumBuildInForce("ios", { ...policy, storeLive: "2.11.10" })).toBe(false);
+    expect(minimumBuildInForce("ios", policy)).toBe(true);
+    expect(minimumBuildInForce("ios", { ...policy, storeLive: "2.15.0" })).toBe(true);
+    expect(minimumBuildInForce("ios", { ...policy, minimumBuildVersion: undefined })).toBe(false);
+  });
+
+  test("Android has no lookup, so it counts from when it's set", () => {
+    expect(minimumBuildInForce("android", { minimumBuild: 59 })).toBe(true);
+    expect(minimumBuildInForce("android", {})).toBe(false);
+    expect(minimumBuildInForce("android", null)).toBe(false);
+  });
+
+  test("only a known build below the minimum is blocked", () => {
+    expect(belowMinimumBuild("ios", 64, policy)).toBe(true);
+    expect(belowMinimumBuild("ios", 65, policy)).toBe(false);
+    expect(belowMinimumBuild("ios", 66, policy)).toBe(false);
+    expect(belowMinimumBuild("ios", undefined, policy)).toBe(false);
+    expect(belowMinimumBuild("ios", 0, policy)).toBe(false);
+    expect(belowMinimumBuild("ios", 64, null)).toBe(false);
+    expect(belowMinimumBuild("android", 55, { minimumBuild: 59 })).toBe(true);
+    expect(belowMinimumBuild("android", 59, { minimumBuild: 59 })).toBe(false);
   });
 });

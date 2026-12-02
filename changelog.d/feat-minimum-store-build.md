@@ -1,0 +1,3 @@
+### Added
+
+- **A minimum store build sends phones on an older store build to the App Store or Google Play.** Over-the-air updates raise the version an old build reports, so the minimum version couldn't hold back build 64 once it ran today's update. Each platform now has a minimum store build, set by hand: an install from an older build gets the full-screen "Update The SHED" with a button to its store, whatever update it runs. On iOS it waits until the App Store has that build live; on Android it counts from when it's set. Apps now report their store build, and `appInstalls:installsByBuild` shows how many phones a minimum would block before it's set (README, "Forcing phones onto a new store build").
