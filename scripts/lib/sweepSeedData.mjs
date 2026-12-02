@@ -287,6 +287,13 @@ const CHAT_HISTORY_SAID = [
  * show (COMINGS_SHOWN_MS), so the log is the same 120 lines said
  * (backyard-chat checks none of them shows).
  */
+/**
+ * The people whose old join and leave lines are in the week's chat. Not
+ * person 0, who the seed brings into the World and out again for real, so
+ * their left line is new.
+ */
+export const CHAT_COMINGS_PEOPLE = [3, 8, 1, 6, 11, 4, 9, 2, 7, 5, 10].map(person);
+
 export const chatHistoryRows = (now, { roomId, memberId }) => {
   const newest = now - 2 * 60 * 60_000;
   const span = 6.5 * DAY;
@@ -298,7 +305,7 @@ export const chatHistoryRows = (now, { roomId, memberId }) => {
   const comings = said
     .filter((_, i) => i % 10 === 5)
     .flatMap((row, i) => {
-      const who = person((i * 5 + 3) % 12);
+      const who = CHAT_COMINGS_PEOPLE[i % CHAT_COMINGS_PEOPLE.length];
       const base = { roomId, memberId, place: "garden", email: who.email, name: who.name };
       return [
         { ...base, text: "joined the World", kind: "join", at: row.at + 60_000 },

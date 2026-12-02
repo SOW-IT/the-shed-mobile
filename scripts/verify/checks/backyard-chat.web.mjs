@@ -13,7 +13,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
-import { person as seeded } from "../../lib/sweepSeedData.mjs";
+import { CHAT_COMINGS_PEOPLE } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -145,7 +145,7 @@ const scrollToStart = async (who) => {
 
 // The seed's people whose old join and leave lines are in the week's chat
 // (chatHistoryRows): a line's label starts with their first name.
-const SEEDED = new Set(Array.from({ length: 12 }, (_, i) => seeded(i).name.split(" ")[0]));
+const SEEDED = new Set(CHAT_COMINGS_PEOPLE.map((who) => who.name.split(" ")[0]));
 const fromSeed = (label) => SEEDED.has(label.split(" ")[0]);
 // Every join and leave line in the log, by its label.
 const comings = ({ page }) => page.locator('[data-testid="world-chat-system"]').evaluateAll((lines) => lines.map((line) => line.getAttribute("aria-label") ?? ""));
@@ -158,7 +158,21 @@ try {
   if (!(await titled(neighbour, /Garden/))) await toGarden(neighbour);
   // Someone comes into the World and goes while the neighbour is there: a
   // join line now, and a left line a minute on (by the time the log is paged back).
+  const before = await comings(neighbour);
   const visitor = await person(seed.people.finance, "visitor");
+  // Their name as the neighbour's log shows it, from the join line that just came in.
+  const visitorJoin = await neighbour.page
+    .waitForFunction(
+      (known) =>
+        [...document.querySelectorAll('[data-testid="world-chat-system"]')]
+          .map((line) => line.getAttribute("aria-label") ?? "")
+          .find((label) => label.endsWith(" joined the World") && !known.includes(label)) ?? null,
+      before,
+      { timeout: HEAR_MS }
+    )
+    .then((found) => found.jsonValue(), () => null);
+  expect("garden: the visitor's join line didn't come in", visitorJoin !== null);
+  const visitorName = visitorJoin?.replace(/ joined the World$/, "") ?? "(no visitor)";
   await visitor.page.goto(`${BASE}/`);
   // Leaving the World's screen says goodbye. Should the page close before
   // that's sent, the sweep notices they went quiet instead, a few minutes on.
@@ -199,9 +213,11 @@ try {
 
   // The visitor's left line comes a minute after they went.
   await neighbour.page
-    .waitForFunction(() => [...document.querySelectorAll('[data-testid="world-chat-system"]')].some((line) => / left( |$)/.test(line.getAttribute("aria-label") ?? "")), null, {
-      timeout: Math.max(5_000, visitorLines + 240_000 - Date.now()),
-    })
+    .waitForFunction(
+      (name) => [...document.querySelectorAll('[data-testid="world-chat-system"]')].some((line) => (line.getAttribute("aria-label") ?? "").startsWith(`${name} left`)),
+      visitorName,
+      { timeout: Math.max(5_000, visitorLines + 240_000 - Date.now()) }
+    )
     .catch(() => {});
 
   // The week's chat, 25 lines at a time: the neighbour scrolls their log up in the Garden.
@@ -214,8 +230,8 @@ try {
   const shown = await comings(neighbour);
   const old = shown.filter(fromSeed);
   expect(`garden: old join and leave lines showed: ${old.slice(0, 3).join("; ")}`, old.length === 0);
-  expect(`garden: the visitor's join line didn't show (${shown.join("; ")})`, shown.some((label) => / joined the World$/.test(label) && !fromSeed(label)));
-  expect(`garden: the visitor's left line didn't show (${shown.join("; ")})`, shown.some((label) => / left( |$)/.test(label) && !fromSeed(label)));
+  expect(`garden: the visitor's join line didn't show (${shown.join("; ")})`, shown.includes(`${visitorName} joined the World`));
+  expect(`garden: the visitor's left line didn't show (${shown.join("; ")})`, shown.some((label) => label.startsWith(`${visitorName} left`)));
   await shot(neighbour, "comings");
 
   // Reading old lines: a new one doesn't pull the log down, a cue says it's there.
