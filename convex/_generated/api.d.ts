@@ -115,6 +115,7 @@ import type * as storageBackup from "../storageBackup.js";
 import type * as teamJobs from "../teamJobs.js";
 import type * as teams from "../teams.js";
 import type * as userLink from "../userLink.js";
+import type * as versus from "../versus.js";
 import type * as waitingOnMe from "../waitingOnMe.js";
 import type * as weeklyInsights from "../weeklyInsights.js";
 import type * as weeklyInsightsData from "../weeklyInsightsData.js";
@@ -238,6 +239,7 @@ declare const fullApi: ApiFromModules<{
   teamJobs: typeof teamJobs;
   teams: typeof teams;
   userLink: typeof userLink;
+  versus: typeof versus;
   waitingOnMe: typeof waitingOnMe;
   weeklyInsights: typeof weeklyInsights;
   weeklyInsightsData: typeof weeklyInsightsData;

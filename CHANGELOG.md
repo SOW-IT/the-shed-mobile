@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.115] - 2026-12-02
+
+### Added
+- The World: tapping someone and pressing More, or tapping them in the People list, opens their profile: their character drawn large, where they are, your head to head with them (played, your wins, theirs and draws, per Café game and for mahjong) and their Café record, with visit, invite, walk over, play, mute, block and report.
+- The World: head to head is counted per game, for the Café tables and for mahjong hands two people both sat, from this release on. Café games from before show as one "Earlier Café games" row.
+
+### Changed
+- The World: the door button (in the tap menu, the People list and the profile) now asks that person to invite you to their home, wherever they are. They get "… would like to visit your home" with Invite and Not now. One open ask per person, a ten-minute wait before asking them again, and none between people who have blocked each other. Holding their invite already, the button says Go and takes you there.
+- The World: the People list's walk button is now the door button; walking over to someone in your place is on their profile.
+
+## [2.14.114] - 2026-12-02
+
+### Fixed
+- The hourly App Store lookup asks Apple for a fresh reply instead of a cached one, so a phone on an older store build is sent to the App Store as soon as the new build is live, and an older (stale) reply never lowers the live version it has recorded.
+
 ## [2.14.113] - 2026-12-02
 
 ### Added

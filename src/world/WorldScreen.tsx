@@ -17,9 +17,11 @@ import {
   ASKS,
   type AskKind,
   type DuelPick,
+  type Look,
   type Place,
   type Walk,
   INVITE_CARD_MS,
+  KNOCK_AGAIN_MS,
   NPC,
   FARMER,
   WORLD_PLACE,
@@ -53,7 +55,7 @@ import type { HudAction } from "./PersonHud";
 import { PersonSheet } from "./Sheets";
 import { NoticeBoardPanel } from "./NoticeBoard";
 import { PeoplePanel } from "./People";
-import { Bust, connectionLabel, DevotionalPromptDialog, LeaveDialog, WifiBars, WorldMenu, type MenuEntry } from "./Overlays";
+import { Bust, connectionLabel, DevotionalPromptDialog, LeaveDialog, placeLabel, WifiBars, WorldMenu, type MenuEntry } from "./Overlays";
 import { useWorld } from "./useWorld";
 import { useNap } from "./useNap";
 import { useForeground } from "./useForeground";
@@ -79,6 +81,7 @@ import { DRAFT_KEY, isPending, PENDING_PREFIX, showMove, showPlace, showRemove }
 import { TABLE_PREVIEW } from "./gardenTable";
 import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
+import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
 import type { Keeper } from "./shopTabs";
 import { api } from "../../convex/_generated/api";
@@ -350,6 +353,10 @@ export const WorldScreen = ({
   const knocks = useQuery(api.world.knocks, world.status === "in" ? {} : "skip");
   const [dismissedKnocks, setDismissedKnocks] = useState<ReadonlySet<string>>(new Set());
   const [knockTries, setKnockTries] = useState(0);
+  // The caller's invites and requests to visit, for the door buttons, and the requests this phone is waiting on.
+  const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
+  const [watchedAsks, setWatchedAsks] = useState<readonly Watched[]>([]);
+  const [, setAskExpired] = useState(0);
   const [shopOpen, setShopOpen] = useState(false);
   const [shopKeeper, setShopKeeper] = useState<Keeper>("sijin");
   const [coinsOpen, setCoinsOpen] = useState(false);
@@ -373,7 +380,7 @@ export const WorldScreen = ({
   // Bumped after a block, so the chat log fetches its older pages again without them.
   const [chatFresh, setChatFresh] = useState(0);
   const [person, setPerson] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<{ memberId: string; safetyOnly: boolean; name?: string } | null>(null);
+  const [sheet, setSheet] = useState<{ memberId: string; safetyOnly: boolean; name?: string; look?: Look; where?: string } | null>(null);
   const [approach, setApproach] = useState<{ to: string; since: number; kind: AskKind } | null>(null);
   const [peopleOpen, setPeopleOpen] = useState(opening === "poke");
   const [placesOpen, setPlacesOpen] = useState(false);
@@ -549,7 +556,10 @@ export const WorldScreen = ({
   if (person !== null && !selected && world.status === "in") setPerson(null);
   const tapped =
     world.people.find((p) => p.memberId === sheet?.memberId) ??
-    (sheet?.name ? { memberId: sheet.memberId as Id<"worldMembers">, name: sheet.name } : null);
+    (sheet?.name ? { memberId: sheet.memberId as Id<"worldMembers">, name: sheet.name, look: sheet.look } : null);
+  // Someone in your room is where you are; someone from the People list's Elsewhere brings where they are.
+  const tappedHere = tapped !== null && world.people.some((p) => p.memberId === tapped.memberId);
+  const tappedWhere = tappedHere ? placeLabel(world.place) : (sheet?.where ?? null);
   const openSpeaker = (memberId: string, name: string) => {
     if (live.current.world.people.some((p) => p.isMe && p.memberId === memberId)) return;
     setPerson(null);
@@ -858,8 +868,30 @@ export const WorldScreen = ({
   const goBackyard = () => (world.place === "home" || world.place === "backyard" ? go("backyard") : go("home", undefined, () => go("backyard")));
   const invitePerson = (memberId: Id<"worldMembers">, name: string) =>
     void world.invite(memberId).then((problem) => setNote(problem ?? `Invited ${worldName(name)} home.`));
+  const goOnInvite = (invite: Id<"worldInvites">) => {
+    setPeopleOpen(false);
+    setSheet(null);
+    setPerson(null);
+    go("home", invite);
+  };
   const askToVisit = (memberId: Id<"worldMembers">, name: string) =>
-    void world.knock(memberId).then((problem) => setNote(problem ?? `Asked to visit ${worldName(name)}'s home.`));
+    void world.knock(memberId).then((reply) => {
+      if ("problem" in reply) return setNote(reply.problem);
+      if ("invite" in reply) return goOnInvite(reply.invite);
+      setWatchedAsks((was) => [...was.filter((w) => w.memberId !== memberId), { memberId, at: reply.sentAt }]);
+      setNote(`Asked ${worldName(name)} to invite you over.`);
+    });
+  /** The door button: go in on an invite you hold, say you're waiting, or ask. */
+  const visitPress = (memberId: Id<"worldMembers">, name: string) => {
+    const now = world.serverNow();
+    const state = visitStateOf(visits, memberId, now, KNOCK_AGAIN_MS);
+    const display = worldName(name);
+    if (state.kind === "invited") return goOnInvite(state.inviteId);
+    if (state.kind === "asked") return setNote(`Waiting for ${display} to answer.`);
+    if (state.kind === "wait") return setNote(`You can ask ${display} again in ${Math.max(1, Math.ceil((state.againAt - now) / 60_000))} min.`);
+    askToVisit(memberId, name);
+  };
+  const visitFor = (memberId: string, name: string) => visitButton(visitStateOf(visits, memberId, world.serverNow(), KNOCK_AGAIN_MS), worldName(name));
 
   const said = (e: unknown, otherwise: string) => (e instanceof ConvexError ? String(e.data) : otherwise);
   const decorate = (change: () => Promise<{ ok: boolean; retryInMs?: number }>) =>
@@ -952,6 +984,21 @@ export const WorldScreen = ({
   const nowForInvites = world.serverNow();
   const invite = (invites ?? []).find((row) => nowForInvites - row.at < INVITE_CARD_MS && !dismissedInvites.has(`${row.id}:${row.at}`));
   const knock = (knocks ?? []).find((row) => nowForInvites < row.expiresAt && !dismissedKnocks.has(`${row.id}:${row.at}`));
+  // A request this phone sent that was declined, or ran out unanswered, gets one gentle note.
+  if (visits && watchedAsks.length > 0) {
+    const settled = settleWatched(watchedAsks, visits, nowForInvites);
+    if (settled.kept.length !== watchedAsks.length) {
+      setWatchedAsks(settled.kept);
+      const [first] = settled.notTakenUp;
+      if (first !== undefined) setNote(`Your request to visit ${worldName(first)}'s home wasn't taken up this time.`);
+    }
+  }
+  const askEnds = nextExpiry(watchedAsks, visits);
+  useEffect(() => {
+    if (askEnds === null) return;
+    const id = setTimeout(() => setAskExpired((n) => n + 1), Math.max(0, askEnds - live.current.world.serverNow()) + 1);
+    return () => clearTimeout(id);
+  }, [askEnds]);
   const [, setInviteExpired] = useState(0);
   const inviteEnds = invite ? invite.at + INVITE_CARD_MS : null;
   const knockEnds = knock ? knock.expiresAt : null;
@@ -1589,6 +1636,7 @@ export const WorldScreen = ({
       : world.place === "cafe"
         ? [{ id: "play", label: "Play", hint: `Play a game with ${selectedName}`, emoji: "🎲", onPress: () => openPicker(selected.memberId, selected.name) }]
         : [];
+  const selectedDoor = selected ? visitFor(selected.memberId, selected.name) : null;
   // Only someone else is ever selected: tapping yourself opens nothing.
   const hudActions: HudAction[] = !selected || selected.isMe
     ? []
@@ -1637,9 +1685,19 @@ export const WorldScreen = ({
             },
           },
           {
+            id: "visit",
+            label: selectedDoor?.label ?? "Visit",
+            hint: selectedDoor?.hint ?? `Ask ${selectedName} to invite you to their home`,
+            emoji: "🚪",
+            onPress: () => {
+              setPerson(null);
+              visitPress(selected.memberId, selected.name);
+            },
+          },
+          {
             id: "more",
             label: "More",
-            hint: `Mute, block or report ${selectedName}`,
+            hint: `See ${selectedName}'s profile, or mute, block or report them`,
             icon: "ellipsis-horizontal",
             onPress: () => {
               setPerson(null);
@@ -1761,13 +1819,32 @@ export const WorldScreen = ({
         // A report started for one person never carries over to another.
         key={sheet?.memberId ?? "nobody"}
         person={tapped}
+        where={tappedWhere}
+        visit={tapped ? visitFor(tapped.memberId, tapped.name) : null}
+        onVisit={(to, name) => {
+          setSheet(null);
+          visitPress(to, name);
+        }}
+        onInvite={(to, name) => {
+          setSheet(null);
+          invitePerson(to, name);
+        }}
+        onWalkOver={
+          tappedHere
+            ? (to) => {
+                setSheet(null);
+                walkOver(to);
+              }
+            : undefined
+        }
         safetyOnly={sheet?.safetyOnly ?? false}
         muted={sheet !== null && muted.has(sheet.memberId)}
         onToggleMute={toggleMute}
         onWave={() => emote("wave")}
         onHighFive={highFive}
         onDuel={(to) => walkOverAndAsk(to, "rps")}
-        onPlay={world.place === "cafe" && tapped && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
+        // A Café game needs both at the same table room: not someone opened from Elsewhere.
+        onPlay={world.place === "cafe" && tapped && tappedHere && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
         onSpectate={tappedGame ? () => spectate(tappedGame) : undefined}
         onClose={() => setSheet(null)}
         onDone={setNote}
@@ -1786,14 +1863,15 @@ export const WorldScreen = ({
         roomId={world.roomId}
         people={world.people}
         online={online}
-        onPerson={(memberId) => {
+        onPerson={(memberId, name, look, where) => {
           setPeopleOpen(false);
-          setPerson(memberId);
+          setPerson(null);
+          setSheet({ memberId, safetyOnly: true, name, look, ...(where ? { where } : {}) });
         }}
         place={world.place}
-        onWalkOver={walkOver}
         onInvite={invitePerson}
-        onAskToVisit={askToVisit}
+        onVisit={visitPress}
+        visitFor={visitFor}
         playing={playingNow.lines}
         napping={nap.napping}
         onClose={() => setPeopleOpen(false)}

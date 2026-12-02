@@ -41,6 +41,7 @@ import { clampTarget, DUEL_WINNER_EMOTE, seatIn } from "../shared/world";
 import { ensureWallet, walletOf } from "./coins";
 import { mahjongHandViewValidator, mahjongMoveValidator, mahjongPhaseValidator, mahjongSettingsValidator, mahjongSettledValidator } from "./mahjongData";
 import { Ctx, optionalEmail, requireEmail } from "./model";
+import { countVersus } from "./versus";
 import { dropRoomIfEmpty, memberByEmail, placeOf, requireMe } from "./world";
 
 type Table = Doc<"mahjongTables">;
@@ -270,6 +271,17 @@ const cheer = async (ctx: MutationCtx, email: string, roomId: Id<"worldRooms">, 
   if (state) await ctx.db.patch("worldState", state._id, { act: { emote: DUEL_WINNER_EMOTE, at: now } });
 };
 
+/** Each pair of people who both played the hand (not a bot in their seat) gets it in their head to head. */
+const countHand = async (ctx: MutationCtx, table: Table, present: readonly boolean[], result: Result) => {
+  const players = table.seats.flatMap((s, i) => (s.kind === "human" && present[i] ? [{ seat: i, email: s.email }] : []));
+  for (const [n, one] of players.entries()) {
+    for (const two of players.slice(n + 1)) {
+      const outcome = result.kind === "draw" ? "draw" : result.winner === one.seat ? { winner: one.email } : result.winner === two.seat ? { winner: two.email } : "neither";
+      await countVersus(ctx, one.email, two.email, "mahjong", outcome);
+    }
+  }
+};
+
 /**
  * The hand is over: coins move (one transaction, worked out here, never
  * sent by a phone), the dealer moves on or stays, and seats kept for
@@ -302,6 +314,7 @@ const finishHand = async (ctx: MutationCtx, table: Table, row: HandRow, result: 
     }
   }
   await ctx.db.patch("mahjongHands", row._id, { settled });
+  await countHand(ctx, table, present, result);
   const next = nextDealer(table.dealer ?? row.state.dealer, result, table.firstDealer ?? row.state.dealer, table.roundWind);
   const gone = table.seats.flatMap((s, i) => (s.kind === "human" && s.away !== undefined ? [i] : []));
   const net = table.net.map((n, i) => (gone.includes(i) ? 0 : n + settled.deltas[i]));

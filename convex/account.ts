@@ -136,6 +136,14 @@ async function deleteByEmail(
       await ctx.db.query("cafeVersus").withIndex("by_b", (q) => q.eq("b", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("cafeVersus", row._id)
     ),
+    await deleteBatch(
+      await ctx.db.query("worldVersus").withIndex("by_a_and_b_and_game", (q) => q.eq("a", email)).take(WIPE_BATCH),
+      (row) => ctx.db.delete("worldVersus", row._id)
+    ),
+    await deleteBatch(
+      await ctx.db.query("worldVersus").withIndex("by_b", (q) => q.eq("b", email)).take(WIPE_BATCH),
+      (row) => ctx.db.delete("worldVersus", row._id)
+    ),
     // The World: their saved look, kept rate limits, when they were last
     // poked, the people they blocked and the blocks others made of them
     // (which hold their name).

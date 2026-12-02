@@ -104,41 +104,15 @@ const STAT_COLUMNS = [
   { key: "draws", label: "Drew" },
 ] as const;
 
-const Versus = ({ name, mine, theirs, draws }: { name: string; mine: number; theirs: number; draws: number }) => {
-  const c = useCafeTheme();
-  const drawsText = draws === 1 ? "1 draw" : `${draws} draws`;
-  return (
-    <View style={styles.versusRow} accessible accessibilityLabel={`You ${mine}, ${name} ${theirs}${draws > 0 ? `, ${drawsText}` : ""}`} testID="cafe-versus">
-      <View style={[styles.versusChip, { backgroundColor: c.tile, borderColor: c.tileEdge }]}>
-        <View style={styles.versusSide}>
-          <CafePiece side="a" size={11} />
-          <Text style={[styles.versusName, { color: c.muted }]}>You</Text>
-          <Text style={[styles.versusScore, { color: c.text }]}>{mine}</Text>
-        </View>
-        <View style={[styles.versusRule, { backgroundColor: c.tileEdge }]} />
-        <View style={styles.versusSide}>
-          <Text style={[styles.versusScore, { color: c.text }]}>{theirs}</Text>
-          <Text style={[styles.versusName, { color: c.muted }]} numberOfLines={1}>
-            {name}
-          </Text>
-          <CafePiece side="b" size={11} />
-        </View>
-      </View>
-      {draws > 0 ? <Text style={[styles.versusDraws, { color: c.faint }]}>{drawsText}</Text> : null}
-    </View>
-  );
-};
-
 export const CafeStats = ({ memberId, name, testID }: { memberId: Id<"worldMembers">; name: string; testID?: string }) => {
   const c = useCafeTheme();
   const records = useQuery(api.cafeGames.record, { memberId });
-  const versus = useQuery(api.cafeGames.versus, { memberId });
   const rows = CAFE_GAME_ORDER.map((kind) => ({ kind, row: records?.find((r) => r.kind === kind) }));
   const played = rows.some(({ row }) => row !== undefined && row.wins + row.losses + row.draws > 0);
-  if (!played && !versus) return null;
+  if (!played) return null;
   return (
     <View style={[styles.stats, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID={testID}>
-      {versus ? <Versus name={name} {...versus} /> : null}
+      <Text style={[styles.statTitle, { color: c.text }]} accessibilityRole="header">{`${name}'s Café record`}</Text>
       {played ? (
         <View>
           <View style={styles.statRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -175,6 +149,87 @@ export const CafeStats = ({ memberId, name, testID }: { memberId: Id<"worldMembe
           ))}
         </View>
       ) : null}
+    </View>
+  );
+};
+
+const H2H_COLUMNS = [
+  { key: "played", label: "Played" },
+  { key: "mine", label: "You" },
+  { key: "theirs", label: "Them" },
+  { key: "draws", label: "Drew" },
+] as const;
+
+type H2HRow = { key: string; label: string; glyph: ReactNode; played: number; mine: number; theirs: number; draws: number };
+
+/** The order a head to head lists its games in: the Café's, then mahjong, then older Café games as one row. */
+const headToHeadRows = (
+  h2h: { games: { game: string; played: number; mine: number; theirs: number; draws: number }[]; earlierCafe: { played: number; mine: number; theirs: number; draws: number } | null },
+  glyph: (game: string) => ReactNode
+): H2HRow[] => {
+  const known = [...CAFE_GAME_ORDER, "mahjong"] as const;
+  const rows: H2HRow[] = known.flatMap((game) => {
+    const row = h2h.games.find((g) => g.game === game);
+    if (!row) return [];
+    const label = game === "mahjong" ? "Mahjong" : CAFE_GAMES[game].label;
+    return [{ key: game, label, glyph: glyph(game), ...row }];
+  });
+  if (h2h.earlierCafe) rows.push({ key: "earlier", label: "Earlier Café games", glyph: glyph("earlier"), ...h2h.earlierCafe });
+  return rows;
+};
+
+const h2hGlyph = (game: string) =>
+  isCafeGameKind(game) ? <GameGlyph kind={game} size={18} /> : <Text style={styles.statEmoji}>{game === "mahjong" ? "🀄" : "☕"}</Text>;
+
+/**
+ * Your games against one person: played, your wins, theirs and draws, per
+ * game the two of you have played each other at. Arcade scores aren't
+ * head to head, and scissors paper rock duels aren't kept, so neither shows.
+ */
+export const HeadToHead = ({ memberId, name, testID }: { memberId: Id<"worldMembers">; name: string; testID?: string }) => {
+  const c = useCafeTheme();
+  const h2h = useQuery(api.versus.headToHead, { memberId });
+  if (!h2h) return null;
+  const rows = headToHeadRows(h2h, h2hGlyph);
+  return (
+    <View style={[styles.stats, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID={testID}>
+      <Text style={[styles.statTitle, { color: c.text }]} accessibilityRole="header">{`Your games against ${name}`}</Text>
+      {rows.length === 0 ? (
+        <Text style={[styles.statNote, { color: c.muted }]} testID="world-h2h-none">{`You haven't played ${name} yet.`}</Text>
+      ) : (
+        <View>
+          <View style={styles.statRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={styles.statGame} />
+            {H2H_COLUMNS.map(({ key, label }) => (
+              <Text key={key} style={[styles.statHead, { color: c.faint }]}>
+                {label}
+              </Text>
+            ))}
+          </View>
+          {rows.map((row) => (
+            <View
+              key={row.key}
+              style={[styles.statRow, styles.statLine, { borderTopColor: c.tileEdge }]}
+              accessible
+              accessibilityLabel={`${row.label}: ${row.played} played, you won ${row.mine}, ${name} won ${row.theirs}, ${row.draws} drawn`}
+              testID={`world-h2h-${row.key}`}
+            >
+              <View style={styles.statGame}>
+                {row.glyph}
+                <Text style={[styles.statLabel, { color: c.text }]} numberOfLines={2}>
+                  {row.label}
+                </Text>
+              </View>
+              {H2H_COLUMNS.map(({ key }) => (
+                <Text key={key} style={[styles.statCount, { color: row[key] > 0 ? c.text : c.faint }]}>
+                  {row[key]}
+                </Text>
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
+      <Text style={[styles.statNote, { color: c.faint }]}>Scissors paper rock duels aren&apos;t kept.</Text>
     </View>
   );
 };
@@ -1008,15 +1063,11 @@ const styles = StyleSheet.create({
   statLine: { minHeight: 34, borderTopWidth: StyleSheet.hairlineWidth },
   statGame: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
   statLabel: { flexShrink: 1, fontFamily: fonts.display, fontSize: 14, letterSpacing: -0.2 },
+  statTitle: { fontFamily: fonts.display, fontSize: 15, letterSpacing: -0.2 },
+  statNote: { fontSize: 12.5 },
+  statEmoji: { fontSize: 16 },
   statHead: { width: 44, textAlign: "center", fontSize: 11.5, fontWeight: "700" },
   statCount: { width: 44, textAlign: "center", fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  versusRow: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-  versusChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, gap: 10 },
-  versusSide: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 },
-  versusName: { flexShrink: 1, fontSize: 13, fontWeight: "700" },
-  versusScore: { fontFamily: fonts.display, fontSize: 18, fontVariant: ["tabular-nums"] },
-  versusRule: { width: 1, alignSelf: "stretch" },
-  versusDraws: { fontSize: 12.5, fontWeight: "700" },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4, paddingLeft: 6, paddingRight: 10, borderRadius: 999, borderWidth: 1 },
   chipText: { fontWeight: "700", fontSize: 12.5, fontVariant: ["tabular-nums"] },
   sheet: { position: "absolute", alignSelf: "center" },

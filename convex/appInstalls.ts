@@ -254,11 +254,20 @@ export const raiseLatestOta = internalMutation({
 const APP_STORE_LOOKUP = `https://itunes.apple.com/lookup?id=${IOS_APP_ID}&country=au`;
 
 /**
+ * The lookup URL with a parameter that changes on every ask. Apple serves a
+ * cached reply for a URL it has seen: on 2 Dec 2026 the bare URL still
+ * answered 2.11.10 an hour after 2.14.90 went live, while any other query
+ * string answered 2.14.90.
+ */
+export const appStoreLookupUrl = (now: number): string => `${APP_STORE_LOOKUP}&t=${now}`;
+
+/**
  * Asks Apple's public lookup which version of the app is live on the App
  * Store, hourly, so the store prompt follows the store with nothing to set
  * when a build is released. Google Play has no dependable public lookup, so
  * Android keeps the recommended version set by hand. A failed lookup keeps the
- * last answer.
+ * last answer, and so does an older one (a stale cached reply): see
+ * recordStoreVersion's `onlyRaise`.
  */
 export const checkStoreVersions = internalAction({
   args: {},
@@ -266,7 +275,10 @@ export const checkStoreVersions = internalAction({
   handler: async (ctx) => {
     let version: string | null = null;
     try {
-      const reply = await fetch(APP_STORE_LOOKUP, { signal: AbortSignal.timeout(15_000) });
+      const reply = await fetch(appStoreLookupUrl(Date.now()), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      });
       if (reply.ok) version = appStoreLookupVersion(await reply.json());
       else console.warn(`App Store lookup answered ${reply.status}`);
     } catch (error) {
@@ -276,21 +288,30 @@ export const checkStoreVersions = internalAction({
       console.warn("App Store lookup gave no version; keeping the last one");
       return null;
     }
-    await ctx.runMutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version });
+    await ctx.runMutation(internal.appInstalls.recordStoreVersion, { platform: "ios", version, onlyRaise: true });
     return null;
   },
 });
 
 // Writes only when the version changes: every phone's updateStatus reads this
-// row, so an hourly write would rerun all of them for nothing.
+// row, so an hourly write would rerun all of them for nothing. The hourly
+// lookup passes `onlyRaise`, so a stale reply older than the recorded version
+// is logged and ignored (it would lift a minimum store build in force). Run by
+// hand without it, it sets any version: that's how a release pulled from the
+// store is put back
+// (`npx convex run --prod appInstalls:recordStoreVersion '{"platform":"ios","version":"2.11.10"}'`).
 export const recordStoreVersion = internalMutation({
-  args: { platform: platformValidator, version: v.string() },
+  args: { platform: platformValidator, version: v.string(), onlyRaise: v.optional(v.boolean()) },
   returns: v.object({ changed: v.boolean(), previous: v.union(v.string(), v.null()) }),
-  handler: async (ctx, { platform, version }) => {
+  handler: async (ctx, { platform, version, onlyRaise }) => {
     if (!isAppVersion(version)) throw new ConvexError(`"${version}" isn't an app version like 2.9.0.`);
     const existing = await policyFor(ctx, platform);
     const previous = existing?.storeLive ?? null;
     if (previous === version) return { changed: false, previous };
+    if (onlyRaise && previous && compareVersions(version, previous) < 0) {
+      console.warn(`App Store lookup for ${platform} answered ${version}, older than ${previous}; keeping ${previous}`);
+      return { changed: false, previous };
+    }
     if (existing) await ctx.db.patch("appUpdatePolicy", existing._id, { storeLive: version });
     else await ctx.db.insert("appUpdatePolicy", { platform, storeLive: version });
     console.log(`App Store live version for ${platform}: ${previous ?? "none"} -> ${version}`);

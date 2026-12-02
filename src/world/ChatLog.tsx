@@ -216,7 +216,7 @@ export const ChatLog = ({
               style={[styles.line, type]}
               onLayout={measure(line.id)}
               accessibilityLabel={saidLabel(line, names)}
-              accessibilityHint={line.isMe ? undefined : `Mute, block or report ${styledName(line.name, names)}`}
+              accessibilityHint={line.isMe ? undefined : `See ${styledName(line.name, names)}'s profile, or mute, block or report them`}
               onPress={line.isMe ? undefined : () => onLine(line.memberId, line.name)}
               suppressHighlighting
               testID="world-chat-line"

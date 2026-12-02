@@ -16,6 +16,7 @@ import { glass, signal } from "./palette";
 import { useWorldName } from "./settings";
 import { problem } from "./Sheets";
 import type { WorldMember } from "./useWorld";
+import type { VisitButton } from "./visitAsk";
 
 const PersonRow = memo(function PersonRow({
   look,
@@ -334,6 +335,31 @@ const OfflineList = ({ startOpen = false }: { startOpen?: boolean }) => {
   );
 };
 
+/** Asks someone to invite you to their home, or says you've asked, or takes you in on their invite. */
+const DoorPill = ({
+  memberId,
+  name,
+  onVisit,
+  visitFor,
+}: {
+  memberId: Id<"worldMembers">;
+  name: string;
+  onVisit: (memberId: Id<"worldMembers">, name: string) => void;
+  visitFor: (memberId: string, name: string) => VisitButton;
+}) => {
+  const door = visitFor(memberId, name);
+  return (
+    <GlassPill
+      icon={{ material: "exit-run" }}
+      label={door.label}
+      tone="accent"
+      onPress={() => onVisit(memberId, name)}
+      accessibilityLabel={door.hint}
+      testID={`world-knock-${memberId}`}
+    />
+  );
+};
+
 export const PeoplePanel = ({
   open,
   top,
@@ -342,9 +368,9 @@ export const PeoplePanel = ({
   place,
   online,
   onPerson,
-  onWalkOver,
   onInvite,
-  onAskToVisit,
+  onVisit,
+  visitFor,
   onClose,
   pokeListOpen = false,
   playing,
@@ -356,10 +382,12 @@ export const PeoplePanel = ({
   people: WorldMember[];
   place: Place;
   online: number;
-  onPerson: (memberId: string) => void;
-  onWalkOver: (memberId: string) => void;
+  /** Opens their profile. `where` is given for someone elsewhere. */
+  onPerson: (memberId: Id<"worldMembers">, name: string, look: Look, where?: string) => void;
   onInvite: (memberId: Id<"worldMembers">, name: string) => void;
-  onAskToVisit: (memberId: Id<"worldMembers">, name: string) => void;
+  /** The door button: ask them to invite you home, or go in on their invite. */
+  onVisit: (memberId: Id<"worldMembers">, name: string) => void;
+  visitFor: (memberId: string, name: string) => VisitButton;
   onClose: () => void;
   pokeListOpen?: boolean;
   playing?: ReadonlyMap<string, string>;
@@ -416,18 +444,12 @@ export const PeoplePanel = ({
                 where={gameWhere(p.playing) ?? (p.away ? "🕹️ At the arcade" : (playing?.get(p.memberId) ?? (napping?.has(p.memberId) ? "💤 Napping" : placeLabel(place))))}
                 ping={p.isMe ? p.ping : barsOf.get(p.memberId)}
                 label={p.isMe ? `${worldName(p.name)} (you)` : worldName(p.name)}
-                onPress={p.isMe ? undefined : () => onPerson(p.memberId)}
+                onPress={p.isMe ? undefined : () => onPerson(p.memberId, p.name, p.look)}
                 action={
                   p.isMe ? null : (
                     <>
                       <GlassPill icon="mail" onPress={() => onInvite(p.memberId, p.name)} accessibilityLabel={`Invite ${worldName(p.name)} to your home`} testID={`world-invite-${p.memberId}`} />
-                      <GlassPill
-                        icon="walk"
-                        tone="accent"
-                        onPress={() => onWalkOver(p.memberId)}
-                        accessibilityLabel={`Walk over to ${worldName(p.name)}`}
-                        testID={`world-walk-${p.memberId}`}
-                      />
+                      <DoorPill memberId={p.memberId} name={p.name} onVisit={onVisit} visitFor={visitFor} />
                     </>
                   )
                 }
@@ -452,21 +474,14 @@ export const PeoplePanel = ({
                   where={gameWhere(row.playing) ?? (row.at ? elsewhereLabel(row.at) : "Somewhere else")}
                   ping={row.ping}
                   label={row.at ? `${worldName(row.name)}, ${whereIs(row.at)}` : worldName(row.name)}
+                  onPress={() => onPerson(row.memberId, row.name, row.look, gameWhere(row.playing) ?? (row.at ? elsewhereLabel(row.at) : undefined))}
                   action={
-                    row.at ? (
-                      <>
+                    <>
+                      {row.at ? (
                         <GlassPill icon="mail" onPress={() => onInvite(row.memberId, row.name)} accessibilityLabel={`Invite ${worldName(row.name)} to your home`} testID={`world-invite-${row.memberId}`} />
-                        {row.at === "home" ? (
-                          <GlassPill
-                            icon={{ material: "exit-run" }}
-                            tone="accent"
-                            onPress={() => onAskToVisit(row.memberId, row.name)}
-                            accessibilityLabel={`Ask to visit ${worldName(row.name)}'s home`}
-                            testID={`world-knock-${row.memberId}`}
-                          />
-                        ) : null}
-                      </>
-                    ) : null
+                      ) : null}
+                      <DoorPill memberId={row.memberId} name={row.name} onVisit={onVisit} visitFor={visitFor} />
+                    </>
                   }
                 />
               )}
