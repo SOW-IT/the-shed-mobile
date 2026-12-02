@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acrossFit, acrossHeightOf, acrossRows, BIG_TILE, DRAWN_GAP, HAND_GAP, meldOrder, meldRun, meldSize, MIDDLE_MIN, PAD, pileCap, pileSizes, RIVER_GAP, SIDE_COLUMN, sideFit, sideSpot, TABLE_GAP, TABLE_MAX_WIDTH, tableLayout, TILE_TALL } from "./layout";
+import { acrossFit, acrossHeightOf, acrossRows, BIG_TILE, DRAWN_GAP, HAND_GAP, isSideways, meldHalves, meldLength, meldOrder, meldRun, meldSize, meldSizeSideways, MIDDLE_MIN, PAD, pileCap, pileSizes, RIVER_GAP, ROW_GAP, ROW_PLATE, ROW_TILE_MIN, rowFit, SIDE_COLUMN, SIDE_COLUMN_WIDE, sideFit, sideSpot, TABLE_GAP, TABLE_MAX_WIDTH, tableLayout, TILE_TALL } from "./layout";
 
 const PHONE = { width: 402, height: 874 };
 // The table's height below the across seat on that phone with the two-row hand, as the mockup measured it.
@@ -213,5 +213,92 @@ describe("a claimed tile, laid sideways", () => {
     expect(run).toEqual({ tiles: 6, melds: 2, sideways: 1 });
     const flat = { ...run, sideways: 0 };
     expect(meldSize({ layout, height: 150, across: run, left: run, right: run })).toBeLessThanOrEqual(meldSize({ layout, height: 150, across: flat, left: flat, right: flat }));
+  });
+});
+
+describe("sideways on a phone", () => {
+  const se = tableLayout(667, 375, true);
+  const pro15 = tableLayout(852 - 118, 393, true);
+  const proMax = tableLayout(932 - 118, 430, true);
+  const phones = [
+    ["iPhone SE", se],
+    ["iPhone 15 Pro", pro15],
+    ["Pro Max", proMax],
+  ] as const;
+  const pungs = (k: number) => ({ tiles: 3 * k, melds: k, sideways: k });
+  const kongs = (k: number) => ({ tiles: 4 * k, melds: k, sideways: k });
+
+  it("detects sideways phones and keeps upright phones, tablets and desktops out", () => {
+    expect(isSideways(667, 375)).toBe(true);
+    expect(isSideways(852, 393)).toBe(true);
+    expect(isSideways(932, 430)).toBe(true);
+    expect(isSideways(375, 667)).toBe(false);
+    expect(isSideways(1024, 768)).toBe(false);
+    expect(isSideways(1280, 720)).toBe(false);
+    expect(isSideways(1440, 900)).toBe(false);
+  });
+
+  it.each(phones)("fits 0 to 4 pungs in one row on %s without shrinking the hand", (_, layout) => {
+    for (let k = 0; k <= 4; k++) {
+      const r = rowFit(layout, pungs(k));
+      expect(r.above).toBe(false);
+      expect(r.size).toBeGreaterThanOrEqual(ROW_TILE_MIN);
+      expect(r.length).toBeLessThanOrEqual(layout.inner);
+      expect(r.size).toBe(layout.hand);
+    }
+  });
+
+  it("locks in the sideways hand sizes and SE four-kong fit", () => {
+    expect(se.hand).toBe(41);
+    expect(pro15.hand).toBe(46);
+    expect(proMax.hand).toBe(52);
+    const r = rowFit(se, kongs(4));
+    expect(r.size).toBe(36);
+    expect(r.above).toBe(false);
+  });
+
+  it("fits the hand-computed row length on SE for 0 to 4 pungs", () => {
+    for (let k = 0; k <= 4; k++) {
+      const run = pungs(k);
+      const r = rowFit(se, run);
+      const length = ROW_PLATE + ROW_GAP + (14 - 3 * k) * r.size + (13 - 3 * k) * HAND_GAP + DRAWN_GAP + (k ? meldLength(run, r.meld) + ROW_GAP : 0);
+      expect(length).toBeLessThanOrEqual(se.inner);
+    }
+  });
+
+  it("moves melds above on a narrow width without shrinking the hand below its layout size", () => {
+    const layout = tableLayout(540, 300, true);
+    const r = rowFit(layout, kongs(4));
+    expect(r.above).toBe(true);
+    expect(r.size).toBe(layout.hand);
+  });
+
+  it("lays out sideways tables with wide side columns while leaving upright tables unchanged", () => {
+    for (const [, layout] of phones) {
+      expect(layout.oneRow).toBe(true);
+      expect(layout.handTwo).toBe(layout.hand);
+      expect(layout.side).toBe(SIDE_COLUMN_WIDE);
+      expect(layout.centre).toBe(layout.inner - 2 * (SIDE_COLUMN_WIDE + TABLE_GAP));
+    }
+    expect(tableLayout(375, 667).side).toBe(SIDE_COLUMN);
+  });
+
+  it("splits three melds into halves of two and one", () => {
+    const meld = { tiles: [0, 1, 2], from: null, claimed: null, concealed: false };
+    const [first, second] = meldHalves([meld, meld, meld], 1, 0);
+    expect(first.melds).toBe(2);
+    expect(second.melds).toBe(1);
+    expect(first.tiles + second.tiles).toBe(9);
+  });
+
+  it("sizes sideways melds and lets four pungs use two columns", () => {
+    const empty = { tiles: 0, melds: 0, sideways: 0 };
+    const noneSize = meldSizeSideways({ layout: se, height: 240, acrossLength: 200, across: empty, left: [empty, empty], right: [empty, empty] });
+    expect(noneSize).toBeGreaterThanOrEqual(8);
+    expect(noneSize).toBeLessThanOrEqual(40);
+    const twoPungs = pungs(2);
+    const leftSize = meldSizeSideways({ layout: se, height: 240, acrossLength: 200, across: empty, left: [twoPungs, twoPungs], right: [empty, empty] });
+    expect(leftSize).toBeGreaterThanOrEqual(12);
+    expect(leftSize).toBeLessThanOrEqual(noneSize);
   });
 });

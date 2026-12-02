@@ -1,0 +1,110 @@
+appId: au.org.sow.theshed
+# This flow tells Maestro the device is sideways while the table is open.
+# Upright at the start and at the end, even when a step fails, so the next
+# flow on the shared simulator reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+# The mahjong table on its side, from the made-up tables at
+# `?preview=mahjong-…-sideways` (src/world/mahjong/preview.ts), which turn the
+# app to landscape themselves: the simulator never turns an app for a device
+# turn (see games-landscape), so following the phone is checked on a phone.
+# Your turn with a drawn tile (and a tile picked), a discard to pung, two
+# melds of yours, and watching; then ✕ leaves and the app is upright again.
+# Screenshots only: read them. The simulator saves every frame in portrait
+# pixels, so the table looks turned in the file. Your hand is one row along
+# the long edge with your plate and melds beside it, clear of the Dynamic
+# Island and the home bar; B and the clock sit in the top bar.
+# Either way up, a tapped tile brings the Discard button, the middle of the
+# table is a small wall (no count) and the stakes are in the top bar.
+- openLink: "theshedmobile://world?preview=mahjong-turn"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-table
+    timeout: 60000
+- assertVisible:
+    id: mahjong-stakes
+- assertVisible:
+    id: mahjong-compass
+- tapOn:
+    id: "mahjong-tile-.*"
+    index: 2
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: mahjong-discard
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-picked-upright"
+- openLink: "theshedmobile://world?preview=mahjong-turn-sideways"
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: mahjong-table
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-chat
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-turn"
+# The same made-up hand as upright, so its third tile is still picked: picking the fourth moves the pick.
+# The fourth is the second 5 of dots, tile 17 (src/world/mahjong/preview.ts), and a picked tile says so in its name.
+- tapOn:
+    id: "mahjong-tile-.*"
+    index: 3
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: mahjong-tile-17
+      text: ".*, picked"
+    timeout: 5000
+- assertVisible:
+    id: mahjong-discard
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-picked"
+- openLink: "theshedmobile://world?preview=mahjong-pung-sideways"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-claim-pong
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-pung"
+- openLink: "theshedmobile://world?preview=mahjong-melds-sideways"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-melds-bottom
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-melds"
+- openLink: "theshedmobile://world?preview=mahjong-watch-sideways"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-watching
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-watch"
+# ✕ closes the made-up table: the app turns upright and the World is back.
+- tapOn:
+    id: mahjong-leave
+    retryTapIfNoChange: false
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- assertNotVisible:
+    id: mahjong-watching
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-mahjong-landscape-upright-again"

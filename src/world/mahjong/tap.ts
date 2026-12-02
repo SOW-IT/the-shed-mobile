@@ -59,9 +59,31 @@ export const mahjongTags = (tables: readonly TableSummary[]) => {
   return tags;
 };
 
-const SLIDE_TO_DISCARD = 40;
+/** A slide up this far (points) picks a tile: a nudge, more than a finger's wobble on a tap. */
+export const SLIDE_TO_PICK = 14;
+/** A slide up this far throws the tile out: about a tile's height, clearly more than a nudge. */
+export const SLIDE_TO_DISCARD = 52;
 
 export const isSlideUp = (dx: number, dy: number) => dy <= -SLIDE_TO_DISCARD && Math.abs(dy) > Math.abs(dx) * 1.5;
+
+/**
+ * What letting go of a slid tile does: a slide well up discards it, a
+ * nudge up picks it, any slide down puts it back. A slide mostly sideways
+ * does nothing (the hand's scrub has it instead).
+ */
+export const slideAction = (dx: number, dy: number): "discard" | "pick" | "unpick" | null => {
+  if (isSlideUp(dx, dy)) return "discard";
+  if (dy <= -SLIDE_TO_PICK && Math.abs(dy) >= Math.abs(dx)) return "pick";
+  if (isSlideDown(dx, dy)) return "unpick";
+  return null;
+};
+
+/**
+ * A tap on a tile of yours on your turn: it picks the tile, or puts it back
+ * when it's the one already picked. A tap never discards (the Discard
+ * button does, or a slide up).
+ */
+export const tapPick = (selected: number | null, tile: number) => (selected === tile ? null : tile);
 
 /**
  * A tile being dragged up or down: either way the drag is the tile's, so it
