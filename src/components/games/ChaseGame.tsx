@@ -31,7 +31,7 @@ import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { FARMER, JOSH_QUEK, WILFRED, type Look } from "@shared/world";
 import { hasSkia } from "@/lib/skia";
 import { chaseStageKind, type StageKind } from "@/lib/games/chaseRenderer";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { hapticSelect } from "@/components/ui";
 import { ControlsChoice } from "./ControlsChoice";

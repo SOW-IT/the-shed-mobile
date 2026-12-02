@@ -21,7 +21,7 @@ export const towardGround = (reading: Gravity, os: string): Gravity =>
  * read "portrait"; the sideways ones are here so a landscape game can steer
  * by tilt with the same zero.
  */
-export type ScreenTurn = "portrait" | "top-left" | "top-right";
+type ScreenTurn = "portrait" | "top-left" | "top-right";
 
 /** The screen's right, as the player sees it, in the phone's own axes. */
 const SCREEN_RIGHT: Record<ScreenTurn, (g: Gravity) => number> = {
