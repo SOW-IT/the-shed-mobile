@@ -94,6 +94,13 @@ describe("drifting", () => {
     expect(moved.laneX).toBe(1);
   });
 
+  test("when the tilt stops mid-run, swipes steer again from the lane it held", () => {
+    const tilted = hold(onRows([]), -1, 1);
+    expect(tilted.lane).toBe(-1);
+    const touch = withDrift(tilted, null);
+    expect(swipe(touch, "right").lane).toBe(0);
+  });
+
   test("between two lanes you're in both: a wall in either one stops you", () => {
     const between = { laneX: 0.5, y: 0, slideFor: 0, hit: [] };
     expect(hitAt(between, [row("wall", 10, [false, true, false])], 9.9, 10.1)?.kind).toBe("crash");
