@@ -211,3 +211,31 @@ export const landscapeShots = (dir) =>
     return width > height;
   });
 
+
+const ENTITIES = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&amp;": "&" };
+
+/**
+ * One line on why a smoke attempt failed, for the job summary, even when
+ * Maestro died before writing its report. `report` is the JUnit report (or
+ * ""), `log` Maestro's own output, `code` its exit code, and `timedOut` true
+ * when the attempt ran past `minutes` and was stopped.
+ */
+export const failureReason = ({ report = "", log = "", code, timedOut = false, minutes }) => {
+  if (timedOut) return `Maestro ran past ${minutes} minutes and was stopped, so the attempt has no report`;
+  const failure = report.match(/<failure[^>]*>([^<]*)/)?.[1]?.trim();
+  if (failure) {
+    const text = failure.replace(/&(?:lt|gt|quot|apos|amp);/g, (entity) => ENTITIES[entity]);
+    // The driver's HTTP server on the simulator went away mid-flow.
+    return /Failed to connect to \/?127\.0\.0\.1/.test(text) ? `${text} (Maestro's iOS driver stopped answering)` : text;
+  }
+  if (log.includes("iOS driver not ready in time")) {
+    return "Maestro's iOS driver didn't start on the simulator in time, so the app was never opened (no Maestro report)";
+  }
+  const last = log
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /(?:Exception|Error)\b/.test(line) && !line.startsWith("at "))
+    .at(-1);
+  if (last) return `Maestro stopped with no report: ${last.slice(0, 300)}`;
+  return `Maestro exited with code ${code} and wrote no report`;
+};
