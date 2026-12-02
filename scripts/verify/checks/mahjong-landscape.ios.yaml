@@ -134,6 +134,10 @@ onFlowComplete:
 - tapOn:
     id: mahjong-option-landscape
     retryTapIfNoChange: false
+# The app has turned itself to landscape: tell Maestro, so it finds things where the app now draws them (see games-landscape).
+- waitForAnimationToEnd:
+    timeout: 3000
+- setOrientation: LANDSCAPE_LEFT
 - tapOn:
     id: mahjong-options-x
     retryTapIfNoChange: false
@@ -166,6 +170,7 @@ onFlowComplete:
 - tapOn:
     id: mahjong-leave
     retryTapIfNoChange: false
+- setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible:
       id: world-title
