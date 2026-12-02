@@ -346,7 +346,7 @@ const settingDesktop = async () => {
     await page.screenshot({ path: `${OUT}/mahjong-landscape-setting-desktop.png` });
     // A tall desktop window isn't turned either, so the table stays upright and keeps the World's chat bar.
     await page.setViewportSize({ width: 800, height: 1100 });
-    await page.waitForTimeout(300);
+    await still(page);
     if (await page.getByTestId("mahjong-turned").count()) failures.push(`${name}: a tall desktop window is drawn turned`);
     if (!(await page.getByPlaceholder(CHAT_BOX).isVisible())) failures.push(`${name}: no chat bar in a tall desktop window`);
     await page.screenshot({ path: `${OUT}/mahjong-landscape-setting-desktop-tall.png` });
