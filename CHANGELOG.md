@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.103] - 2026-12-02
+
+### Fixed
+- **Sitting at the garden table.** On the side chairs you sit on the seat again, not above it: your trousers (or skirt, dress or top) show, and your legs rest along the seat and go under the table top, with your feet still under the table.
+
 ## [2.14.102] - 2026-12-02
 
 ### Fixed
