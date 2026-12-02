@@ -8,8 +8,9 @@ appId: au.org.sow.theshed
 #
 # Tapping plot 5's target walks you there and opens its sheet (Plant, or its
 # card), which is closed again. A bubble lasts 8 s and hiding the keyboard
-# takes Maestro about 15 s, so the shot is taken once the bubble has grown
-# in (1.5 s), before the keyboard is put away.
+# takes Maestro about 15 s, so the shot is taken straight after sending,
+# before the keyboard is put away. With a 2 s cap on the send tap the shot
+# caught the bubble already fading, and 1.5 s more found it gone.
 # The World never settles, so taps cap their wait at 2 s (see backyard-chat).
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
@@ -60,12 +61,11 @@ appId: au.org.sow.theshed
     id: world-chat-input
     waitToSettleTimeoutMs: 2000
 - inputText: "Has anyone seen how much the plots behind me cost these days"
+# The send tap waits only 0.5 s for the World to settle (it never does),
+# so the shot catches the bubble before it fades.
 - tapOn:
     id: world-send
-    waitToSettleTimeoutMs: 2000
-# The bubble grows in: the World never settles, so this waits the whole 1.5 s.
-- waitForAnimationToEnd:
-    timeout: 1500
+    waitToSettleTimeoutMs: 500
 - takeScreenshot: "${OUT}/check-farm-chat-over-prices-said"
 - extendedWaitUntil:
     visible: "(?i)You said Has anyone seen how much the plots behind me cost these days.*"
