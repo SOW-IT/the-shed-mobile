@@ -26,7 +26,7 @@ const failures = [];
 try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
-  await page.goto(`${BASE}/home?storeBuild=64`);
+  await page.goto(`${BASE}/calendar?storeBuild=64`);
   // The signed-in app has drawn its screen and settled, by when the update
   // check would have answered had it been asked.
   await page.getByRole("tab").first().waitFor({ timeout: 30_000 }).catch(() => {});

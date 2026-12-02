@@ -389,7 +389,7 @@
     },
     "app-update": {
       "files": ["scripts/verify/checks/update-blocker.*"],
-      "routes": ["/home"],
+      "routes": ["/calendar"],
       "checks": ["update-blocker"]
     }
   },
