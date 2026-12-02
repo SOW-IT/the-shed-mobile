@@ -86,7 +86,8 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   the App Store really has live (`storeLive`, looked up hourly from Apple's
   public lookup by `appInstalls:checkStoreVersions`), or on Android, which
   has no dependable lookup, the recommended version set by hand; minimum
-  versions are set by hand; and `latestOta`, which follows each production
+  versions and the minimum store build (see "Forcing phones onto a new
+  store build") are set by hand; and `latestOta`, which follows each production
   over-the-air update, only makes apps that ask with `ota: true` check for
   that update at once, never offer the store), and app errors
   reported to the
@@ -499,6 +500,53 @@ A runtime that is main's own (the new build is out and matches) or that no
 EAS build has is skipped with a warning, so a value left in the variable does
 no harm. To try it without reaching anyone, run the workflow by hand with a
 **test_channel** such as `legacy-test`: no installed build listens to it.
+
+### Forcing phones onto a new store build
+
+A **minimum store build** per platform sends every install on an older store
+build to the store with the full-screen "Update The SHED" blocker, whatever
+over-the-air version it runs. (`minimum` can't: an update raises the version
+an old build reports.) The app knows its build from native values an update
+can't change: the iOS build number, and on Android the build's runtime
+version looked up in `ANDROID_BUILDS_BY_RUNTIME` (`shared/appLinks.ts`).
+Dev, staging and preview builds and the web app never report a build, and a
+build the app can't recognise is never blocked. The staging app has no store
+to send anyone to and never asks.
+
+- **iOS** waits for the App Store: the minimum is enforced only once the hourly
+  lookup shows the version that build shipped with live
+  (`IOS_STORE_BUILDS`), so it can be set as soon as the build is submitted.
+- **Android** has no lookup, so it's enforced as soon as it's set: set it only
+  once the Play release is live for everyone (100% rollout).
+- A new store build goes in `IOS_STORE_BUILDS` or `ANDROID_BUILDS_BY_RUNTIME`
+  (its runtime) before it can be a minimum; `setUpdatePolicy` refuses one the
+  app couldn't recognise.
+
+Run these from a checkout of `main` (they're production commands):
+
+```bash
+# How many installs seen in the last 30 days are on each build (build null:
+# an app too old to say). The ones below the minimum are the phones it blocks.
+npx convex run --prod appInstalls:installsByBuild
+
+# iOS: send everything older than build 65 to the App Store, from when 2.14.90
+# is live there (safe to run before then).
+npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"ios","minimumBuild":65}'
+
+# Android: send everything older than build 59 to Google Play. Only once 59 is
+# live for everyone on Play.
+npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"android","minimumBuild":59}'
+
+# Lift it (open phones lose the blocker within seconds).
+npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"ios","minimumBuild":null}'
+npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"android","minimumBuild":null}'
+```
+
+A blocked phone sees "Update The SHED" and "This version of The SHED is no
+longer supported. Update in the App Store to keep using it." (Play Store on
+Android, or the policy's `message` when one is set), with one button that
+opens its store page. Once a platform's minimum is enforced, its older
+build's runtime can come out of `LEGACY_RUNTIME_VERSIONS`.
 
 ## Production backend + web hosting
 
