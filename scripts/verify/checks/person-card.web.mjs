@@ -63,11 +63,18 @@ const settled = (locator) =>
         tick();
       })
   );
+// The World opens where you last were, and the checks before this one share
+// the backend and accounts (farm-chat-over-prices leaves the admin in their
+// backyard, chapel-pews in the Chapel, home-furniture at home), so each
+// player goes to the Garden first, by the title's menu, which has the Garden
+// from every other place.
 const toGarden = async (page) => {
   if (await inGarden(page)) return;
-  const pad = page.getByRole("button", { name: "Go to The Garden", exact: true });
-  if ((await pad.count()) === 0) throw new Error(`not in the Garden and no way there from "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
-  await clickMiddle(page, pad.first());
+  await page.getByTestId("world-title").click();
+  await page.getByTestId("world-menu").waitFor();
+  const entry = page.getByTestId("world-menu-garden");
+  if ((await entry.count()) === 0) throw new Error(`not in the Garden and no Garden in the menu from "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
+  await entry.click();
   await page.waitForFunction(() => document.querySelector('[data-testid="world-title"]')?.getAttribute("aria-label")?.startsWith("Garden"), null, { timeout: 30_000 });
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
