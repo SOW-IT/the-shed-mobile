@@ -7,7 +7,17 @@ type Conn = string;
 
 const LOOK = randomLook(() => 0.5);
 
-const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; down?: { now: boolean } } = {}) => {
+type Gates = { join?: Promise<void>; save?: Promise<void> };
+
+const opened = () => {
+  let open = () => undefined as void;
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { gate, open };
+};
+
+const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; down?: { now: boolean }; gates?: Gates } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
@@ -29,9 +39,13 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
       if (token === "down") throw new Error("JWKS unavailable");
       return token.startsWith("ok:") ? token.slice(3) : null;
     },
-    join: async (userId) => (options.joined ? options.joined(userId) : { name: `Sweep ${userId}`, look: LOOK, level: 1, exp: 0, batch: 3, spoils: { "green-snail-shell": 2 } }),
+    join: async (userId) => {
+      await options.gates?.join;
+      return options.joined ? options.joined(userId) : { name: `Sweep ${userId}`, look: LOOK, level: 1, exp: 0, batch: 3, spoils: { "green-snail-shell": 2 } };
+    },
     save: async (userId, _map, claim) => {
       saves.push({ userId, claim });
+      await options.gates?.save;
       if (options.saved === "throw" || options.down?.now) throw new Error("Convex is down");
       if (options.saved === "rejected") return "rejected";
       return options.saved === false ? null : { level: 1, exp: claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
@@ -321,6 +335,35 @@ describe("the map room", () => {
     expect(room.waitingSaves).toBe(0);
     step();
     expect(room.ticking).toBe(false);
+  });
+
+  test("rejoining while a parked save is being retried keeps that save, and sends it before anything newer", async () => {
+    const down = { now: true };
+    const gates: Gates = {};
+    const { room, join, step, saves } = setup({ down, gates });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const parked = saves[0].claim.batch;
+    const joining = opened();
+    const saving = opened();
+    gates.join = joining.gate;
+    gates.save = saving.gate;
+    room.open("a2");
+    const hello = room.message("a2", JSON.stringify({ t: "hello", token: "ok:a" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step(10_000 / STEP_MS);
+    joining.open();
+    await hello;
+    saving.open();
+    await room.settled;
+    expect(room.people).toBe(1);
+    expect(room.waitingSaves).toBe(0);
+    down.now = false;
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const after = saves.slice(SAVE_TRIES * 2).map((s) => s.claim.batch);
+    expect(after).toEqual([parked, parked + 1]);
   });
 
   test("a save that fails doesn't stop the room", async () => {
