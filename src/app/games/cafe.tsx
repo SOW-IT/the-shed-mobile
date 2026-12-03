@@ -25,5 +25,7 @@ export default function CafeGamesScreen() {
   const onStay = useCallback(() => {
     held.current = null;
   }, []);
-  return <CafeTableGames onExit={exit} guard={{ asks, onStay }} preview={preview} />;
+  // Keyed on the preview: a link to another preview while this screen is open
+  // (the iOS checks open one after another) starts that game afresh.
+  return <CafeTableGames key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={preview} />;
 }
