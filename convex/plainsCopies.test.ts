@@ -18,7 +18,7 @@ afterEach(() => {
 
 type Admit = "admit" | "join";
 
-const copyOf = (t: T, map: PlainsMap, admit: Admit) => {
+const copyOf = (t: T, map: PlainsMap, admit: Admit, saving: { gate?: Promise<void> } = {}) => {
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
   const sent: { conn: string; message: ServerMessage }[] = [];
@@ -36,7 +36,10 @@ const copyOf = (t: T, map: PlainsMap, admit: Admit) => {
     verify: async (token) => token,
     join: async (userId) => await t.query(internal.plains.joinFor, { userId, map }),
     ...(admit === "admit" ? { admit: async (userId: string) => await t.mutation(internal.plains.admitFor, { userId, map }) } : {}),
-    save: async (userId, savedMap, claim) => (await t.mutation(internal.plains.saveFor, { userId, map: savedMap, ...claim })) ?? "rejected",
+    save: async (userId, savedMap, claim) => {
+      await saving.gate;
+      return (await t.mutation(internal.plains.saveFor, { userId, map: savedMap, ...claim })) ?? "rejected";
+    },
     seed: () => 7,
   });
   const step = (n: number) => {
@@ -89,6 +92,28 @@ const bothCopiesFightAndLeave = async (admit: Admit) => {
   return { t, one, two };
 };
 
+const crossMapsWhileTheOldSaveIsInFlight = async (admit: Admit) => {
+  const { t, userId } = await annaInThePlains();
+  let land = () => undefined as void;
+  const gate = new Promise<void>((resolve) => {
+    land = resolve;
+  });
+  const plains1 = copyOf(t, "plains1", admit, { gate });
+  await plains1.enter("phone", userId);
+  await plains1.killOne("phone", userId);
+  await plains1.room.message("phone", JSON.stringify({ t: "leave", fled: false }));
+  expect(plains1.closed).toEqual([{ conn: "phone", reason: "left" }]);
+  await asUser(t, ANNA).mutation(api.world.travel, { to: "plains2" });
+  const plains2 = copyOf(t, "plains2", admit);
+  await plains2.enter("phone", userId);
+  await plains2.killOne("phone", userId);
+  await plains2.room.message("phone", JSON.stringify({ t: "leave", fled: false }));
+  await plains2.room.settled;
+  land();
+  await plains1.room.settled;
+  return t;
+};
+
 describe("one account in two map copies", () => {
   test("both copies' kills count once each, though both rooms number their first batch 1", async () => {
     const { t } = await bothCopiesFightAndLeave("admit");
@@ -112,6 +137,11 @@ describe("one account in two map copies", () => {
     await one.room.settled;
     expect(one.closed).toEqual([]);
     expect(await profile(t)).toMatchObject({ kills: 1, visits: [expect.objectContaining({ visit: 1, batch: 1 })] });
+  });
+
+  test("crossing maps while the old map's last save is still in flight: the new map's first save and the old map's late one both count", async () => {
+    expect(await profile(await crossMapsWhileTheOldSaveIsInFlight("admit"))).toMatchObject({ kills: 2, visits: [expect.objectContaining({ map: "plains1", batch: 1 }), expect.objectContaining({ map: "plains2", batch: 1 })] });
+    expect(await profile(await crossMapsWhileTheOldSaveIsInFlight("join"))).toMatchObject({ kills: 1, batch: 1 });
   });
 
   test("the newer admission wins once it has saved: the older copy's next save still counts, then its socket is told it was replaced", async () => {
