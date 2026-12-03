@@ -234,7 +234,8 @@ const ringShots = async (page, label) => {
   const low = await ringSeconds(page);
   if (low > 8) failures.push(`${label}: the ring went red with ${low} s left, over a quarter of 30`);
   await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-red.png` });
-  await page.waitForTimeout(450);
+  // The pulse: the red ring dims and comes back (it's steady only with reduce motion).
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-testid="mahjong-timer-low"]')).opacity) < 0.6, null, { timeout: 5_000 }).catch(() => failures.push(`${label}: the red ring doesn't pulse`));
   await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-red-pulse.png` });
 };
 
