@@ -448,7 +448,7 @@ _Status:_ ✅ **(b)** (round 5).
 
 ➡️ Like furniture: field coins alone (about 50 by level 10) buy the first tier or two, and the top tier is a goal that game coins help reach. Numbers in round 6.
 
-_Status:_ ✅ **Yes** (round 5).
+_Status:_ ✅ **Yes** (round 5), then **changed by Q48** (round 6): swords cost 20 / 40 / 60, so prices sit at the fields' scale.
 
 ---
 
@@ -497,6 +497,87 @@ _Status:_ ✅ **No** (round 5): "no". Read as gear is never lost; confirmed in r
 ➡️ (c) only: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest in PR 3.
 
 _Status:_ ✅ **(c)** (round 5).
+
+### Round 6
+
+❓ **Q46** - **Names and slots**:
+
+| Lv. | Sword | Helmet | Body armour |
+| --- | --- | --- | --- |
+| 1 | Starter sword (free) | Leather cap | Padded tunic |
+| 3 | Bronze sword | Bronze helmet | Bronze mail |
+| 6 | Iron sword | Iron helmet | Iron mail |
+| 9 | Steel sword | Steel helmet | Steel plate |
+
+The Starter sword is always yours, can't be sold, and the sword slot is never empty. Helmet and body armour can be left empty.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes, plus** (round 6): "yes, snails can rarely drop a sword". The drop's details are Q55.
+
+---
+
+❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 4 and body armour 1 / 2 / 4 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 6-8. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind.
+
+➡️ Yes, tuned on staging.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q48** - **Prices** (furniture scale, Q39): sword free / 50 / 90 / 150, helmet 15 / 30 / 55 / 90, body armour 25 / 45 / 80 / 130 at Lv. 1 / 3 / 6 / 9.
+
+➡️ Yes.
+
+_Status:_ ✅ **Changed** (round 6): "lvl 3 sword is 20, and lvl 6 is 40, lvl 9 is 60, lvl 3 helmet and body armour can be cheaper as well". Swords are 20 / 40 / 60, so prices sit at the fields' scale rather than furniture's (Q39 moves with it). The armour table is redone in Q56.
+
+---
+
+❓ **Q49** - **Level requirements**: buy any piece any time, equip only at its level ("Lv. 6 to equip", Equip greyed out until then).
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q50** - **How gear looks**: drawn only in the Plains and Forest (Q28). The blade's colour shows the tier (bronze, grey iron, bright steel with a gold guard). The helmet replaces your hat in a map. Body armour is a tinted vest over your shirt. Everyone in the map room sees your gear: the room sends each fighter's item ids when they join, not every tick.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q51** - **Wilfred's shop**: tapping Wilfred opens the same shop panel as Josh's, with tabs **Swords**, **Armour** and **Sell**. An item card shows its picture, name, "Lv. 6", its stat ("Damage 13-17" or "Defence 3") with ▲ or ▼ against what you wear, its price and Buy. Once owned the button becomes **Equip**, or **Equipped**. Sell lists spoil stacks (one at a time, or Sell all) and then gear you own but don't wear, each "Sell for N". He trades only while you're in the Garden.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q52** - **Your gear inside the Plains**: the HUD's bag counter opens a read-only card of the Fields tab: spoils, what you wear and your stats.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q53** - **Older apps**: apps from before PR 3 show no Wilfred, no Fields tab and no gear. The room still applies your equipped gear's stats (it reads them from Convex), while an old app draws everyone with the Starter sword and no armour.
+
+➡️ Yes, acceptable.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q54** - **Confirming Q44**: gear is never lost or worn out; dying costs only EXP.
+
+➡️ Yes.
+
+_Status:_ ✅ **Confirmed** (round 6): "gear is never lost, dying only costs exp".
 
 ## Next agent: start here
 
