@@ -15,6 +15,7 @@
     ".coderabbit.yaml",
     ".greptile/**",
     "knip.jsonc",
+    "plains-server/.gitignore",
     "eslint-suppressions.json",
     "skills-lock.json",
     "vitest.config.ts",
