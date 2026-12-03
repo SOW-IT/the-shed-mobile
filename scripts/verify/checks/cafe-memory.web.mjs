@@ -73,6 +73,7 @@ try {
     page.setDefaultTimeout(TIMEOUT_MS);
     await signIn(page);
     await run(page, async ({ id, shows, expect, text, label, faceDown }) => {
+      const boardTops = [];
       for (const preview of PREVIEWS) {
         await page.goto(`${BASE}/games/cafe?preview=${preview}`);
         await expect(`${name} ${preview}: the board shows`, shows(id("cafe-board-memory"), 30_000));
@@ -80,7 +81,7 @@ try {
         if (preview === "memory") await expect(`${name} ${preview}: the first card of the turn is face up`, Promise.resolve((await label(3)).includes("turned over")));
         if (preview === "memory-pair") await expect(`${name} ${preview}: the note says go again`, Promise.resolve((await text("cafe-local-pass")) === "You found a pair: go again."));
         if (preview === "memory-miss") {
-          await expect(`${name} ${preview}: the note says no match`, Promise.resolve(/no match\.$/.test(await text("cafe-local-pass"))));
+          await expect(`${name} ${preview}: no note on a miss`, Promise.resolve((await page.getByTestId("cafe-local-pass").count()) === 0));
           await expect(`${name} ${preview}: the two cards are back face down`, Promise.resolve((await label(1)).includes("face down") && (await label(4)).includes("face down")));
         }
         if (preview === "memory-end") {
@@ -88,8 +89,10 @@ try {
           await expect(`${name} ${preview}: the end card has the pairs`, Promise.resolve(/5–7/.test(await text("cafe-local-result"))));
           await expect(`${name} ${preview}: every card is face up`, Promise.resolve((await faceDown()).length === 0));
         }
+        if (preview !== "memory-end") boardTops.push((await id("cafe-board-memory").boundingBox())?.y);
         await page.screenshot({ path: `${OUT}/${name}-${preview}.png`, fullPage: true });
       }
+      await expect(`${name}: the board sits at the same height whether a pair was found, missed or neither`, Promise.resolve(boardTops.length === 3 && boardTops.every((y) => y !== undefined && y === boardTops[0])));
       const box = await id("cafe-board-memory").boundingBox();
       await expect(`${name}: the board fits the width`, Promise.resolve(box !== null && box.x >= 0 && box.x + box.width <= viewport.width));
       const card = await id("cafe-card-0").boundingBox();
@@ -111,6 +114,8 @@ try {
     await expect("bot: Memory Match is offered against the Bot", shows(id("cafe-local-memoryMatch")));
     await id("cafe-local-memoryMatch").click();
     await id("cafe-board-memory").waitFor();
+    const boardTop = async () => (await id("cafe-board-memory").boundingBox())?.y;
+    const startTop = await boardTop();
     await expect("bot: every card starts face down", Promise.resolve((await faceDown()).length === CARDS));
     // A finger on a card outlines it before letting go.
     const { x, y } = await centre("cafe-card-5");
@@ -142,12 +147,15 @@ try {
       if (turn === 0) await page.screenshot({ path: `${OUT}/bot-second-card.png` });
       if ((await label(first)).includes("your pair")) {
         await expect("bot: a pair stays up and it's my turn again", Promise.resolve((await label(second)).includes("your pair") && (await text("cafe-local-turn")) === "Your turn"));
+        await expect("bot: the pair's note leaves the board where it was", Promise.resolve(startTop !== undefined && (await boardTop()) === startTop));
       } else missed = [first, second];
     }
     await expect("bot: two cards that differ came up", Promise.resolve(missed !== null));
     if (missed) {
       const [a, b] = missed;
       await expect("bot: two that differ show for a moment", Promise.resolve((await label(b)).includes("no match")));
+      await expect("bot: a miss gets no note", Promise.resolve((await id("cafe-local-pass").count()) === 0));
+      await expect("bot: a miss leaves the board where it was", Promise.resolve(startTop !== undefined && (await boardTop()) === startTop));
       await expect("bot: then it's the Bot's", turnSays("Bot's turn"));
       await page.clock.runFor(1_500);
       await expect("bot: and they turn back", Promise.resolve((await label(a)).includes("face down") && (await label(b)).includes("face down")));
@@ -159,6 +167,7 @@ try {
       }
       await expect("bot: the Bot takes its turn", Promise.resolve(replied));
       await page.clock.runFor(2_000);
+      await expect("bot: the board is still where it started after the Bot's turn", Promise.resolve(startTop !== undefined && (await boardTop()) === startTop));
       await page.screenshot({ path: `${OUT}/bot-replied.png` });
     }
     await page.clock.resume();

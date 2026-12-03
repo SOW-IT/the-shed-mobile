@@ -212,7 +212,16 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
           </Text>
         </View>
       ) : null}
-      {passNote ? (
+      {live && game.kind === "memoryMatch" ? (
+        // Memory Match's note comes and goes every turn, so its line is always kept: the board never moves.
+        <View style={styles.noteSlot} testID="cafe-local-note-slot">
+          {passNote ? (
+            <Text style={[styles.passNote, styles.slotNote, { color: c.muted }]} numberOfLines={1} accessibilityLiveRegion="polite" testID="cafe-local-pass">
+              {passNote}
+            </Text>
+          ) : null}
+        </View>
+      ) : passNote ? (
         <Text style={[styles.passNote, { color: c.muted }]} accessibilityLiveRegion="polite" testID="cafe-local-pass">
           {passNote}
         </Text>
@@ -398,6 +407,8 @@ const styles = StyleSheet.create({
   passText: { fontFamily: fonts.display, fontSize: 16 },
   lead: { fontSize: 13, fontWeight: "600" },
   passNote: { textAlign: "center", fontSize: 13, fontWeight: "700" },
+  noteSlot: { height: 18, justifyContent: "center" },
+  slotNote: { lineHeight: 18 },
   segments: { flexDirection: "row", padding: 3, gap: 3, borderRadius: 24, borderWidth: 1 },
   segment: { flex: 1, minHeight: 44, borderRadius: 21, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
   segmentText: { fontFamily: fonts.display, fontSize: 14, letterSpacing: -0.15 },

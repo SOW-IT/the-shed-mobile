@@ -1,0 +1,37 @@
+appId: au.org.sow.theshed
+---
+# Memory Match keeps its board still between turns: a turn with one card up
+# (no note), a pair just found ("go again" note) and a miss just turned back
+# (no note). Screenshots only for the board's height: read the three and the
+# board's top edge is on the same pixel row in each. The web half
+# (cafe-memory.web.mjs) measures it.
+- openLink: "theshedmobile://games/cafe?preview=memory"
+- extendedWaitUntil:
+    visible:
+      id: cafe-board-memory
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible:
+    id: cafe-local-pass
+- takeScreenshot: "${OUT}/check-cafe-memory-turn"
+- openLink: "theshedmobile://games/cafe?preview=memory-pair"
+- extendedWaitUntil:
+    visible:
+      id: cafe-local-pass
+      text: "You found a pair: go again."
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-memory-pair"
+- openLink: "theshedmobile://games/cafe?preview=memory-miss"
+# The pair's note going is how this knows the miss has opened: a miss has none.
+- extendedWaitUntil:
+    notVisible:
+      id: cafe-local-pass
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible:
+    id: cafe-board-memory
+- takeScreenshot: "${OUT}/check-cafe-memory-miss"
