@@ -48,8 +48,10 @@ export const LevelUpBurst = ({ cam, at, level, age }: { cam: PlainsCamera; at: {
         );
       })}
       <View style={[styles.label, { left: head.x - 100, top: head.y - 0.9 * k - 30 * easeOut(t), opacity: Math.min(1, fade * 1.5) }]}>
-        <Text style={styles.title}>Level up!</Text>
-        <Text style={styles.level}>{`Lv. ${level}`}</Text>
+        <View style={styles.pill}>
+          <Text style={styles.title}>Level up!</Text>
+          <Text style={styles.level}>{`Lv. ${level}`}</Text>
+        </View>
       </View>
     </View>
   );
@@ -64,6 +66,7 @@ const styles = StyleSheet.create({
   ring: { position: "absolute", borderWidth: 3, borderColor: colours.burst },
   ray: { position: "absolute", backgroundColor: colours.burst },
   label: { position: "absolute", width: 200, alignItems: "center" },
+  pill: { alignItems: "center", paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, backgroundColor: colours.textShadow },
   title: { color: colours.burst, fontSize: 20, fontWeight: "900", ...shadow },
   level: { color: colours.burstCore, fontSize: 14, fontWeight: "900", ...shadow },
 });

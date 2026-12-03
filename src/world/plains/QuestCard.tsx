@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   questTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   questTitle: { color: garden.ink, fontSize: 15, fontWeight: "800" },
   rewards: { flexDirection: "row", gap: 4, flexShrink: 0 },
-  rewardExp: { backgroundColor: hud.primarySoft },
+  rewardExp: { backgroundColor: hud.primary },
   mapHeading: { color: garden.ink, fontSize: 12, fontWeight: "800", opacity: 0.75, marginTop: 4 },
   reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
   rewardText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },

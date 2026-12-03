@@ -617,13 +617,13 @@ const SignpostView = ({ cam, sign, mark, now }: { cam: PlainsCamera; sign: Signp
   const foot = cam.project([sign.x, 0, sign.z]);
   const k = cam.k;
   const post = { width: 0.12 * k, height: 1.1 * k };
-  const board = { width: 0.95 * k, height: 0.5 * k };
+  const board = { width: 1.5 * k, height: 0.42 * k };
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`plains-signpost-${sign.quests}`}>
       <View style={[styles.shadow, { left: foot.x - 0.35 * k, top: foot.y - 0.07 * k, width: 0.7 * k, height: 0.14 * k, borderRadius: k }]} />
       <View style={[styles.signPost, { left: foot.x - post.width / 2, top: foot.y - post.height, width: post.width, height: post.height }]} />
       <View style={[styles.signBoard, { left: foot.x - board.width / 2, top: foot.y - post.height - 0.1 * k, width: board.width, height: board.height, borderRadius: 0.06 * k }]}>
-        <Text style={[styles.signText, { fontSize: Math.max(8, 0.16 * k) }]} numberOfLines={1}>
+        <Text style={[styles.signText, { fontSize: Math.max(8, 0.15 * k) }]} numberOfLines={1}>
           {PLAINS[sign.quests].title}
         </Text>
       </View>
