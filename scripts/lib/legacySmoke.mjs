@@ -176,8 +176,28 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
       "    element:",
       `      id: ${yaml(`games-open-${game}`)}`,
       "    timeout: 30000",
+      // On the CI Mac a tap while the list is still settling (it has just
+      // been pushed over the World) can do nothing: 2.14.124's run
+      // 47046778853 tapped Shooter in both attempts, the app got the touch,
+      // and the list stayed. So let it settle, and if the list is still
+      // there after the tap (a game covers it), tap once more. A game that
+      // really doesn't open still fails below.
+      "- waitForAnimationToEnd:",
+      "    timeout: 3000",
       "- tapOn:",
       `    id: ${yaml(`games-open-${game}`)}`,
+      "- extendedWaitUntil:",
+      "    visible:",
+      '      text: "Back to the games"',
+      "    timeout: 15000",
+      "    optional: true",
+      "- runFlow:",
+      "    when:",
+      "      visible:",
+      `        id: ${yaml(`games-open-${game}`)}`,
+      "    commands:",
+      "      - tapOn:",
+      `          id: ${yaml(`games-open-${game}`)}`,
       ...arrive(byText("Back to the games")),
       "- waitForAnimationToEnd:",
       "    timeout: 3000",

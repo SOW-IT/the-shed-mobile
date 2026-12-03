@@ -1,4 +1,4 @@
-import { botName } from "@shared/mahjong/table";
+import { botName, CLAIM_SECONDS, TURN_SECONDS } from "@shared/mahjong/table";
 import type { HandView, MeldView, SeatView } from "@shared/mahjong/view";
 import type { MahjongSeatView } from "./useMahjong";
 
@@ -6,9 +6,10 @@ import type { MahjongSeatView } from "./useMahjong";
  * Made-up hands for `/world?preview=mahjong-…`, so the table can be looked
  * at (and turned on its side) without a game on the backend: your turn
  * with a tile just drawn, a discard you can pung, your turn with two melds
- * shown, and watching. Every seat but yours is a bot; nothing is sent.
+ * shown, watching, and the hand over (you won it, self-drawn, with its breakdown).
+ * Every seat but yours is a bot; nothing is sent. The hand over has full piles, 22 let go by each seat.
  */
-const MAHJONG_PREVIEWS = ["mahjong-turn", "mahjong-pung", "mahjong-melds", "mahjong-watch"] as const;
+const MAHJONG_PREVIEWS = ["mahjong-turn", "mahjong-pung", "mahjong-melds", "mahjong-watch", "mahjong-over"] as const;
 export type MahjongPreview = (typeof MAHJONG_PREVIEWS)[number];
 
 /**
@@ -54,7 +55,8 @@ export const previewTable = (kind: MahjongPreview, now: number) => {
   const handNo = MAHJONG_PREVIEWS.indexOf(kind) + 1;
   const step = 40 + handNo;
   const watching = kind === "mahjong-watch";
-  const withMelds = kind === "mahjong-melds" || watching;
+  const over = kind === "mahjong-over";
+  const withMelds = kind === "mahjong-melds" || watching || over;
   // Discards first, so the hands below get the other copies.
   const discards = [take(N, S(1), P(9), W, M(9), GREEN), take(WHITE, M(1), S(4), P(1), N), take(E, P(2), S(5), M(7), WHITE, RED), take(W, S(2), M(2), P(8), N)];
   const pungTile = take(P(5))[0];
@@ -72,6 +74,12 @@ export const previewTable = (kind: MahjongPreview, now: number) => {
   const held = withMelds ? take(P(1), P(2), P(3), S(7), S(8), E, E) : take(P(1), P(2), P(3), P(5), P(5), S(7), S(8), S(9), M(3), M(4), E, E, WHITE);
   const drawn = kind === "mahjong-pung" ? null : take(withMelds ? S(6) : M(6))[0];
   const myHand = drawn === null ? held : [...held, drawn];
+  // The hand over: the wall nearly all let go, as at the end of a long hand, so the piles are full (22 each).
+  if (over) {
+    const used = new Set([...discards.flat(), pungTile, ...melds.flat().flatMap((mv) => mv.tiles), ...myHand]);
+    const rest = Array.from({ length: 136 }, (_, id) => id).filter((id) => !used.has(id));
+    for (let seat = 0; seat < 4; seat++) discards[seat] = [...discards[seat], ...rest.splice(0, 22 - discards[seat].length)];
+  }
   const concealedOf = (seat: number) => (seat === 0 ? myHand.length : 13 - 3 * melds[seat].length);
   const seats: SeatView[] = [0, 1, 2, 3].map((seat) => ({
     wind: seat,
@@ -82,18 +90,23 @@ export const previewTable = (kind: MahjongPreview, now: number) => {
   }));
   const claim = kind === "mahjong-pung";
   if (claim) seats[3].discards.push({ tile: pungTile });
-  const deadline = now + (claim ? 10_000 : 25_000);
+  // The whole of the time (the table's fallback, which the preview is given): the ring starts full.
+  const deadline = now + (claim ? CLAIM_SECONDS.fallback : TURN_SECONDS.fallback) * 1000;
   const hand: HandView = {
     step,
     dealer: 0,
     roundWind: 0,
     dice: [3, 4, 2],
     breakAt: 9,
-    wallLeft: 62,
+    wallLeft: over ? 0 : 62,
     seats,
-    stage: claim ? { kind: "claim", from: 3, tile: pungTile, deadline, rob: false } : { kind: "turn", seat: watching ? 1 : 0, deadline, claimed: false },
-    last: claim ? { kind: "discard", seat: 3, tile: pungTile, step } : watching ? { kind: "discard", seat: 0, tile: discards[0].at(-1) ?? 0, step } : { kind: "draw", seat: 0, step },
-    mine: watching ? null : { drawn, win: null, kongs: [], offer: claim ? { hu: false, pong: true, kong: false, chows: [] } : null, answered: false },
+    stage: over
+      ? { kind: "over", result: { kind: "win", winner: 0, from: null, tile: drawn ?? 0, lines: [{ id: "selfDrawn", faan: 1 }, { id: "dragonPong", faan: 1 }, { id: "seatWind", faan: 1 }], faan: 3, points: 8, pays: [1, 2, 3].map((from) => ({ from, to: 0, points: 8 })), hand: [...myHand].sort((a, b) => a - b) } }
+      : claim
+        ? { kind: "claim", from: 3, tile: pungTile, deadline, rob: false }
+        : { kind: "turn", seat: watching ? 1 : 0, deadline, claimed: false },
+    last: over ? { kind: "hu", seat: 0, tile: drawn ?? 0, step } : claim ? { kind: "discard", seat: 3, tile: pungTile, step } : watching ? { kind: "discard", seat: 0, tile: discards[0].at(-1) ?? 0, step } : { kind: "draw", seat: 0, step },
+    mine: watching || over ? null : { drawn, win: null, kongs: [], offer: claim ? { hu: false, pong: true, kong: false, chows: [] } : null, answered: false },
   };
   const seatViews: MahjongSeatView[] = [0, 1, 2, 3].map((seat) => ({
     kind: seat === 0 && !watching ? "human" : "bot",
@@ -106,5 +119,6 @@ export const previewTable = (kind: MahjongPreview, now: number) => {
     short: false,
     standIn: null,
   }));
-  return { hand, handNo, seats: seatViews, mySeat: watching ? null : 0 };
+  const settled = over ? { deltas: [24, -8, -8, -8], fromBank: [0, 0, 0, 0] } : null;
+  return { hand, handNo, seats: seatViews, mySeat: watching ? null : 0, settled };
 };

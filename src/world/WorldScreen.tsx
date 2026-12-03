@@ -52,7 +52,7 @@ import { useAnimals, useFarm, useMinuteClock } from "./useFarm";
 import { hud } from "./palette";
 import { popShadow } from "./popShadow";
 import type { HudAction } from "./PersonHud";
-import { PersonSheet } from "./Sheets";
+import { AwayProfileSheet, PersonSheet, type AwayPerson } from "./Sheets";
 import { NoticeBoardPanel } from "./NoticeBoard";
 import { PeoplePanel } from "./People";
 import { Bust, connectionLabel, DevotionalPromptDialog, LeaveDialog, placeLabel, WifiBars, WorldMenu, type MenuEntry } from "./Overlays";
@@ -386,6 +386,7 @@ export const WorldScreen = ({
   const [chatFresh, setChatFresh] = useState(0);
   const [person, setPerson] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ memberId: string; safetyOnly: boolean; name?: string; look?: Look; where?: string } | null>(null);
+  const [awaySheet, setAwaySheet] = useState<AwayPerson | null>(null);
   const [approach, setApproach] = useState<{ to: string; since: number; kind: AskKind } | null>(null);
   const [peopleOpen, setPeopleOpen] = useState(opening === "poke");
   const [placesOpen, setPlacesOpen] = useState(false);
@@ -1875,6 +1876,7 @@ export const WorldScreen = ({
         onClose={() => setCoinsOpen(false)}
       />
       {personSheet}
+      <AwayProfileSheet person={awaySheet} onClose={() => setAwaySheet(null)} />
       {/* Only once your look has loaded, so a draft never starts from a placeholder. */}
       {me ? <CharacterEditor
           visible={editing}
@@ -1892,6 +1894,12 @@ export const WorldScreen = ({
           setPeopleOpen(false);
           setPerson(null);
           setSheet({ memberId, safetyOnly: true, name, look, ...(where ? { where } : {}) });
+        }}
+        onAway={(away) => {
+          setPeopleOpen(false);
+          setPerson(null);
+          setSheet(null);
+          setAwaySheet(away);
         }}
         place={world.place}
         onInvite={invitePerson}

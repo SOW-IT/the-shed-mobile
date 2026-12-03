@@ -1,0 +1,53 @@
+appId: au.org.sow.theshed
+---
+# The People list opens the profile of someone who isn't in the World too:
+# `?sheet=poke` opens People with "Not here right now" open, and the first
+# person under In the app or Not here right now (seeded, scripts/lib/
+# sweepSeedData.mjs) opens a profile that says where they are, with no door,
+# invite or walk over. The web check (person-card.web.mjs) covers the rest:
+# the door, the request and invite cards, both away lists and Poke.
+- openLink: "theshedmobile://world?sheet=poke"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+# The World may already be open from another check, which reads ?sheet once.
+- runFlow:
+    when:
+      notVisible:
+        id: world-people-panel
+    commands:
+      - tapOn:
+          id: world-people
+          waitToSettleTimeoutMs: 2000
+      - tapOn:
+          id: world-offline-toggle
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: "world-away-.*"
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-person-card-people"
+- tapOn:
+    id: "world-away-.*"
+    index: 0
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-profile-away
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible:
+    id: world-profile-visit
+- assertNotVisible:
+    id: world-profile-walk
+- takeScreenshot: "${OUT}/check-person-card-away"
+- tapOn:
+    id: sheet-close
+- extendedWaitUntil:
+    notVisible:
+      id: world-profile-away
+    timeout: 10000

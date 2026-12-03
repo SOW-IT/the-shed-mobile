@@ -108,6 +108,29 @@ test("the mahjong table starts with the bigger hand (one row on a short screen) 
   expect(other.WORLD_SETTINGS.mahjongLabels.get()).toBe("off");
 });
 
+test("the mahjong table is on its side unless this device turned that off, and turning it off stays off", async () => {
+  const first = await fresh();
+  expect(first.WORLD_SETTINGS.mahjongLandscape.get()).toBe("on");
+  expect(saved.has("worldMahjongLandscape")).toBe(false);
+  first.WORLD_SETTINGS.mahjongLandscape.set("off");
+  await settle();
+  expect(saved.get("worldMahjongLandscape")).toBe("off");
+  const next = await fresh(Object.fromEntries(saved));
+  expect(next.WORLD_SETTINGS.mahjongLandscape.get()).toBe("off");
+  const before = await fresh({ worldMahjongLandscape: "off" });
+  expect(before.WORLD_SETTINGS.mahjongLandscape.get()).toBe("off");
+});
+
+test("A's and C's discards face you unless this device turned them to their seats", async () => {
+  const first = await fresh();
+  expect(first.WORLD_SETTINGS.mahjongSideTiles.get()).toBe("me");
+  first.WORLD_SETTINGS.mahjongSideTiles.set("owner");
+  await settle();
+  expect(saved.get("worldMahjongSideTiles")).toBe("owner");
+  expect((await fresh(Object.fromEntries(saved))).WORLD_SETTINGS.mahjongSideTiles.get()).toBe("owner");
+  expect((await fresh({ worldMahjongSideTiles: "sideways" })).WORLD_SETTINGS.mahjongSideTiles.get()).toBe("me");
+});
+
 test("anything else saved under a key is ignored", async () => {
   const { WORLD_SETTINGS } = await fresh({ worldNames: "nickname", worldPingMs: "maybe", worldMotion: "fast" });
   expect(WORLD_SETTINGS.names.get()).toBe("short");

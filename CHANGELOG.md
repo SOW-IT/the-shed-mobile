@@ -8,6 +8,28 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.126] - 2026-12-03
+
+### Fixed
+- 2.14.124 reaches phones on the older build: its smoke run tapped Shooter on the games list, the app got the touch, and the game didn't open, on both attempts. The bundle opens Shooter fine on the older build. The run now lets the games list settle before tapping a game, and taps once more if the list is still showing, so a tap the slow CI Mac drops no longer holds back an update.
+
+## [2.14.125] - 2026-12-03
+
+### Changed
+- Mahjong: "On its side" is on by default. A player who never changed it gets the sideways table; anyone who turned it off keeps it off.
+- Mahjong: the turn's timer is a ring in the middle of the wall, with the seconds left in its centre. It goes red and pulses with a quarter of the time left (a steady red with reduce motion or battery saver).
+- Mahjong: on its side, your discards and B's are one row each, and the middle of the table (the wall and the timer) is bigger.
+- Mahjong: A's and C's discards face you, upright. A new table option, "Side players' tiles face me", turns them back to their seats.
+
+### Fixed
+- Mahjong: on its side, the pop-up from tapping another player's plate or pile is no longer cut off at the bottom; it scrolls inside itself.
+- Mahjong: the pop-ups, the end-of-hand card, the options, the chat and the callouts are above every tile on the table: the wall and the side piles no longer draw over them.
+
+## [2.14.124] - 2026-12-03
+
+### Added
+- World: tap someone under "In the app" or "Not here right now" in People to open their profile, with their character, where they are, your games against them and their Café record. Poke and invite on their row work as before.
+
 ## [2.14.123] - 2026-12-03
 
 ### Changed
