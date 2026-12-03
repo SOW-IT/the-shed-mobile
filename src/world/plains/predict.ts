@@ -1,4 +1,4 @@
-import { inBounds, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
+import { inBounds, moveToward, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 import { WALK_SPEED } from "../../../shared/world";
 
@@ -20,15 +20,6 @@ export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.
 
 export const pushOwn = (own: Own, push: Push): Own => ({ ...own, push, walkTo: null });
 
-const stepToward = (from: Spot, to: Spot, distance: number): { at: Spot; arrived: boolean; heading: number | null } => {
-  const dx = to.x - from.x;
-  const dz = to.z - from.z;
-  const length = Math.hypot(dx, dz);
-  if (length < 1e-6) return { at: from, arrived: true, heading: null };
-  const step = Math.min(distance, length);
-  return { at: inBounds({ x: from.x + (dx / length) * step, z: from.z + (dz / length) * step }), arrived: step >= length, heading: Math.atan2(dx, dz) };
-};
-
 export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const dt = Math.min(MAX_DT, Math.max(0, (now - own.at) / 1000));
   let { x, z, heading } = own;
@@ -48,12 +39,11 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
     z = walked.z;
     walking = true;
   } else if (walkTo && !moving.swinging) {
-    const step = stepToward(own, walkTo, WALK_SPEED * dt);
-    x = step.at.x;
-    z = step.at.z;
-    if (step.heading !== null) heading = step.heading;
-    walking = !step.arrived;
-    if (step.arrived) walkTo = null;
+    const at = { x, z, heading };
+    const arrived = moveToward(at, inBounds(walkTo), WALK_SPEED * dt);
+    ({ x, z, heading } = at);
+    walking = !arrived;
+    if (arrived) walkTo = null;
   }
   const k = settle(CORRECT_PER_S, dt);
   const corrected = inBounds({ x: x + own.fix.x * k, z: z + own.fix.z * k });
@@ -72,9 +62,14 @@ const ownAt = (own: Own, at: number): Spot => {
   return { x: a.x + (b.x - a.x) * share, z: a.z + (b.z - a.z) * share };
 };
 
-export const heardOwn = (own: Own, server: SeenFighter, serverAt: number, roundTrip: number, now: number): Own => {
+/**
+ * Checks your fighter against the room's. `sampledAt` is the moment of your
+ * own history the room's position matches: the room echoes the phone's clock
+ * from your last movement message, moved on by the room's time since
+ * (`ack`), so a stop lines up with the stop and nothing is pulled back.
+ */
+export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: number): Own => {
   if (server.dead) return { ...startOwn(server, now), heading: server.heading };
-  const sampledAt = serverAt - roundTrip;
   if (own.history.length === 0 || sampledAt < own.history[0].at) return own;
   const was = ownAt(own, sampledAt);
   const err = { x: server.x - was.x, z: server.z - was.z };
