@@ -324,6 +324,27 @@ describe("the map room", () => {
     expect(after).toEqual([parked, parked + 1]);
   });
 
+  test("a parked save from an earlier visit that lands after a rejoin doesn't clear the new visit's unsaved kills or drops", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim.kills).toBe(1);
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0, batchSpoils: {}, batchGear: {} })]);
+  });
+
   test("a save that fails doesn't stop the room", async () => {
     const { room, join, saves } = setup({ saved: "throw" });
     await join("a");
