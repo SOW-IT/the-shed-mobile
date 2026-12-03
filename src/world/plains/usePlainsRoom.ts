@@ -38,7 +38,7 @@ import {
   type SpoilId,
 } from "../../../shared/plains";
 import { laggedLine } from "./lagSim";
-import { freshAsks, type SkillAsk } from "./skillQueue";
+import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { heardOwn, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
 import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
@@ -641,7 +641,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
   useEffect(() => {
     const watch = AppState.addEventListener("change", (state) => {
-      if (state !== "active") asksRef.current = [];
+      if (state !== "active") asksRef.current = pausedAsks(asksRef.current, Date.now());
     });
     return () => watch.remove();
   }, []);
