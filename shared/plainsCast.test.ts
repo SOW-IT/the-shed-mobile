@@ -257,6 +257,22 @@ describe("what the room checks", () => {
     expect(ofKind(run(field, 400), "fizzle")).toMatchObject([{ skill: "pierce" }]);
   });
 
+  test("a Pierce charge waiting on a swing is dropped when it's cancelled before it starts", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    snails(field, [{ x: 8, z: 8 }]);
+    me.input.attack = true;
+    run(field, STEP_MS);
+    me.input.attack = false;
+    askCast(field, "me", "pierce", "charge", null);
+    run(field, STEP_MS);
+    expect(me.asks).toHaveLength(1);
+    askCast(field, "me", "pierce", "cancel", null);
+    run(field, 400);
+    expect(me.asks).toHaveLength(0);
+    expect(me.charging).toBeNull();
+  });
+
   test("dying drops any cast, charge or ask, and a dead fighter can't ask", () => {
     const field = fieldWith();
     const me = field.fighters.me;

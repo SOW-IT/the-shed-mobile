@@ -58,7 +58,7 @@ const PIERCE_STOP = 0.55;
 export const PIERCE_KNOCKBACK = 1.2;
 export const CAST_SLACK_MS = 250;
 const CHARGE_SLACK_MS = 150;
-const CAST_WAIT_MS = 400;
+export const CAST_WAIT_MS = 400;
 const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
@@ -896,10 +896,12 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     landHeavy(field, f, f.cast, events);
   }
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) f.cast = null;
-  const waiting: CastAsk[] = [];
+  let waiting: CastAsk[] = [];
   for (const ask of f.asks) {
     if (ask.phase === "cancel") {
-      if (ask.skill === "pierce") f.charging = null;
+      if (ask.skill !== "pierce") continue;
+      f.charging = null;
+      waiting = waiting.filter((held) => held.skill !== "pierce");
       continue;
     }
     const level = skillLevel(f.skills, ask.skill);

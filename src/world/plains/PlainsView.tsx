@@ -192,6 +192,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const held = new Set<string>();
+    const heldSkills = new Set<string>();
     const KEYS: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -222,6 +223,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       const key = keyOf(event);
       if (SKILL_KEYS.includes(key) && !typing(event)) {
         if (event.repeat) return;
+        heldSkills.add(key);
         setSkillHeld(key);
         const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
         if (skill) pressSkill(skill);
@@ -235,6 +237,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
       if (SKILL_KEYS.includes(key)) {
+        heldSkills.delete(key);
         setSkillHeld((was) => (was === key ? null : was));
         const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
         if (skill) releaseSkill(skill);
@@ -246,6 +249,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     const clear = () => {
       held.clear();
       apply();
+      for (const key of heldSkills) {
+        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        if (skill) releaseSkill(skill, true);
+      }
+      heldSkills.clear();
+      setSkillHeld(null);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -559,10 +568,16 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
               accessible
               accessibilityRole="button"
               accessibilityLabel={skill ? SKILLS[skill].name : "Empty skill slot"}
+              accessibilityHint={skill === "pierce" ? "Activate to start charging, and again to let go" : undefined}
               onAccessibilityTap={() => {
                 if (!skill) return;
-                pressSkill(skill);
-                releaseSkill(skill);
+                if (skill !== "pierce") {
+                  pressSkill(skill);
+                  return;
+                }
+                const charging = view?.skills.charging !== null && view?.skills.charging !== undefined;
+                if (charging) releaseSkill(skill);
+                else pressSkill(skill);
               }}
               testID={`plains-skill-${spot.key}`}
             >
