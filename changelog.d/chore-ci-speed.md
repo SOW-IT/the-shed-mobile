@@ -5,3 +5,4 @@
 ### Fixed
 - CI's Chromium install retries now work: a stalled attempt's apt-get kept the package lock, so every retry failed at once.
 - Playwright's system packages are cached per runner image as well, and each install attempt gets 150 s, so a slow Ubuntu mirror no longer fails a job three times over.
+- Hop's web check no longer fails now and then with "fell off in all 3 tries": it rewinds its seeded random numbers just before each run, so every run lays out the same platforms.
