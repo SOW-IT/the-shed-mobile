@@ -252,7 +252,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       }
       const ws = socket.current;
       if (!seenMe.dead && now >= guardUntil && ws) {
-        const touching = shownMonsters.find((m) => !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
           own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
