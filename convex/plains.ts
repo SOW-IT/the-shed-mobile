@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, plainsOpenOn, questBefore, questExp, questOpen, QUESTS, questsAfterKills, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
+import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, plainsOpenOn, questBefore, questExp, questOpen, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep } from "../shared/plainsFountain";
@@ -15,7 +15,7 @@ import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 
 
-const questShown = v.object({ kills: v.number(), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
+const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
 const equippedShown = v.object({ sword: v.string(), helmet: v.union(v.string(), v.null()), body: v.union(v.string(), v.null()) });
 const shown = v.object({
   level: v.number(),
@@ -45,7 +45,8 @@ export const mine = query({
     const quests: Record<string, QuestState> = row?.quests ?? {};
     if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {} };
     const gear = row.gear ?? {};
-    return { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, row.level, gear), potions: potionsOf(row.potions),
+    const { level, exp } = settledProgress(row);
+    return { level, exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, level, gear), potions: potionsOf(row.potions),
       ...(row.hp === undefined ? {} : { hp: row.hp }),
       ...(row.restSince === undefined ? {} : { restSince: row.restSince }) };
   },
@@ -66,7 +67,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   if (!claimIsValid(claim)) throw new ConvexError("That save doesn't add up.");
   const row = await profileOf(ctx, email);
   const saved = row ?? freshRow(email, now);
-  if (claim.batch <= saved.batch) return { level: saved.level, exp: saved.exp, batch: saved.batch, lost: 0, spoils: saved.spoils };
+  if (claim.batch <= saved.batch) return { ...settledProgress(saved), batch: saved.batch, lost: 0, spoils: saved.spoils };
   const after = acceptClaim(map, saved, claim, now);
   const spoils = { ...saved.spoils };
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
@@ -151,9 +152,9 @@ export const joinFor = internalQuery({
     const member = await memberByEmail(ctx, email);
     if (!member || member.place !== map) return null;
     const row = await profileOf(ctx, email);
-    const progress = row ? { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils } : FRESH;
+    const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
     const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
-    const hp = row ? hpNow(row, maxHp(row.level), Date.now()) : maxHp(progress.level);
+    const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), Date.now()) : maxHp(progress.level);
     return { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp };
   },
 });
@@ -196,7 +197,7 @@ const ensureProfile = async (ctx: MutationCtx, email: string, now: number) => {
 
 const traded = v.object({ balance: v.number(), coins: v.number() });
 
-const wornIn = (row: Doc<"plainsProfiles">): Equipped => equippedFor(row.equipped, row.level, row.gear ?? {});
+const wornIn = (row: Doc<"plainsProfiles">): Equipped => equippedFor(row.equipped, settledProgress(row).level, row.gear ?? {});
 
 export const buyGear = mutation({
   args: { item: v.string() },
@@ -284,7 +285,7 @@ export const equip = mutation({
     if (wanted !== null) {
       if (!isGearId(wanted) || GEAR[wanted].slot !== slot) throw new ConvexError("That doesn't go there.");
       if (ownedCount(gear, wanted) < 1) throw new ConvexError("You don't have that.");
-      if (!canEquip(wanted, row.level)) throw new ConvexError(`Lv. ${GEAR[wanted].level} to equip.`);
+      if (!canEquip(wanted, settledProgress(row).level)) throw new ConvexError(`Lv. ${GEAR[wanted].level} to equip.`);
     }
     const next: Record<GearSlot, string | null> = { ...worn, [slot]: wanted };
     await ctx.db.patch("plainsProfiles", row._id, {

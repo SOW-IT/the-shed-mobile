@@ -196,6 +196,7 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   plains1: "map",
   plains2: "map",
   plains3: "map",
+  forest1: "map",
   home: "home",
   backyard: "flower",
 };

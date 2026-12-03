@@ -179,22 +179,29 @@ Teh becomes a Shop that sells gear and buys spoils.
 
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level
-up: The Plains (reached through a portal from the Garden) and later The
-Forest.
+up: The Plains (reached through a portal from the Garden) and The Forest
+(through the far portal of The Plains 3).
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
 The first field, made of The Plains 1, 2 and 3.
 
+**The Forest**:
+The second field, for levels 10 to 15. For now one map, The Forest 1, with
+mushrooms that hop at you and slimes that bounce.
+
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
 place of its own, bigger than other places, with the view following you.
 Portals join neighbouring maps, and each portal shows its map's
-**recommended level**. Anyone can go through; nothing is locked by level.
+**recommended level**. Anyone can go through; nothing is locked by level,
+but standing on a portal to a map whose lowest recommended level is above
+yours shows "Your level is too low for this area" in red.
 _Avoid_: level, stage, zone
 
 **Level**:
-How far a person has come in the fields, from 1 (capped at 10 for now).
+How far a person has come in the fields, from 1 to 15. The EXP to the next
+level grows 1.44 times a level, from 100 at level 1.
 Never an area.
 
 **Monster level**:

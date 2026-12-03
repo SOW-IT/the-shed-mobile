@@ -1,6 +1,15 @@
 import { describe, expect, test } from "vitest";
 import {
   arrivalSpot,
+  gaitLift,
+  gaitPace,
+  progressTotal,
+  questCount,
+  questProgress,
+  questProgressText,
+  questTargets,
+  settledProgress,
+  tooLowFor,
   isPlainsMap,
   questExp,
   questBefore,
@@ -23,7 +32,6 @@ import {
   CHECKPOINT_MS,
   deathPenalty,
   dealtMultiplier,
-  EXP_TO_NEXT,
   gainExp,
   GIVE_UP_MS,
   HIT_AT_MS,
@@ -97,14 +105,30 @@ describe("levels and EXP", () => {
     expect(fleeCost(47)).toBe(4);
   });
 
-  test("5,850 EXP takes you from level 1 to 10, where it stops", () => {
-    expect(EXP_TO_NEXT.reduce((a, b) => a + b, 0)).toBe(5850);
-    expect(gainExp({ level: 1, exp: 0 }, 5850)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 9 });
-    expect(gainExp({ level: 10, exp: 0 }, 500)).toEqual({ level: 10, exp: 0, levels: 0 });
+  test("the EXP bar grows 1.44 times a level from 100, 5,824 EXP to level 10, then on to 15, where it stops", () => {
+    const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
+    expect(MAX_LEVEL).toBe(15);
+    expect(bars).toEqual([100, 144, 207, 299, 430, 619, 892, 1284, 1849, 2662, 3834, 5521, 7950, 11448]);
+    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(5824);
+    expect(bars.reduce((a, b) => a + b, 0)).toBe(37239);
+    expect(expToNext(15)).toBe(0);
+    expect(gainExp({ level: 1, exp: 0 }, 5824)).toEqual({ level: 10, exp: 0, levels: 9 });
+    expect(gainExp({ level: 1, exp: 0 }, 37239)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 14 });
+    expect(gainExp({ level: 15, exp: 0 }, 500)).toEqual({ level: 15, exp: 0, levels: 0 });
   });
 
   test("one batch can carry you over a level with the rest left over", () => {
-    expect(gainExp({ level: 1, exp: 40 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
+    expect(gainExp({ level: 1, exp: 90 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
+  });
+
+  test("saved EXP past the new bar for your level carries over into the next levels", () => {
+    expect(settledProgress({ level: 3, exp: 230 })).toEqual({ level: 4, exp: 23 });
+    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 87 });
+    expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 9, exp: 1500 });
+    expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
+    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
   });
 
   test("HP is 50 at level 1 and 10 more a level", () => {
@@ -127,6 +151,16 @@ describe("levels and EXP", () => {
 
   test("the portal shows the map's recommended levels", () => {
     expect(recommendedLabel("plains1")).toBe("Lv. 1-3");
+    expect(recommendedLabel("forest1")).toBe("Lv. 10-15");
+  });
+
+  test("a portal warns you when its map's lowest recommended level is above yours", () => {
+    expect(tooLowFor(9, "forest1")).toBe(true);
+    expect(tooLowFor(10, "forest1")).toBe(false);
+    expect(tooLowFor(5, "plains3")).toBe(true);
+    expect(tooLowFor(6, "plains3")).toBe(false);
+    expect(tooLowFor(1, "plains1")).toBe(false);
+    expect(tooLowFor(1, "garden")).toBe(false);
   });
 });
 
@@ -402,7 +436,7 @@ describe("fighting", () => {
   test("a level up fills your HP", () => {
     const field = fieldWith();
     const me = field.fighters.me;
-    me.exp = 49;
+    me.exp = 99;
     me.hp = 10;
     only(field, { x: 0, z: 1 }, { hp: 1 });
     me.input.attack = true;
@@ -655,7 +689,8 @@ describe("what Convex accepts", () => {
 
   test("a fair minute of kills is taken as sent", () => {
     const after = acceptClaim("plains1", saved, { batch: 1, exp: 60, kills: 30, spoils: { "green-snail-shell": 1 }, died: false }, T0 + 60_000);
-    expect(after).toMatchObject({ level: 2, exp: 10, kills: 30, gained: 60, spoils: { "green-snail-shell": 1 } });
+    expect(after).toMatchObject({ level: 1, exp: 60, kills: 30, gained: 60, spoils: { "green-snail-shell": 1 } });
+    expect(acceptClaim("plains1", { ...saved, exp: 50 }, { batch: 1, exp: 60, kills: 30, spoils: {}, died: false }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10 });
   });
 
   test("more kills than the map could give in the time are cut to what it could", () => {
@@ -679,7 +714,7 @@ describe("what Convex accepts", () => {
     const fled = { batch: 1, kills: 5, spoils: {}, died: false, fled: true };
     expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 0, kills: 0 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 40, lost: 0 });
     expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 10 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 49, lost: 1 });
-    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 8, lost: 2 });
+    expect(acceptClaim("plains1", { ...saved, exp: 90 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 8, lost: 2 });
   });
 
   test("unknown spoils are dropped", () => {
@@ -746,27 +781,29 @@ describe("quests", () => {
   });
 
   test("every map has a first quest and a follow-up for twice the kills and three times the coins", () => {
-    for (const map of ["plains1", "plains2", "plains3"] as const) {
+    for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
       const [first, next] = questsOn(map);
       expect(questsOn(map)).toHaveLength(2);
       expect(questBefore(next)).toBe(first);
-      expect(QUESTS[next].count).toBe(2 * QUESTS[first].count);
+      expect(questTargets(next)).toEqual(questTargets(first).map(([kind, count]) => [kind, 2 * count]));
+      expect(questCount(next)).toBe(2 * questCount(first));
       expect(QUESTS[next].coins).toBe(3 * QUESTS[first].coins);
-      expect(QUESTS[first].monster).toBe(QUESTS[next].monster);
-      expect(PLAINS[map].monsters).toContain(QUESTS[first].monster);
+      for (const [kind] of questTargets(first)) expect(PLAINS[map].monsters).toContain(kind);
     }
-    expect(QUESTS["more-snail-trouble"]).toMatchObject({ count: 24, coins: 9 });
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 9 });
     expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
     expect(questGoal("stumped")).toBe("Beat 10 stumps in The Plains 3");
   });
 
   test("quest EXP is a tenth (first) or a fifth (follow-up) of the bar at the map's lowest recommended level", () => {
-    expect(questExp("snail-trouble")).toBe(5);
-    expect(questExp("more-snail-trouble")).toBe(10);
+    expect(questExp("snail-trouble")).toBe(10);
+    expect(questExp("more-snail-trouble")).toBe(20);
     expect(questExp("feeling-blue")).toBe(Math.round(expToNext(3) / 10));
     expect(questExp("still-feeling-blue")).toBe(Math.round(expToNext(3) / 5));
-    expect(questExp("stumped")).toBe(75);
-    expect(questExp("still-stumped")).toBe(150);
+    expect(questExp("stumped")).toBe(62);
+    expect(questExp("still-stumped")).toBe(124);
+    expect(questExp("into-the-woods")).toBe(266);
+    expect(questExp("deeper-into-the-woods")).toBe(532);
     for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
   });
 
@@ -810,7 +847,6 @@ describe("The Plains 2 and 3", () => {
   test("edge portals join the maps both ways, with a signpost by each portal into the next map", () => {
     expect(PLAINS.plains1.portals.map((p) => p.to)).toEqual(["garden", "plains2"]);
     expect(PLAINS.plains2.portals.map((p) => p.to)).toEqual(["plains1", "plains3"]);
-    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2"]);
     for (const map of ["plains1", "plains2"] as const) {
       const sign = PLAINS[map].signpost;
       const portal = PLAINS[map].portals.find((p) => p.to === sign?.quests);
@@ -945,5 +981,142 @@ describe("potions", () => {
     const saved = { level: 1, exp: 0, credit: 100, creditAt: T0, batch: 0 };
     const after = acceptClaim("plains1", saved, { batch: 1, exp: 0, kills: 0, spoils: {}, potions: JSON.parse('{"red-potion":2.7,"gold-potion":3}') as Potions, died: false }, T0);
     expect(after.potions).toEqual({ "red-potion": 2 });
+  });
+});
+
+describe("The Forest 1", () => {
+  test("the mushroom and the slime have the agreed numbers, and their spoils sell for 2 coins", () => {
+    expect(MONSTERS.mushroom).toMatchObject({ level: 13, hp: 220, touch: { min: 28, max: 33 }, gait: "hop" });
+    expect(MONSTERS.slime).toMatchObject({ level: 15, hp: 300, touch: { min: 34, max: 40 }, gait: "bounce" });
+    expect(spoilPrice("mushroom-cap")).toBe(2);
+    expect(spoilPrice("slime-gel")).toBe(2);
+    expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
+  });
+
+  test("it is reached from The Plains 3's far portal, recommends Lv. 10-15 and drops no sword", () => {
+    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
+    expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3"]);
+    expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [10, 15], gearDrop: null });
+    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
+    const sign = PLAINS.plains3.signpost;
+    const portal = PLAINS.plains3.portals.find((p) => p.to === "forest1");
+    expect(sign?.quests).toBe("forest1");
+    expect(sign && portal && Math.hypot(sign.x - portal.x, sign.z - portal.z)).toBeLessThan(3.5);
+    expect(isPlainsMap("forest1")).toBe(true);
+  });
+
+  test("it is really hard at Lv. 10: a slime takes half your hits and hits 75% harder", () => {
+    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.5);
+    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.75);
+    expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(0.7);
+    expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1.45);
+    const me = { id: "me", level: 10, hp: maxHp(10) };
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(34 * 1.75));
+  });
+
+  test("about an hour a level from 10 to 15, from the kill rate the design assumes", () => {
+    const perKill = (2 * MONSTERS.mushroom.exp + MONSTERS.slime.exp) / 3;
+    const killsPerHour = (level: number) => 200 + 40 * (level - 10);
+    const hours = [10, 11, 12, 13, 14].map((level) => expToNext(level) / (perKill * killsPerHour(level)));
+    for (const h of hours) {
+      expect(h).toBeGreaterThan(0.5);
+      expect(h).toBeLessThan(1.7);
+    }
+    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeGreaterThan(0.8);
+    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeLessThan(1.2);
+  });
+
+  test("a mushroom hops: it moves only in the air, as far on average as gliding, and lands", () => {
+    const paces = Array.from({ length: 900 }, (_, t) => gaitPace("mushroom", 4, t));
+    expect(paces.some((pace) => pace === 0)).toBe(true);
+    expect(paces.reduce((a, b) => a + b, 0) / paces.length).toBeCloseTo(1, 1);
+    expect(gaitPace("green-snail", 4, 123)).toBe(1);
+    expect(gaitPace("slime", 4, 123)).toBe(1);
+    const lifts = Array.from({ length: 900 }, (_, t) => gaitLift("mushroom", 4, t));
+    expect(Math.max(...lifts)).toBeGreaterThan(0.99);
+    expect(lifts.filter((lift) => lift === 0).length).toBeGreaterThan(300);
+    expect(gaitLift("mushroom", 4, -50)).toBeGreaterThanOrEqual(0);
+  });
+
+  test("a slime bounces in place and a snail doesn't", () => {
+    const lifts = Array.from({ length: 640 }, (_, t) => gaitLift("slime", 2, t));
+    expect(Math.max(...lifts)).toBeGreaterThan(0.99);
+    expect(Math.min(...lifts)).toBeLessThan(0.01);
+    expect(gaitLift("stump", 2, 300)).toBe(0);
+  });
+
+  test("a chasing mushroom stops between hops and still catches up", () => {
+    const field = newField("forest1", T0, 3);
+    addFighter(field, newFighter("me", { level: 10, exp: 0 }, { x: 0, z: 0 }, T0));
+    const shroom = only(field, { x: 0, z: 5 }, { kind: "mushroom", hp: MONSTERS.mushroom.hp, chasing: "me" });
+    const seen: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      run(field, STEP_MS);
+      seen.push(shroom.z);
+    }
+    const still = seen.filter((z, i) => i > 0 && z === seen[i - 1]).length;
+    expect(still).toBeGreaterThan(5);
+    expect(shroom.z).toBeLessThan(5 - 1);
+  });
+
+  test("a slime does not split when it dies, and nothing drops a sword in the forest", () => {
+    const field = newField("forest1", T0, 3);
+    addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: 0, z: 0 }, T0));
+    only(field, { x: 0, z: 1 }, { kind: "slime", hp: 1 });
+    Object.assign(field.fighters.me, { heading: 0 });
+    let gear = 0;
+    for (let i = 0; i < 400; i++) {
+      const copy = structuredClone(field);
+      copy.seed = i;
+      copy.fighters.me.input.attack = true;
+      const events = run(copy, HIT_AT_MS + STEP_MS);
+      expect(ofKind(events, "kill")).toHaveLength(1);
+      expect(copy.monsters.filter((m) => m.kind === "slime")).toHaveLength(0);
+      gear += ofKind(events, "gear").length;
+    }
+    expect(gear).toBe(0);
+  });
+
+  test("the forest's claim caps EXP at a slime's 30 a kill and refuses swords", () => {
+    const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
+    const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "steel-sword": 1 }, died: false }, T0);
+    expect(after.gained).toBe(90);
+    expect(after.gear).toEqual({});
+    expect(after.killsBy).toEqual({ mushroom: 2, slime: 1 });
+    expect(after.spoils).toEqual({ "mushroom-cap": 1 });
+  });
+
+  test("a two-kind quest counts each kind to its own goal, and finishes when both are met", () => {
+    expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
+    expect(questCount("into-the-woods")).toBe(15);
+    expect(QUESTS["into-the-woods"].coins).toBe(20);
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 60 });
+    const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
+    const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 }, 2);
+    expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, finished: [] });
+    expect(questsAfterKills(some.quests, { mushroom: 3 }, 3).quests["into-the-woods"]).toEqual(some.quests["into-the-woods"]);
+    const done = questsAfterKills(some.quests, { slime: 4 }, 4);
+    expect(done.finished).toEqual(["into-the-woods"]);
+    expect(done.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1, doneAt: 4 });
+  });
+
+  test("quest progress adds kills not yet saved, per kind, and reads as one line", () => {
+    expect(questProgress("into-the-woods", undefined, {})).toBeNull();
+    const going = { kills: 7, killsBy: { mushroom: 6, slime: 1 }, acceptedAt: 1 };
+    const progress = questProgress("into-the-woods", going, { mushroom: 9, slime: 1 });
+    expect(progress).toEqual({ mushroom: 10, slime: 2 });
+    expect(progressTotal(progress ?? {})).toBe(12);
+    expect(questProgressText("into-the-woods", progress ?? {})).toBe("10 / 10 mushrooms, 2 / 5 slimes");
+    expect(questProgress("into-the-woods", { kills: 0, acceptedAt: 1 }, {})).toEqual({ mushroom: 0, slime: 0 });
+    expect(questProgress("into-the-woods", { ...going, doneAt: 2 }, {})).toEqual({ mushroom: 10, slime: 5 });
+    expect(questProgress("snail-trouble", { kills: 4, acceptedAt: 1 }, { "green-snail": 2, mushroom: 5 })).toEqual({ "green-snail": 6 });
+    expect(questProgressText("snail-trouble", { "green-snail": 6 })).toBe("6 / 12 green snails");
+    expect(questProgressText("snail-trouble", {})).toBe("0 / 12 green snails");
+  });
+
+  test("the signpost by The Plains 3's far portal shows a gold mark for the forest quests until accepted", () => {
+    expect(questMark({}, "forest1")).toBe("gold");
+    expect(questMark({ "into-the-woods": { kills: 1, acceptedAt: 1 } }, "forest1")).toBe("grey");
+    expect(questOpen("deeper-into-the-woods", {})).toBe(false);
   });
 });

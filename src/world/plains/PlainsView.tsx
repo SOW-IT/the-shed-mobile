@@ -4,7 +4,7 @@ import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePro
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
-import { expToNext, fleeCost, HIT_AT_MS, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, QUEST_IDS, questExp, questMark, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, type PlainsMap, type QuestMark, type Signpost } from "@shared/plains";
+import { expToNext, fleeCost, gaitLift, HIT_AT_MS, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, type PlainsMap, type QuestMark, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
@@ -15,7 +15,7 @@ import { useWorldSetting, WORLD_SETTINGS } from "../settings";
 import { usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Air, Ground, plantsAt } from "./Scenery";
 import { WorldMapCard } from "./WorldMapCard";
-import { QuestCard, questKills } from "./QuestCard";
+import { QuestCard } from "./QuestCard";
 import { bladeOf, gearedLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { GearThumb } from "./GearThumb";
@@ -154,7 +154,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     lastKill !== null && shownAt - lastKill < TRACKER_MS
       ? QUEST_IDS.flatMap((id) => {
           const saved = progress?.quests?.[id];
-          const kills = questKills(id, saved, game.kills.unsavedBy);
+          const kills = questProgress(id, saved, game.kills.unsavedBy);
           if (kills === null || (saved?.doneAt !== undefined && shownAt - saved.doneAt > TRACKER_MS)) return [];
           return [{ id, kills }];
         })
@@ -440,7 +440,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
                 {QUESTS[quest.id].title}
               </Text>
               <Text style={styles.trackerCount} testID={`plains-quest-tracker-${quest.id}`}>
-                {quest.kills >= QUESTS[quest.id].count ? `Done! +${QUESTS[quest.id].coins} coins, +${questExp(quest.id)} EXP` : `${quest.kills} / ${QUESTS[quest.id].count} ${MONSTERS[QUESTS[quest.id].monster].plural}`}
+                {progressTotal(quest.kills) >= questCount(quest.id) ? `Done! +${QUESTS[quest.id].coins} coins, +${questExp(quest.id)} EXP` : questProgressText(quest.id, quest.kills)}
               </Text>
             </View>
           ))}
@@ -632,6 +632,7 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
   const bottomRight = cam.project([MAP_ART.maxX, 0, MAP_ART.maxZ]);
   const things: { z: number; node: ReactNode }[] = [];
   const standing = view.me.portalSince;
+  const onPortal = portalAt(map, view.me);
   for (const portal of PLAINS[map].portals) {
     const at = cam.project([portal.x, 0, portal.z]);
     const width = 1.7 * cam.k;
@@ -641,6 +642,11 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
         <View key={`portal-${portal.to}`} pointerEvents="none">
           <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
           <View style={[styles.portalLabel, { left: at.x - 70, top: at.y - width * 0.85 - (portal.to === "garden" ? 24 : 40) }]} testID={`plains-portal-${portal.to}`}>
+            {onPortal === portal && tooLowFor(view.me.level, portal.to) ? (
+              <Text style={styles.tooLow} testID="plains-too-low">
+                Your level is too low for this area
+              </Text>
+            ) : null}
             <Text style={styles.portalText} numberOfLines={1}>
               {portal.title}
             </Text>
@@ -706,7 +712,9 @@ const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster
   const right = Math.sin(monster.heading) > 0;
   const hit = now - monster.hitAt < 160;
   const born = Math.min(1, (now - monster.bornAt) / SPAWN_MS);
-  const bob = monster.moving ? Math.abs(Math.sin(now / 140 + monster.id)) * 0.04 * cam.k : 0;
+  const lift = spec.gait === "hop" && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, now);
+  const bob = spec.gait === "glide" ? (monster.moving ? Math.abs(Math.sin(now / 140 + monster.id)) * 0.04 * cam.k : 0) : lift * (spec.gait === "hop" ? 0.45 : 0.16) * cam.k;
+  const squash = spec.gait === "bounce" ? 0.14 * (1 - lift) : 0;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: born }]} testID={locked ? "plains-monster-locked" : "plains-monster"}>
       {locked ? (
@@ -725,10 +733,18 @@ const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster
           testID="plains-lock-ring"
         />
       ) : null}
-      <View style={[styles.shadow, { left: foot.x - width * 0.4, top: foot.y - width * 0.08, width: width * 0.8, height: width * 0.16, borderRadius: width }]} />
+      <View style={[styles.shadow, { left: foot.x - width * 0.4, top: foot.y - width * 0.08, width: width * 0.8, height: width * 0.16, borderRadius: width, transform: [{ scale: 1 - 0.3 * lift }] }]} />
       <Image
         source={art.source}
-        style={{ position: "absolute", left: foot.x - width / 2, top: foot.y - height - bob, width, height, opacity: hit ? 0.55 : 1, transform: [{ scaleX: right ? -1 : 1 }] }}
+        style={{
+          position: "absolute",
+          left: foot.x - width / 2,
+          top: foot.y - height - bob + (height * squash) / 2,
+          width,
+          height,
+          opacity: hit ? 0.55 : 1,
+          transform: [{ scaleX: (right ? -1 : 1) * (1 + squash) }, { scaleY: 1 - squash }],
+        }}
       />
       <Text style={[styles.monsterLevel, { left: foot.x - 40, top: foot.y - height - 30 }]}>{`Lv. ${spec.level}`}</Text>
       <View style={[styles.monsterTrack, { left: foot.x - 0.35 * cam.k, top: foot.y - height - 12, width: 0.7 * cam.k }]}>
@@ -1148,6 +1164,7 @@ const styles = StyleSheet.create({
   portalFill: { height: "100%", backgroundColor: colours.portal },
   portalLabel: { position: "absolute", width: 140, alignItems: "center" },
   portalLevel: { marginTop: 2, color: colours.exp },
+  tooLow: { width: 230, marginBottom: 4, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.tooLow, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },
   signBoard: { position: "absolute", backgroundColor: colours.signBoard, borderWidth: 1.5, borderColor: garden.ink, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   signText: { color: garden.ink, fontWeight: "800" },

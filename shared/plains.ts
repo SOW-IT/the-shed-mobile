@@ -2,7 +2,7 @@ import { BARE, defenceOf, gearSeen, hitTaken, isGearId, swordDamage, type Equipp
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { WALK_SPEED } from "./world";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -12,9 +12,10 @@ export const plainsOpenOn = (deploymentUrl: string | undefined) => !PLAINS_CLOSE
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
-export const MAX_LEVEL = 10;
-export const EXP_TO_NEXT = [50, 130, 240, 380, 550, 750, 980, 1240, 1530] as const;
-export const expToNext = (level: number) => (level >= MAX_LEVEL ? 0 : EXP_TO_NEXT[Math.max(1, level) - 1]);
+export const MAX_LEVEL = 15;
+const EXP_BASE = 100;
+const EXP_GROWTH = 1.44;
+export const expToNext = (level: number) => (level >= MAX_LEVEL ? 0 : Math.round(EXP_BASE * EXP_GROWTH ** (Math.max(1, level) - 1)));
 export const maxHp = (level: number) => 50 + 10 * (level - 1);
 
 export const SWING_MS = 800;
@@ -44,8 +45,9 @@ export const LOCK_RANGE = 8;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump";
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel";
+type Gait = "glide" | "hop" | "bounce";
 
 type MonsterSpec = {
   name: string;
@@ -57,6 +59,7 @@ type MonsterSpec = {
   wanderSpeed: number;
   chaseSpeed: number;
   spoil: { id: SpoilId; chance: number };
+  gait: Gait;
 };
 
 export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
@@ -70,6 +73,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     wanderSpeed: WALK_SPEED * 0.42,
     chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "green-snail-shell", chance: 0.015 },
+    gait: "glide",
   },
   "blue-snail": {
     name: "Blue snail",
@@ -81,6 +85,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     wanderSpeed: WALK_SPEED * 0.42,
     chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "blue-snail-shell", chance: 0.0125 },
+    gait: "glide",
   },
   "red-snail": {
     name: "Red snail",
@@ -92,6 +97,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     wanderSpeed: WALK_SPEED * 0.42,
     chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "red-snail-shell", chance: 0.016 },
+    gait: "glide",
   },
   stump: {
     name: "Stump",
@@ -103,7 +109,53 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     wanderSpeed: WALK_SPEED * 0.3,
     chaseSpeed: WALK_SPEED * 0.42,
     spoil: { id: "tree-branch", chance: 0.02 },
+    gait: "glide",
   },
+  mushroom: {
+    name: "Mushroom",
+    plural: "mushrooms",
+    level: 13,
+    hp: 220,
+    touch: { min: 28, max: 33 },
+    exp: 18,
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.62,
+    spoil: { id: "mushroom-cap", chance: 0.02 },
+    gait: "hop",
+  },
+  slime: {
+    name: "Slime",
+    plural: "slimes",
+    level: 15,
+    hp: 300,
+    touch: { min: 34, max: 40 },
+    exp: 30,
+    wanderSpeed: WALK_SPEED * 0.36,
+    chaseSpeed: WALK_SPEED * 0.55,
+    spoil: { id: "slime-gel", chance: 0.025 },
+    gait: "bounce",
+  },
+};
+
+const HOP_MS = 900;
+const HOP_AIR = 0.55;
+const BOUNCE_MS = 640;
+
+const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
+
+export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
+  if (MONSTERS[kind].gait !== "hop") return 1;
+  return gaitPhase(HOP_MS, id, now) < HOP_AIR ? 1 / HOP_AIR : 0;
+};
+
+export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
+  const gait = MONSTERS[kind].gait;
+  if (gait === "hop") {
+    const phase = gaitPhase(HOP_MS, id, now);
+    return phase < HOP_AIR ? Math.sin((Math.PI * phase) / HOP_AIR) : 0;
+  }
+  if (gait === "bounce") return Math.abs(Math.sin(Math.PI * gaitPhase(BOUNCE_MS, id, now)));
+  return 0;
 };
 
 export const SPOILS: Record<SpoilId, { name: string; price: number }> = {
@@ -111,6 +163,8 @@ export const SPOILS: Record<SpoilId, { name: string; price: number }> = {
   "blue-snail-shell": { name: "Blue snail shell", price: 2 },
   "red-snail-shell": { name: "Red snail shell", price: 2 },
   "tree-branch": { name: "Tree branch", price: 2 },
+  "mushroom-cap": { name: "Mushroom cap", price: 2 },
+  "slime-gel": { name: "Slime gel", price: 2 },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
@@ -128,7 +182,7 @@ type MapSpec = {
   portals: readonly Portal[];
   signpost?: Signpost;
   maxKillsPerMinute: number;
-  gearDrop: { id: GearId; chance: number };
+  gearDrop: { id: GearId; chance: number } | null;
 };
 
 const SWORD_DROP = 1 / 3000;
@@ -167,9 +221,22 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [6, 9],
     monsters: ["red-snail", "stump", "stump"],
     start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "plains2", ...NEAR_GATE, title: "The Plains 2" }],
+    portals: [
+      { to: "plains2", ...NEAR_GATE, title: "The Plains 2" },
+      { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
+    ],
+    signpost: { x: 8.0, z: -6.4, quests: "forest1" },
     maxKillsPerMinute: 30,
     gearDrop: { id: "steel-sword", chance: SWORD_DROP },
+  },
+  forest1: {
+    title: "The Forest 1",
+    recommended: [10, 15],
+    monsters: ["mushroom", "mushroom", "slime"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [{ to: "plains3", ...NEAR_GATE, title: "The Plains 3" }],
+    maxKillsPerMinute: 20,
+    gearDrop: null,
   },
 };
 
@@ -192,6 +259,8 @@ const PORTAL_REACH = 0.8;
 export const dealtMultiplier = (level: number, monsterLevel: number) => Math.max(0.2, 1 - 0.1 * Math.max(0, monsterLevel - level));
 export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.15 * Math.max(0, monsterLevel - level);
 
+export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && PLAINS[to].recommended[0] > level;
+
 type Progress = { level: number; exp: number };
 
 export const gainExp = (progress: Progress, amount: number): Progress & { levels: number } => {
@@ -205,6 +274,11 @@ export const gainExp = (progress: Progress, amount: number): Progress & { levels
   }
   if (level >= MAX_LEVEL) exp = 0;
   return { level, exp, levels };
+};
+
+export const settledProgress = (progress: Progress): Progress => {
+  const settled = gainExp({ level: Math.min(MAX_LEVEL, Math.max(1, progress.level)), exp: progress.exp }, 0);
+  return { level: settled.level, exp: settled.exp };
 };
 
 const FLEE_SHARE = 0.1;
@@ -659,7 +733,7 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const top = topDamage(target, living);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
   const drop = PLAINS[field.map].gearDrop;
-  if (top && random(field) < drop.chance) events.push({ kind: "gear", item: drop.id, to: top, x: target.x, z: target.z });
+  if (top && drop && random(field) < drop.chance) events.push({ kind: "gear", item: drop.id, to: top, x: target.x, z: target.z });
   field.monsters = field.monsters.filter((m) => m !== target);
   field.respawns.push(field.now + RESPAWN_MS);
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
@@ -787,7 +861,7 @@ const moveMonster = (field: Field, m: Monster, dt: number) => {
       }
     } else m.farSince = null;
     m.moving = distance > TOUCH_RANGE * 0.6;
-    if (m.moving) moveToward(m, target, spec.chaseSpeed * dt);
+    if (m.moving) moveToward(m, target, spec.chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt);
     return;
   }
   if (field.now < m.restUntil) {
@@ -800,7 +874,7 @@ const moveMonster = (field: Field, m: Monster, dt: number) => {
     m.wanderTo = inBounds({ x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach });
   }
   m.moving = true;
-  if (moveToward(m, m.wanderTo, spec.wanderSpeed * dt)) {
+  if (moveToward(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt)) {
     m.wanderTo = null;
     m.moving = false;
     m.restUntil = field.now + between(field, 1000, 3500);
@@ -894,7 +968,7 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
   const gear: Partial<Record<GearId, number>> = {};
   let gearRoom = kills;
   for (const [id, count] of Object.entries(claim.gear ?? {})) {
-    if (!isGearId(id) || id !== PLAINS[map].gearDrop.id) continue;
+    if (!isGearId(id) || id !== PLAINS[map].gearDrop?.id) continue;
     const taken = Math.max(0, Math.min(Math.floor(count ?? 0), gearRoom));
     if (taken > 0) gear[id] = taken;
     gearRoom -= taken;
@@ -929,20 +1003,22 @@ export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me
 export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
   pending.died || pending.fled || pending.levelled || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
-type QuestSpec = { title: string; map: PlainsMap; monster: MonsterKind; count: number; coins: number; after?: string };
+type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 
 export const QUESTS = {
-  "snail-trouble": { title: "Snail trouble", map: "plains1", monster: "green-snail", count: 12, coins: 3 },
-  "more-snail-trouble": { title: "More snail trouble", map: "plains1", monster: "green-snail", count: 24, coins: 9, after: "snail-trouble" },
-  "feeling-blue": { title: "Feeling blue", map: "plains2", monster: "blue-snail", count: 12, coins: 4 },
-  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", monster: "blue-snail", count: 24, coins: 12, after: "feeling-blue" },
-  stumped: { title: "Stumped", map: "plains3", monster: "stump", count: 10, coins: 5 },
-  "still-stumped": { title: "Still stumped", map: "plains3", monster: "stump", count: 20, coins: 15, after: "stumped" },
+  "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 3 },
+  "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 9, after: "snail-trouble" },
+  "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 4 },
+  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 24 }, coins: 12, after: "feeling-blue" },
+  stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 5 },
+  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20 }, coins: 15, after: "stumped" },
+  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 20 },
+  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 60, after: "into-the-woods" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
 export const isQuestId = (id: unknown): id is QuestId => typeof id === "string" && Object.hasOwn(QUESTS, id);
-export type QuestState = { kills: number; acceptedAt: number; doneAt?: number };
+export type QuestState = { kills: number; killsBy?: Kills; acceptedAt: number; doneAt?: number };
 type Quests = Partial<Record<QuestId, QuestState>>;
 
 const specOf = (id: QuestId): QuestSpec => QUESTS[id];
@@ -951,11 +1027,16 @@ export const questBefore = (id: QuestId): QuestId | null => {
   return isQuestId(after) ? after : null;
 };
 
+export const questTargets = (id: QuestId) => Object.entries(specOf(id).goal).filter((entry): entry is [MonsterKind, number] => isMonsterKind(entry[0]) && (entry[1] ?? 0) > 0);
+export const questCount = (id: QuestId) => questTargets(id).reduce((sum, [, count]) => sum + count, 0);
+
 const FIRST_QUEST_SHARE = 0.1;
 const FOLLOW_UP_SHARE = 0.2;
 export const questExp = (id: QuestId) => Math.round(expToNext(PLAINS[QUESTS[id].map].recommended[0]) * (questBefore(id) ? FOLLOW_UP_SHARE : FIRST_QUEST_SHARE));
 
-export const questGoal = (id: QuestId) => `Beat ${QUESTS[id].count} ${MONSTERS[QUESTS[id].monster].plural} in ${PLAINS[QUESTS[id].map].title}`;
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
+
+export const questGoal = (id: QuestId) => `Beat ${listed(questTargets(id).map(([kind, count]) => `${count} ${MONSTERS[kind].plural}`))} in ${PLAINS[QUESTS[id].map].title}`;
 
 export const questsOn = (map: PlainsMap) => QUEST_IDS.filter((id) => QUESTS[id].map === map);
 
@@ -975,16 +1056,42 @@ export const questMark = (quests: Quests, map: PlainsMap): QuestMark => {
   return null;
 };
 
+const questKillsOf = (id: QuestId, quest: Pick<QuestState, "kills" | "killsBy">): Kills => {
+  const targets = questTargets(id);
+  if (quest.killsBy) return quest.killsBy;
+  return targets.length === 1 ? { [targets[0][0]]: quest.kills } : {};
+};
+
+export const questProgress = (id: QuestId, saved: QuestState | undefined, unsaved: Kills): Kills | null => {
+  if (!saved) return null;
+  const had = questKillsOf(id, saved);
+  const progress: Kills = {};
+  for (const [kind, count] of questTargets(id)) progress[kind] = saved.doneAt !== undefined ? count : Math.min(count, (had[kind] ?? 0) + (unsaved[kind] ?? 0));
+  return progress;
+};
+
+export const progressTotal = (progress: Kills) => Object.values(progress).reduce((sum: number, n) => sum + (n ?? 0), 0);
+
+export const questProgressText = (id: QuestId, progress: Kills) =>
+  questTargets(id)
+    .map(([kind, count]) => `${progress[kind] ?? 0} / ${count} ${MONSTERS[kind].plural}`)
+    .join(", ");
+
 export const questsAfterKills = (quests: Quests, killsBy: Kills, now: number) => {
   const next: Quests = { ...quests };
   const finished: QuestId[] = [];
   for (const id of QUEST_IDS) {
     const quest = next[id];
-    const kills = killsBy[QUESTS[id].monster] ?? 0;
-    if (!quest || quest.doneAt !== undefined || kills <= 0) continue;
-    const total = Math.min(QUESTS[id].count, quest.kills + kills);
-    next[id] = total >= QUESTS[id].count ? { ...quest, kills: total, doneAt: now } : { ...quest, kills: total };
-    if (total >= QUESTS[id].count) finished.push(id);
+    const targets = questTargets(id);
+    if (!quest || quest.doneAt !== undefined || !targets.some(([kind]) => (killsBy[kind] ?? 0) > 0)) continue;
+    const had = questKillsOf(id, quest);
+    const progress: Kills = {};
+    for (const [kind, count] of targets) progress[kind] = Math.min(count, (had[kind] ?? 0) + Math.max(0, killsBy[kind] ?? 0));
+    const total = progressTotal(progress);
+    const done = targets.every(([kind, count]) => (progress[kind] ?? 0) >= count);
+    const counted: QuestState = { ...quest, kills: total, ...(targets.length > 1 ? { killsBy: progress } : {}) };
+    next[id] = done ? { ...counted, doneAt: now } : counted;
+    if (done) finished.push(id);
   }
   return { quests: next, finished };
 };

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { PLAINS, PLAINS_MAPS, questExp, questGoal, questOpen, QUESTS, questsOn, type Kills, type PlainsMap, type QuestId } from "@shared/plains";
+import { PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, hud } from "../palette";
 
 const WIDE = 640;
@@ -20,9 +20,6 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "alert-circle", text: "A signpost stands by the portal into each map. A gold ! means a quest is waiting; it turns grey once you accept it." },
   { icon: "sparkles", text: Platform.OS === "web" ? "Skills on Q, E, R and F are coming soon." : "Skills are coming soon." },
 ];
-
-export const questKills = (id: QuestId, saved: { kills: number; doneAt?: number } | undefined, unsaved: Kills) =>
-  saved ? (saved.doneAt !== undefined ? QUESTS[id].count : Math.min(QUESTS[id].count, saved.kills + (unsaved[QUESTS[id].monster] ?? 0))) : null;
 
 type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; onClose: () => void };
 
@@ -78,11 +75,12 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, onClose }: Pr
   );
 };
 
-type RowProps = { id: QuestId; saved: { kills: number; doneAt?: number } | undefined; unsaved: Kills; ready: boolean; onAccept: (id: QuestId) => void };
+type RowProps = { id: QuestId; saved: QuestState | undefined; unsaved: Kills; ready: boolean; onAccept: (id: QuestId) => void };
 
 const QuestRow = ({ id, saved, unsaved, ready, onAccept }: RowProps) => {
   const quest = QUESTS[id];
-  const kills = questKills(id, saved, unsaved);
+  const progress = questProgress(id, saved, unsaved);
+  const count = questCount(id);
   const done = saved?.doneAt !== undefined;
   return (
     <View style={styles.quest} testID={`quest-${id}`}>
@@ -99,20 +97,25 @@ const QuestRow = ({ id, saved, unsaved, ready, onAccept }: RowProps) => {
         </View>
       </View>
       <Text style={styles.text}>{questGoal(id)}.</Text>
-      {kills === null ? (
+      {progress === null ? (
         <Pressable style={styles.accept} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
           <Text style={styles.acceptText}>Accept</Text>
         </Pressable>
       ) : (
         <View style={styles.progressRow}>
           <View style={styles.track}>
-            <View style={[styles.fill, { width: `${(100 * kills) / quest.count}%` }]} />
+            <View style={[styles.fill, { width: `${(100 * progressTotal(progress)) / count}%` }]} />
           </View>
           <Text style={styles.count} testID={`quest-progress-${id}`}>
-            {done ? "Done! Paid" : `${kills} / ${quest.count}`}
+            {done ? "Done! Paid" : `${progressTotal(progress)} / ${count}`}
           </Text>
         </View>
       )}
+      {progress !== null && !done && questTargets(id).length > 1 ? (
+        <Text style={styles.text} testID={`quest-progress-by-${id}`}>
+          {questProgressText(id, progress)}
+        </Text>
+      ) : null}
     </View>
   );
 };

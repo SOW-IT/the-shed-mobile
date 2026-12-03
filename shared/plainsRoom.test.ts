@@ -430,6 +430,8 @@ describe("the map room", () => {
     expect(parseRoomPath("/rooms/plains1/2")).toEqual({ map: "plains1", copy: 2 });
     expect(parseRoomPath("/rooms/plains1/0")).toBeNull();
     expect(parseRoomPath("/rooms/beach/1")).toBeNull();
+    expect(roomPath("forest1", 1)).toBe("/rooms/forest1/1");
+    expect(parseRoomPath("/rooms/forest1/1")).toEqual({ map: "forest1", copy: 1 });
     expect(parseRoomPath("/elsewhere")).toBeNull();
   });
 });

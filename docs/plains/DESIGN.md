@@ -798,6 +798,29 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 - **Schema** (additive): none. `plainsProfiles.quests` is a record, so new quest ids need no change. The milestone gains an optional `killsBy` (validator and HTTP body).
 - **Art**: Gemini 4 Neon through agy made the blue and red snails, the stump, their dying poses and spoils, and the two fields, in Garden classic (`art/`, copied to `assets/images/plains/`).
 
+## PR 6: The Forest 1 and the Lv. 15 cap as built
+
+Built from Daniel's answers, rounds 8 to 10 (4 Dec 2026, above), which replace the round 8 recommendations for this PR:
+
+- **Q64 and Q74, level cap:** ✅ **Daniel's answer (4 Dec 2026)**: first "don't raise the cap, make Forest 1 really hard", then **raise it to Lv. 15** (round 9). Jobs come later, from Lv. 10. `MAX_LEVEL` is 15.
+- **Q79, EXP curve:** ✅ **Daniel's answer (4 Dec 2026)**: a smooth exponential from Lv. 1, `expToNext(L) = round(100 * 1.44^(L-1))`, kept as given: 100, 144, 207, 299, 430, 619, 892, 1,284, 1,849 (5,824 to reach Lv. 10, against the old curve's 5,850), then 2,662, 3,834, 5,521, 7,950 and 11,448 to Lv. 15 (37,239 in all). Pinned in `shared/plains.test.ts`. HP is still 50 plus 10 a level.
+- **Q65, Forest monsters:** ✅ **Daniel's answer (4 Dec 2026)**: slimes **don't split**, they just bounce. Mushroom Lv. 13, 220 HP, touch 28-33, hops at you. Slime Lv. 15, 300 HP, touch 34-40, bounces.
+- **Q73, low-level warning:** ✅ **Daniel's answer (4 Dec 2026)**: standing on a portal to a map whose lowest recommended level is above yours shows a red line above it: "Your level is too low for this area" (`tooLowFor`). Nothing is locked (Q18).
+- **Forest 1's portal** shows "Lv. 10-15" (Q79). No new sword drop: postponed.
+- **Quests** (round 9 and Q75): Into the woods, 10 mushrooms and 5 slimes for 20 coins; Deeper into the woods, 20 and 10 for 60. Quest EXP is 10% and 20% of the Lv. 10 bar: 266 and 532.
+
+What was built:
+
+- **The map** (`forest1`, "The Forest 1", the first map of The Forest): reached through The Plains 3's far corner portal, which shows "Lv. 10-15"; its near corner leads back. Two mushrooms spawn for each slime. On the World map, The Forest is its own field (a darker spot on its own ground) after The Plains 3. `PLAINS_MAPS` and the World's `PLACES` gain `forest1`, so `parseRoomPath` (and so the worker, which checks every room path with it) accepts `/rooms/forest1/<copy>` with no change to `plains-server`. Older apps see it as the Garden, as they do the other maps.
+- **How hard it is:** the level rules do most of it. A Lv. 10 player deals 70% to a mushroom and 50% to a slime, and takes 45% and 75% more: a slime's touch is 60 to 70 before armour, against 140 HP.
+- **EXP per kill**, tuned for about an hour a level from 10 to 15: mushroom **18**, slime **30** (22 a kill on average). The estimate assumes about 200 kills an hour at Lv. 10 with a Steel sword, rising by about 40 an hour a level as the level penalty falls and the sword's damage grows: about 35 minutes for Lv. 10, an hour for Lv. 12, 1.5 hours for Lv. 14, about 5 hours from 10 to 15. Tune on staging. Convex caps a forest claim at 30 EXP a kill and 20 kills a minute.
+- **Spoils**: Mushroom cap (2% a kill) and Slime gel (2.5%), 2 coins each, about 10 coins an hour as on the other maps.
+- **Gaits** (`gaitPace`, `gaitLift`): a mushroom moves only while in the air, in 0.9 s hops (0.55 of each in the air at 1/0.55 of its speed, so it covers the same ground on average); a slime glides and bounces in place with a squash. The room runs the hop, so everyone sees the same; the bounce is drawn on each phone from the same clock.
+- **Quests with two kinds of monster**: a quest's goal is now kills by kind (`goal`), and `plainsProfiles.quests[id]` keeps an optional `killsBy` for a two-kind quest (additive schema). A one-kind quest's saved state is unchanged. The quest card and the HUD tracker show "7 / 10 mushrooms, 2 / 5 slimes".
+- **Signpost**: The Plains 3 gets one beside its far portal, for the forest quests, with the gold or grey "!".
+- **Saved EXP past the new bar** (players who levelled on the old curve: Lv. 3 to 7 can hold more than the new bar): it **carries over**. `settledProgress` levels them up on read (`mine`, `joinFor`, the Bag, equipping) and the next save writes it; a carried-over level joins with full HP, like any level up. Lv. 10 players, who sat at 0 EXP, now carry on to Lv. 15.
+- **Art**: Gemini 4 Neon through agy made the forest field, the mushroom, the slime, their dying poses and the two spoils, in Garden classic (`art/`, copied to `assets/images/plains/`).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

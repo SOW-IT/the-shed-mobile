@@ -8,13 +8,21 @@ type Spot = { id: "garden" | PlainsMap; title: string; level: string | null; x: 
 const WIDTH = 340;
 const HEIGHT = 190;
 const MAP_SPOTS: Record<PlainsMap, { x: number; y: number }> = {
-  plains1: { x: 125, y: 62 },
-  plains2: { x: 205, y: 140 },
-  plains3: { x: 285, y: 62 },
+  plains1: { x: 108, y: 62 },
+  plains2: { x: 172, y: 140 },
+  plains3: { x: 236, y: 62 },
+  forest1: { x: 296, y: 140 },
 };
 
+const FIELD_LABELS = [
+  { title: "The Plains", x: 172, y: 8 },
+  { title: "The Forest", x: 296, y: 96 },
+];
+
+const inForest = (id: Spot["id"]) => id === "forest1";
+
 const spots = (): Spot[] => [
-  { id: "garden", title: "The Garden", level: null, x: 50, y: 140 },
+  { id: "garden", title: "The Garden", level: null, x: 44, y: 140 },
   ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...MAP_SPOTS[map] })),
 ];
 
@@ -33,6 +41,12 @@ export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | n
           </Pressable>
         </View>
         <View style={styles.board}>
+          <View style={styles.forestGround} />
+          {FIELD_LABELS.map((field) => (
+            <Text key={field.title} style={[styles.fieldLabel, { left: field.x - 50, top: field.y }]} numberOfLines={1}>
+              {field.title}
+            </Text>
+          ))}
           {all.slice(1).map((spot, i) => {
             const from = all[i];
             const dx = spot.x - from.x;
@@ -60,7 +74,7 @@ export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | n
                     <Text style={styles.hereText}>You are here</Text>
                   </View>
                 ) : null}
-                <View style={[styles.dot, spot.id === "garden" ? styles.gardenDot : styles.fieldDot, mine ? styles.mineDot : null]} />
+                <View style={[styles.dot, spot.id === "garden" ? styles.gardenDot : inForest(spot.id) ? styles.forestDot : styles.fieldDot, mine ? styles.mineDot : null]} />
                 <Text style={styles.spotTitle} numberOfLines={1}>
                   {spot.title}
                 </Text>
@@ -86,6 +100,9 @@ const styles = StyleSheet.create({
   dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: garden.ink },
   gardenDot: { backgroundColor: colours.gardenSpot },
   fieldDot: { backgroundColor: colours.fieldSpot },
+  forestDot: { backgroundColor: colours.forestSpot },
+  forestGround: { position: "absolute", left: 266, top: 0, bottom: 0, right: 0, backgroundColor: colours.forestGround },
+  fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
   level: { color: garden.ink, fontSize: 11, opacity: 0.75 },

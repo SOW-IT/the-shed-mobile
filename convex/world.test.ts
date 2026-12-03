@@ -381,7 +381,7 @@ describe("places", () => {
     const { anna, a } = await two();
     expect(a.place).toBe("garden");
     expect(await anna.query(api.world.roster, { roomId: a.roomId })).toMatchObject({ place: "garden" });
-    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0 });
+    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0 });
   });
 
   test("travelling moves you to a room of that place, on the way back", async () => {

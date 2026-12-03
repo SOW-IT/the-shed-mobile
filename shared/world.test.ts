@@ -440,7 +440,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);
@@ -477,7 +477,8 @@ describe("places and the pads between them", () => {
       library: ["garden"],
       plains1: ["garden", "plains2"],
       plains2: ["plains1", "plains3"],
-      plains3: ["plains2"],
+      plains3: ["forest1", "plains2"],
+      forest1: ["plains3"],
     });
     for (const place of PLACES.filter((p) => p !== "beach")) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
@@ -500,7 +501,7 @@ describe("places and the pads between them", () => {
     for (const from of everywhere) {
       for (const to of everywhere) {
         const byPad = PORTALS[from].some((pad) => pad.to === to);
-        const fromGarden = from === "garden" || from === "plains1" || from === "plains2" || from === "plains3";
+        const fromGarden = from === "garden" || from === "plains1" || from === "plains2" || from === "plains3" || from === "forest1";
         const gardenPad = PORTALS.garden.some((pad) => pad.to === to);
         const expected = from === to || to === "garden" || to === HOME || byPad || (fromGarden && (to === "beach" || gardenPad));
         expect(canTravel(from, to, "garden"), `${from} to ${to}`).toBe(expected);
@@ -520,6 +521,9 @@ describe("places and the pads between them", () => {
     expect(canTravel("plains2", "plains3", "garden")).toBe(true);
     expect(canTravel("plains3", "plains2", "garden")).toBe(true);
     expect(canTravel("garden", "plains3", "garden")).toBe(false);
+    expect(canTravel("plains3", "forest1", "garden")).toBe(true);
+    expect(canTravel("forest1", "plains3", "garden")).toBe(true);
+    expect(canTravel("plains2", "forest1", "garden")).toBe(false);
   });
 
   test("you arrive on the pad that leads back, facing into the room", () => {
@@ -545,7 +549,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(16);
+    expect(pairs).toBe(18);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {
@@ -604,7 +608,7 @@ describe("seats", () => {
   });
 
   test("every place has somewhere to sit, and a seat belongs to one place", () => {
-    const maps = ["plains1", "plains2", "plains3"];
+    const maps = ["plains1", "plains2", "plains3", "forest1"];
     for (const place of PLACES.filter((p) => !maps.includes(p))) expect(SEATS[place].length).toBeGreaterThan(0);
     for (const map of maps) expect(SEATS[map as "plains1"]).toEqual([]);
     expect(seatIn("garden", "blanket-0")).not.toBeNull();
