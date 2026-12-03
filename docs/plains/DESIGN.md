@@ -1,4 +1,4 @@
-# The Plains: design (grill round 1, handed off)
+# The Plains: design (grill rounds 1 and 2 answered, round 3 open)
 
 A MapleStory-style part of the World: a portal from the Garden leads to The Plains, where you walk with a joystick, fight snails, earn EXP and level up. This file holds everything worked out so far, so another agent can pick it up. No app code has been written.
 
@@ -48,7 +48,8 @@ He asked for it to be grilled first with Matt Pocock's `/grill-with-docs`.
 
 ## Decided so far
 
-- **The live map runs on Cloudflare Durable Objects** (4:34pm). One room per map copy: monsters, hits, everyone's positions and other players. Phones talk to it over a plain WebSocket, so no native module is needed. **Convex keeps only milestones**: EXP, level, items, gold, deaths. ADR 0024.
+- **The live map runs on Cloudflare Durable Objects** (4:34pm). One room per map copy: monsters, hits, everyone's positions and other players. Phones talk to it over a plain WebSocket, so no native module is needed. **Convex keeps only milestones**: EXP, level, items, spoils, coins, deaths. ADR 0024.
+- **Round 2 (3 Dec, evening)**: every round 1 question is answered (statuses below), plus Q15 to Q18. The money is **SOW coins**, not gold (Q8). There's **no minimum level** for a map (Q18).
 - **Keep Convex light** (4:25pm). Combat, spawning, monster movement, HP and the camera never cost a Convex call per hit, step or tick (Q10 and Q14 hold the budget).
 
 ## Round 1: questions and recommendations
@@ -61,7 +62,7 @@ And later PRs, in this order: (2) Wilfred Teh by the notice board, coins/spoils,
 
 ➡️ Yes, that split. (Potion slots drawn empty in PR 1 so the layout is set.)
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (Daniel, 3 Dec, round 2): that split.
 
 ---
 
@@ -78,7 +79,7 @@ _Status: decided 4:34pm._ ✅ **Decided 4:34pm**: shared maps on Cloudflare Dura
 
 ➡️ Yes: the Beach is gone for updated apps; old apps keep working.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2).
 
 ---
 
@@ -86,7 +87,7 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ Yes, Garden-style from above, no jumping. (Side-on would mean a new kind of drawing and new characters.)
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Garden-style** (round 2): "existing garden-style".
 
 ---
 
@@ -94,7 +95,7 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ Yes, saved in Convex at those moments, batched (one write carries all the kills and EXP since the last one). With Durable Objects the **map room** writes them, not the phone (Q14); Convex still refuses impossible jumps.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2).
 
 ---
 
@@ -102,7 +103,7 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ Yes: one starter sword for everyone, player level capped at 10 for now.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2).
 
 ---
 
@@ -110,7 +111,7 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ Yes.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2).
 
 ---
 
@@ -120,7 +121,7 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ (b) Its own money, so the furniture and farm economy doesn't change.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **SOW coins, not gold** (round 2), against the recommendation: "sow coins, but spoils are 1 shell for 1 coin and snails don't drop it that much (make it rare so farming doesn't seem as bad)". Each spoil sells to Wilfred for 1 coin, and drops are rare. The drop rate is Q20.
 
 ---
 
@@ -128,7 +129,7 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ Yes. And iPad the same as iPhone, sideways.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2).
 
 ---
 
@@ -150,7 +151,7 @@ The server also refuses a checkpoint that claims more EXP than the map could giv
 
 ➡️ Yes, that rule and that budget. A test pins it like the Garden's write budget test does.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2).
 
 ---
 
@@ -179,7 +180,7 @@ Prices looked up 3 Dec 2026 from the vendors' pricing pages and recent write-ups
 
 ➡️ (a). It isn't blocked on you, and it gets you testing the joystick, the camera and the snails soonest. Nothing is thrown away, because the room runs the same `shared/` code. One catch: PR 1 would merge to main, so phones would briefly write their own EXP until PR 2 (capped, and the Plains are new, so little is at stake). If you'd rather never have that, keep PR 1 as a draft on staging until PR 2 is ready and merge them together.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **(a)** (round 2): PR 1 runs the fights on the phone with the rules in `shared/`, stays a staging draft, and merges together with PR 2 (the room), so phones never write their own EXP on main.
 
 ---
 
@@ -191,7 +192,7 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ Yes, that setup. Needed only for PR 2 if Q12 is (a).
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2), with a question: is the free tier generous? Answered in round 3, Q19.
 
 ---
 
@@ -203,18 +204,119 @@ _Status: open: Daniel hasn\'t answered._
 
 ➡️ Yes.
 
-_Status: open: Daniel hasn\'t answered._
+_Status:_ ✅ **Yes** (round 2).
+
+## Round 2: new questions and answers
+
+Round 2 (3 Dec 2026, evening) asked round 1's open questions again, plus these four. Daniel's answers are quoted.
+
+❓ **Q15** - **What's a "map"?** The World glossary defines a Place and says not to call it a map or a level, but the brief says "The Plains 2" and "Forest 1". Proposed: a **Field** is The Plains or The Forest; a **Map** is one numbered part of a Field, and each Map is its own Place; **Level** is only a person's level.
+
+✅ **Yes**, and: "user should be able to view a maplestory style map for plaints and forest and show where the player is on (garden should just be one spot in the map)". That map is Q23.
+
+---
+
+❓ **Q16** - **People per map room**: 20, like the World's Room (`ROOM_CAP`), then a new copy. People you poke or follow join your copy if there's space.
+
+✅ **Yes**.
+
+---
+
+❓ **Q17** - **Chat and presence in the Plains**: (a) each map room also has a matching Convex Room for chat lines and Here now, or (b) no chat in the Plains.
+
+✅ **(a)**.
+
+---
+
+❓ **Q18** - **Moving between maps**: a portal at the far edge of each map to the next, a portal back at the entrance, and a minimum level per map.
+
+✅ Portals yes, **no minimum level**: "just make it hard for lower levels to kill harder mobs and let them do a lot more damange (show the recommended level on the portal)". The numbers are Q22.
+
+## Round 3: questions and recommendations
+
+❓ **Q19** - **Cloudflare: Free or Paid?** (Daniel asked if the free tier is generous.) From Cloudflare's Durable Objects pricing page (fetched 3 Dec 2026):
+
+| | Workers Free | Workers Paid ($5/month) |
+| --- | --- | --- |
+| Requests | 100,000 a day | 1M a month, then $0.15 per million |
+| Time a room is awake | 13,000 GB-s a day | 400,000 GB-s a month, then $12.50 per million |
+| SQLite rows written | 100,000 a day | 50M a month |
+| When you go over | that kind of call fails with an error until 00:00 UTC (11am Sydney) | billed |
+
+Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M messages a day. A room is billed at 128 MB, so 13,000 GB-s is about 28 hours of rooms awake a day. A busy evening (10 people, 6 hours, about two rooms awake, the phone sending input only when the stick or attack changes, about 2 a second) is about 430,000 messages, or 22,000 requests, and about 2,700 GB-s. That's about a fifth of the free day. The risk is that going over doesn't bill you, it breaks the Plains until 11am the next day.
+
+➡️ Start on **Free**, with an alert at 50% of the daily requests, and move to Paid if an evening gets close. Nothing in the setup changes between them.
+
+---
+
+❓ **Q20** - **Spoils**: Every monster has one spoil (green snail: Green snail shell; red snail: Red snail shell; and so on). Each sells to Wilfred for 1 coin. Spoils go straight into your **Bag** when the monster dies (nothing to pick up off the ground), and you sell them in the Garden. Drop rate: **1 kill in 25**. A green snail takes about 5 seconds to kill, so that's about 30 coins an hour of fighting. A chicken coop is 50 coins and an egg sells for 7.
+
+➡️ Yes: 1 in 25 for every monster, 1 coin each, straight into the Bag, no daily cap.
+
+---
+
+❓ **Q21** - **Who gets the kill** when several people hit the same snail? EXP is shared by how much damage each did. The spoil, if one drops, goes to whoever did the most damage.
+
+➡️ Yes.
+
+---
+
+❓ **Q22** - **Harder monsters for lower levels** (Q18): every monster has a level, shown over it. For each level a monster is above you, you deal 10% less damage (never below 20%) and it hits you 15% harder. Each portal shows its map's recommended levels: **The Plains 1: Lv. 1-3 · The Plains 2: Lv. 3-6 · The Plains 3: Lv. 6-9 · Forest 1: Lv. 9+**.
+
+➡️ Yes, those numbers.
+
+---
+
+❓ **Q23** - **The World map** (Q15): a MapleStory-style overview showing the Garden as one spot, the Plains maps and the Forest maps, joined by their portals, each with its recommended levels and a "you are here" marker. It opens from a map button on the Plains HUD and from the Garden. In PR 1 it shows the Garden and The Plains 1; later maps appear as they ship. A **minimap** in the top-left corner of each map shows you, other people, monsters as dots and the portals.
+
+➡️ Yes: World map in PR 1, minimap in PR 1. Name: **World map** (the overview) and **Minimap** (the corner one).
+
+---
+
+❓ **Q24** - **How long to level 10**: this sets the EXP curve and the EXP per snail.
+
+➡️ About **3 hours of fighting** in total, roughly an hour per Plains map. In PR 1, with only green snails, it takes longer (about 5 hours), which is fine until The Plains 2 ships.
+
+---
+
+❓ **Q25** - **Healing before potions** (potions come in PR 4): HP comes back slowly when you haven't been hit for 5 seconds (about 1 HP every 2 seconds), and fully on a level up.
+
+➡️ Yes.
+
+---
+
+❓ **Q26** - **Snails**: "new enemies spawn and run towards the player". Shall every snail chase whoever is nearest from the moment it spawns, or wander and chase once you come within about 4 steps or hit it? How many: 6 per map plus 2 per person in it, at most 20, each replaced 4 seconds after it dies, at a spot away from everyone.
+
+➡️ Wander, then chase when you're close or hit it, so you aren't buried in snails on entering. 6 + 2 per person, at most 20, 4-second respawn.
+
+---
+
+❓ **Q27** - **Map size**: The Plains 1 is about 3 Garden-widths across and 2 deep, with the camera following you and stopping at the edges.
+
+➡️ Yes.
+
+---
+
+❓ **Q28** - **The sword in the Garden**: is the starter sword drawn on your character only in the Plains and Forest, or everywhere in the World?
+
+➡️ Only in the Plains and Forest. The Garden stays as it is.
+
+---
+
+❓ **Q29** - **Where you show to others**: the People list and profile say which map you're in ("In The Plains 2"), and you can be poked there. A poke takes the other person to your map room, if it has space.
+
+➡️ Yes.
 
 ## Next agent: start here
 
-1. **Get the open questions answered first.** Q1 and Q3 to Q10 and Q12 to Q14 are open: Daniel hadn't answered when this was handed off. Send them to Daniel through the orchestrator (write the round to a file and say `GRILL ROUND <N> READY: <file>`). Don't build on a recommendation he hasn't accepted. Q12 (solo first, or the room from day one) and Q13 (his Cloudflare setup) decide what PR 1 is.
-2. **Then the next round.** These follow from the answers: combat numbers (snail HP, damage, EXP curve to level 10, attack reach and speed, spawn count and rate); map size and layout; what the HUD shows and where (the brief puts HP/EXP bottom middle, joystick bottom left, attack bottom right with skill slots around it, potion slots); what "In The Plains" looks like to people in the Garden; where Wilfred stands; gold's name. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
-3. **The PR split (Q1, as recommended; Daniel decides):**
-   1. Portal to The Plains (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. If Q12 is (a), the game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
-   2. The Durable Object room (if Q12 is (a)): shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow.
-   3. Wilfred Teh by the notice board, gold, buying weapons and armour, selling spoils.
+1. **Get round 3 answered first.** Q19 to Q29 are open. Don't build on a recommendation Daniel hasn't accepted. Rounds 1 and 2 are settled.
+2. **Then the next round.** Likely: the exact numbers (snail HP and damage, sword damage, attack reach and speed, the EXP table) once Q22 and Q24 are settled; the HUD layout in detail; where Wilfred stands and what he sells for how many coins (PR 3). Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+3. **The PR split (Q1, accepted):**
+   1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap if Q23 is accepted. The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
+   2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).
+   3. Wilfred Teh by the notice board, buying weapons and armour for SOW coins, selling spoils for 1 coin each.
    4. Red and blue potions in their slots.
-   5. The Plains 2 and 3 (red and blue snails…).
+   5. The Plains 2 and 3 (red and blue snails…), with edge portals showing recommended levels and no minimum level (Q18).
    6. Classes at level 5 and class-only weapons.
    7. Forest 1 (mushrooms, slimes).
    8. Skills in the slots.

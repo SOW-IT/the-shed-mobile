@@ -5,8 +5,9 @@ monsters together. Daniel asked that it not overload Convex (3 Dec 2026, 4:25pm)
 and then chose Cloudflare Durable Objects for the live map (4:34pm: "use
 cloudflare durable objects"). Each map room is one Durable Object, which the app
 reaches over a plain WebSocket. The room runs the monsters, the hits and
-everyone's positions. Convex keeps only the milestones: EXP, level, items, gold
-and deaths. The room writes them, never the phone, in batches.
+everyone's positions. Convex keeps only the milestones: EXP, level, items,
+spoils and deaths. Spoils are sold for SOW coins in the Garden, through
+Convex as today's shops are. The room writes them, never the phone, in batches.
 
 ## Considered Options
 

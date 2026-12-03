@@ -16,8 +16,8 @@ _Avoid_: game, metaverse, Shed World (in copy, it's "the World")
 
 **Place**:
 One area of the World you can walk to: the Garden, the Chapel, the Campfire,
-the Café, the Beach or the Library, plus each person's home.
-_Avoid_: level, map, scene
+the Café, the Beach or the Library, plus each person's home and each map.
+_Avoid_: level, scene, map (that's one part of a field)
 
 **Garden**:
 The place everyone arrives in, with the paths to every other place.
@@ -170,19 +170,43 @@ counts no higher than its cap.
 Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
 [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md).
 
+**Field**:
+A group of maps where people fight monsters together to earn EXP and level
+up: The Plains (reached through a portal from the Garden) and later The
+Forest.
+_Avoid_: dungeon, RPG (in copy), zone
+
 **The Plains**:
-A place, reached through a portal from the Garden, where people fight
-monsters together to earn EXP and level up. Bigger than other places, with
-the view following you.
-_Avoid_: dungeon, RPG (in copy), level (that's what you reach)
+The first field, made of The Plains 1, 2 and 3.
+
+**Map**:
+One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
+place of its own, bigger than other places, with the view following you.
+Portals join neighbouring maps, and each portal shows its map's
+**recommended level**. Anyone can go through; nothing is locked by level.
+_Avoid_: level, stage, zone
+
+**Level**:
+How far a person has come in the fields, from 1 (capped at 10 for now).
+Never an area.
+
+**Monster level**:
+The level shown over a monster. Monsters above your level take less damage
+from you and hit you harder.
 
 **Map room**:
-One live copy of a Plains map, holding the monsters and everyone in it at
-that moment.
+One live copy of a map, holding the monsters and up to 20 people at that
+moment. When it's full, the next person gets a new copy.
 _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 
+**Spoil**:
+What a monster sometimes leaves when it dies, such as a Green snail shell.
+It goes into the Bag of whoever did the most damage, and Wilfred buys each
+one for 1 SOW coin.
+_Avoid_: loot, drop (in copy)
+
 **Milestone**:
-A lasting change to someone's progress in the Plains: EXP gained, a level, a
-death, an item or gold. Only milestones are kept; a fight's moment-to-moment
+A lasting change to someone's progress in the fields: EXP gained, a level, a
+death, an item or a spoil. Only milestones are kept; a fight's moment-to-moment
 isn't.
 _Avoid_: save, checkpoint (in copy)
