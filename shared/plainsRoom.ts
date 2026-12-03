@@ -77,7 +77,7 @@ export type ServerMessage =
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number }
   | { t: "pong"; at: number };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; visitFrom: number };
 
 const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
 
@@ -223,7 +223,8 @@ export class PlainsRoom<Conn> {
     const bag = bagOf(joined.spoils);
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
-    const fresh = { name: joined.name, look: joined.look, batch: Math.max(joined.batch, left?.batch ?? 0), pending: NOTHING_PENDING, lastSaveAt: now, bag };
+    const batch = Math.max(joined.batch, left?.batch ?? 0);
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, pending: NOTHING_PENDING, lastSaveAt: now, bag };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag });
@@ -354,9 +355,12 @@ export class PlainsRoom<Conn> {
           this.haltIfIdle();
         }
         const conn = [...this.players].find(([, p]) => p === player)?.[0];
+        const thisVisit = sent.batch >= player.visitFrom;
+        const batchExp = thisVisit ? sent.exp : 0;
+        const batchKills = thisVisit ? sent.kills : 0;
         if (saved === "rejected") {
           const f = this.field?.fighters[player.id];
-          if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, batchExp: sent.exp, batchKills: sent.kills });
+          if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, batchExp, batchKills });
           return;
         }
         player.bag = bagOf(saved.spoils);
@@ -366,7 +370,7 @@ export class PlainsRoom<Conn> {
           f.level = expected.level;
           f.exp = expected.exp;
         }
-        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, batchExp: sent.exp, batchKills: sent.kills });
+        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, batchExp, batchKills });
       });
   }
 
