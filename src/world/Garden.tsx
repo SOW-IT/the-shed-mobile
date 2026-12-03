@@ -18,6 +18,7 @@ import {
   SEATS,
   PLACE_TITLES,
   PORTAL_RADIUS,
+  portalRadius,
   PORTALS,
   NPC,
   FARMER,
@@ -140,7 +141,7 @@ const GARDEN_CHAIR_SIDES: Record<string, string> = {
 const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern", "signpost"]);
 const PORTAL_ART = require("../../assets/images/plains/portal.png") as ImageSourcePropType;
 const PORTAL_ART_ASPECT = 223 / 320;
-const PORTAL_ART_WIDTH = 3;
+const PORTAL_ART_WIDTH = 2.2;
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
   value !== undefined && INTERACTIVE_PROPS.has(value);
 
@@ -1214,7 +1215,7 @@ export const Garden = ({
           : null}
         {padSpots.map((pad) => {
           const here = placeCounts?.[pad.to] ?? 0;
-          const stoodOn = pad.up && poses.some((pose) => pose && !pose.walking && Math.hypot(pose.x - pad.x, pose.z - pad.z) <= PORTAL_RADIUS);
+          const stoodOn = pad.up && poses.some((pose) => pose && !pose.walking && Math.hypot(pose.x - pad.x, pose.z - pad.z) <= portalRadius(pad));
           return (
             <View
               key={`pad-${pad.to}`}

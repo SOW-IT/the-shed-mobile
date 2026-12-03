@@ -60,7 +60,6 @@ import {
   PLACE_TITLES,
   placeName,
   PORTALS,
-  PORTAL_RADIUS,
   SEATS,
   seatIn,
   arrivalSpot,
@@ -69,6 +68,7 @@ import {
   clearSpot,
   isPlace,
   portalAt,
+  portalRadius,
   bodyScale,
   isValidLook,
   lookFor,
@@ -454,11 +454,16 @@ describe("places and the pads between them", () => {
         expect(clampTarget(pad.x, pad.z, place)).toEqual({ x: pad.x, z: pad.z });
         expect(portalAt(place, pad)).toBe(pad);
         for (const other of pads) {
-          if (other !== pad) expect(Math.hypot(other.x - pad.x, other.z - pad.z)).toBeGreaterThan(PORTAL_RADIUS * 3);
+          if (other !== pad) expect(Math.hypot(other.x - pad.x, other.z - pad.z)).toBeGreaterThan((portalRadius(pad) + portalRadius(other)) * 1.5);
         }
       }
     }
     expect(portalAt("garden", { x: 0, z: 0 })).toBeNull();
+  });
+
+  test("the way to the Plains takes you from anywhere on its portal, not just the middle", () => {
+    expect(portalAt("garden", { x: 1.2, z: -10.5 })?.to).toBe("plains1");
+    expect(portalAt("garden", { x: 0, z: -8.4 })).toBeNull();
   });
 
   test("the map: which places lead to which, and every way has a way back", () => {

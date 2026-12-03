@@ -5,9 +5,11 @@
 
 ### Changed
 
-- The Garden's portal to The Plains now looks like the portal inside The Plains.
+- The Garden's portal to The Plains now looks like the portal inside The Plains, a little smaller, and stepping anywhere on it takes you through, not only its middle.
 - In The Plains the minimap sits closer to the left edge and the chat log is bigger: five lines, and wider.
 - Your sword swings the way you face: north, south and diagonals sweep an arc that way instead of the side-on chop.
 - Your own walking and swings start the moment you press, without waiting for the room, so a slow connection no longer makes you stutter.
-- The Plains stay in landscape on iOS even while the connection drops and comes back.
+- The Plains are always played sideways on a phone, like Swoop and Mystic Man: an iPhone turns to landscape, and where it can't (or in a phone browser held upright) The Plains are drawn turned for you to hold the phone sideways. They stay that way while the connection drops and comes back.
+- Snails and other players glide between the room's updates instead of jumping every tenth of a second, and carry on smoothly when an update is late.
+- Your hits land on screen the moment your swing connects: the snail flashes and is knocked back at once, and its HP and the damage number follow from the room. A hit the room didn't count is quietly undone.
 - On iOS the attack button sits closer to the right edge, with half the gap it had. On web the skill rings show their keys: Q, E, R and F.

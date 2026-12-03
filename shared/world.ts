@@ -484,9 +484,10 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
 };
 
-type Portal = { to: Place; x: number; z: number };
+type Portal = { to: Place; x: number; z: number; radius?: number };
 
 export const PORTAL_RADIUS = 0.75;
+export const portalRadius = (pad: Portal) => pad.radius ?? PORTAL_RADIUS;
 export const ELSEWHERE_NAMES = 12;
 
 const FACING_CAMERA = 0;
@@ -496,7 +497,7 @@ const FACING_LEFT = -Math.PI / 2;
 
 export const PORTALS: Record<Place, readonly Portal[]> = {
   garden: [
-    { to: "plains1", x: 0, z: -10 },
+    { to: "plains1", x: 0, z: -10, radius: 1.4 },
     { to: "cafe", x: 3.2, z: -0.4 },
     { to: "chapel", x: 2, z: 7 },
     { to: "library", x: -3.2, z: -0.4 },
@@ -665,7 +666,7 @@ export const standIn = (place: Place, id: string | undefined): Stand | null =>
   STANDS[place].find((stand) => stand.id === id) ?? null;
 
 export const portalAt = (place: Place, at: { x: number; z: number }): Portal | null =>
-  PORTALS[place].find((portal) => Math.hypot(portal.x - at.x, portal.z - at.z) <= PORTAL_RADIUS) ?? null;
+  PORTALS[place].find((portal) => Math.hypot(portal.x - at.x, portal.z - at.z) <= portalRadius(portal)) ?? null;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 

@@ -21,7 +21,7 @@ export const REGEN_AFTER_MS = 5000;
 export const REGEN_EVERY_MS = 2000;
 export const BUMP_GUARD_MS = 1000;
 export const KNOCKBACK = 1;
-const HIT_KNOCKBACK = 0.5;
+export const HIT_KNOCKBACK = 0.5;
 export const HIT_STUN_MS = 800;
 export const KNOCK_MS = 200;
 export const SPAWN_MS = 1000;
@@ -401,14 +401,20 @@ const faceLock = (field: Field, f: Fighter) => {
   if (Math.hypot(target.x - f.x, target.z - f.z) > 1e-6) f.heading = Math.atan2(target.x - f.x, target.z - f.z);
 };
 
-const swingTarget = (field: Field, f: Fighter) => {
-  const locked = lockedTarget(field, f);
+type SwingTargetable = Pick<Monster, "id" | "x" | "z" | "bornAt">;
+
+export const pickSwingTarget = <M extends SwingTargetable>(
+  now: number,
+  f: Pick<Fighter, "x" | "z" | "heading" | "lockedOn">,
+  monsters: readonly M[],
+): M | null => {
+  const locked = f.lockedOn === null ? undefined : monsters.find((m) => m.id === f.lockedOn);
   if (locked && Math.hypot(locked.x - f.x, locked.z - f.z) <= SWORD_REACH) return locked;
   const ahead = facing(f.heading);
-  let best: Monster | null = null;
+  let best: M | null = null;
   let bestDistance = Infinity;
-  for (const m of field.monsters) {
-    if (spawning(field, m)) continue;
+  for (const m of monsters) {
+    if (spawning({ now }, m)) continue;
     const dx = m.x - f.x;
     const dz = m.z - f.z;
     const distance = Math.hypot(dx, dz);
@@ -419,6 +425,8 @@ const swingTarget = (field: Field, f: Fighter) => {
   }
   return best;
 };
+
+const swingTarget = (field: Field, f: Fighter) => pickSwingTarget(field.now, f, field.monsters);
 
 const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
   const next = gainExp(f, amount);

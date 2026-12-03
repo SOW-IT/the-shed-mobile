@@ -1,0 +1,66 @@
+import { HIT_KNOCKBACK, KNOCK_MS } from "../../../shared/plains";
+import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
+
+export const BEHIND_MS = 100;
+export const AHEAD_MAX_MS = 100;
+export const CONFIRM_MS = 700;
+const KEEP_MS = 1000;
+const JUMP = 1.5;
+const CLOCK_SLIP_MS = 1;
+const ROLLBACK_MS = 150;
+
+export type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
+
+type Placed = { id: string | number; x: number; z: number };
+
+export const keepSnapshot = (buffer: readonly Snapshot[], snapshot: Snapshot): Snapshot[] =>
+  [...buffer.filter((s) => s.at < snapshot.at), snapshot].filter((s) => s.at >= snapshot.at - KEEP_MS);
+
+export const serverAhead = (was: number | null, sample: number) => (was === null ? sample : Math.max(sample, was - CLOCK_SLIP_MS));
+
+const blend = <T extends Placed>(from: T | undefined, to: T, share: number): T => {
+  if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return to;
+  return { ...to, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+};
+
+export const sampleAt = <T extends Placed>(buffer: readonly Snapshot[], pick: (s: Snapshot) => T[], at: number): T[] => {
+  const last = buffer.at(-1);
+  if (!last) return [];
+  const first = buffer[0];
+  if (buffer.length === 1 || at <= first.at) return pick(at <= first.at ? first : last);
+  const next = buffer.findIndex((s) => s.at >= at);
+  const before = next === -1 ? buffer[buffer.length - 2] : buffer[next - 1];
+  const after = next === -1 ? last : buffer[next];
+  const span = after.at - before.at;
+  const share = next === -1 ? 1 + Math.min(at - last.at, AHEAD_MAX_MS) / span : (at - before.at) / span;
+  const was = new Map(pick(before).map((item) => [item.id, item]));
+  return pick(after).map((item) => blend(was.get(item.id), item, share));
+};
+
+export type OptimisticHit = { at: number; dx: number; dz: number; confirmedAt: number | null };
+
+export const landHit = (me: { x: number; z: number; heading: number }, target: { x: number; z: number }, now: number): OptimisticHit => {
+  const dx = target.x - me.x;
+  const dz = target.z - me.z;
+  const length = Math.hypot(dx, dz);
+  return length > 1e-6 ? { at: now, dx: dx / length, dz: dz / length, confirmedAt: null } : { at: now, dx: Math.sin(me.heading), dz: Math.cos(me.heading), confirmedAt: null };
+};
+
+const hitWeight = (hit: OptimisticHit, now: number) => {
+  if (hit.confirmedAt !== null) return Math.max(0, 1 - (now - hit.confirmedAt) / (BEHIND_MS + KNOCK_MS));
+  const late = now - hit.at - CONFIRM_MS;
+  return late <= 0 ? 1 : Math.max(0, 1 - late / ROLLBACK_MS);
+};
+
+export const hitSpent = (hit: OptimisticHit, now: number) => hitWeight(hit, now) <= 0;
+
+export const withHits = (monsters: SeenMonster[], hits: ReadonlyMap<number, OptimisticHit>, now: number): SeenMonster[] =>
+  monsters.map((m) => {
+    const hit = hits.get(m.id);
+    if (!hit) return m;
+    const weight = hitWeight(hit, now);
+    if (weight <= 0) return m;
+    const knock = HIT_KNOCKBACK * Math.min(1, (now - hit.at) / KNOCK_MS) * weight;
+    const flash = hit.confirmedAt !== null || now - hit.at <= CONFIRM_MS;
+    return { ...m, x: m.x + hit.dx * knock, z: m.z + hit.dz * knock, hitAt: flash ? Math.max(m.hitAt, hit.at) : m.hitAt };
+  });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Sideways, useSideways } from "@/components/games/Sideways";
 import { expToNext, fleeCost, HIT_AT_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, QUEST_IDS, QUESTS, SPAWN_MS, SWING_MS, type PlainsMap } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -56,10 +57,30 @@ type Props = {
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
 
-const touchOf = (event: GestureTouchEvent, id: number) => event.allTouches.find((t) => t.id === id) ?? event.changedTouches.find((t) => t.id === id) ?? null;
+type Touch = { id: number; x: number; y: number };
 
-export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
-  const insets = useSafeAreaInsets();
+const touchOf = (touches: Touch[][], id: number) => touches.flat().find((t) => t.id === id) ?? null;
+
+const unturnedTouches = (event: GestureTouchEvent, turned: boolean, height: number) => {
+  const unturn = (touch: Touch): Touch => (turned && Platform.OS === "web" ? { id: touch.id, x: touch.y, y: height - touch.x } : touch);
+  return { all: event.allTouches.map(unturn), changed: event.changedTouches.map(unturn) };
+};
+
+type SidewaysView = ReturnType<typeof useSideways>;
+
+export const PlainsView = (props: Props) => {
+  const sideways = useSideways(true);
+  return (
+    <Sideways turned={sideways.turned}>
+      <PlainsField {...props} sideways={sideways} />
+    </Sideways>
+  );
+};
+
+const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & { sideways: SidewaysView }) => {
+  const safe = useSafeAreaInsets();
+  const insets = sideways.insets ?? safe;
+  const turnedRef = useRef(sideways.turned);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
@@ -113,6 +134,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   const monstersRef = useRef<SeenMonster[]>([]);
   useEffect(() => {
     camRef.current = cam;
+    turnedRef.current = sideways.turned;
     monstersRef.current = view?.monsters ?? [];
   });
 
@@ -217,7 +239,8 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   const touchesDown = useCallback(
     (event: GestureTouchEvent) => {
       const view = camRef.current;
-      for (const touch of event.changedTouches) {
+      const { changed } = unturnedTouches(event, turnedRef.current, view?.height ?? 0);
+      for (const touch of changed) {
         const inCorner = view !== null && touch.x < view.width / 2 && touch.y > view.height / 2;
         if (inCorner && joystick.current === null) showStick({ finger: touch.id, x: touch.x, y: touch.y, dx: 0, dy: 0, moved: false });
         else taps.current.set(touch.id, { x: touch.x, y: touch.y });
@@ -227,8 +250,9 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   );
   const touchesMove = useCallback(
     (event: GestureTouchEvent) => {
+      const { all, changed } = unturnedTouches(event, turnedRef.current, camRef.current?.height ?? 0);
       const held = joystick.current;
-      const touch = held ? touchOf(event, held.finger) : null;
+      const touch = held ? touchOf([all, changed], held.finger) : null;
       if (held && touch) {
         let dx = touch.x - held.x;
         let dy = touch.y - held.y;
@@ -242,7 +266,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
         if (moved) setStick({ x: dx / STICK_RADIUS, z: dy / STICK_RADIUS });
       }
       for (const [id, from] of taps.current) {
-        const now = touchOf(event, id);
+        const now = touchOf([all, changed], id);
         if (now && Math.hypot(now.x - from.x, now.y - from.y) > TAP_SLOP) taps.current.delete(id);
       }
     },
@@ -250,7 +274,8 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   );
   const touchesUp = useCallback(
     (event: GestureTouchEvent) => {
-      for (const touch of event.changedTouches) {
+      const { changed } = unturnedTouches(event, turnedRef.current, camRef.current?.height ?? 0);
+      for (const touch of changed) {
         const held = joystick.current;
         if (held && held.finger === touch.id) {
           setStick(null);

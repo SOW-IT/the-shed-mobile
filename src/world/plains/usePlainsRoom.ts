@@ -1,12 +1,12 @@
 import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PLAINS_ROOM_URL } from "@/env";
-import { SPOIL_NAMES, SWING_MS, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
+import { HIT_AT_MS, pickSwingTarget, SPOIL_NAMES, SWING_MS, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
 import { nextLocalSwing, predictMe, shownSwingAt, type LocalSwing, type Predicted } from "./predict";
+import { BEHIND_MS, hitSpent, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type OptimisticHit, type Snapshot } from "./smooth";
 import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 
 const EFFECT_MS = 1600;
-const JUMP = 1.5;
 const MAX_COPY = 50;
 const RETRY_MS = 2000;
 const STICK_ANGLES = 32;
@@ -69,13 +69,6 @@ const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string
     return [];
   });
 
-type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
-
-const between = <T extends { x: number; z: number }>(from: T | undefined, to: T, share: number): T => {
-  if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return to;
-  return { ...to, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
-};
-
 export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: boolean): PlainsRoomState => {
   const token = useAuthToken();
   const [view, setView] = useState<FieldView | null>(null);
@@ -106,9 +99,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     let closed = false;
     let you: string | null = null;
     let offset = 0;
-    let previous: Snapshot | null = null;
-    let latest: Snapshot | null = null;
-    let gap = 100;
+    let snapshots: Snapshot[] = [];
+    let ahead: number | null = null;
+    let hits = new Map<number, OptimisticHit>();
+    let landedSwing: number | null = null;
     let effects: Effect[] = [];
     let bag = 0;
     let nextId = 1;
@@ -120,13 +114,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
 
     const draw = () => {
       raf = requestAnimationFrame(draw);
-      if (!you || !latest) return;
+      const latest = snapshots.at(-1);
+      if (!you || !latest || ahead === null) return;
       const local = Date.now();
-      const share = Math.min(1, (local - latest.at) / gap);
-      const before = new Map(previous?.fighters.map((f) => [f.id, f]));
-      const fighters = latest.fighters.map((f) => between(before.get(f.id), f, share));
-      const monstersBefore = new Map(previous?.monsters.map((m) => [m.id, m]));
-      const seenMe = fighters.find((f) => f.id === you);
+      const serverNow = local + ahead;
+      const shownAt = serverNow - BEHIND_MS;
+      const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
       const newest = latest.fighters.find((f) => f.id === you);
       if (!seenMe || !newest) return;
       const now = local + offset;
@@ -135,12 +128,20 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       const guessed = predictMe(seenMe, newest, predicted, sentStick.current, swingAt !== null && now < swingAt + SWING_MS, now);
       predicted = guessed.predicted;
       const me = { ...guessed.me, swingAt };
+      const shownMonsters = sampleAt(snapshots, (s) => s.monsters, shownAt);
+      const swingStart = localSwing.at;
+      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + HIT_AT_MS) {
+        landedSwing = swingStart;
+        const target = pickSwingTarget(now, me, shownMonsters);
+        if (target) hits = new Map(hits).set(target.id, landHit(me, target, now));
+      }
+      for (const [monster, hit] of hits) if (hitSpent(hit, now)) hits.delete(monster);
       effects = effects.filter((e) => now - e.at < EFFECT_MS);
       setView({
         now,
         me,
-        others: fighters.filter((f) => f.id !== you),
-        monsters: latest.monsters.map((m) => between(monstersBefore.get(m.id), m, share)),
+        others: sampleAt(snapshots, (s) => s.fighters, shownAt).filter((f) => f.id !== you),
+        monsters: withHits(shownMonsters, hits, now),
         effects,
         bag,
       });
@@ -174,10 +175,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           setKills((was) => ({ ...was, unsaved: 0 }));
         } else if (you) {
           offset = Math.min(offset, message.now - local);
-          if (latest) gap = Math.max(50, Math.min(250, local - latest.at));
-          previous = latest;
-          latest = { at: local, fighters: message.fighters, monsters: message.monsters };
+          ahead = serverAhead(ahead, message.now - local);
+          snapshots = keepSnapshot(snapshots, { at: message.now, fighters: message.fighters, monsters: message.monsters });
           const me = you;
+          for (const event of message.events) {
+            const hit = event.kind === "hit" && event.by === me ? hits.get(event.monster) : undefined;
+            if (event.kind === "hit" && hit && hit.confirmedAt === null) hits.set(event.monster, { ...hit, confirmedAt: local + offset });
+          }
           const where = (fighter: string) => message.fighters.find((f) => f.id === fighter) ?? null;
           effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
           const mine = message.events.filter((event) => event.kind === "kill" && event.exp[me] !== undefined).length;
@@ -199,6 +203,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         if (closed) return;
         you = null;
         predicted = null;
+        snapshots = [];
+        ahead = null;
+        hits = new Map();
+        landedSwing = null;
         localSwing = { at: null, lastEnd: 0 };
         setStatus("offline");
         retry = setTimeout(connect, RETRY_MS);

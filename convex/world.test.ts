@@ -19,6 +19,8 @@ import {
   DUEL_REVEAL_MS,
   LEAVE_GRACE_MS,
   arrivalSpot,
+  canTravel,
+  WORLD_PLACE,
   ARRIVE_APART,
   fullBucket,
   PLACES,
@@ -341,12 +343,13 @@ const route = (from: Place, to: Place): Place[] => {
   const queue: Place[] = [from];
   while (queue.length > 0) {
     const at = queue.shift()!;
-    for (const pad of PORTALS[at]) {
-      if (cameFrom.has(pad.to)) continue;
-      cameFrom.set(pad.to, at);
-      queue.push(pad.to);
+    for (const next of PLACES) {
+      if (cameFrom.has(next) || !canTravel(at, next, WORLD_PLACE)) continue;
+      cameFrom.set(next, at);
+      queue.push(next);
     }
   }
+  if (!cameFrom.has(to)) throw new Error(`no way from ${from} to ${to}`);
   const hops: Place[] = [];
   for (let at = to; at !== from; at = cameFrom.get(at)!) hops.unshift(at);
   return hops;
@@ -378,7 +381,7 @@ describe("places", () => {
     const { anna, a } = await two();
     expect(a.place).toBe("garden");
     expect(await anna.query(api.world.roster, { roomId: a.roomId })).toMatchObject({ place: "garden" });
-    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0 });
+    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0 });
   });
 
   test("travelling moves you to a room of that place, on the way back", async () => {
@@ -417,10 +420,11 @@ describe("places", () => {
         await fresh(a.memberId);
         const moved = await anna.mutation(api.world.travel, { to: pad.to });
         if (!moved.ok) throw new Error("travel refused");
-        const back = PORTALS[pad.to].find((p) => p.to === from)!;
-        const { heading } = arrivalSpot(from, pad.to);
-        expect(heading, `${from} to ${pad.to}`).toBeDefined();
-        const landed = { fromX: back.x, fromZ: back.z, toX: back.x, toZ: back.z, heading };
+        const spot = arrivalSpot(from, pad.to);
+        const back = PORTALS[pad.to].find((p) => p.to === from);
+        if (back) expect(spot.heading, `${from} to ${pad.to}`).toBeDefined();
+        const landed = { fromX: spot.x, fromZ: spot.z, toX: spot.x, toZ: spot.z, ...(spot.heading === undefined ? {} : { heading: spot.heading }) };
+        if (back) expect(spot, `${from} to ${pad.to}`).toMatchObject({ x: back.x, z: back.z });
         expect(moved, `${from} to ${pad.to}`).toMatchObject(landed);
         expect(await stateRow(t, a.memberId), `${from} to ${pad.to}`).toMatchObject(landed);
       }
