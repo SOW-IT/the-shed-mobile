@@ -65,7 +65,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
           ) : null}
           {spoils.map(([id, count], i) => (
             <Animated.View key={id} style={itemStyle(2 + i)}>
-              <Pressable
+              <Pressable hitSlop={6}
                 onPress={() => setPicked(choice === id ? null : id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: choice === id }}
@@ -91,7 +91,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                 </Text>
                 <Text style={styles.detail}>{statOf(id)}</Text>
               </View>
-              <Pressable
+              <Pressable hitSlop={6}
                 onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id })).coins} coins.`)}
                 disabled={working}
                 accessibilityRole="button"
@@ -114,7 +114,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
               </Text>
             ) : null}
             {choice ? (
-              <Pressable
+              <Pressable hitSlop={6}
                 onPress={() => void run(async () => `Sold for ${(await sellSpoils({ stack: choice })).coins} coins.`)}
                 disabled={working}
                 accessibilityRole="button"
@@ -128,7 +128,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
               </Pressable>
             ) : null}
             {spoils.length > 0 ? (
-              <Pressable
+              <Pressable hitSlop={6}
                 onPress={() => void run(async () => `Sold for ${(await sellSpoils({})).coins} coins.`)}
                 disabled={working}
                 accessibilityRole="button"
@@ -154,7 +154,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     if (ownedCount(owned, id) > 0) {
       const ready = canEquip(id, level);
       return (
-        <Pressable
+        <Pressable hitSlop={6}
           onPress={() => void equip.send(slot, id)}
           disabled={working || !ready}
           accessibilityRole="button"
@@ -168,7 +168,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     }
     const short = balance < GEAR[id].price;
     return (
-      <Pressable
+      <Pressable hitSlop={6}
         onPress={() => void run(async () => (await buyGear({ item: id }), `${GEAR[id].name} bought.`))}
         disabled={working || short}
         accessibilityRole="button"

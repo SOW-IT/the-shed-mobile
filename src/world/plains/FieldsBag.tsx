@@ -113,7 +113,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false }: { readOnly?: bool
                 </View>
                 {wearing ? (
                   slot !== "sword" && !locked ? (
-                    <Pressable onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${GEAR[id].name}`} testID={`fields-unequip-${id}`} style={({ pressed }) => [styles.chip, styles.chipOn, pressed && styles.pressed]}>
+                    <Pressable hitSlop={6} onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${GEAR[id].name}`} testID={`fields-unequip-${id}`} style={({ pressed }) => [styles.chip, styles.chipOn, pressed && styles.pressed]}>
                       <Text style={styles.chipOnText}>Equipped</Text>
                     </Pressable>
                   ) : (
@@ -122,7 +122,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false }: { readOnly?: bool
                     </View>
                   )
                 ) : readOnly ? null : (
-                  <Pressable
+                  <Pressable hitSlop={6}
                     onPress={() => void send(slot, id)}
                     disabled={busy || locked || !ready}
                     accessibilityRole="button"
