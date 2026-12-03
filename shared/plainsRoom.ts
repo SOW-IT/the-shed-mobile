@@ -293,10 +293,10 @@ export class PlainsRoom<Conn> {
 
   private send(player: Player, sent: Claim) {
     this.saving = this.saving
-      .then(() => (player.unsent.some((earlier) => earlier.batch < sent.batch) ? null : this.persist(player.id, sent)))
+      .then(() => (player.unsent.length > 0 ? null : this.persist(player.id, sent)))
       .then((saved) => {
         if (!saved) {
-          player.unsent = [...player.unsent, sent].sort((a, b) => a.batch - b.batch);
+          player.unsent = [...player.unsent, sent];
           return;
         }
         player.unsavedExp -= sent.exp;
