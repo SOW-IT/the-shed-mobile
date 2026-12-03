@@ -1,10 +1,16 @@
 appId: au.org.sow.theshed
+# This check plays the table upright, so the "On its side" option (on by
+# default) is made off first: it's kept in the Keychain, which the
+# simulator's app reset leaves alone (flows/mahjong-landscape-off.yaml).
+onFlowStart:
+  - runFlow: flows/mahjong-landscape-off.yaml
+  - setOrientation: PORTRAIT
 ---
 # Mahjong on iOS, one person and three bots: to the Café, sit at Table 2's
 # East stool, the lobby opens (the arcade list's panel), the host adds a bot
 # to each other seat and starts, and the table opens full screen with the
 # dice, then the dealt hand. Starting counts down 3 seconds first (bots are
-# always ready). At the table, the timer runs under ✕ and the table's options
+# always ready). At the table, the timer runs in the wall and the table's options
 # open as a settings card. The web check (three people) runs first on this
 # backend and uses Table 1, so this one sits at Table 2.
 #

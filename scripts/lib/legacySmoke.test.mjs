@@ -49,6 +49,12 @@ describe("smokeFlow", () => {
       expect(flow).toMatch(new RegExp(`- takeScreenshot: "\\d+-game-${game}"`));
     }
     expect(flow.match(/- tapOn: "Back to the games"/g)).toHaveLength(2);
+    // Each game is tapped once the list has settled, and again if the list is still showing.
+    for (const game of ["hop", "glider"]) {
+      expect(flow).toContain(
+        `- waitForAnimationToEnd:\n    timeout: 3000\n- tapOn:\n    id: "games-open-${game}"\n- extendedWaitUntil:\n    visible:\n      text: "Back to the games"\n    timeout: 15000\n    optional: true\n- runFlow:\n    when:\n      visible:\n        id: "games-open-${game}"\n    commands:\n      - tapOn:\n          id: "games-open-${game}"\n`
+      );
+    }
     expect(flow.match(/something went wrong/g).length).toBeGreaterThanOrEqual(6);
   });
 

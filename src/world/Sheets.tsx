@@ -133,8 +133,8 @@ export const PersonSheet = ({
               ) : null}
             </View>
           ) : null}
-          {person ? <HeadToHead memberId={person.memberId} name={name} testID="world-person-h2h" /> : null}
-          {person ? <CafeStats memberId={person.memberId} name={name} testID="world-person-record" /> : null}
+          {person ? <HeadToHead who={{ memberId: person.memberId }} name={name} testID="world-person-h2h" /> : null}
+          {person ? <CafeStats who={{ memberId: person.memberId }} name={name} testID="world-person-record" /> : null}
           {onSpectate ? (
             <Btn title="Spectate" icon="eye-outline" onPress={onSpectate} />
           ) : onPlay ? (
@@ -197,6 +197,41 @@ export const PersonSheet = ({
           {error ? <Text style={[typography.caption, { color: t.danger }]}>{error}</Text> : null}
         </View>
       )}
+    </Sheet>
+  );
+};
+
+/** Someone from People's In the app or Not here right now lists. */
+export type AwayPerson = { profileId: Id<"staffProfiles">; name: string; look: Look; where: string; seen?: string };
+
+/**
+ * The profile of someone who isn't in the World: their character, where they
+ * are instead, your head to head and their Café record. Visiting, inviting,
+ * playing and the rest need them in a room; People's own Poke and invite
+ * buttons call them in.
+ */
+export const AwayProfileSheet = ({ person, onClose }: { person: AwayPerson | null; onClose: () => void }) => {
+  const t = useAppTheme();
+  const worldName = useWorldName();
+  const name = person ? worldName(person.name) : "";
+  return (
+    <Sheet visible={person !== null} onClose={onClose} title="Profile">
+      {person ? (
+        <View style={styles.stack}>
+          <View style={styles.hero} testID="world-profile">
+            <Bust look={person.look} size={128} />
+            <Text style={[typography.title, { color: t.text, textAlign: "center" }]} testID="world-profile-name">
+              {name}
+            </Text>
+            <View testID="world-profile-away">
+              <Muted>{person.where}</Muted>
+            </View>
+            {person.seen ? <Muted>{person.seen}</Muted> : null}
+          </View>
+          <HeadToHead who={{ profileId: person.profileId }} name={name} testID="world-person-h2h" />
+          <CafeStats who={{ profileId: person.profileId }} name={name} testID="world-person-record" />
+        </View>
+      ) : null}
     </Sheet>
   );
 };
