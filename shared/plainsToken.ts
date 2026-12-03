@@ -27,7 +27,12 @@ export const verifyConvexToken = async (token: string, keys: readonly Jwk[], iss
   if (!header || !claims || header.alg !== "RS256") return null;
   const jwk = keys.find((k) => header.kid === undefined || k.kid === header.kid);
   if (!jwk) return null;
-  const key = await crypto.subtle.importKey("jwk", { ...jwk, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  let key: CryptoKey;
+  try {
+    key = await crypto.subtle.importKey("jwk", { ...jwk, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  } catch {
+    return null;
+  }
   const signed = new TextEncoder().encode(`${headerText}.${claimsText}`);
   let signature: Uint8Array<ArrayBuffer>;
   try {

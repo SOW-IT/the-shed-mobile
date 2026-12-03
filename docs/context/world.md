@@ -174,6 +174,9 @@ counts no higher than its cap.
 Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
 [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md).
 
+Planned for PR 3: the Bag gets a Fields tab for spoils and gear, and Wilfred
+Teh becomes a Shop that sells gear and buys spoils.
+
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden) and later The

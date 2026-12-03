@@ -1777,7 +1777,7 @@ export const WorldScreen = ({
       key={sheet?.memberId ?? "nobody"}
       person={tapped}
       where={tappedWhere}
-      visit={tapped ? visitFor(tapped.memberId, tapped.name) : null}
+      visit={tapped && !isPlainsMap(world.place) ? visitFor(tapped.memberId, tapped.name) : null}
       onVisit={(to, name) => {
         setSheet(null);
         visitPress(to, name);
