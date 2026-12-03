@@ -195,7 +195,9 @@ try {
   expect("visitor: no Leave in the menu", await menu(visitor, "leave"));
   await visitor.page.getByTestId("world-leave-confirm").click();
   await visitor.page.getByTestId("world-title").waitFor({ state: "detached" });
-  await visitor.page.context().close();
+  // Their page stays open until their left line is in: leaving sends world.leave without waiting for it, and closing
+  // the page at once could drop it, so the server would still have them in the World (no left line, and the next
+  // run's visitor no join line), where a phone, still running, gets it through.
   const visitorLines = Date.now();
 
   // At home: a line said there.
@@ -252,6 +254,7 @@ try {
       { timeout: Math.max(5_000, visitorLines + 120_000 - Date.now()) }
     )
     .catch(() => {});
+  await visitor.page.context().close();
 
   // The week's chat, 25 lines at a time: the neighbour scrolls their log up in the Garden.
   const counts = await scrollToStart(neighbour);
