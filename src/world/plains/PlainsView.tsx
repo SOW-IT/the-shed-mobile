@@ -83,7 +83,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
     void leaveEarly().then(then);
   };
   const minimap = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
-  const rightEdge = Platform.OS === "ios" ? 0 : insets.right + ATTACK_EDGE;
+  const rightEdge = Platform.OS === "ios" ? (insets.right + ATTACK_EDGE) / 2 : insets.right + ATTACK_EDGE;
   const shownAt = view?.now ?? 0;
   const lastKill = game.kills.lastAt;
   const tracked =
