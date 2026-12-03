@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { monthsBefore, sydneyDay } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -69,6 +70,7 @@ const cancelInvite = async (name) => {
 try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  const today = sydneyDay(Date.now());
   await page.goto(`${BASE}/devotionals/groups/${seed.devotionalGroupId}`);
   await id("group-calendar-grid").waitFor();
   await id("group-today-progress").waitFor();
@@ -76,7 +78,9 @@ try {
   // The day of two passages, which three of the four did. Early in a month
   // it's in the month before.
   const day = id(`group-day-${seed.devotionalMultiDate}`);
-  if ((await day.count()) === 0) await page.getByRole("button", { name: "Previous month" }).click();
+  for (let back = monthsBefore(seed.devotionalMultiDate, today); back > 0; back--) {
+    await page.getByRole("button", { name: "Previous month" }).click();
+  }
   expect("the seeded day isn't on the group's calendar", await shown(day));
   const dayLabel = (await day.getAttribute("aria-label")) ?? "";
   expect(`the seeded day reads "${dayLabel}", not 3 of 4 done`, dayLabel.endsWith("3 of 4 done"));
