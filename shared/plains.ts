@@ -365,7 +365,8 @@ const stopChasing = (m: Monster) => {
   m.wanderTo = null;
 };
 
-const moveToward = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number) => {
+/** Moves a thing up to `distance` toward a spot, turning it to face the way it goes; true once it is there. The phone predicts with this too, so both walk the same way. */
+export const moveToward = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number) => {
   const dx = to.x - thing.x;
   const dz = to.z - thing.z;
   const length = Math.hypot(dx, dz);

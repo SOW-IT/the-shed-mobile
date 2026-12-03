@@ -18,7 +18,12 @@
 - A snail only hurts you when you see it reach you: your phone tells the room about the bump, and you're pushed back and see the damage straight away. The room checks the snail really was near you, and a snail that stays on you for a second hurts anyway.
 - On iOS the attack button sits closer to the right edge, with half the gap it had. On web the skill rings show their keys: Q, E, R and F.
 - While you're locked onto a snail you always face it, from the moment you lock on, even while walking another way.
-- The minimap fades when you or a snail are under it, so you can see what's behind it.
+- The minimap and the chat log fade when you or a snail are under it, so you can see what's behind it.
+- You can chat in The Plains: a Chat button by Settings opens the chat box over the field.
+- At the bottom edge of a map the view moves on a little, so you're never drawn under the HP and EXP bars.
+- Stopping no longer slides you back on a slow connection, and the room sends far less each second: names and looks once, positions rounded.
+- Putting the app in the background (or hiding the tab) takes you out of the room, so snails stop hitting you and nobody sees you standing there; coming back rejoins. A phone the room stops hearing from is dropped after 8 seconds.
+- "Joining the field…" shows until the field is drawn, instead of a blank field with 0 HP.
 - Green snails are a little smaller and a little slower: they wander at 0.42 of your walking speed (was 0.5) and chase at 0.58 (was 0.65).
 
 ### Fixed

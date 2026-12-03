@@ -76,6 +76,7 @@ import {
   randomLook,
   MAX_SAY_LENGTH,
   OBSTACLES,
+  WILFRED,
   posAt,
   SPAWN,
   spawnFor,
@@ -144,6 +145,10 @@ describe("clampTarget", () => {
     expect(clampTarget(1, 1)).toEqual({ x: 1, z: 1 });
     expect(clampTarget(99, -99)).toEqual({ x: WALK_BOUNDS.maxX, z: WALK_BOUNDS.minZ });
     expect(clampTarget(Number.NaN, 0)).toEqual(SPAWN);
+  });
+
+  test("nobody walks into Wilfred: his obstacle stands where he does", () => {
+    expect(OBSTACLES.find((o) => o.id === "wilfred")).toMatchObject({ x: WILFRED.x, z: WILFRED.z });
   });
 
   test("pushes a spot out of an obstacle", () => {

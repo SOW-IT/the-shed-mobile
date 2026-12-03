@@ -572,6 +572,8 @@ export const WorldScreen = ({
     !tableTurned &&
     (isSideways(screen.width, screen.height) || (tableLandscape === "on" && screen.width > screen.height));
   const [tableChat, setTableChat] = useState(false);
+  const [plainsChat, setPlainsChat] = useState(false);
+  if (!inPlains && plainsChat) setPlainsChat(false);
   if (!tableSideways && tableChat) setTableChat(false);
   if (editorAsked && me && opening !== "poke") {
     setEditorAsked(false);
@@ -2110,7 +2112,38 @@ export const WorldScreen = ({
           backAsked={backToPlace?.kind === "ask"}
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
+          onChat={() => setPlainsChat(true)}
         />
+        {plainsChat ? (
+          <>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPlainsChat(false);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Close the chat"
+              testID="plains-chat-close"
+            />
+            <Reanimated.View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }, chatLift]} pointerEvents="box-none">
+              <ChatBar
+                keyboardOpen={keyboard.open}
+                tray={tray}
+                onTray={setTray}
+                onEmote={emote}
+                say={world.say}
+                typing={world.typing}
+                onTypingAt={setTypingAt}
+                serverNow={world.serverNow}
+                onNote={setNote}
+                savedDraft={savedDraft}
+                keepDraft={keepDraft}
+                autoFocus
+              />
+            </Reanimated.View>
+          </>
+        ) : null}
         {note ? (
           <View style={[styles.noteOver, { top: insets.top + 8 }]} pointerEvents="none">
             <Text style={styles.note} accessibilityLiveRegion={NOTE_LIVE_REGION}>
