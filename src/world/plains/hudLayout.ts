@@ -19,9 +19,9 @@ export type ButtonRow = { left: number; bottom: number };
  * clear of the top-right buttons, which sit over the far portal's corner of
  * each map (Plains QA on #760).
  */
-export const labelSpot = (want: { left: number; top: number }, screen: { width: number; height: number }, buttons: ButtonRow) => {
-  const left = Math.max(LABEL_EDGE, Math.min(screen.width - LABEL_WIDTH - LABEL_EDGE, want.left));
-  const underButtons = left + LABEL_WIDTH > buttons.left && want.top < buttons.bottom + LABEL_EDGE;
+export const labelSpot = (want: { left: number; top: number }, screen: { width: number; height: number }, buttons: ButtonRow, width = LABEL_WIDTH) => {
+  const left = Math.max(LABEL_EDGE, Math.min(screen.width - width - LABEL_EDGE, want.left));
+  const underButtons = left + width > buttons.left && want.top < buttons.bottom + LABEL_EDGE;
   return { left, top: Math.max(LABEL_EDGE, underButtons ? buttons.bottom + LABEL_EDGE : want.top) };
 };
 
@@ -31,3 +31,6 @@ const SCREEN_MARGIN = 12;
 
 /** The World map's board at full size, or shrunk with its spots on a screen too narrow for it (with the card's padding and a margin each side). */
 export const mapBoardScale = (screenWidth: number) => Math.min(1, Math.max(0, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)) / MAP_BOARD_WIDTH);
+
+/** A portal label's two lines (name, level) and the gap below them. */
+export const LABEL_HEIGHT = 44;

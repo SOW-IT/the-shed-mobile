@@ -23,7 +23,7 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
-import { LABEL_WIDTH, labelSpot, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
+import { LABEL_HEIGHT, LABEL_WIDTH, labelSpot, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -659,7 +659,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
       node: (
         <View key={`portal-${portal.to}`} pointerEvents="none">
           <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
-          <View style={[styles.portalLabel, labelSpot({ left: at.x - LABEL_WIDTH / 2, top: at.y - width * 0.85 - (portal.to === "garden" ? 24 : 40) }, cam, buttons)]} testID={`plains-portal-${portal.to}`}>
+          <View style={[styles.portalLabel, portalLabelAt(cam, portal, buttons)]} testID={`plains-portal-${portal.to}`}>
             <Text style={styles.portalText} numberOfLines={1}>
               {portal.title}
             </Text>
@@ -697,19 +697,25 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
           </View>
         );
       })}
-      {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} /> : null}
+      {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} buttons={buttons} /> : null}
       <Air cam={cam} now={now} />
     </View>
   );
 };
 
 const TOO_LOW_WIDTH = 240;
-const TOO_LOW_TOP = 64;
+type Portal = (typeof PLAINS)[PlainsMap]["portals"][number];
 
-const TooLow = ({ cam, portal }: { cam: PlainsCamera; portal: { x: number; z: number } }) => {
+/** Over the portal, kept on screen and clear of the top-right buttons (Plains QA on #760). */
+const portalLabelAt = (cam: PlainsCamera, portal: Portal, buttons: ButtonRow) => {
   const at = cam.project([portal.x, 0, portal.z]);
-  const left = Math.min(Math.max(8, at.x - TOO_LOW_WIDTH / 2), cam.width - TOO_LOW_WIDTH - 8);
-  const top = Math.max(TOO_LOW_TOP, at.y - 1.4 * cam.k);
+  return labelSpot({ left: at.x - LABEL_WIDTH / 2, top: at.y - 1.7 * cam.k * 0.85 - (portal.to === "garden" ? 24 : 40) }, cam, buttons);
+};
+
+/** Just under the portal's label, so it is never under the top-right buttons either (Plains QA on #761). */
+const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
+  const label = portalLabelAt(cam, portal, buttons);
+  const { left, top } = labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
   return (
     <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
       Your level is too low for this area
