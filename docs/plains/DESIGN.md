@@ -713,7 +713,7 @@ _Status:_ ✅ **Daniel's answer (4 Dec 2026)**: MP is postponed indefinitely. Wi
 
 _Status:_ ✅ **Daniel's answer (4 Dec 2026)**: the Garden's centre table becomes a fountain. Standing within about 2.5 units of it heals your Plains HP by 4 every 10 s, up to your most. It is the only healing outside a map. Older apps still see the old prop, so the change is additive. The heal is credited without a Convex write every 10 s: Convex stores when you started resting and settles the HP when you walk off, leave the world or go into a map.
 
-_Built as:_ the birdbath at (0, -2.4), the centre of the courtyard, is drawn as a fountain on updated apps. Its obstacle and id are unchanged, so older apps keep the birdbath and the chair table at (2.4, 4.85) keeps its seats. (Asked the orchestrator which "centre table" was meant; no answer yet, so this is the assumption.)
+_Built as:_ the birdbath at (0, -2.4), the centre of the courtyard, is drawn as a fountain on updated apps. Its obstacle and id are unchanged, so older apps keep the birdbath and the chair table at (2.4, 4.85) keeps its seats. Building on the birdbath is the orchestrator's reading of "the Garden's centre table"; the picnic table stays a seat. Daniel to confirm on staging.
 
 ---
 
