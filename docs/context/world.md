@@ -174,6 +174,9 @@ counts no higher than its cap.
 Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
 [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md).
 
+Planned for PR 3: the Bag gets a Fields tab for spoils and gear, and Wilfred
+Teh becomes a Shop that sells gear and buys spoils.
+
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden) and later The
@@ -232,11 +235,18 @@ What armour gives: that many points come off each hit you take, never below
 _Avoid_: armour rating, DEF (in copy)
 
 **Potion**:
-Something you drink in a map by tapping its slot. A red potion heals 50 HP;
-a blue potion will restore 30 MP once skills arrive. Bought from Wilfred Teh
-for 1 SOW coin each, at most 99 of each carried. Potions are the only way to
-heal inside a map: HP fills on a level up and whenever you enter a map.
+Something you drink in a map by tapping its slot. A red potion heals 30 HP.
+Bought from Wilfred Teh in packs of 5 for 1 SOW coin a pack, at most 100
+carried. Potions are the only way to heal inside a map. Blue potions (MP)
+wait until MP exists and their slot is hidden.
 _Avoid_: elixir, consumable (in copy)
+
+**Fountain**:
+The Garden's centre piece (the birdbath on older apps). Standing within
+about 2.5 units of it heals your Plains HP by 4 every 10 seconds, up to your
+most: the only healing outside a map. Your HP otherwise carries over between
+maps, and fills only on a level up and when you respawn after dying.
+_Avoid_: well, healing spot (in copy)
 
 **Wilfred Teh**:
 The Garden's shop behind the Notice board: he sells gear and potions and

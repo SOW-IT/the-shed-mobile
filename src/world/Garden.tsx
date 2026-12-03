@@ -24,6 +24,7 @@ import {
   NPC,
   FARMER,
   WILFRED,
+  WORLD_PLACE,
   DUEL_PICKS,
   type Place,
   type Look,
@@ -70,6 +71,8 @@ import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
 import { myPoseLabel } from "./myPose";
+import { FountainHp, type FountainRest } from "./plains/FountainHp";
+import { FOUNTAIN } from "@shared/plainsFountain";
 import { bubbleAge, mouthAt, nextFlapAt, talkAge } from "./talk";
 import { BALL_PLACE, BALL_RADIUS, ballAt, KICK_GAP_MS, KICK_TAP_REACH, KICK_TOUCH, kickDirection, restingBall, type Ball, type RollingBall } from "@shared/ball";
 import { webStyle } from "@/lib/webOnly";
@@ -220,6 +223,7 @@ export const Garden = ({
   onKick,
   paused = false,
   farm = null,
+  fountain = null,
   yard = null,
   onYardCardAt,
   takeoverSeats,
@@ -274,6 +278,7 @@ export const Garden = ({
   onKick?: (dirX: number, dirZ: number) => void;
   paused?: boolean;
   farm?: GardenFarm | null;
+  fountain?: FountainRest | null;
   yard?: GardenYard | null;
   /** Where the backyard's animal card points, for the World to draw it in front of the chat log (null when there's none). */
   onYardCardAt?: (at: { x: number; y: number; stageWidth: number } | null) => void;
@@ -346,6 +351,7 @@ export const Garden = ({
               to: place === "home" && pad.to !== BACKYARD && homeExit ? homeExit : pad.to,
               x: pad.x,
               z: pad.z,
+              radius: pad.radius,
               up,
               left: Math.min(Math.max(4, at.x - PAD_LABEL_WIDTH / 2), cam.width - PAD_LABEL_WIDTH - 4),
               top: at.y - 10,
@@ -769,6 +775,10 @@ export const Garden = ({
     actors.push({ depth: figure.foot.depth, key: WILFRED.id, node: <Avatar figure={figure} pose={WILFRED_POSE} look={WILFRED.look} t={0} seed={7} /> });
     const head = cam.project([WILFRED.x, headTop(WILFRED.look), WILFRED.z]);
     actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={WILFRED_TAG} me={false} npc emoteRise={0} /> });
+  }
+  if (fountain && place === WORLD_PLACE) {
+    const top = cam.project([FOUNTAIN.x, 1.7, FOUNTAIN.z]);
+    actors.push({ depth: top.depth, key: "fountain-hp", tag: true, node: <FountainHp x={top.x} y={top.y} rest={fountain} /> });
   }
   if (place === "campfire") {
     const base = cam.project([FIRE.x, 0, FIRE.z]);

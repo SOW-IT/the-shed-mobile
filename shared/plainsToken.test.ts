@@ -40,4 +40,11 @@ describe("Convex sign-in tokens in the room", () => {
     expect(await verifyConvexToken("a.b", keys, ISSUER, "convex", NOW)).toBeNull();
     expect(await verifyConvexToken("%%%.%%%.%%%", keys, ISSUER, "convex", NOW)).toBeNull();
   });
+
+  test("a key in the set that isn't an RSA key gives nothing instead of throwing", async () => {
+    const pair = await keyPair();
+    const claims = { sub: "user123|session9", iss: ISSUER, aud: "convex", exp: NOW / 1000 + 60 };
+    const token = await sign(pair.privateKey, { alg: "RS256" }, claims);
+    await expect(verifyConvexToken(token, [{ kty: "EC", kid: "odd" }], ISSUER, "convex", NOW)).resolves.toBeNull();
+  });
 });

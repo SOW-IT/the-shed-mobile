@@ -15,7 +15,7 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "locate", text: "Double-tap a monster to lock on and walk to it." },
   { icon: "trending-up", text: "Beat monsters for EXP, level up, and pick up what they drop." },
   { icon: "storefront", text: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." },
-  { icon: "flask", text: "HP doesn't come back by itself in a map. Tap the red potion to drink one; Wilfred sells them for 1 coin." },
+  { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the red potion to drink one (Wilfred sells 5 for 1 coin), or rest by the Garden fountain." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
   { icon: "alert-circle", text: "A signpost stands by the portal into each map. A gold ! means a quest is waiting; it turns grey once you accept it." },
   { icon: "sparkles", text: Platform.OS === "web" ? "Skills on Q, E, R and F are coming soon." : "Skills are coming soon." },

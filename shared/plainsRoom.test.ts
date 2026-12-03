@@ -7,7 +7,7 @@ type Conn = string;
 
 const LOOK = randomLook(() => 0.5);
 
-const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw"; down?: { now: boolean }; savedLevel?: number } = {}) => {
+const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; down?: { now: boolean }; savedLevel?: number } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
@@ -33,6 +33,7 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
     save: async (userId, _map, claim) => {
       saves.push({ userId, claim });
       if (options.saved === "throw" || options.down?.now) throw new Error("Convex is down");
+      if (options.saved === "rejected") return "rejected";
       return options.saved === false ? null : { level: options.savedLevel ?? 1, exp: options.savedLevel ? 0 : claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
     },
     seed: () => 7,
@@ -53,6 +54,11 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
     return current;
   };
   return { room, sent, closed, saves, timers, join, step, field, to: (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message) };
+};
+
+const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
+  room.open(conn);
+  await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}` }));
 };
 
 describe("the map room", () => {
@@ -129,6 +135,7 @@ describe("the map room", () => {
     me.heading = 0;
     await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
     step(20);
+    await room.settled;
     expect(saves).toEqual([]);
     step(60_000 / STEP_MS);
     await room.settled;
@@ -188,12 +195,37 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
     await room.message("a", JSON.stringify({ t: "drink", potion: "laser" }));
     step(1);
-    expect(me.hp).toBe(50);
+    expect(me.hp).toBe(31);
     const state = to("a").find((m) => m.t === "state" && m.events.some((e) => e.kind === "drink"));
-    expect(state?.t === "state" && state.events.find((e) => e.kind === "drink")).toEqual({ kind: "drink", fighter: "a", potion: "red-potion", healed: 49, left: 2 });
+    expect(state?.t === "state" && state.events.find((e) => e.kind === "drink")).toEqual({ kind: "drink", fighter: "a", potion: "red-potion", healed: 30, left: 2 });
     await room.message("a", JSON.stringify({ t: "leave", fled: false }));
     await room.settled;
     expect(saves.map((s) => s.claim.potions)).toEqual([{ "red-potion": 1 }]);
+  });
+
+  test("you come in with the HP Convex kept, and leaving saves it only when it moved", async () => {
+    const hps: Record<string, number | undefined> = { a: 12, b: 999, c: undefined };
+    const { room, join, step, field, saves } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, ...(hps[id] === undefined ? {} : { hp: hps[id] }) }) });
+    await join("a");
+    await join("b");
+    await join("c");
+    field().monsters = [];
+    expect([field().fighters.a.hp, field().fighters.b.hp, field().fighters.c.hp]).toEqual([12, 50, 50]);
+    step(1);
+    await room.message("b", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves).toEqual([]);
+    field().fighters.a.hp = 7;
+    step(1);
+    expect(saves).toEqual([]);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    field().fighters.c.hp = 40;
+    room.closed("c");
+    await room.settled;
+    expect(saves.map((s) => [s.userId, s.claim.kills, s.claim.hp])).toEqual([
+      ["a", 0, 7],
+      ["c", 0, 40],
+    ]);
   });
 
   test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {
@@ -243,6 +275,54 @@ describe("the map room", () => {
     expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES * 2).fill(batch));
   });
 
+  test("a claim Convex refuses outright is dropped after one try, so it never holds up later saves", async () => {
+    const { room, join, step, saves } = setup({ saved: "rejected" });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    await join("a2", "a");
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    step(10_000 / STEP_MS);
+    await room.settled;
+    const first = saves[0].claim.batch;
+    expect(saves.map((s) => s.claim.batch)).toEqual([first, first]);
+  });
+
+  test("a socket that never says hello is closed after the wait, and too many waiting at once are turned away", async () => {
+    const { room, closed, join } = setup();
+    room.open("slow");
+    room.expire("slow");
+    expect(closed).toEqual([{ conn: "slow", reason: "timeout" }]);
+    await join("a");
+    room.expire("a");
+    expect(closed).toHaveLength(1);
+    for (let i = 0; i < 2 * ROOM_CAP; i++) room.open(`w${i}`);
+    room.open("one-too-many");
+    expect(closed.at(-1)).toEqual({ conn: "one-too-many", reason: "busy" });
+    room.closed("w0");
+    room.open("room-again");
+    expect(closed.at(-1)?.conn).toBe("one-too-many");
+  });
+
+  test("a player who leaves while Convex is down still has their last save sent once it's back", async () => {
+    const down = { now: true };
+    const { room, join, step, saves } = setup({ down });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves).toHaveLength(SAVE_TRIES);
+    expect(room.people).toBe(0);
+    expect(room.waitingSaves).toBe(1);
+    expect(room.ticking).toBe(true);
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES + 1).fill(saves[0].claim.batch));
+    expect(room.waitingSaves).toBe(0);
+    step();
+    expect(room.ticking).toBe(false);
+  });
+
   test("a save that fails doesn't stop the room", async () => {
     const { room, join, saves } = setup({ saved: "throw" });
     await join("a");
@@ -278,6 +358,21 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "ping", at: 42 }));
     await room.message("a", JSON.stringify({ t: "ping", at: "soon" }));
     expect(to("a").filter((m) => m.t === "pong")).toEqual([{ t: "pong", at: 42 }]);
+  });
+
+  test("a phone that says it reports touches has them checked, and tells the room how far back it sees", async () => {
+    const { room, field, step } = setup();
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", touch: true }));
+    await join2(room, "b");
+    expect(field().fighters.a.reportsTouch).toBe(true);
+    expect(field().fighters.b.reportsTouch).toBe(false);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false, rewind: 250 }));
+    expect(field().fighters.a.rewind).toBe(250);
+    await room.message("a", JSON.stringify({ t: "touch", monster: 7, rewind: 260 }));
+    expect(field().fighters.a).toMatchObject({ reported: 7, rewind: 260 });
+    step();
+    expect(field().fighters.a.reported).toBeNull();
   });
 
   test("the same person joining again replaces their old connection", async () => {
@@ -317,7 +412,10 @@ describe("the map room", () => {
     f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
     me.heading = 0;
     await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
-    step(20 + 60_000 / STEP_MS);
+    step(20);
+    await room.message("a", JSON.stringify({ t: "auto", on: false }));
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false }));
+    step(60_000 / STEP_MS);
     await room.settled;
     expect(saves.find((s) => s.userId === "a")?.claim.killsBy).toEqual({ "green-snail": 1 });
     expect(to("a").find((m) => m.t === "saved")).toMatchObject({ batchKills: 1, batchKillsBy: { "green-snail": 1 } });

@@ -490,12 +490,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
             {redPotions}
           </Text>
         </Pressable>
-        <View style={[styles.potionRing, styles.potionLocked]} accessible accessibilityLabel="Blue potion, coming with skills" testID="plains-potion-blue">
-          <PotionIcon potion="blue-potion" size={28} />
-          <View style={styles.potionLock}>
-            <Ionicons name="lock-closed" size={11} color={hud.card} />
-          </View>
-        </View>
       </View>
       {SKILL_RINGS.map((spot) => (
         <View
@@ -549,7 +543,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
         </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
-      {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} potionsNow={view?.potions} /> : null}
+      {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} potionsNow={view?.potions} hpNow={me ? me.hp : undefined} /> : null}
       {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClose={() => setQuestsOpen(null)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -1123,9 +1117,7 @@ const styles = StyleSheet.create({
   potionEmpty: { opacity: 0.45 },
   potionWait: { borderColor: colours.well },
   potionPressed: { transform: [{ scale: 0.92 }] },
-  potionLocked: { opacity: 0.55 },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
-  potionLock: { position: "absolute", right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, backgroundColor: colours.pill, alignItems: "center", justifyContent: "center" },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   skillRing: { position: "absolute", width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },

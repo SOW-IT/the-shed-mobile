@@ -96,7 +96,7 @@ import { drawnTurned } from "./mahjong/turned";
 import { PlainsView } from "./plains/PlainsView";
 import { WorldMapCard } from "./plains/WorldMapCard";
 import { QuestCard } from "./plains/QuestCard";
-import { isPlainsMap, questMark } from "@shared/plains";
+import { isPlainsMap, maxHp, questMark } from "@shared/plains";
 import { PLAINS_OPEN } from "@/env";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
@@ -367,8 +367,12 @@ export const WorldScreen = ({
   const [knockTries, setKnockTries] = useState(0);
   // The caller's invites and requests to visit, for the door buttons, and the requests this phone is waiting on.
   const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
-  const plainsProgress = useQuery(api.plains.mine, PLAINS_OPEN && world.status === "in" && world.place === WORLD_PLACE ? {} : "skip");
-  const signpostMark = plainsProgress ? questMark(plainsProgress.quests ?? {}, "plains1") : null;
+  const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && world.place === WORLD_PLACE ? {} : "skip");
+  const fountainRest = useMemo(
+    () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level) } : null),
+    [fieldsProgress]
+  );
+  const signpostMark = PLAINS_OPEN && fieldsProgress ? questMark(fieldsProgress.quests ?? {}, "plains1") : null;
   const [placeTrail, setPlaceTrail] = useState<{ now: string; before: string | null }>({ now: world.place, before: null });
   if (placeTrail.now !== world.place) setPlaceTrail({ now: world.place, before: placeTrail.now });
   const [watchedAsks, setWatchedAsks] = useState<readonly Watched[]>([]);
@@ -1778,7 +1782,7 @@ export const WorldScreen = ({
       key={sheet?.memberId ?? "nobody"}
       person={tapped}
       where={tappedWhere}
-      visit={tapped ? visitFor(tapped.memberId, tapped.name) : null}
+      visit={tapped && !isPlainsMap(world.place) ? visitFor(tapped.memberId, tapped.name) : null}
       onVisit={(to, name) => {
         setSheet(null);
         visitPress(to, name);
@@ -2206,6 +2210,7 @@ export const WorldScreen = ({
         hudActions={hudActions}
         place={world.place}
         placeCounts={world.placeCounts}
+        fountain={fountainRest}
         duels={world.duels}
         ball={world.ball}
         onKick={world.kick}

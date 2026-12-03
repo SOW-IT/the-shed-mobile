@@ -1,22 +1,19 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, PLAINS, plainsOpenOn, questBefore, questExp, questOpen, QUESTS, questsAfterKills, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
+import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, plainsOpenOn, questBefore, questExp, questOpen, QUESTS, questsAfterKills, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
-import { afterDrinking, POTION_CARRY_MAX, POTIONS, potionsOf, roomFor, isPotionId } from "../shared/plainsPotions";
+import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
+import { hpNow, hpToKeep } from "../shared/plainsFountain";
 import { WILFRED } from "../shared/world";
 import { env } from "./environment";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
-import { memberByEmail, placeOf, requireMe } from "./world";
+import { byFountainNow, memberByEmail, placeOf, requireMe } from "./world";
+import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 
-const profileOf = (ctx: Ctx, email: string) =>
-  ctx.db
-    .query("plainsProfiles")
-    .withIndex("by_email", (q) => q.eq("email", email))
-    .unique();
 
 const questShown = v.object({ kills: v.number(), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
 const equippedShown = v.object({ sword: v.string(), helmet: v.union(v.string(), v.null()), body: v.union(v.string(), v.null()) });
@@ -29,12 +26,14 @@ const shown = v.object({
   gear: v.optional(v.record(v.string(), v.number())),
   equipped: v.optional(equippedShown),
   potions: v.optional(v.record(v.string(), v.number())),
+  hp: v.optional(v.number()),
+  restSince: v.optional(v.number()),
 });
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 
 const claimIsValid = (claim: Claim) =>
-  Number.isSafeInteger(claim.batch) && claim.batch > 0 && [claim.exp, claim.kills, ...Object.values(claim.spoils)].every((n) => n === undefined || Number.isFinite(n));
+  Number.isSafeInteger(claim.batch) && claim.batch > 0 && [claim.exp, claim.kills, claim.hp, ...Object.values(claim.spoils)].every((n) => n === undefined || Number.isFinite(n));
 
 export const mine = query({
   args: {},
@@ -46,7 +45,9 @@ export const mine = query({
     const quests: Record<string, QuestState> = row?.quests ?? {};
     if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {} };
     const gear = row.gear ?? {};
-    return { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, row.level, gear), potions: potionsOf(row.potions) };
+    return { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, row.level, gear), potions: potionsOf(row.potions),
+      ...(row.hp === undefined ? {} : { hp: row.hp }),
+      ...(row.restSince === undefined ? {} : { restSince: row.restSince }) };
   },
 });
 
@@ -79,6 +80,9 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     await awardQuest(ctx, email, id, QUESTS[id].coins, now);
     progress = gainExp(progress, questExp(id));
   }
+  const keptHp = claim.hp === undefined ? undefined : hpToKeep(claim.hp, maxHp(progress.level));
+  const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? ((await byFountainNow(ctx, email)) ? now : undefined));
+  const kept = claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
   const next = {
     level: progress.level,
     exp: progress.exp,
@@ -87,6 +91,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     spoils,
     ...(Object.keys(after.gear).length > 0 ? { gear } : {}),
     ...(drank ? { potions } : {}),
+    ...kept,
     batch: claim.batch,
     quests: progressed.quests,
     credit: after.credit,
@@ -106,6 +111,7 @@ const claimArgs = {
   spoils: v.record(v.string(), v.number()),
   gear: v.optional(v.record(v.string(), v.number())),
   potions: v.optional(v.record(v.string(), v.number())),
+  hp: v.optional(v.number()),
   died: v.boolean(),
   fled: v.optional(v.boolean()),
 };
@@ -134,6 +140,7 @@ export const joinFor = internalQuery({
     v.object({ name: v.string(), look: worldLookValidator, level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()),
       equipped: equippedShown,
       potions: v.record(v.string(), v.number()),
+      hp: v.number(),
     }),
     v.null(),
   ),
@@ -146,7 +153,8 @@ export const joinFor = internalQuery({
     const row = await profileOf(ctx, email);
     const progress = row ? { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils } : FRESH;
     const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
-    return { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions) };
+    const hp = row ? hpNow(row, maxHp(row.level), Date.now()) : maxHp(progress.level);
+    return { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp };
   },
 });
 
@@ -287,17 +295,18 @@ export const equip = mutation({
 });
 
 export const buyPotions = mutation({
-  args: { potion: v.string(), count: v.number() },
+  args: { potion: v.string(), packs: v.number() },
   returns: v.object({ balance: v.number(), coins: v.number(), held: v.number() }),
-  handler: async (ctx, { potion, count }) => {
+  handler: async (ctx, { potion, packs }) => {
     const me = await atWilfred(ctx);
-    if (!isPotionId(potion) || !POTIONS[potion].onSale) throw new ConvexError(`${WILFRED_NAME} doesn't sell that yet.`);
-    if (!Number.isSafeInteger(count) || count < 1) throw new ConvexError("Pick how many to buy.");
+    if (!isPotionId(potion) || !POTIONS[potion].onSale) throw new ConvexError(`${WILFRED_NAME} doesn't sell that.`);
+    if (!Number.isSafeInteger(packs) || packs < 1) throw new ConvexError("Pick how many packs to buy.");
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);
     const held = potionsOf(row.potions);
-    if (count > roomFor(held, potion)) throw new ConvexError(`You can carry ${POTION_CARRY_MAX} at most.`);
-    const price = POTIONS[potion].price * count;
+    if (packs > packsThatFit(held, potion)) throw new ConvexError(`You can carry ${POTION_CARRY_MAX} at most.`);
+    const count = packs * POTION_PACK;
+    const price = POTIONS[potion].packPrice * packs;
     const wallet = await ensureWallet(ctx, me.email, now);
     if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
     const balance = wallet.balance - price;

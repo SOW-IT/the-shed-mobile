@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { SWING_MS } from "../../../shared/plains";
+import { KNOCK_MS, KNOCKBACK, knockFor, SWING_MS } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { heardOwn, LEAD_MS, moveOwn, nextLocalSwing, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
+import { heardOwn, LEAD_MS, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -88,5 +88,32 @@ describe("your own fighter on the phone", () => {
     expect(shownSwingAt(released, 1000 + 2 * SWING_MS - LEAD_MS + 20, 1000 + 2 * SWING_MS + 30)).toBe(1000 + 2 * SWING_MS - LEAD_MS + 20);
     expect(shownSwingAt(released, null, 5000)).toBeNull();
     expect(nextLocalSwing(again, true, true, 1100 + SWING_MS)).toEqual({ at: null, lastEnd: 1000 + SWING_MS });
+  });
+});
+
+describe("being bumped", () => {
+  test("a bump you saw pushes you back the full step at once, and the stick waits until it's done", () => {
+    let own = pushOwn(startOwn(fighter(), 0), knockFor({ x: 0, z: 1 }, { x: 0, z: 0 }, 0, KNOCKBACK));
+    for (let t = 50; t <= KNOCK_MS; t += 50) own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
+    expect(own.z).toBeCloseTo(-KNOCKBACK, 5);
+    expect(own.x).toBe(0);
+    expect(own.push).toBeNull();
+    own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, KNOCK_MS + 50);
+    expect(own.x).toBeGreaterThan(0);
+  });
+});
+
+describe("corrections at the edges", () => {
+  test("a correction never carries you off the map", () => {
+    let own: Own = { ...startOwn(fighter({ x: 11.4 }), 0), fix: { x: 0.5, z: 0 } };
+    for (let t = 50; t <= 1000; t += 50) own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, t);
+    expect(own.x).toBe(11.4);
+    expect(Math.max(...own.history.map((h) => h.x))).toBe(11.4);
+  });
+
+  test("an update older than everything remembered changes nothing, instead of snapping you back", () => {
+    let own = startOwn(fighter(), 2000);
+    for (let t = 2050; t <= 4000; t += 50) own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
+    expect(heardOwn(own, fighter({ x: 0 }), 2400, 2000, 4000)).toBe(own);
   });
 });
