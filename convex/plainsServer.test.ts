@@ -42,6 +42,20 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/join", { userId, map: "garden" })).body).toBeNull();
   });
 
+  test("production keeps The Plains closed: no one gets there, and the room can't let anyone in", async () => {
+    const { t, userId } = await annaInThePlains();
+    process.env.CONVEX_CLOUD_URL = "https://giant-bloodhound-191.convex.cloud";
+    try {
+      expect((await post(t, "/plains/join", { userId, map: "plains1" })).body).toBeNull();
+      const anna = asUser(t, ANNA);
+      await anna.mutation(api.world.travel, { to: "garden" });
+      vi.setSystemTime(Date.now() + 60_000);
+      await expect(anna.mutation(api.world.travel, { to: "plains1" })).rejects.toThrow(/The Plains 1 isn't open yet/);
+    } finally {
+      delete process.env.CONVEX_CLOUD_URL;
+    }
+  });
+
   test("a signed milestone is saved once", async () => {
     const { t, userId } = await annaInThePlains();
     const milestone = { userId, map: "plains1", batch: 1, exp: 60, kills: 30, spoils: { "green-snail-shell": 1 }, died: false };

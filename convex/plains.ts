@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, isPlainsMap, isQuestId, PLAINS, QUESTS, questsAfterKills, SPOIL_NAMES, START_CREDIT_MINUTES, type Claim, type QuestState } from "../shared/plains";
+import { acceptClaim, isPlainsMap, isQuestId, PLAINS, plainsOpenOn, QUESTS, questsAfterKills, SPOIL_NAMES, START_CREDIT_MINUTES, type Claim, type QuestState } from "../shared/plains";
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, SPOIL_PRICE, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { WILFRED } from "../shared/world";
+import { env } from "./environment";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
@@ -123,7 +124,7 @@ export const joinFor = internalQuery({
     v.null(),
   ),
   handler: async (ctx, { userId, map }) => {
-    if (!isPlainsMap(map)) return null;
+    if (!isPlainsMap(map) || !plainsOpenOn(env("CONVEX_CLOUD_URL"))) return null;
     const email = await emailOfUser(ctx, userId);
     if (!email) return null;
     const member = await memberByEmail(ctx, email);

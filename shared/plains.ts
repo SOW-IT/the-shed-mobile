@@ -5,6 +5,9 @@ export const PLAINS_MAPS = ["plains1"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
+const PLAINS_CLOSED_ON = ["giant-bloodhound-191"];
+export const plainsOpenOn = (deploymentUrl: string | undefined) => !PLAINS_CLOSED_ON.some((name) => (deploymentUrl ?? "").includes(name));
+
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
@@ -58,8 +61,8 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     hp: 24,
     touch: { min: 8, max: 10 },
     exp: 2,
-    wanderSpeed: WALK_SPEED / 2,
-    chaseSpeed: WALK_SPEED * 0.65,
+    wanderSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "green-snail-shell", chance: 0.015 },
     gearDrop: { id: "bronze-sword", chance: 1 / 3000 },
   },
@@ -186,7 +189,7 @@ export type Field = {
 
 export const STEP_MS = 50;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const inBounds = (at: Spot): Spot => ({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
+export const inBounds = (at: Spot): Spot => ({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;

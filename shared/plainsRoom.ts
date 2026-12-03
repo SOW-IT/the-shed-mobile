@@ -56,7 +56,8 @@ export type ClientMessage =
   | { t: "walk"; to: Stick }
   | { t: "lock"; monster: number | null }
   | { t: "auto"; on: boolean }
-  | { t: "leave"; fled: boolean };
+  | { t: "leave"; fled: boolean }
+  | { t: "ping"; at: number };
 
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> & {
   name: string;
@@ -70,7 +71,8 @@ export type ServerMessage =
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
-  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number };
+  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number }
+  | { t: "pong"; at: number };
 
 type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number };
 
@@ -141,6 +143,10 @@ export class PlainsRoom<Conn> {
     const message = parse(data);
     if (!message) return;
     if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false);
+    if (message.t === "ping") {
+      if (this.players.has(conn) && typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
+      return;
+    }
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
