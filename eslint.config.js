@@ -269,6 +269,6 @@ module.exports = defineConfig([
     rules: { "@convex-dev/no-filter-in-query": "off", "no-restricted-syntax": ["error", asNever, doubleCast] },
   },
   {
-    ignores: ["dist/**", "coverage/**", "convex/_generated/**", ".expo/**", ".verify/**", "ios/**", "android/**"],
+    ignores: ["dist/**", "coverage/**", "convex/_generated/**", ".expo/**", ".verify/**", "ios/**", "android/**", "plains-server/.wrangler/**"],
   },
 ]);

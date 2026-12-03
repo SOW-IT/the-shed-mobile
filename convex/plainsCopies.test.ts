@@ -42,13 +42,17 @@ const copyOf = (t: T, map: PlainsMap, admit: Admit, saving: { gate?: Promise<voi
     },
     seed: () => 7,
   });
+  const talking = new Set<string>();
+  // Phones ping every second; this keeps the ones still connected talking, as the room drops a silent one.
   const step = (n: number) => {
     for (let i = 0; i < n; i++) {
       vi.setSystemTime(Date.now() + STEP_MS);
+      if (i % 20 === 0) for (const conn of talking) if (!closed.some((c) => c.conn === conn)) void room.message(conn, JSON.stringify({ t: "still here" }));
       for (const run of [...timers.values()]) run();
     }
   };
   const enter = async (conn: string, userId: string) => {
+    talking.add(conn);
     room.open(conn);
     await room.message(conn, JSON.stringify({ t: "hello", token: userId }));
   };

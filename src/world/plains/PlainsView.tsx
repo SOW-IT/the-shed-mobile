@@ -24,6 +24,7 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
+import { LABEL_HEIGHT, LABEL_WIDTH, labelSpot, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -48,11 +49,13 @@ const MINIMAP_EDGE = 8;
 const CHAT_MAX_WIDTH = 520;
 const CHAT_GAP = 12;
 const CHAT_MIN_WIDTH = 200;
-const TOP_BUTTONS = 4;
+const TOP_BUTTONS = 5;
 const MINIMAP_SMALL = 120;
 const MINIMAP_CLEAR = 6;
 const MINIMAP_LABEL = 20;
 const MINIMAP_FADED = 0.3;
+/** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
+const BARS_CLEAR = 60;
 const CORPSE_MS = 700;
 const EXP_FEED_MS = 1500;
 const DOUBLE_TAP_MS = 350;
@@ -66,6 +69,8 @@ type Props = {
   from?: string | null;
   onExit: () => void;
   chatLog: ReactNode;
+  /** Opens the chat box (Q17: chat in every map); the World draws it over the bottom of the field. */
+  onChat?: () => void;
   backAsked?: boolean;
   onBackSeen?: () => void;
 };
@@ -98,11 +103,12 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLog, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLog, onChat, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [chatHeight, setChatHeight] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
   const flushRef = useRef<() => Promise<void>>(() => Promise.resolve());
@@ -179,7 +185,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   const me = view?.me;
-  const cam: PlainsCamera | null = size.width > 0 && me ? plainsCamera(size.width, size.height, me) : null;
+  const cam: PlainsCamera | null = size.width > 0 && me ? plainsCamera(size.width, size.height, me, BARS_CLEAR + insets.bottom) : null;
   const camRef = useRef(cam);
   const monstersRef = useRef<SeenMonster[]>([]);
   useEffect(() => {
@@ -450,7 +456,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
 
   const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
   const chatFrom = minimapLeft + minimap + CHAT_GAP;
-  const chatTo = size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8) - CHAT_GAP;
+  const buttonRow: ButtonRow = { left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 };
+  const chatTo = buttonRow.left - CHAT_GAP;
   const besideMinimap = chatTo - chatFrom >= CHAT_MIN_WIDTH;
   const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
   const chatLeft = besideMinimap ? chatFrom + (chatTo - chatFrom - chatWidth) / 2 : minimapLeft;
@@ -465,7 +472,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          {cam && view ? <Scene cam={cam} map={map} view={view} look={look} mark={signMark} /> : null}
+          {cam && view ? <Scene cam={cam} map={map} view={view} look={look} mark={signMark} buttons={buttonRow} /> : null}
           {cam && view ? <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - 26 - insets.bottom }} /> : null}
           {stick ? (
             <View pointerEvents="none" style={[styles.stickRing, { left: stick.x - STICK_RADIUS, top: stick.y - STICK_RADIUS }]} testID="plains-joystick">
@@ -476,11 +483,19 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       </GestureDetector>
 
       {cam && view ? <Minimap map={map} cam={cam} view={view} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} /> : null}
-      <View pointerEvents="box-none" style={[styles.chat, { top: chatTop, left: chatLeft, width: chatWidth }]} testID="plains-chat">
+      <View
+        pointerEvents="box-none"
+        style={[styles.chat, { top: chatTop, left: chatLeft, width: chatWidth, opacity: cam && view && chatHeight > 0 && covers(cam, view, { left: chatLeft, top: chatTop, width: chatWidth, height: chatHeight }) ? MINIMAP_FADED : 1 }]}
+        onLayout={(e) => setChatHeight(e.nativeEvent.layout.height)}
+        testID="plains-chat"
+      >
         {chatLog}
       </View>
 
       <View style={[styles.topRight, { top: 14 + insets.top, right: 14 + insets.right }]}>
+        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Chat" onPress={onChat} disabled={!onChat} testID="plains-chat-open">
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={hud.card} />
+        </Pressable>
         <TapBox look={styles.roundButton} accessibilityRole="button" accessibilityLabel={skillsWaiting > 0 && !allMaxed(learned) ? `Skills, ${skillsWaiting} points to spend` : "Skills"} onPress={() => setSkillsOpen(true)} testID="plains-skills">
           <Ionicons name="sparkles-outline" size={20} color={hud.card} />
           {skillsWaiting > 0 && !allMaxed(learned) ? (
@@ -518,7 +533,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       <View pointerEvents="none" style={[styles.bars, { bottom: 16 + insets.bottom }]} testID="plains-bars">
         <View style={styles.barText}>
           <Text style={styles.small}>{`Lv. ${level}`}</Text>
-          <Text style={styles.small}>{`${hp} / ${topHp}`}</Text>
+          <Text style={styles.small}>{me ? `${hp} / ${topHp}` : "…"}</Text>
         </View>
         <View style={styles.hpTrack}>
           <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
@@ -539,7 +554,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
       </TapBox>
 
-      <View pointerEvents="box-none" style={[styles.potions, { right: 148 + rightEdge, bottom: 22 + insets.bottom }]}>
+      <View pointerEvents="box-none" style={[styles.potions, { right: POTIONS_RIGHT + rightEdge, bottom: (potionsLifted(size.width, rightEdge) ? POTIONS_LIFT : 0) + 22 + insets.bottom }]} testID="plains-potions">
         <TapBox
           onPress={(event) => {
             if (Platform.OS === "web" && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -626,7 +641,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
             </Pressable>
           </View>
         </View>
-      ) : game.status !== "in" && !game.defeated ? (
+      ) : (game.status !== "in" || !view) && !game.defeated ? (
         <View style={styles.connecting} pointerEvents="none" testID="plains-connecting">
           <Text style={styles.cardBody}>{game.status === "offline" ? "Reconnecting…" : "Joining the field…"}</Text>
         </View>
@@ -693,6 +708,7 @@ const SkillCooldown = ({ skill, view }: { skill: SkillId; view: FieldView }) => 
 const byAttackKey = (event: unknown) => typeof event === "object" && event !== null && "key" in event && event.key === " ";
 const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
+
 const SKILL_EDGE = 6;
 
 const SIGN_TAP = 0.9;
@@ -724,7 +740,7 @@ const SignpostView = ({ cam, sign, mark, now }: { cam: PlainsCamera; sign: Signp
   );
 };
 
-const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark }) => {
+const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark; buttons: ButtonRow }) => {
   const { now } = view;
   const topLeft = cam.project([MAP_ART.minX, 0, MAP_ART.minZ]);
   const bottomRight = cam.project([MAP_ART.maxX, 0, MAP_ART.maxZ]);
@@ -739,7 +755,7 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
       node: (
         <View key={`portal-${portal.to}`} pointerEvents="none">
           <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
-          <View style={[styles.portalLabel, { left: at.x - 70, top: at.y - width * 0.85 - (portal.to === "garden" ? 24 : 40) }]} testID={`plains-portal-${portal.to}`}>
+          <View style={[styles.portalLabel, portalLabelAt(cam, portal, buttons)]} testID={`plains-portal-${portal.to}`}>
             <Text style={styles.portalText} numberOfLines={1}>
               {portal.title}
             </Text>
@@ -777,19 +793,25 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
           </View>
         );
       })}
-      {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} /> : null}
+      {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} buttons={buttons} /> : null}
       <Air cam={cam} now={now} />
     </View>
   );
 };
 
 const TOO_LOW_WIDTH = 240;
-const TOO_LOW_TOP = 64;
+type Portal = (typeof PLAINS)[PlainsMap]["portals"][number];
 
-const TooLow = ({ cam, portal }: { cam: PlainsCamera; portal: { x: number; z: number } }) => {
+/** Over the portal, kept on screen and clear of the top-right buttons (Plains QA on #760). */
+const portalLabelAt = (cam: PlainsCamera, portal: Portal, buttons: ButtonRow) => {
   const at = cam.project([portal.x, 0, portal.z]);
-  const left = Math.min(Math.max(8, at.x - TOO_LOW_WIDTH / 2), cam.width - TOO_LOW_WIDTH - 8);
-  const top = Math.max(TOO_LOW_TOP, at.y - 1.4 * cam.k);
+  return labelSpot({ left: at.x - LABEL_WIDTH / 2, top: at.y - 1.7 * cam.k * 0.85 - (portal.to === "garden" ? 24 : 40) }, cam, buttons);
+};
+
+/** Just under the portal's label, so it is never under the top-right buttons either (Plains QA on #761). */
+const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
+  const label = portalLabelAt(cam, portal, buttons);
+  const { left, top } = labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
   return (
     <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
       Your level is too low for this area
@@ -1182,6 +1204,17 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
   );
 };
 
+type Box = { left: number; top: number; width: number; height: number };
+
+/** Whether you or a monster (feet, middle or head) is under a box of the HUD, which then fades so they show through. */
+const covers = (cam: PlainsCamera, view: FieldView, box: Box) =>
+  [view.me, ...view.monsters].some((thing) =>
+    [0, 0.8, 1.5].some((y) => {
+      const at = cam.project([thing.x, y, thing.z]);
+      return at.x >= box.left - MINIMAP_CLEAR && at.x <= box.left + box.width + MINIMAP_CLEAR && at.y >= box.top - MINIMAP_CLEAR && at.y <= box.top + box.height + MINIMAP_CLEAR;
+    }),
+  );
+
 const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap; cam: PlainsCamera; view: FieldView; size: number; top: number; left: number; onPress: () => void }) => {
   const widthUnits = MAP_ART.maxX - MAP_ART.minX;
   const depthUnits = MAP_ART.maxZ - MAP_ART.minZ;
@@ -1192,11 +1225,7 @@ const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap;
   const dot = (x: number, z: number) => ({ left: (x - MAP_ART.minX) * k, top: (z - MAP_ART.minZ) * k * TILT });
   const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
   const sightAt = dot(cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
-  const under = (x: number, y: number) => x >= left - MINIMAP_CLEAR && x <= left + artWidth + MINIMAP_CLEAR && y >= top - MINIMAP_CLEAR && y <= top + artHeight + MINIMAP_CLEAR + MINIMAP_LABEL;
-  const behind = [me, ...view.monsters].some((thing) => [0, 0.8, 1.5].some((y) => {
-    const at = cam.project([thing.x, y, thing.z]);
-    return under(at.x, at.y);
-  }));
+  const behind = covers(cam, view, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL });
   return (
     <Pressable style={[styles.minimapRow, { top, left, opacity: behind ? MINIMAP_FADED : 1 }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
       <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>
@@ -1250,7 +1279,8 @@ const styles = StyleSheet.create({
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   skillBox: { position: "absolute", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  skillKeyCorner: { position: "absolute", left: 2, top: -1, fontSize: 10 },
+  // A filled ring's key sits in a pill outside its top-left edge, readable at 1x (Plains QA on #762).
+  skillKeyCorner: { position: "absolute", left: -7, top: -7, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, fontSize: 11, textAlign: "center", opacity: 1 },
   badge: { position: "absolute", top: -4, right: -4, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, overflow: "hidden", backgroundColor: colours.hp, color: hud.card, fontSize: 11, fontWeight: "900", textAlign: "center" },
   skillRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
@@ -1279,7 +1309,7 @@ const styles = StyleSheet.create({
   cardButtonText: { color: hud.card, fontSize: 15, fontWeight: "700" },
   portalTrack: { position: "absolute", height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: colours.rim, backgroundColor: colours.track, overflow: "hidden" },
   portalFill: { height: "100%", backgroundColor: colours.portal },
-  portalLabel: { position: "absolute", width: 140, alignItems: "center" },
+  portalLabel: { position: "absolute", width: LABEL_WIDTH, alignItems: "center" },
   portalLevel: { marginTop: 2, color: colours.exp },
   tooLow: { position: "absolute", width: TOO_LOW_WIDTH, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.tooLow, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },

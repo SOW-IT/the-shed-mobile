@@ -188,7 +188,7 @@ _Status:_ ✅ **(a)** (round 2): PR 1 runs the fights on the phone with the rule
 1. A **Cloudflare account** on **Workers Paid ($5/month)**. The free plan's 100,000 requests a day could run out on a busy evening, and Paid includes 1M requests and 400,000 GB-s a month.
 2. An **API token** with permission "Edit Cloudflare Workers", saved as the GitHub secret **`CLOUDFLARE_API_TOKEN`**, and your account id as the GitHub variable **`CLOUDFLARE_ACCOUNT_ID`**.
 3. One random secret, which you make and paste in three places: the GitHub secret **`PLAINS_SERVER_SECRET`**, and the Convex env var **`PLAINS_SERVER_SECRET`** on both dev and prod (`npx convex env set`, or the dashboard). It's how Convex knows a milestone came from the room.
-4. **Two workers, deployed only by CI**, never from this Mac: `the-shed-plains-dev` (talks to dev Convex, used by staging) and `the-shed-plains` (prod Convex). A new workflow, `plains-deploy.yml`, runs `wrangler deploy` with those secrets: dev after the dev Convex deploy, prod inside the release chain before the over-the-air update is published, so phones never get an app that needs a room that isn't there. The worker lives in its own folder (`plains-server/`, its own `package.json`), so the app's `package.json` and its native fingerprint don't change.
+4. **Two workers, deployed only by CI**, never from this Mac: `the-shed-plains-dev` (talks to dev Convex, used by staging) and `the-shed-plains` (prod Convex). A new workflow, `plains-deploy.yml`, runs `wrangler deploy` with those secrets: dev after the dev Convex deploy, prod inside the release chain before the over-the-air update is published, so phones never get an app that needs a room that isn't there. The worker lives in its own folder (`plains-server/`). As built it has no `package.json`: CI and local runs fetch a pinned wrangler with `npx wrangler@4.164.0`, and the room's code is plain TypeScript from `shared/`, so the app's `package.json` and its native fingerprint don't change. Running it locally: README, "Tests".
 
 ➡️ Yes, that setup. Needed only for PR 2 if Q12 is (a).
 
@@ -786,11 +786,11 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 
 | Map | First quest | Follow-up |
 | --- | --- | --- |
-| The Plains 1 | Snail trouble: 12 green snails, 3 coins, 5 EXP | More snail trouble: 24 green snails, 9 coins, 10 EXP |
-| The Plains 2 | Feeling blue: 12 blue snails, 4 coins, 24 EXP | Still feeling blue: 24 blue snails, 12 coins, 48 EXP |
-| The Plains 3 | Stumped: 10 stumps, 5 coins, 75 EXP | Still stumped: 20 stumps, 15 coins, 150 EXP |
+| The Plains 1 | Snail trouble: 12 green snails, 3 coins, 10 EXP | More snail trouble: 24 green snails, 9 coins, 20 EXP |
+| The Plains 2 | Feeling blue: 12 blue snails, 4 coins, 21 EXP | Still feeling blue: 24 blue snails, 12 coins, 41 EXP |
+| The Plains 3 | Stumped: 10 stumps, 5 coins, 62 EXP | Still stumped: 20 stumps, 15 coins, 124 EXP |
 
-  EXP is worked out from `expToNext`, so the new curve in PR 6 moves it. Quests count kills of their own monster only: the room sends `killsBy` (kills by monster) in each milestone, Convex caps it at the kills it accepted and at monsters that live in that map, and a claim without it (an older room) counts only in a map with one kind of monster. A follow-up can only be accepted once its first quest is done (`acceptQuest` refuses with "Finish Snail trouble first.").
+  EXP is worked out from `expToNext`; the numbers above are with PR 6's curve (`questExp`; with PR 5's they were 5/10, 24/48 and 75/150). Quests count kills of their own monster only: the room sends `killsBy` (kills by monster) in each milestone, Convex caps it at the kills it accepted and at monsters that live in that map, and a claim without it (an older room) counts only in a map with one kind of monster. A follow-up can only be accepted once its first quest is done (`acceptQuest` refuses with "Finish Snail trouble first.").
 - **Quest EXP** is added in Convex when the batch that finishes the quest is saved. The room already sets your level and EXP from each save; when that save raises your level, the room fills your HP and sends a `level` event, so a quest's level up bursts like any other.
 - **Signposts**: The Garden's signpost holds The Plains 1's quests. Inside a map, a signpost stands left of the portal into the next map, for that map's quests: in The Plains 1 for The Plains 2, in The Plains 2 for The Plains 3. Tapping one opens the quest card for its map. Over each: a **gold "!"** while a quest there can be accepted, **grey** while one is accepted and not done, and nothing once both are done (`questMark`). The HUD's Quests button lists every map's open quests by map; a follow-up appears once it opens.
 - **Level up**: a burst of light (a glow, a ring and rays, with a beam up through the player) and "Level up! Lv. N" over the player who levelled, drawn for everyone in the map room from the room's `level` event.

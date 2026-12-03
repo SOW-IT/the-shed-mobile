@@ -35,6 +35,13 @@ concurrency:
 
 jobs:
   deploy:
+    # Eight stacked feat/plains-* branches share one dev room, so a push
+    # deploys it only from the stack's top branch (the one staging builds
+    # come from): the variable PLAINS_DEV_BRANCH, else feat/plains-pr8.
+    # A push to any other branch would put that branch's older room under a
+    # staging build of the top. Calls from the deploy chain (main) and runs
+    # by hand always deploy.
+    if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/plains-') || github.ref_name == (vars.PLAINS_DEV_BRANCH || 'feat/plains-pr8')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:

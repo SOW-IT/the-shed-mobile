@@ -326,10 +326,10 @@ const addChatLine = async (ctx: MutationCtx, speaker: Speaker, line: ChatLine, n
   for (const row of lines.slice(CHAT_ROOM_CAP)) await ctx.db.delete("worldChat", row._id);
 };
 
-const joinedLine = (member: Doc<"worldMembers">): ChatLine => ({
-  text: isPrivatePlace(placeOf(member)) ? "came in" : JOINED_WORLD,
-  kind: "join",
-});
+const joinedLine = (member: Doc<"worldMembers">): ChatLine => {
+  const place = placeOf(member);
+  return { text: isPrivatePlace(place) ? "came in" : isPlainsMap(place) ? `came to ${PLACE_TITLES[place]}` : JOINED_WORLD, kind: "join" };
+};
 
 const ballOf = (ctx: Ctx, roomId: Id<"worldRooms">) =>
   ctx.db

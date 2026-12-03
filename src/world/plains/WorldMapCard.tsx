@@ -1,13 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { PLAINS, PLAINS_MAPS, recommendedLabel, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
+import { CARD_PADDING, mapBoardScale, MAP_BOARD_WIDTH as WIDTH } from "./hudLayout";
 
 type Spot = { id: "garden" | PlainsMap; title: string; level: string | null; x: number; y: number };
 
-const WIDTH = 340;
 const HEIGHT = 190;
+/** Where the Forest's ground starts across the board. */
+const FOREST_FROM = 270;
 const MAP_SPOTS: Record<PlainsMap, { x: number; y: number }> = {
   plains1: { x: 108, y: 62 },
   plains2: { x: 172, y: 140 },
@@ -28,7 +30,8 @@ const spots = (): Spot[] => [
 ];
 
 export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | null; onClose: () => void }) => {
-  const all = spots();
+  const scale = mapBoardScale(useWindowDimensions().width);
+  const all = spots().map((spot) => ({ ...spot, x: spot.x * scale, y: spot.y * scale }));
   return (
     <View style={styles.scrim} testID="world-map">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
@@ -41,10 +44,10 @@ export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | n
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
         </View>
-        <View style={styles.board}>
-          <View style={styles.forestGround} />
+        <View style={[styles.board, { width: WIDTH * scale, height: HEIGHT * scale }]}>
+          <View style={[styles.forestGround, { left: FOREST_FROM * scale }]} />
           {FIELD_LABELS.map((field) => (
-            <Text key={field.title} style={[styles.fieldLabel, { left: field.x - 50, top: field.y }]} numberOfLines={1}>
+            <Text key={field.title} style={[styles.fieldLabel, { left: field.x * scale - 50, top: field.y * scale }]} numberOfLines={1}>
               {field.title}
             </Text>
           ))}
@@ -91,19 +94,19 @@ export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | n
 
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
-  card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8 },
+  card: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
   close: { marginRight: -10, marginTop: -8, marginBottom: -8 },
   closeIcon: { alignItems: "center", justifyContent: "center" },
-  board: { width: WIDTH, height: HEIGHT, borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden" },
+  board: { borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden" },
   path: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.mapPath, borderWidth: 1, borderColor: colours.mapEdge },
   spotWrap: { position: "absolute", width: 120, alignItems: "center" },
   dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: garden.ink },
   gardenDot: { backgroundColor: colours.gardenSpot },
   fieldDot: { backgroundColor: colours.fieldSpot },
   forestDot: { backgroundColor: colours.forestSpot },
-  forestGround: { position: "absolute", left: 270, top: 0, bottom: 0, right: 0, backgroundColor: colours.forestGround },
+  forestGround: { position: "absolute", top: 0, bottom: 0, right: 0, backgroundColor: colours.forestGround },
   fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },

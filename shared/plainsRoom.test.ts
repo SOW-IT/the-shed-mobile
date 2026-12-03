@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { advance, arrivalSpot, maxHp, MONSTERS, PLAINS, STEP_MS, type Claim, type PlainsMap } from "./plains";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
-import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SKILLS_GAP_MS, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
 
@@ -61,13 +61,18 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
     },
     seed: () => 7,
   });
+  const talking = new Set<Conn>();
+  const quiet = new Set<Conn>();
   const join = async (conn: Conn, userId = conn) => {
     room.open(conn);
+    talking.add(conn);
     await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}` }));
   };
+  // Phones ping every second; these keep everyone joined talking unless a test hushes them.
   const step = (n = 1) => {
     for (let i = 0; i < n; i++) {
       clock += STEP_MS;
+      if (clock % 1000 === 0) for (const conn of talking) if (!quiet.has(conn)) void room.message(conn, JSON.stringify({ t: "still here" }));
       for (const run of [...timers.values()]) run();
     }
   };
@@ -76,7 +81,7 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
     if (!current) throw new Error("the room has no field");
     return current;
   };
-  return { room, sent, closed, saves, timers, join, step, field, to: (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message) };
+  return { room, sent, closed, saves, timers, join, step, field, quiet, to: (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message) };
 };
 
 const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
@@ -619,6 +624,50 @@ describe("the map room", () => {
     expect(room.people).toBe(1);
   });
 
+  test("a phone the room stops hearing from is dropped and its kills saved, so nobody fights a ghost", async () => {
+    const { room, join, step, closed, quiet, field } = setup();
+    await join("a");
+    await join("b");
+    quiet.add("b");
+    step(SILENT_MS / STEP_MS - 1);
+    expect(room.people).toBe(2);
+    step(2);
+    expect(closed).toEqual([{ conn: "b", reason: "silent" }]);
+    expect(room.people).toBe(1);
+    expect(field().fighters.b).toBeUndefined();
+  });
+
+  test("each phone gets a name and look once, then positions only, rounded to a hundredth", async () => {
+    const { join, step, to, field } = setup();
+    await join("a");
+    field().fighters.a.x = 1.23456789;
+    step(BROADCAST_EVERY);
+    await join("b");
+    step(BROADCAST_EVERY);
+    const states = (conn: Conn) => to(conn).flatMap((m) => (m.t === "state" ? [m] : []));
+    const [first, second] = states("a");
+    expect(first.fighters).toEqual([expect.objectContaining({ id: "a", name: "Sweep a", look: LOOK })]);
+    expect(second.fighters.map((f) => [f.id, f.name])).toEqual([["a", undefined], ["b", "Sweep b"]]);
+    expect(states("b")[0].fighters.map((f) => [f.id, f.name])).toEqual([["a", "Sweep a"], ["b", "Sweep b"]]);
+    expect(second.fighters[0].x).toBe(1.23);
+    expect(second.monsters.every((m) => Math.round(m.x * 100) / 100 === m.x)).toBe(true);
+  });
+
+  test("the state tells a phone which moment of its own clock it matches: its last move, moved on by the room's time since", async () => {
+    const { room, join, step, to, field } = setup();
+    await join("a");
+    await join("b");
+    step(BROADCAST_EVERY);
+    const last = (conn: Conn) => to(conn).filter((m) => m.t === "state").at(-1);
+    expect(last("a")).not.toHaveProperty("ack");
+    const heard = field().now;
+    await room.message("a", JSON.stringify({ t: "input", stick: { x: 1, z: 0 }, attack: false, at: 500 }));
+    step(BROADCAST_EVERY * 3);
+    const state = last("a");
+    expect(state?.t === "state" && state.ack).toBe(500 + (field().now - heard));
+    expect(last("b")).not.toHaveProperty("ack");
+  });
+
   test("a ping from someone in the room is answered with its own time, so the phone can measure the round trip", async () => {
     const { room, join, to } = setup();
     room.open("x");
@@ -798,6 +847,9 @@ describe("the map room", () => {
     expect(roomPath("plains1", 2)).toBe("/rooms/plains1/2");
     expect(parseRoomPath("/rooms/plains1/2")).toEqual({ map: "plains1", copy: 2 });
     expect(parseRoomPath("/rooms/plains1/0")).toBeNull();
+    expect(parseRoomPath(`/rooms/plains1/${MAX_COPY}`)).toEqual({ map: "plains1", copy: MAX_COPY });
+    expect(parseRoomPath(`/rooms/plains1/${MAX_COPY + 1}`)).toBeNull();
+    expect(parseRoomPath("/rooms/plains1/999")).toBeNull();
     expect(parseRoomPath("/rooms/beach/1")).toBeNull();
     expect(roomPath("forest1", 1)).toBe("/rooms/forest1/1");
     expect(parseRoomPath("/rooms/forest1/1")).toEqual({ map: "forest1", copy: 1 });

@@ -300,7 +300,7 @@ _Avoid_: SP (in copy)
 
 **Skill slot**:
 One of the four rings by the sword button. Learned skills fill them in the
-order you learned them; on the web they're Q, E, R and F.
+order you learned them; on the web they're Q, E and R (the fourth ring, F, waits for job skills).
 
 **Job**:
 A path chosen later, from Lv. 10, using the unassigned skill points. Not
