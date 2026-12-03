@@ -23,6 +23,7 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
+import { POTIONS_LIFT, POTIONS_RIGHT, potionsLifted } from "./hudLayout";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -44,11 +45,13 @@ const MINIMAP_EDGE = 8;
 const CHAT_MAX_WIDTH = 520;
 const CHAT_GAP = 12;
 const CHAT_MIN_WIDTH = 200;
-const TOP_BUTTONS = 3;
+const TOP_BUTTONS = 4;
 const MINIMAP_SMALL = 120;
 const MINIMAP_CLEAR = 6;
 const MINIMAP_LABEL = 20;
 const MINIMAP_FADED = 0.3;
+/** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
+const BARS_CLEAR = 60;
 const CORPSE_MS = 700;
 const EXP_FEED_MS = 1500;
 const DOUBLE_TAP_MS = 350;
@@ -62,6 +65,8 @@ type Props = {
   from?: string | null;
   onExit: () => void;
   chatLog: ReactNode;
+  /** Opens the chat box (Q17: chat in every map); the World draws it over the bottom of the field. */
+  onChat?: () => void;
   backAsked?: boolean;
   onBackSeen?: () => void;
 };
@@ -94,11 +99,12 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLog, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLog, onChat, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [chatHeight, setChatHeight] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
   const flushRef = useRef<() => Promise<void>>(() => Promise.resolve());
@@ -170,7 +176,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   const me = view?.me;
-  const cam: PlainsCamera | null = size.width > 0 && me ? plainsCamera(size.width, size.height, me) : null;
+  const cam: PlainsCamera | null = size.width > 0 && me ? plainsCamera(size.width, size.height, me, BARS_CLEAR + insets.bottom) : null;
   const camRef = useRef(cam);
   const monstersRef = useRef<SeenMonster[]>([]);
   useEffect(() => {
@@ -417,11 +423,19 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       </GestureDetector>
 
       {cam && view ? <Minimap map={map} cam={cam} view={view} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} /> : null}
-      <View pointerEvents="box-none" style={[styles.chat, { top: chatTop, left: chatLeft, width: chatWidth }]} testID="plains-chat">
+      <View
+        pointerEvents="box-none"
+        style={[styles.chat, { top: chatTop, left: chatLeft, width: chatWidth, opacity: cam && view && chatHeight > 0 && covers(cam, view, { left: chatLeft, top: chatTop, width: chatWidth, height: chatHeight }) ? MINIMAP_FADED : 1 }]}
+        onLayout={(e) => setChatHeight(e.nativeEvent.layout.height)}
+        testID="plains-chat"
+      >
         {chatLog}
       </View>
 
       <View style={[styles.topRight, { top: 14 + insets.top, right: 14 + insets.right }]}>
+        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Chat" onPress={onChat} disabled={!onChat} testID="plains-chat-open">
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={hud.card} />
+        </Pressable>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Settings" onPress={() => setSettingsOpen(true)} testID="plains-settings">
           <Ionicons name="settings-outline" size={20} color={hud.card} />
         </Pressable>
@@ -451,7 +465,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       <View pointerEvents="none" style={[styles.bars, { bottom: 16 + insets.bottom }]} testID="plains-bars">
         <View style={styles.barText}>
           <Text style={styles.small}>{`Lv. ${level}`}</Text>
-          <Text style={styles.small}>{`${hp} / ${topHp}`}</Text>
+          <Text style={styles.small}>{me ? `${hp} / ${topHp}` : "…"}</Text>
         </View>
         <View style={styles.hpTrack}>
           <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
@@ -472,7 +486,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
       </TapBox>
 
-      <View pointerEvents="box-none" style={[styles.potions, { right: 148 + rightEdge, bottom: 22 + insets.bottom }]}>
+      <View pointerEvents="box-none" style={[styles.potions, { right: POTIONS_RIGHT + rightEdge, bottom: (potionsLifted(size.width, rightEdge) ? POTIONS_LIFT : 0) + 22 + insets.bottom }]} testID="plains-potions">
         <TapBox
           onPress={(event) => {
             if (Platform.OS === "web" && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -538,7 +552,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
             </Pressable>
           </View>
         </View>
-      ) : game.status !== "in" && !game.defeated ? (
+      ) : (game.status !== "in" || !view) && !game.defeated ? (
         <View style={styles.connecting} pointerEvents="none" testID="plains-connecting">
           <Text style={styles.cardBody}>{game.status === "offline" ? "Reconnecting…" : "Joining the field…"}</Text>
         </View>
@@ -597,6 +611,7 @@ const SKILL_KEYS = SKILL_RINGS.map((spot) => spot.key);
 const byAttackKey = (event: unknown) => typeof event === "object" && event !== null && "key" in event && event.key === " ";
 const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
+
 const SKILL_EDGE = 6;
 
 const SIGN_TAP = 0.9;
@@ -1053,6 +1068,17 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
   );
 };
 
+type Box = { left: number; top: number; width: number; height: number };
+
+/** Whether you or a monster (feet, middle or head) is under a box of the HUD, which then fades so they show through. */
+const covers = (cam: PlainsCamera, view: FieldView, box: Box) =>
+  [view.me, ...view.monsters].some((thing) =>
+    [0, 0.8, 1.5].some((y) => {
+      const at = cam.project([thing.x, y, thing.z]);
+      return at.x >= box.left - MINIMAP_CLEAR && at.x <= box.left + box.width + MINIMAP_CLEAR && at.y >= box.top - MINIMAP_CLEAR && at.y <= box.top + box.height + MINIMAP_CLEAR;
+    }),
+  );
+
 const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap; cam: PlainsCamera; view: FieldView; size: number; top: number; left: number; onPress: () => void }) => {
   const widthUnits = MAP_ART.maxX - MAP_ART.minX;
   const depthUnits = MAP_ART.maxZ - MAP_ART.minZ;
@@ -1063,11 +1089,7 @@ const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap;
   const dot = (x: number, z: number) => ({ left: (x - MAP_ART.minX) * k, top: (z - MAP_ART.minZ) * k * TILT });
   const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
   const sightAt = dot(cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
-  const under = (x: number, y: number) => x >= left - MINIMAP_CLEAR && x <= left + artWidth + MINIMAP_CLEAR && y >= top - MINIMAP_CLEAR && y <= top + artHeight + MINIMAP_CLEAR + MINIMAP_LABEL;
-  const behind = [me, ...view.monsters].some((thing) => [0, 0.8, 1.5].some((y) => {
-    const at = cam.project([thing.x, y, thing.z]);
-    return under(at.x, at.y);
-  }));
+  const behind = covers(cam, view, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL });
   return (
     <Pressable style={[styles.minimapRow, { top, left, opacity: behind ? MINIMAP_FADED : 1 }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
       <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>

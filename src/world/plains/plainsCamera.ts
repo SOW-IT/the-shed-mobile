@@ -14,11 +14,16 @@ const settle = (focus: number, half: number, low: number, high: number) => (high
 
 export type PlainsCamera = Camera & { k: number; focus: { x: number; z: number } };
 
-export const plainsCamera = (width: number, height: number, follow: { x: number; z: number }): PlainsCamera => {
+/**
+ * `bottomClear` is how many points the HUD takes at the bottom: at the map's
+ * bottom edge the camera goes on past the art by that much, so someone
+ * standing there is drawn above the HP and EXP bars, not under them.
+ */
+export const plainsCamera = (width: number, height: number, follow: { x: number; z: number }, bottomClear = 0): PlainsCamera => {
   const k = plainsScale(height);
   const focus = {
     x: settle(follow.x, width / 2 / k, MAP_ART.minX, MAP_ART.maxX),
-    z: settle(follow.z, height / 2 / (k * TILT), MAP_ART.minZ, MAP_ART.maxZ),
+    z: settle(follow.z, height / 2 / (k * TILT), MAP_ART.minZ, MAP_ART.maxZ + bottomClear / (k * TILT)),
   };
   const project = (p: Vec3): ScreenPoint => ({
     x: width / 2 + (p[0] - focus.x) * k,
