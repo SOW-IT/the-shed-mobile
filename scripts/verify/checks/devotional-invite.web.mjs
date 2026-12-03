@@ -82,8 +82,11 @@ try {
     await page.getByRole("button", { name: "Previous month" }).click();
   }
   expect("the seeded day isn't on the group's calendar", await shown(day));
-  const dayLabel = (await day.getAttribute("aria-label")) ?? "";
-  expect(`the seeded day reads "${dayLabel}", not 3 of 4 done`, dayLabel.endsWith("3 of 4 done"));
+  const counted = page.locator(`[data-testid="group-day-${seed.devotionalMultiDate}"][aria-label$=", 3 of 4 done"]`);
+  if (!(await shown(counted))) {
+    const dayLabel = (await day.getAttribute("aria-label")) ?? "";
+    expect(`the seeded day reads "${dayLabel}", not 3 of 4 done`, false);
+  }
   await day.click();
   expect("the day doesn't list Abel", await shown(id(`day-member-${ABEL}`)));
   expect("the day doesn't show Abel's passage", await shown(id(`day-member-${ABEL}`).getByText("Philippians 2:1-11")));
