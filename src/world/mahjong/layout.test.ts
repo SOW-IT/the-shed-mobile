@@ -347,3 +347,21 @@ describe("sideways on a phone", () => {
     expect(leftSize).toBeLessThanOrEqual(noneSize);
   });
 });
+
+describe("side piles fit their box as placed", () => {
+  // A review's case: a 15 Pro on its side with 24 discards each; the fit once used the exact tile height and
+  // sideSpot the rounded one, so C's pile ran outside its box.
+  it.each(["me", "owner"] as const)("every spot sideSpot gives is inside the box (%s)", (facing) => {
+    for (const [width, height] of [[217, 156], [200, 150], [120, 300], [160, 90]]) {
+      for (const count of [6, 12, 18, 24, 30]) {
+        const tile = sideFit(count, width, height, facing);
+        const { wide, tall } = facing === "me" ? { wide: tile, tall: Math.round(tile * TILE_TALL) } : { wide: Math.round(tile * TILE_TALL), tall: tile };
+        for (let i = 0; i < count; i++) {
+          const spot = sideSpot(i, tile, { width, height }, "left", facing);
+          expect(spot.x + wide).toBeLessThanOrEqual(width);
+          expect(spot.y + tall).toBeLessThanOrEqual(height);
+        }
+      }
+    }
+  });
+});

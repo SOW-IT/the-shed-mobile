@@ -11,6 +11,14 @@ appId: au.org.sow.theshed
 # The link leaves any table (a preview or a game) for the home screen, which
 # turns the app upright again, and Maestro is told it's upright.
 - openLink: "theshedmobile://e2e-auth?table=upright"
+# The route shows e2e-auth-busy until it has set the options and gone home: wait for it to come (it can come and go
+# before Maestro looks, hence optional), then to go, as scripts/lib/legacySmoke.mjs does; not-visible alone would pass
+# before the link had opened.
+- extendedWaitUntil:
+    visible:
+      id: e2e-auth-busy
+    timeout: 3000
+    optional: true
 - extendedWaitUntil:
     notVisible:
       id: e2e-auth-busy

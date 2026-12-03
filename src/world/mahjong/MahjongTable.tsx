@@ -981,6 +981,12 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
   const choices = mySeat !== null && stage.kind === "claim" && hand.mine?.offer && !hand.mine.answered ? claimChoices(hand.mine.offer, stage.tile) : null;
   const focusKey = focused?.step === hand.step && choices?.some((c) => c.key === focused.key) ? focused.key : (choices && firstClaim(choices)?.key) ?? null;
   const focusChoice = choices?.find((c) => c.key === focusKey) ?? null;
+  // Whether Actions (over your pile) has anything to press: what a sideways pop-up has to stay clear of.
+  const actionsShown =
+    mySeat !== null &&
+    !!hand.mine &&
+    !busy &&
+    (choices !== null || (stage.kind === "turn" && stage.seat === mySeat && (!!hand.mine.win || hand.mine.kongs.length > 0 || selected !== null)));
   const claimLit = new Set(focusChoice && stage.kind === "claim" && myHand ? claimUses(focusChoice, myHand, stage.tile) : []);
   const shapeRows = handRows(handTiles, drawn, twoRows);
   const scrub = useScrub(
@@ -1262,8 +1268,8 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
       <Callout hand={hand} names={names} calm={calm} />
       {shownZoom !== null ? (
         // Above your own pile, never over it: the claim chips float there, and your hand is below, so a popup never gets in the way of claiming or of your turn.
-        // Sideways that's a short band, so it has the height down to your hand, except while you've a claim to make.
-        <View style={[styles.zoomArea, { bottom: sideways && choices === null ? mineHeight : mineHeight + acrossHeight + TABLE_GAP }]} pointerEvents="box-none">
+        // Sideways that's a short band, so it has the height down to your hand, except while Actions shows a claim or your turn's moves there.
+        <View style={[styles.zoomArea, { bottom: sideways && !actionsShown ? mineHeight : mineHeight + acrossHeight + TABLE_GAP }]} pointerEvents="box-none">
           <Zoom seat={hand.seats[shownZoom]} index={shownZoom} name={names[shownZoom]} hand={hand} lastDiscard={lastDiscard} width={layout.zoom} concealed={concealedOf(shownZoom)} meldSeat={meldSeat(shownZoom)} wide={sideways} onClose={() => setZoomed(null)} />
         </View>
       ) : null}

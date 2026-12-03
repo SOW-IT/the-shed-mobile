@@ -4,6 +4,14 @@ appId: au.org.sow.theshed
 # A's and C's tiles facing you (see mahjong-landscape-off.yaml for why a
 # link, and what it leaves Maestro thinking).
 - openLink: "theshedmobile://e2e-auth?table=default"
+# The route shows e2e-auth-busy until it has set the options and gone home: wait for it to come (it can come and go
+# before Maestro looks, hence optional), then to go, as scripts/lib/legacySmoke.mjs does; not-visible alone would pass
+# before the link had opened.
+- extendedWaitUntil:
+    visible:
+      id: e2e-auth-busy
+    timeout: 3000
+    optional: true
 - extendedWaitUntil:
     notVisible:
       id: e2e-auth-busy

@@ -143,6 +143,17 @@ const sideways = async (device, preview) => {
       await page.getByTestId("mahjong-chat-close").click({ position: { x: 20, y: height / 2 } });
       if (await page.getByPlaceholder(CHAT_BOX).isVisible()) failures.push(`${label}: the chat bar stayed after closing`);
       if ((await page.locator('[data-testid^="mahjong-tile-"][aria-selected="true"]').count()) !== 1) failures.push(`${label}: chatting lost the picked tile`);
+      // With a tile picked, a pop-up stays above Discard: it can still be pressed.
+      await page.getByTestId("mahjong-plate-2").click();
+      await page.getByTestId("mahjong-zoom-card").waitFor({ timeout: 5_000 });
+      const discardFree = await page.getByTestId("mahjong-discard").evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+      if (!discardFree) failures.push(`${label}: an open pop-up covers Discard`);
+      await page.screenshot({ path: `${OUT}/mahjong-landscape-popup-picked-${device.name}.png` });
+      await page.getByTestId("mahjong-zoom-close").click();
+      await page.getByTestId("mahjong-zoom").waitFor({ state: "detached", timeout: 5_000 });
     }
   } catch (error) {
     failures.push(`${label}: ${String(error).split("\n")[0]}`);
@@ -179,17 +190,19 @@ const popup = async (page, label, target, viewport) => {
     if (covered.length > 0) failures.push(`${label}: something draws over ${target}'s pop-up: ${covered.join("; ")}`);
   }
   if (!close || close.x < 0 || close.y < 0 || close.x + close.width > screen.width || close.y + close.height > screen.height) failures.push(`${label}: ${target}'s pop-up ✕ is off the screen`);
+  // The tiles scroll inside the card: their scroll box ends within it (a ScrollView that doesn't shrink grows past the
+  // card's foot and reports no overflow of its own), and the last let-go tile scrolls into view inside it.
   const scroll = await page.getByTestId("mahjong-zoom-discards").evaluate((e) => {
     let el = e.parentElement;
     while (el && getComputedStyle(el).overflowY !== "auto" && getComputedStyle(el).overflowY !== "scroll") el = el.parentElement;
-    return el ? { overflows: el.scrollHeight > el.clientHeight + 1, client: el.clientHeight } : null;
+    return el ? { overflows: el.scrollHeight > el.clientHeight + 1, bottom: el.getBoundingClientRect().bottom } : null;
   });
-  if (scroll?.overflows) {
-    await page.getByTestId("mahjong-zoom-discards").evaluate((e) => e.scrollIntoView({ block: "end" }));
-    const tiles = await boxes(page, '[data-testid="mahjong-zoom-discards"] > *');
-    const last = tiles.at(-1);
-    if (last && card && last.y + last.height > card.y + card.height + 1) failures.push(`${label}: ${target}'s last let-go tile can't be scrolled into the pop-up`);
-  }
+  if (!scroll) failures.push(`${label}: ${target}'s pop-up has no scroll box for its tiles`);
+  else if (card && scroll.bottom > card.y + card.height + 1) failures.push(`${label}: ${target}'s pop-up tiles run ${Math.round(scroll.bottom - card.y - card.height)} px past the card`);
+  await page.locator('[data-testid="mahjong-zoom-discards"] > *').last().evaluate((e) => e.scrollIntoView({ block: "end" }));
+  const last = (await boxes(page, '[data-testid="mahjong-zoom-discards"] > *')).at(-1);
+  if (!last) failures.push(`${label}: ${target}'s pop-up shows no let-go tiles`);
+  else if (card && (last.y + last.height > Math.min(card.y + card.height, scroll?.bottom ?? Infinity) + 1 || last.y < card.y - 1)) failures.push(`${label}: ${target}'s last let-go tile can't be scrolled into the pop-up`);
   console.log(`${label}: ${target}'s pop-up ${card ? `${Math.round(card.width)}×${Math.round(card.height)}` : "missing"}${scroll?.overflows ? ", scrolls" : ""}`);
   await page.screenshot({ path: `${OUT}/mahjong-landscape-popup-${label.replaceAll(" ", "-")}-${target}.png` });
   await page.getByTestId("mahjong-zoom-close").click();
@@ -215,25 +228,38 @@ const byDefault = async () => {
   }
 };
 
-/** The seconds the turn's ring shows. */
-const ringSeconds = async (page) => Number((await page.getByTestId("mahjong-timer-seconds").innerText()).trim());
-
 /**
- * The turn's ring from a turn just started (the preview's clock starts as it opens; its turn is 30 s): full, half way,
- * then red and pulsing with a quarter left (7 s or less), shot at each. Not red before that.
+ * The turn's ring (its turn is 30 s) from as the turn starts until it's red: every number it shows and whether it was
+ * red is recorded in the page as it changes, so a slow runner can't miss a step. (The page's clock can't be set:
+ * serverNow's offset follows the server's time.) Not red with 9 s or more left, red by 7 s (a quarter of 30, rounded
+ * up), never back; shots at the start, half way and red.
  */
 const ringShots = async (page, label) => {
-  const full = await ringSeconds(page);
-  if (full < 24) failures.push(`${label}: the ring showed ${full} s as the turn started`);
-  if (await page.getByTestId("mahjong-timer-low").count()) failures.push(`${label}: the ring is red with ${full} s left`);
+  await page.evaluate(() => {
+    const seen = (window.__ring = []);
+    const note = () => {
+      const seconds = Number(document.querySelector('[data-testid="mahjong-timer-seconds"]')?.textContent);
+      const red = !!document.querySelector('[data-testid="mahjong-timer-low"]');
+      const last = seen.at(-1);
+      if (Number.isFinite(seconds) && (!last || last.seconds !== seconds || last.red !== red)) seen.push({ seconds, red });
+    };
+    note();
+    new MutationObserver(note).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-testid"] });
+  });
   await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-full.png` });
-  await page.waitForFunction(() => Number(document.querySelector('[data-testid="mahjong-timer-seconds"]')?.textContent) <= 15, null, { timeout: 30_000 });
-  if (await page.getByTestId("mahjong-timer-low").count()) failures.push(`${label}: the ring is red half way`);
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="mahjong-timer-seconds"]')?.textContent) <= 15, null, { timeout: 35_000 });
   await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-half.png` });
-  await page.getByTestId("mahjong-timer-low").waitFor({ timeout: 30_000 });
-  const low = await ringSeconds(page);
-  if (low > 8) failures.push(`${label}: the ring went red with ${low} s left, over a quarter of 30`);
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="mahjong-timer-seconds"]')?.textContent) <= 5, null, { timeout: 35_000 });
   await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-red.png` });
+  const seen = await page.evaluate(() => window.__ring);
+  const trail = seen.map((s) => `${s.seconds}${s.red ? "r" : ""}`).join(" ");
+  if (!(seen[0]?.seconds >= 9)) failures.push(`${label}: the ring was already at ${seen[0]?.seconds} s when it was first read (${trail})`);
+  for (const s of seen) {
+    if (s.red && s.seconds >= 9) failures.push(`${label}: the ring is red with ${s.seconds} s left (${trail})`);
+    if (!s.red && s.seconds <= 7) failures.push(`${label}: the ring isn't red with ${s.seconds} s left (${trail})`);
+  }
+  if (!seen.some((s) => s.seconds <= 15 && s.seconds >= 9 && !s.red)) failures.push(`${label}: no white ring half way (${trail})`);
+  console.log(`${label}: ring ${trail}`);
   // The pulse: the red ring dims and comes back (it's steady only with reduce motion).
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-testid="mahjong-timer-low"]')).opacity) < 0.6, null, { timeout: 5_000 }).catch(() => failures.push(`${label}: the red ring doesn't pulse`));
   await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-red-pulse.png` });

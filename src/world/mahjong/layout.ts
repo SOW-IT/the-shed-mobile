@@ -159,7 +159,14 @@ export const sideFit = (count: number, width: number, height: number, facing: Si
   for (let columns = 1; columns <= count; columns++) {
     const perColumn = Math.ceil(count / columns);
     if (perColumn < Math.min(count, SIDE_RUN)) break;
-    best = Math.max(best, Math.floor(Math.min((height - (perColumn - 1) * RIVER_GAP) / perColumn / down, (width - (columns - 1) * RIVER_GAP) / columns / across)));
+    let tile = Math.floor(Math.min((height - (perColumn - 1) * RIVER_GAP) / perColumn / down, (width - (columns - 1) * RIVER_GAP) / columns / across));
+    // sideSpot places them by sideFoot's rounded footprint: the size has to fit that, not the exact one.
+    const fits = (size: number) => {
+      const { wide, tall } = sideFoot(size, facing);
+      return perColumn * tall + (perColumn - 1) * RIVER_GAP <= height && columns * wide + (columns - 1) * RIVER_GAP <= width;
+    };
+    while (tile > 0 && !fits(tile)) tile--;
+    best = Math.max(best, tile);
   }
   return best;
 };
