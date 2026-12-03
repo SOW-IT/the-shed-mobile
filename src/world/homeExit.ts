@@ -9,9 +9,9 @@ export const backFrom = (
   place: Place,
   home: { backTo?: string } | null | undefined,
   homeLoading = false
-): { kind: "leave" } | { kind: "wait" } | { kind: "travel"; to: Place; door?: true } => {
+): { kind: "leave" } | { kind: "wait" } | { kind: "ask" } | { kind: "travel"; to: Place; door?: true } => {
   if (place === "backyard") return { kind: "travel", to: "home", door: true };
-  if (isPlainsMap(place)) return { kind: "travel", to: "garden" };
+  if (isPlainsMap(place)) return { kind: "ask" };
   if (place !== "home") return { kind: "leave" };
   return homeLoading ? { kind: "wait" } : { kind: "travel", to: exitOf(home) };
 };

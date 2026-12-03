@@ -47,13 +47,15 @@ type Props = {
   onLeave: (failed: () => void) => void;
   onExit: () => void;
   chatLog: ReactNode;
+  backAsked?: boolean;
+  onBackSeen?: () => void;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
 
 const touchOf = (event: GestureTouchEvent, id: number) => event.allTouches.find((t) => t.id === id) ?? event.changedTouches.find((t) => t.id === id) ?? null;
 
-export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
+export const PlainsView = ({ map, look, onLeave, onExit, chatLog, backAsked = false, onBackSeen }: Props) => {
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [leaving, setLeaving] = useState(false);
@@ -65,18 +67,25 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   }, []);
   const leave = useCallback(() => {
     if (leavingRef.current) return;
+    onBackSeen?.();
     leavingRef.current = true;
     setLeaving(true);
     void flushRef.current().then(() => onLeave(stayed));
-  }, [onLeave, stayed]);
+  }, [onLeave, onBackSeen, stayed]);
   const [minimapSize] = useWorldSetting("plainsMinimap");
   const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
   const game = usePlainsField(map, leave, autoLockSetting === "on");
   const { view, setStick, setAttack, walkTo, lockOnto, flush, leaveEarly } = game;
+  const leaveOpen = askLeave || (backAsked && !game.defeated);
+  const stay = () => {
+    setAskLeave(false);
+    onBackSeen?.();
+  };
   const leaveBy = (then: () => void) => {
     if (leavingRef.current) return;
+    onBackSeen?.();
     leavingRef.current = true;
     setLeaving(true);
     setAskLeave(false);
@@ -382,9 +391,9 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
         </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
-      {askLeave ? (
+      {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
-          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={() => setAskLeave(false)} />
+          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
             <Text style={styles.cardBody}>{`You'll lose ${fleeCost(view?.unsavedExp ?? 0)} EXP. Walk back through the portal to keep it.`}</Text>
@@ -394,7 +403,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
             <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit)} disabled={leaving} testID="plains-leave-world">
               <Text style={styles.cardButtonQuietText}>Leave the World</Text>
             </Pressable>
-            <Pressable style={styles.cardLink} accessibilityRole="button" onPress={() => setAskLeave(false)} testID="plains-leave-stay">
+            <Pressable style={styles.cardLink} accessibilityRole="button" onPress={stay} testID="plains-leave-stay">
               <Text style={styles.cardBody}>Stay</Text>
             </Pressable>
           </View>

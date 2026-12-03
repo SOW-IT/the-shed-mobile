@@ -2081,6 +2081,8 @@ export const WorldScreen = ({
           look={me.look}
           onLeave={(failed) => go(WORLD_PLACE, undefined, undefined, false, failed)}
           onExit={onLeave}
+          backAsked={backToPlace?.kind === "ask"}
+          onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={3} text={tableLog.text} fresh={chatFresh} />}
         />
         {note ? (
