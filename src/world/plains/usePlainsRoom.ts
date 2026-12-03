@@ -1,10 +1,11 @@
 import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PLAINS_ROOM_URL } from "@/env";
-import { HIT_AT_MS, pickSwingTarget, SPOIL_NAMES, SWING_MS, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
+import { HIT_AT_MS, maxHp, pickSwingTarget, SPOIL_NAMES, SWING_MS, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
 import { heardOwn, moveOwn, nextLocalSwing, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
 import { behindFor, glide, hitSpent, keepLate, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type OptimisticHit, type Snapshot } from "./smooth";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
+import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 
 const EFFECT_MS = 1600;
@@ -16,6 +17,7 @@ const PING_MS = 1000;
 const LOCK_WAIT_MS = 1000;
 const ROUND_TRIP_MS = 150;
 const ROUND_TRIPS = 5;
+const DRINK_WAIT_MS = 1000;
 
 
 export type Effect =
@@ -24,9 +26,10 @@ export type Effect =
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number }
-  | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number };
+  | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
+  | { id: number; kind: "heal"; fighter: string; amount: number; at: number };
 
-export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number };
+export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean };
 
 type PlainsRoomState = {
   view: FieldView | null;
@@ -37,6 +40,7 @@ type PlainsRoomState = {
   setAttack: (on: boolean) => void;
   walkTo: (to: Stick) => void;
   lockOnto: (monster: number | null) => void;
+  drink: (potion: PotionId) => void;
   leaveEarly: () => Promise<void>;
   flush: () => Promise<void>;
 };
@@ -72,6 +76,7 @@ const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string
       ];
     }
     if (event.kind === "gear" && Object.hasOwn(GEAR, event.item)) return [{ id: id(), kind: "drop", item: event.item, to: event.to, x: event.x, z: event.z, at }];
+    if (event.kind === "drink" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
     if (event.kind === "level" && event.fighter === me) return [{ id: id(), kind: "label", text: `Level up! Lv. ${event.level}`, at, tone: "gold" }];
     return [];
   });
@@ -91,6 +96,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const leaving = useRef<(() => void) | null>(null);
   const walkToRef = useRef<Stick | null>(null);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
+  const drinkRef = useRef<{ potion: PotionId; at: number; hp: number } | null>(null);
+  const heldRef = useRef<Potions>({});
+  const readyRef = useRef(0);
+  const hpRef = useRef<{ hp: number; top: number; dead: boolean } | null>(null);
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -160,7 +169,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       const lockTarget = lockedOn === null || seenMe.dead ? undefined : shownMonsters.find((m) => m.id === lockedOn);
       const shown = shownOwn(own, seenMe);
       const facing = lockTarget && Math.hypot(lockTarget.x - shown.x, lockTarget.z - shown.z) > 1e-3 ? Math.atan2(lockTarget.x - shown.x, lockTarget.z - shown.z) : shown.heading;
-      const me = { ...shown, heading: facing, lockedOn, swingAt };
+      const asking = drinkRef.current;
+      if (asking && local - asking.at > DRINK_WAIT_MS) drinkRef.current = null;
+      const sipping = drinkRef.current;
+      const hp = sipping && !seenMe.dead ? Math.max(seenMe.hp, Math.min(maxHp(seenMe.level), sipping.hp + POTIONS[sipping.potion].amount)) : seenMe.hp;
+      hpRef.current = { hp, top: maxHp(seenMe.level), dead: seenMe.dead };
+      const me = { ...shown, heading: facing, lockedOn, swingAt, hp };
+      const held = heldRef.current;
+      const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const swingStart = localSwing.at;
       if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + HIT_AT_MS) {
         landedSwing = swingStart;
@@ -177,6 +193,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         effects,
         bag,
         unsavedExp,
+        potions,
+        drinkReady: local >= readyRef.current && drinkRef.current === null,
       });
     };
 
@@ -193,6 +211,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         if (message.t === "welcome") {
           you = message.you;
           bag = message.bag;
+          heldRef.current = message.potions ?? {};
+          drinkRef.current = null;
           unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0 }));
           setDefeated(null);
@@ -227,6 +247,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           if (mine > 0) setKills((was) => ({ unsaved: was.unsaved + mine, lastAt: message.now }));
           for (const event of message.events) {
             if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
+            if (event.kind === "drink" && event.fighter === me) {
+              heldRef.current = { ...heldRef.current, [event.potion]: event.left };
+              if (drinkRef.current?.potion === event.potion) drinkRef.current = null;
+            }
             if (event.kind === "portal" && event.fighter === me) portalRef.current();
           }
         }
@@ -309,6 +333,17 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     },
     [send],
   );
+  const drink = useCallback(
+    (potion: PotionId) => {
+      const local = Date.now();
+      const state = hpRef.current;
+      if (!state || state.dead || state.hp >= state.top || drinkRef.current || local < readyRef.current || (heldRef.current[potion] ?? 0) < 1 || POTIONS[potion].restores !== "hp") return;
+      drinkRef.current = { potion, at: local, hp: state.hp };
+      readyRef.current = local + DRINK_GAP_MS;
+      send({ t: "drink", potion });
+    },
+    [send],
+  );
   useEffect(() => {
     autoLockRef.current = autoLock;
     send({ t: "auto", on: autoLock });
@@ -331,5 +366,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const leaveEarly = useCallback(() => goodbye(true), [goodbye]);
   const flush = useCallback(() => goodbye(false), [goodbye]);
 
-  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, setStick, setAttack, walkTo, lockOnto, leaveEarly, flush };
+  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, setStick, setAttack, walkTo, lockOnto, drink, leaveEarly, flush };
 };

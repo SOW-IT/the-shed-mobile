@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, isPlainsMap, isQuestId, PLAINS, plainsOpenOn, QUESTS, questsAfterKills, SPOIL_NAMES, START_CREDIT_MINUTES, type Claim, type QuestState } from "../shared/plains";
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, SPOIL_PRICE, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
+import { afterDrinking, POTION_CARRY_MAX, POTIONS, potionsOf, roomFor, isPotionId } from "../shared/plainsPotions";
 import { WILFRED } from "../shared/world";
 import { env } from "./environment";
 import { shortName } from "../shared/names";
@@ -27,6 +28,7 @@ const shown = v.object({
   quests: v.optional(v.record(v.string(), questShown)),
   gear: v.optional(v.record(v.string(), v.number())),
   equipped: v.optional(equippedShown),
+  potions: v.optional(v.record(v.string(), v.number())),
 });
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
@@ -42,9 +44,9 @@ export const mine = query({
     if (!email) return null;
     const row = await profileOf(ctx, email);
     const quests: Record<string, QuestState> = row?.quests ?? {};
-    if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level) };
+    if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {} };
     const gear = row.gear ?? {};
-    return { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, row.level, gear) };
+    return { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, row.level, gear), potions: potionsOf(row.potions) };
   },
 });
 
@@ -69,6 +71,8 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
   const gear = { ...(saved.gear ?? {}) };
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
+  const drank = Object.keys(after.potions).length > 0;
+  const potions = afterDrinking(potionsOf(saved.potions), after.potions);
   const progressed = questsAfterKills(saved.quests ?? {}, after.kills, now);
   for (const id of progressed.finished) await awardQuest(ctx, email, id, QUESTS[id].coins, now);
   const next = {
@@ -78,6 +82,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     deaths: saved.deaths + (claim.died ? 1 : 0),
     spoils,
     ...(Object.keys(after.gear).length > 0 ? { gear } : {}),
+    ...(drank ? { potions } : {}),
     batch: claim.batch,
     quests: progressed.quests,
     credit: after.credit,
@@ -95,6 +100,7 @@ const claimArgs = {
   kills: v.number(),
   spoils: v.record(v.string(), v.number()),
   gear: v.optional(v.record(v.string(), v.number())),
+  potions: v.optional(v.record(v.string(), v.number())),
   died: v.boolean(),
   fled: v.optional(v.boolean()),
 };
@@ -120,7 +126,10 @@ export const saveFor = internalMutation({
 export const joinFor = internalQuery({
   args: { userId: v.string(), map: v.string() },
   returns: v.union(
-    v.object({ name: v.string(), look: worldLookValidator, level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()), equipped: equippedShown }),
+    v.object({ name: v.string(), look: worldLookValidator, level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()),
+      equipped: equippedShown,
+      potions: v.record(v.string(), v.number()),
+    }),
     v.null(),
   ),
   handler: async (ctx, { userId, map }) => {
@@ -132,7 +141,7 @@ export const joinFor = internalQuery({
     const row = await profileOf(ctx, email);
     const progress = row ? { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils } : FRESH;
     const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
-    return { name: shortName(member.name), look: member.look, ...progress, equipped };
+    return { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions) };
   },
 });
 
@@ -267,5 +276,28 @@ export const equip = mutation({
       equipped: { sword: next.sword ?? STARTER_SWORD, ...(next.helmet ? { helmet: next.helmet } : {}), ...(next.body ? { body: next.body } : {}) },
     });
     return wornIn({ ...row, equipped: { sword: next.sword ?? undefined, helmet: next.helmet ?? undefined, body: next.body ?? undefined } });
+  },
+});
+
+export const buyPotions = mutation({
+  args: { potion: v.string(), count: v.number() },
+  returns: v.object({ balance: v.number(), coins: v.number(), held: v.number() }),
+  handler: async (ctx, { potion, count }) => {
+    const me = await atWilfred(ctx);
+    if (!isPotionId(potion) || !POTIONS[potion].onSale) throw new ConvexError(`${WILFRED_NAME} doesn't sell that yet.`);
+    if (!Number.isSafeInteger(count) || count < 1) throw new ConvexError("Pick how many to buy.");
+    const now = Date.now();
+    const row = await ensureProfile(ctx, me.email, now);
+    const held = potionsOf(row.potions);
+    if (count > roomFor(held, potion)) throw new ConvexError(`You can carry ${POTION_CARRY_MAX} at most.`);
+    const price = POTIONS[potion].price * count;
+    const wallet = await ensureWallet(ctx, me.email, now);
+    if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
+    const balance = wallet.balance - price;
+    const total = (held[potion] ?? 0) + count;
+    await ctx.db.patch("worldWallets", wallet._id, { balance });
+    await ctx.db.patch("plainsProfiles", row._id, { potions: { ...held, [potion]: total } });
+    await ctx.db.insert("coinLedger", { email: me.email, delta: -price, kind: "potion-buy", item: potion, at: now });
+    return { balance, coins: -price, held: total };
   },
 });

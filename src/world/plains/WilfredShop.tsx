@@ -10,10 +10,15 @@ import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, ownedCount, sellPr
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
+import { POTION_CARRY_MAX, POTION_IDS, POTIONS, potionsOf, roomFor, type PotionId } from "@shared/plainsPotions";
+import { PotionIcon } from "./PotionIcon";
 
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 
-type WilfredTab = "swords" | "armour" | "sell";
+type WilfredTab = "swords" | "armour" | "potions" | "sell";
+
+const BUY_COUNTS = [1, 10] as const;
+const EFFECT_TEXT = { hp: "HP", mp: "MP" } as const;
 
 const Price = ({ amount }: { amount: number }) => (
   <View style={styles.price}>
@@ -32,6 +37,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   const buyGear = useMutation(api.plains.buyGear);
   const sellGear = useMutation(api.plains.sellGear);
   const sellSpoils = useMutation(api.plains.sellSpoils);
+  const buyPotions = useMutation(api.plains.buyPotions);
   const equip = useEquip();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +55,64 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   };
   const working = busy || equip.busy;
   const shownError = error ?? equip.error;
+
+  if (tab === "potions") {
+    const held = potionsOf(mine?.potions);
+    const buyButton = (id: PotionId, count: number) => {
+      const blocked = working || count > roomFor(held, id) || balance < POTIONS[id].price * count;
+      return (
+        <Pressable
+          key={count}
+          onPress={() => void run(async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, count })).held}.`)}
+          disabled={blocked}
+          accessibilityRole="button"
+          accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}${count > 1 ? "s" : ""} for ${POTIONS[id].price * count} coins`}
+          testID={`wilfred-buy-${id}-${count}`}
+          style={({ pressed }) => [styles.buySmall, blocked && styles.off, pressed && styles.pressed]}
+        >
+          <Text style={styles.buyText}>{`Buy ${count}`}</Text>
+        </Pressable>
+      );
+    };
+    return (
+      <>
+        <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>
+          {POTION_IDS.map((id, i) => {
+            const spec = POTIONS[id];
+            return (
+              <Animated.View key={id} style={itemStyle(2 + i)}>
+                <View style={[styles.row, !spec.onSale && styles.off]} testID={`wilfred-item-${id}`}>
+                  <PotionIcon potion={id} size={44} />
+                  <View style={styles.grow}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {spec.name}
+                    </Text>
+                    <Text style={styles.detail} numberOfLines={1}>{`Heals ${spec.amount} ${EFFECT_TEXT[spec.restores]}`}</Text>
+                    <Text style={styles.detail} numberOfLines={1} testID={`wilfred-held-${id}`}>{`You have ${held[id] ?? 0} / ${POTION_CARRY_MAX}`}</Text>
+                  </View>
+                  {spec.onSale ? (
+                    <>
+                      <Price amount={spec.price} />
+                      {BUY_COUNTS.map((count) => buyButton(id, count))}
+                    </>
+                  ) : (
+                    <Text style={styles.detail}>With skills</Text>
+                  )}
+                </View>
+              </Animated.View>
+            );
+          })}
+        </SharpScrollView>
+        {shownError ? (
+          <View style={styles.bar}>
+            <Text style={styles.error} numberOfLines={2}>
+              {shownError}
+            </Text>
+          </View>
+        ) : null}
+      </>
+    );
+  }
 
   if (tab === "sell") {
     const spoils = Object.entries<number>(mine?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);

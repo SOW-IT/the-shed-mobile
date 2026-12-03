@@ -4,16 +4,21 @@ import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { api } from "../../../convex/_generated/api";
+import { WILFRED } from "@shared/world";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
 import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
+import { POTION_IDS, POTIONS, potionsOf, type Potions } from "@shared/plainsPotions";
+import { PotionIcon } from "./PotionIcon";
 
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 
+const WILFRED_FIRST = WILFRED.name.split(" ")[0];
+
 export const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet", body: "Body armour" };
 
-type Mine = { level: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: { sword: string; helmet: string | null; body: string | null } };
+type Mine = { level: number; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; equipped?: { sword: string; helmet: string | null; body: string | null } };
 
 export const fieldsOf = (mine: Mine | null | undefined) => {
   const level = mine?.level ?? 1;
@@ -60,12 +65,14 @@ const Stats = ({ level, worn }: { level: number; worn: Equipped }) => {
   );
 };
 
-export const FieldsBag = ({ readOnly = false, inMap = false }: { readOnly?: boolean; inMap?: boolean }) => {
+export const FieldsBag = ({ readOnly = false, inMap = false, potionsNow }: { readOnly?: boolean; inMap?: boolean; potionsNow?: Potions }) => {
   const mine = useQuery(api.plains.mine);
   const { level, owned, worn } = fieldsOf(mine);
   const { send, busy, error } = useEquip();
   const spoils = Object.entries<number>(mine?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
   const locked = readOnly || inMap;
+  const held = potionsNow ?? potionsOf(mine?.potions);
+  const potions = POTION_IDS.filter((id) => (held[id] ?? 0) > 0);
   return (
     <View style={styles.body} testID="fields-bag">
       <Stats level={level} worn={worn} />
@@ -83,6 +90,24 @@ export const FieldsBag = ({ readOnly = false, inMap = false }: { readOnly?: bool
                 {SPOIL_NAMES[id]}
               </Text>
               <Text style={styles.count}>×{count}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <Text style={styles.section} accessibilityRole="header">
+        Potions
+      </Text>
+      {potions.length === 0 ? (
+        <Text style={styles.empty}>{`No potions. ${WILFRED_FIRST} sells them in the Garden.`}</Text>
+      ) : (
+        <View style={styles.spoils}>
+          {potions.map((id) => (
+            <View key={id} style={styles.spoil} accessible accessibilityLabel={`${POTIONS[id].name}, ${held[id] ?? 0}`} testID={`fields-potion-${id}`}>
+              <PotionIcon potion={id} size={28} />
+              <Text style={styles.name} numberOfLines={1}>
+                {POTIONS[id].name}
+              </Text>
+              <Text style={styles.count}>×{held[id] ?? 0}</Text>
             </View>
           ))}
         </View>

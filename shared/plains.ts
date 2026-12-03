@@ -1,4 +1,5 @@
 import { BARE, defenceOf, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
+import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { WALK_SPEED } from "./world";
 
 export const PLAINS_MAPS = ["plains1"] as const;
@@ -20,8 +21,6 @@ export const SWING_MS = 800;
 export const HIT_AT_MS = 350;
 const SWORD_REACH = 1.5;
 
-export const REGEN_AFTER_MS = 5000;
-export const REGEN_EVERY_MS = 2000;
 export const BUMP_GUARD_MS = 1000;
 export const KNOCKBACK = 1;
 export const HIT_KNOCKBACK = 0.5;
@@ -135,8 +134,9 @@ export type Fighter = {
   swingAt: number | null;
   swingLanded: boolean;
   nextSwingAt: number;
-  lastHurtAt: number;
-  regenAt: number;
+  potions: Potions;
+  nextDrinkAt: number;
+  drinking: PotionId | null;
   guardUntil: number;
   lockedOn: number | null;
   autoLock: boolean;
@@ -173,6 +173,7 @@ export type FieldEvent =
   | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number> }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
   | { kind: "gear"; item: GearId; to: string; x: number; z: number }
+  | { kind: "drink"; fighter: string; potion: PotionId; healed: number; left: number }
   | { kind: "level"; fighter: string; level: number }
   | { kind: "died"; fighter: string; lost: number }
   | { kind: "portal"; fighter: string; to: Portal["to"] };
@@ -203,7 +204,7 @@ const between = (field: Field, low: number, high: number) => low + random(field)
 
 const facing = (heading: number) => ({ x: Math.sin(heading), z: Math.cos(heading) });
 
-export const newFighter = (id: string, progress: Progress, at: Spot, now: number, gear: Equipped = BARE): Fighter => ({
+export const newFighter = (id: string, progress: Progress, at: Spot, now: number, gear: Equipped = BARE, potions: Potions = {}): Fighter => ({
   id,
   x: at.x,
   z: at.z,
@@ -216,8 +217,9 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   swingAt: null,
   swingLanded: false,
   nextSwingAt: now,
-  lastHurtAt: now - REGEN_AFTER_MS,
-  regenAt: now,
+  potions: potionsOf(potions),
+  nextDrinkAt: now,
+  drinking: null,
   guardUntil: now,
   lockedOn: null,
   autoLock: true,
@@ -284,6 +286,11 @@ export const lockOn = (field: Field, id: string, monster: number | null) => {
   const f = field.fighters[id];
   if (!f || f.dead) return;
   f.lockedOn = monster !== null && field.monsters.some((m) => m.id === monster) ? monster : null;
+};
+
+export const askDrink = (field: Field, id: string, potion: PotionId) => {
+  const f = field.fighters[id];
+  if (f && !f.dead) f.drinking = potion;
 };
 
 export const setAutoLock = (field: Field, id: string, on: boolean) => {
@@ -494,11 +501,19 @@ const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   }
 };
 
-const regen = (field: Field, f: Fighter) => {
-  if (f.dead || f.hp >= maxHp(f.level)) return;
-  if (field.now - f.lastHurtAt < REGEN_AFTER_MS || field.now < f.regenAt) return;
-  f.hp += 1;
-  f.regenAt = field.now + REGEN_EVERY_MS;
+const drink = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const potion = f.drinking;
+  f.drinking = null;
+  if (potion === null || f.dead || field.now < f.nextDrinkAt) return;
+  const held = f.potions[potion] ?? 0;
+  const spec = POTIONS[potion];
+  if (held < 1 || spec.restores !== "hp") return;
+  const healed = Math.min(spec.amount, maxHp(f.level) - f.hp);
+  if (healed <= 0) return;
+  f.hp += healed;
+  f.potions = afterDrinking(f.potions, { [potion]: 1 });
+  f.nextDrinkAt = field.now + DRINK_GAP_MS;
+  events.push({ kind: "drink", fighter: f.id, potion, healed, left: held - 1 });
 };
 
 const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
@@ -510,6 +525,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.portalSince = null;
   f.push = null;
   f.input = { stick: null, walkTo: null, attack: false };
+  f.drinking = null;
   const after = deathPenalty(f);
   f.exp = after.exp;
   events.push({ kind: "died", fighter: f.id, lost: after.lost });
@@ -528,8 +544,6 @@ const bump = (field: Field, m: Monster, events: FieldEvent[]) => {
     const roll = spec.touch.min + Math.floor(random(field) * (spec.touch.max - spec.touch.min + 1));
     const damage = hitTaken(roll, takenMultiplier(f.level, spec.level), defenceOf(f.gear));
     f.hp = Math.max(0, f.hp - damage);
-    f.lastHurtAt = field.now;
-    f.regenAt = field.now + REGEN_AFTER_MS;
     f.guardUntil = field.now + BUMP_GUARD_MS;
     f.input.walkTo = null;
     f.push = knockFor(m, f, m.heading, KNOCKBACK);
@@ -612,7 +626,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     moveFighter(f, dt);
     faceLock(field, f);
     swing(field, f, events);
-    regen(field, f);
+    drink(field, f, events);
   }
   for (const m of field.monsters) {
     moveMonster(field, m, dt);
@@ -632,7 +646,7 @@ export const advance = (field: Field, until: number): FieldEvent[] => {
 
 export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((p) => Math.hypot(p.x - at.x, p.z - at.z) < PORTAL_REACH) ?? null;
 
-export type Claim = { batch: number; exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; died: boolean; fled?: boolean };
+export type Claim = { batch: number; exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; died: boolean; fled?: boolean };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;
@@ -667,13 +681,15 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
   const fled = claim.fled === true && !claim.died ? fleeCost(exp) : 0;
   const gained = gainExp(saved, exp - fled);
   const after = claim.died ? deathPenalty(gained) : { level: gained.level, exp: gained.exp, lost: fled };
-  return { level: after.level, exp: after.exp, lost: after.lost, kills, gained: exp, spoils, gear, credit: credit - kills, creditAt: now };
+  return { level: after.level, exp: after.exp, lost: after.lost, kills, gained: exp, spoils, gear, potions: potionsOf(claim.potions), credit: credit - kills, creditAt: now };
 };
 
 export const CHECKPOINT_MS = 60_000;
 
-export type Pending = { exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear: Partial<Record<GearId, number>>; levelled: boolean; died: boolean; fled: boolean };
-export const NOTHING_PENDING: Pending = { exp: 0, kills: 0, spoils: {}, gear: {}, levelled: false, died: false, fled: false };
+export type Pending = { exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear: Partial<Record<GearId, number>>; potions: Potions; levelled: boolean; died: boolean; fled: boolean };
+export const NOTHING_PENDING: Pending = { exp: 0, kills: 0, spoils: {}, gear: {}, potions: {}, levelled: false, died: false, fled: false };
+
+export const potionsDrunk = (pending: Pick<Pending, "potions">) => Object.values(pending.potions).reduce((sum, n) => sum + (n ?? 0), 0);
 
 export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me: string): Pending => {
   let next = pending;
@@ -681,6 +697,7 @@ export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me
     if (event.kind === "kill" && event.exp[me] !== undefined) next = { ...next, exp: next.exp + event.exp[me], kills: next.kills + 1 };
     else if (event.kind === "spoil" && event.to === me) next = { ...next, spoils: { ...next.spoils, [event.item]: (next.spoils[event.item] ?? 0) + 1 } };
     else if (event.kind === "gear" && event.to === me) next = { ...next, gear: { ...next.gear, [event.item]: (next.gear[event.item] ?? 0) + 1 } };
+    else if (event.kind === "drink" && event.fighter === me) next = { ...next, potions: { ...next.potions, [event.potion]: (next.potions[event.potion] ?? 0) + 1 } };
     else if (event.kind === "level" && event.fighter === me) next = { ...next, levelled: true };
     else if (event.kind === "died" && event.fighter === me) next = { ...next, died: true };
   }
@@ -688,7 +705,7 @@ export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me
 };
 
 export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
-  pending.died || pending.fled || pending.levelled || (pending.kills > 0 && now - lastSaveAt >= CHECKPOINT_MS);
+  pending.died || pending.fled || pending.levelled || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
 export const QUESTS = {
   "snail-trouble": { title: "Snail trouble", goal: "Beat 12 green snails in The Plains", monster: "green-snail", count: 12, coins: 3 },

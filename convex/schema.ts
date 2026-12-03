@@ -503,7 +503,7 @@ export default defineSchema({
   coinLedger: defineTable({
     email: v.string(),
     delta: v.number(),
-    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell")),
+    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy")),
     runId: v.optional(v.string()),
     game: v.optional(v.string()),
     item: v.optional(v.string()),
@@ -616,6 +616,7 @@ export default defineSchema({
     quests: v.optional(v.record(v.string(), v.object({ kills: v.number(), acceptedAt: v.number(), doneAt: v.optional(v.number()) }))),
     gear: v.optional(v.record(v.string(), v.number())),
     equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
+    potions: v.optional(v.record(v.string(), v.number())),
   }).index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind

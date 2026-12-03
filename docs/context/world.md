@@ -117,13 +117,13 @@ _Avoid_: garden (that's the shared place), farm (alone, in copy)
 
 **Bag**:
 Where someone's seeds, feed and harvest are kept, and, on its Fields tab,
-their spoils and gear.
+their spoils, potions and gear.
 _Avoid_: inventory
 
 **Shop**:
 A character who trades in SOW coins: the Café's shop sells furniture, and the
 farm shop by the Garden's flower bed sells seeds, animals and feed and buys
-crops and eggs, and Wilfred Teh sells gear and buys spoils.
+crops and eggs, and Wilfred Teh sells gear and potions and buys spoils.
 _Avoid_: store
 
 **Notice board**:
@@ -227,9 +227,16 @@ What armour gives: that many points come off each hit you take, never below
 1.
 _Avoid_: armour rating, DEF (in copy)
 
+**Potion**:
+Something you drink in a map by tapping its slot. A red potion heals 50 HP;
+a blue potion will restore 30 MP once skills arrive. Bought from Wilfred Teh
+for 1 SOW coin each, at most 99 of each carried. Potions are the only way to
+heal inside a map: HP fills on a level up and whenever you enter a map.
+_Avoid_: elixir, consumable (in copy)
+
 **Wilfred Teh**:
-The Garden's shop behind the Notice board: he sells gear and buys spoils and
-gear.
+The Garden's shop behind the Notice board: he sells gear and potions and
+buys spoils and gear.
 
 **World map**:
 The overview of every field, with the Garden as one spot, the maps joined

@@ -1,6 +1,7 @@
 import {
   addFighter,
   advance,
+  askDrink,
   gainExp,
   isPlainsMap,
   lockOn,
@@ -9,6 +10,7 @@ import {
   NOTHING_PENDING,
   pendingAfter,
   PLAINS,
+  potionsDrunk,
   removeFighter,
   saveDue,
   setAutoLock,
@@ -23,12 +25,13 @@ import {
   type PlainsMap,
 } from "./plains";
 import { gearSeen, type Equipped } from "./plainsGear";
+import { isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number> };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number> };
 
 type RoomDeps<Conn> = {
@@ -56,6 +59,7 @@ export type ClientMessage =
   | { t: "walk"; to: Stick }
   | { t: "lock"; monster: number | null }
   | { t: "auto"; on: boolean }
+  | { t: "drink"; potion: string }
   | { t: "leave"; fled: boolean }
   | { t: "ping"; at: number };
 
@@ -67,7 +71,7 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
@@ -158,6 +162,9 @@ export class PlainsRoom<Conn> {
       lockOn(field, player.id, typeof message.monster === "number" ? message.monster : null);
       steer(field, player.id, { walkTo: null });
     } else if (message.t === "auto") setAutoLock(field, player.id, message.on === true);
+    else if (message.t === "drink") {
+      if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
+    }
     else if (message.t === "leave") {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
       this.flush(player);
@@ -203,11 +210,12 @@ export class PlainsRoom<Conn> {
     }
     const now = this.deps.now();
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
-    addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now, gearSeen(joined.equipped)));
+    const potions = potionsOf(joined.potions);
+    addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now, gearSeen(joined.equipped), potions));
     setAutoLock(this.field, userId, autoLock);
     const bag = bagOf(joined.spoils);
     this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsent: [], unsavedExp: 0, lastSaveAt: now, bag });
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions });
     this.start();
   }
 
@@ -286,7 +294,7 @@ export class PlainsRoom<Conn> {
 
   private flush(player: Player) {
     const claim = player.pending;
-    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled;
+    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0;
     if (!fresh && player.unsent.length === 0) return;
     player.lastSaveAt = this.deps.now();
     const resend = player.unsent;
@@ -295,7 +303,16 @@ export class PlainsRoom<Conn> {
     if (!fresh) return;
     player.pending = NOTHING_PENDING;
     player.batch += 1;
-    const sent: Claim = { batch: player.batch, exp: claim.exp, kills: claim.kills, spoils: claim.spoils, died: claim.died, fled: claim.fled, ...(Object.keys(claim.gear).length > 0 ? { gear: claim.gear } : {}) };
+    const sent: Claim = {
+      batch: player.batch,
+      exp: claim.exp,
+      kills: claim.kills,
+      spoils: claim.spoils,
+      died: claim.died,
+      fled: claim.fled,
+      ...(Object.keys(claim.gear).length > 0 ? { gear: claim.gear } : {}),
+      ...(potionsDrunk(claim) > 0 ? { potions: claim.potions } : {}),
+    };
     player.unsavedExp += sent.exp;
     this.send(player, sent);
   }

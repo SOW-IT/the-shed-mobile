@@ -74,6 +74,18 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, gear: { "bronze-sword": "one" } })).status).toBe(400);
   });
 
+  test("a milestone can carry potions drunk, and the join says how many you hold", async () => {
+    const { t, userId } = await annaInThePlains();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 30, creditAt: Date.now(), savedAt: 0, potions: { "red-potion": 4 } });
+    });
+    expect((await post(t, "/plains/join", { userId, map: "plains1" })).body).toMatchObject({ potions: { "red-potion": 4 } });
+    const milestone = { userId, map: "plains1", batch: 1, exp: 0, kills: 0, spoils: {}, potions: { "red-potion": 3 }, died: false };
+    expect((await post(t, "/plains/milestone", milestone)).status).toBe(200);
+    expect(await t.run(async (ctx) => (await ctx.db.query("plainsProfiles").unique())?.potions)).toEqual({ "red-potion": 1 });
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, potions: { "red-potion": -1 } })).status).toBe(400);
+  });
+
   test("anything unsigned, signed with another secret, or badly shaped is refused", async () => {
     const { t, userId } = await annaInThePlains();
     const milestone = { userId, map: "plains1", batch: 1, exp: 60, kills: 30, spoils: {}, died: false };

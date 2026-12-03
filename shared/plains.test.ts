@@ -26,8 +26,7 @@ import {
   pendingAfter,
   PLAINS,
   recommendedLabel,
-  REGEN_AFTER_MS,
-  REGEN_EVERY_MS,
+  askDrink,
   RESPAWN_MS,
   saveDue,
   steer,
@@ -48,6 +47,7 @@ import {
   lockOn,
   setAutoLock,
 } from "./plains";
+import { DRINK_GAP_MS, type Potions } from "./plainsPotions";
 import { WALK_SPEED } from "./world";
 
 const T0 = 1_000_000;
@@ -367,17 +367,13 @@ describe("fighting", () => {
     expect(me.portalSince).toBeNull();
   });
 
-  test("HP comes back 1 every 2 seconds once you haven't been hit for 5", () => {
+  test("HP never comes back by itself in a map", () => {
     const field = fieldWith();
     const me = field.fighters.me;
     only(field, { x: 10, z: 8 });
     me.hp = 40;
-    me.lastHurtAt = field.now;
-    me.regenAt = field.now + REGEN_AFTER_MS;
-    run(field, REGEN_AFTER_MS - STEP_MS);
+    run(field, 60_000);
     expect(me.hp).toBe(40);
-    run(field, STEP_MS + REGEN_EVERY_MS * 2);
-    expect(me.hp).toBe(43);
   });
 
   test("a level up fills your HP", () => {
@@ -573,7 +569,7 @@ describe("when the phone saves", () => {
       { kind: "spoil", item: "green-snail-shell", to: "other", x: 0, z: 0 },
       { kind: "hurt", fighter: "me", damage: 4 },
     ];
-    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, spoils: { "green-snail-shell": 1 }, gear: {}, levelled: false, died: false, fled: false });
+    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, spoils: { "green-snail-shell": 1 }, gear: {}, potions: {}, levelled: false, died: false, fled: false });
   });
 
   test("it keeps the swords dropped for it", () => {
@@ -614,5 +610,75 @@ describe("one walking step", () => {
     expect(walkStep({ x: 0, z: 0 }, { x: 0.05, z: 0 }, 0.05)).toBeNull();
     expect(walkStep({ x: 0, z: 0 }, { x: 1, z: 0 }, 1)?.x).toBeCloseTo(WALK_SPEED);
     expect(walkStep({ x: 0, z: 0 }, { x: 0, z: 1 }, 1000)?.z).toBeLessThan(1000);
+  });
+});
+
+describe("potions", () => {
+  const withPotions = (red: number) => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, undefined, { "red-potion": red }));
+    only(field, { x: 10, z: 8 });
+    return { field, me: field.fighters.me };
+  };
+
+  test("a red potion heals 50 HP, never past your most, and counts down", () => {
+    const { field, me } = withPotions(3);
+    me.hp = 5;
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "red-potion", healed: 45, left: 2 }]);
+    expect(me.hp).toBe(maxHp(1));
+    expect(me.potions).toEqual({ "red-potion": 2 });
+  });
+
+  test("half a second between drinks, and none at full HP, when dead or with none left", () => {
+    const { field, me } = withPotions(1);
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+    me.hp = 1;
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(1);
+    me.hp = 1;
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+    run(field, DRINK_GAP_MS);
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+    expect(me.hp).toBe(1);
+    const other = withPotions(5);
+    other.me.hp = 0;
+    other.me.dead = true;
+    askDrink(other.field, "me", "red-potion");
+    expect(ofKind(run(other.field, STEP_MS), "drink")).toHaveLength(0);
+  });
+
+  test("a blue potion does nothing until there is MP", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, undefined, { "blue-potion": 4 }));
+    field.fighters.me.hp = 1;
+    askDrink(field, "me", "blue-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+  });
+
+  test("drinking keeps you walking", () => {
+    const { field, me } = withPotions(2);
+    me.hp = 10;
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    askDrink(field, "me", "red-potion");
+    run(field, 500);
+    expect(me.hp).toBe(maxHp(1));
+    expect(me.x).toBeGreaterThan(0.5);
+  });
+
+  test("potions drunk go in the next save, and alone they wait for the checkpoint", () => {
+    const drank = pendingAfter(NOTHING_PENDING, [{ kind: "drink", fighter: "me", potion: "red-potion", healed: 50, left: 4 }, { kind: "drink", fighter: "b", potion: "red-potion", healed: 50, left: 4 }], "me");
+    expect(drank.potions).toEqual({ "red-potion": 1 });
+    expect(saveDue(drank, T0, T0 + CHECKPOINT_MS - 1)).toBe(false);
+    expect(saveDue(drank, T0, T0 + CHECKPOINT_MS)).toBe(true);
+  });
+
+  test("Convex keeps only known potions, as whole counts", () => {
+    const saved = { level: 1, exp: 0, credit: 100, creditAt: T0, batch: 0 };
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 0, kills: 0, spoils: {}, potions: JSON.parse('{"red-potion":2.7,"gold-potion":3}') as Potions, died: false }, T0);
+    expect(after.potions).toEqual({ "red-potion": 2 });
   });
 });

@@ -1,6 +1,6 @@
 import { FARMER, NPC, WILFRED } from "../../shared/world";
 
-export type Tab = "furniture" | "wallpaper" | "seeds" | "animals" | "sell" | "swords" | "armour";
+export type Tab = "furniture" | "wallpaper" | "seeds" | "animals" | "sell" | "swords" | "armour" | "potions";
 export type Keeper = "sijin" | "josh" | "wilfred";
 
 export const SHOP_TABS: Record<Keeper, readonly { id: Tab; icon: string; label: string }[]> = {
@@ -16,6 +16,7 @@ export const SHOP_TABS: Record<Keeper, readonly { id: Tab; icon: string; label: 
   wilfred: [
     { id: "swords", icon: "⚔️", label: "Swords" },
     { id: "armour", icon: "🛡️", label: "Armour" },
+    { id: "potions", icon: "🧪", label: "Potions" },
     { id: "sell", icon: "🧺", label: "Sell" },
   ],
 };

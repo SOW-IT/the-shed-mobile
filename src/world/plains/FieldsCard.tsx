@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { fonts } from "@/theme";
 import { glass, hud } from "../palette";
+import type { Potions } from "@shared/plainsPotions";
 import { FieldsBag } from "./FieldsBag";
 
-export const FieldsCard = ({ onClose }: { onClose: () => void }) => {
+export const FieldsCard = ({ onClose, potionsNow }: { onClose: () => void; potionsNow?: Potions }) => {
   const { width, height } = useWindowDimensions();
   return (
     <View style={styles.scrim} testID="plains-fields-card">
@@ -24,7 +25,7 @@ export const FieldsCard = ({ onClose }: { onClose: () => void }) => {
           </Pressable>
         </View>
         <SharpScrollView style={styles.scroll}>
-          <FieldsBag readOnly />
+          <FieldsBag readOnly potionsNow={potionsNow} />
         </SharpScrollView>
       </View>
     </View>

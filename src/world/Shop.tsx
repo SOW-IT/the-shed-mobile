@@ -224,7 +224,7 @@ export const ShopPanel = ({
           ))}
         </Animated.View>
         {keeper === "wilfred" ? (
-          <WilfredShop tab={tab === "armour" || tab === "sell" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
+          <WilfredShop tab={tab === "armour" || tab === "sell" || tab === "potions" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
         ) : (
           <>
         {tab === "seeds" ? (

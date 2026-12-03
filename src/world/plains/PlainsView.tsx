@@ -19,6 +19,8 @@ import { QuestCard, questKills } from "./QuestCard";
 import { bladeOf, gearedLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { GearThumb } from "./GearThumb";
+import { PotionIcon } from "./PotionIcon";
+import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -120,7 +122,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, leave, autoLockSetting === "on");
-  const { view, setStick, setAttack, walkTo, lockOnto, flush, leaveEarly } = game;
+  const { view, setStick, setAttack, walkTo, lockOnto, drink, flush, leaveEarly } = game;
   const leaveOpen = askLeave || (backAsked && !game.defeated);
   const stay = () => {
     setAskLeave(false);
@@ -209,6 +211,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
       if (SKILL_KEYS.includes(key)) setSkillHeld((was) => (was === key ? null : was));
+      if (key in KEYS || key === " ") event.preventDefault();
       held.delete(key);
       apply();
     };
@@ -378,6 +381,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
   const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
   const level = me?.level ?? 1;
   const hp = me?.hp ?? 0;
+  const redPotions = view?.potions[RED_POTION] ?? 0;
   const topHp = maxHp(level);
   const need = expToNext(level);
 
@@ -451,9 +455,31 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
       </Pressable>
 
-      <View pointerEvents="none" style={[styles.potions, { right: 152 + rightEdge, bottom: 26 + insets.bottom }]}>
-        <View style={styles.potionRing} />
-        <View style={styles.potionRing} />
+      <View pointerEvents="box-none" style={[styles.potions, { right: 152 + rightEdge, bottom: 26 + insets.bottom }]}>
+        <Pressable
+          onPress={(event) => {
+            if (Platform.OS === "web" && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            if (byAttackKey(event) || byAttackKey(event.nativeEvent)) return;
+            drink(RED_POTION);
+          }}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`Red potion, ${redPotions} left`}
+          accessibilityState={{ disabled: redPotions === 0 }}
+          testID="plains-potion-red"
+          style={({ pressed }) => [styles.potionRing, redPotions === 0 && styles.potionEmpty, !view?.drinkReady && styles.potionWait, pressed && styles.potionPressed]}
+        >
+          <PotionIcon potion="red-potion" size={28} />
+          <Text style={styles.potionCount} testID="plains-potion-red-count">
+            {redPotions}
+          </Text>
+        </Pressable>
+        <View style={[styles.potionRing, styles.potionLocked]} accessible accessibilityLabel="Blue potion, coming with skills" testID="plains-potion-blue">
+          <PotionIcon potion="blue-potion" size={28} />
+          <View style={styles.potionLock}>
+            <Ionicons name="lock-closed" size={11} color={hud.card} />
+          </View>
+        </View>
       </View>
       {SKILL_RINGS.map((spot) => (
         <View
@@ -507,7 +533,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
         </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
-      {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} /> : null}
+      {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} potionsNow={view?.potions} /> : null}
       {questsOpen ? <QuestCard intro={false} unsavedKills={game.kills.unsaved} onClose={() => setQuestsOpen(false)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -557,6 +583,7 @@ const SKILL_RINGS = [
   { key: "f", right: -4, bottom: 130 },
 ];
 const SKILL_KEYS = SKILL_RINGS.map((spot) => spot.key);
+const byAttackKey = (event: unknown) => typeof event === "object" && event !== null && "key" in event && event.key === " ";
 const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
 const SKILL_EDGE = 6;
@@ -899,6 +926,16 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             </Text>,
           ];
         }
+        if (e.kind === "heal") {
+          const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
+          if (!who || age > DAMAGE_MS) return null;
+          const at = cam.project([who.x, 1.7, who.z]);
+          return (
+            <Text key={e.id} style={[styles.heal, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]} testID="plains-heal">
+              {`+${e.amount}`}
+            </Text>
+          );
+        }
         if (e.kind === "damage") {
           if (age > DAMAGE_MS) return null;
           const at = cam.project([e.x, 1.1, e.z]);
@@ -1026,7 +1063,14 @@ const styles = StyleSheet.create({
   bag: { position: "absolute", height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
   potions: { position: "absolute", gap: 8 },
-  potionRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well },
+  potionRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  potionEmpty: { opacity: 0.45 },
+  potionWait: { borderColor: colours.well },
+  potionPressed: { transform: [{ scale: 0.92 }] },
+  potionLocked: { opacity: 0.55 },
+  potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
+  potionLock: { position: "absolute", right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, backgroundColor: colours.pill, alignItems: "center", justifyContent: "center" },
+  heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   skillRing: { position: "absolute", width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
   skillKey: { color: hud.card, fontSize: 13, fontWeight: "800", opacity: 0.85 },

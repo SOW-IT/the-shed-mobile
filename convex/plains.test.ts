@@ -5,8 +5,8 @@ import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import {
   addFighter,
   advance,
+  askDrink,
   CHECKPOINT_MS,
-  maxHp,
   newField,
   newFighter,
   NOTHING_PENDING,
@@ -35,7 +35,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; batch: number; exp: number; kills: number; spoils: Record<string, number>; gear?: Record<string, number>; died: boolean; fled?: boolean };
+type Sent = { map: string; batch: number; exp: number; kills: number; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; died: boolean; fled?: boolean };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -100,7 +100,7 @@ describe("your progress", () => {
   test("is nothing when signed out and level 1 before your first fight", async () => {
     const t = newConvex();
     expect(await t.query(api.plains.mine, {})).toBeNull();
-    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {}, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null } });
+    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {}, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {} });
   });
 
   test("a batch is saved once, and a resent one changes nothing", async () => {
@@ -112,7 +112,7 @@ describe("your progress", () => {
     later(1000);
     expect(await save(claim(1, { exp: 60, kills: 30 }))).toMatchObject({ level: 2, exp: 10, batch: 1 });
     expect(await profileRow(t)).toEqual(row);
-    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 }, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null } });
+    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 }, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {} });
   });
 
   test("a death halves the EXP towards the next level and is counted", async () => {
@@ -188,6 +188,22 @@ describe("your progress", () => {
   });
 });
 
+describe("potions drunk in a map", () => {
+  test("a save takes them from what you hold and never below none, and the room hears what you hold", async () => {
+    const { t, save, userId } = await inThePlains();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 30, creditAt: Date.now(), savedAt: 0, potions: { "red-potion": 5 } });
+    });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ potions: { "red-potion": 5 } });
+    await save({ ...claim(1), potions: { "red-potion": 2 } });
+    expect((await profileRow(t))?.potions).toEqual({ "red-potion": 3 });
+    await save({ ...claim(2), potions: { "red-potion": 7, "gold-potion": 1 } });
+    expect((await profileRow(t))?.potions).toEqual({});
+    await save(claim(3, { exp: 2, kills: 1 }));
+    expect((await profileRow(t))?.potions).toEqual({});
+  });
+});
+
 describe("Wilfred Teh", () => {
   const inGarden = async () => {
     const t = newConvex();
@@ -202,6 +218,24 @@ describe("Wilfred Teh", () => {
     const ledger = () => t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind.startsWith("gear") || r.kind === "spoil-sell").map((r) => [r.kind, r.item, r.delta]));
     return { t, anna, balance, setLevel, ledger };
   };
+
+  test("sells red potions at 1 coin each, up to 99 carried, and blue ones not yet", async () => {
+    const { t, anna, balance } = await inGarden();
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 10 })).toEqual({ balance: 90, coins: -10, held: 10 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 1 })).toMatchObject({ held: 11 });
+    expect(await balance()).toBe(89);
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "blue-potion", count: 1 })).rejects.toThrow(/doesn't sell that yet/);
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 0 })).rejects.toThrow(/how many/);
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 1.5 })).rejects.toThrow(/how many/);
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 89 })).rejects.toThrow(/carry 99/);
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 88 })).toEqual({ balance: 1, coins: -88, held: 99 });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 1 })).rejects.toThrow(/carry 99/);
+    expect((await anna.query(api.plains.mine, {}))?.potions).toEqual({ "red-potion": 99 });
+    const rows = await t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind === "potion-buy").map((r) => [r.item, r.delta]));
+    expect(rows).toEqual([["red-potion", -10], ["red-potion", -1], ["red-potion", -88]]);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", count: 1 })).rejects.toThrow(/Find Wilfred Teh/);
+  });
 
   test("sells anything at any time, once, for its price", async () => {
     const { anna, balance, ledger } = await inGarden();
@@ -345,48 +379,27 @@ describe("Convex budget in the Plains", () => {
     const minutes = 60;
     const start = Date.now();
     const field = newField("plains1", start, 11);
-    addFighter(field, newFighter("me", { level: 1, exp: 0 }, PLAINS.plains1.start, start));
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, PLAINS.plains1.start, start, undefined, { "red-potion": 99 }));
     let pending: Pending = NOTHING_PENDING;
     let lastSaveAt = start;
     let batch = 0;
     let level = 1;
     let exp = 0;
-    let resting = false;
     const tick = STEP_MS;
     for (let at = start + tick; at <= start + minutes * 60_000; at += tick) {
       const me = field.fighters.me;
       if (me.dead) throw new Error(`died at ${(at - start) / 60000} min, level ${me.level}`);
       const target = nearest(field);
       const gap = target ? Math.hypot(target.x - me.x, target.z - me.z) : 0;
-      if (me.hp < 24) resting = true;
-      if (me.hp >= maxHp(me.level)) resting = false;
-      if (resting && target) {
-        const off = Math.hypot(me.x - target.x, me.z - target.z) || 1;
-        const away = { x: (me.x - target.x) / off - me.x / 6, z: (me.z - target.z) / off - me.z / 6 };
-        const length = Math.hypot(away.x, away.z) || 1;
-        me.input = gap > 10 ? { stick: null, walkTo: null, attack: false } : { stick: { x: away.x / length, z: away.z / length }, walkTo: null, attack: false };
-      }
+      if (me.hp < 24) askDrink(field, "me", "red-potion");
       const stopAt = target && gap > 1.4 ? { x: target.x + ((me.x - target.x) / gap) * 1.2, z: target.z + ((me.z - target.z) / gap) * 1.2 } : null;
-      if (resting) {
-        pending = pendingAfter(pending, advance(field, at), "me");
-        if (!saveDue(pending, lastSaveAt, at)) continue;
-        vi.setSystemTime(at);
-        batch += 1;
-        const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
-        writes.saves += 1;
-        level = saved.level;
-        exp = saved.exp;
-        pending = NOTHING_PENDING;
-        lastSaveAt = at;
-        continue;
-      }
       if (target && !stopAt) me.heading = Math.atan2(target.x - me.x, target.z - me.z);
       me.input = { stick: null, walkTo: stopAt, attack: !stopAt };
       pending = pendingAfter(pending, advance(field, at), "me");
       if (!saveDue(pending, lastSaveAt, at)) continue;
       vi.setSystemTime(at);
       batch += 1;
-      const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
+      const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, potions: pending.potions, died: pending.died });
       writes.saves += 1;
       level = saved.level;
       exp = saved.exp;
@@ -396,7 +409,7 @@ describe("Convex budget in the Plains", () => {
     vi.setSystemTime(start + minutes * 60_000 + STEP_MS);
     if (pending.kills > 0) {
       batch += 1;
-      const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
+      const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, potions: pending.potions, died: pending.died });
       writes.saves += 1;
       level = saved.level;
       exp = saved.exp;

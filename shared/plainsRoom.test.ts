@@ -70,7 +70,7 @@ describe("the map room", () => {
   test("joining starts the tick and the room sends everyone's state", async () => {
     const { room, join, step, to } = setup();
     await join("a");
-    expect(to("a")[0]).toEqual({ t: "welcome", you: "a", now: 1_000_000, bag: 2 });
+    expect(to("a")[0]).toEqual({ t: "welcome", you: "a", now: 1_000_000, bag: 2, potions: {} });
     expect(room.ticking).toBe(true);
     step(BROADCAST_EVERY);
     const state = to("a").find((m) => m.t === "state");
@@ -176,6 +176,24 @@ describe("the map room", () => {
     step(60_000 / STEP_MS + 20);
     await room.settled;
     expect(saves[0].claim.gear).toEqual({ "bronze-sword": 1 });
+  });
+
+  test("the potions Convex says you hold can be drunk, and leaving saves how many", async () => {
+    const { room, join, step, field, saves, to } = setup({ joined: () => ({ name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, potions: { "red-potion": 3, "mystery-potion": 9 } }) });
+    await join("a");
+    expect(to("a")[0]).toMatchObject({ t: "welcome", potions: { "red-potion": 3 } });
+    const me = field().fighters.a;
+    field().monsters = [];
+    me.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    await room.message("a", JSON.stringify({ t: "drink", potion: "laser" }));
+    step(1);
+    expect(me.hp).toBe(50);
+    const state = to("a").find((m) => m.t === "state" && m.events.some((e) => e.kind === "drink"));
+    expect(state?.t === "state" && state.events.find((e) => e.kind === "drink")).toEqual({ kind: "drink", fighter: "a", potion: "red-potion", healed: 49, left: 2 });
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves.map((s) => s.claim.potions)).toEqual([{ "red-potion": 1 }]);
   });
 
   test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {
