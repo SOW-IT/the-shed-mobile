@@ -116,13 +116,14 @@ day.
 _Avoid_: garden (that's the shared place), farm (alone, in copy)
 
 **Bag**:
-Where someone's seeds, feed and harvest are kept.
+Where someone's seeds, feed and harvest are kept, and, on its Fields tab,
+their spoils and gear.
 _Avoid_: inventory
 
 **Shop**:
 A character who trades in SOW coins: the Café's shop sells furniture, and the
 farm shop by the Garden's flower bed sells seeds, animals and feed and buys
-crops and eggs.
+crops and eggs, and Wilfred Teh sells gear and buys spoils.
 _Avoid_: store
 
 **Notice board**:
@@ -204,6 +205,31 @@ What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
 of whoever did the most damage, and Wilfred buys each one for 1 SOW coin.
 _Avoid_: loot, drop (in copy)
+
+**Gear**:
+The weapons and armour someone owns for the fields: a sword, a helmet and
+body armour. Bought from Wilfred Teh for SOW coins, kept in the Bag, never
+lost.
+_Avoid_: equipment, items (in copy)
+
+**Equip** / **Equipped**:
+Choosing which owned sword, helmet and body armour you wear. You change it
+from the Bag anywhere except inside a map, and a map uses what you wore when
+you came in.
+_Avoid_: wield, wear (in copy)
+
+**Starter sword**:
+The sword everyone has from the start. It can't be sold, and you always
+have a sword equipped.
+
+**Defence**:
+What armour gives: that many points come off each hit you take, never below
+1.
+_Avoid_: armour rating, DEF (in copy)
+
+**Wilfred Teh**:
+The Garden's shop behind the Notice board: he sells gear and buys spoils and
+gear.
 
 **World map**:
 The overview of every field, with the Garden as one spot, the maps joined
