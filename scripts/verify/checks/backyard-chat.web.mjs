@@ -84,6 +84,13 @@ const intoBackyard = async (who) => {
   const pad = who.page.getByLabel("Go to Backyard");
   await pad.waitFor({ state: "attached" });
   await who.page.waitForTimeout(800);
+  // Still at home for 20 s while the visitor came and went, they nap (world-nap), and a napper's first tap only
+  // wakes them: wake them first, so the tap on the pad walks them through.
+  const napping = who.page.locator(`[data-testid="world-napping"][aria-label="You're napping"]`);
+  if (await napping.count()) {
+    await clickMiddle(who.page, pad);
+    await napping.waitFor({ state: "detached", timeout: 5_000 }).catch(() => {});
+  }
   await clickMiddle(who.page, pad);
   return titled(who, /backyard/i);
 };
