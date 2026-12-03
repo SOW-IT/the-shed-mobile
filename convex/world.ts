@@ -82,6 +82,7 @@ import {
   JOINED_WORLD,
 } from "../shared/world";
 import { accountName, shortName } from "../shared/names";
+import { isPlainsMap } from "../shared/plains";
 import { HOME_CAP, homeObstacles, seatHere, type Placed } from "../shared/home";
 import { BALL_PLACE, ballAt, KICK_GAP_MS, KICK_REACH, kickBall as rollFromKick, kickDirection, restingBall } from "../shared/ball";
 import { sanitizePath } from "../shared/worldPath";
@@ -315,10 +316,10 @@ const addChatLine = async (ctx: MutationCtx, speaker: Speaker, line: ChatLine, n
   for (const row of lines.slice(CHAT_ROOM_CAP)) await ctx.db.delete("worldChat", row._id);
 };
 
-const joinedLine = (member: Doc<"worldMembers">): ChatLine => ({
-  text: isPrivatePlace(placeOf(member)) ? "came in" : JOINED_WORLD,
-  kind: "join",
-});
+const joinedLine = (member: Doc<"worldMembers">): ChatLine => {
+  const place = placeOf(member);
+  return { text: isPrivatePlace(place) ? "came in" : isPlainsMap(place) ? `came to ${PLACE_TITLES[place]}` : JOINED_WORLD, kind: "join" };
+};
 
 const ballOf = (ctx: Ctx, roomId: Id<"worldRooms">) =>
   ctx.db
