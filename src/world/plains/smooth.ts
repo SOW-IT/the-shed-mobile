@@ -65,17 +65,25 @@ export type Strike = {
   ackAt: number | null;
   expires: number;
   release: { at: number; dx: number; dz: number } | null;
+  settle: number;
 };
 
-export const startStrike = (me: { x: number; z: number; heading: number }, target: { id: number; x: number; z: number }, now: number, waitFor: number): Strike => ({
+export const startStrike = (
+  me: { x: number; z: number; heading: number },
+  target: { id: number; x: number; z: number },
+  now: number,
+  waitFor: number,
+  push: Push = knockFor(me, target, me.heading, HIT_KNOCKBACK, HIT_STOP_MS),
+): Strike => ({
   monster: target.id,
   x: target.x,
   z: target.z,
-  push: knockFor(me, target, me.heading, HIT_KNOCKBACK, HIT_STOP_MS),
+  push,
   at: now,
   ackAt: null,
   expires: now + waitFor,
   release: null,
+  settle: push.wait + KNOCK_MS + STEP_MS,
 });
 
 export const stepStrike = (strike: Strike, seen: { x: number; z: number } | undefined, shownAt: number, now: number, dt: number): Strike | null => {
@@ -86,7 +94,7 @@ export const stepStrike = (strike: Strike, seen: { x: number; z: number } | unde
     next = { ...next, x: slid.at.x, z: slid.at.z, push: slid.push };
   }
   if (next.release) return now - next.release.at >= BLEND_MS ? null : next;
-  const caughtUp = next.ackAt !== null && shownAt >= next.ackAt + HIT_STOP_MS + KNOCK_MS + STEP_MS;
+  const caughtUp = next.ackAt !== null && shownAt >= next.ackAt + next.settle;
   if (!caughtUp && now < next.expires) return next;
   return { ...next, push: null, release: { at: now, dx: next.x - seen.x, dz: next.z - seen.z } };
 };

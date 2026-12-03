@@ -821,6 +821,29 @@ What was built:
 - **Saved EXP past the new bar** (players who levelled on the old curve: Lv. 3 to 7 can hold more than the new bar): it **carries over**. `settledProgress` levels them up on read (`mine`, `joinFor`, the Bag, equipping) and the next save writes it; a carried-over level joins with full HP, like any level up. Lv. 10 players, who sat at 0 EXP, now carry on to Lv. 15.
 - **Art**: Gemini 4 Neon through agy made the forest field, the mushroom, the slime, their dying poses and the two spoils, in Garden classic (`art/`, copied to `assets/images/plains/`).
 
+## PR 7: Skills as built
+
+Built from Daniel's answers in rounds 9 and 10 (4 Dec 2026, above), which replace round 8's Q66 recommendation:
+
+- **Q66, Beginner skills:** ✅ **Daniel's answer (4 Dec 2026)**: Beginners get skills of their own: a Heavy attack and a Dash, then Pierce (round 9). MP is postponed with classes, so skills cost nothing but their cooldown.
+- **Q70, the three skills:** ✅ **Daniel's answer (4 Dec 2026, round 9)**: three skill levels each. Heavy attack: 120/130/140% damage, cooldown 8/7/6 s, knockback 150% of a swing, a bigger, slower swing that hits several monsters. Dash: 3 units with a fading cool-blue trail, cooldown 10/8/6 s. Pierce: a charged single-target lunge with knockback, 140/160/180% damage, cooldown 12/11/10 s.
+- **Q71, skill points:** ✅ **Daniel's answer (4 Dec 2026, round 9)**: 1 a level, so a Lv. 1 player has 1. Learning a skill makes it skill Lv. 1; raising it adds one. A confirmation dialog each time. Every beginner skill is maxed at Lv. 9 (3 skills x 3); the 6 points from Lv. 10 to 15 stay unassigned for jobs.
+- **Q77, Pierce:** ✅ **Daniel's answer (4 Dec 2026, round 10)**: hold 0.6 s, release to lunge 4 units the way the stick points (or you face), stopping at the first snail hit. Releasing early cancels with no cooldown spent. You can be hit during it.
+- **Q78, the Skills window:** ✅ **Daniel's answer (4 Dec 2026, round 10)**: its own window, not a Bag tab, opened from a Skills button on the HUD, in maps and in the Garden. Learned skills fill the slots in the order learned.
+- **Dash and safety:** a dash doesn't make you invulnerable (asked with PR 7's brief, 4 Dec 2026).
+
+What was built:
+
+- **Skill points** (`shared/plainsSkills.ts`): `skillPoints(level) = level`, spent as a list of `{ id, level }` in the order learned (`plainsProfiles.skills`, additive and optional). `plains.learnSkill` checks a point is free and the skill is below Lv. 3, then writes the list once: a milestone, never per hit. `plains.mine` and `joinFor` return it.
+- **The Skills window** (`SkillsCard.tsx`): the unassigned count (and "N points saved for jobs" once all three are maxed), each skill's level, what it does, its numbers now and at the next level, and Learn or Raise. Every spend opens a confirmation dialog first. A Skills button sits on the Plains HUD (with Settings, Quests and Leave) and on the Garden's top bar while the fields are open, with a badge counting points to spend.
+- **Slots**: the first four skills learned fill the rings by the sword button in that order (`slotsOf`); on the web the rings are Q, E, R and F. Each ring shows its skill and a cooldown sweep with the seconds left.
+- **Heavy attack**: a 1.2 s swing that lands at 0.525 s (the same share of the swing as a basic one), reaching 2.3 units in a wide arc (anything not more than about 105 degrees off where you face), hitting every monster in it. Knockback 0.75, 150% of a swing's 0.5. You stand still while it swings. The swoosh is longer, thicker and amber.
+- **Dash**: 3 units in 0.2 s, as a push, the way the stick points or you face, with a cool-blue trail of fading afterimages.
+- **Pierce**: hold the ring (or key); a ring at your feet fills over 0.6 s and pulses when charged, and you stand still meanwhile. Let go to lunge up to 4 units in 0.26 s, stopping 0.55 short of the first monster within 0.6 of the line, which is hit and knocked back 1.2 when you arrive. Let go early and nothing is spent.
+- **Netcode**: the phone sends `{ t: "skill", skill, phase, aim, rewind }` (`cast` for Heavy attack and Dash, `charge`, `release` and `cancel` for Pierce). The room is authoritative: it reads your skills at join (and again on `{ t: "skills" }` after you learn one in a map, at most every 2 s), and refuses a skill you haven't learned, one still cooling down (with 250 ms of slack for clocks), a release before 0.45 s of charge, or a phase that doesn't fit, with a `fizzle` event. A cast asked while a swing hasn't landed, or another skill is still going, waits up to 0.4 s, then fizzles. Targets are picked from where that phone saw the monsters (`rewind`, as for swings), and damage is the shared hash roll (`skillRoll`), so the phone's guess matches. The phone predicts the whole cast: the motion (as a push on its own fighter), the trail, the hits, the damage numbers, the knockback and a killing blow, and takes them back on a `fizzle` or when no confirmation comes. Others see your cast from the room's `cast` event and your fighter's `cast` and `charging` fields. Old rooms and apps ignore all of it.
+- **Aiming**: a held stick or arrow keys aim every skill. With nothing held, Heavy attack and Pierce aim at your locked monster if it's within lock range (`skillAim`), and Dash goes the way you face.
+- **Combat still never calls Convex**: casting, cooldowns and hits live in the room. Only learning a skill writes to Convex.
+
 ## PR 8: the Convex batch allocator as built
 
 The problem, raised by Greptile and CodeRabbit on #750 ("Different rooms lose saved progress"): each room numbered its milestone batches from the `batch` it read at `joinFor`, and Convex kept one high-water `batch` per profile. One account in two rooms at once (two copies of a map, two maps, two devices, a reconnect racing a stale room) made both rooms send batch N+1, and Convex counted the second as a resend: its EXP, kills, spoils and quest progress were dropped while the room reported it saved.
@@ -846,7 +869,7 @@ What was built (decision and trade-offs in [ADR 0025](../adr/0025-plains-newest-
    5. The Plains 2 and 3 (red and blue snails…), with edge portals showing recommended levels and no minimum level (Q18).
    6. Classes at level 5 and class-only weapons.
    7. Forest 1 (mushrooms, slimes).
-   8. Skills in the slots.
+   8. Skills in the slots (built as PR 7; see "PR 7: Skills as built").
 4. **Hard rules, whatever is decided:**
    - Schema changes are additive only (list them in the PR). Nothing an older app calls is removed or renamed; older apps can still reach the Beach.
    - iOS and web only, no Android work.

@@ -53,11 +53,16 @@ const signedPost = async (env: Env, path: string, payload: unknown) => {
   return fetch(`${env.CONVEX_SITE_URL}${path}`, { method: "POST", headers: await signedHeaders(env.PLAINS_SERVER_SECRET, body, Date.now()), body, signal: AbortSignal.timeout(REQUEST_MS) });
 };
 
-const joinFor = async (env: Env, userId: string, map: PlainsMap) => {
-  const admitted = await signedPost(env, "/plains/admit", { userId, map });
-  const res = admitted.status === 404 ? await signedPost(env, "/plains/join", { userId, map }) : admitted;
+const joinedFrom = async (res: Response) => {
   if (!res.ok) throw new Error(`join failed (${res.status})`);
   return (await res.json()) as Joined | null;
+};
+
+const joinFor = async (env: Env, userId: string, map: PlainsMap) => joinedFrom(await signedPost(env, "/plains/join", { userId, map }));
+
+const admitFor = async (env: Env, userId: string, map: PlainsMap) => {
+  const admitted = await signedPost(env, "/plains/admit", { userId, map });
+  return admitted.status === 404 ? joinFor(env, userId, map) : joinedFrom(admitted);
 };
 
 const saveFor = async (env: Env, userId: string, map: PlainsMap, claim: Claim): Promise<Saved | "rejected"> => {
@@ -98,6 +103,7 @@ export class MapRoom {
       },
       verify: (token) => verify(token, env.CONVEX_SITE_URL),
       join: (userId) => joinFor(env, userId, map),
+      admit: (userId) => admitFor(env, userId, map),
       save: (userId, savedMap, claim: Claim) => saveFor(env, userId, savedMap, claim),
       seed: () => Math.floor(Math.random() * 2 ** 31),
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

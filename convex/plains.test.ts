@@ -103,7 +103,7 @@ describe("your progress", () => {
   test("is nothing when signed out and level 1 before your first fight", async () => {
     const t = newConvex();
     expect(await t.query(api.plains.mine, {})).toBeNull();
-    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {}, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {} });
+    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {}, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {}, skills: [] });
   });
 
   test("a batch is saved once, and a resent one changes nothing", async () => {
@@ -115,7 +115,7 @@ describe("your progress", () => {
     later(1000);
     expect(await save(claim(1, { exp: 110, kills: 55 }))).toMatchObject({ level: 2, exp: 10, batch: 1 });
     expect(await profileRow(t)).toEqual(row);
-    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 }, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {} });
+    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 }, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {}, skills: [] });
   });
 
   test("a death halves the EXP towards the next level and is counted", async () => {
@@ -228,6 +228,34 @@ describe("your progress", () => {
     await save({ ...claim(1, { exp: 4, kills: 2 }), gear: { "bronze-sword": 5 } });
     expect((await profileRow(t))?.gear).toEqual({ "bronze-sword": 2 });
     expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "bronze-sword": 2 });
+  });
+});
+
+describe("skills", () => {
+  test("a Lv. 1 player learns one skill with their one point, and that makes the progress row", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await expect(anna.mutation(api.plains.learnSkill, { skill: "fly" })).rejects.toThrow("There's no such skill.");
+    expect(await anna.mutation(api.plains.learnSkill, { skill: "dash" })).toEqual([{ id: "dash", level: 1 }]);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, skills: [{ id: "dash", level: 1 }] });
+    await expect(anna.mutation(api.plains.learnSkill, { skill: "heavy" })).rejects.toThrow("You have no skill points left");
+    await expect(t.mutation(api.plains.learnSkill, { skill: "heavy" })).rejects.toThrow();
+  });
+
+  test("one point a level: raise in the order learned, up to Lv. 3 each, and the room hears them", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10 });
+    });
+    for (const skill of ["pierce", "heavy", "pierce", "pierce"]) await anna.mutation(api.plains.learnSkill, { skill });
+    await expect(anna.mutation(api.plains.learnSkill, { skill: "pierce" })).rejects.toThrow("Pierce is already at its top level.");
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ skills: [{ id: "pierce", level: 3 }, { id: "heavy", level: 1 }] });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ skills: [{ id: "pierce", level: 3 }, { id: "heavy", level: 1 }] });
+    later(60_000);
+    await save(claim(2, { exp: 2, kills: 1 }));
+    expect((await profileRow(t))?.skills).toEqual([{ id: "pierce", level: 3 }, { id: "heavy", level: 1 }]);
   });
 });
 

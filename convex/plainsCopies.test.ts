@@ -34,8 +34,8 @@ const copyOf = (t: T, map: PlainsMap, admit: Admit) => {
     send: (conn, message) => sent.push({ conn, message }),
     close: (conn, reason) => closed.push({ conn, reason }),
     verify: async (token) => token,
-    join: async (userId) =>
-      admit === "admit" ? await t.mutation(internal.plains.admitFor, { userId, map }) : await t.query(internal.plains.joinFor, { userId, map }),
+    join: async (userId) => await t.query(internal.plains.joinFor, { userId, map }),
+    ...(admit === "admit" ? { admit: async (userId: string) => await t.mutation(internal.plains.admitFor, { userId, map }) } : {}),
     save: async (userId, savedMap, claim) => (await t.mutation(internal.plains.saveFor, { userId, map: savedMap, ...claim })) ?? "rejected",
     seed: () => 7,
   });
@@ -98,6 +98,20 @@ describe("one account in two map copies", () => {
   test("an older room still on the join it had before visits keeps saving by the profile's batch", async () => {
     const { t } = await bothCopiesFightAndLeave("join");
     expect(await profile(t)).toMatchObject({ kills: 1, batch: 1 });
+  });
+
+  test("re-reading your skills mid-visit reads the profile without starting a new visit, so your own saves aren't replaced", async () => {
+    const { t, userId } = await annaInThePlains();
+    const one = copyOf(t, "plains1", "admit");
+    await one.enter("phone", userId);
+    vi.setSystemTime(Date.now() + 5_000);
+    await one.room.message("phone", JSON.stringify({ t: "skills" }));
+    expect(one.sent.some((s) => s.message.t === "skills")).toBe(true);
+    await one.killOne("phone", userId);
+    one.step(60_000 / STEP_MS);
+    await one.room.settled;
+    expect(one.closed).toEqual([]);
+    expect(await profile(t)).toMatchObject({ kills: 1, visits: [expect.objectContaining({ visit: 1, batch: 1 })] });
   });
 
   test("the newer admission wins: the older copy's next save still counts, then its socket is told it was replaced", async () => {

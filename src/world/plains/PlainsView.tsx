@@ -4,7 +4,8 @@ import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePro
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
-import { expToNext, fleeCost, gaitLift, HIT_AT_MS, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, type PlainsMap, type QuestMark, type Signpost } from "@shared/plains";
+import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsOf, type SkillId } from "@shared/plainsSkills";
+import { expToNext, fleeCost, gaitLift, HEAVY_MS, HIT_AT_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, type PlainsMap, type QuestMark, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
@@ -29,6 +30,9 @@ import { api } from "../../../convex/_generated/api";
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { SignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
+import { ChargeGlow, CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
+import { SkillsCard } from "./SkillsCard";
+import { SKILL_ICONS } from "./skillIcons";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -44,7 +48,7 @@ const MINIMAP_EDGE = 8;
 const CHAT_MAX_WIDTH = 520;
 const CHAT_GAP = 12;
 const CHAT_MIN_WIDTH = 200;
-const TOP_BUTTONS = 3;
+const TOP_BUTTONS = 4;
 const MINIMAP_SMALL = 120;
 const MINIMAP_CLEAR = 6;
 const MINIMAP_LABEL = 20;
@@ -131,7 +135,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, through, autoLockSetting === "on", from);
-  const { view, setStick, setAttack, walkTo, lockOnto, drink, flush, leaveEarly } = game;
+  const { view, setStick, setAttack, walkTo, lockOnto, drink, flush, leaveEarly, pressSkill, releaseSkill, relearn } = game;
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const learned = learnedOf(progress?.skills);
+  const slots = slotsOf(learned);
+  const slotsRef = useRef(slots);
+  const skillsWaiting = progress ? pointsLeft(settledProgress(progress).level, learned) : 0;
   const leaveOpen = askLeave || (backAsked && !game.defeated);
   const stay = () => {
     setAskLeave(false);
@@ -177,6 +186,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     camRef.current = cam;
     turnedRef.current = sideways.turned;
     monstersRef.current = view?.monsters ?? [];
+    slotsRef.current = slots;
   });
 
   useEffect(() => {
@@ -211,7 +221,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
       if (SKILL_KEYS.includes(key) && !typing(event)) {
+        if (event.repeat) return;
         setSkillHeld(key);
+        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        if (skill) pressSkill(skill);
         return;
       }
       if (!(key in KEYS) && key !== " ") return;
@@ -221,7 +234,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     };
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
-      if (SKILL_KEYS.includes(key)) setSkillHeld((was) => (was === key ? null : was));
+      if (SKILL_KEYS.includes(key)) {
+        setSkillHeld((was) => (was === key ? null : was));
+        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        if (skill) releaseSkill(skill);
+      }
       if (key in KEYS || key === " ") event.preventDefault();
       held.delete(key);
       apply();
@@ -238,7 +255,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, [setStick, setAttack]);
+  }, [setStick, setAttack, pressSkill, releaseSkill]);
 
   const showStick = useCallback((next: Joystick | null) => {
     joystick.current = next;
@@ -389,6 +406,39 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     [stage, setAttack]
   );
 
+  /* eslint-disable react-hooks/refs -- the ring handlers read the slots only when a touch arrives, never while rendering */
+  const skillGestures = useMemo(
+    () =>
+      SKILL_RINGS.map((spot, slot) => {
+        const skillHere = () => slotsRef.current[slot];
+        const up = () => {
+          setSkillHeld((was) => (was === spot.key ? null : was));
+          const skill = skillHere();
+          if (skill) releaseSkill(skill);
+        };
+        return Gesture.Manual()
+          .runOnJS(true)
+          .onTouchesDown((_event, manager) => {
+            manager.activate();
+            setSkillHeld(spot.key);
+            const skill = skillHere();
+            if (skill) pressSkill(skill);
+          })
+          .onTouchesUp((event, manager) => {
+            if (event.numberOfTouches > 0) return;
+            up();
+            manager.end();
+          })
+          .onTouchesCancelled((_event, manager) => {
+            up();
+            manager.fail();
+          })
+          .simultaneousWithExternalGesture(stage);
+      }),
+    [stage, pressSkill, releaseSkill]
+  );
+  /* eslint-enable react-hooks/refs */
+
   const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
   const chatFrom = minimapLeft + minimap + CHAT_GAP;
   const chatTo = size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8) - CHAT_GAP;
@@ -422,6 +472,14 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       </View>
 
       <View style={[styles.topRight, { top: 14 + insets.top, right: 14 + insets.right }]}>
+        <TapBox look={styles.roundButton} accessibilityRole="button" accessibilityLabel={skillsWaiting > 0 && !allMaxed(learned) ? `Skills, ${skillsWaiting} points to spend` : "Skills"} onPress={() => setSkillsOpen(true)} testID="plains-skills">
+          <Ionicons name="sparkles-outline" size={20} color={hud.card} />
+          {skillsWaiting > 0 && !allMaxed(learned) ? (
+            <Text style={styles.badge} testID="plains-skills-badge">
+              {skillsWaiting}
+            </Text>
+          ) : null}
+        </TapBox>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Settings" onPress={() => setSettingsOpen(true)} testID="plains-settings">
           <Ionicons name="settings-outline" size={20} color={hud.card} />
         </Pressable>
@@ -492,16 +550,31 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
           </Text>
         </TapBox>
       </View>
-      {SKILL_RINGS.map((spot) => (
-        <View
-          key={spot.key}
-          pointerEvents="none"
-          style={[styles.skillRing, skillHeld === spot.key ? styles.skillRingHeld : null, { right: Math.max(SKILL_EDGE, spot.right + rightEdge), bottom: spot.bottom + insets.bottom }]}
-          testID={`plains-skill-${spot.key}`}
-        >
-          {Platform.OS === "web" ? <Text style={styles.skillKey}>{spot.key.toUpperCase()}</Text> : null}
-        </View>
-      ))}
+      {SKILL_RINGS.map((spot, slot) => {
+        const skill = slots[slot] ?? null;
+        return (
+          <GestureDetector key={spot.key} gesture={skillGestures[slot]}>
+            <View
+              style={[styles.skillBox, { right: Math.max(SKILL_EDGE, spot.right + rightEdge) - 2, bottom: spot.bottom + insets.bottom - 2 }]}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={skill ? SKILLS[skill].name : "Empty skill slot"}
+              onAccessibilityTap={() => {
+                if (!skill) return;
+                pressSkill(skill);
+                releaseSkill(skill);
+              }}
+              testID={`plains-skill-${spot.key}`}
+            >
+              <View style={[styles.skillRing, skillHeld === spot.key ? styles.skillRingHeld : null]}>
+                {skill ? <Ionicons name={SKILL_ICONS[skill]} size={18} color={hud.card} /> : null}
+                {skill && view ? <SkillCooldown skill={skill} view={view} /> : null}
+                {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spot.key.toUpperCase()}</Text> : null}
+              </View>
+            </View>
+          </GestureDetector>
+        );
+      })}
       <GestureDetector gesture={attack}>
         <View
           style={[styles.attack, { right: rightEdge, bottom: 26 + insets.bottom }]}
@@ -545,6 +618,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
       {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={view?.potions} hpNow={me ? me.hp : undefined} /> : null}
+      {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
       {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClose={() => setQuestsOpen(null)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -594,6 +668,13 @@ const SKILL_RINGS = [
   { key: "f", right: -4, bottom: 130 },
 ];
 const SKILL_KEYS = SKILL_RINGS.map((spot) => spot.key);
+
+const SkillCooldown = ({ skill, view }: { skill: SkillId; view: FieldView }) => {
+  const level = skillLevel(view.skills.learned, skill);
+  const left = (view.skills.readyAt[skill] ?? 0) - view.now;
+  if (level < 1 || left <= 0) return null;
+  return <CooldownPie size={40} share={left / cooldownOf(skill, level)} seconds={Math.ceil(left / 1000)} />;
+};
 const byAttackKey = (event: unknown) => typeof event === "object" && event !== null && "key" in event && event.key === " ";
 const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
@@ -777,11 +858,13 @@ const FighterView = ({ cam, fighter, look: plainLook, now, name }: { cam: Plains
   const pose = { x: fighter.x, z: fighter.z, walking: fighter.walking, heading: fighter.heading, arrivesAt: 0 };
   const figure = figureFor(cam, { ...pose, ...stride });
   const fall = deadAt === null ? 0 : Math.min(1, (now - deadAt) / FALL_MS);
+  const heavy = fighter.cast && fighter.cast.skill === "heavy" && now < fighter.cast.at + HEAVY_MS ? fighter.cast : null;
+  const swingAt = heavy ? heavy.at : fighter.swingAt;
   const side = Math.sin(fighter.heading) < -0.2 ? -1 : 1;
-  const swing = fighter.swingAt === null ? null : Math.min(1, (now - fighter.swingAt) / SWING_MS);
+  const swing = swingAt === null ? null : Math.min(1, (now - swingAt) / (heavy ? HEAVY_MS : SWING_MS));
   const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
   const aimNow = sweepAim(cam, fighter);
-  const anchored = anchor !== null && anchor.swingAt === fighter.swingAt ? anchor : null;
+  const anchored = anchor !== null && anchor.swingAt === swingAt ? anchor : null;
   const swingAim = anchored ? anchored.aim : aimNow;
   const swingSide = anchored ? anchored.side : side;
   const sweeping = swing !== null && swingAim !== null;
@@ -793,8 +876,8 @@ const FighterView = ({ cam, fighter, look: plainLook, now, name }: { cam: Plains
   const lunge = side * held.lunge * cam.k;
   const lunged = { ...figure, foot: { ...figure.foot, x: figure.foot.x + lunge } };
   const hand = bodyPoint(lunged, look, side * held.hand[0], held.hand[1], side * held.lean);
-  if (fighter.swingAt !== null && anchor?.swingAt !== fighter.swingAt) setAnchor({ swingAt: fighter.swingAt, x: fighter.x, z: fighter.z, side, aim: aimNow });
-  const swoosh = fighter.dead || !anchor || anchor.swingAt !== fighter.swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
+  if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, x: fighter.x, z: fighter.z, side, aim: aimNow });
+  const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
   const pivot = anchor ? swooshPivot(cam, look, anchor, fighter.heading) : null;
   const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} angle={bladeAngle} colours={bladeOf(gear.sword)} />;
   return (
@@ -810,11 +893,12 @@ const FighterView = ({ cam, fighter, look: plainLook, now, name }: { cam: Plains
       ]}
       testID={name ? "plains-other" : "plains-me"}
     >
+      {fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? <ChargeGlow cam={cam} at={fighter} since={fighter.charging} now={now} /> : null}
       {towardCamera ? null : sword}
       <Avatar figure={lunged} pose={pose} look={look} t={now / 1000} seed={1} stride={stride} doing={doing} capColour={capColour} />
       {towardCamera ? sword : null}
       {name ? <Text style={[styles.monsterLevel, styles.otherName, { left: lunged.foot.x - 40, top: lunged.foot.y - 1.9 * cam.k }]} numberOfLines={1}>{name}</Text> : null}
-      {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} /> : null}
+      {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={heavy !== null} /> : null}
     </View>
   );
 };
@@ -917,20 +1001,23 @@ const swooshPivot = (cam: PlainsCamera, look: Look, at: { x: number; z: number; 
 
 const taper = (share: number) => Math.pow(Math.sin(Math.PI * Math.min(1, share * 1.05)), 0.7) * (0.3 + 0.7 * share);
 
-const Swoosh = ({ cam, hand, from, to, fade }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number }) => {
-  const reach = (BLADE + GRIP / 2) * cam.k;
+const HEAVY_REACH_SCALE = 1.55;
+const HEAVY_THICK_SCALE = 1.8;
+
+const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number; big: boolean }) => {
+  const reach = (BLADE + GRIP / 2) * cam.k * (big ? HEAVY_REACH_SCALE : 1);
   const point = (share: number) => {
     const angle = ((from + (to - from) * share) * Math.PI) / 180;
     return { x: hand.x + Math.sin(angle) * reach, y: hand.y - Math.cos(angle) * reach };
   };
   const shares = Array.from({ length: SWOOSH_POINTS }, (_, n) => n / SWOOSH_POINTS);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-swoosh">
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
       {shares.map((share) => {
         const a = point(share);
         const b = point(share + 1 / SWOOSH_POINTS);
         const length = Math.hypot(b.x - a.x, b.y - a.y) + 1.5;
-        const thick = Math.max(1, SWOOSH_WIDTH * cam.k * taper(share));
+        const thick = Math.max(1, SWOOSH_WIDTH * cam.k * taper(share) * (big ? HEAVY_THICK_SCALE : 1));
         return (
           <View
             key={share}
@@ -940,7 +1027,7 @@ const Swoosh = ({ cam, hand, from, to, fade }: { cam: PlainsCamera; hand: { x: n
               top: (a.y + b.y) / 2 - thick / 2,
               width: length,
               height: thick,
-              backgroundColor: colours.trail,
+              backgroundColor: big ? colours.heavyTrail : colours.trail,
               opacity: fade * 0.9 * (0.3 + 0.7 * share),
               transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }],
             }}
@@ -985,6 +1072,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
       {effects.map((e) => {
         const age = now - e.at;
         if (e.kind === "corpse") return null;
+        if (e.kind === "trail") return age > TRAIL_MS ? null : <SkillTrail key={e.id} cam={cam} from={e.from} to={e.to} age={age} skill={e.skill} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
           if (!who || age > LEVEL_UP_MS) return null;
@@ -1146,7 +1234,10 @@ const styles = StyleSheet.create({
   potionWait: { borderColor: colours.well },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
-  skillRing: { position: "absolute", width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  skillBox: { position: "absolute", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  skillKeyCorner: { position: "absolute", left: 2, top: -1, fontSize: 10 },
+  badge: { position: "absolute", top: -4, right: -4, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, overflow: "hidden", backgroundColor: colours.hp, color: hud.card, fontSize: 11, fontWeight: "900", textAlign: "center" },
+  skillRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
   skillKey: { color: hud.card, fontSize: 13, fontWeight: "800", opacity: 0.85 },
   tracker: { position: "absolute", gap: 6, padding: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, minWidth: 160 },

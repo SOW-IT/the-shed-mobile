@@ -286,6 +286,27 @@ _Avoid_: notice, quest board
 Reaching the next level, from a fight or a quest. Everyone in the map room
 sees a burst of light around you and "Level up!" with your new level.
 
+**Skill**:
+Something you use from a skill slot in a map, beside the sword's basic
+swing: Heavy attack, Dash and Pierce for now. Each has a skill level from 1
+to 3 and a cooldown before it can be used again.
+_Avoid_: ability, spell, move (in copy)
+
+**Skill point**:
+What you spend in the Skills window to learn a skill or raise its level. You
+get one each level, so a Lv. N player has N. Points left over once every
+skill is maxed are saved for jobs.
+_Avoid_: SP (in copy)
+
+**Skill slot**:
+One of the four rings by the sword button. Learned skills fill them in the
+order you learned them; on the web they're Q, E, R and F.
+
+**Job**:
+A path chosen later, from Lv. 10, using the unassigned skill points. Not
+built yet.
+_Avoid_: class (in copy, until it's built)
+
 **Milestone**:
 A lasting change to someone's progress in the fields: EXP gained, a level, a
 death, an item or a spoil. Only milestones are kept; a fight's moment-to-moment

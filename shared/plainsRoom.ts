@@ -2,7 +2,9 @@ import {
   addFighter,
   advance,
   arrivalSpot,
+  askCast,
   askDrink,
+  CAST_PHASES,
   gainExp,
   isPlainsMap,
   lockOn,
@@ -17,8 +19,11 @@ import {
   saveDue,
   setAutoLock,
   setRewind,
+  setSkills,
   steer,
   STEP_MS,
+  type Cast,
+  type CastPhase,
   type Claim,
   type Field,
   type FieldEvent,
@@ -31,13 +36,14 @@ import {
 import { gearSeen, type Equipped } from "./plainsGear";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
+import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; visit?: number; visits?: VisitSaved[] };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; visit?: number; visits?: VisitSaved[] };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; replaced?: boolean };
 
 type RoomDeps<Conn> = {
@@ -48,6 +54,7 @@ type RoomDeps<Conn> = {
   close: (conn: Conn, reason: string) => void;
   verify: (token: string) => Promise<string | null>;
   join: (userId: string) => Promise<Joined | null>;
+  admit?: (userId: string) => Promise<Joined | null>;
   save: (userId: string, map: PlainsMap, claim: Claim) => Promise<Saved | "rejected" | null>;
   seed: () => number;
   wait?: (ms: number) => Promise<void>;
@@ -57,6 +64,7 @@ export const SAVE_TRIES = 3;
 const RESEND_MS = 10_000;
 const KEEP_DEPARTED_MS = 30 * 60_000;
 const SAVE_RETRY_MS = 1000;
+export const SKILLS_GAP_MS = 2000;
 
 export type Stick = { x: number; z: number };
 
@@ -68,6 +76,8 @@ export type ClientMessage =
   | { t: "lock"; monster: number | null }
   | { t: "auto"; on: boolean }
   | { t: "drink"; potion: string }
+  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number }
+  | { t: "skills" }
   | { t: "leave"; fled: boolean }
   | { t: "ping"; at: number; rewind?: number };
 
@@ -75,16 +85,19 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
   name: string;
   look: Look;
   gear?: Equipped;
+  cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
+  charging?: number | null;
 };
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
-  | { t: "pong"; at: number };
+  | { t: "pong"; at: number }
+  | { t: "skills"; skills: Learned };
 
 const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
 
@@ -93,7 +106,7 @@ const batchOf = (sent: Claim, thisVisit: boolean) =>
     ? { batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} }
     : { batchExp: 0, batchKills: 0, batchKillsBy: {}, batchSpoils: {}, batchGear: {} };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number; visit?: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number; skillsAt: number; visit?: number };
 
 const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
@@ -199,7 +212,9 @@ export class PlainsRoom<Conn> {
     } else if (message.t === "auto") setAutoLock(field, player.id, message.on === true);
     else if (message.t === "drink") {
       if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
-    }
+    } else if (message.t === "skill") {
+      if (isSkillId(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
+    } else if (message.t === "skills") await this.relearn(conn, player);
     else if (message.t === "leave") {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
       this.flush(player, true);
@@ -226,7 +241,7 @@ export class PlainsRoom<Conn> {
       userId = typeof token === "string" ? await this.deps.verify(token) : null;
       if (userId && this.admitting.has(conn)) this.replace(userId);
       if (userId) await this.saving;
-      joined = userId && this.admitting.has(conn) ? await this.deps.join(userId) : null;
+      joined = userId && this.admitting.has(conn) ? await (this.deps.admit ?? this.deps.join)(userId) : null;
     } catch {
       if (this.admitting.delete(conn)) this.deps.close(conn, "unavailable");
       return;
@@ -249,7 +264,8 @@ export class PlainsRoom<Conn> {
     this.departed.delete(userId);
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
-    const fighter = newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions);
+    const skills = learnedOf(joined.skills);
+    const fighter = newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills);
     const hp = hpAfter(joined.hp, queued);
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
@@ -257,11 +273,22 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp, skillsAt: now };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
     this.start();
+  }
+
+  private async relearn(conn: Conn, player: Player) {
+    const now = this.deps.now();
+    if (now - player.skillsAt < SKILLS_GAP_MS) return;
+    player.skillsAt = now;
+    const joined = await this.deps.join(player.id).catch(() => null);
+    if (!joined || this.players.get(conn) !== player || !this.field) return;
+    const skills = learnedOf(joined.skills);
+    setSkills(this.field, player.id, skills);
+    this.deps.send(conn, { t: "skills", skills });
   }
 
   private replace(userId: string) {
@@ -352,6 +379,8 @@ export class PlainsRoom<Conn> {
         name: player.name,
         look: player.look,
         gear: f.gear,
+        cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
+        charging: f.charging,
       });
     }
     return seen;
