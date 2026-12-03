@@ -112,6 +112,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const autoLockRef = useRef(autoLock);
   const leaving = useRef<(() => void) | null>(null);
   const walkToRef = useRef<Stick | null>(null);
+  const stopWalkRef = useRef(false);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
   useEffect(() => {
     tokenRef.current = token;
@@ -196,6 +197,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         own = heardOwn(own, newest, latest.at, roundTrip(), now);
         heardAt = latest.at;
       }
+      if (stopWalkRef.current) own = { ...own, walkTo: null };
+      stopWalkRef.current = false;
       own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: swingAt !== null && now < swingAt + SWING_MS }, now);
       walkToRef.current = null;
       const dt = Math.min(0.1, elapsed / 1000);
@@ -355,11 +358,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       ws.onclose = (event) => {
         if (socket.current === ws) socket.current = null;
         const done = leaving.current;
-        if (done) {
-          leaving.current = null;
-          done();
-          return;
-        }
+        leaving.current = null;
+        done?.();
         if (closed) return;
         if (event.reason === "replaced") {
           closed = true;
@@ -384,7 +384,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         localGuard = 0;
         landedSwing = null;
         localSwing = { at: null, lastEnd: 0 };
-        setStatus("offline");
+        if (!done) setStatus("offline");
         retry = setTimeout(connect, RETRY_MS);
       };
     };
@@ -432,6 +432,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const lockOnto = useCallback(
     (monster: number | null) => {
       lockRef.current = { monster, at: Date.now() };
+      walkToRef.current = null;
+      stopWalkRef.current = true;
       send({ t: "lock", monster });
     },
     [send],
@@ -446,11 +448,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       new Promise<void>((resolve) => {
         const ws = socket.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) return resolve();
-        const timer = setTimeout(resolve, RETRY_MS);
-        leaving.current = () => {
+        const finish = () => {
           clearTimeout(timer);
+          if (leaving.current === finish) leaving.current = null;
           resolve();
         };
+        const timer = setTimeout(finish, RETRY_MS);
+        leaving.current = finish;
         send({ t: "leave", fled });
       }),
     [send],

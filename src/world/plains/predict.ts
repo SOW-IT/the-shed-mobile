@@ -56,9 +56,10 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
     if (step.arrived) walkTo = null;
   }
   const k = settle(CORRECT_PER_S, dt);
-  const shift = { x: own.fix.x * k, z: own.fix.z * k };
+  const corrected = inBounds({ x: x + own.fix.x * k, z: z + own.fix.z * k });
+  const shift = { x: corrected.x - x, z: corrected.z - z };
   const history = [...own.history.filter((h) => h.at >= now - HISTORY_MS).map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z })), { at: now, x: x + shift.x, z: z + shift.z }];
-  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x - shift.x, z: own.fix.z - shift.z }, history };
+  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, history };
 };
 
 const ownAt = (own: Own, at: number): Spot => {
@@ -73,7 +74,9 @@ const ownAt = (own: Own, at: number): Spot => {
 
 export const heardOwn = (own: Own, server: SeenFighter, serverAt: number, roundTrip: number, now: number): Own => {
   if (server.dead) return { ...startOwn(server, now), heading: server.heading };
-  const was = ownAt(own, serverAt - roundTrip);
+  const sampledAt = serverAt - roundTrip;
+  if (own.history.length === 0 || sampledAt < own.history[0].at) return own;
+  const was = ownAt(own, sampledAt);
   const err = { x: server.x - was.x, z: server.z - was.z };
   const size = Math.hypot(err.x, err.z);
   if (size > SNAP) return { ...startOwn(server, now), heading: own.heading };

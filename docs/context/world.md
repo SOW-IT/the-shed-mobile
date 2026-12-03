@@ -119,14 +119,13 @@ day.
 _Avoid_: garden (that's the shared place), farm (alone, in copy)
 
 **Bag**:
-Where someone's seeds, feed and harvest are kept, and, on its Fields tab,
-their spoils and gear.
+Where someone's seeds, feed and harvest are kept.
 _Avoid_: inventory
 
 **Shop**:
 A character who trades in SOW coins: the Café's shop sells furniture, and the
 farm shop by the Garden's flower bed sells seeds, animals and feed and buys
-crops and eggs, and Wilfred Teh sells gear and buys spoils.
+crops and eggs.
 _Avoid_: store
 
 **Notice board**:
@@ -173,6 +172,9 @@ counts no higher than its cap.
 
 Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
 [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md).
+
+Planned for PR 3: the Bag gets a Fields tab for spoils and gear, and Wilfred
+Teh becomes a Shop that sells gear and buys spoils.
 
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level

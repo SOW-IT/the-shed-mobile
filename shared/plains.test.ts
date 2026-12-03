@@ -448,7 +448,7 @@ describe("fighting", () => {
       copy.fighters.a.input.attack = true;
       const events = run(copy, HIT_AT_MS + STEP_MS);
       expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id }]);
-      expect(ofKind(events, "kill")[0].exp).not.toHaveProperty("b");
+      expect(ofKind(events, "kill")[0].exp).toEqual({ a: MONSTERS["green-snail"].exp });
       expect(pendingAfter(NOTHING_PENDING, events, "b")).toEqual(NOTHING_PENDING);
       expect(copy.fighters.b.exp).toBe(0);
       spoils = ofKind(events, "spoil");

@@ -427,17 +427,18 @@ const moveFighter = (f: Fighter, dt: number) => {
   f.walking = false;
 };
 
-const shareExp = (m: Monster): Record<string, number> => {
+const shareExp = (m: Monster, eligible: (id: string) => boolean): Record<string, number> => {
   const total = Object.values(m.damage).reduce((sum, d) => sum + d, 0);
   const exp = MONSTERS[m.kind].exp;
   const shares: Record<string, number> = {};
   if (total <= 0) return shares;
   let given = 0;
   for (const [id, d] of Object.entries(m.damage)) {
+    if (!eligible(id)) continue;
     shares[id] = Math.floor((exp * d) / total);
     given += shares[id];
   }
-  const top = topDamage(m);
+  const top = topDamage(m, eligible);
   if (top) shares[top] += exp - given;
   return shares;
 };
@@ -547,7 +548,7 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now });
   if (target.hp > 0) return;
   const living = (id: string) => field.fighters[id]?.dead === false;
-  const exp = Object.fromEntries(Object.entries(shareExp(target)).filter(([id]) => living(id)));
+  const exp = shareExp(target, living);
   events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp });
   const top = topDamage(target, living);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });

@@ -339,6 +339,7 @@ export const Garden = ({
               to: place === "home" && pad.to !== BACKYARD && homeExit ? homeExit : pad.to,
               x: pad.x,
               z: pad.z,
+              radius: pad.radius,
               up,
               left: Math.min(Math.max(4, at.x - PAD_LABEL_WIDTH / 2), cam.width - PAD_LABEL_WIDTH - 4),
               top: at.y - 10,
