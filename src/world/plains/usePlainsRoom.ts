@@ -1,5 +1,6 @@
 import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { PLAINS_ROOM_URL } from "@/env";
 import {
   BUMP_GUARD_MS,
@@ -22,11 +23,11 @@ import {
 import { laggedLine } from "./lagSim";
 import { heardOwn, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
 import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
-import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
+import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
+import { retryWait, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
-const MAX_COPY = 50;
-const RETRY_MS = 2000;
+const LEAVE_WAIT_MS = 2000;
 const STICK_ANGLES = 32;
 const STICK_LEVELS = 4;
 const PING_MS = 1000;
@@ -144,6 +145,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     let nextId = 1;
     let raf = 0;
     let retry: ReturnType<typeof setTimeout> | null = null;
+    let tries = 0;
+    let away = AppState.currentState === "background";
+    let profiles = new Map<string, Profile>();
+    let latestAck: number | null = null;
     let own: Own | null = null;
     let heardAt: number | null = null;
     let shownAhead: number | null = null;
@@ -166,7 +171,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     };
     sendRef.current = (message) => {
       const ws = socket.current;
-      if (ws && ws.readyState === WebSocket.OPEN) put(ws, "attack" in message ? { ...message, rewind: rewind() } : message);
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const moving = message.t === "input" || message.t === "walk" || message.t === "lock" ? { ...message, at: Date.now() } : message;
+      put(ws, "attack" in moving ? { ...moving, rewind: rewind() } : moving);
     };
     const dropEffect = (effect: number | null) => {
       if (effect !== null) effects = effects.filter((e) => e.id !== effect);
@@ -192,14 +199,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       const now = serverNow;
       localSwing = nextLocalSwing(localSwing, sentAttack.current, seenMe.dead, now);
       const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now);
-      if (!own) own = startOwn(newest, now);
+      if (!own) own = startOwn(newest, local);
       if (heardAt !== latest.at) {
-        own = heardOwn(own, newest, latest.at, roundTrip(), now);
+        own = heardOwn(own, newest, latestAck ?? latest.at - shownAhead - roundTrip(), local);
         heardAt = latest.at;
       }
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
-      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: swingAt !== null && now < swingAt + SWING_MS }, now);
+      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: swingAt !== null && now < swingAt + SWING_MS }, local);
       walkToRef.current = null;
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
@@ -260,7 +267,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           const effect = id();
           effects = [...effects, { id: effect, kind: "damage", x: me.x, z: me.z, text: `${damage}`, at: now, mine: true }];
           hurts = [...hurts, { at: local, effect, damage }];
-          put(ws, { t: "touch", monster: touching.id, rewind: rewind() });
+          put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }
       }
       effects = effects.filter((e) => now - e.at < EFFECT_MS);
@@ -276,7 +283,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     };
 
     const connect = () => {
-      if (closed) return;
+      retry = null;
+      if (closed || away) return;
       setStatus("connecting");
       const ws = new WebSocket(`${PLAINS_ROOM_URL}${roomPath(map, copy)}`);
       socket.current = ws;
@@ -292,6 +300,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         const local = Date.now();
         if (message.t === "welcome") {
           you = message.you;
+          tries = 0;
           bag = message.bag;
           unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0 }));
@@ -299,9 +308,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           ahead = message.now - local;
           setStatus("in");
           put(ws, { t: "ping", at: local, rewind: rewind() });
-          put(ws, { t: "input", stick: sentStick.current, attack: sentAttack.current, rewind: rewind() });
+          put(ws, { t: "input", stick: sentStick.current, attack: sentAttack.current, rewind: rewind(), at: local });
         } else if (message.t === "full") {
           copy = copy >= MAX_COPY ? 1 : copy + 1;
+          tries = 0;
         } else if (message.t === "denied") {
           closed = true;
           setStatus("denied");
@@ -314,7 +324,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         } else if (you) {
           ahead = serverAhead(ahead, message.now - local);
           late = keepLate(late, ahead - (message.now - local));
-          snapshots = keepSnapshot(snapshots, { at: message.now, fighters: message.fighters, monsters: message.monsters });
+          const fighters = withProfiles(message.fighters, profiles);
+          latestAck = message.ack ?? null;
+          snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
           const me = you;
           const matchedHits = new Set<FieldEvent>();
           const matchedHurts = new Set<FieldEvent>();
@@ -344,7 +356,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
               }
             } else if (event.kind === "kill" && gone.has(event.monster)) corpses.add(event.monster);
           }
-          const where = (fighter: string) => message.fighters.find((f) => f.id === fighter) ?? null;
+          const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
           effects = [...effects, ...effectsOf(message.events, me, where, id, message.now, { corpses, hits: matchedHits, hurts: matchedHurts })];
           const mine = message.events.filter((event) => event.kind === "kill" && event.exp[me] !== undefined).length;
           for (const event of message.events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
@@ -384,19 +396,42 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         localGuard = 0;
         landedSwing = null;
         localSwing = { at: null, lastEnd: 0 };
+        profiles = new Map();
+        latestAck = null;
         if (!done) setStatus("offline");
-        retry = setTimeout(connect, RETRY_MS);
+        if (away) return;
+        retry = setTimeout(connect, retryWait(tries));
+        tries += 1;
       };
     };
 
     raf = requestAnimationFrame(draw);
     connect();
+    // In the background (or a hidden tab) you leave the room, so snails stop
+    // hitting you and nobody sees you standing there; coming back rejoins.
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "background" && !away) {
+        away = true;
+        if (retry) clearTimeout(retry);
+        retry = null;
+        const ws = socket.current;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
+          ws.close();
+        }
+      } else if (state === "active" && away) {
+        away = false;
+        tries = 0;
+        if (!socket.current && !retry) connect();
+      }
+    });
     ping = setInterval(() => {
       const ws = socket.current;
       if (you && ws && ws.readyState === WebSocket.OPEN) put(ws, { t: "ping", at: Date.now(), rewind: rewind() });
     }, PING_MS);
     return () => {
       closed = true;
+      appState.remove();
       cancelAnimationFrame(raf);
       if (ping) clearInterval(ping);
       if (retry) clearTimeout(retry);
@@ -453,7 +488,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           if (leaving.current === finish) leaving.current = null;
           resolve();
         };
-        const timer = setTimeout(finish, RETRY_MS);
+        const timer = setTimeout(finish, LEAVE_WAIT_MS);
         leaving.current = finish;
         send({ t: "leave", fled });
       }),

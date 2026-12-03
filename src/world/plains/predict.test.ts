@@ -40,13 +40,13 @@ describe("your own fighter on the phone", () => {
   test("a room update that agrees with where you were a round trip ago changes nothing", () => {
     const own = walk(startOwn(fighter(), 1000), { x: 1, z: 0 }, 1000, 2000);
     const was = own.history.find((h) => h.at >= 1800);
-    const heard = heardOwn(own, fighter({ x: was?.x ?? 0 }), 1800 + 150, 150, 2000);
+    const heard = heardOwn(own, fighter({ x: was?.x ?? 0 }), 1800, 2000);
     expect(heard.fix).toEqual({ x: 0, z: 0 });
   });
 
   test("a disagreement is worked off over a few frames, not in one jump", () => {
     const own = startOwn(fighter(), 1000);
-    const heard = heardOwn(own, fighter({ x: 0.5 }), 1000, 0, 1000);
+    const heard = heardOwn(own, fighter({ x: 0.5 }), 1000, 1000);
     const next = moveOwn(heard, { stick: null, walkTo: null, swinging: false }, 1016);
     expect(next.x).toBeGreaterThan(0);
     expect(next.x).toBeLessThan(0.1);
@@ -56,8 +56,8 @@ describe("your own fighter on the phone", () => {
 
   test("far from the room, or down, you snap to it", () => {
     const own = startOwn(fighter(), 1000);
-    expect(heardOwn(own, fighter({ x: 5 }), 1000, 0, 1000).x).toBe(5);
-    expect(heardOwn(own, fighter({ x: 0.2, dead: true, heading: 2 }), 1000, 0, 1000)).toMatchObject({ x: 0.2, heading: 2 });
+    expect(heardOwn(own, fighter({ x: 5 }), 1000, 1000).x).toBe(5);
+    expect(heardOwn(own, fighter({ x: 0.2, dead: true, heading: 2 }), 1000, 1000)).toMatchObject({ x: 0.2, heading: 2 });
   });
 
   test("tapping the ground walks you there, swinging holds you, and the stick overrides a tap", () => {
@@ -114,6 +114,6 @@ describe("corrections at the edges", () => {
   test("an update older than everything remembered changes nothing, instead of snapping you back", () => {
     let own = startOwn(fighter(), 2000);
     for (let t = 2050; t <= 4000; t += 50) own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
-    expect(heardOwn(own, fighter({ x: 0 }), 2400, 2000, 4000)).toBe(own);
+    expect(heardOwn(own, fighter({ x: 0 }), 400, 4000)).toBe(own);
   });
 });
