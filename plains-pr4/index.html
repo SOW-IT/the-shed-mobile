@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Plains PR 4: potions</title>
+<style>
+:root{--bg:#f6f4ec;--ink:#1f3a33;--muted:#5d6f69;--card:#fffef8;--edge:#d9d3c0;--accent:#c9603a}
+@media (prefers-color-scheme:dark){:root{--bg:#14201d;--ink:#eef3ef;--muted:#a8b7b1;--card:#1d2b27;--edge:#2f413b}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 8px}
+p,li{color:var(--ink)}.sub{color:var(--muted);margin:0 0 16px}
+figure{margin:12px 0 20px;background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:10px}
+figure img{width:100%;border-radius:8px;display:block}figcaption{color:var(--muted);font-size:14px;margin-top:6px}
+.try{background:var(--card);border-left:4px solid var(--accent);padding:10px 14px;border-radius:8px}
+code{font-size:14px}
+</style></head><body><main>
+<h1>Red potions</h1>
+<p class="sub">The Plains PR 4, stacked on PR 3 (Wilfred). Built on round 8's provisional answers Q57 to Q59.</p>
+<div class="try"><b>Try on staging:</b> buy red potions from Wilfred's new Potions tab (1 coin each, up to 99), go into The Plains, let a snail hit you, then tap the red potion left of the attack button. HP should jump up to 50 more, a green +N shows over you, and the count drops by one. HP no longer creeps back on its own.</div>
+
+<h2>Wilfred's Potions tab</h2>
+<figure><img src="shop.png" alt="Wilfred's shop on the Potions tab: Red potion, heals 50 HP, You have 23 / 99, Buy 1 and Buy 10. Blue potion greyed, With skills."><figcaption>Fourth tab. Buy 1 or Buy 10; Buy is greyed when it would go past 99 or cost more than you have. Blue is listed but not sold until skills (PR 8).</figcaption></figure>
+
+<h2>The potion slots in a map</h2>
+<figure><img src="hud.png" alt="The Plains HUD with the red potion slot showing 20 and the blue slot locked."><figcaption>Red slot with the count you carry, blue slot drawn with a lock.</figcaption></figure>
+<figure><img src="hurt.png" alt="Player at 32 of 50 HP, red slot shows 14."><figcaption>Hit by snails: 32 / 50 HP, 14 potions.</figcaption></figure>
+<figure><img src="drank.png" alt="Player at 50 of 50 HP with a green +18 over them, red slot shows 13."><figcaption>One tap: +18 (capped at your most HP), 13 left. The phone shows it at once and the room's drink event confirms it. You keep walking while you drink; drinks are 0.5 s apart; a tap at full HP does nothing so no potion is wasted.</figcaption></figure>
+<figure><img src="bag.png" alt="The Bag card in The Plains listing Red potion times 13."><figcaption>The Bag shows your potions (live count inside a map).</figcaption></figure>
+
+<h2>How it stays off Convex</h2>
+<ul>
+<li>The room reads your potions once at <code>joinFor</code> and keeps the count itself.</li>
+<li>Potions drunk ride in the normal batched milestone saves (minute checkpoint, level up, death, leaving). Drinking alone never forces an early save.</li>
+<li>Convex takes the drunk count off what you hold, never below none. Checked end to end on a local stack: room said 13 left, Convex row said 13.</li>
+</ul>
+
+<h2>Schema (additive)</h2>
+<ul><li><code>plainsProfiles.potions</code>: optional record of counts.</li><li><code>coinLedger</code> kind <code>potion-buy</code>.</li></ul>
+
+<h2>Older apps</h2>
+<p>They don't see the Potions tab or the slots, ignore the new <code>drink</code> event and the extra <code>welcome</code> field, and lose the slow regen like everyone else (it is the room's rule).</p>
+</main></body></html>
