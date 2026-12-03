@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MONSTERS, STEP_MS, type Claim } from "./plains";
+import { advance, MONSTERS, STEP_MS, type Claim } from "./plains";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, type Joined, type ServerMessage } from "./plainsRoom";
 
@@ -134,6 +134,48 @@ describe("the map room", () => {
     await room.settled;
     expect(saves.map((s) => [s.userId, s.claim.batch, s.claim.exp, s.claim.kills, s.claim.died, s.claim.fled])).toEqual([["a", 4, MONSTERS["green-snail"].exp, 1, false, false]]);
     expect(to("a").some((m) => m.t === "saved")).toBe(true);
+  });
+
+  test("the gear Convex says you wear sets your damage and Defence, and everyone sees it", async () => {
+    const worn = { sword: "steel-sword", helmet: "steel-helmet", body: "steel-plate" } as const;
+    const { join, step, field, to } = setup({ joined: () => ({ name: "A", look: LOOK, level: 9, exp: 0, batch: 0, spoils: {}, equipped: worn }) });
+    await join("a");
+    expect(field().fighters.a.gear).toEqual(worn);
+    step(BROADCAST_EVERY);
+    const state = to("a").find((m) => m.t === "state");
+    expect(state?.t === "state" && state.fighters[0].gear).toEqual(worn);
+  });
+
+  test("a join without gear, or with gear the room doesn't know, fights with the Starter sword", async () => {
+    const { join, field } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, ...(id === "b" ? { equipped: { sword: "laser" } as never } : {}) }) });
+    await join("a");
+    await join("b");
+    expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    expect(field().fighters.b.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+  });
+
+  test("a dropped sword goes in the claim", async () => {
+    const { room, join, step, field, saves } = setup();
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    let seed = 0;
+    for (let tries = 1; tries < 40_000; tries++) {
+      const copy = structuredClone(f);
+      copy.seed = tries;
+      copy.fighters.a.input.attack = true;
+      if (advance(copy, copy.now + 400).some((e) => e.kind === "gear")) {
+        seed = tries;
+        break;
+      }
+    }
+    f.seed = seed;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(60_000 / STEP_MS + 20);
+    await room.settled;
+    expect(saves[0].claim.gear).toEqual({ "bronze-sword": 1 });
   });
 
   test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {

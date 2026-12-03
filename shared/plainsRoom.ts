@@ -22,12 +22,13 @@ import {
   type Pending,
   type PlainsMap,
 } from "./plains";
+import { gearSeen, type Equipped } from "./plainsGear";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number> };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number> };
 
 type RoomDeps<Conn> = {
@@ -60,6 +61,7 @@ export type ClientMessage =
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> & {
   name: string;
   look: Look;
+  gear?: Equipped;
 };
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
 
@@ -195,7 +197,7 @@ export class PlainsRoom<Conn> {
     }
     const now = this.deps.now();
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
-    addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now));
+    addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now, gearSeen(joined.equipped)));
     setAutoLock(this.field, userId, autoLock);
     const bag = bagOf(joined.spoils);
     this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsent: [], unsavedExp: 0, lastSaveAt: now, bag });
@@ -270,6 +272,7 @@ export class PlainsRoom<Conn> {
         dead: f.dead,
         name: player.name,
         look: player.look,
+        gear: f.gear,
       });
     }
     return seen;
@@ -286,7 +289,7 @@ export class PlainsRoom<Conn> {
     if (!fresh) return;
     player.pending = NOTHING_PENDING;
     player.batch += 1;
-    const sent: Claim = { batch: player.batch, exp: claim.exp, kills: claim.kills, spoils: claim.spoils, died: claim.died, fled: claim.fled };
+    const sent: Claim = { batch: player.batch, exp: claim.exp, kills: claim.kills, spoils: claim.spoils, died: claim.died, fled: claim.fled, ...(Object.keys(claim.gear).length > 0 ? { gear: claim.gear } : {}) };
     player.unsavedExp += sent.exp;
     this.send(player, sent);
   }

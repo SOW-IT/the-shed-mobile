@@ -42,8 +42,9 @@ export const milestone = httpAction(async (ctx, req) => {
   if (!body) return json({ error: "unsigned" }, 401);
   const { userId, map, batch, exp, kills, died, fled } = body;
   const spoils = spoilsOf(body.spoils);
-  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils) {
+  const gear = body.gear === undefined ? {} : spoilsOf(body.gear);
+  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear) {
     return json({ error: "bad request" }, 400);
   }
-  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, batch, exp, kills, spoils, died, fled: fled === true }));
+  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, batch, exp, kills, spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}), died, fled: fled === true }));
 });

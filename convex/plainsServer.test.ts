@@ -51,6 +51,15 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/milestone", { ...milestone, batch: 3, exp: 20, kills: 10, spoils: {}, fled: true })).body).toMatchObject({ batch: 3, lost: 2 });
   });
 
+  test("a milestone can carry a dropped sword, and the join says what you wear", async () => {
+    const { t, userId } = await annaInThePlains();
+    const milestone = { userId, map: "plains1", batch: 1, exp: 2, kills: 1, spoils: {}, gear: { "bronze-sword": 1 }, died: false };
+    expect((await post(t, "/plains/milestone", milestone)).status).toBe(200);
+    expect(await t.run(async (ctx) => (await ctx.db.query("plainsProfiles").unique())?.gear)).toEqual({ "bronze-sword": 1 });
+    expect((await post(t, "/plains/join", { userId, map: "plains1" })).body).toMatchObject({ equipped: { sword: "starter-sword", helmet: null, body: null } });
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, gear: { "bronze-sword": "one" } })).status).toBe(400);
+  });
+
   test("anything unsigned, signed with another secret, or badly shaped is refused", async () => {
     const { t, userId } = await annaInThePlains();
     const milestone = { userId, map: "plains1", batch: 1, exp: 60, kills: 30, spoils: {}, died: false };

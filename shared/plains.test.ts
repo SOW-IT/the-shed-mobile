@@ -426,6 +426,46 @@ describe("fighting", () => {
     expect(spoils).toMatchObject([{ item: "green-snail-shell", to: "a", ...killedAt }]);
   });
 
+  test("a green snail drops a Bronze sword about once in 3,000 kills, to whoever did the most damage", () => {
+    expect(MONSTERS["green-snail"].gearDrop).toEqual({ id: "bronze-sword", chance: 1 / 3000 });
+    const field = fieldWith(["a", "b"], 1);
+    const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 15, b: 8 } });
+    Object.assign(field.fighters.a, { x: 5, z: 4, heading: 0 });
+    Object.assign(field.fighters.b, { x: -8, z: -8 });
+    let drops: FieldEvent[] = [];
+    let tries = 0;
+    for (let seed = 1; seed < 40_000 && drops.length === 0; seed++) {
+      tries = seed;
+      field.seed = seed;
+      const copy: Field = structuredClone(field);
+      copy.fighters.a.input.attack = true;
+      drops = ofKind(run(copy, HIT_AT_MS + STEP_MS), "gear");
+    }
+    expect(drops).toMatchObject([{ kind: "gear", item: "bronze-sword", to: "a", x: snail.x, z: snail.z }]);
+    expect(tries).toBeGreaterThan(10);
+  });
+
+  test("a better sword hits harder and armour takes Defence off a snail's touch", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, { sword: "steel-sword", helmet: "leather-cap", body: "padded-tunic" }));
+    const me = field.fighters.me;
+    only(field, { x: 0, z: 1 }, { hp: 999 });
+    me.input.attack = true;
+    const hits = ofKind(run(field, 6 * SWING_MS), "hit");
+    expect(hits.length).toBeGreaterThan(0);
+    for (const hit of hits) expect(hit.damage).toBeGreaterThanOrEqual(18);
+    me.input.attack = false;
+    const touches: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      Object.assign(me, { hp: 50, guardUntil: field.now, push: null, x: 0, z: 0 });
+      only(field, { x: 0, z: 0.3 });
+      touches.push(...ofKind(run(field, STEP_MS), "hurt").map((h) => h.damage));
+    }
+    expect(touches.length).toBeGreaterThan(0);
+    for (const d of touches) expect(d).toBeGreaterThanOrEqual(6);
+    for (const d of touches) expect(d).toBeLessThanOrEqual(8);
+  });
+
   test("someone who died before the kill gets no EXP, no kill and no spoil from it", () => {
     const field = fieldWith(["a", "b"], 1);
     const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 8, b: 15 } });
@@ -512,6 +552,16 @@ describe("what Convex accepts", () => {
   });
 });
 
+describe("what Convex accepts for dropped gear", () => {
+  const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
+
+  test("no more swords than kills, and only gear a monster can drop", () => {
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, gear: { "bronze-sword": 5, "steel-plate": 1 }, died: false }, T0 + 60_000);
+    expect(after.gear).toEqual({ "bronze-sword": 2 });
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0 + 60_000).gear).toEqual({});
+  });
+});
+
 describe("when the phone saves", () => {
   const kill = (exp: Record<string, number>): FieldEvent => ({ kind: "kill", monster: 1, monsterKind: "green-snail", x: 0, z: 0, exp });
 
@@ -523,7 +573,15 @@ describe("when the phone saves", () => {
       { kind: "spoil", item: "green-snail-shell", to: "other", x: 0, z: 0 },
       { kind: "hurt", fighter: "me", damage: 4 },
     ];
-    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, spoils: { "green-snail-shell": 1 }, levelled: false, died: false, fled: false });
+    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, spoils: { "green-snail-shell": 1 }, gear: {}, levelled: false, died: false, fled: false });
+  });
+
+  test("it keeps the swords dropped for it", () => {
+    const events: FieldEvent[] = [
+      { kind: "gear", item: "bronze-sword", to: "me", x: 0, z: 0 },
+      { kind: "gear", item: "bronze-sword", to: "other", x: 0, z: 0 },
+    ];
+    expect(pendingAfter(NOTHING_PENDING, events, "me").gear).toEqual({ "bronze-sword": 1 });
   });
 
   test("a level up or a death saves at once; kills wait for the minute", () => {

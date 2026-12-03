@@ -1,0 +1,71 @@
+import { describe, expect, test } from "vitest";
+import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, ownedCount, sellPrice, statOf, swordDamage } from "./plainsGear";
+
+describe("Wilfred's catalogue", () => {
+  test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
+    expect(gearOfSlot("sword").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 0], [3, 20], [6, 40], [9, 60]]);
+    expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35]]);
+    expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45]]);
+    expect(GEAR_IDS).toHaveLength(12);
+  });
+
+  test("gear sells back for half its price, rounded down", () => {
+    expect(sellPrice("bronze-sword")).toBe(10);
+    expect(sellPrice("bronze-helmet")).toBe(7);
+    expect(sellPrice("starter-sword")).toBe(0);
+  });
+
+  test("each card names its stat", () => {
+    expect(statOf("iron-sword")).toBe("Damage 13-17");
+    expect(statOf("iron-helmet")).toBe("Defence 3");
+  });
+});
+
+describe("damage and Defence", () => {
+  test("a sword's damage gains 1 a level, as before", () => {
+    expect(swordDamage(1)).toEqual({ min: 6, max: 9 });
+    expect(swordDamage(3, "bronze-sword")).toEqual({ min: 11, max: 14 });
+    expect(swordDamage(9, "steel-sword")).toEqual({ min: 26, max: 31 });
+  });
+
+  test("Defence comes off each hit taken, never below 1", () => {
+    expect(defenceOf({ helmet: "leather-cap", body: "padded-tunic" })).toBe(2);
+    expect(defenceOf({ helmet: "steel-helmet", body: "steel-plate" })).toBe(10);
+    expect(defenceOf(BARE)).toBe(0);
+    expect([8, 9, 10].map((roll) => hitTaken(roll, 1, 2))).toEqual([6, 7, 8]);
+    expect(hitTaken(8, 1, 10)).toBe(1);
+    expect(hitTaken(8, 1.15, 0)).toBe(9);
+  });
+
+  test("▲ or ▼ against what you wear", () => {
+    expect(compareToWorn("bronze-sword", BARE)).toBe("up");
+    expect(compareToWorn("starter-sword", { ...BARE, sword: "iron-sword" })).toBe("down");
+    expect(compareToWorn("leather-cap", BARE)).toBe("up");
+    expect(compareToWorn("leather-cap", { ...BARE, helmet: "leather-cap" })).toBe("same");
+  });
+});
+
+describe("what you can wear", () => {
+  test("only at the piece's level", () => {
+    expect(canEquip("iron-mail", 5)).toBe(false);
+    expect(canEquip("iron-mail", 6)).toBe(true);
+  });
+
+  test("the Starter sword is always owned", () => {
+    expect(ownedCount({}, "starter-sword")).toBe(1);
+    expect(ownedCount({}, "bronze-sword")).toBe(0);
+  });
+
+  test("unknown, wrong-slot, unowned or too-high pieces fall back to the Starter sword and nothing", () => {
+    expect(equippedFor(undefined, 1)).toEqual(BARE);
+    expect(equippedFor({ sword: "laser", helmet: "padded-tunic", body: 5 }, 9)).toEqual(BARE);
+    expect(equippedFor({ sword: "iron-sword", helmet: "iron-helmet" }, 5, { "iron-sword": 1, "iron-helmet": 1 })).toEqual(BARE);
+    expect(equippedFor({ sword: "bronze-sword", body: "bronze-mail" }, 3, { "bronze-sword": 1 })).toEqual({ sword: "bronze-sword", helmet: null, body: null });
+    expect(equippedFor({ sword: "bronze-sword", body: "bronze-mail" }, 3, { "bronze-sword": 1, "bronze-mail": 1 })).toEqual({ sword: "bronze-sword", helmet: null, body: "bronze-mail" });
+  });
+
+  test("what others wear is drawn from known ids only", () => {
+    expect(gearSeen({ sword: "steel-sword", helmet: "crown" })).toEqual({ sword: "steel-sword", helmet: null, body: null });
+    expect(gearSeen(undefined)).toEqual(BARE);
+  });
+});

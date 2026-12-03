@@ -1,3 +1,4 @@
+import { BARE, defenceOf, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import { WALK_SPEED } from "./world";
 
 export const PLAINS_MAPS = ["plains1"] as const;
@@ -15,7 +16,6 @@ export const maxHp = (level: number) => 50 + 10 * (level - 1);
 export const SWING_MS = 800;
 export const HIT_AT_MS = 350;
 const SWORD_REACH = 1.5;
-const swordDamage = (level: number) => ({ min: 6 + (level - 1), max: 9 + (level - 1) });
 
 export const REGEN_AFTER_MS = 5000;
 export const REGEN_EVERY_MS = 2000;
@@ -48,6 +48,7 @@ type MonsterSpec = {
   wanderSpeed: number;
   chaseSpeed: number;
   spoil: { id: SpoilId; chance: number };
+  gearDrop?: { id: GearId; chance: number };
 };
 
 export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
@@ -60,11 +61,13 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     wanderSpeed: WALK_SPEED / 2,
     chaseSpeed: WALK_SPEED * 0.65,
     spoil: { id: "green-snail-shell", chance: 0.015 },
+    gearDrop: { id: "bronze-sword", chance: 1 / 3000 },
   },
 };
 
 export const SPOIL_NAMES: Record<SpoilId, string> = { "green-snail-shell": "Green snail shell" };
 const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOIL_NAMES, id);
+const DROPPED_GEAR = new Set<string>(Object.values(MONSTERS).flatMap((m) => (m.gearDrop ? [m.gearDrop.id] : [])));
 
 type Spot = { x: number; z: number };
 type Portal = Spot & { to: "garden" | PlainsMap; title: string };
@@ -137,6 +140,7 @@ export type Fighter = {
   push: Push | null;
   portalSince: number | null;
   dead: boolean;
+  gear: Equipped;
 };
 
 type Push = { x: number; z: number; speed: number; left: number };
@@ -165,6 +169,7 @@ export type FieldEvent =
   | { kind: "hurt"; fighter: string; damage: number }
   | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number> }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
+  | { kind: "gear"; item: GearId; to: string; x: number; z: number }
   | { kind: "level"; fighter: string; level: number }
   | { kind: "died"; fighter: string; lost: number }
   | { kind: "portal"; fighter: string; to: Portal["to"] };
@@ -195,7 +200,7 @@ const between = (field: Field, low: number, high: number) => low + random(field)
 
 const facing = (heading: number) => ({ x: Math.sin(heading), z: Math.cos(heading) });
 
-export const newFighter = (id: string, progress: Progress, at: Spot, now: number): Fighter => ({
+export const newFighter = (id: string, progress: Progress, at: Spot, now: number, gear: Equipped = BARE): Fighter => ({
   id,
   x: at.x,
   z: at.z,
@@ -216,6 +221,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   push: null,
   portalSince: null,
   dead: false,
+  gear: { ...gear },
 });
 
 const spawnSpot = (field: Field): Spot => {
@@ -445,7 +451,7 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const target = swingTarget(field, f);
   if (!target) return;
   const spec = MONSTERS[target.kind];
-  const { min, max } = swordDamage(f.level);
+  const { min, max } = swordDamage(f.level, f.gear.sword);
   const roll = min + Math.floor(random(field) * (max - min + 1));
   const damage = Math.max(1, Math.round(roll * dealtMultiplier(f.level, spec.level)));
   target.hp -= damage;
@@ -464,6 +470,7 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp });
   const top = topDamage(target, living);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
+  if (top && spec.gearDrop && random(field) < spec.gearDrop.chance) events.push({ kind: "gear", item: spec.gearDrop.id, to: top, x: target.x, z: target.z });
   field.monsters = field.monsters.filter((m) => m !== target);
   field.respawns.push(field.now + RESPAWN_MS);
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
@@ -516,7 +523,7 @@ const bump = (field: Field, m: Monster, events: FieldEvent[]) => {
     if (distance >= TOUCH_RANGE) continue;
     const spec = MONSTERS[m.kind];
     const roll = spec.touch.min + Math.floor(random(field) * (spec.touch.max - spec.touch.min + 1));
-    const damage = Math.max(1, Math.round(roll * takenMultiplier(f.level, spec.level)));
+    const damage = hitTaken(roll, takenMultiplier(f.level, spec.level), defenceOf(f.gear));
     f.hp = Math.max(0, f.hp - damage);
     f.lastHurtAt = field.now;
     f.regenAt = field.now + REGEN_AFTER_MS;
@@ -622,7 +629,7 @@ export const advance = (field: Field, until: number): FieldEvent[] => {
 
 export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((p) => Math.hypot(p.x - at.x, p.z - at.z) < PORTAL_REACH) ?? null;
 
-export type Claim = { batch: number; exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; died: boolean; fled?: boolean };
+export type Claim = { batch: number; exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; died: boolean; fled?: boolean };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;
@@ -646,22 +653,31 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
     if (taken > 0) spoils[id] = taken;
     spoilRoom -= taken;
   }
+  const gear: Partial<Record<GearId, number>> = {};
+  let gearRoom = kills;
+  for (const [id, count] of Object.entries(claim.gear ?? {})) {
+    if (!isGearId(id) || !DROPPED_GEAR.has(id)) continue;
+    const taken = Math.max(0, Math.min(Math.floor(count ?? 0), gearRoom));
+    if (taken > 0) gear[id] = taken;
+    gearRoom -= taken;
+  }
   const fled = claim.fled === true && !claim.died ? fleeCost(exp) : 0;
   const gained = gainExp(saved, exp - fled);
   const after = claim.died ? deathPenalty(gained) : { level: gained.level, exp: gained.exp, lost: fled };
-  return { level: after.level, exp: after.exp, lost: after.lost, kills, gained: exp, spoils, credit: credit - kills, creditAt: now };
+  return { level: after.level, exp: after.exp, lost: after.lost, kills, gained: exp, spoils, gear, credit: credit - kills, creditAt: now };
 };
 
 export const CHECKPOINT_MS = 60_000;
 
-export type Pending = { exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; levelled: boolean; died: boolean; fled: boolean };
-export const NOTHING_PENDING: Pending = { exp: 0, kills: 0, spoils: {}, levelled: false, died: false, fled: false };
+export type Pending = { exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear: Partial<Record<GearId, number>>; levelled: boolean; died: boolean; fled: boolean };
+export const NOTHING_PENDING: Pending = { exp: 0, kills: 0, spoils: {}, gear: {}, levelled: false, died: false, fled: false };
 
 export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me: string): Pending => {
   let next = pending;
   for (const event of events) {
     if (event.kind === "kill" && event.exp[me] !== undefined) next = { ...next, exp: next.exp + event.exp[me], kills: next.kills + 1 };
     else if (event.kind === "spoil" && event.to === me) next = { ...next, spoils: { ...next.spoils, [event.item]: (next.spoils[event.item] ?? 0) + 1 } };
+    else if (event.kind === "gear" && event.to === me) next = { ...next, gear: { ...next.gear, [event.item]: (next.gear[event.item] ?? 0) + 1 } };
     else if (event.kind === "level" && event.fighter === me) next = { ...next, levelled: true };
     else if (event.kind === "died" && event.fighter === me) next = { ...next, died: true };
   }
