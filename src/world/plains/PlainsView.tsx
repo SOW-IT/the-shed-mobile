@@ -23,7 +23,7 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
-import { POTIONS_LIFT, POTIONS_RIGHT, potionsLifted } from "./hudLayout";
+import { LABEL_WIDTH, labelSpot, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -397,7 +397,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
 
   const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
   const chatFrom = minimapLeft + minimap + CHAT_GAP;
-  const chatTo = size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8) - CHAT_GAP;
+  const buttonRow: ButtonRow = { left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 };
+  const chatTo = buttonRow.left - CHAT_GAP;
   const besideMinimap = chatTo - chatFrom >= CHAT_MIN_WIDTH;
   const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
   const chatLeft = besideMinimap ? chatFrom + (chatTo - chatFrom - chatWidth) / 2 : minimapLeft;
@@ -412,7 +413,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          {cam && view ? <Scene cam={cam} map={map} view={view} look={look} mark={signMark} /> : null}
+          {cam && view ? <Scene cam={cam} map={map} view={view} look={look} mark={signMark} buttons={buttonRow} /> : null}
           {cam && view ? <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - 26 - insets.bottom }} /> : null}
           {stick ? (
             <View pointerEvents="none" style={[styles.stickRing, { left: stick.x - STICK_RADIUS, top: stick.y - STICK_RADIUS }]} testID="plains-joystick">
@@ -643,7 +644,7 @@ const SignpostView = ({ cam, sign, mark, now }: { cam: PlainsCamera; sign: Signp
   );
 };
 
-const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark }) => {
+const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark; buttons: ButtonRow }) => {
   const { now } = view;
   const topLeft = cam.project([MAP_ART.minX, 0, MAP_ART.minZ]);
   const bottomRight = cam.project([MAP_ART.maxX, 0, MAP_ART.maxZ]);
@@ -657,7 +658,7 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
       node: (
         <View key={`portal-${portal.to}`} pointerEvents="none">
           <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
-          <View style={[styles.portalLabel, { left: at.x - 70, top: at.y - width * 0.85 - (portal.to === "garden" ? 24 : 40) }]} testID={`plains-portal-${portal.to}`}>
+          <View style={[styles.portalLabel, labelSpot({ left: at.x - LABEL_WIDTH / 2, top: at.y - width * 0.85 - (portal.to === "garden" ? 24 : 40) }, cam, buttons)]} testID={`plains-portal-${portal.to}`}>
             <Text style={styles.portalText} numberOfLines={1}>
               {portal.title}
             </Text>
@@ -1169,7 +1170,7 @@ const styles = StyleSheet.create({
   cardButtonText: { color: hud.card, fontSize: 15, fontWeight: "700" },
   portalTrack: { position: "absolute", height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: colours.rim, backgroundColor: colours.track, overflow: "hidden" },
   portalFill: { height: "100%", backgroundColor: colours.portal },
-  portalLabel: { position: "absolute", width: 140, alignItems: "center" },
+  portalLabel: { position: "absolute", width: LABEL_WIDTH, alignItems: "center" },
   portalLevel: { marginTop: 2, color: colours.exp },
   signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },
   signBoard: { position: "absolute", backgroundColor: colours.signBoard, borderWidth: 1.5, borderColor: garden.ink, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
