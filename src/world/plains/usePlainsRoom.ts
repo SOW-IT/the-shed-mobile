@@ -12,6 +12,7 @@ const RETRY_MS = 2000;
 const STICK_ANGLES = 32;
 const STICK_LEVELS = 4;
 const PING_MS = 1000;
+const LOCK_WAIT_MS = 1000;
 const ROUND_TRIP_MS = 150;
 const ROUND_TRIPS = 5;
 
@@ -86,6 +87,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const autoLockRef = useRef(autoLock);
   const leaving = useRef<(() => void) | null>(null);
   const walkToRef = useRef<Stick | null>(null);
+  const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -148,8 +150,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       }
       own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: swingAt !== null && now < swingAt + SWING_MS }, now);
       walkToRef.current = null;
-      const me = { ...shownOwn(own, seenMe), swingAt };
       const shownMonsters = sampleAt(snapshots, (s) => s.monsters, shownAt);
+      const asked = lockRef.current;
+      if (asked && (asked.monster === seenMe.lockedOn || local - asked.at > LOCK_WAIT_MS)) lockRef.current = null;
+      const lockedOn = lockRef.current ? lockRef.current.monster : seenMe.lockedOn;
+      const lockTarget = lockedOn === null || seenMe.dead ? undefined : shownMonsters.find((m) => m.id === lockedOn);
+      const shown = shownOwn(own, seenMe);
+      const facing = lockTarget && Math.hypot(lockTarget.x - shown.x, lockTarget.z - shown.z) > 1e-3 ? Math.atan2(lockTarget.x - shown.x, lockTarget.z - shown.z) : shown.heading;
+      const me = { ...shown, heading: facing, lockedOn, swingAt };
       const swingStart = localSwing.at;
       if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + HIT_AT_MS) {
         landedSwing = swingStart;
@@ -291,7 +299,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     },
     [send],
   );
-  const lockOnto = useCallback((monster: number | null) => send({ t: "lock", monster }), [send]);
+  const lockOnto = useCallback(
+    (monster: number | null) => {
+      lockRef.current = { monster, at: Date.now() };
+      send({ t: "lock", monster });
+    },
+    [send],
+  );
   useEffect(() => {
     autoLockRef.current = autoLock;
     send({ t: "auto", on: autoLock });

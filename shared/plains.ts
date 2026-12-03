@@ -60,8 +60,8 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     hp: 24,
     touch: { min: 8, max: 10 },
     exp: 2,
-    wanderSpeed: WALK_SPEED / 2,
-    chaseSpeed: WALK_SPEED * 0.65,
+    wanderSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "green-snail-shell", chance: 0.015 },
   },
 };

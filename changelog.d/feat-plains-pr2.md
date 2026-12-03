@@ -16,3 +16,10 @@
 - Your own fighter walks at an even speed from your joystick or tap alone; where the room disagrees, the difference is worked off over a few frames instead of tugging you back with every update.
 - Your hits land on screen the moment your swing connects: the snail flashes and is knocked back at once, and its HP and the damage number follow from the room. A hit the room didn't count is quietly undone.
 - On iOS the attack button sits closer to the right edge, with half the gap it had. On web the skill rings show their keys: Q, E, R and F.
+- While you're locked onto a snail you always face it, from the moment you lock on, even while walking another way.
+- The minimap fades when you or a snail are under it, so you can see what's behind it.
+- Green snails are a little smaller and a little slower: they wander at 0.42 of your walking speed (was 0.5) and chase at 0.58 (was 0.65).
+
+### Fixed
+
+- A snail fading away after it's beaten is drawn behind anyone standing in front of it, instead of over them.

@@ -12,7 +12,7 @@ import { garden, hud, plains as colours } from "../palette";
 import { plainsCamera, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
 import { useWorldSetting, WORLD_SETTINGS } from "../settings";
-import { usePlainsRoom, type FieldView } from "./usePlainsRoom";
+import { usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Air, Ground, plantsAt } from "./Scenery";
 import { WorldMapCard } from "./WorldMapCard";
 import { QuestCard, questKills } from "./QuestCard";
@@ -26,7 +26,7 @@ const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png")
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
 const ART: Record<SeenMonster["kind"], { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number }> = {
-  "green-snail": { source: SNAIL_ART, dying: SNAIL_DYING_ART, aspect: 229 / 256, width: 0.95 },
+  "green-snail": { source: SNAIL_ART, dying: SNAIL_DYING_ART, aspect: 229 / 256, width: 0.8 },
 };
 
 const STICK_RADIUS = 50;
@@ -43,6 +43,9 @@ const CHAT_GAP = 12;
 const CHAT_MIN_WIDTH = 200;
 const TOP_BUTTONS = 3;
 const MINIMAP_SMALL = 120;
+const MINIMAP_CLEAR = 6;
+const MINIMAP_LABEL = 20;
+const MINIMAP_FADED = 0.3;
 const CORPSE_MS = 700;
 const EXP_FEED_MS = 1500;
 const DOUBLE_TAP_MS = 350;
@@ -569,6 +572,7 @@ const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; vi
     });
   }
   things.push(...plantsAt(cam, now));
+  for (const e of view.effects) if (e.kind === "corpse" && now - e.at <= CORPSE_MS) things.push({ z: e.z, node: <CorpseView key={`c${e.id}`} cam={cam} corpse={e} now={now} /> });
   for (const m of view.monsters) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} locked={view.me.lockedOn === m.id} /> });
   for (const other of view.others) things.push({ z: other.z, node: <FighterView key={other.id} cam={cam} fighter={other} look={other.look} now={now} name={other.name} /> });
   things.push({ z: view.me.z, node: <FighterView key={view.me.id} cam={cam} fighter={view.me} look={look} now={now} name={null} /> });
@@ -591,6 +595,20 @@ const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; vi
       })}
       <Air cam={cam} now={now} />
     </View>
+  );
+};
+
+const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<Effect, { kind: "corpse" }>; now: number }) => {
+  const art = ART[corpse.monster];
+  const foot = cam.project([corpse.x, 0, corpse.z]);
+  const width = art.width * cam.k;
+  const height = width * art.aspect;
+  return (
+    <Image
+      source={art.dying}
+      style={{ position: "absolute", left: foot.x - width / 2, top: foot.y - height, width, height, opacity: 1 - (now - corpse.at) / CORPSE_MS }}
+      testID="plains-corpse"
+    />
   );
 };
 
@@ -851,29 +869,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {effects.map((e) => {
         const age = now - e.at;
-        if (e.kind === "corpse") {
-          if (age > CORPSE_MS) return null;
-          const p = age / CORPSE_MS;
-          const art = ART[e.monster];
-          const foot = cam.project([e.x, 0, e.z]);
-          const width = art.width * cam.k;
-          const height = width * art.aspect;
-          return (
-            <Image
-              key={e.id}
-              source={art.dying}
-              style={{
-                position: "absolute",
-                left: foot.x - width / 2,
-                top: foot.y - height,
-                width,
-                height,
-                opacity: 1 - p,
-              }}
-              testID="plains-corpse"
-            />
-          );
-        }
+        if (e.kind === "corpse") return null;
         if (e.kind === "exp") {
           if (age > EXP_FEED_MS) return null;
           const row = gains++;
@@ -938,8 +934,13 @@ const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap;
   const dot = (x: number, z: number) => ({ left: (x - MAP_ART.minX) * k, top: (z - MAP_ART.minZ) * k * TILT });
   const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
   const sightAt = dot(cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
+  const under = (x: number, y: number) => x >= left - MINIMAP_CLEAR && x <= left + artWidth + MINIMAP_CLEAR && y >= top - MINIMAP_CLEAR && y <= top + artHeight + MINIMAP_CLEAR + MINIMAP_LABEL;
+  const behind = [me, ...view.monsters].some((thing) => [0, 0.8, 1.5].some((y) => {
+    const at = cam.project([thing.x, y, thing.z]);
+    return under(at.x, at.y);
+  }));
   return (
-    <Pressable style={[styles.minimapRow, { top, left }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
+    <Pressable style={[styles.minimapRow, { top, left, opacity: behind ? MINIMAP_FADED : 1 }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
       <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>
         <Image source={FIELD_ART} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
         <View style={[styles.minimapView, { left: sightAt.left, top: sightAt.top, width: sight.width * k, height: sight.depth * k * TILT }]} />
