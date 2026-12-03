@@ -128,6 +128,7 @@ const sideways = async (device, preview) => {
       await popup(page, label, "mahjong-river-3", { width, height });
     }
     if (await page.getByPlaceholder(CHAT_BOX).isVisible()) failures.push(`${label}: the World's chat bar shows over the table`);
+    if (preview === "turn" && device.name === "15pro") await ringShots(page, label);
     if (preview === "turn") {
       // A tap picks a tile, and the chat button brings back the chat bar (over the table) with the chat log.
       await pickAndPutBack(page, label, { width, height });
@@ -212,6 +213,29 @@ const byDefault = async () => {
   } finally {
     await context.close();
   }
+};
+
+/** The seconds the turn's ring shows. */
+const ringSeconds = async (page) => Number((await page.getByTestId("mahjong-timer-seconds").innerText()).trim());
+
+/**
+ * The turn's ring from a turn just started (the preview's clock starts as it opens; its turn is 30 s): full, half way,
+ * then red and pulsing with a quarter left (7 s or less), shot at each. Not red before that.
+ */
+const ringShots = async (page, label) => {
+  const full = await ringSeconds(page);
+  if (full < 24) failures.push(`${label}: the ring showed ${full} s as the turn started`);
+  if (await page.getByTestId("mahjong-timer-low").count()) failures.push(`${label}: the ring is red with ${full} s left`);
+  await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-full.png` });
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="mahjong-timer-seconds"]')?.textContent) <= 15, null, { timeout: 30_000 });
+  if (await page.getByTestId("mahjong-timer-low").count()) failures.push(`${label}: the ring is red half way`);
+  await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-half.png` });
+  await page.getByTestId("mahjong-timer-low").waitFor({ timeout: 30_000 });
+  const low = await ringSeconds(page);
+  if (low > 8) failures.push(`${label}: the ring went red with ${low} s left, over a quarter of 30`);
+  await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-red.png` });
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: `${OUT}/mahjong-landscape-ring-red-pulse.png` });
 };
 
 /** The middle of the table is the wall, not a number, and the stakes sit in the top bar. */

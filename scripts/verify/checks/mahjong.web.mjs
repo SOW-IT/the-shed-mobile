@@ -40,6 +40,9 @@ const notes = [];
 
 const person = async (email, name) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
+  // This check plays the upright table (the desktop windows it opens are laid out upright too), so "On its side",
+  // on by default, is off before the app reads it; mahjong-landscape checks the sideways table.
+  await context.addInitScript(() => localStorage.setItem("worldMahjongLandscape", "off"));
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);

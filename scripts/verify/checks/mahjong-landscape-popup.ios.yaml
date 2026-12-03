@@ -67,10 +67,11 @@ onFlowComplete:
 - assertVisible:
     id: mahjong-zoom-close
 - takeScreenshot: "${OUT}/check-mahjong-popup-sideways"
-# Its tiles scroll inside it.
+# Its tiles scroll inside it: a swipe up from the card's middle (the let-go row runs past the card's foot, under the
+# backdrop, so a swipe from the row's own middle would be a tap that closes it).
 - swipe:
     from:
-      id: mahjong-zoom-discards
+      id: mahjong-zoom-card
     direction: UP
     duration: 400
 - takeScreenshot: "${OUT}/check-mahjong-popup-sideways-scrolled"
