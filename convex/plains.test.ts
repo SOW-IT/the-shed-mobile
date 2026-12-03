@@ -35,7 +35,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; batch: number; exp: number; kills: number; spoils: Record<string, number>; died: boolean; fled?: boolean };
+type Sent = { map: string; batch: number; exp: number; kills: number; spoils: Record<string, number>; gear?: Record<string, number>; died: boolean; fled?: boolean };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -173,7 +173,8 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ equipped: { sword: "starter-sword", helmet: null, body: null } });
     await saver(t, userId)(claim(1, { exp: 2, kills: 1 }));
     await t.run(async (ctx) => {
-      const row = (await ctx.db.query("plainsProfiles").unique())!;
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (!row) throw new Error("no profile");
       await ctx.db.patch("plainsProfiles", row._id, { level: 3, gear: { "bronze-sword": 1, "iron-mail": 1 }, equipped: { sword: "bronze-sword", body: "iron-mail", helmet: "leather-cap" } });
     });
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ equipped: { sword: "bronze-sword", helmet: null, body: null } });
@@ -181,7 +182,7 @@ describe("your progress", () => {
 
   test("a sword dropped in the field is kept, no more than the batch's kills", async () => {
     const { t, anna, save } = await inThePlains();
-    await save({ ...claim(1, { exp: 4, kills: 2 }), gear: { "bronze-sword": 5 } } as never);
+    await save({ ...claim(1, { exp: 4, kills: 2 }), gear: { "bronze-sword": 5 } });
     expect((await profileRow(t))?.gear).toEqual({ "bronze-sword": 2 });
     expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "bronze-sword": 2 });
   });
@@ -255,7 +256,8 @@ describe("Wilfred Teh", () => {
     expect(await balance()).toBe(92);
     expect((await profileRow(t))?.gear).toEqual({});
     await t.run(async (ctx) => {
-      const row = (await ctx.db.query("plainsProfiles").unique())!;
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (!row) throw new Error("no profile");
       await ctx.db.patch("plainsProfiles", row._id, { level: 3, gear: { "bronze-sword": 2 }, equipped: { sword: "bronze-sword" } });
     });
     expect(await anna.mutation(api.plains.sellGear, { item: "bronze-sword" })).toMatchObject({ coins: 10 });
