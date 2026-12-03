@@ -243,6 +243,31 @@ describe("the map room", () => {
     ]);
   });
 
+  test("rejoining before a failed save lands keeps the HP and potions it carries, and a queued death comes back at full HP", async () => {
+    const down = { now: true };
+    const { room, join, step, field } = setup({ down, joined: () => ({ name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 20, potions: { "red-potion": 3 } }) });
+    await join("a");
+    const snail = field().monsters[0];
+    field().monsters = [];
+    field().fighters.a.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    await join("a2", "a");
+    expect([field().fighters.a.hp, field().fighters.a.potions]).toEqual([31, { "red-potion": 2 }]);
+    const me = field().fighters.a;
+    me.hp = 1;
+    field().monsters = [{ ...snail, x: me.x, z: me.z, chasing: "a", restUntil: 0, bornAt: -Infinity }];
+    for (let i = 0; i < 400 && !me.dead; i++) step(1);
+    expect(me.dead).toBe(true);
+    room.closed("a2");
+    await room.settled;
+    await join("a3", "a");
+    expect([field().fighters.a.hp, field().fighters.a.potions]).toEqual([50, { "red-potion": 2 }]);
+  });
+
   test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {
     const down = { now: true };
     const { room, join, step, field, saves, to } = setup({ down });
