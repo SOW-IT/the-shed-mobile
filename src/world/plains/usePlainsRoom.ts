@@ -9,6 +9,7 @@ import {
   KNOCKBACK,
   knockFor,
   pickSwingTarget,
+  portalAt,
   spawning,
   SPOIL_NAMES,
   SWING_MS,
@@ -363,7 +364,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           if (mine > 0) setKills((was) => ({ unsaved: was.unsaved + mine, lastAt: message.now }));
           for (const event of message.events) {
             if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
-            if (event.kind === "portal" && event.fighter === me) portalRef.current();
+            // Only when the room has you on a portal in this same message: a
+            // stale event from an older connection's fighter (Plains QA on
+            // #750, finding 9) never sends a fresh arrival home.
+            const here = event.kind === "portal" && event.fighter === me ? where(me) : null;
+            if (here && portalAt(map, here)) portalRef.current();
           }
         }
       };
