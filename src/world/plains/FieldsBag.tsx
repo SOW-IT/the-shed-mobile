@@ -11,10 +11,10 @@ import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, o
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
 import { POTION_IDS, POTIONS, potionsOf, type Potions } from "@shared/plainsPotions";
-import { hpNow } from "@shared/plainsFountain";
 import { PotionIcon } from "./PotionIcon";
 import { TapBox } from "./TapBox";
 import { NO_LOOT, withLoot, type Loot } from "./unsavedLoot";
+import { useHealingHp } from "./useHealingHp";
 
 
 const WILFRED_FIRST = WILFRED.name.split(" ")[0];
@@ -73,9 +73,9 @@ const Stats = ({ level, worn, hp }: { level: number; worn: Equipped; hp: number 
 
 export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, potionsNow, hpNow: hpInMap }: { readOnly?: boolean; inMap?: boolean; unsaved?: Loot; potionsNow?: Potions; hpNow?: number }) => {
   const mine = useQuery(api.plains.mine);
-  const [openedAt] = useState(Date.now);
   const { level, owned: saved, worn } = fieldsOf(mine);
   const owned = withLoot(saved, unsaved.gear);
+  const restingHp = useHealingHp(!mine || !("hp" in mine) ? {} : mine, maxHp(level));
   const { send, busy, error } = useEquip();
   const spoils = Object.entries(withLoot(mine?.spoils, unsaved.spoils)).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
   const locked = readOnly || inMap;
@@ -83,7 +83,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
   const potions = POTION_IDS.filter((id) => (held[id] ?? 0) > 0);
   return (
     <View style={styles.body} testID="fields-bag">
-      <Stats level={level} worn={worn} hp={hpInMap ?? (!mine || !("hp" in mine) ? maxHp(level) : hpNow(mine, maxHp(level), openedAt))} />
+      <Stats level={level} worn={worn} hp={hpInMap ?? restingHp} />
       <Text style={styles.section} accessibilityRole="header">
         Spoils
       </Text>
