@@ -193,10 +193,9 @@ try {
 
   // At home: a line said there.
   expect("owner: didn't get home", await intoHome(owner));
-  await owner.page.waitForTimeout(1500);
+  await owner.page.getByTestId("world-chat-input").waitFor();
   await say(owner, FROM_HOME);
   expect("home: didn't show your own line", await hears(owner, FROM_HOME, null));
-  await owner.page.waitForTimeout(600);
   await shot(owner, "said-at-home");
 
   expect("owner: didn't get into the backyard", await intoBackyard(owner));
