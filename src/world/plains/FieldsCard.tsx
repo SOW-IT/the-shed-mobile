@@ -4,8 +4,9 @@ import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { fonts } from "@/theme";
 import { glass, hud } from "../palette";
 import { FieldsBag } from "./FieldsBag";
+import type { Loot } from "./unsavedLoot";
 
-export const FieldsCard = ({ onClose }: { onClose: () => void }) => {
+export const FieldsCard = ({ unsaved, onClose }: { unsaved: Loot; onClose: () => void }) => {
   return (
     <View style={styles.scrim} testID="plains-fields-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the bag" onPress={onClose} />
@@ -23,7 +24,7 @@ export const FieldsCard = ({ onClose }: { onClose: () => void }) => {
           </Pressable>
         </View>
         <SharpScrollView style={styles.scroll}>
-          <FieldsBag readOnly />
+          <FieldsBag readOnly unsaved={unsaved} />
         </SharpScrollView>
       </View>
     </View>

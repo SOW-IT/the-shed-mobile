@@ -451,7 +451,7 @@ const shareExp = (m: Monster, eligible: (id: string) => boolean): Record<string,
   return shares;
 };
 
-const topDamage = (m: Monster, eligible: (id: string) => boolean = () => true) => {
+const topDamage = (m: Monster, eligible: (id: string) => boolean) => {
   let top: string | null = null;
   for (const [id, d] of Object.entries(m.damage)) if (eligible(id) && (top === null || d > m.damage[top])) top = id;
   return top;

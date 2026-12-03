@@ -507,7 +507,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
         </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
-      {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} /> : null}
+      {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} /> : null}
       {questsOpen ? <QuestCard intro={false} unsavedKills={game.kills.unsaved} onClose={() => setQuestsOpen(false)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">

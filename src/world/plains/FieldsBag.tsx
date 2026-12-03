@@ -8,6 +8,7 @@ import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
 import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
+import { NO_LOOT, withLoot, type Loot } from "./unsavedLoot";
 
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 
@@ -60,11 +61,12 @@ const Stats = ({ level, worn }: { level: number; worn: Equipped }) => {
   );
 };
 
-export const FieldsBag = ({ readOnly = false, inMap = false }: { readOnly?: boolean; inMap?: boolean }) => {
+export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT }: { readOnly?: boolean; inMap?: boolean; unsaved?: Loot }) => {
   const mine = useQuery(api.plains.mine);
-  const { level, owned, worn } = fieldsOf(mine);
+  const { level, owned: saved, worn } = fieldsOf(mine);
+  const owned = withLoot(saved, unsaved.gear);
   const { send, busy, error } = useEquip();
-  const spoils = Object.entries<number>(mine?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
+  const spoils = Object.entries(withLoot(mine?.spoils, unsaved.spoils)).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
   const locked = readOnly || inMap;
   return (
     <View style={styles.body} testID="fields-bag">
