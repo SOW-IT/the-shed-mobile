@@ -579,10 +579,58 @@ _Status:_ ✅ **Yes** (round 6).
 
 _Status:_ ✅ **Confirmed** (round 6): "gear is never lost, dying only costs exp".
 
+### Round 7
+
+❓ **Q55** - **Sword drops** (Q46: "snails can rarely drop a sword"): a green snail drops a **Bronze sword** (the tier above its map; PR 5 sets drops for The Plains 2 and 3) on 1 kill in 3,000, about once every 5 hours of fighting. Resold for 10, that adds about 2 coins an hour to Q20's 10. It goes to whoever did the most damage, flies to them like a spoil with a gold "+1 Bronze sword", and everyone in the map room sees it. A second one is just a spare that sells for 10. Convex refuses a save claiming more swords than its kills could give, as it caps spoils.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 7).
+
+---
+
+❓ **Q56** - **Armour prices** (after Q48):
+
+| | Lv. 1 | Lv. 3 | Lv. 6 | Lv. 9 |
+| --- | --- | --- | --- | --- |
+| Sword | free | 20 | 40 | 60 |
+| Helmet | 10 | 15 | 25 | 35 |
+| Body armour | 15 | 20 | 30 | 45 |
+
+A Lv. 1 set is 25 (about 2.5 hours of snails), Lv. 3 is 55, the full Lv. 9 set 140. Everyone's starting 100 coins buys Lv. 3 gear on day one; it equips at level 3 (Q49).
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 7).
+
+### PR 3 in one place (settled 3 Dec 2026)
+
+Build from this; the statuses above say why.
+
+- **Wilfred Teh** stands behind the Notice board (-3.0, -6.0), facing the Garden, labelled "Wilfred Teh" with a sword icon. Tapping him opens the shop panel Josh uses, with tabs **Swords**, **Armour** and **Sell**. He trades only while you're in the Garden.
+- **Catalogue** (stats tuned on staging):
+
+| Lv. | Sword (damage, price) | Helmet (Defence, price) | Body armour (Defence, price) |
+| --- | --- | --- | --- |
+| 1 | Starter sword, 6-9, free | Leather cap, 1, 10 | Padded tunic, 1, 15 |
+| 3 | Bronze sword, 9-12, 20 | Bronze helmet, 2, 15 | Bronze mail, 2, 20 |
+| 6 | Iron sword, 13-17, 40 | Iron helmet, 3, 25 | Iron mail, 4, 30 |
+| 9 | Steel sword, 18-23, 60 | Steel helmet, 4, 35 | Steel plate, 6, 45 |
+
+- **Stats**: sword damage plus 1 a level, as now. Every sword swings in 0.8 s with reach 1.5. Defence comes off each hit taken, never below 1.
+- **Buying and equipping**: buy anything any time; Equip only at the piece's level ("Lv. 6 to equip"). The Starter sword is always owned, can't be sold, and the sword slot is never empty; helmet and body armour may be empty. Gear is changed from the Bag anywhere except inside a map, and is never lost.
+- **Selling**: spoils at 1 coin each, one stack or Sell all. Gear you don't wear sells for half its price. No buyback.
+- **Sword drops**: a green snail drops a Bronze sword on 1 kill in 3,000, to the top damage dealer, with the spoil's flight and a gold "+1 Bronze sword".
+- **The Bag** gets a **Fields** tab: spoils, owned gear, what's Equipped. Owned gear is stored on the Plains profile beside spoils.
+- **In the Plains**: the HUD's bag counter opens the Fields tab read-only, with your stats. Gear is drawn only in maps: the blade's colour shows its tier, the helmet replaces your hat, body armour is a tinted vest. Everyone in the room sees your gear.
+- **The room** gets your equipped item ids from Convex at admission (`joinFor`) and works out the stats from a table in `shared/`. The phone never sends stats or items.
+- **Older apps** show no Wilfred, Fields tab or gear and draw everyone with the Starter sword; the room still applies their real gear.
+- **Signpost**: How to play gains "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
-2. **Grill again before the later PRs.** Still open, and only needed for their own PRs: what Wilfred sells and for how many coins (PR 3); potion prices and strength (PR 4); The Plains 2 and 3 monsters' numbers (PR 5); classes (PR 6). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+2. **Grill again before the later PRs.** PR 3 (Wilfred) is settled in rounds 5 to 7; build it from "PR 3 in one place". Still open, and only needed for their own PRs: potion prices and strength (PR 4); The Plains 2 and 3 monsters' numbers (PR 5); classes (PR 6). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
 3. **The PR split (Q1, accepted):**
    1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap (Q23). The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
    2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).

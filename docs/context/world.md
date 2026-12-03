@@ -218,6 +218,15 @@ from the Bag anywhere except inside a map, and a map uses what you wore when
 you came in.
 _Avoid_: wield, wear (in copy)
 
+**Starter sword**:
+The sword everyone has from the start. It can't be sold, and you always
+have a sword equipped.
+
+**Defence**:
+What armour gives: that many points come off each hit you take, never below
+1.
+_Avoid_: armour rating, DEF (in copy)
+
 **Wilfred Teh**:
 The Garden's shop behind the Notice board: he sells gear and buys spoils and
 gear.
