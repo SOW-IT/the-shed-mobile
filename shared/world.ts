@@ -390,7 +390,8 @@ export const OBSTACLES = [
   // The notice board on the left: your notifications and the admins' notices.
   { id: "notices", x: -3.0, z: -6.0, rx: 0.65, rz: 0.4 },
   { id: "josh", x: 2.75, z: -2.75, rx: 0.4, rz: 0.3 },
-  { id: "wilfred", x: -1.5, z: -6.8, rx: 0.4, rz: 0.3 },
+  // Wilfred's spot (WILFRED below): in front of the portal's label, not on it.
+  { id: "wilfred", x: -1.9, z: -6.1, rx: 0.4, rz: 0.3 },
   SIGNPOST,
   // The garden table, on the lawn in front of the picnic blanket, and its
   // three chairs: behind it, on its right and on its left (see SEATS).
@@ -1298,8 +1299,12 @@ export const WILFRED = {
   id: "npc:wilfred",
   name: "Wilfred Teh",
   place: "garden",
-  x: -1.5,
-  z: -6.8,
+  // Beside the notices board and a step forward of the Plains portal, so his
+  // figure and name stay clear of the portal's "The Plains 1" label (Plains
+  // QA on #751; he stood at -1.5, -6.8 over the label's start). Keep the
+  // "wilfred" obstacle above on the same spot.
+  x: -1.9,
+  z: -6.1,
   heading: 0.2,
   // Side-swept black hair, square glasses and a royal blue flannel shirt,
   // khaki trousers and orange shoes.

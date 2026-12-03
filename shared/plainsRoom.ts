@@ -39,6 +39,10 @@ import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
+/** The most copies of a map's room a phone looks through when one is full; the worker opens no others. */
+export const MAX_COPY = 50;
+/** A player the room hasn't heard from for this long (no ping, no input) is dropped: a phone in the background, or a lost socket that never closed. Phones ping every second. */
+export const SILENT_MS = 8000;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
@@ -68,31 +72,33 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string }
-  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number }
-  | { t: "touch"; monster: number; rewind?: number }
-  | { t: "walk"; to: Stick }
-  | { t: "lock"; monster: number | null }
+  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; at?: number }
+  | { t: "touch"; monster: number; rewind?: number; at?: number }
+  | { t: "walk"; to: Stick; at?: number }
+  | { t: "lock"; monster: number | null; at?: number }
   | { t: "auto"; on: boolean }
   | { t: "drink"; potion: string }
-  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number }
+  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; at?: number }
   | { t: "skills" }
   | { t: "leave"; fled: boolean }
   | { t: "ping"; at: number; rewind?: number };
 
-export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> & {
-  name: string;
-  look: Look;
-  gear?: Equipped;
-  cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
-  charging?: number | null;
-};
+export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> &
+  Profile & {
+    cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
+    charging?: number | null;
+  };
+/** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
+export type Profile = { name: string; look: Look; gear?: Equipped };
+/** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
+export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned }
   | { t: "full" }
   | { t: "denied" }
-  | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
+  | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
   | { t: "skills"; skills: Learned };
@@ -102,7 +108,30 @@ const batchOf = (sent: Claim, thisVisit: boolean) =>
     ? { batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} }
     : { batchExp: 0, batchKills: 0, batchKillsBy: {}, batchSpoils: {}, batchGear: {} };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number; skillsAt: number; skillsDue?: boolean };
+type Player = {
+  id: string;
+  name: string;
+  look: Look;
+  batch: number;
+  pending: Pending;
+  unsent: Claim[];
+  unsavedExp: number;
+  lastSaveAt: number;
+  bag: number;
+  hpSaved: number;
+  visitFrom: number;
+  skillsAt: number;
+  skillsDue?: boolean;
+  /** When the room last heard anything from this phone. */
+  heardAt: number;
+  /** The phone's clock on its last movement message, and the room's clock when it came. */
+  ack: { at: number; heard: number } | null;
+  /** The profile each fighter had when this phone was last sent it. */
+  known: Map<string, string>;
+};
+
+/** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
@@ -194,6 +223,8 @@ export class PlainsRoom<Conn> {
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
+    player.heardAt = this.deps.now();
+    if ((message.t === "input" || message.t === "walk" || message.t === "lock" || message.t === "touch" || message.t === "skill") && finite(message.at)) player.ack = { at: message.at as number, heard: player.heardAt };
     if ("rewind" in message && typeof message.rewind === "number") setRewind(field, player.id, message.rewind);
     if (message.t === "ping") {
       if (typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
@@ -269,7 +300,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = Math.max(joined.batch, left?.batch ?? 0);
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp, skillsAt: now };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp, skillsAt: now, heardAt: now, ack: null, known: new Map<string, string>() };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
@@ -341,6 +372,12 @@ export class PlainsRoom<Conn> {
       if (now - leftAt >= KEEP_DEPARTED_MS) this.departed.delete(player.id);
       else if (now - player.lastSaveAt >= RESEND_MS) this.flush(player);
     }
+    for (const [conn, player] of [...this.players]) {
+      if (now - player.heardAt < SILENT_MS) continue;
+      this.flush(player);
+      this.drop(conn);
+      this.deps.close(conn, "silent");
+    }
     this.haltIfIdle();
     const field = this.field;
     if (!field) return;
@@ -353,21 +390,32 @@ export class PlainsRoom<Conn> {
     }
     this.steps += 1;
     if (this.steps % BROADCAST_EVERY !== 0 && events.length === 0) return;
-    const message: ServerMessage = { t: "state", now: field.now, fighters: this.seenFighters(field), monsters: field.monsters.map(seenMonster), events: this.events };
+    const fighters = this.seenFighters(field);
+    const monsters = field.monsters.map(seenMonster);
+    for (const [conn, to] of this.players) {
+      const sent = fighters.map(({ fighter, profile, key }): SentFighter => {
+        if (to.known.get(fighter.id) === key) return fighter;
+        to.known.set(fighter.id, key);
+        return { ...fighter, ...profile };
+      });
+      // The position sent is at field.now; the phone's own walk at the same
+      // point is its clock on the last move plus the time since the room heard it.
+      const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
+      this.deps.send(conn, { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) });
+    }
     this.events = [];
-    for (const conn of this.players.keys()) this.deps.send(conn, message);
   }
 
-  private seenFighters(field: Field): SeenFighter[] {
-    const seen: SeenFighter[] = [];
+  private seenFighters(field: Field) {
+    const seen: { fighter: SentFighter; profile: Profile; key: string }[] = [];
     for (const player of this.players.values()) {
       const f = field.fighters[player.id];
       if (!f) continue;
-      seen.push({
+      const fighter: SentFighter = {
         id: f.id,
-        x: f.x,
-        z: f.z,
-        heading: f.heading,
+        x: round2(f.x),
+        z: round2(f.z),
+        heading: round2(f.heading),
         walking: f.walking,
         level: f.level,
         exp: f.exp,
@@ -377,12 +425,11 @@ export class PlainsRoom<Conn> {
         lockedOn: f.lockedOn,
         portalSince: f.portalSince,
         dead: f.dead,
-        name: player.name,
-        look: player.look,
-        gear: f.gear,
         cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
         charging: f.charging,
-      });
+      };
+      const profile: Profile = { name: player.name, look: player.look, gear: f.gear };
+      seen.push({ fighter, profile, key: JSON.stringify(profile) });
     }
     return seen;
   }
@@ -486,13 +533,13 @@ export class PlainsRoom<Conn> {
   }
 }
 
-const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, heading: m.heading, moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt });
+const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt });
 
 export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;
 
 export const parseRoomPath = (path: string): { map: PlainsMap; copy: number } | null => {
-  const match = /^\/rooms\/([a-z0-9]+)\/(\d{1,3})$/.exec(path);
+  const match = /^\/rooms\/([a-z0-9]+)\/(\d{1,2})$/.exec(path);
   if (!match || !isPlainsMap(match[1])) return null;
   const copy = Number(match[2]);
-  return copy >= 1 ? { map: match[1], copy } : null;
+  return copy >= 1 && copy <= MAX_COPY ? { map: match[1], copy } : null;
 };
