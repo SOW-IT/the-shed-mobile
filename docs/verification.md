@@ -177,12 +177,16 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      roles (`--all-roles`) and is the PR's sweep: the sweep's own jobs don't
      run. The before pass stays signed out and admin (four roles for a core
      change), and the after-only roles' screens are "new". A route opens 6
-     times instead of 8 (2 before, 2 after, 4 in the sweep). More than 24
-     screens a pass are sliced across up to six jobs (`--route-shard i/n`), a
+     times instead of 8 (2 before, 2 after, 4 in the sweep). The signed-out
+     screens open side by side with the signed-in ones, in a browser context
+     of their own (`scripts/sweep.mjs`), so a job's length is its signed-in
+     screens, at about 6 s each on a runner. The routes are sliced across up
+     to nine jobs of about 4 minutes of those (`--route-shard i/n`), a
      screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
      (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
-     seven minutes each, the longest first. Up to six jobs.
+     five and a half minutes of checks each, the longest first, by each
+     check's median time on CI (`CHECK_SECONDS`). Up to six jobs.
    - A PR that changes a check's own file runs that check three times in a
      row (`--repeat 3`) in jobs of its own, whatever else the diff touches.
    - A PR that changes verify itself (`VERIFY_TOOLING` in

@@ -68,12 +68,19 @@ const dodger = (state: ShooterState): ShooterState => {
           px = Math.min(state.width - half, Math.max(half, state.player.x + way.x * moved));
           py = Math.min(state.height - half, Math.max(half, state.player.y + way.y * moved));
           const weight = 1 + frame / HORIZON;
+          // Math.sqrt, not Math.hypot: this runs for every bullet, frame and
+          // direction the dodger weighs, and hypot made this file the unit
+          // tests' longest (96 s of CI's 5 min, 3 Dec 2026).
           for (const b of state.bullets) {
-            const gap = Math.hypot(b.x + b.vx * t - px, b.y + b.vy * t - py) - SHOOTER.bulletRadius - SHOOTER.hitRadius;
+            const dx = b.x + b.vx * t - px;
+            const dy = b.y + b.vy * t - py;
+            const gap = Math.sqrt(dx * dx + dy * dy) - SHOOTER.bulletRadius - SHOOTER.hitRadius;
             clear = Math.min(clear, gap * weight);
           }
           for (const e of state.enemies) {
-            const gap = Math.hypot(e.x + e.vx * t - px, e.y + e.vy * t - py) - radiusOf(e.kind) * 0.7 - SHOOTER.hitRadius;
+            const dx = e.x + e.vx * t - px;
+            const dy = e.y + e.vy * t - py;
+            const gap = Math.sqrt(dx * dx + dy * dy) - radiusOf(e.kind) * 0.7 - SHOOTER.hitRadius;
             clear = Math.min(clear, gap * weight);
           }
         }

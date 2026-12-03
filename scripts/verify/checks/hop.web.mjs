@@ -73,10 +73,19 @@ const drawn = (page) =>
  * seed (newSeed) and so its layout are the same each time. With the clock
  * stepped too, a steering piece plays out the same on every machine, and
  * either always stays up or always falls off, never one run in ten.
+ * The page draws from it too (Convex's reconnect jitter, for one), a
+ * different number of times on each load, so the run's seed still moved:
+ * "fell off in all 3 tries" on 6 PRs that didn't touch Hop, 30 Nov to
+ * 3 Dec 2026. A steering check rewinds it (reseed) just before its run
+ * starts.
  */
 const seededRandom = (page) =>
   page.addInitScript(() => {
-    let state = 0x5eed_0672;
+    const SEED = 0x5eed_0672;
+    let state = SEED;
+    window.__verifyReseed = () => {
+      state = SEED;
+    };
     Math.random = () => {
       state = (state + 0x6d2b79f5) | 0;
       let t = Math.imul(state ^ (state >>> 15), 1 | state);
@@ -84,6 +93,9 @@ const seededRandom = (page) =>
       return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
     };
   });
+
+/** Rewinds the seeded Math.random, so the run about to start lays out the same platforms. */
+const reseed = (page) => page.evaluate(() => window.__verifyReseed?.());
 
 /** n frames of play on the stood-still clock, and the screen drawn. */
 const frames = async (page, n) => {
@@ -129,6 +141,7 @@ const steering = async (page, label, steps) => {
   for (let attempt = 0; attempt < 3; attempt++) {
     await freshRun(page);
     await pauseClock(page);
+    await reseed(page);
     notes = [];
     try {
       await steps((what, ok) => notes.push([what, ok]));
