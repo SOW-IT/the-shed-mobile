@@ -14,7 +14,8 @@
 - The Plains are always played sideways on a phone, like Swoop and Mystic Man: an iPhone turns to landscape, and where it can't (or in a phone browser held upright) The Plains are drawn turned for you to hold the phone sideways. They stay that way while the connection drops and comes back.
 - Snails and other players glide between the room's updates instead of jumping every tenth of a second. On a jittery connection they're drawn a little further behind, just enough that a late update no longer makes them jump.
 - Your own fighter walks at an even speed from your joystick or tap alone; where the room disagrees, the difference is worked off over a few frames instead of tugging you back with every update.
-- Your hits land on screen the moment your swing connects: the snail flashes and is knocked back at once, and its HP and the damage number follow from the room. A hit the room didn't count is quietly undone.
+- Your hits land on screen the moment your swing connects: a short hit-stop, the flash, the damage number and the full knockback, all at once, with no waiting for the room. The room checks the hit against where you saw the snail, so a hit you saw land counts. One the room didn't count blends back instead of snapping.
+- A snail only hurts you when you see it reach you: your phone tells the room about the bump, and you're pushed back and see the damage straight away. The room checks the snail really was near you, and a snail that stays on you for a second hurts anyway.
 - On iOS the attack button sits closer to the right edge, with half the gap it had. On web the skill rings show their keys: Q, E, R and F.
 - While you're locked onto a snail you always face it, from the moment you lock on, even while walking another way.
 - The minimap fades when you or a snail are under it, so you can see what's behind it.

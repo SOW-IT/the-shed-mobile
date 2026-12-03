@@ -55,6 +55,11 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
   return { room, sent, closed, saves, timers, join, step, field, to: (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message) };
 };
 
+const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
+  room.open(conn);
+  await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}` }));
+};
+
 describe("the map room", () => {
   test("a bad token or a missing profile is turned away", async () => {
     const { room, sent, closed, join, timers } = setup({ joined: (id) => (id === "ghost" ? null : { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {} }) });
@@ -260,6 +265,21 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "ping", at: 42 }));
     await room.message("a", JSON.stringify({ t: "ping", at: "soon" }));
     expect(to("a").filter((m) => m.t === "pong")).toEqual([{ t: "pong", at: 42 }]);
+  });
+
+  test("a phone that says it reports touches has them checked, and tells the room how far back it sees", async () => {
+    const { room, field, step } = setup();
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", touch: true }));
+    await join2(room, "b");
+    expect(field().fighters.a.reportsTouch).toBe(true);
+    expect(field().fighters.b.reportsTouch).toBe(false);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false, rewind: 250 }));
+    expect(field().fighters.a.rewind).toBe(250);
+    await room.message("a", JSON.stringify({ t: "touch", monster: 7, rewind: 260 }));
+    expect(field().fighters.a).toMatchObject({ reported: 7, rewind: 260 });
+    step();
+    expect(field().fighters.a.reported).toBeNull();
   });
 
   test("the same person joining again replaces their old connection", async () => {

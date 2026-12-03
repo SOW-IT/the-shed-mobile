@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { HIT_KNOCKBACK, KNOCK_MS } from "../../../shared/plains";
+import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, BEHIND_MS, behindFor, CONFIRM_MS, glide, hitSpent, keepLate, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type Snapshot } from "./smooth";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -61,33 +61,58 @@ describe("drawing the room between its updates", () => {
   });
 });
 
+const live = (strike: Strike | null) => {
+  if (!strike) throw new Error("the hit ended early");
+  return strike;
+};
+const released = (strike: Strike) => {
+  if (!strike.release) throw new Error("the hit was not released");
+  return strike.release;
+};
+const pushed = (strike: Strike) => {
+  if (!strike.push) throw new Error("the hit has no push");
+  return strike.push;
+};
+
 describe("hits shown before the room confirms them", () => {
   const me = { x: 0, z: 0, heading: 0 };
+  const target = snail(1, 0, 1);
 
-  test("the snail flashes and is pushed away at once", () => {
-    const hit = landHit(me, { x: 1, z: 0 }, 5000);
-    const [shown] = withHits([snail(1, 1)], new Map([[1, hit]]), 5000 + KNOCK_MS);
-    expect(shown.x).toBeCloseTo(1 + HIT_KNOCKBACK);
-    expect(shown.hitAt).toBe(5000);
+  test("the snail holds for the hit-stop, then slides the full knockback at once, without waiting for the room", () => {
+    let strike = startStrike(me, target, 1000, 500);
+    strike = live(stepStrike(strike, target, 600, 1050, 0.05));
+    expect(struck(target, strike, 1050)).toMatchObject({ x: 0, z: 1, moving: false });
+    for (let t = 1100; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 600, t, 0.05));
+    expect(struck(target, strike, 1400).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
   });
 
-  test("once confirmed, the push hands over to the room's own", () => {
-    const hit = { ...landHit(me, { x: 1, z: 0 }, 5000), confirmedAt: 5100 };
-    expect(hitSpent(hit, 5100)).toBe(false);
-    expect(hitSpent(hit, 6000)).toBe(true);
+  test("it ignores the room's position until the room's own knockback has been drawn, then blends the gap away", () => {
+    let strike: Strike = { ...startStrike(me, target, 1000, 5000), ackAt: 1100 };
+    for (let t = 1050; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 1200, t, 0.05));
+    expect(strike.release).toBeNull();
+    const caughtUp = snail(1, 0, 1.4);
+    strike = live(stepStrike(strike, caughtUp, 1100 + HIT_STOP_MS + KNOCK_MS + STEP_MS, 1450, 0.05));
+    expect(strike.release).toMatchObject({ at: 1450, dx: 0 });
+    expect(released(strike).dz).toBeCloseTo(0.1, 5);
+    expect(struck(caughtUp, strike, 1450).z).toBeCloseTo(1.5, 5);
+    expect(struck(caughtUp, strike, 1450 + BLEND_MS / 2).z).toBeCloseTo(1.45, 5);
+    expect(stepStrike(strike, caughtUp, 2000, 1450 + BLEND_MS, 0.05)).toBeNull();
   });
 
-  test("a hit the room never confirms is quietly undone", () => {
-    const hit = landHit(me, { x: 1, z: 0 }, 5000);
-    const [late] = withHits([snail(1, 1)], new Map([[1, hit]]), 5000 + CONFIRM_MS + 50);
-    expect(late.hitAt).toBe(0);
-    expect(late.x).toBeLessThan(1 + HIT_KNOCKBACK);
-    expect(hitSpent(hit, 5000 + CONFIRM_MS + 1000)).toBe(true);
+  test("a hit the room never confirms blends back instead of snapping", () => {
+    let strike = startStrike(me, target, 1000, 300);
+    for (let t = 1050; t <= 1300; t += 50) strike = live(stepStrike(strike, target, 900, t, 0.05));
+    expect(strike.release?.at).toBe(1300);
+    expect(struck(target, strike, 1300).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
+  });
+
+  test("a snail that is gone ends its hit", () => {
+    expect(stepStrike(startStrike(me, target, 1000, 300), undefined, 900, 1050, 0.05)).toBeNull();
   });
 
   test("a snail on top of you is pushed the way you face", () => {
-    const hit = landHit({ x: 0, z: 0, heading: Math.PI / 2 }, { x: 0, z: 0 }, 0);
-    expect(hit.dx).toBeCloseTo(1);
-    expect(hit.dz).toBeCloseTo(0);
+    const strike = startStrike({ x: 0, z: 1, heading: Math.PI / 2 }, target, 1000, 300);
+    expect(strike.push).toMatchObject({ z: expect.closeTo(0, 5) as number });
+    expect(pushed(strike).x).toBeCloseTo(1, 5);
   });
 });

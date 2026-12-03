@@ -1,4 +1,4 @@
-import { HIT_KNOCKBACK, KNOCK_MS } from "../../../shared/plains";
+import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, slideStep, STEP_MS, type Push } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
@@ -8,11 +8,10 @@ const LATE_SAMPLES = 50;
 const SLEW = 0.08;
 const CLOCK_SNAP_MS = 500;
 export const AHEAD_MAX_MS = 100;
-export const CONFIRM_MS = 700;
+export const BLEND_MS = 150;
 const KEEP_MS = 1000;
 const JUMP = 1.5;
 const CLOCK_SLIP_MS = 1;
-const ROLLBACK_MS = 150;
 
 export type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
 
@@ -57,30 +56,43 @@ export const sampleAt = <T extends Placed>(buffer: readonly Snapshot[], pick: (s
   return pick(after).map((item) => blend(was.get(item.id), item, share));
 };
 
-export type OptimisticHit = { at: number; dx: number; dz: number; confirmedAt: number | null };
-
-export const landHit = (me: { x: number; z: number; heading: number }, target: { x: number; z: number }, now: number): OptimisticHit => {
-  const dx = target.x - me.x;
-  const dz = target.z - me.z;
-  const length = Math.hypot(dx, dz);
-  return length > 1e-6 ? { at: now, dx: dx / length, dz: dz / length, confirmedAt: null } : { at: now, dx: Math.sin(me.heading), dz: Math.cos(me.heading), confirmedAt: null };
+export type Strike = {
+  monster: number;
+  x: number;
+  z: number;
+  push: Push | null;
+  at: number;
+  ackAt: number | null;
+  expires: number;
+  release: { at: number; dx: number; dz: number } | null;
 };
 
-const hitWeight = (hit: OptimisticHit, now: number) => {
-  if (hit.confirmedAt !== null) return Math.max(0, 1 - (now - hit.confirmedAt) / (BEHIND_MS + KNOCK_MS));
-  const late = now - hit.at - CONFIRM_MS;
-  return late <= 0 ? 1 : Math.max(0, 1 - late / ROLLBACK_MS);
+export const startStrike = (me: { x: number; z: number; heading: number }, target: { id: number; x: number; z: number }, now: number, waitFor: number): Strike => ({
+  monster: target.id,
+  x: target.x,
+  z: target.z,
+  push: knockFor(me, target, me.heading, HIT_KNOCKBACK, HIT_STOP_MS),
+  at: now,
+  ackAt: null,
+  expires: now + waitFor,
+  release: null,
+});
+
+export const stepStrike = (strike: Strike, seen: { x: number; z: number } | undefined, shownAt: number, now: number, dt: number): Strike | null => {
+  if (!seen) return null;
+  let next = strike;
+  if (next.push) {
+    const slid = slideStep(next, next.push, dt);
+    next = { ...next, x: slid.at.x, z: slid.at.z, push: slid.push };
+  }
+  if (next.release) return now - next.release.at >= BLEND_MS ? null : next;
+  const caughtUp = next.ackAt !== null && shownAt >= next.ackAt + HIT_STOP_MS + KNOCK_MS + STEP_MS;
+  if (!caughtUp && now < next.expires) return next;
+  return { ...next, push: null, release: { at: now, dx: next.x - seen.x, dz: next.z - seen.z } };
 };
 
-export const hitSpent = (hit: OptimisticHit, now: number) => hitWeight(hit, now) <= 0;
-
-export const withHits = (monsters: SeenMonster[], hits: ReadonlyMap<number, OptimisticHit>, now: number): SeenMonster[] =>
-  monsters.map((m) => {
-    const hit = hits.get(m.id);
-    if (!hit) return m;
-    const weight = hitWeight(hit, now);
-    if (weight <= 0) return m;
-    const knock = HIT_KNOCKBACK * Math.min(1, (now - hit.at) / KNOCK_MS) * weight;
-    const flash = hit.confirmedAt !== null || now - hit.at <= CONFIRM_MS;
-    return { ...m, x: m.x + hit.dx * knock, z: m.z + hit.dz * knock, hitAt: flash ? Math.max(m.hitAt, hit.at) : m.hitAt };
-  });
+export const struck = (monster: SeenMonster, strike: Strike, now: number): SeenMonster => {
+  if (!strike.release) return { ...monster, x: strike.x, z: strike.z, moving: false };
+  const left = Math.max(0, 1 - (now - strike.release.at) / BLEND_MS);
+  return { ...monster, x: monster.x + strike.release.dx * left, z: monster.z + strike.release.dz * left };
+};
