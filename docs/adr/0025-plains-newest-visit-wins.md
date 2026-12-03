@@ -14,8 +14,10 @@ counted from 1 within it. Convex keeps a high-water batch per visit (the
 newest 8 visits). Two rooms can never share a number, and a resend still
 counts once.
 
-The same account may be admitted to two rooms; **the newest visit wins**. An
-older room's next save is applied once (its kills, EXP, spoils, deaths and
+The same account may be admitted to two rooms; **the newest visit wins once it
+has saved**. A visit is overtaken only when a newer one has saved a batch, so an
+admission that never plays (a phone that hung up mid-join) pushes no one out.
+An overtaken room's next save is applied once (its kills, EXP, spoils, deaths and
 potions count), but its HP is not kept, and Convex answers `replaced`. The
 older room then closes the phone's socket with `replaced`, which every
 released app already shows as "on another device or tab".
@@ -37,8 +39,8 @@ released app already shows as "on another device or tab".
 
 ## Consequences
 
-- An older room keeps the person standing in it until it next saves, or
-  until they leave. Its saves can't collide, so nothing is lost meanwhile.
+- An older room keeps the person standing in it until the newer room has
+  saved and the older one saves again, or until they leave. Its saves can't collide, so nothing is lost meanwhile.
 - A claim from a visit that has fallen out of the newest 8 is refused.
 - Every admission writes the profile once. Combat still writes nothing.
 - Rooms on the old protocol (no visit) keep the profile's `batch` and its old

@@ -106,7 +106,7 @@ const batchOf = (sent: Claim, thisVisit: boolean) =>
     ? { batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} }
     : { batchExp: 0, batchKills: 0, batchKillsBy: {}, batchSpoils: {}, batchGear: {} };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number; skillsAt: number; skillsDue?: boolean; visit?: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number | null; visitFrom: number; skillsAt: number; skillsDue?: boolean; visit?: number };
 
 const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
@@ -237,27 +237,23 @@ export class PlainsRoom<Conn> {
     this.admitting.add(conn);
     let userId: string | null;
     let joined: Joined | null;
+    let full = false;
     try {
       userId = typeof token === "string" ? await this.deps.verify(token) : null;
       if (userId && this.admitting.has(conn)) this.replace(userId);
       if (userId) await this.saving;
-      joined = userId && this.admitting.has(conn) ? await (this.deps.admit ?? this.deps.join)(userId) : null;
+      full = this.players.size >= ROOM_CAP;
+      joined = userId && !full && this.admitting.has(conn) ? await (this.deps.admit ?? this.deps.join)(userId) : null;
     } catch {
       if (this.admitting.delete(conn)) this.deps.close(conn, "unavailable");
       return;
     }
     if (!this.admitting.delete(conn)) return;
-    if (!userId || !joined) {
-      this.deps.send(conn, { t: "denied" });
-      this.deps.close(conn, "denied");
-      return;
-    }
+    if (userId && full) return this.turnAway(conn, "full");
+    if (!userId || !joined) return this.turnAway(conn, "denied");
+    if (this.hasNewerVisit(userId, joined.visit)) return this.deps.close(conn, "replaced");
     this.replace(userId);
-    if (this.players.size >= ROOM_CAP) {
-      this.deps.send(conn, { t: "full" });
-      this.deps.close(conn, "full");
-      return;
-    }
+    if (this.players.size >= ROOM_CAP) return this.turnAway(conn, "full");
     const now = this.deps.now();
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
     const left = this.departed.get(userId)?.player;
@@ -273,11 +269,20 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp, skillsAt: now };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
     this.start();
+  }
+
+  private turnAway(conn: Conn, why: "full" | "denied") {
+    this.deps.send(conn, { t: why });
+    this.deps.close(conn, why);
+  }
+
+  private hasNewerVisit(userId: string, visit: number | undefined) {
+    return visit !== undefined && [...this.players.values()].some((p) => p.id === userId && p.visit !== undefined && p.visit > visit);
   }
 
   private async relearn(conn: Conn, player: Player) {

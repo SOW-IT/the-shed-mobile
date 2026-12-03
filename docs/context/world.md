@@ -317,6 +317,6 @@ _Avoid_: save, checkpoint (in copy)
 One admission of one person to one map room, numbered by Convex when the
 room lets them in. The room's milestone batches are counted within a visit,
 so two rooms holding the same person never share batch numbers. The newest
-visit wins: an older room's next save still counts, and then that room tells
-the phone it was replaced.
+visit wins once it has saved: an older room's next save still counts, and then
+that room tells the phone it was replaced.
 _Avoid_: session, lease (in copy)

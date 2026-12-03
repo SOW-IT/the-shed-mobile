@@ -180,11 +180,13 @@ describe("your progress", () => {
     expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {} });
     expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 9 })).toBeNull();
     expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).toMatchObject({ visit: 2, exp: 2, visits: [{ visit: 1, batch: 1 }, { visit: 2, batch: 0 }] });
-    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1, hp: 5 })).toEqual({ level: 1, exp: 4, batch: 2, lost: 0, spoils: {}, replaced: true });
-    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1 })).toMatchObject({ exp: 4, batch: 2, replaced: true });
+    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1, hp: 15 })).toEqual({ level: 1, exp: 4, batch: 2, lost: 0, spoils: {} });
+    expect(await profileRow(t)).toMatchObject({ hp: 15 });
     expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 2 })).toEqual({ level: 1, exp: 6, batch: 1, lost: 0, spoils: {} });
-    expect(await profileRow(t)).toMatchObject({ kills: 3, batch: 0, hp: 17 });
-    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ exp: 8, batch: 1 });
+    expect(await save({ ...claim(3, { exp: 2, kills: 1 }), visit: 1, hp: 5 })).toEqual({ level: 1, exp: 8, batch: 3, lost: 0, spoils: {}, replaced: true });
+    expect(await save({ ...claim(3, { exp: 2, kills: 1 }), visit: 1 })).toMatchObject({ exp: 8, batch: 3, replaced: true });
+    expect(await profileRow(t)).toMatchObject({ kills: 4, batch: 0, hp: 15 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ exp: 10, batch: 1 });
   });
 
   test("EXP saved under the old curve past your level's new bar carries over: shown, joined and saved", async () => {

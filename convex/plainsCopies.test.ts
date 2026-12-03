@@ -114,23 +114,36 @@ describe("one account in two map copies", () => {
     expect(await profile(t)).toMatchObject({ kills: 1, visits: [expect.objectContaining({ visit: 1, batch: 1 })] });
   });
 
-  test("the newer admission wins: the older copy's next save still counts, then its socket is told it was replaced", async () => {
+  test("the newer admission wins once it has saved: the older copy's next save still counts, then its socket is told it was replaced", async () => {
     const { t, userId } = await annaInThePlains();
     const one = copyOf(t, "plains1", "admit");
     const two = copyOf(t, "plains1", "admit");
     await one.enter("phone", userId);
     await one.killOne("phone", userId);
     await two.enter("tablet", userId);
+    await two.killOne("tablet", userId);
+    two.step(60_000 / STEP_MS);
+    await two.room.settled;
     one.step(60_000 / STEP_MS);
     await one.room.settled;
     expect(one.closed).toEqual([{ conn: "phone", reason: "replaced" }]);
     expect(one.room.people).toBe(0);
     expect(one.sent.filter((s) => s.message.t === "saved")).toHaveLength(1);
-    await two.killOne("tablet", userId);
-    two.step(60_000 / STEP_MS);
-    await two.room.settled;
     expect(two.closed).toEqual([]);
     expect(two.room.people).toBe(1);
     expect(await profile(t)).toMatchObject({ kills: 2, exp: 2 * SNAIL_EXP });
+  });
+
+  test("an admission that never plays, like a phone that hung up mid-join, doesn't push out the copy you're playing in", async () => {
+    const { t, userId } = await annaInThePlains();
+    const one = copyOf(t, "plains1", "admit");
+    await one.enter("phone", userId);
+    await t.mutation(internal.plains.admitFor, { userId, map: "plains1" });
+    await one.killOne("phone", userId);
+    one.step(60_000 / STEP_MS);
+    await one.room.settled;
+    expect(one.closed).toEqual([]);
+    expect(one.room.people).toBe(1);
+    expect(await profile(t)).toMatchObject({ kills: 1 });
   });
 });

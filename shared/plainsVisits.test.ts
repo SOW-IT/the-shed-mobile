@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { admitVisit, newestVisit, savedUpTo, visitSaved, VISITS_KEPT } from "./plainsVisits";
+import { admitVisit, newestVisit, overtaken, savedUpTo, visitSaved, VISITS_KEPT } from "./plainsVisits";
 
 describe("Plains visits", () => {
   test("each admission gets the next visit number, starting at 1, and only the newest few are kept", () => {
@@ -11,6 +11,13 @@ describe("Plains visits", () => {
     expect(visits[0].visit).toBe(4);
     expect(newestVisit(visits)).toBe(VISITS_KEPT + 3);
     expect(newestVisit([])).toBeUndefined();
+  });
+
+  test("a visit is overtaken only by a newer one that has saved", () => {
+    const { visits } = admitVisit(admitVisit(undefined, "plains1", 1).visits, "plains1", 2);
+    expect(overtaken(visits, 1)).toBe(false);
+    expect(overtaken(visitSaved(visits, 2, 1), 1)).toBe(true);
+    expect(overtaken(visitSaved(visits, 1, 1), 2)).toBe(false);
   });
 
   test("a save moves only its own visit's batch", () => {

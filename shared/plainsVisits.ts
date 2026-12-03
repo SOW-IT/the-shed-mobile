@@ -5,6 +5,8 @@ export const VISITS_KEPT = 8;
 
 export const newestVisit = (visits: readonly Visit[]) => visits[visits.length - 1]?.visit;
 
+export const overtaken = (visits: readonly Visit[], visit: number) => visits.some((v) => v.visit > visit && v.batch > 0);
+
 export const admitVisit = (visits: readonly Visit[] | undefined, map: string, now: number) => {
   const kept = visits ?? [];
   const visit = (newestVisit(kept) ?? 0) + 1;

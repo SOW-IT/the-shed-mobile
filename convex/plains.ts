@@ -5,7 +5,7 @@ import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS,
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep } from "../shared/plainsFountain";
-import { admitVisit, newestVisit, visitSaved } from "../shared/plainsVisits";
+import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { WILFRED } from "../shared/world";
 import { env } from "./environment";
@@ -75,7 +75,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const visits = saved.visits ?? [];
   const visit = claim.visit === undefined ? undefined : visits.find((v) => v.visit === claim.visit);
   if (claim.visit !== undefined && !visit) return null;
-  const stale = visit !== undefined && visit.visit !== newestVisit(visits);
+  const stale = visit !== undefined && overtaken(visits, visit.visit);
   const replaced = stale ? { replaced: true } : {};
   const done = visit ? visit.batch : saved.batch;
   if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, ...replaced };

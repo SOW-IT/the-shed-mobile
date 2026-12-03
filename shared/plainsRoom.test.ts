@@ -490,7 +490,7 @@ describe("the map room", () => {
     expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0, batchKillsBy: {} })]);
   });
 
-  test("with visits from Convex, each admission's claims carry its visit from batch 1, and a queued claim from the last visit is resent under its own", async () => {
+  test("with visits from Convex, each admission's claims carry its visit from batch 1, a queued claim from the last visit is resent under its own, and the HP it restored is saved again under the new visit", async () => {
     const down = { now: true };
     let visit = 0;
     const { room, join, step, saves, to } = setup({
@@ -509,9 +509,10 @@ describe("the map room", () => {
     step(10_000 / STEP_MS);
     await room.settled;
     expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0 })]);
-    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    room.closed("a2");
     await room.settled;
-    expect(saves.at(-1)?.claim).toMatchObject({ visit: 2, batch: 1, fled: true });
+    expect(saves.at(-1)?.claim).toMatchObject({ visit: 2, batch: 1, kills: 0 });
+    expect(saves.at(-1)?.claim.hp).toBeGreaterThan(0);
   });
 
   test("a save that fails doesn't stop the room", async () => {
@@ -577,12 +578,58 @@ describe("the map room", () => {
     expect(room.people).toBe(1);
   });
 
-  test(`a room holds ${ROOM_CAP} people, then says it's full`, async () => {
-    const { room, join, to } = setup();
+  test(`a room holds ${ROOM_CAP} people, then says it's full without asking Convex to admit anyone`, async () => {
+    let admitted = 0;
+    const { room, join, to } = setup({
+      joined: () => {
+        admitted += 1;
+        return { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {} };
+      },
+    });
     for (let i = 0; i < ROOM_CAP; i++) await join(`p${i}`);
     await join("late");
     expect(to("late")).toEqual([{ t: "full" }]);
     expect(room.people).toBe(ROOM_CAP);
+    expect(admitted).toBe(ROOM_CAP);
+  });
+
+  test("the last place in a room goes to whichever admission lands first, and the other is told it's full", async () => {
+    const gates: Gates = {};
+    const { room, join, to } = setup({ gates });
+    for (let i = 0; i < ROOM_CAP - 1; i++) await join(`p${i}`);
+    const joining = opened();
+    gates.join = joining.gate;
+    const first = join("x");
+    const second = join("y");
+    joining.open();
+    await Promise.all([first, second]);
+    expect(room.people).toBe(ROOM_CAP);
+    expect(to("y")).toEqual([{ t: "full" }]);
+  });
+
+  test("when two admissions of one person land out of order, the older visit is turned away and the newer one stays", async () => {
+    const gates: Gates = {};
+    const replies: number[] = [];
+    let visit = 0;
+    const { room, closed, to } = setup({
+      gates,
+      joined: () => {
+        visit += 1;
+        return { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, visit: replies.shift() ?? visit, visits: [] };
+      },
+    });
+    replies.push(2, 1);
+    const joining = opened();
+    gates.join = joining.gate;
+    room.open("phone");
+    room.open("tablet");
+    const phone = room.message("phone", JSON.stringify({ t: "hello", token: "ok:a" }));
+    const tablet = room.message("tablet", JSON.stringify({ t: "hello", token: "ok:a" }));
+    joining.open();
+    await Promise.all([phone, tablet]);
+    expect(room.people).toBe(1);
+    expect(to("phone")[0]).toMatchObject({ t: "welcome" });
+    expect(closed).toEqual([{ conn: "tablet", reason: "replaced" }]);
   });
 
   test("you arrive beside the portal you came through, or at the start", async () => {
