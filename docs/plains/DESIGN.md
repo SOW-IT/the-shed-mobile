@@ -470,6 +470,16 @@ Daniel asked for these while PR 2 was being built: "Show a sign post next to the
 - **Minimap fades over you or a snail** (Daniel: "the map should fade and show the mob behind it"). When your feet, middle or head, or any snail's, project inside the minimap's box (plus 6 px, and its title), it drops to 30% opacity.
 - **Smaller, slower snails** (Daniel: "a little bit smaller and a tiny bit slower"). Art 0.8 units wide (was 0.95); wander 0.42 and chase 0.58 of walking speed (were 0.5 and 0.65).
 
+## Netcode round 4 (4 Dec 2026, PR 2)
+
+Daniel on update fa086477: snails hit him on the room before they reached him on screen, and his hits' knockback was late, short and janky. The fix follows the usual toolkit (Valve's lag compensation; Gambetta's prediction, reconciliation and interpolation).
+
+- **Touches the phone saw.** A client that says `touch: true` in its hello reports bumps itself (`{t:"touch", monster}`) the frame its drawn snail reaches its drawn self, and predicts the push and the damage number. The room accepts a report when that snail came within `TOUCH_RANGE + 0.35` of you anywhere in the last `rewind + 300` ms of its trail, and never hurts such a fighter on its own unless a snail has stayed on them for `TOUCH_TRUST_MS` (1 s), so a client that never reports still gets hurt. Older apps don't send the flag and keep the room's own bumps.
+- **Predicted hits.** At the swing frame the phone picks its target from what it draws, starts the room's own push (`knockFor` with a 70 ms `HIT_STOP_MS`, `slideStep`), flashes it and shows the damage, which is now a hash of fighter, snail and HP (`swordRoll`, `touchRoll`) so both sides work out the same number. The snail ignores the room's position until the room's acknowledging hit has been drawn through interpolation, then blends any gap over 150 ms. A `miss` event, a hit on another snail, or no answer within a round trip plus 300 ms takes the guess back the same way. A predicted killing blow hides the snail and drops its corpse at once.
+- **Lag compensation.** Each fighter sends `rewind` (its round trip plus how far behind it draws, capped at 600 ms) with inputs, pings and touches. The room keeps a 1 s trail of every position and picks swing targets from where that fighter saw the snails.
+- **Snails near you** keep the ordinary interpolation delay: with touches judged on the phone and swings rewound, the delay no longer costs a hit or a bump, and extrapolating a chasing snail overshoots.
+- **Bad network on purpose.** In a dev build `globalThis.plainsLag = true` delays every room message both ways by 150 ms give or take 50, with a 300 ms spike 4% of the time, keeping order. Measured that way on web: every bump was reported at a drawn distance of 0.7 or less, no hurt came from the room alone, and a struck snail held for the hit-stop and slid the full 0.5 by about 300 ms, before the room's answer arrived (320 to 700 ms).
+
 ## PR 3: Wilfred
 
 Grilled 3 Dec 2026, from rounds 5 on, against the code on `feat/plains-pr2` (PR 2, #750). Already settled before this: Wilfred stands behind the Notice board labelled "Wilfred Teh" with a sword icon (Q37), spoils sell for 1 SOW coin each from the same wallet as the farm, furniture and games (Q8), drops pay about 10 coins an hour of fighting (Q20), class-only weapons wait for PR 6 and potions for PR 4 (Q25).

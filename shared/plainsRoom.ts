@@ -10,8 +10,10 @@ import {
   pendingAfter,
   PLAINS,
   removeFighter,
+  reportTouch,
   saveDue,
   setAutoLock,
+  setRewind,
   steer,
   STEP_MS,
   type Claim,
@@ -50,13 +52,14 @@ const SAVE_RETRY_MS = 1000;
 export type Stick = { x: number; z: number };
 
 export type ClientMessage =
-  | { t: "hello"; token: string; autoLock?: boolean }
-  | { t: "input"; stick: Stick | null; attack: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean }
+  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number }
+  | { t: "touch"; monster: number; rewind?: number }
   | { t: "walk"; to: Stick }
   | { t: "lock"; monster: number | null }
   | { t: "auto"; on: boolean }
   | { t: "leave"; fled: boolean }
-  | { t: "ping"; at: number };
+  | { t: "ping"; at: number; rewind?: number };
 
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> & {
   name: string;
@@ -140,15 +143,16 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false);
-    if (message.t === "ping") {
-      if (this.players.has(conn) && typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
-      return;
-    }
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true);
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
-    if (message.t === "input") steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null });
+    if ("rewind" in message && typeof message.rewind === "number") setRewind(field, player.id, message.rewind);
+    if (message.t === "ping") {
+      if (typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
+    } else if (message.t === "touch") {
+      if (typeof message.monster === "number") reportTouch(field, player.id, message.monster);
+    } else if (message.t === "input") steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null });
     else if (message.t === "walk") {
       const to = spotOf(message.to);
       if (to) steer(field, player.id, { walkTo: to, stick: null });
@@ -172,7 +176,7 @@ export class PlainsRoom<Conn> {
     this.drop(conn);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -203,6 +207,7 @@ export class PlainsRoom<Conn> {
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
     addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now));
     setAutoLock(this.field, userId, autoLock);
+    this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsent: [], unsavedExp: 0, lastSaveAt: now, bag });
     this.deps.send(conn, { t: "welcome", you: userId, now, bag });
