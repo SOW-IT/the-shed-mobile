@@ -443,7 +443,7 @@ Daniel asked for these while PR 2 was being built: "Show a sign post next to the
 - **First quest, Snail trouble:** beat 12 green snails, paid **3 SOW coins** once (gold is SOW coins, Q8). Accepting it is a tap on the card (`plains.acceptQuest`). Kills count from the room's saved milestones, so progress moves when a batch saves; the phone adds the kills not saved yet so the count moves on each kill.
 - **In The Plains:** a Quests button sits left of Leave and opens the same quest list. For 6 seconds after each of your kills, a panel on the right shows each accepted quest's count ("7 / 12 snails", then "Done! +3 coins").
 - **Schema (additive):** `plainsProfiles.quests` (optional record of `{ kills, acceptedAt, doneAt? }`) and the `coinLedger` kind `"quest"`.
-- **HUD:** on iOS the attack button keeps half its old gap from the right edge (Daniel: "not the very edge, slight padding (half of what it used to be)"); on web the four skill rings show their keys, Q, E, R and F, and light up when pressed. The keys do nothing else until skills arrive (PR 8).
+- **HUD:** the minimap sits 8 pt from the left edge, and the chat log shows 5 lines, up to 520 pt wide (Daniel: "map can go to the very left (small padding) and make the chat log bigger"). On iOS the attack button keeps half its old gap from the right edge (Daniel: "not the very edge, slight padding (half of what it used to be)"); on web the four skill rings show their keys, Q, E, R and F, and light up when pressed. The keys do nothing else until skills arrive (PR 8).
 
 ## Next agent: start here
 

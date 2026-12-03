@@ -6,4 +6,5 @@
 ### Changed
 
 - The Garden's portal to The Plains now looks like the portal inside The Plains.
+- In The Plains the minimap sits closer to the left edge and the chat log is bigger: five lines, and wider.
 - On iOS the attack button sits closer to the right edge, with half the gap it had. On web the skill rings show their keys: Q, E, R and F.

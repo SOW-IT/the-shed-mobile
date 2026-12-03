@@ -102,6 +102,8 @@ import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
 
+const PLAINS_CHAT_LINES = 5;
+
 const KEYBOARD_GAP = 8;
 
 const useKeyboardLift = (bottomInset: number) => {
@@ -2082,7 +2084,7 @@ export const WorldScreen = ({
         look={me.look}
         onLeave={() => go(WORLD_PLACE)}
         onExit={onLeave}
-        chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={3} text={tableLog.text} fresh={chatFresh} />}
+        chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
       />
     );
 

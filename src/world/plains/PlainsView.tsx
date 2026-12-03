@@ -36,6 +36,10 @@ const SPOIL_BAG_MS = 300;
 const LABEL_MS = 1500;
 const FALL_MS = 700;
 const MINIMAP = 176;
+const MINIMAP_EDGE = 8;
+const CHAT_MAX_WIDTH = 520;
+const CHAT_GAP = 12;
+const TOP_BUTTONS = 3;
 const MINIMAP_SMALL = 120;
 const CORPSE_MS = 700;
 const EXP_FEED_MS = 1500;
@@ -312,7 +316,11 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
     [stage, setAttack]
   );
 
-  const chatWidth = Math.max(0, Math.min(360, size.width - 2 * (minimap + 48)));
+  const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
+  const chatFrom = minimapLeft + minimap + CHAT_GAP;
+  const chatTo = size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8) - CHAT_GAP;
+  const chatWidth = Math.max(0, Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom));
+  const chatLeft = chatFrom + (chatTo - chatFrom - chatWidth) / 2;
   const level = me?.level ?? 1;
   const hp = me?.hp ?? 0;
   const topHp = maxHp(level);
@@ -332,8 +340,8 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
         </View>
       </GestureDetector>
 
-      {cam && view ? <Minimap map={map} cam={cam} view={view} size={minimap} top={14 + insets.top} left={14 + insets.left} onPress={() => setMapOpen(true)} /> : null}
-      <View pointerEvents="box-none" style={[styles.chat, { top: 10 + insets.top, left: (size.width - chatWidth) / 2, width: chatWidth }]} testID="plains-chat">
+      {cam && view ? <Minimap map={map} cam={cam} view={view} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} /> : null}
+      <View pointerEvents="box-none" style={[styles.chat, { top: 10 + insets.top, left: chatLeft, width: chatWidth }]} testID="plains-chat">
         {chatLog}
       </View>
 
