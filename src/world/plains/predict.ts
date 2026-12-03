@@ -1,4 +1,5 @@
-import { inBounds, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
+import { inBounds, maxHp, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
+import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 import { WALK_SPEED } from "../../../shared/world";
 
@@ -100,3 +101,6 @@ export const shownSwingAt = (swing: LocalSwing, server: number | null, now: numb
   if (server !== null && server >= swing.lastEnd - LEAD_MS) return server;
   return null;
 };
+
+export const hpWhileDrinking = (shown: Pick<SeenFighter, "hp" | "level" | "dead">, sipping: PotionId | null) =>
+  sipping === null || shown.dead ? shown.hp : Math.min(maxHp(shown.level), shown.hp + POTIONS[sipping].amount);

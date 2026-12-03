@@ -160,6 +160,7 @@ const joinedFields = {
   potions: v.record(v.string(), v.number()),
   hp: v.number(),
   skills: skillsShown,
+  visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
 };
 
 const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
@@ -172,7 +173,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), now) : maxHp(progress.level);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
 };
 
 export const joinFor = internalQuery({
@@ -238,7 +239,7 @@ const ensureProfile = async (ctx: MutationCtx, email: string, now: number) => {
 
 export const admitFor = internalMutation({
   args: { userId: v.string(), map: v.string() },
-  returns: v.union(v.object({ ...joinedFields, visit: v.number(), visits: v.array(v.object({ visit: v.number(), batch: v.number() })) }), v.null()),
+  returns: v.union(v.object({ ...joinedFields, visit: v.number() }), v.null()),
   handler: async (ctx, { userId, map }) => {
     const now = Date.now();
     const found = await joining(ctx, userId, map, now);

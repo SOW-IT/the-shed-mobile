@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { KNOCK_MS, KNOCKBACK, knockFor, SWING_MS } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { heardOwn, LEAD_MS, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
+import { heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -115,5 +115,14 @@ describe("corrections at the edges", () => {
     let own = startOwn(fighter(), 2000);
     for (let t = 2050; t <= 4000; t += 50) own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
     expect(heardOwn(own, fighter({ x: 0 }), 2400, 2000, 4000)).toBe(own);
+  });
+});
+
+describe("HP shown while a drink is on its way", () => {
+  test("the heal is added to the HP the server shows now, so damage taken while waiting still shows", () => {
+    expect(hpWhileDrinking({ hp: 20, level: 1, dead: false }, "red-potion")).toBe(50);
+    expect(hpWhileDrinking({ hp: 12, level: 1, dead: false }, "red-potion")).toBe(42);
+    expect(hpWhileDrinking({ hp: 12, level: 1, dead: false }, null)).toBe(12);
+    expect(hpWhileDrinking({ hp: 0, level: 1, dead: true }, "red-potion")).toBe(0);
   });
 });

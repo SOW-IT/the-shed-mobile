@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { OBSTACLES } from "./world";
-import { byFountain, FOUNTAIN, FOUNTAIN_EVERY_MS, hpNow, hpToKeep, nextHealAt, restAfter } from "./plainsFountain";
+import { byFountain, FOUNTAIN, FOUNTAIN_EVERY_MS, hpNow, hpToKeep, nextHealAt, restAfter, walkStaysByFountain } from "./plainsFountain";
 
 describe("the Garden fountain", () => {
   test("stands where the birdbath was, and only the Garden's counts", () => {
@@ -31,10 +31,29 @@ describe("the Garden fountain", () => {
   test("starting and stopping a rest only writes when something changes", () => {
     expect(restAfter({ hp: 20 }, 50, true, 100, 3000)).toEqual({ hp: 20, restSince: 3000 });
     expect(restAfter({}, 50, true, 100)).toBeNull();
-    expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 50_000)).toBeNull();
+    expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 50_000, 50_000, true)).toBeNull();
+    expect(restAfter({ hp: 20, restSince: 3000 }, 50, true, 3000, 3000)).toBeNull();
     expect(restAfter({ hp: 20 }, 50, false, 50_000)).toBeNull();
     expect(restAfter({ hp: 20, restSince: 0 }, 50, false, 25_000)).toEqual({ hp: 28, restSince: undefined });
     expect(restAfter({ hp: 20, restSince: 0 }, 50, false, 600_000)).toEqual({ hp: undefined, restSince: undefined });
+  });
+
+  test("a walk that leaves the circle settles the rest and starts it again on arrival", () => {
+    expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 25_000, 31_000)).toEqual({ hp: 28, restSince: 31_000 });
+    expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 600_000, 601_000)).toEqual({ hp: undefined, restSince: undefined });
+  });
+
+  test("a walk that replaces one still on its way moves the rest to the new arrival, earlier or later", () => {
+    expect(restAfter({ hp: 20, restSince: 20_000 }, 50, true, 1000, 5000, true)).toEqual({ hp: 20, restSince: 5000 });
+    expect(restAfter({ hp: 20, restSince: 5000 }, 50, true, 1000, 20_000, true)).toEqual({ hp: 20, restSince: 20_000 });
+    expect(restAfter({ hp: 20, restSince: 20_000 }, 50, false, 1000)).toEqual({ hp: 20, restSince: undefined });
+  });
+
+  test("only a walk with every point inside the circle stays by the fountain", () => {
+    const walk = { fromX: 0, fromZ: -0.9, toX: 1, toZ: -1.5, startedAt: 0 };
+    expect(walkStaysByFountain(walk)).toBe(true);
+    expect(walkStaysByFountain({ ...walk, path: [{ x: 0, z: 3 }] })).toBe(false);
+    expect(walkStaysByFountain({ ...walk, fromZ: 5 })).toBe(false);
   });
 
   test("HP kept between maps is whole, at least 1, and forgotten when full", () => {
