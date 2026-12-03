@@ -23,6 +23,7 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
+import { POTIONS_LIFT, POTIONS_RIGHT, potionsLifted } from "./hudLayout";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -469,7 +470,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, onChat, backAsked = 
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
       </TapBox>
 
-      <View pointerEvents="box-none" style={[styles.potions, { right: 148 + rightEdge, bottom: 22 + insets.bottom }]}>
+      <View pointerEvents="box-none" style={[styles.potions, { right: POTIONS_RIGHT + rightEdge, bottom: (potionsLifted(size.width, rightEdge) ? POTIONS_LIFT : 0) + 22 + insets.bottom }]} testID="plains-potions">
         <TapBox
           onPress={(event) => {
             if (Platform.OS === "web" && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -594,6 +595,7 @@ const SKILL_KEYS = SKILL_RINGS.map((spot) => spot.key);
 const byAttackKey = (event: unknown) => typeof event === "object" && event !== null && "key" in event && event.key === " ";
 const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
+
 const SKILL_EDGE = 6;
 
 const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look }) => {
