@@ -6,6 +6,7 @@ import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, hud } from "../palette";
+import { TapBox } from "./TapBox";
 
 const WIDE = 640;
 
@@ -41,9 +42,9 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, onClose }: Pr
           <Text style={styles.title} accessibilityRole="header">
             {intro ? "The Plains" : "Quests"}
           </Text>
-          <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="quest-card-close">
+          <TapBox box={styles.close} look={styles.closeIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="quest-card-close">
             <Ionicons name="close" size={20} color={garden.ink} />
-          </Pressable>
+          </TapBox>
         </View>
         <ScrollView contentContainerStyle={[styles.body, wide ? styles.bodyWide : null]}>
           {intro ? (
@@ -98,9 +99,9 @@ const QuestRow = ({ id, saved, unsaved, ready, onAccept }: RowProps) => {
       </View>
       <Text style={styles.text}>{questGoal(id)}.</Text>
       {progress === null ? (
-        <Pressable style={styles.accept} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
+        <TapBox box={styles.acceptBox} look={styles.accept} dim={!ready} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
           <Text style={styles.acceptText}>Accept</Text>
-        </Pressable>
+        </TapBox>
       ) : (
         <View style={styles.progressRow}>
           <View style={styles.track}>
@@ -126,7 +127,8 @@ const styles = StyleSheet.create({
   cardWide: { maxWidth: 720 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
-  close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10, marginTop: -8, marginBottom: -8 },
+  close: { marginRight: -10, marginTop: -8, marginBottom: -8 },
+  closeIcon: { alignItems: "center", justifyContent: "center" },
   body: { gap: 14 },
   bodyWide: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
   column: { flex: 1 },
@@ -142,7 +144,8 @@ const styles = StyleSheet.create({
   mapHeading: { color: garden.ink, fontSize: 12, fontWeight: "800", opacity: 0.75, marginTop: 4 },
   reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
   rewardText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },
-  accept: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
+  acceptBox: { alignSelf: "flex-start" },
+  accept: { justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
   acceptText: { color: hud.onAccent, fontWeight: "800" },
   progressRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: hud.primarySoft, overflow: "hidden" },

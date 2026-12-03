@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PLAINS, PLAINS_MAPS, recommendedLabel, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
+import { TapBox } from "./TapBox";
 
 type Spot = { id: "garden" | PlainsMap; title: string; level: string | null; x: number; y: number };
 
@@ -36,9 +37,9 @@ export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | n
           <Text style={styles.title} accessibilityRole="header">
             World map
           </Text>
-          <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="world-map-close">
+          <TapBox box={styles.close} look={styles.closeIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="world-map-close">
             <Ionicons name="close" size={20} color={garden.ink} />
-          </Pressable>
+          </TapBox>
         </View>
         <View style={styles.board}>
           <View style={styles.forestGround} />
@@ -93,7 +94,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
-  close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10, marginTop: -8, marginBottom: -8 },
+  close: { marginRight: -10, marginTop: -8, marginBottom: -8 },
+  closeIcon: { alignItems: "center", justifyContent: "center" },
   board: { width: WIDTH, height: HEIGHT, borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden" },
   path: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.mapPath, borderWidth: 1, borderColor: colours.mapEdge },
   spotWrap: { position: "absolute", width: 120, alignItems: "center" },
