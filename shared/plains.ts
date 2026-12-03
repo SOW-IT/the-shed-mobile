@@ -423,11 +423,18 @@ const rollBetween = (share: number, low: number, high: number) => low + Math.flo
 
 type Armed = { gear?: unknown };
 
-export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => {
+/**
+ * One sword roll, for a swing (share 1) and for each skill (its share), so
+ * the phone and the room can't work them out differently. The roll is a hash
+ * of who, what and the monster's HP, so both get the same number.
+ */
+const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number) => {
   const { min, max } = swordDamage(fighter.level, gearSeen(fighter.gear).sword);
-  const roll = rollBetween(hashShare(`sword:${fighter.id}:${monster.id}:${monster.hp}`), min, max);
-  return Math.max(1, Math.round(roll * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
+  const roll = rollBetween(hashShare(`${prefix}:${fighter.id}:${monster.id}:${monster.hp}`), min, max);
+  return Math.max(1, Math.round(roll * share * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
 };
+
+export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => weaponRoll(fighter, monster, "sword", 1);
 
 export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
@@ -435,11 +442,8 @@ export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed,
   return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
 };
 
-export const skillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, skill: SkillId, level: number) => {
-  const { min, max } = swordDamage(fighter.level, gearSeen(fighter.gear).sword);
-  const roll = rollBetween(hashShare(`${skill}:${fighter.id}:${monster.id}:${monster.hp}`), min, max);
-  return Math.max(1, Math.round(roll * damageShare(skill, level) * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
-};
+export const skillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, skill: SkillId, level: number) =>
+  weaponRoll(fighter, monster, skill, damageShare(skill, level));
 
 export const castLasts = (skill: SkillId) => (skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
 

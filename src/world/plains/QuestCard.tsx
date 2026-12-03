@@ -19,7 +19,7 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the red potion to drink one (Wilfred sells 5 for 1 coin), or rest by the Garden fountain." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
   { icon: "alert-circle", text: "A signpost stands by the portal into each map. A gold ! means a quest is waiting; it turns grey once you accept it." },
-  { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills from the Skills button, then use them with Q, E, R and F." : "You get a skill point each level. Learn skills from the Skills button, then use them from the rings by the sword button." },
+  { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills from the Skills button, then use them with Q, E and R." : "You get a skill point each level. Learn skills from the Skills button, then use them from the rings by the sword button." },
 ];
 
 type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; onClose: () => void };

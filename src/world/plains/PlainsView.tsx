@@ -1279,7 +1279,8 @@ const styles = StyleSheet.create({
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   skillBox: { position: "absolute", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  skillKeyCorner: { position: "absolute", left: 2, top: -1, fontSize: 10 },
+  // A filled ring's key sits in a pill outside its top-left edge, readable at 1x (Plains QA on #762).
+  skillKeyCorner: { position: "absolute", left: -7, top: -7, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, fontSize: 11, textAlign: "center", opacity: 1 },
   badge: { position: "absolute", top: -4, right: -4, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, overflow: "hidden", backgroundColor: colours.hp, color: hud.card, fontSize: 11, fontWeight: "900", textAlign: "center" },
   skillRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
