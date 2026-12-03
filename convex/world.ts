@@ -155,11 +155,11 @@ const stateOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
     .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
     .unique();
 
-export const byFountainNow = async (ctx: Ctx, email: string) => {
+export const fountainArrival = async (ctx: Ctx, email: string, now: number) => {
   const member = await memberByEmail(ctx, email);
-  if (!member || placeOf(member) !== WORLD_PLACE) return false;
+  if (!member || placeOf(member) !== WORLD_PLACE) return null;
   const state = await stateOf(ctx, member._id);
-  return state !== null && byFountain(WORLD_PLACE, { x: state.toX, z: state.toZ });
+  return state && byFountain(WORLD_PLACE, { x: state.toX, z: state.toZ }) ? Math.max(now, posAt(state, now).arrivesAt) : null;
 };
 
 const pingOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>

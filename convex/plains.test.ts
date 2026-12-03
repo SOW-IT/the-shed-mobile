@@ -274,6 +274,15 @@ describe("HP between maps and the fountain", () => {
     await save({ ...claim(4), hp: 12 });
     expect((await profileRow(t))?.hp).toBe(12);
     expect((await profileRow(t))?.restSince).toBeGreaterThanOrEqual(before);
+    await anna.mutation(api.world.move, { toX: 0, toZ: 5 });
+    later(60_000);
+    await save({ ...claim(5), hp: 50 });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    const walkStarted = Date.now();
+    await save({ ...claim(6), hp: 10 });
+    expect((await profileRow(t))?.restSince).toBeGreaterThan(walkStarted);
   });
 
   test("a poke that moves you out of the Garden settles the rest", async () => {

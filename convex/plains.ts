@@ -10,7 +10,7 @@ import { env } from "./environment";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
-import { byFountainNow, memberByEmail, placeOf, requireMe } from "./world";
+import { fountainArrival, memberByEmail, placeOf, requireMe } from "./world";
 import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 
@@ -81,7 +81,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     progress = gainExp(progress, questExp(id));
   }
   const keptHp = claim.hp === undefined ? undefined : hpToKeep(claim.hp, maxHp(progress.level));
-  const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? ((await byFountainNow(ctx, email)) ? now : undefined));
+  const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
   const questLevelled = progress.level > after.level;
   const kept = claim.died || questLevelled ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
   const next = {
