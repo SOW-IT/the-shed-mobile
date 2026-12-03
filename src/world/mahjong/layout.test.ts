@@ -90,6 +90,51 @@ describe("the discard piles", () => {
     expect(acrossRows(13)).toEqual({ perRow: 7, rows: 2 });
   });
 
+  it("lays B's and your discards in one row sideways, and the middle gets the height they gave up", () => {
+    expect(acrossRows(13, 1)).toEqual({ perRow: 13, rows: 1 });
+    expect(acrossRows(0, 1)).toEqual({ perRow: 1, rows: 1 });
+    // An iPhone 15 Pro on its side (inside the Dynamic Island's insets) and an iPhone SE, the table below the top bar and above your row.
+    for (const [width, height, region] of [[734, 393, 200], [667, 375, 190]]) {
+      const sideways = tableLayout(width, height, true);
+      const cap = pileCap(sideways, sideways.hand);
+      const twoRows = { ...sideways, sideways: false };
+      // A full end-of-hand: the wall ran out, about 24 let go by everyone.
+      const s = pileSizes({ layout: sideways, height: region, counts: counts(24), cap });
+      const before = pileSizes({ layout: twoRows, height: region, counts: counts(24), cap });
+      expect(s.acrossHeight).toBe(acrossHeightOf(s.across, 1));
+      expect(24 * s.across + 23 * RIVER_GAP).toBeLessThanOrEqual(sideways.centre);
+      expect(s.across).toBeGreaterThanOrEqual(18);
+      expect(s.across).toBeGreaterThanOrEqual(before.across);
+      expect(s.side).toBeGreaterThan(before.side);
+      expect(s.middle).toBeGreaterThan(before.middle);
+    }
+  });
+
+  it("stands A's and C's discards upright when they face you, in the same columns from their own seat", () => {
+    const box = { width: 105, height: 100 };
+    const tall = Math.round(20 * TILE_TALL);
+    // Upright, each tile is 20 wide and 27 tall: three to a column in 100.
+    expect([0, 1, 2, 3].map((i) => sideSpot(i, 20, box, "left", "me"))).toEqual([{ x: 0, y: 0 }, { x: 0, y: tall + RIVER_GAP }, { x: 0, y: 2 * (tall + RIVER_GAP) }, { x: 20 + RIVER_GAP, y: 0 }]);
+    expect(sideSpot(0, 20, box, "right", "me")).toEqual({ x: box.width - 20, y: box.height - tall });
+    // A column of upright tiles holds fewer than one of turned tiles, a row more: the fit is checked both ways.
+    expect(sideFit(12, 235, 104, "me")).toBeGreaterThan(0);
+    for (const facing of ["me", "owner"] as const) {
+      const size = sideFit(24, 235, 134, facing);
+      const spots = Array.from({ length: 24 }, (_, i) => sideSpot(i, size, { width: 235, height: 134 }, "left", facing));
+      const foot = facing === "me" ? { w: size, h: Math.round(size * TILE_TALL) } : { w: Math.round(size * TILE_TALL), h: size };
+      for (const at of spots) {
+        expect(at.x + foot.w).toBeLessThanOrEqual(235);
+        expect(at.y + foot.h).toBeLessThanOrEqual(134);
+      }
+    }
+  });
+
+  it("makes the wall bigger sideways, where B's and your piles are one row", () => {
+    expect(tableLayout(734, 393, true).wall).toBeGreaterThan(tableLayout(734, 393, false).wall);
+    expect(tableLayout(734, 393, true).wall).toBeGreaterThanOrEqual(110);
+    expect(tableLayout(667, 375, true).wall).toBeGreaterThanOrEqual(100);
+  });
+
   it("runs A's discards down from the top and C's up from the bottom, each starting at their own seat", () => {
     const box = { width: 105, height: 100 };
     const a = [0, 1, 2, 3].map((i) => sideSpot(i, 20, box, "left"));

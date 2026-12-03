@@ -178,7 +178,10 @@ export const MahjongLayer = ({
   useEffect(() => {
     offered.current = bot !== null && dismissed !== botKey ? botKey : null;
   });
-  const [previewAt] = useState(() => serverNow());
+  // Each preview's clock starts as it opens, so its turn starts with the whole of its time.
+  const [previewClock, setPreviewClock] = useState(() => ({ preview, at: serverNow() }));
+  if (previewClock.preview !== preview) setPreviewClock({ preview, at: serverNow() });
+  const previewAt = previewClock.at;
   const shownPreview = preview ? previewTable(preview, previewAt) : null;
   const move = (m: Move) => {
     if (busy) return;
@@ -265,7 +268,7 @@ export const MahjongLayer = ({
           table="mahjong-a"
           seats={shownPreview.seats}
           hand={shownPreview.hand}
-          settled={null}
+          settled={shownPreview.settled}
           handNo={shownPreview.handNo}
           mySeat={shownPreview.mySeat}
           people={people}

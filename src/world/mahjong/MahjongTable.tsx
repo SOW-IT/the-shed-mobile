@@ -15,20 +15,20 @@ import { glass, hud, mahjong as m } from "../palette";
 import { blurBehind, itemStyle, popStyle, scrimStyle, useOverlayClock } from "../Overlays";
 import { Row, Toggle } from "../SettingsPanel";
 import { SeatFace } from "./Faces";
-import { claimChoices, claimUses, coinsWords, dealtCount, firstClaim, handRows, INTRO, introElapsed, faanLine, leaveQuestion, resultTitle, roundWords, secondsLeft, tileLabel, windBadge, windWords, zoomShown } from "./tableWords";
+import { claimChoices, claimUses, coinsWords, dealtCount, firstClaim, handRows, INTRO, introElapsed, faanLine, leaveQuestion, resultTitle, roundWords, tileLabel, windBadge, windWords, zoomShown } from "./tableWords";
 import { Tile, TILE_RATIO, TileLabels } from "./Tile";
 import { pointsOnly } from "@shared/mahjong/coins";
 import { Arrive, Glow, Punch, useBeat } from "./Motion";
 import type { SharedValue } from "react-native-reanimated";
 import { Intro } from "./Intro";
-import { useTicking } from "./clock";
 import { handInTwoRows, useBatterySaver, useWorldSetting } from "../settings";
 import type { MahjongSeatView } from "./useMahjong";
-import { ACROSS_PLATE, ACROSS_SEAT_HEIGHT, acrossHeightOf, acrossRows, CENTRE, DRAWN_GAP, HAND_GAP, isSideways, MELD_GAP, meldHalves, meldLength, meldOrder, meldRun, meldSize, meldSizeSideways, PAD, pileCap, pileSizes, RIVER_GAP, ROW_GAP, ROW_PLATE, rowFit, SIDE_COLUMN, sideSpot, TABLE_GAP, tableLayout, type PileCounts } from "./layout";
+import { ACROSS_PLATE, ACROSS_SEAT_HEIGHT, acrossHeightOf, acrossRows, acrossRowsOf, type AcrossRows, CENTRE, DRAWN_GAP, HAND_GAP, isSideways, MELD_GAP, meldHalves, meldLength, meldOrder, meldRun, meldSize, meldSizeSideways, PAD, pileCap, pileSizes, RIVER_GAP, ROW_GAP, ROW_PLATE, rowFit, SIDE_COLUMN, sideSpot, TABLE_GAP, tableLayout, type PileCounts, type SideFacing } from "./layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { slideAction, slideSoFar, startsScrub, startsSlide, tapPick, tileUnder, turnBox, turnMove, turnPoint, type TileRect, type Turn } from "./tap";
 import { drawnTurned, turnedInsets } from "./turned";
 import { TableWall } from "./TableWall";
+import { TurnRing } from "./TurnRing";
 import { backTaken, dealtSoFar, frontSpot, frontTaken, stackOffset, WALL_TILES } from "./wall";
 import { domNode } from "@/lib/webOnly";
 
@@ -218,15 +218,21 @@ const THROW_MS = 320;
 const LIFT_ROOM = 0.2;
 /** Between your plate and melds and your hand: tight, so the discards get the room. */
 const MINE_GAP = 2;
+/**
+ * Above the table: the pop-ups, the result, the callout, the options and the chat. The middle row (the wall) has a zIndex
+ * so a drawn tile flies over the piles, and sideways the top bar has one too; on iOS the views between them are
+ * flattened away, so those zIndexes compete with the pop-ups at the top, and a pop-up without one went under the wall.
+ */
+const OVER = 10;
 
 const riverLabel = (name: string, count: number) => `${name === "You" ? "Your" : `${name}'s`} discards, ${count} ${count === 1 ? "tile" : "tiles"}. Show them bigger`;
 
 const isLast = (lastDiscard: RiverProps["lastDiscard"], index: number, tile: number) => lastDiscard !== null && lastDiscard.seat === index && lastDiscard.tile === tile;
 
-/** B's or your discards in the order they were let go, in two rows, the newest lit. */
-const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, thrownFrom, thrownScale }: RiverProps & { size: number; width: number; height: number; thrownFrom: { x: number; y: number }; thrownScale: number }) => {
+/** B's or your discards in the order they were let go, in two rows (one sideways), the newest lit. */
+const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, rows: most, thrownFrom, thrownScale }: RiverProps & { size: number; width: number; height: number; rows: AcrossRows; thrownFrom: { x: number; y: number }; thrownScale: number }) => {
   const shown = seat.discards.filter((d) => !d.taken);
-  const { perRow } = acrossRows(shown.length);
+  const { perRow } = acrossRows(shown.length, most);
   const rows = [shown.slice(0, perRow), shown.slice(perRow)].filter((row) => row.length > 0);
   return (
     <Pressable onPress={() => onOpen(index)} accessibilityRole="button" accessibilityLabel={riverLabel(name, shown.length)} testID={`mahjong-river-${index}`} style={[styles.river, { width, height }, from && styles.riverFrom]}>
@@ -247,14 +253,14 @@ const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size,
   );
 };
 
-/** A's discards running down their columns (from the top), or C's running up (from the bottom), the newest lit. */
-const SideRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, side, reach }: RiverProps & { size: number; width: number; height: number; side: "left" | "right"; /** How far the seat is from the pile, for the discard's flight. */ reach: number }) => {
+/** A's discards running down their columns (from the top), or C's running up (from the bottom), the newest lit; facing you (upright), or turned to their seat. */
+const SideRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, side, facing, reach }: RiverProps & { size: number; width: number; height: number; side: "left" | "right"; facing: SideFacing; /** How far the seat is from the pile, for the discard's flight. */ reach: number }) => {
   const shown = seat.discards.filter((d) => !d.taken);
-  const turn = side === "left" ? 90 : -90;
+  const turn = facing === "me" ? 0 : side === "left" ? 90 : -90;
   return (
     <Pressable onPress={() => onOpen(index)} accessibilityRole="button" accessibilityLabel={riverLabel(name, shown.length)} testID={`mahjong-river-${index}`} style={[styles.sideRiver, { width, height }, from && styles.riverFrom]}>
       {shown.map((d, i) => {
-        const at = sideSpot(i, size, { width, height }, side);
+        const at = sideSpot(i, size, { width, height }, side, facing);
         return (
           <View key={d.tile} style={[styles.spot, { left: at.x, top: at.y }]}>
             {isLast(lastDiscard, index, d.tile) ? (
@@ -277,7 +283,7 @@ const Zoom = ({ seat, index, name, hand, lastDiscard, width, concealed, meldSeat
   return (
     <View style={styles.resultWrap} testID="mahjong-zoom">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="mahjong-zoom-backdrop" />
-      <View style={styles.result}>
+      <View style={styles.result} testID="mahjong-zoom-card">
         <View style={[styles.zoomHead, styles.zoomHeadPad]}>
           <Text
             style={[styles.resultTitle, styles.zoomTitle]}
@@ -360,30 +366,6 @@ const Status = ({ wallLeft, roundWind, forCoins, minFaan }: { wallLeft: number |
     </View>
   </View>
 );
-
-/**
- * The clock, lying over the top of the chat log rather than taking a row of
- * its own: a bar across the log's top edge that runs down from the right,
- * and the seconds in a small tag at its right end, over the end of the
- * oldest line (the newest is at the log's foot). Whose clock it is shows on
- * the table (the lit seat, or your claim chips) and is read out with it.
- */
-const Timer = ({ deadline, total, serverNow, who, mine, compact = false }: { deadline: number; total: number; serverNow: () => number; who: string; mine: boolean; compact?: boolean }) => {
-  // Its own clock: the bar and the seconds move on, and nothing else at the table renders for them.
-  const now = useTicking(serverNow);
-  const left = Math.max(0, Math.min(1, (deadline - now) / total));
-  const seconds = secondsLeft(deadline, now);
-  return (
-    <View style={[styles.timer, compact && styles.timerCompact]} pointerEvents="none" accessible accessibilityLabel={`${seconds} seconds left, ${who}`} accessibilityLiveRegion={mine && seconds <= 3 ? "polite" : "none"} testID="mahjong-timer">
-      <View style={styles.timerTrack}>
-        <View style={[styles.timerFill, mine && styles.timerFillMine, { width: `${left * 100}%` }]} />
-      </View>
-      <View style={styles.timerTag}>
-        <Text style={[styles.timerSeconds, mine && styles.timerMine]} testID="mahjong-timer-seconds">{`${seconds}s`}</Text>
-      </View>
-    </View>
-  );
-};
 
 /** A chip's look: the table's default, the primary choice, a claim (Pong, Chow, Kong), a win (Hu) or a pass. */
 type Tone = "default" | "primary" | "claim" | "win" | "pass";
@@ -685,8 +667,8 @@ const Backs = ({ count, width, room }: { count: number; width: number; room: num
 };
 
 /** The table's options, built like the World's settings: a glass card of rows with switches. */
-const TableOptions = ({ open, top, right, width, twoRows, rowsMatter, labels, landscape, onRows, onLabels, onLandscape, onClose }: { open: boolean; top: number; right: number; width: number; twoRows: boolean; rowsMatter: boolean; labels: boolean; landscape: boolean; onRows: (on: boolean) => void; onLabels: (on: boolean) => void; onLandscape: (on: boolean) => void; onClose: () => void }) => {
-  const overlay = useOverlayClock(open, 4);
+const TableOptions = ({ open, top, right, width, twoRows, rowsMatter, labels, landscape, facingMe, onRows, onLabels, onLandscape, onFacingMe, onClose }: { open: boolean; top: number; right: number; width: number; twoRows: boolean; rowsMatter: boolean; labels: boolean; landscape: boolean; facingMe: boolean; onRows: (on: boolean) => void; onLabels: (on: boolean) => void; onLandscape: (on: boolean) => void; onFacingMe: (on: boolean) => void; onClose: () => void }) => {
+  const overlay = useOverlayClock(open, 5);
   const close = useRef<ViewInstance | null>(null);
   useEscape(onClose);
   // Keyboard focus moves into the panel when it opens (the table behind is inert meanwhile; see MahjongTable).
@@ -695,7 +677,7 @@ const TableOptions = ({ open, top, right, width, twoRows, rowsMatter, labels, la
   }, [open, overlay.mounted]);
   if (!overlay.mounted) return null;
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={open ? "box-none" : "none"}>
+    <View style={[StyleSheet.absoluteFill, styles.over]} pointerEvents={open ? "box-none" : "none"}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close table options" testID="mahjong-options-close">
         <Animated.View style={[StyleSheet.absoluteFill, styles.optionsScrim, scrimStyle(overlay)]} />
       </Pressable>
@@ -725,7 +707,11 @@ const TableOptions = ({ open, top, right, width, twoRows, rowsMatter, labels, la
               <Toggle on={twoRows} label="Bigger hand in two rows" onChange={onRows} testID="mahjong-option-rows" />
             </Row>
           ) : null}
-          <Row icon="🔢" title="Numbers on tiles" note="1–9, E S W N, C F P" style={itemStyle(overlay, 3)}>
+          <Row icon="🧭" title="Side players' tiles face me" note="Off: turned to their seats" style={itemStyle(overlay, 3)}>
+            <Toggle on={facingMe} label="Side players' tiles face me" onChange={onFacingMe} testID="mahjong-option-side-tiles" />
+            <View collapsable={false} style={styles.marker} testID={facingMe ? "mahjong-side-tiles-me" : "mahjong-side-tiles-owner"} />
+          </Row>
+          <Row icon="🔢" title="Numbers on tiles" note="1–9, E S W N, C F P" style={itemStyle(overlay, 4)}>
             <Toggle on={labels} label="Numbers and letters on tiles" onChange={onLabels} testID="mahjong-option-labels" />
           </Row>
         </View>
@@ -904,6 +890,7 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
   const screenHeight = space?.height ?? window_.height;
   const [rows, setRows] = useWorldSetting("mahjongRows");
   const [labels, setLabels] = useWorldSetting("mahjongLabels");
+  const [facing, setFacing] = useWorldSetting("mahjongSideTiles");
   const [options, setOptions] = useState(false);
   const column = useRef<ViewInstance | null>(null);
   const optionsButton = useRef<ViewInstance | null>(null);
@@ -1028,9 +1015,9 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
   const region = Math.max(0, tableHeight - (sideways ? 0 : ACROSS_SEAT_HEIGHT) - TABLE_GAP);
   const shown = (i: number) => hand.seats[i].discards.filter((d) => !d.taken).length;
   const counts: PileCounts = { mine: shown(viewer), across: shown(across), left: shown(left), right: shown(right) };
-  const piles = pileSizes({ layout, height: region, counts, cap: pileCap(layout, handSize) });
+  const piles = pileSizes({ layout, height: region, counts, cap: pileCap(layout, handSize), facing });
   // Within a hand the discards only ever shrink, so a claimed tile leaving a pile never makes the rest jump bigger.
-  const sizesKey = `${handNo}:${layout.width}:${region}`;
+  const sizesKey = `${handNo}:${layout.width}:${region}:${facing}`;
   const [kept, setKept] = useState<Sizes | null>(null);
   const floor = kept?.key === sizesKey ? kept : null;
   const sizes = { across: Math.min(piles.across, floor?.across ?? Infinity), side: Math.min(piles.side, floor?.side ?? Infinity) };
@@ -1051,7 +1038,8 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
     AccessibilityInfo.announceForAccessibility("Your turn");
   }, [turnKey]);
   // B's pile and yours take the height of the size they're drawn at (it may be kept smaller than this split's), and the middle the rest.
-  const acrossHeight = acrossHeightOf(sizes.across);
+  const pileRows = acrossRowsOf(sideways);
+  const acrossHeight = acrossHeightOf(sizes.across, pileRows);
   const middle = Math.max(0, region - 2 * acrossHeight - 2 * TABLE_GAP);
   // The wall's size: CENTRE on a phone, bigger on a big screen, never taller than the middle of the table.
   const wallAt = Math.max(CENTRE, Math.min(layout.wall, middle - 4));
@@ -1114,8 +1102,9 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
   const subtitle = `Hand ${handNo}`;
   const timerWho = stage.kind === "claim" ? (choices ? "Claim?" : "Claims") : active === null ? "" : active === mySeat ? "You" : names[active];
   const headerBottom = top + (sideways ? 50 : 38);
+  // The countdown is a ring in the middle of the wall (Daniel, 3 Dec 2026), upright and sideways alike.
   const timer =
-    deadline === null ? null : <Timer deadline={deadline} total={(stage.kind === "claim" ? claimSeconds : turnSeconds) * 1000} serverNow={serverNow} who={timerWho} mine={myTurn || choices !== null} compact={sideways} />;
+    deadline === null ? null : <TurnRing deadline={deadline} total={(stage.kind === "claim" ? claimSeconds : turnSeconds) * 1000} serverNow={serverNow} who={timerWho} mine={myTurn || choices !== null} wall={wallAt} calm={calm} />;
   // B's seat: across the top of the table, or sideways in the top bar between the title and the buttons.
   const acrossSeat = (
     <View style={[styles.acrossSeat, sideways && styles.acrossSeatBar]} onLayout={sideways ? (e) => setBarRoom(Math.floor(e.nativeEvent.layout.width)) : undefined} testID={`mahjong-player-${across}`}>
@@ -1151,7 +1140,6 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
           </View>
           {sideways ? acrossSeat : null}
           <Status wallLeft={intro_ ? null : hand.wallLeft} roundWind={hand.roundWind} forCoins={forCoins} minFaan={minFaan} />
-          {sideways && timer ? <View style={styles.timerInBar}>{timer}</View> : null}
           {mySeat === null ? (
             <View style={styles.watchPill} testID="mahjong-watch-pill">
               <Ionicons name="eye" size={13} color={m.text} />
@@ -1182,13 +1170,20 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
             <View style={[styles.region, { height: region }]}>
               {sideSeat(left, 90)}
               <View style={[styles.centreColumn, { width: layout.centre }]}>
-                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(across)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.across} thrownScale={1.15} />}
+                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(across)} size={sizes.across} width={layout.centre} height={acrossHeight} rows={pileRows} thrownFrom={fromSeat.across} thrownScale={1.15} />}
                 <View style={[styles.middle, { height: middle }]}>
-                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(left)} size={sizes.side} width={layout.sideWidth} height={middle} side="left" reach={sideReach} />}
-                  <View style={[styles.centreBox, { width: layout.wall }]}>{intro_ ? null : tableWall(wallAt)}</View>
-                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(right)} size={sizes.side} width={layout.sideWidth} height={middle} side="right" reach={sideReach} />}
+                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(left)} size={sizes.side} width={layout.sideWidth} height={middle} side="left" facing={facing} reach={sideReach} />}
+                  <View style={[styles.centreBox, { width: layout.wall }]}>
+                    {intro_ ? null : tableWall(wallAt)}
+                    {intro_ || !timer ? null : (
+                      <View style={styles.ringAt} pointerEvents="none">
+                        {timer}
+                      </View>
+                    )}
+                  </View>
+                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(right)} size={sizes.side} width={layout.sideWidth} height={middle} side="right" facing={facing} reach={sideReach} />}
                 </View>
-                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(viewer)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.mine} thrownScale={Math.max(1.15, handSize / Math.max(1, sizes.across))} />}
+                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(viewer)} size={sizes.across} width={layout.centre} height={acrossHeight} rows={pileRows} thrownFrom={fromSeat.mine} thrownScale={Math.max(1.15, handSize / Math.max(1, sizes.across))} />}
               </View>
               {sideSeat(right, -90)}
               {/* Over your own pile, across the table's whole width (not just its centre, where A's and C's newest discards are), so even on an iPhone SE the big chips fit in one row. */}
@@ -1205,11 +1200,6 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
             </View>
           ) : null}
         </View>
-        {timer && !sideways ? (
-          <View style={[styles.timerAt, { top: headerBottom }]} pointerEvents="none">
-            {timer}
-          </View>
-        ) : null}
         <View style={[styles.mine, { paddingBottom: bottomRoom }, inRow && styles.mineRow]} onLayout={(e) => setMineHeight(Math.ceil(e.nativeEvent.layout.height))}>
           <View style={[styles.mineTop, inRow ? styles.mineTopRow : { minHeight: mineTopHeight }]}>
             <View style={[styles.myPlate, sideways && styles.myPlateSideways, active === viewer && styles.seatActive]} accessible accessibilityLabel={`${names[viewer]}, ${windWords(hand.seats[viewer].wind)}${viewer === hand.dealer ? ", dealer" : ""}, ${forCoins ? "coins" : "points"} ${coinsWords(seats[viewer].net)}`} testID="mahjong-plate-bottom">
@@ -1289,14 +1279,14 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
       ) : null}
       {sideways && chatOpen ? (
         // Tapping the table closes the chat. It sits under the chat log, so the log still scrolls and its lines still open (the World's chat bar is above both).
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCloseChat} accessibilityRole="button" accessibilityLabel="Close chat" testID="mahjong-chat-close" />
+        <Pressable style={[StyleSheet.absoluteFill, styles.over]} onPress={onCloseChat} accessibilityRole="button" accessibilityLabel="Close chat" testID="mahjong-chat-close" />
       ) : null}
       {sideways && chatOpen ? (
         <View style={[styles.chatOver, { top: headerBottom, left: edgeLeft + PAD }]} pointerEvents="box-none" testID="mahjong-chat-log">
           {chatLog}
         </View>
       ) : null}
-      <TableOptions open={options} top={headerBottom} right={14 + edgeRight} width={screenWidth} twoRows={twoRows} rowsMatter={!layout.oneRow} labels={labels === "on"} landscape={forced} onRows={(on) => setRows(on ? "two" : "one")} onLabels={(on) => setLabels(on ? "on" : "off")} onLandscape={onLandscape} onClose={() => setOptions(false)} />
+      <TableOptions open={options} top={headerBottom} right={14 + edgeRight} width={screenWidth} twoRows={twoRows} rowsMatter={!layout.oneRow} labels={labels === "on"} landscape={forced} facingMe={facing === "me"} onRows={(on) => setRows(on ? "two" : "one")} onLabels={(on) => setLabels(on ? "on" : "off")} onLandscape={onLandscape} onFacingMe={(on) => setFacing(on ? "me" : "owner")} onClose={() => setOptions(false)} />
     </View>
     </TileLabels.Provider>
   );
@@ -1316,6 +1306,7 @@ const styles = StyleSheet.create({
   watchText: { fontFamily: fonts.display, fontSize: 13, color: m.text },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: m.chip },
   pressed: { opacity: 0.7 },
+  over: { zIndex: OVER },
   table: { flex: 1, paddingHorizontal: PAD },
   acrossSeat: { height: ACROSS_SEAT_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   // Not clipped, so B's bubble can hang below the bar over the table (their melds are sized to fit beside the plate).
@@ -1328,7 +1319,7 @@ const styles = StyleSheet.create({
   offscreen: { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 },
   turnGlow: { position: "absolute", top: -3, left: -3, right: -3, bottom: -3, backgroundColor: m.litSoft, borderWidth: 2, borderColor: m.lit, boxShadow: `0 0 12px 3px ${m.lit}` },
   chatLog: { paddingHorizontal: PAD, minHeight: 8 },
-  chatOver: { position: "absolute", maxWidth: 420, padding: 6, borderRadius: 14, backgroundColor: m.timerBacking },
+  chatOver: { position: "absolute", zIndex: OVER, maxWidth: 420, padding: 6, borderRadius: 14, backgroundColor: m.timerBacking },
   handRows: { gap: 4, justifyContent: "flex-end", borderRadius: 14, borderWidth: 2, borderColor: "transparent", marginHorizontal: -4, paddingHorizontal: 2, paddingBottom: 2 },
   sideHead: { alignItems: "center", gap: 2, padding: 3, borderRadius: 10, alignSelf: "stretch" },
   sideText: { alignItems: "center" },
@@ -1358,7 +1349,9 @@ const styles = StyleSheet.create({
   meldDown: { alignItems: "center", gap: 1 },
   // Over the piles round it, so a tile drawn off the wall flies over them.
   middle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: TABLE_GAP, zIndex: 2 },
-  centreBox: { alignItems: "center" },
+  centreBox: { alignItems: "center", justifyContent: "center" },
+  // Over the wall's stacks and a tile flying off them: the ring is never under a table tile.
+  ringAt: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", zIndex: 4 },
   introOver: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   river: { gap: RIVER_GAP, justifyContent: "center", borderRadius: 6, alignItems: "center" },
   riverRow: { flexDirection: "row", gap: RIVER_GAP, justifyContent: "center" },
@@ -1371,20 +1364,11 @@ const styles = StyleSheet.create({
   statusBack: { width: 7, height: 10, borderRadius: 2, backgroundColor: m.backOrange, borderWidth: StyleSheet.hairlineWidth, borderColor: m.backOrangeEdge, marginRight: 4 },
   statusCount: { color: m.text, fontVariant: ["tabular-nums"] },
   centreCoins: { color: m.win },
-  timerAt: { position: "absolute", left: PAD, right: PAD },
-  timer: { alignItems: "flex-end" },
-  timerCompact: { width: 56 },
-  timerInBar: { justifyContent: "center" },
-  timerTrack: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: m.timerBacking, overflow: "hidden", alignItems: "flex-end" },
-  timerFill: { height: 4, borderRadius: 2, backgroundColor: m.muted },
-  timerFillMine: { backgroundColor: m.lit },
-  timerTag: { marginTop: 2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 9, backgroundColor: m.timerBacking },
-  timerSeconds: { fontFamily: fonts.display, fontSize: 13, color: m.text, fontVariant: ["tabular-nums"] },
-  timerMine: { color: m.lit },
-  zoomArea: { position: "absolute", left: 0, right: 0, top: 0 },
+  zoomArea: { position: "absolute", left: 0, right: 0, top: 0, zIndex: OVER },
   zoomHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   zoomHeadPad: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
-  zoomScroll: { flexGrow: 0 },
+  // It shrinks to the card, which is at most 80% of the room above your pile, and scrolls: sideways that room is short.
+  zoomScroll: { flexGrow: 0, flexShrink: 1 },
   zoomBody: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
   zoomLabel: { fontSize: 12, fontWeight: "800", color: m.muted, textTransform: "uppercase", letterSpacing: 0.6 },
   zoomTitle: { flex: 1, textAlign: "left" },
@@ -1408,7 +1392,7 @@ const styles = StyleSheet.create({
   discard: { borderWidth: 3, boxShadow: `0 4px 14px rgba(0,0,0,0.35)` },
   actionText: { fontFamily: fonts.display, fontSize: 13.5, color: m.text },
   chowTiles: { flexDirection: "row", alignItems: "center", gap: 3 },
-  calloutWrap: { position: "absolute", left: 0, right: 0, top: "38%", alignItems: "center" },
+  calloutWrap: { position: "absolute", left: 0, right: 0, top: "38%", alignItems: "center", zIndex: OVER },
   callout: {
     fontFamily: fonts.display,
     fontSize: 44,
@@ -1421,7 +1405,7 @@ const styles = StyleSheet.create({
   },
   calloutHu: { fontSize: 60, color: m.win },
   calloutWho: { fontFamily: fonts.display, fontSize: 16, color: m.text, textAlign: "center" },
-  resultWrap: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", padding: 16 },
+  resultWrap: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center", padding: 16, zIndex: OVER },
   result: { flexGrow: 0, width: "100%", maxWidth: 400, maxHeight: "80%", borderRadius: 22, backgroundColor: m.feltDark, borderWidth: 2, borderColor: m.lit },
   resultBody: { padding: 16, gap: 12 },
   resultTitle: { fontFamily: fonts.display, fontSize: 21, color: m.win, textAlign: "center" },

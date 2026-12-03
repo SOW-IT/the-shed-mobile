@@ -61,8 +61,11 @@ export const WORLD_SETTINGS = {
   // "auto": the bigger two-row hand, except on a short screen (an iPhone SE), where it's one row.
   mahjongRows: choice("worldMahjongRows", ["auto", "one", "two"] as const, "auto"),
   mahjongLabels: choice("worldMahjongLabels", ["on", "off"] as const, "off"),
-  // "on": the table is always on its side (the phone turns, or the table is drawn turned for you to turn it); "off" follows the phone.
-  mahjongLandscape: choice("worldMahjongLandscape", ["off", "on"] as const, "off"),
+  // "on" (the default since 3 Dec 2026): the table is always on its side (the phone turns, or the table is drawn turned for you to turn
+  // it); "off" follows the phone. Only a value someone picked is stored, so whoever turned it off keeps it off.
+  mahjongLandscape: choice("worldMahjongLandscape", ["off", "on"] as const, "on"),
+  // Which way A's and C's discards face: "me" (the default since 3 Dec 2026), upright for you to read, or "owner", turned to their seats.
+  mahjongSideTiles: choice("worldMahjongSideTiles", ["me", "owner"] as const, "me"),
 };
 
 /** Screens shorter than this get the one-row hand unless the player picks two. */

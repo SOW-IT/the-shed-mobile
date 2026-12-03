@@ -1,0 +1,297 @@
+appId: au.org.sow.theshed
+# Starts upright with the "On its side" option off (it's on by default, and
+# kept in the Keychain, which the simulator's app reset leaves alone), and
+# ends that way even when a step fails, so the next flow on the shared
+# simulator reads an upright app with the option as the other checks set it.
+onFlowStart:
+  - runFlow: flows/mahjong-landscape-off.yaml
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - runFlow: flows/mahjong-landscape-off.yaml
+  - setOrientation: PORTRAIT
+---
+# A player's tiles pop up when you tap their plate or their pile: upright, on
+# a phone turned on its side, and with the table's "On its side" option.
+# Sideways the pop-up fits between the top of the screen and your pile (its
+# ✕ on screen, its tiles scrolling inside it), and it is above the wall in
+# the middle of the table, the top bar and the piles. Then the rest of the
+# sideways table for a look: the options, the chat, a pung to claim, the
+# hand over with full piles (A's and C's facing you, then turned to their
+# seats), the turn's ring in the wall (full, half, red), and watching.
+# Screenshots only for the look: read them. The simulator saves every frame
+# in portrait pixels, so the table looks turned in the file. Taps at the
+# table wait only 2 s to settle: the table never stops moving.
+- openLink: "theshedmobile://world?preview=mahjong-melds"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-table
+    timeout: 60000
+# The route screens before this flow end on /world?sheet=arcade, and the arcade can still be open over the table.
+- runFlow:
+    when:
+      visible:
+        id: world-arcade-close
+    commands:
+      - tapOn:
+          id: world-arcade-close
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: mahjong-plate-1
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-upright"
+- tapOn:
+    id: mahjong-zoom-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: mahjong-zoom
+    timeout: 5000
+# A phone turned on its side (the option off): the sideways preview turns the app, and Maestro is told.
+- openLink: "theshedmobile://world?preview=mahjong-melds-sideways"
+- waitForAnimationToEnd:
+    timeout: 3000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: mahjong-chat
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-table"
+# B, in the top bar.
+- tapOn:
+    id: mahjong-plate-2
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- assertVisible:
+    id: mahjong-zoom-close
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways"
+# Its tiles scroll inside it.
+- swipe:
+    from:
+      id: mahjong-zoom-discards
+    direction: UP
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-scrolled"
+- tapOn:
+    id: mahjong-zoom-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: mahjong-zoom
+    timeout: 5000
+# C's pile, beside the wall.
+- tapOn:
+    id: mahjong-river-1
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-pile"
+- tapOn:
+    id: mahjong-zoom-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: mahjong-zoom
+    timeout: 5000
+# The rest of the sideways table, for a look.
+- tapOn:
+    id: mahjong-options
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-options-panel
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-options"
+- tapOn:
+    id: mahjong-options-x
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: mahjong-options-panel
+    timeout: 5000
+- tapOn:
+    id: mahjong-chat
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-chat-log
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-chat"
+- tapOn:
+    id: mahjong-chat
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- openLink: "theshedmobile://world?preview=mahjong-pung-sideways"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-claim-pong
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-pung"
+- openLink: "theshedmobile://world?preview=mahjong-over-sideways"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-result
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-over"
+# The same hand over with A's and C's discards turned to their seats (the option off), then back to facing you.
+- tapOn:
+    id: mahjong-options
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-side-tiles-me
+    timeout: 5000
+- tapOn:
+    id: mahjong-option-side-tiles
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-side-tiles-owner
+    timeout: 5000
+- tapOn:
+    id: mahjong-options-x
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-over-turned"
+- tapOn:
+    id: mahjong-options
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: mahjong-option-side-tiles
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-side-tiles-me
+    timeout: 5000
+- tapOn:
+    id: mahjong-options-x
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+# The turn's ring in the middle of the wall, from a turn just started: full, half way, then red with a quarter left.
+- openLink: "theshedmobile://world?preview=mahjong-turn-sideways"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-timer
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-mahjong-popup-ring-full"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-timer-seconds
+      text: "1[3-6]"
+    timeout: 25000
+- takeScreenshot: "${OUT}/check-mahjong-popup-ring-half"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-timer-low
+    timeout: 25000
+- takeScreenshot: "${OUT}/check-mahjong-popup-ring-red"
+- takeScreenshot: "${OUT}/check-mahjong-popup-ring-red-pulse"
+- openLink: "theshedmobile://world?preview=mahjong-watch-sideways"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-watching
+    timeout: 20000
+- tapOn:
+    id: mahjong-plate-3
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-watch"
+- tapOn:
+    id: mahjong-zoom-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+# The option on (as it is by default), from these options; then an upright preview opens on its side.
+- tapOn:
+    id: mahjong-options
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-landscape-off
+    timeout: 5000
+- tapOn:
+    id: mahjong-option-landscape
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-landscape-on
+    timeout: 5000
+- tapOn:
+    id: mahjong-options-x
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- openLink: "theshedmobile://world?preview=mahjong-melds"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-chat
+    timeout: 20000
+- tapOn:
+    id: mahjong-plate-3
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- assertVisible:
+    id: mahjong-zoom-close
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: "${OUT}/check-mahjong-popup-option-on"
+- tapOn:
+    id: mahjong-zoom-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: mahjong-zoom
+    timeout: 5000

@@ -1,8 +1,10 @@
 appId: au.org.sow.theshed
 ---
 # Turns the mahjong table's "On its side" option off, whatever it was. It's
-# kept in the Keychain, which the simulator's app reset leaves alone, so a
-# run that stopped half way could leave it on for the next flow.
+# on by default, and kept in the Keychain, which the simulator's app reset
+# leaves alone: a flow that wants the table upright runs this first. It
+# also sets A's and C's discards to face you (the default), the table's
+# other option kept there.
 #
 # The sideways preview turns the app to landscape whatever the option says
 # (the simulator never turns an app for a device turn), and the device is
@@ -36,6 +38,20 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: mahjong-landscape-off
+    timeout: 5000
+# A's and C's discards back to facing you (the default), whatever a flow before left them as.
+- runFlow:
+    when:
+      visible:
+        id: mahjong-side-tiles-owner
+    commands:
+      - tapOn:
+          id: mahjong-option-side-tiles
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-side-tiles-me
     timeout: 5000
 - tapOn:
     id: mahjong-options-x
