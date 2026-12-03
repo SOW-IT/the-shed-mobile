@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.124] - 2026-12-03
+
+### Added
+- World: tap someone under "In the app" or "Not here right now" in People to open their profile, with their character, where they are, your games against them and their Café record. Poke and invite on their row work as before.
+
 ## [2.14.123] - 2026-12-03
 
 ### Changed
