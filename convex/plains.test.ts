@@ -283,6 +283,26 @@ describe("HP between maps and the fountain", () => {
     expect((await profileRow(t))?.restSince).toBeGreaterThan(walkStarted);
   });
 
+  test("coming back to the fountain after leaving starts the rest again", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince ?? Number.NaN;
+    vi.setSystemTime(restSince + 5_000);
+    await anna.mutation(api.world.leave, {});
+    expect(await profileRow(t)).toMatchObject({ hp: 20 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    later(5_000);
+    const backAt = Date.now();
+    expect(await anna.mutation(api.world.join, {})).toMatchObject({ place: "garden" });
+    expect((await profileRow(t))?.restSince).toBe(backAt);
+    vi.setSystemTime(backAt + 10_000);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    expect(await profileRow(t)).toMatchObject({ hp: 24 });
+  });
+
   test("a poke that moves you out of the Garden settles the rest", async () => {
     const { t, anna, save } = await inThePlains();
     await save({ ...claim(1), hp: 20 });

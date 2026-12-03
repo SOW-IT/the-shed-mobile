@@ -27,7 +27,7 @@ import {
   type PlainsMap,
 } from "./plains";
 import { gearSeen, type Equipped } from "./plainsGear";
-import { isPotionId, potionsOf, type Potions } from "./plainsPotions";
+import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
@@ -86,6 +86,15 @@ export type ServerMessage =
 const batchOf = (sent: Claim) => ({ batchExp: sent.exp, batchKills: sent.kills, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} });
 
 type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number };
+
+const hpAfter = (saved: number | undefined, queued: Claim[]) => {
+  let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
+  for (const sent of queued) {
+    if (sent.died) hp = undefined;
+    else if (sent.hp !== undefined) hp = sent.hp;
+  }
+  return hp;
+};
 
 const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
 
@@ -228,15 +237,17 @@ export class PlainsRoom<Conn> {
     }
     const now = this.deps.now();
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
-    const potions = potionsOf(joined.potions);
+    const left = this.departed.get(userId)?.player;
+    this.departed.delete(userId);
+    const queued = (left?.unsent ?? []).filter((sent) => sent.batch > joined.batch);
+    const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const fighter = newFighter(userId, joined, PLAINS[this.map].start, now, gearSeen(joined.equipped), potions);
-    if (typeof joined.hp === "number" && Number.isFinite(joined.hp)) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(joined.hp)));
+    const hp = hpAfter(joined.hp, queued);
+    if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
     setAutoLock(this.field, userId, autoLock);
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
-    const left = this.departed.get(userId)?.player;
-    this.departed.delete(userId);
     const fresh = { name: joined.name, look: joined.look, batch: Math.max(joined.batch, left?.batch ?? 0), pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);

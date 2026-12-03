@@ -689,6 +689,7 @@ export const join = mutation({
       });
       await ctx.db.patch("worldRooms", room._id, { memberCount: room.memberCount + 1 });
       member = (await ctx.db.get("worldMembers", memberId))!;
+      if (placeOf(member) === WORLD_PLACE) await restAt(ctx, email, byFountain(WORLD_PLACE, spawn), now);
       await cafeMoved(ctx, email, room._id, now);
       await mahjongMoved(ctx, email, room._id, now);
       await markSeen(ctx, email, member.name, now, { arrivedAt });
