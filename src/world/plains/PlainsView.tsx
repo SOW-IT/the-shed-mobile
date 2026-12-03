@@ -83,13 +83,13 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
     void leaveEarly().then(then);
   };
   const minimap = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
-  const rightEdge = Platform.OS === "ios" ? insets.right : insets.right + ATTACK_EDGE;
+  const rightEdge = Platform.OS === "ios" ? 0 : insets.right + ATTACK_EDGE;
   const shownAt = view?.now ?? 0;
   const lastKill = game.kills.lastAt;
   const tracked =
     lastKill !== null && shownAt - lastKill < TRACKER_MS
       ? QUEST_IDS.flatMap((id) => {
-          const saved = progress?.quests[id];
+          const saved = progress?.quests?.[id];
           const kills = questKills(id, saved, game.kills.unsaved);
           if (kills === null || (saved?.doneAt !== undefined && shownAt - saved.doneAt > TRACKER_MS)) return [];
           return [{ id, kills }];
@@ -389,7 +389,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
         <View
           key={spot.key}
           pointerEvents="none"
-          style={[styles.skillRing, skillHeld === spot.key ? styles.skillRingHeld : null, { right: spot.right + rightEdge, bottom: spot.bottom + insets.bottom }]}
+          style={[styles.skillRing, skillHeld === spot.key ? styles.skillRingHeld : null, { right: Math.max(SKILL_EDGE, spot.right + rightEdge), bottom: spot.bottom + insets.bottom }]}
           testID={`plains-skill-${spot.key}`}
         >
           {Platform.OS === "web" ? <Text style={styles.skillKey}>{spot.key.toUpperCase()}</Text> : null}
@@ -488,6 +488,7 @@ const SKILL_RINGS = [
 const SKILL_KEYS = SKILL_RINGS.map((spot) => spot.key);
 const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
+const SKILL_EDGE = 6;
 
 const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look }) => {
   const { now } = view;

@@ -6,4 +6,4 @@
 ### Changed
 
 - The Garden's portal to The Plains now looks like the portal inside The Plains.
-- On iOS the attack button sits right at the edge of the screen's safe area. On web the skill rings show their keys: Q, E, R and F.
+- On iOS the attack button sits right at the edge of the screen. On web the skill rings show their keys: Q, E, R and F.

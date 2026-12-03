@@ -1,11 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { QUEST_IDS, QUESTS, type QuestId } from "@shared/plains";
 import { garden, hud } from "../palette";
+
+const WIDE = 640;
 
 const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "move", text: Platform.OS === "web" ? "Move with WASD or the arrow keys, or drag anywhere." : "Drag anywhere on the left to move." },
@@ -23,6 +25,8 @@ export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean
   const mine = useQuery(api.plains.mine, {});
   const accept = useMutation(api.plains.acceptQuest);
   const [problem, setProblem] = useState<string | null>(null);
+  const { width } = useWindowDimensions();
+  const wide = intro && width >= WIDE;
   const take = (quest: QuestId) => {
     setProblem(null);
     accept({ quest }).catch(() => setProblem("Couldn't accept that quest. Try again."));
@@ -30,7 +34,7 @@ export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean
   return (
     <View style={styles.scrim} testID="quest-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-      <View style={styles.card}>
+      <View style={[styles.card, wide ? styles.cardWide : null]}>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
             {intro ? "The Plains" : "Quests"}
@@ -39,9 +43,9 @@ export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean
             <Ionicons name="close" size={20} color={garden.ink} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView contentContainerStyle={[styles.body, wide ? styles.bodyWide : null]}>
           {intro ? (
-            <View style={styles.section}>
+            <View style={[styles.section, wide ? styles.column : null]}>
               <Text style={styles.heading}>How to play</Text>
               {HOW_TO_PLAY.map((line) => (
                 <View key={line.text} style={styles.row}>
@@ -51,11 +55,11 @@ export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean
               ))}
             </View>
           ) : null}
-          <View style={styles.section}>
+          <View style={[styles.section, wide ? styles.column : null]}>
             {intro ? <Text style={styles.heading}>Quests</Text> : null}
             {QUEST_IDS.map((id) => {
               const quest = QUESTS[id];
-              const saved = mine?.quests[id];
+              const saved = mine?.quests?.[id];
               const kills = questKills(id, saved, unsavedKills);
               const done = saved?.doneAt !== undefined;
               return (
@@ -103,10 +107,13 @@ export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center", padding: 16 },
   card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8, width: "100%", maxWidth: 420, maxHeight: "92%" },
+  cardWide: { maxWidth: 720 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10, marginTop: -8, marginBottom: -8 },
   body: { gap: 14 },
+  bodyWide: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
+  column: { flex: 1 },
   section: { gap: 8 },
   heading: { color: garden.ink, fontSize: 13, fontWeight: "800", opacity: 0.75, textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

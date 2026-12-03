@@ -140,7 +140,7 @@ const GARDEN_CHAIR_SIDES: Record<string, string> = {
 const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern", "signpost"]);
 const PORTAL_ART = require("../../assets/images/plains/portal.png") as ImageSourcePropType;
 const PORTAL_ART_ASPECT = 223 / 320;
-const PORTAL_ART_WIDTH = 1.7;
+const PORTAL_ART_WIDTH = 3;
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
   value !== undefined && INTERACTIVE_PROPS.has(value);
 

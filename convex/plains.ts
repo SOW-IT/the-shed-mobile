@@ -15,7 +15,7 @@ const profileOf = (ctx: Ctx, email: string) =>
     .unique();
 
 const questShown = v.object({ kills: v.number(), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
-const shown = v.object({ level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()), quests: v.record(v.string(), questShown) });
+const shown = v.object({ level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()), quests: v.optional(v.record(v.string(), questShown)) });
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 
