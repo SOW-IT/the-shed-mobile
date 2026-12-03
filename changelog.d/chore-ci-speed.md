@@ -4,3 +4,4 @@
 
 ### Fixed
 - CI's Chromium install retries now work: a stalled attempt's apt-get kept the package lock, so every retry failed at once.
+- Playwright's system packages are cached per runner image as well, and each install attempt gets 150 s, so a slow Ubuntu mirror no longer fails a job three times over.
