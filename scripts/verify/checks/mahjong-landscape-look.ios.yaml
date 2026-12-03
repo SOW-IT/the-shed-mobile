@@ -45,10 +45,25 @@ onFlowComplete:
       id: mahjong-chat-log
     timeout: 5000
 - takeScreenshot: "${OUT}/check-mahjong-look-chat"
+# Tapping the table closes the chat (the chat button only opens it): high on the right, clear of the chat log and the
+# chat bar. With the keyboard up the first tap only hides it, so a second closes the chat.
 - tapOn:
-    id: mahjong-chat
+    point: "85%,25%"
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 2000
+- runFlow:
+    when:
+      visible:
+        id: mahjong-chat-log
+    commands:
+      - tapOn:
+          point: "85%,25%"
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: mahjong-chat-log
+    timeout: 5000
 - extendedWaitUntil:
     visible:
       id: mahjong-timer-low
