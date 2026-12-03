@@ -277,13 +277,13 @@ const SideRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, w
   );
 };
 
-const Zoom = ({ seat, index, name, hand, lastDiscard, width, concealed, meldSeat, onClose }: { seat: HandSeat; meldSeat: MeldSeat; index: number; name: string; hand: HandView; lastDiscard: { seat: number; tile: number } | null; width: number; concealed: number; onClose: () => void }) => {
+const Zoom = ({ seat, index, name, hand, lastDiscard, width, concealed, meldSeat, wide, onClose }: { seat: HandSeat; meldSeat: MeldSeat; index: number; name: string; hand: HandView; lastDiscard: { seat: number; tile: number } | null; width: number; concealed: number; /** Sideways: wider and shorter, so its tiles take fewer rows. */ wide: boolean; onClose: () => void }) => {
   const shown = seat.discards.filter((d) => !d.taken);
   useEscape(onClose);
   return (
     <View style={styles.resultWrap} testID="mahjong-zoom">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="mahjong-zoom-backdrop" />
-      <View style={styles.result} testID="mahjong-zoom-card">
+      <View style={[styles.result, wide && styles.zoomWide]} testID="mahjong-zoom-card">
         <View style={[styles.zoomHead, styles.zoomHeadPad]}>
           <Text
             style={[styles.resultTitle, styles.zoomTitle]}
@@ -1262,8 +1262,9 @@ const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now
       <Callout hand={hand} names={names} calm={calm} />
       {shownZoom !== null ? (
         // Above your own pile, never over it: the claim chips float there, and your hand is below, so a popup never gets in the way of claiming or of your turn.
-        <View style={[styles.zoomArea, { bottom: mineHeight + acrossHeight + TABLE_GAP }]} pointerEvents="box-none">
-          <Zoom seat={hand.seats[shownZoom]} index={shownZoom} name={names[shownZoom]} hand={hand} lastDiscard={lastDiscard} width={layout.zoom} concealed={concealedOf(shownZoom)} meldSeat={meldSeat(shownZoom)} onClose={() => setZoomed(null)} />
+        // Sideways that's a short band, so it has the height down to your hand, except while you've a claim to make.
+        <View style={[styles.zoomArea, { bottom: sideways && choices === null ? mineHeight : mineHeight + acrossHeight + TABLE_GAP }]} pointerEvents="box-none">
+          <Zoom seat={hand.seats[shownZoom]} index={shownZoom} name={names[shownZoom]} hand={hand} lastDiscard={lastDiscard} width={layout.zoom} concealed={concealedOf(shownZoom)} meldSeat={meldSeat(shownZoom)} wide={sideways} onClose={() => setZoomed(null)} />
         </View>
       ) : null}
       <ResultCard hand={hand} seats={seats} settled={settled} mySeat={mySeat} forCoins={forCoins} minFaan={minFaan} nameOf={nameOf} onAgain={onAgain} onLeave={onLeave} />
@@ -1365,6 +1366,7 @@ const styles = StyleSheet.create({
   statusCount: { color: m.text, fontVariant: ["tabular-nums"] },
   centreCoins: { color: m.win },
   zoomArea: { position: "absolute", left: 0, right: 0, top: 0, zIndex: OVER },
+  zoomWide: { maxWidth: 560, maxHeight: "92%" },
   zoomHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   zoomHeadPad: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
   // It shrinks to the card, which is at most 80% of the room above your pile, and scrolls: sideways that room is short.

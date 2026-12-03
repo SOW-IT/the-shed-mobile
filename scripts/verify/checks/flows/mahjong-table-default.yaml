@@ -1,0 +1,11 @@
+appId: au.org.sow.theshed
+---
+# Sets the mahjong table's options to their defaults: "On its side" on, and
+# A's and C's tiles facing you (see mahjong-landscape-off.yaml for why a
+# link, and what it leaves Maestro thinking).
+- openLink: "theshedmobile://e2e-auth?table=default"
+- extendedWaitUntil:
+    notVisible:
+      id: e2e-auth-busy
+    timeout: 20000
+- setOrientation: PORTRAIT
