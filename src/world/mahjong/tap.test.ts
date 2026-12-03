@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botSeatUnder, isSlideDown, isSlideUp, mahjongTags, mahjongTap, SLIDE_TO_DISCARD, SLIDE_TO_PICK, slideAction, slideSoFar, startsScrub, startsSlide, tableToWatch, tapPick, takeoverSeats, tileUnder, type TableSummary } from "./tap";
+import { botSeatUnder, isSlideDown, isSlideUp, mahjongTags, mahjongTap, SLIDE_TO_DISCARD, SLIDE_TO_PICK, slideAction, slideSoFar, startsScrub, startsSlide, tableToWatch, tapPick, takeoverSeats, tileUnder, type TableSummary, turnBox, turnMove, turnPoint } from "./tap";
 
 const seat = (kind: "empty" | "human" | "bot", member: string | null = null, name = "") => ({ kind, member, name, away: false });
 const table = (phase: TableSummary["phase"], seats: TableSummary["seats"]): TableSummary => ({ id: "t1", table: "mahjong-a", phase, seats });
@@ -173,5 +173,53 @@ describe("scrubbing along your hand to pick a tile", () => {
     expect(tileUnder(rects, 60, 300)).toBeNull();
     expect(tileUnder(rects, 400, 27)).toBeNull();
     expect(tileUnder([], 0, 0)).toBeNull();
+  });
+});
+
+describe("a table drawn turned", () => {
+  // A 390 wide phone held upright with the table drawn a quarter turn clockwise: the table's top is the screen's right.
+  const turned = { turned: true, width: 390 };
+  const upright = { turned: false, width: 390 };
+
+  it("leaves touches alone when it isn't turned", () => {
+    expect(turnMove(upright, { dx: 3, dy: -40 })).toEqual({ dx: 3, dy: -40 });
+    expect(turnPoint(upright, 10, 20)).toEqual({ x: 10, y: 20 });
+    expect(turnBox(upright, { x: 1, y: 2, width: 3, height: 4 })).toEqual({ x: 1, y: 2, width: 3, height: 4 });
+  });
+
+  it("reads a slide towards the screen's right as up the table", () => {
+    // Up the turned table is towards the screen's right edge.
+    expect(turnMove(turned, { dx: 60, dy: 0 })).toEqual({ dx: 0, dy: -60 });
+    expect(slideAction(turnMove(turned, { dx: 60, dy: 2 }).dx, turnMove(turned, { dx: 60, dy: 2 }).dy)).toBe("discard");
+    expect(slideAction(turnMove(turned, { dx: 20, dy: 0 }).dx, turnMove(turned, { dx: 20, dy: 0 }).dy)).toBe("pick");
+    expect(slideAction(turnMove(turned, { dx: -20, dy: 0 }).dx, turnMove(turned, { dx: -20, dy: 0 }).dy)).toBe("unpick");
+  });
+
+  it("reads a slide down the screen as along the hand", () => {
+    const along = turnMove(turned, { dx: 0, dy: 30 });
+    expect(startsScrub(along.dx, along.dy)).toBe(true);
+    expect(startsSlide(along.dx, along.dy)).toBe(false);
+  });
+
+  it("puts a point and a measured box back in the table's coordinates", () => {
+    // The screen's top-right corner is the table's top-left.
+    expect(turnPoint(turned, 390, 0)).toEqual({ x: 0, y: 0 });
+    // A tile drawn 40 wide and 54 tall in the table is 54 wide and 40 tall on the screen.
+    expect(turnBox(turned, { x: 10, y: 100, width: 54, height: 40 })).toEqual({ x: 100, y: 326, width: 40, height: 54 });
+    // A finger on that tile's middle is on it in the table too.
+    const box = turnBox(turned, { x: 10, y: 100, width: 54, height: 40 });
+    const at = turnPoint(turned, 37, 120);
+    expect(at.x).toBeGreaterThan(box.x);
+    expect(at.x).toBeLessThan(box.x + box.width);
+    expect(at.y).toBeGreaterThan(box.y);
+    expect(at.y).toBeLessThan(box.y + box.height);
+  });
+
+  it("finds the tile under a finger on a turned hand", () => {
+    // Three tiles in a row of the table, measured on the screen as one tall box.
+    const row = turnBox(turned, { x: 300, y: 100, width: 54, height: 3 * 40 + 2 });
+    const rects = [0, 1, 2].map((i) => ({ tile: i, x: row.x + i * 41, y: row.y, width: 40, height: 54 }));
+    const finger = turnPoint(turned, 327, 100 + 41 + 20);
+    expect(tileUnder(rects, finger.x, finger.y)).toBe(1);
   });
 });

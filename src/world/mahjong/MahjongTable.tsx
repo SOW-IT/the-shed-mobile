@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { isMahjongTable, MAHJONG_TABLE_NAMES } from "@shared/mahjong/table";
 import { BUBBLE_MS, EMOTE_MS, EMOTES, isEmote, type Look } from "@shared/world";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
 import type { Move } from "@shared/mahjong/play";
 import type { HandView, MeldView, SeatView as HandSeat } from "@shared/mahjong/view";
@@ -26,7 +26,8 @@ import { handInTwoRows, useBatterySaver, useWorldSetting } from "../settings";
 import type { MahjongSeatView } from "./useMahjong";
 import { ACROSS_PLATE, ACROSS_SEAT_HEIGHT, acrossHeightOf, acrossRows, CENTRE, DRAWN_GAP, HAND_GAP, isSideways, MELD_GAP, meldHalves, meldLength, meldOrder, meldRun, meldSize, meldSizeSideways, PAD, pileCap, pileSizes, RIVER_GAP, ROW_GAP, ROW_PLATE, rowFit, SIDE_COLUMN, sideSpot, TABLE_GAP, tableLayout, type PileCounts } from "./layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { slideAction, slideSoFar, startsScrub, startsSlide, tapPick, tileUnder, type TileRect } from "./tap";
+import { slideAction, slideSoFar, startsScrub, startsSlide, tapPick, tileUnder, turnBox, turnMove, turnPoint, type TileRect, type Turn } from "./tap";
+import { drawnTurned, turnedInsets } from "./turned";
 import { TableWall } from "./TableWall";
 import { backTaken, dealtSoFar, frontSpot, frontTaken, stackOffset, WALL_TILES } from "./wall";
 import { domNode } from "@/lib/webOnly";
@@ -93,6 +94,9 @@ const Bubble = ({ text, emote, inward = "right", below = false }: { text: string
 );
 
 const keyedMelds = (melds: readonly MeldView[]) => melds.map((meld, i) => ({ meld, key: `${i}:${meld.tiles.map(String).join("-")}${meld.type}` }));
+
+/** Whether the table is drawn turned (see MahjongTable), for the hand's gestures to turn touches back. */
+const TurnContext = createContext<Turn>({ turned: false, width: 0 });
 
 const keyedTiles = (tiles: readonly number[]) => tiles.map((tile, i) => ({ tile, key: tile >= 0 ? `t${tile}` : `h${i}`, end: i === 0 || i === tiles.length - 1 }));
 
@@ -208,8 +212,8 @@ type RiverProps = { seat: HandSeat; index: number; name: string; lastDiscard: { 
 const FLY_MS = 300;
 /** How soon after a slide ends a press on the same tile is the slide's own (see HandTile), not a tap. */
 const SLID_TAP_MS = 300;
-/** A discard's flight into its pile: small and quick. */
-const THROW_MS = 200;
+/** A discard's flight from the seat into its pile: as quick as a draw, long enough to follow. */
+const THROW_MS = 320;
 /** Room kept above your hand for a picked tile to rise into, as a share of a tile; it may rise over your plate row too. */
 const LIFT_ROOM = 0.2;
 /** Between your plate and melds and your hand: tight, so the discards get the room. */
@@ -220,7 +224,7 @@ const riverLabel = (name: string, count: number) => `${name === "You" ? "Your" :
 const isLast = (lastDiscard: RiverProps["lastDiscard"], index: number, tile: number) => lastDiscard !== null && lastDiscard.seat === index && lastDiscard.tile === tile;
 
 /** B's or your discards in the order they were let go, in two rows, the newest lit. */
-const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, thrownFrom }: RiverProps & { size: number; width: number; height: number; thrownFrom: { x: number; y: number } }) => {
+const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, thrownFrom, thrownScale }: RiverProps & { size: number; width: number; height: number; thrownFrom: { x: number; y: number }; thrownScale: number }) => {
   const shown = seat.discards.filter((d) => !d.taken);
   const { perRow } = acrossRows(shown.length);
   const rows = [shown.slice(0, perRow), shown.slice(perRow)].filter((row) => row.length > 0);
@@ -230,7 +234,7 @@ const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size,
         <View key={r === 0 ? "first" : "second"} style={styles.riverRow}>
           {row.map((d) =>
             isLast(lastDiscard, index, d.tile) ? (
-              <Arrive key={d.tile} from={thrownFrom} scale={1.15} arc={8} duration={THROW_MS} calm={calm}>
+              <Arrive key={d.tile} from={thrownFrom} scale={thrownScale} arc={8} duration={THROW_MS} calm={calm}>
                 <Tile tile={d.tile} width={size} lit testID="mahjong-last-discard" />
               </Arrive>
             ) : (
@@ -244,7 +248,7 @@ const AcrossRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size,
 };
 
 /** A's discards running down their columns (from the top), or C's running up (from the bottom), the newest lit. */
-const SideRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, side }: RiverProps & { size: number; width: number; height: number; side: "left" | "right" }) => {
+const SideRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, width, height, side, reach }: RiverProps & { size: number; width: number; height: number; side: "left" | "right"; /** How far the seat is from the pile, for the discard's flight. */ reach: number }) => {
   const shown = seat.discards.filter((d) => !d.taken);
   const turn = side === "left" ? 90 : -90;
   return (
@@ -254,7 +258,7 @@ const SideRiver = ({ seat, index, name, lastDiscard, from, calm, onOpen, size, w
         return (
           <View key={d.tile} style={[styles.spot, { left: at.x, top: at.y }]}>
             {isLast(lastDiscard, index, d.tile) ? (
-              <Arrive from={{ x: side === "left" ? -70 : 70, y: 0 }} scale={1.15} arc={8} duration={THROW_MS} calm={calm}>
+              <Arrive from={{ x: side === "left" ? -reach : reach, y: 0 }} scale={1.15} arc={8} duration={THROW_MS} calm={calm}>
                 <Upright tile={d.tile} width={size} turn={turn} lit testID="mahjong-last-discard" />
               </Arrive>
             ) : (
@@ -334,10 +338,26 @@ const Callout = ({ hand, names, calm }: { hand: HandView; names: readonly string
   );
 };
 
-/** The table's stakes, small, beside its name in the top bar: coins or points, and the faan a win needs. */
-const Stakes = ({ forCoins, minFaan }: { forCoins: boolean; minFaan: number }) => (
-  <View style={styles.stakes} accessible accessibilityLabel={`${forCoins ? "For SOW coins" : "For points"}, ${minFaan} faan to win`} testID="mahjong-stakes">
-    <Text style={[styles.stakesText, forCoins && styles.centreCoins]}>{`${forCoins ? "🪙 " : ""}min ${minFaan} faan`}</Text>
+/**
+ * The hand's status, small, in the top bar beside the buttons, so the
+ * table keeps its room: the tiles left in the wall, the round's wind, and
+ * the stakes (coins or points, and the faan a win needs). Each is a chip of
+ * its own.
+ */
+const Status = ({ wallLeft, roundWind, forCoins, minFaan }: { wallLeft: number | null; roundWind: number; forCoins: boolean; minFaan: number }) => (
+  <View style={styles.status} testID="mahjong-status">
+    {wallLeft === null ? null : (
+      <View style={styles.stakes} accessible accessibilityLabel={`${wallLeft} tiles left`} testID="mahjong-status-left">
+        <View style={styles.statusBack} />
+        <Text style={[styles.stakesText, styles.statusCount]}>{`${wallLeft}`}</Text>
+      </View>
+    )}
+    <View style={styles.stakes} accessible accessibilityLabel={roundWords(roundWind)} testID="mahjong-status-wind">
+      <Text style={styles.stakesText}>{`${windBadge(roundWind)} round`}</Text>
+    </View>
+    <View style={styles.stakes} accessible accessibilityLabel={`${forCoins ? "For SOW coins" : "For points"}, ${minFaan} faan to win`} testID="mahjong-stakes">
+      <Text style={[styles.stakesText, forCoins && styles.centreCoins]}>{`${forCoins ? "🪙 " : ""}min ${minFaan} faan`}</Text>
+    </View>
   </View>
 );
 
@@ -401,13 +421,26 @@ const Chip = ({ label, onPress, onFocus, primary = false, tone = primary ? "prim
 
 type Choices = ReturnType<typeof claimChoices>;
 
+/** The Discard button: a third taller than the call chips and wide, with the picked tile on it. */
+const DiscardButton = ({ tile, size, onPress }: { tile: number; size: number; onPress: () => void }) => {
+  const height = Math.round(size * 1.3);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Discard ${tileLabel(tile)}`} testID="mahjong-discard" style={({ pressed }) => [styles.action, TONE.primary.chip, styles.discard, { height, borderRadius: height / 2, minWidth: height * 3, paddingHorizontal: Math.round(height * 0.4) }, pressed && styles.pressed]}>
+      <View style={[styles.chowTiles, { gap: Math.round(height * 0.15) }]}>
+        <Text style={[styles.actionText, TONE.primary.text, { fontSize: Math.round(height * 0.4) }]}>Discard</Text>
+        <Tile tile={tile} width={Math.round(height * 0.5)} />
+      </View>
+    </Pressable>
+  );
+};
+
 /**
  * What you can do right now besides discarding: claim a discard (Chow,
  * Pong, Kong, Hu or Pass, or let the clock run out), or win or kong on your
  * turn. The chips float, see-through, over your own discards (never the
  * pile the claimed tile is in), so they take no row of their own.
  */
-const Actions = ({ hand, mySeat, choices, focus, busy, size, picked, onFocus, onMove }: { hand: HandView; mySeat: number; choices: Choices | null; focus: string | null; busy: boolean; size: number; picked: number | null; onFocus: (key: string) => void; onMove: (move: Move) => void }) => {
+const Actions = ({ hand, mySeat, choices, focus, busy, size, picked, onFocus, onMove, onDiscard }: { hand: HandView; mySeat: number; choices: Choices | null; focus: string | null; busy: boolean; size: number; picked: number | null; onFocus: (key: string) => void; onMove: (move: Move) => void; onDiscard: (tile: number) => void }) => {
   const mine = hand.mine;
   const stage = hand.stage;
   if (!mine || busy) return null;
@@ -444,15 +477,6 @@ const Actions = ({ hand, mySeat, choices, focus, busy, size, picked, onFocus, on
   if (stage.kind === "turn" && stage.seat === mySeat && (mine.win || mine.kongs.length > 0 || picked !== null)) {
     return (
       <View style={styles.actionRow} testID="mahjong-turn-actions">
-        {/* The tile you've picked goes when you say so: a tap only picks, or puts back. */}
-        {picked !== null ? (
-          <Chip tone="primary" size={size} onPress={() => onMove({ kind: "discard", tile: picked })} testID="mahjong-discard" a11y={`Discard ${tileLabel(picked)}`}>
-            <View style={styles.chowTiles}>
-              <Text style={[words, { color: m.shout }]}>Discard</Text>
-              <Tile tile={picked} width={tileWidth} />
-            </View>
-          </Chip>
-        ) : null}
         {mine.win ? (
           <Chip tone="win" size={size} onPress={() => onMove({ kind: "win" })} testID="mahjong-self-win" a11y={`Hu, ${mine.win.faan} faan`}>
             <View style={styles.huRow}>
@@ -469,6 +493,8 @@ const Actions = ({ hand, mySeat, choices, focus, busy, size, picked, onFocus, on
             </View>
           </Chip>
         ))}
+        {/* The tile you've picked goes when you say so: a tap only picks, or puts back. A big button, beside Hu or Kong when you could call one. */}
+        {picked !== null ? <DiscardButton tile={picked} size={size} onPress={() => onDiscard(picked)} /> : null}
       </View>
     );
   }
@@ -485,9 +511,10 @@ const HandTile = ({ tile, width, lifted, lit, enabled, drawn, drawnFrom, dealing
   const taken = useRef({ dx: 0, dy: 0 });
   // When this tile's last slide ended: on the web the tile's press still fires as the finger lifts inside it, and that tap mustn't undo the slide.
   const slidAt = useRef(0);
-  const live = useRef({ enabled, lifted, onSlide, onSlidePick, onSlideDown, onHold });
+  const turn = useContext(TurnContext);
+  const live = useRef({ enabled, lifted, onSlide, onSlidePick, onSlideDown, onHold, turn });
   useEffect(() => {
-    live.current = { enabled, lifted, onSlide, onSlidePick, onSlideDown, onHold };
+    live.current = { enabled, lifted, onSlide, onSlidePick, onSlideDown, onHold, turn };
   });
   // eslint-disable-next-line react-hooks/refs -- the ref is read only inside the gesture callbacks, never while rendering
   const [responder] = useState(() =>
@@ -499,7 +526,8 @@ const HandTile = ({ tile, width, lifted, lit, enabled, drawn, drawnFrom, dealing
         return false;
       },
       // The picked tile takes a drag any way it goes; any other tile only one mostly up or down (sideways is the scrub's).
-      onMoveShouldSetPanResponderCapture: (_, g) => {
+      onMoveShouldSetPanResponderCapture: (_, screen) => {
+        const g = turnMove(live.current.turn, screen);
         const takes = live.current.enabled && (startsSlide(g.dx, g.dy) || (live.current.lifted && Math.hypot(g.dx, g.dy) > 10));
         // The responder counts from here once it has the touch; keep how far the slide had already gone.
         if (takes) {
@@ -509,14 +537,14 @@ const HandTile = ({ tile, width, lifted, lit, enabled, drawn, drawnFrom, dealing
         }
         return takes;
       },
-      onPanResponderMove: (_, g) => lift.setValue(Math.min(0, slideSoFar(taken.current, g).dy)),
+      onPanResponderMove: (_, g) => lift.setValue(Math.min(0, slideSoFar(taken.current, turnMove(live.current.turn, g)).dy)),
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
         lift.setValue(0);
         live.current.onHold(false);
         slidAt.current = Date.now();
         if (!live.current.enabled) return;
-        const { dx, dy } = slideSoFar(taken.current, g);
+        const { dx, dy } = slideSoFar(taken.current, turnMove(live.current.turn, g));
         const action = slideAction(dx, dy);
         if (action === "discard") live.current.onSlide();
         else if (action === "pick") live.current.onSlidePick();
@@ -569,15 +597,17 @@ type HandShape = { rows: readonly (readonly number[])[]; size: number; drawn: nu
 const useScrub = (shape: HandShape, onPick: (tile: number) => void, enabled: boolean, held: { current: boolean }) => {
   const rowViews = useRef<(ViewInstance | null)[]>([]);
   const rowBoxes = useRef<({ key: string } & Box)[]>([]);
-  const live = useRef({ shape, onPick, enabled });
+  const turn = useContext(TurnContext);
+  const live = useRef({ shape, onPick, enabled, turn });
   const finger = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
-    live.current = { shape, onPick, enabled };
+    live.current = { shape, onPick, enabled, turn };
   });
+  // Boxes and the finger are kept in the table's own directions: turned back when the table is drawn turned.
   const measure = () =>
     rowViews.current.forEach((view, r) =>
       view?.measureInWindow((x, y, width, height) => {
-        rowBoxes.current[r] = { key: live.current.shape.key, x, y, width, height };
+        rowBoxes.current[r] = turnBox(live.current.turn, { key: live.current.shape.key, x, y, width, height });
         if (finger.current) pickAt(finger.current.x, finger.current.y);
       })
     );
@@ -601,8 +631,9 @@ const useScrub = (shape: HandShape, onPick: (tile: number) => void, enabled: boo
   };
   const pickAt = (pageX: number, pageY: number) => {
     if (held.current) return;
+    const at = turnPoint(live.current.turn, pageX, pageY);
     finger.current = { x: pageX, y: pageY };
-    const tile = tileUnder(rects(), pageX, pageY);
+    const tile = tileUnder(rects(), at.x, at.y);
     if (tile !== null) live.current.onPick(tile);
   };
   // eslint-disable-next-line react-hooks/refs -- the refs are read only inside the gesture callbacks, never while rendering
@@ -614,7 +645,10 @@ const useScrub = (shape: HandShape, onPick: (tile: number) => void, enabled: boo
         return false;
       },
       // Never while a tile is held: dragging a tile (one being slid, or the picked one) over the others mustn't lift them.
-      onMoveShouldSetPanResponderCapture: (_, g) => live.current.enabled && !held.current && startsScrub(g.dx, g.dy),
+      onMoveShouldSetPanResponderCapture: (_, screen) => {
+        const g = turnMove(live.current.turn, screen);
+        return live.current.enabled && !held.current && startsScrub(g.dx, g.dy);
+      },
       onPanResponderGrant: (_, g) => {
         measure();
         pickAt(g.x0, g.y0);
@@ -651,9 +685,8 @@ const Backs = ({ count, width, room }: { count: number; width: number; room: num
 };
 
 /** The table's options, built like the World's settings: a glass card of rows with switches. */
-const TableOptions = ({ open, top, right, twoRows, rowsMatter, labels, onRows, onLabels, onClose }: { open: boolean; top: number; right: number; twoRows: boolean; rowsMatter: boolean; labels: boolean; onRows: (on: boolean) => void; onLabels: (on: boolean) => void; onClose: () => void }) => {
-  const overlay = useOverlayClock(open, 3);
-  const { width } = useWindowDimensions();
+const TableOptions = ({ open, top, right, width, twoRows, rowsMatter, labels, landscape, onRows, onLabels, onLandscape, onClose }: { open: boolean; top: number; right: number; width: number; twoRows: boolean; rowsMatter: boolean; labels: boolean; landscape: boolean; onRows: (on: boolean) => void; onLabels: (on: boolean) => void; onLandscape: (on: boolean) => void; onClose: () => void }) => {
+  const overlay = useOverlayClock(open, 4);
   const close = useRef<ViewInstance | null>(null);
   useEscape(onClose);
   // Keyboard focus moves into the panel when it opens (the table behind is inert meanwhile; see MahjongTable).
@@ -681,12 +714,18 @@ const TableOptions = ({ open, top, right, twoRows, rowsMatter, labels, onRows, o
         </Animated.View>
         <View style={styles.optionsRows}>
           {/* Where a whole hand fits in one row at the bigger size (a tablet, a desktop window), there's nothing to choose. */}
-          {rowsMatter ? (
-            <Row icon="🀄" title="Bigger hand" note="Your tiles in two rows" style={itemStyle(overlay, 1)}>
+          <Row icon="📱" title="On its side" note="Landscape, your hand in one row" style={itemStyle(overlay, 1)}>
+            <Toggle on={landscape} label="Play the table on its side" onChange={onLandscape} testID="mahjong-option-landscape" />
+            {/* Says which way it's set, for the iOS check, which can't read a switch: the option is kept in the Keychain, past the simulator's resets. */}
+            <View collapsable={false} style={styles.marker} testID={landscape ? "mahjong-landscape-on" : "mahjong-landscape-off"} />
+          </Row>
+          {/* Your hand is one row on its side, so there's nothing to choose then. */}
+          {rowsMatter && !landscape ? (
+            <Row icon="🀄" title="Bigger hand" note="Your tiles in two rows" style={itemStyle(overlay, 2)}>
               <Toggle on={twoRows} label="Bigger hand in two rows" onChange={onRows} testID="mahjong-option-rows" />
             </Row>
           ) : null}
-          <Row icon="🔢" title="Numbers on tiles" note="1–9, E S W N, C F P" style={itemStyle(overlay, 2)}>
+          <Row icon="🔢" title="Numbers on tiles" note="1–9, E S W N, C F P" style={itemStyle(overlay, 3)}>
             <Toggle on={labels} label="Numbers and letters on tiles" onChange={onLabels} testID="mahjong-option-labels" />
           </Row>
         </View>
@@ -829,9 +868,37 @@ type Sizes = { key: string; across: number; side: number };
  * Each seat's bubble and emote show beside them. Watching (no seat), East
  * sits at the bottom and every hand is face down.
  */
-export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now, serverNow, nameOf, top, bottom, busy, forCoins, minFaan, turnSeconds, claimSeconds, giveUpCost, chatLog, onChat, chatOpen, onCloseChat, onMove, onAgain, onLeave }: TableProps) => {
-  // The space the table really has (on the web the World sits beside the app's menu), the window's until it's measured.
-  const window_ = useWindowDimensions();
+export const MahjongTable = (props: TableProps) => {
+  const [landscape, setLandscape] = useWorldSetting("mahjongLandscape");
+  const screen = useWindowDimensions();
+  const forced = landscape === "on";
+  // "On its side" with the window still upright: the app couldn't turn (or hasn't yet), so the table is drawn a quarter turn round for you to turn the phone.
+  const turned = forced && drawnTurned(screen);
+  const turn = useMemo<Turn>(() => ({ turned, width: screen.width }), [turned, screen.width]);
+  // The same views either way, only their style changes: turning never remounts the table (a picked tile or a drag survives it).
+  return (
+    <TurnContext.Provider value={turn}>
+      <View style={[StyleSheet.absoluteFill, turned && styles.turnedBox]} pointerEvents="box-none">
+        <View
+          style={
+            turned
+              ? { position: "absolute", left: screen.width, top: 0, width: screen.height, height: screen.width, transformOrigin: "top left", transform: [{ rotate: "90deg" }] }
+              : StyleSheet.absoluteFill
+          }
+          pointerEvents="box-none"
+          testID={turned ? "mahjong-turned" : undefined}
+        >
+          <Table {...props} turned={turned} forced={forced} onLandscape={(on) => setLandscape(on ? "on" : "off")} />
+        </View>
+      </View>
+    </TurnContext.Provider>
+  );
+};
+
+const Table = ({ table, seats, hand, settled, handNo, mySeat, people, muted, now, serverNow, nameOf, top: worldTop, bottom, busy, forCoins, minFaan, turnSeconds, claimSeconds, giveUpCost, chatLog, onChat, chatOpen, onCloseChat, onMove, onAgain, onLeave, turned, forced, onLandscape }: TableProps & { turned: boolean; forced: boolean; onLandscape: (on: boolean) => void }) => {
+  // The space the table really has (on the web the World sits beside the app's menu), the window's until it's measured; drawn turned, the window's sides swap.
+  const screen = useWindowDimensions();
+  const window_ = turned ? { width: screen.height, height: screen.width } : screen;
   const [space, setSpace] = useState<{ width: number; height: number } | null>(null);
   const screenWidth = space?.width ?? window_.width;
   const screenHeight = space?.height ?? window_.height;
@@ -852,9 +919,11 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
     if (!options && hadOptions.current) optionsButton.current?.focus();
     hadOptions.current = options;
   }, [options]);
-  const insets = useSafeAreaInsets();
-  // A phone on its side (the World lets it turn while you're at the table), decided as the World decides to hide its chat bar.
-  const sideways = isSideways(window_.width, window_.height);
+  const safe = useSafeAreaInsets();
+  const insets = turned ? turnedInsets(safe) : safe;
+  const top = turned ? insets.top + 6 : worldTop;
+  // A phone on its side (the World lets it turn while you're at the table), decided as the World decides to hide its chat bar; always, with "On its side" on and a wide window.
+  const sideways = isSideways(window_.width, window_.height) || (forced && window_.width > window_.height);
   // Sideways the notch and the rounded corners are at the sides: the table keeps inside them.
   const edgeLeft = sideways ? insets.left : 0;
   const edgeRight = sideways ? insets.right : 0;
@@ -935,8 +1004,11 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
     myTurn,
     held
   );
+  // Where in your hand the tile you let go sat, across from the middle of your pile: it flies from there into the pile.
+  const [thrownAt, setThrownAt] = useState<{ tile: number; x: number } | null>(null);
   const discard = (tile: number) => {
     if (!myTurn) return;
+    setThrownAt({ tile, x: handX(tile) });
     setSelected(null);
     onMove({ kind: "discard", tile });
   };
@@ -996,7 +1068,17 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
   // A draw comes off its own stack of the wall (the one just taken), not the wall's middle.
   const stackAt = hand.last?.kind === "draw" ? stackOffset(frontSpot({ dealer: hand.dealer, breakAt: hand.breakAt, n: frontTaken(hand.wallLeft, kongCount) - 1 }), viewer, wallAt) : { x: 0, y: 0 };
   const drawnFrom = { x: wallMiddle.x + stackAt.x, y: wallMiddle.y + stackAt.y };
-  const fromSeat = { mine: { x: 0, y: handTop + acrossHeight / 2 }, across: { x: 0, y: -(ACROSS_SEAT_HEIGHT / 2 + acrossHeight / 2) } };
+  // A tile's middle across from the middle of the table: the hand's row is centred in what's left after your plate and melds.
+  const handX = (tile: number) => {
+    const row = shapeRows.find((r) => r.includes(tile));
+    if (!row) return 0;
+    const i = row.indexOf(tile);
+    return rowLead + handBox / 2 - layout.inner / 2 + (i - (row.length - 1) / 2) * (handSize + HAND_GAP);
+  };
+  const thrownX = lastDiscard && lastDiscard.seat === viewer && thrownAt?.tile === lastDiscard.tile ? thrownAt.x : 0;
+  // A's and C's discards fly in from their seat columns.
+  const sideReach = layout.side / 2 + TABLE_GAP + layout.sideWidth / 2;
+  const fromSeat = { mine: { x: thrownX, y: handTop + acrossHeight / 2 }, across: { x: 0, y: -(ACROSS_SEAT_HEIGHT / 2 + acrossHeight / 2) } };
   const plate = (i: number, vertical: boolean) => (
     <SeatPlate seat={seats[i]} index={i} hand={hand} look={lookOf(seats[i])} active={active === i} concealed={concealedOf(i)} nameOf={nameOf} said={saidOf(seats[i])} emote={actOf(seats[i])} forCoins={forCoins} vertical={vertical} inward={i === right ? "left" : "right"} below={sideways && i === across} onOpen={setZoomed} />
   );
@@ -1019,16 +1101,17 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
       front={front}
       back={backTaken(kongCount)}
       viewer={viewer}
-      roundWind={intro_ ? null : windBadge(hand.roundWind)}
       wallLeft={intro !== null ? WALL_TILES - front : hand.wallLeft}
       taken={drewNow ? frontSpot({ dealer: hand.dealer, breakAt: hand.breakAt, n: front - 1 }) : null}
       takenKey={drewNow ? `${handNo}:${drewNow.step}` : null}
+      drawnBy={drewNow && drewNow.seat !== mySeat ? (drewNow.seat - viewer + 4) % 4 : null}
       calm={calm}
       testID="mahjong-compass"
     />
   );
   const title = isMahjongTable(table) ? MAHJONG_TABLE_NAMES[table] : "Mahjong";
-  const subtitle = `${roundWords(hand.roundWind)}, hand ${handNo}`;
+  // The round's wind is in the status beside the buttons; sideways the table's name gives way to it.
+  const subtitle = `Hand ${handNo}`;
   const timerWho = stage.kind === "claim" ? (choices ? "Claim?" : "Claims") : active === null ? "" : active === mySeat ? "You" : names[active];
   const headerBottom = top + (sideways ? 50 : 38);
   const timer =
@@ -1067,7 +1150,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
             </Text>
           </View>
           {sideways ? acrossSeat : null}
-          <Stakes forCoins={forCoins} minFaan={minFaan} />
+          <Status wallLeft={intro_ ? null : hand.wallLeft} roundWind={hand.roundWind} forCoins={forCoins} minFaan={minFaan} />
           {sideways && timer ? <View style={styles.timerInBar}>{timer}</View> : null}
           {mySeat === null ? (
             <View style={styles.watchPill} testID="mahjong-watch-pill">
@@ -1075,7 +1158,8 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
               {sideways ? null : <Text style={styles.watchText}>Watching</Text>}
             </View>
           ) : null}
-          {sideways ? (
+          {/* Drawn turned, the World's chat bar would come up the wrong way round: bubbles at the seats still show. */}
+          {sideways && !turned ? (
             <Pressable onPress={onChat} hitSlop={8} accessibilityRole="button" accessibilityLabel="Chat" aria-expanded={chatOpen} testID="mahjong-chat" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
               <Ionicons name="chatbubble-ellipses-outline" size={18} color={m.text} />
             </Pressable>
@@ -1098,19 +1182,19 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
             <View style={[styles.region, { height: region }]}>
               {sideSeat(left, 90)}
               <View style={[styles.centreColumn, { width: layout.centre }]}>
-                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(across)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.across} />}
+                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(across)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.across} thrownScale={1.15} />}
                 <View style={[styles.middle, { height: middle }]}>
-                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(left)} size={sizes.side} width={layout.sideWidth} height={middle} side="left" />}
+                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(left)} size={sizes.side} width={layout.sideWidth} height={middle} side="left" reach={sideReach} />}
                   <View style={[styles.centreBox, { width: layout.wall }]}>{intro_ ? null : tableWall(wallAt)}</View>
-                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(right)} size={sizes.side} width={layout.sideWidth} height={middle} side="right" />}
+                  {intro_ ? <View style={{ width: layout.sideWidth }} /> : <SideRiver {...riverProps(right)} size={sizes.side} width={layout.sideWidth} height={middle} side="right" reach={sideReach} />}
                 </View>
-                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(viewer)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.mine} />}
+                {intro_ ? <View style={{ height: acrossHeight }} /> : <AcrossRiver {...riverProps(viewer)} size={sizes.across} width={layout.centre} height={acrossHeight} thrownFrom={fromSeat.mine} thrownScale={Math.max(1.15, handSize / Math.max(1, sizes.across))} />}
               </View>
               {sideSeat(right, -90)}
               {/* Over your own pile, across the table's whole width (not just its centre, where A's and C's newest discards are), so even on an iPhone SE the big chips fit in one row. */}
               {mySeat !== null && !intro_ ? (
                 <View style={[styles.actionsOver, { minHeight: acrossHeight }]} pointerEvents="box-none">
-                  <Actions hand={hand} mySeat={mySeat} choices={choices} focus={focusKey} busy={busy} picked={selected} size={sideways ? claimChipHeightSideways(screenHeight) : claimChipHeight(layout.inner)} onFocus={(key) => setFocused({ key, step: hand.step })} onMove={onMove} />
+                  <Actions hand={hand} mySeat={mySeat} choices={choices} focus={focusKey} busy={busy} picked={selected} size={sideways ? claimChipHeightSideways(screenHeight) : claimChipHeight(layout.inner)} onFocus={(key) => setFocused({ key, step: hand.step })} onMove={onMove} onDiscard={discard} />
                 </View>
               ) : null}
             </View>
@@ -1212,7 +1296,7 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
           {chatLog}
         </View>
       ) : null}
-      <TableOptions open={options} top={headerBottom} right={14 + edgeRight} twoRows={twoRows} rowsMatter={!layout.oneRow} labels={labels === "on"} onRows={(on) => setRows(on ? "two" : "one")} onLabels={(on) => setLabels(on ? "on" : "off")} onClose={() => setOptions(false)} />
+      <TableOptions open={options} top={headerBottom} right={14 + edgeRight} width={screenWidth} twoRows={twoRows} rowsMatter={!layout.oneRow} labels={labels === "on"} landscape={forced} onRows={(on) => setRows(on ? "two" : "one")} onLabels={(on) => setLabels(on ? "on" : "off")} onLandscape={onLandscape} onClose={() => setOptions(false)} />
     </View>
     </TileLabels.Provider>
   );
@@ -1220,6 +1304,8 @@ export const MahjongTable = ({ table, seats, hand, settled, handNo, mySeat, peop
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: m.felt, alignItems: "center" },
+  // Behind a table drawn turned, for the moment the phone takes to turn: the felt, not the World.
+  turnedBox: { overflow: "hidden", backgroundColor: m.feltDark },
   column: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: PAD + 4, paddingBottom: 6 },
   titleBlock: { flex: 1 },
@@ -1270,7 +1356,8 @@ const styles = StyleSheet.create({
   meldsDownWrap: { flex: 1, flexWrap: "wrap", alignContent: "center", alignItems: "center", gap: MELD_GAP },
   meld: { flexDirection: "row", gap: 1 },
   meldDown: { alignItems: "center", gap: 1 },
-  middle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: TABLE_GAP },
+  // Over the piles round it, so a tile drawn off the wall flies over them.
+  middle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: TABLE_GAP, zIndex: 2 },
   centreBox: { alignItems: "center" },
   introOver: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   river: { gap: RIVER_GAP, justifyContent: "center", borderRadius: 6, alignItems: "center" },
@@ -1278,8 +1365,11 @@ const styles = StyleSheet.create({
   sideRiver: { borderRadius: 6 },
   spot: { position: "absolute" },
   riverFrom: { backgroundColor: m.litSoft },
-  stakes: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: m.chip },
+  stakes: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: m.chip },
   stakesText: { fontSize: 11, fontWeight: "800", color: m.muted },
+  status: { flexDirection: "row", alignItems: "center", gap: 4 },
+  statusBack: { width: 7, height: 10, borderRadius: 2, backgroundColor: m.backOrange, borderWidth: StyleSheet.hairlineWidth, borderColor: m.backOrangeEdge, marginRight: 4 },
+  statusCount: { color: m.text, fontVariant: ["tabular-nums"] },
   centreCoins: { color: m.win },
   timerAt: { position: "absolute", left: PAD, right: PAD },
   timer: { alignItems: "flex-end" },
@@ -1315,6 +1405,7 @@ const styles = StyleSheet.create({
   action: { height: 30, paddingHorizontal: 10, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: m.chip, borderWidth: 1.5, borderColor: m.muted },
   // The focused chow (finger, pointer or keyboard on it): a lit ring, keeping the chip's own colour.
   actionLit: { borderColor: m.lit, borderWidth: 3 },
+  discard: { borderWidth: 3, boxShadow: `0 4px 14px rgba(0,0,0,0.35)` },
   actionText: { fontFamily: fonts.display, fontSize: 13.5, color: m.text },
   chowTiles: { flexDirection: "row", alignItems: "center", gap: 3 },
   calloutWrap: { position: "absolute", left: 0, right: 0, top: "38%", alignItems: "center" },
@@ -1361,4 +1452,5 @@ const styles = StyleSheet.create({
   optionsClose: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   optionsRows: { gap: 6, paddingHorizontal: 8, paddingBottom: 10 },
   grow: { flex: 1 },
+  marker: { width: 1, height: 1 },
 });

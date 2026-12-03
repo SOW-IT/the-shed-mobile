@@ -19,11 +19,23 @@ onFlowComplete:
 # Island and the home bar; B and the clock sit in the top bar.
 # Either way up, a tapped tile brings the Discard button, the middle of the
 # table is a small wall (no count) and the stakes are in the top bar.
+# The table's "On its side" option has its own check, mahjong-landscape-option.
 - openLink: "theshedmobile://world?preview=mahjong-turn"
 - extendedWaitUntil:
     visible:
       id: mahjong-table
     timeout: 60000
+# The route screens before this flow end on /world?sheet=arcade, and the arcade can still be open over the table.
+- runFlow:
+    when:
+      visible:
+        id: world-arcade-close
+    commands:
+      - tapOn:
+          id: world-arcade-close
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 2000
 - assertVisible:
     id: mahjong-stakes
 - assertVisible:
