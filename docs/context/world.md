@@ -201,9 +201,18 @@ _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 
 **Spoil**:
 What a monster sometimes leaves when it dies, such as a Green snail shell.
-It goes into the Bag of whoever did the most damage, and Wilfred buys each
-one for 1 SOW coin.
+Each monster has its own small chance of leaving one. It goes into the Bag
+of whoever did the most damage, and Wilfred buys each one for 1 SOW coin.
 _Avoid_: loot, drop (in copy)
+
+**World map**:
+The overview of every field, with the Garden as one spot, the maps joined
+by their portals, each map's recommended level, and where you are.
+_Avoid_: atlas, overview (in copy)
+
+**Minimap**:
+The small map in the corner of a map, showing you, other people, monsters
+and portals.
 
 **Milestone**:
 A lasting change to someone's progress in the fields: EXP gained, a level, a

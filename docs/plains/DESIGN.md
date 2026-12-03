@@ -1,4 +1,4 @@
-# The Plains: design (grill rounds 1 and 2 answered, round 3 open)
+# The Plains: design (grill rounds 1 to 3 answered, round 4 open)
 
 A MapleStory-style part of the World: a portal from the Garden leads to The Plains, where you walk with a joystick, fight snails, earn EXP and level up. This file holds everything worked out so far, so another agent can pick it up. No app code has been written.
 
@@ -232,7 +232,7 @@ Round 2 (3 Dec 2026, evening) asked round 1's open questions again, plus these f
 
 ✅ Portals yes, **no minimum level**: "just make it hard for lower levels to kill harder mobs and let them do a lot more damange (show the recommended level on the portal)". The numbers are Q22.
 
-## Round 3: questions and recommendations
+## Round 3: questions and answers
 
 ❓ **Q19** - **Cloudflare: Free or Paid?** (Daniel asked if the free tier is generous.) From Cloudflare's Durable Objects pricing page (fetched 3 Dec 2026):
 
@@ -247,11 +247,15 @@ Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M mes
 
 ➡️ Start on **Free**, with an alert at 50% of the daily requests, and move to Paid if an evening gets close. Nothing in the setup changes between them.
 
+_Status:_ ✅ **Yes** (round 3): Free, with an alert at 50% of the daily requests.
+
 ---
 
 ❓ **Q20** - **Spoils**: Every monster has one spoil (green snail: Green snail shell; red snail: Red snail shell; and so on). Each sells to Wilfred for 1 coin. Spoils go straight into your **Bag** when the monster dies (nothing to pick up off the ground), and you sell them in the Garden. Drop rate: **1 kill in 25**. A green snail takes about 5 seconds to kill, so that's about 30 coins an hour of fighting. A chicken coop is 50 coins and an egg sells for 7.
 
 ➡️ Yes: 1 in 25 for every monster, 1 coin each, straight into the Bag, no daily cap.
+
+_Status:_ ✅ **Changed** (round 3): "the drop should be percentage-based, with around 10 coins for an hour of fighting". Each monster has its own drop chance, set so an hour of fighting at that map's recommended level gives about 10 coins. Straight into the Bag, 1 coin each, no daily cap. Numbers in Q32.
 
 ---
 
@@ -259,11 +263,15 @@ Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M mes
 
 ➡️ Yes.
 
+_Status:_ ✅ **Yes** (round 3), and: "show the spoil going to that person animated". Q34 has the animation.
+
 ---
 
 ❓ **Q22** - **Harder monsters for lower levels** (Q18): every monster has a level, shown over it. For each level a monster is above you, you deal 10% less damage (never below 20%) and it hits you 15% harder. Each portal shows its map's recommended levels: **The Plains 1: Lv. 1-3 · The Plains 2: Lv. 3-6 · The Plains 3: Lv. 6-9 · Forest 1: Lv. 9+**.
 
 ➡️ Yes, those numbers.
+
+_Status:_ ✅ **Yes** (round 3).
 
 ---
 
@@ -271,11 +279,15 @@ Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M mes
 
 ➡️ Yes: World map in PR 1, minimap in PR 1. Name: **World map** (the overview) and **Minimap** (the corner one).
 
+_Status:_ ✅ **Yes** (round 3).
+
 ---
 
 ❓ **Q24** - **How long to level 10**: this sets the EXP curve and the EXP per snail.
 
 ➡️ About **3 hours of fighting** in total, roughly an hour per Plains map. In PR 1, with only green snails, it takes longer (about 5 hours), which is fine until The Plains 2 ships.
+
+_Status:_ ✅ **Yes** (round 3).
 
 ---
 
@@ -283,11 +295,15 @@ Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M mes
 
 ➡️ Yes.
 
+_Status:_ ✅ **Yes** (round 3), and: "make sure to remove the auto-healing when potions are implemented". The potions PR removes it.
+
 ---
 
 ❓ **Q26** - **Snails**: "new enemies spawn and run towards the player". Shall every snail chase whoever is nearest from the moment it spawns, or wander and chase once you come within about 4 steps or hit it? How many: 6 per map plus 2 per person in it, at most 20, each replaced 4 seconds after it dies, at a spot away from everyone.
 
 ➡️ Wander, then chase when you're close or hit it, so you aren't buried in snails on entering. 6 + 2 per person, at most 20, 4-second respawn.
+
+_Status:_ ✅ **Changed** (round 3): "they wander and only chase when you hit them". Getting close isn't enough. Count and respawn as recommended. What happens when you walk into one is Q30.
 
 ---
 
@@ -295,11 +311,15 @@ Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M mes
 
 ➡️ Yes.
 
+_Status:_ ✅ **Yes** (round 3).
+
 ---
 
 ❓ **Q28** - **The sword in the Garden**: is the starter sword drawn on your character only in the Plains and Forest, or everywhere in the World?
 
 ➡️ Only in the Plains and Forest. The Garden stays as it is.
+
+_Status:_ ✅ **Yes** (round 3).
 
 ---
 
@@ -307,15 +327,80 @@ Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M mes
 
 ➡️ Yes.
 
+_Status:_ ✅ **Yes** (round 3).
+
+## Round 4: questions and recommendations
+
+❓ **Q30** - **Walking into a snail**: snails only chase once hit (Q26). Does bumping into a wandering one hurt you, and does that make it chase?
+
+➡️ Bumping costs you its touch damage and pushes you back a step, but it doesn't make the snail chase. Only your hits do.
+
+---
+
+❓ **Q31** - **When a snail stops chasing**: it chases whoever hit it last. If that person is more than 8 steps away for 5 seconds, leaves the map or dies, it goes back to wandering with its HP as it was.
+
+➡️ Yes.
+
+---
+
+❓ **Q32** - **The numbers for PR 1**, worked from Q20, Q22 and Q24:
+
+| | |
+| --- | --- |
+| Your HP | 50 at level 1, +10 a level |
+| Starter sword | 6-9 damage (+1 a level), one swing every 0.6 s while attack is held, hits the nearest monster in front within 1.5 steps, one monster per swing |
+| Green snail | level 1, 24 HP, touch damage 4, 2 EXP, wanders at half your walking speed, chases at your walking speed |
+| Spoil drop | Green snail shell, **1.5%** a kill. About 600 kills an hour, so about 9 coins an hour |
+| EXP to the next level | 50, 130, 240, 380, 550, 750, 980, 1,240, 1,530 (5,850 to reach 10). About 5 hours on green snails alone; later maps' monsters give more |
+
+➡️ Yes. Tuned on staging after you've played it.
+
+---
+
+❓ **Q33** - **The HUD**:
+- **Bottom left:** the joystick.
+- **Bottom right:** the attack button, with 4 empty skill slots in an arc around it and 2 empty potion slots beside it.
+- **Bottom middle:** "Lv. 3" with the HP bar (red) over the EXP bar (yellow), each with its numbers.
+- **Top left:** the Minimap.
+- **Top right:** the World map button and a Leave button.
+
+Leave takes you to the Garden at once, just like walking back through the entrance portal.
+
+➡️ Yes.
+
+---
+
+❓ **Q34** - **The spoil animation** (Q21): the shell pops out of the snail, arcs over to the person who gets it, then shrinks into a small Bag icon by their HP bar, with "+1 Green snail shell" over their head. Everyone in the map room sees it fly to that person.
+
+➡️ Yes.
+
+---
+
+❓ **Q35** - **Dying**: you fall over, and a card says "You were defeated. You lost 65 EXP." with one button, Back to the Garden. Others see you fall and fade away. Snails chasing you go back to wandering.
+
+➡️ Yes.
+
+---
+
+❓ **Q36** - **MP and blue potions**: blue potions restore MP, but nothing uses MP until skills (PR 8). Should PR 1 already show an MP bar?
+
+➡️ No. The MP bar arrives with skills. PR 4 adds both potion slots, but the blue potion is only sold once skills exist, so nobody buys something useless.
+
+---
+
+❓ **Q37** - **Where Wilfred stands** (PR 3): "above the notice board" most likely means just behind the left board, the Notice board (-3.0, -6.0). The Calendar board on the right is the other option.
+
+➡️ Behind the Notice board, facing the Garden, with "Wilfred Teh · Weapons & armour" over him.
+
 ## Next agent: start here
 
-1. **Get round 3 answered first.** Q19 to Q29 are open. Don't build on a recommendation Daniel hasn't accepted. Rounds 1 and 2 are settled.
-2. **Then the next round.** Likely: the exact numbers (snail HP and damage, sword damage, attack reach and speed, the EXP table) once Q22 and Q24 are settled; the HUD layout in detail; where Wilfred stands and what he sells for how many coins (PR 3). Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+1. **Get round 4 answered first.** Q30 to Q37 are open. Don't build on a recommendation Daniel hasn't accepted. Rounds 1 to 3 are settled.
+2. **Then the next round.** Likely: what Wilfred sells and for how many coins (PR 3); The Plains 2 and 3 monsters' numbers (PR 5). Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
 3. **The PR split (Q1, accepted):**
-   1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap if Q23 is accepted. The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
+   1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap (Q23). The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
    2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).
    3. Wilfred Teh by the notice board, buying weapons and armour for SOW coins, selling spoils for 1 coin each.
-   4. Red and blue potions in their slots.
+   4. Red and blue potions in their slots. This PR removes the slow auto-healing from Q25.
    5. The Plains 2 and 3 (red and blue snails…), with edge portals showing recommended levels and no minimum level (Q18).
    6. Classes at level 5 and class-only weapons.
    7. Forest 1 (mushrooms, slimes).
