@@ -2,17 +2,17 @@ import { fonts } from "@/theme";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { WILFRED } from "@shared/world";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
+import { SPOIL_ART } from "./plainsArt";
 import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
 import { POTION_IDS, POTIONS, potionsOf, type Potions } from "@shared/plainsPotions";
 import { PotionIcon } from "./PotionIcon";
 
-const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 
 const WILFRED_FIRST = WILFRED.name.split(" ")[0];
 
@@ -80,12 +80,12 @@ export const FieldsBag = ({ readOnly = false, inMap = false, potionsNow }: { rea
         Spoils
       </Text>
       {spoils.length === 0 ? (
-        <Text style={styles.empty}>No spoils yet. Beat snails in The Plains.</Text>
+        <Text style={styles.empty}>No spoils yet. Beat monsters in The Plains.</Text>
       ) : (
         <View style={styles.spoils}>
           {spoils.map(([id, count]) => (
             <View key={id} style={styles.spoil} accessible accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}`} testID={`fields-spoil-${id}`}>
-              <Image source={SHELL_ART} style={styles.shell} />
+              <Image source={SPOIL_ART[id]} style={styles.shell} />
               <Text style={styles.name} numberOfLines={1}>
                 {SPOIL_NAMES[id]}
               </Text>

@@ -1,19 +1,19 @@
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { Animated, Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
-import { SPOIL_NAMES, type SpoilId } from "@shared/plains";
-import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, ownedCount, sellPrice, SPOIL_PRICE, STARTER_SWORD, statOf, type GearId } from "@shared/plainsGear";
+import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
+import { SPOIL_ART } from "./plainsArt";
+import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId } from "@shared/plainsGear";
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
 import { POTION_CARRY_MAX, POTION_IDS, POTIONS, potionsOf, roomFor, type PotionId } from "@shared/plainsPotions";
 import { PotionIcon } from "./PotionIcon";
 
-const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 
 type WilfredTab = "swords" | "armour" | "potions" | "sell";
 
@@ -117,7 +117,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   if (tab === "sell") {
     const spoils = Object.entries<number>(mine?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
     const spare = GEAR_IDS.filter((id) => id !== STARTER_SWORD && ownedCount(owned, id) - (worn[GEAR[id].slot] === id ? 1 : 0) > 0);
-    const allSpoils = spoils.reduce((sum, [, count]) => sum + count * SPOIL_PRICE, 0);
+    const allSpoils = spoils.reduce((sum, [id, count]) => sum + count * spoilPrice(id), 0);
     const choice = picked && spoils.some(([id]) => id === picked) ? picked : null;
     return (
       <>
@@ -133,16 +133,16 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                 onPress={() => setPicked(choice === id ? null : id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: choice === id }}
-                accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${SPOIL_PRICE} coin each`}
+                accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${spoilPrice(id)} ${spoilPrice(id) === 1 ? "coin" : "coins"} each`}
                 testID={`wilfred-spoil-${id}`}
                 style={({ pressed }) => [styles.row, choice === id && styles.rowOn, pressed && styles.pressed]}
               >
-                <Image source={SHELL_ART} style={styles.shell} />
+                <Image source={SPOIL_ART[id]} style={styles.shell} />
                 <Text style={[styles.name, styles.grow]} numberOfLines={1}>
                   {SPOIL_NAMES[id]}
                 </Text>
                 <Text style={styles.count}>×{count}</Text>
-                <Price amount={SPOIL_PRICE} />
+                <Price amount={spoilPrice(id)} />
               </Pressable>
             </Animated.View>
           ))}
@@ -188,7 +188,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
               >
                 <Text style={styles.softText}>Sell</Text>
                 <GoldCoin size={14} />
-                <Text style={styles.softText}>{(spoils.find(([id]) => id === choice)?.[1] ?? 0) * SPOIL_PRICE}</Text>
+                <Text style={styles.softText}>{choice ? (spoils.find(([id]) => id === choice)?.[1] ?? 0) * spoilPrice(choice) : 0}</Text>
               </Pressable>
             ) : null}
             {spoils.length > 0 ? (

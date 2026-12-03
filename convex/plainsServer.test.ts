@@ -29,7 +29,7 @@ const annaInThePlains = async () => {
   await anna.mutation(api.world.travel, { to: "plains1" });
   vi.setSystemTime(Date.now() + 60_000);
   const userId = await t.run(async (ctx) => await ctx.db.insert("users", { email: ANNA }));
-  return { t, userId };
+  return { t, anna, userId };
 };
 
 describe("the room's way into Convex", () => {
@@ -84,6 +84,15 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/milestone", milestone)).status).toBe(200);
     expect(await t.run(async (ctx) => (await ctx.db.query("plainsProfiles").unique())?.potions)).toEqual({ "red-potion": 1 });
     expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, potions: { "red-potion": -1 } })).status).toBe(400);
+  });
+
+  test("a milestone can say which monsters its kills were, and a bad count is refused", async () => {
+    const { t, anna, userId } = await annaInThePlains();
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    const milestone = { userId, map: "plains1", batch: 1, exp: 4, kills: 2, killsBy: { "green-snail": 2 }, spoils: {}, died: false };
+    expect((await post(t, "/plains/milestone", milestone)).status).toBe(200);
+    expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]).toMatchObject({ kills: 2 });
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, killsBy: { "green-snail": "two" } })).status).toBe(400);
   });
 
   test("anything unsigned, signed with another secret, or badly shaped is refused", async () => {
