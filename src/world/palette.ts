@@ -897,4 +897,12 @@ export const plains = {
   markGrey: "#9AA3A0",
   signPost: "#8A5A3A",
   signBoard: "#E9D9A8",
+  dash: "#7FCBFF",
+  dashCore: "#E3F5FF",
+  pierce: "#FFD36B",
+  pierceCore: "#FFF6D8",
+  heavyTrail: "#FFC27A",
+  charge: "#FFE58A",
+  cooldown: "rgba(16, 28, 24, 0.62)",
+  skillLit: "rgba(127, 203, 255, 0.35)",
 } as const;

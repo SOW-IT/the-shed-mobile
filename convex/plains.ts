@@ -5,6 +5,7 @@ import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS,
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep } from "../shared/plainsFountain";
+import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { WILFRED } from "../shared/world";
 import { env } from "./environment";
 import { shortName } from "../shared/names";
@@ -16,6 +17,7 @@ import { worldLookValidator } from "./worldData";
 
 
 const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
+const skillsShown = v.array(v.object({ id: v.string(), level: v.number() }));
 const equippedShown = v.object({ sword: v.string(), helmet: v.union(v.string(), v.null()), body: v.union(v.string(), v.null()) });
 const shown = v.object({
   level: v.number(),
@@ -28,6 +30,7 @@ const shown = v.object({
   potions: v.optional(v.record(v.string(), v.number())),
   hp: v.optional(v.number()),
   restSince: v.optional(v.number()),
+  skills: v.optional(skillsShown),
 });
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
@@ -43,10 +46,10 @@ export const mine = query({
     if (!email) return null;
     const row = await profileOf(ctx, email);
     const quests: Record<string, QuestState> = row?.quests ?? {};
-    if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {} };
+    if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {}, skills: [] };
     const gear = row.gear ?? {};
     const { level, exp } = settledProgress(row);
-    return { level, exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, level, gear), potions: potionsOf(row.potions),
+    return { level, exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, level, gear), potions: potionsOf(row.potions), skills: learnedOf(row.skills),
       ...(row.hp === undefined ? {} : { hp: row.hp }),
       ...(row.restSince === undefined ? {} : { restSince: row.restSince }) };
   },
@@ -143,6 +146,7 @@ export const joinFor = internalQuery({
       equipped: equippedShown,
       potions: v.record(v.string(), v.number()),
       hp: v.number(),
+      skills: skillsShown,
     }),
     v.null(),
   ),
@@ -156,7 +160,7 @@ export const joinFor = internalQuery({
     const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
     const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
     const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), Date.now()) : maxHp(progress.level);
-    return { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp };
+    return { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills) };
   },
 });
 
@@ -177,6 +181,25 @@ export const acceptQuest = mutation({
     if (row) await ctx.db.patch("plainsProfiles", row._id, { quests });
     else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), quests });
     return quests[quest];
+  },
+});
+
+export const learnSkill = mutation({
+  args: { skill: v.string() },
+  returns: skillsShown,
+  handler: async (ctx, { skill }) => {
+    const email = await requireEmail(ctx);
+    if (!isSkillId(skill)) throw new ConvexError("There's no such skill.");
+    const now = Date.now();
+    const row = await profileOf(ctx, email);
+    const learned = learnedOf(row?.skills);
+    const { level } = row ? settledProgress(row) : FRESH;
+    if (skillLevel(learned, skill) >= SKILL_MAX) throw new ConvexError(`${SKILLS[skill].name} is already at its top level.`);
+    if (!canRaise(level, learned, skill)) throw new ConvexError("You have no skill points left. You get one each level.");
+    const skills = raised(learned, skill);
+    if (row) await ctx.db.patch("plainsProfiles", row._id, { skills });
+    else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), skills });
+    return skills;
   },
 });
 

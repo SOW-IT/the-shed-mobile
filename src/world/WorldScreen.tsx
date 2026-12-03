@@ -96,7 +96,10 @@ import { drawnTurned } from "./mahjong/turned";
 import { PlainsView } from "./plains/PlainsView";
 import { WorldMapCard } from "./plains/WorldMapCard";
 import { QuestCard } from "./plains/QuestCard";
-import { isPlainsMap, maxHp, questMark } from "@shared/plains";
+import { SkillsCard } from "./plains/SkillsCard";
+import { TapBox } from "./plains/TapBox";
+import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
+import { isPlainsMap, maxHp, questMark, settledProgress } from "@shared/plains";
 import { PLAINS_OPEN } from "@/env";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
@@ -373,6 +376,8 @@ export const WorldScreen = ({
     () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level) } : null),
     [fieldsProgress]
   );
+  const fieldsLearned = learnedOf(fieldsProgress?.skills);
+  const skillsWaiting = fieldsProgress && !allMaxed(fieldsLearned) ? pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned) : 0;
   const signpostMark = PLAINS_OPEN && fieldsProgress ? questMark(fieldsProgress.quests ?? {}, "plains1") : null;
   const [placeTrail, setPlaceTrail] = useState<{ now: string; before: string | null }>({ now: world.place, before: null });
   if (placeTrail.now !== world.place) setPlaceTrail({ now: world.place, before: placeTrail.now });
@@ -570,6 +575,7 @@ export const WorldScreen = ({
   useLandscape(inPlains);
   const [worldMapOpen, setWorldMapOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
   // sideways (the app landscape), chat waits behind its button; upright (a tall desktop window with the option on), the bar stays.
   const tableTurned = mahjongCovers && tableLandscape === "on" && drawnTurned(screen);
@@ -1964,6 +1970,7 @@ export const WorldScreen = ({
         }}
       />
       {questsOpen ? <QuestCard intro maps={["plains1"]} onClose={() => setQuestsOpen(false)} /> : null}
+      {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} /> : null}
       {worldMapOpen ? <WorldMapCard here={world.place === WORLD_PLACE ? WORLD_PLACE : null} onClose={() => setWorldMapOpen(false)} /> : null}
       <LeaveDialog
         open={leaving || (leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave")}
@@ -2278,6 +2285,27 @@ export const WorldScreen = ({
         </View>
         {gain ? <GainChip key={gain.key} text={gain.text} x={20} y={52} live={!calm} onDone={clearGain} /> : null}
         <View style={styles.right}>
+          {PLAINS_OPEN && world.place === WORLD_PLACE ? (
+            <TapBox
+              look={styles.round}
+              accessibilityRole="button"
+              accessibilityLabel={skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills"}
+              onPress={() => {
+                setPlacesOpen(false);
+                setPeopleOpen(false);
+                setSettingsOpen(false);
+                setSkillsOpen(true);
+              }}
+              testID="world-skills"
+            >
+              <Ionicons name="sparkles-outline" size={20} color={hud.forest} />
+              {skillsWaiting > 0 ? (
+                <View style={styles.badge} testID="world-skills-badge">
+                  <Text style={styles.badgeText}>{skillsWaiting}</Text>
+                </View>
+              ) : null}
+            </TapBox>
+          ) : null}
           <PingBars
             ms={world.ping}
             onPress={() => {

@@ -1,5 +1,6 @@
 import { BARE, defenceOf, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
+import { cooldownOf, damageShare, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 import { WALK_SPEED } from "./world";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1"] as const;
@@ -42,6 +43,23 @@ const GIVE_UP_DISTANCE = 8;
 export const GIVE_UP_MS = 5000;
 const STICK_DEAD_ZONE = 0.15;
 export const LOCK_RANGE = 8;
+export const HEAVY_MS = 1200;
+export const HEAVY_HIT_MS = 525;
+const HEAVY_REACH = 2.3;
+const HEAVY_ARC = -0.25;
+export const HEAVY_KNOCKBACK = HIT_KNOCKBACK * 1.5;
+export const DASH_DISTANCE = 3;
+export const DASH_MS = 200;
+export const PIERCE_CHARGE_MS = 600;
+export const PIERCE_DISTANCE = 4;
+export const PIERCE_MS = 260;
+const PIERCE_WIDTH = 0.6;
+const PIERCE_STOP = 0.55;
+export const PIERCE_KNOCKBACK = 1.2;
+export const CAST_SLACK_MS = 250;
+const CHARGE_SLACK_MS = 150;
+const CAST_WAIT_MS = 400;
+const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
@@ -319,7 +337,17 @@ export type Fighter = {
   reported: number | null;
   contactSince: number | null;
   rewind: number;
+  skills: Learned;
+  readyAt: Partial<Record<SkillId, number>>;
+  cast: Cast | null;
+  charging: number | null;
+  asks: CastAsk[];
 };
+
+export type CastPhase = "cast" | "charge" | "release" | "cancel";
+export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
+export type Cast = { skill: SkillId; at: number; heading: number; level: number; landed: boolean };
+type CastAsk = { skill: SkillId; phase: CastPhase; aim: Spot | null; at: number };
 
 export type Push = { x: number; z: number; speed: number; left: number; wait: number };
 
@@ -343,7 +371,9 @@ export type Monster = {
 };
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: SkillId }
+  | { kind: "cast"; fighter: string; skill: SkillId; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null }
+  | { kind: "fizzle"; fighter: string; skill: SkillId }
   | { kind: "miss"; fighter: string }
   | { kind: "hurt"; fighter: string; damage: number }
   | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number> }
@@ -405,7 +435,60 @@ export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed,
   return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
 };
 
-export const newFighter = (id: string, progress: Progress, at: Spot, now: number, gear: Equipped = BARE, potions: Potions = {}): Fighter => ({
+export const skillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, skill: SkillId, level: number) => {
+  const { min, max } = swordDamage(fighter.level, gearSeen(fighter.gear).sword);
+  const roll = rollBetween(hashShare(`${skill}:${fighter.id}:${monster.id}:${monster.hp}`), min, max);
+  return Math.max(1, Math.round(roll * damageShare(skill, level) * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
+};
+
+export const castLasts = (skill: SkillId) => (skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
+
+export const aimHeading = (aim: Spot | null, heading: number) => (aim && Math.hypot(aim.x, aim.z) > 1e-6 ? Math.atan2(aim.x, aim.z) : heading);
+
+export const dashPush = (heading: number): Push => ({ ...facing(heading), speed: DASH_DISTANCE / (DASH_MS / 1000), left: DASH_DISTANCE, wait: 0 });
+
+export const lungePush = (heading: number, distance: number): Push | null =>
+  distance > 1e-6 ? { ...facing(heading), speed: PIERCE_DISTANCE / (PIERCE_MS / 1000), left: distance, wait: 0 } : null;
+
+export const lungeMs = (distance: number) => (distance / PIERCE_DISTANCE) * PIERCE_MS;
+
+export const pushEnd = (at: Spot, push: Push | null): Spot => (push ? inBounds({ x: at.x + push.x * push.left, z: at.z + push.z * push.left }) : { x: at.x, z: at.z });
+
+type Targetable = Pick<Monster, "id" | "x" | "z" | "bornAt">;
+
+export const heavyTargets = <M extends Targetable>(now: number, f: Pick<Fighter, "x" | "z" | "heading">, monsters: readonly M[]): M[] => {
+  const ahead = facing(f.heading);
+  return monsters.filter((m) => {
+    if (spawning({ now }, m)) return false;
+    const dx = m.x - f.x;
+    const dz = m.z - f.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > HEAVY_REACH) return false;
+    return distance <= 0.3 || (dx * ahead.x + dz * ahead.z) / distance >= HEAVY_ARC;
+  });
+};
+
+export const pierceTarget = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[]): { target: M | null; distance: number } => {
+  const dir = facing(heading);
+  let target: M | null = null;
+  let nearest = Infinity;
+  for (const m of monsters) {
+    if (spawning({ now }, m)) continue;
+    const dx = m.x - from.x;
+    const dz = m.z - from.z;
+    const along = dx * dir.x + dz * dir.z;
+    const side = Math.abs(dx * dir.z - dz * dir.x);
+    if (along < 0 || along > PIERCE_DISTANCE + PIERCE_STOP || side > PIERCE_WIDTH || along >= nearest) continue;
+    target = m;
+    nearest = along;
+  }
+  return { target, distance: target ? clamp(nearest - PIERCE_STOP, 0, PIERCE_DISTANCE) : PIERCE_DISTANCE };
+};
+
+export const skillBusy = (f: Pick<Fighter, "cast" | "charging" | "swingAt" | "swingLanded">, now: number) =>
+  (f.cast !== null && now < f.cast.at + castLasts(f.cast.skill)) || f.charging !== null || (f.swingAt !== null && !f.swingLanded);
+
+export const newFighter = (id: string, progress: Progress, at: Spot, now: number, gear: Equipped = BARE, potions: Potions = {}, skills: Learned = []): Fighter => ({
   id,
   x: at.x,
   z: at.z,
@@ -432,6 +515,11 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   reported: null,
   contactSince: null,
   rewind: 0,
+  skills,
+  readyAt: {},
+  cast: null,
+  charging: null,
+  asks: [],
 });
 
 const spawnSpot = (field: Field): Spot => {
@@ -496,6 +584,16 @@ export const lockOn = (field: Field, id: string, monster: number | null) => {
 export const askDrink = (field: Field, id: string, potion: PotionId) => {
   const f = field.fighters[id];
   if (f && !f.dead) f.drinking = potion;
+};
+
+export const askCast = (field: Field, id: string, skill: SkillId, phase: CastPhase, aim: Spot | null) => {
+  const f = field.fighters[id];
+  if (f && !f.dead) f.asks = [...f.asks, { skill, phase, aim, at: field.now }].slice(-CAST_ASKS);
+};
+
+export const setSkills = (field: Field, id: string, skills: Learned) => {
+  const f = field.fighters[id];
+  if (f) f.skills = skills;
 };
 
 export const setAutoLock = (field: Field, id: string, on: boolean) => {
@@ -584,7 +682,7 @@ const moveFighter = (f: Fighter, dt: number) => {
   const { stick, walkTo } = f.input;
   const tilt = stick ? Math.hypot(stick.x, stick.z) : 0;
   const push = Math.min(1, tilt);
-  if (f.swingAt !== null) {
+  if (f.swingAt !== null || f.charging !== null || f.cast?.skill === "heavy") {
     f.walking = false;
     if (stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
@@ -682,11 +780,9 @@ const trailAt = <K>(field: Field, at: number, pick: (t: Trail) => Map<K, Spot>, 
 const monsterAt = (field: Field, m: Monster, at: number) => trailAt(field, at, (t) => t.monsters, m.id, m);
 const fighterAt = (field: Field, f: Fighter, at: number) => trailAt(field, at, (t) => t.fighters, f.id, f);
 
-const swingTarget = (field: Field, f: Fighter) => {
-  if (f.rewind <= 0) return pickSwingTarget(field.now, f, field.monsters);
-  const seen = field.monsters.map((m) => ({ ...m, ...monsterAt(field, m, field.now - f.rewind), real: m }));
-  return pickSwingTarget(field.now, f, seen)?.real ?? null;
-};
+const seenBy = (field: Field, f: Fighter) => field.monsters.map((m) => ({ ...m, ...(f.rewind > 0 ? monsterAt(field, m, field.now - f.rewind) : { x: m.x, z: m.z }), real: m }));
+
+const swingTarget = (field: Field, f: Fighter) => pickSwingTarget(field.now, f, seenBy(field, f))?.real ?? null;
 
 const keepTrail = (field: Field) => {
   field.trail = field.trail.filter((t) => t.at >= field.now - TRAIL_MS);
@@ -707,25 +803,18 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
   }
 };
 
-const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
-  const target = swingTarget(field, f);
-  if (!target) {
-    events.push({ kind: "miss", fighter: f.id });
-    return;
-  }
+const strike = (field: Field, f: Fighter, target: Monster, damage: number, push: Push, events: FieldEvent[], skill?: SkillId) => {
   const spec = MONSTERS[target.kind];
-  const damage = swordRoll(f, target);
-  const seenAt = f.rewind > 0 ? monsterAt(field, target, field.now - f.rewind) : target;
   target.hp -= damage;
   target.hitAt = field.now;
   target.stunUntil = field.now + HIT_STUN_MS;
-  target.push = knockFor(f, seenAt, f.heading, HIT_KNOCKBACK, HIT_STOP_MS);
+  target.push = push;
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
   if (f.autoLock && f.lockedOn === null) f.lockedOn = target.id;
   target.chasing = f.id;
   target.farSince = null;
   target.wanderTo = null;
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now });
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}) });
   if (target.hp > 0) return;
   const living = (id: string) => field.fighters[id]?.dead === false;
   const exp = shareExp(target, living);
@@ -739,10 +828,93 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
+const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const target = swingTarget(field, f);
+  if (!target) {
+    events.push({ kind: "miss", fighter: f.id });
+    return;
+  }
+  const seenAt = f.rewind > 0 ? monsterAt(field, target, field.now - f.rewind) : target;
+  strike(field, f, target, swordRoll(f, target), knockFor(f, seenAt, f.heading, HIT_KNOCKBACK, HIT_STOP_MS), events);
+};
+
+const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) => {
+  const seen = seenBy(field, f);
+  for (const hit of heavyTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen)) {
+    if (!field.monsters.includes(hit.real)) continue;
+    strike(field, f, hit.real, skillRoll(f, hit.real, "heavy", cast.level), knockFor(f, hit, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS), events, "heavy");
+  }
+};
+
+const beginCast = (field: Field, f: Fighter, ask: CastAsk, level: number, events: FieldEvent[]) => {
+  const at = field.now;
+  if (ask.phase === "charge") {
+    f.charging = at;
+    f.input.walkTo = null;
+    return;
+  }
+  const heading = aimHeading(ask.aim, f.heading);
+  f.heading = heading;
+  f.swingAt = null;
+  f.input.walkTo = null;
+  f.readyAt[ask.skill] = at + cooldownOf(ask.skill, level);
+  f.cast = { skill: ask.skill, at, heading, level, landed: ask.skill !== "heavy" };
+  const from = { x: f.x, z: f.z };
+  if (ask.skill === "heavy") {
+    events.push({ kind: "cast", fighter: f.id, skill: "heavy", at, ...from, heading });
+    return;
+  }
+  if (ask.skill === "dash") {
+    f.push = dashPush(heading);
+    events.push({ kind: "cast", fighter: f.id, skill: "dash", at, ...from, heading, to: pushEnd(from, f.push) });
+    return;
+  }
+  f.charging = null;
+  const seen = seenBy(field, f);
+  const { target, distance } = pierceTarget(at, from, heading, seen);
+  f.push = lungePush(heading, distance);
+  events.push({ kind: "cast", fighter: f.id, skill: "pierce", at, ...from, heading, to: pushEnd(from, f.push), target: target?.id ?? null });
+  if (target) strike(field, f, target.real, skillRoll(f, target.real, "pierce", level), knockFor(from, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)), events, "pierce");
+};
+
+const castOk = (f: Fighter, ask: CastAsk, now: number) => {
+  if (ask.phase === "release") return ask.skill === "pierce" && f.charging !== null && now - f.charging >= PIERCE_CHARGE_MS - CHARGE_SLACK_MS;
+  if ((ask.skill === "pierce") !== (ask.phase === "charge")) return false;
+  return now >= (f.readyAt[ask.skill] ?? 0) - CAST_SLACK_MS;
+};
+
+const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  if (f.cast?.skill === "heavy" && !f.cast.landed && field.now - f.cast.at >= HEAVY_HIT_MS) {
+    f.cast.landed = true;
+    landHeavy(field, f, f.cast, events);
+  }
+  if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) f.cast = null;
+  const waiting: CastAsk[] = [];
+  for (const ask of f.asks) {
+    if (ask.phase === "cancel") {
+      if (ask.skill === "pierce") f.charging = null;
+      continue;
+    }
+    const level = skillLevel(f.skills, ask.skill);
+    const busy = ask.phase === "release" ? f.cast !== null : skillBusy(f, field.now);
+    if (busy && level > 0 && field.now - ask.at < CAST_WAIT_MS) {
+      waiting.push(ask);
+      continue;
+    }
+    if (level < 1 || busy || !castOk(f, ask, field.now)) {
+      if (ask.phase === "release") f.charging = null;
+      events.push({ kind: "fizzle", fighter: f.id, skill: ask.skill });
+      continue;
+    }
+    beginCast(field, f, ask, level, events);
+  }
+  f.asks = waiting;
+};
+
 const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.dead) return;
   if (f.swingAt !== null && field.now - f.swingAt >= SWING_MS) f.swingAt = null;
-  if (f.swingAt === null && f.input.attack && field.now >= f.nextSwingAt) {
+  if (f.swingAt === null && f.cast === null && f.charging === null && f.input.attack && field.now >= f.nextSwingAt) {
     f.swingAt = field.now;
     f.swingLanded = false;
     f.nextSwingAt = field.now + SWING_MS;
@@ -779,6 +951,9 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.push = null;
   f.input = { stick: null, walkTo: null, attack: false };
   f.drinking = null;
+  f.cast = null;
+  f.charging = null;
+  f.asks = [];
   const after = deathPenalty(f);
   f.exp = after.exp;
   events.push({ kind: "died", fighter: f.id, lost: after.lost });
@@ -905,6 +1080,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     if (f.dead) continue;
     moveFighter(f, dt);
     faceLock(field, f);
+    casting(field, f, events);
     swing(field, f, events);
     drink(field, f, events);
   }

@@ -2,7 +2,9 @@ import {
   addFighter,
   advance,
   arrivalSpot,
+  askCast,
   askDrink,
+  CAST_PHASES,
   gainExp,
   isPlainsMap,
   lockOn,
@@ -17,8 +19,11 @@ import {
   saveDue,
   setAutoLock,
   setRewind,
+  setSkills,
   steer,
   STEP_MS,
+  type Cast,
+  type CastPhase,
   type Claim,
   type Field,
   type FieldEvent,
@@ -30,13 +35,14 @@ import {
 } from "./plains";
 import { gearSeen, type Equipped } from "./plainsGear";
 import { isPotionId, potionsOf, type Potions } from "./plainsPotions";
+import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number> };
 
 type RoomDeps<Conn> = {
@@ -56,6 +62,7 @@ export const SAVE_TRIES = 3;
 const RESEND_MS = 10_000;
 const KEEP_DEPARTED_MS = 30 * 60_000;
 const SAVE_RETRY_MS = 1000;
+export const SKILLS_GAP_MS = 2000;
 
 export type Stick = { x: number; z: number };
 
@@ -67,6 +74,8 @@ export type ClientMessage =
   | { t: "lock"; monster: number | null }
   | { t: "auto"; on: boolean }
   | { t: "drink"; potion: string }
+  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number }
+  | { t: "skills" }
   | { t: "leave"; fled: boolean }
   | { t: "ping"; at: number; rewind?: number };
 
@@ -74,20 +83,23 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
   name: string;
   look: Look;
   gear?: Equipped;
+  cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
+  charging?: number | null;
 };
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
-  | { t: "pong"; at: number };
+  | { t: "pong"; at: number }
+  | { t: "skills"; skills: Learned };
 
 const batchOf = (sent: Claim) => ({ batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} });
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; skillsAt: number };
 
 const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
 
@@ -184,7 +196,9 @@ export class PlainsRoom<Conn> {
     } else if (message.t === "auto") setAutoLock(field, player.id, message.on === true);
     else if (message.t === "drink") {
       if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
-    }
+    } else if (message.t === "skill") {
+      if (isSkillId(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
+    } else if (message.t === "skills") await this.relearn(conn, player);
     else if (message.t === "leave") {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
       this.flush(player, true);
@@ -231,7 +245,8 @@ export class PlainsRoom<Conn> {
     const now = this.deps.now();
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
     const potions = potionsOf(joined.potions);
-    const fighter = newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions);
+    const skills = learnedOf(joined.skills);
+    const fighter = newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills);
     if (typeof joined.hp === "number" && Number.isFinite(joined.hp)) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(joined.hp)));
     addFighter(this.field, fighter);
     setAutoLock(this.field, userId, autoLock);
@@ -239,11 +254,22 @@ export class PlainsRoom<Conn> {
     const bag = bagOf(joined.spoils);
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
-    const fresh = { name: joined.name, look: joined.look, batch: Math.max(joined.batch, left?.batch ?? 0), pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
+    const fresh = { name: joined.name, look: joined.look, batch: Math.max(joined.batch, left?.batch ?? 0), pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp, skillsAt: now };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
     this.start();
+  }
+
+  private async relearn(conn: Conn, player: Player) {
+    const now = this.deps.now();
+    if (now - player.skillsAt < SKILLS_GAP_MS) return;
+    player.skillsAt = now;
+    const joined = await this.deps.join(player.id).catch(() => null);
+    if (!joined || this.players.get(conn) !== player || !this.field) return;
+    const skills = learnedOf(joined.skills);
+    setSkills(this.field, player.id, skills);
+    this.deps.send(conn, { t: "skills", skills });
   }
 
   private replace(userId: string) {
@@ -334,6 +360,8 @@ export class PlainsRoom<Conn> {
         name: player.name,
         look: player.look,
         gear: f.gear,
+        cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
+        charging: f.charging,
       });
     }
     return seen;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { advance, arrivalSpot, maxHp, MONSTERS, PLAINS, STEP_MS, type Claim } from "./plains";
 import { randomLook } from "./world";
-import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SKILLS_GAP_MS, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
 
@@ -90,7 +90,7 @@ describe("the map room", () => {
   test("joining starts the tick and the room sends everyone's state", async () => {
     const { room, join, step, to } = setup();
     await join("a");
-    expect(to("a")[0]).toEqual({ t: "welcome", you: "a", now: 1_000_000, bag: 2, potions: {} });
+    expect(to("a")[0]).toEqual({ t: "welcome", you: "a", now: 1_000_000, bag: 2, potions: {}, skills: [] });
     expect(room.ticking).toBe(true);
     step(BROADCAST_EVERY);
     const state = to("a").find((m) => m.t === "state");
@@ -467,6 +467,56 @@ describe("the map room", () => {
     step(BROADCAST_EVERY);
     const bursts = to("b").flatMap((m) => (m.t === "state" ? m.events.filter((e) => e.kind === "level") : []));
     expect(bursts).toEqual([{ kind: "level", fighter: "a", level: 2 }]);
+  });
+
+  test("skills come in with the join, a cast goes through the room, and everyone sees it", async () => {
+    let learned: unknown = [{ id: "dash", level: 1 }, { id: "bogus", level: 2 }];
+    const { room, join, step, to, field } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: id === "a" ? learned : undefined }) });
+    await join("a");
+    await join("b");
+    expect(to("a")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 1 }] });
+    expect(to("b")[0]).toMatchObject({ t: "welcome", skills: [] });
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    await room.message("a", JSON.stringify({ t: "skill", skill: "dash", phase: "cast", aim: { x: 1, z: 0 }, rewind: 100 }));
+    await room.message("a", JSON.stringify({ t: "skill", skill: "fly", phase: "cast" }));
+    await room.message("a", JSON.stringify({ t: "skill", skill: "dash", phase: "jump" }));
+    step(BROADCAST_EVERY);
+    const states = to("b").flatMap((m) => (m.t === "state" ? [m] : []));
+    const events = states.flatMap((m) => m.events);
+    const state = states.find((m) => m.events.some((e) => e.kind === "cast"));
+    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ fighter: "a", skill: "dash" }]);
+    expect(events.filter((e) => e.kind === "fizzle")).toHaveLength(0);
+    const seen = state?.t === "state" ? state.fighters.find((f) => f.id === "a") : undefined;
+    expect(seen?.cast).toMatchObject({ skill: "dash" });
+    expect(field().fighters.a.rewind).toBe(100);
+
+    learned = [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }];
+    await room.message("a", JSON.stringify({ t: "skills" }));
+    expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
+    step(SKILLS_GAP_MS / STEP_MS);
+    await room.message("a", JSON.stringify({ t: "skills" }));
+    expect(to("a").filter((m) => m.t === "skills")).toEqual([{ t: "skills", skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }] }]);
+    expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
+  });
+
+  test("a skills refresh that Convex can't answer, or that lands after you've gone, changes nothing", async () => {
+    let fail = false;
+    const { room, join, step, to } = setup({ joined: (id) => {
+      if (fail) throw new Error("down");
+      return { name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: [{ id: "heavy", level: 1 }] };
+    } });
+    await join("a");
+    step(SKILLS_GAP_MS / STEP_MS);
+    fail = true;
+    await room.message("a", JSON.stringify({ t: "skills" }));
+    expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
+    fail = false;
+    step(SKILLS_GAP_MS / STEP_MS);
+    const asked = room.message("a", JSON.stringify({ t: "skills" }));
+    room.closed("a");
+    await asked;
+    expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
   });
 
   test("room paths name a map in the fields and a copy from 1", () => {
