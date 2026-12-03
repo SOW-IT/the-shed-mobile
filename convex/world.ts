@@ -262,6 +262,22 @@ const throttleOf = (ctx: Ctx, email: string) =>
 
 type ChatLine = { text: string; kind?: "join" | "leave"; toWorld?: boolean };
 
+/**
+ * Who heard a line said at a home or in a backyard, and whose place it was:
+ * they keep it in their log wherever they go (chatReader). Join and leave
+ * lines, and lines said to the World, need neither.
+ */
+const hearers = async (ctx: MutationCtx, speaker: Speaker, line: ChatLine) => {
+  if (!isPrivatePlace(speaker.place) || line.kind !== undefined || line.toWorld === true) return {};
+  const room = await ctx.db.get("worldRooms", speaker.roomId);
+  const members = await ctx.db
+    .query("worldMembers")
+    .withIndex("by_roomId", (q) => q.eq("roomId", speaker.roomId))
+    .take(HOME_CAP);
+  const heard = [...new Set([speaker.email, ...members.map((member) => member.email)])];
+  return room?.owner === undefined ? { heard } : { owner: room.owner, heard };
+};
+
 type Speaker = { memberId: Id<"worldMembers">; roomId: Id<"worldRooms">; place: Place; email: string; name: string };
 
 const speakerOf = (member: Doc<"worldMembers">): Speaker => ({
@@ -278,7 +294,7 @@ const speakerOf = (member: Doc<"worldMembers">): Speaker => ({
  * lines is.
  */
 const addChatLine = async (ctx: MutationCtx, speaker: Speaker, line: ChatLine, now: number) => {
-  await ctx.db.insert("worldChat", { ...speaker, at: now, ...line });
+  await ctx.db.insert("worldChat", { ...speaker, at: now, ...line, ...(await hearers(ctx, speaker, line)) });
   const lines = await ctx.db
     .query("worldChat")
     .withIndex("by_roomId_and_at", (q) => q.eq("roomId", speaker.roomId).gt("at", now - CHAT_ROOM_CAP_MS))
@@ -1549,15 +1565,20 @@ const HIDDEN_CURSOR_MS = 60_000;
 /**
  * The line a member in `roomId` may see for a row, or null: a private
  * place's lines stay in their room (unless said to the World from a
- * backyard), and no one blocked either way is shown. The live log and older
- * pages both go through this, so paging back shows nothing the log hides.
+ * backyard), and with whoever heard them there, wherever they go next; no
+ * one blocked either way is shown. The live log and older pages both go
+ * through this, so paging back shows nothing the log hides.
  */
 const chatReader = async (ctx: Ctx, roomId: Id<"worldRooms">, me: Doc<"worldMembers">) => {
   const isBlocked = await loadBlockFilter(ctx, me.email);
   const hidden = new Map<string, boolean>();
   const where = placeOf(me);
+  // A home is a new room each time someone comes back to it: its lines are here by its owner.
+  const owner = isPrivatePlace(where) ? (await ctx.db.get("worldRooms", roomId))?.owner : undefined;
+  const heardIt = (row: Doc<"worldChat">) => row.kind === undefined && (row.email === me.email || row.heard?.includes(me.email) === true);
+  const sameRoom = (row: Doc<"worldChat">) => row.roomId === roomId || (owner !== undefined && row.place === where && row.owner === owner);
   return async (row: Doc<"worldChat">) => {
-    if (isPrivatePlace(row.place) && row.toWorld !== true && row.roomId !== roomId) return null;
+    if (isPrivatePlace(row.place) && row.toWorld !== true && !sameRoom(row) && !heardIt(row)) return null;
     if (!hidden.has(row.email)) hidden.set(row.email, await isBlocked(row.email));
     if (hidden.get(row.email)) return null;
     return {
@@ -1568,7 +1589,7 @@ const chatReader = async (ctx: Ctx, roomId: Id<"worldRooms">, me: Doc<"worldMemb
       at: row.at,
       isMe: row.email === me.email,
       place: row.place,
-      here: row.place === undefined || isPrivatePlace(row.place) ? row.roomId === roomId : row.place === where,
+      here: row.place === undefined || isPrivatePlace(row.place) ? sameRoom(row) : row.place === where,
       kind: row.kind,
     };
   };

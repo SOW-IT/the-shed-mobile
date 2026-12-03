@@ -8,6 +8,23 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.122] - 2026-12-03
+
+### Fixed
+- The World's chat keeps what you said or heard at a home: going out to the
+  backyard or the World, or back home again, no longer takes those lines out
+  of your log. They show tagged [Home] when you're elsewhere. Anyone at that
+  home sees its lines, as before; once they leave, only the person who said
+  a line and those who were there when it was said keep it.
+
+## [2.14.121] - 2026-12-03
+
+### Fixed
+- Memory Match no longer moves the board up and down between turns. Two cards
+  that don't match just turn back face down, with no "No match" note, and the
+  line for "found a pair" is always kept, so the board stays put.
+- Releases reach phones on the older build again: the older-build smoke run waits up to 6 minutes for Maestro's iOS driver to start (it took over 3 on GitHub's Mac and was given 2), stops a driver an earlier attempt left on the simulator, gives each attempt its own 25-minute limit, and says why an attempt failed even when Maestro died before writing a report.
+
 ## [2.14.120] - 2026-12-03
 
 ### Added

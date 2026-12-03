@@ -32,13 +32,13 @@ describe("Memory Match offline", () => {
     expect(playLocal(missed, 0)).toBe(missed);
   });
 
-  test("says when a pair was found, or two didn't match, and nothing otherwise", () => {
+  test("says when a pair was found, and nothing otherwise, not even when two didn't match", () => {
     const pair = previewGame("memory-pair")!;
     expect(localMemoryWords(pair, shownNames(pair, DEFAULT_NAMES))).toBe("You found a pair: go again.");
     expect(localMemoryWords({ ...pair, bot: undefined }, DEFAULT_NAMES)).toBe("Player 1 found a pair and goes again.");
     const miss = previewGame("memory-miss")!;
-    expect(localMemoryWords(miss, DEFAULT_NAMES)).toBe("Player 1: no match.");
-    expect(localMemoryWords({ ...miss, bot: "b" }, DEFAULT_NAMES)).toBe("No match.");
+    expect(localMemoryWords(miss, DEFAULT_NAMES)).toBeNull();
+    expect(localMemoryWords({ ...miss, bot: "b" }, DEFAULT_NAMES)).toBeNull();
     expect(localMemoryWords(previewGame("memory")!, DEFAULT_NAMES)).toBeNull();
     expect(localMemoryWords(previewGame("memory-end")!, DEFAULT_NAMES)).toBeNull();
     expect(localMemoryWords(previewGame("mancala")!, DEFAULT_NAMES)).toBeNull();

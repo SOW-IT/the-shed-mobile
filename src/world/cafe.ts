@@ -148,14 +148,13 @@ export const sowWords = (board: { cells: readonly number[]; before?: readonly nu
 };
 
 /**
- * Memory Match's note on the last turn (a pair found, or two that didn't
- * match), or null; `side` is null for someone watching.
+ * Memory Match's note on a pair just found, or null; `side` is null for
+ * someone watching. Two that didn't match get no note: the cards turning
+ * back says it.
  */
 export const memoryWords = (board: { cells: readonly number[]; turn: Side; flipped?: readonly number[]; faces?: readonly number[] }, side: Side | null, names: Record<Side, string>) => {
   if (!board.flipped || !board.faces) return null;
-  const missed = mismatchShown(board);
-  const mover: Side = missed ? (board.turn === "a" ? "b" : "a") : board.turn;
-  const you = mover === side;
-  if (missed) return you ? "No match." : `${names[mover]}: no match.`;
-  return you ? "You found a pair: go again." : `${names[mover]} found a pair and goes again.`;
+  if (mismatchShown(board)) return null;
+  const mover = board.turn;
+  return mover === side ? "You found a pair: go again." : `${names[mover]} found a pair and goes again.`;
 };
