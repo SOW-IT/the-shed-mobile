@@ -72,13 +72,17 @@ export const tableLayout = (screenWidth: number, screenHeight: number, sideways 
   // A's and C's seat columns run the table's full height; B's and your discards sit between them.
   const side = sideways ? SIDE_COLUMN_WIDE : SIDE_COLUMN;
   const centre = inner - 2 * (side + TABLE_GAP);
-  const wall = wallSize(inner);
+  const wall = wallSize(inner, sideways);
   const sideWidth = Math.floor((centre - wall - 2 * TABLE_GAP) / 2);
   return { width, inner, hand, handTwo, oneRow, zoom, side, centre, wall, sideWidth, sideways, myMeld: sideways ? rowMeld(hand) : clamp(Math.round(hand * 0.7), 14, 36) };
 };
 
-/** The wall in the middle: CENTRE across on a phone, bigger on a tablet or a desktop window (up to 120). */
-const wallSize = (inner: number) => clamp(Math.round(inner * 0.11), CENTRE, 120);
+/**
+ * The wall in the middle: CENTRE across on a phone, bigger on a tablet or a desktop window (up to 120). Sideways it's
+ * bigger again (Daniel, 3 Dec 2026: "centre area can be a bit bigger"), in the height B's and your one-row piles give up;
+ * the table still never draws it taller than its middle.
+ */
+const wallSize = (inner: number, sideways: boolean) => clamp(Math.round(inner * (sideways ? 0.16 : 0.11)), CENTRE, 120);
 
 /** Sideways, a meld of yours beside a hand of `size` tiles. */
 const rowMeld = (size: number) => Math.max(14, Math.round(size * ROW_MELD));
@@ -113,53 +117,75 @@ export const rowFit = (layout: TableLayout, run: MeldRun) => {
 
 type TableLayout = ReturnType<typeof tableLayout>;
 
-/** The biggest tile that fits `count` discards in two rows (B's and yours) in a box. */
-export const acrossFit = (count: number, width: number, height: number) => {
+/**
+ * How many rows B's pile and yours each have: two upright, one sideways (Daniel, 3 Dec 2026: "make your discard and
+ * B's discard just one row"), where the table is short and wide, so the middle (the wall, and A's and C's piles) gets
+ * the height instead. A long pile's tiles get smaller to stay in its one row.
+ */
+export type AcrossRows = 1 | 2;
+export const acrossRowsOf = (sideways: boolean): AcrossRows => (sideways ? 1 : 2);
+
+/** The biggest tile that fits `count` discards in `rows` rows (B's and yours) in a box. */
+export const acrossFit = (count: number, width: number, height: number, rows: AcrossRows = 2) => {
   if (count === 0) return Infinity;
-  const perRow = Math.ceil(count / 2);
-  return Math.floor(Math.min((width - (perRow - 1) * RIVER_GAP) / perRow, (height - RIVER_GAP) / 2 / TILE_TALL));
+  const perRow = Math.ceil(count / rows);
+  return Math.floor(Math.min((width - (perRow - 1) * RIVER_GAP) / perRow, (height - (rows - 1) * RIVER_GAP) / rows / TILE_TALL));
 };
 
-/** How tall B's pile and yours are, two rows of `size` tiles. */
-export const acrossHeightOf = (size: number) => 2 * (Math.round(size * TILE_TALL) + RIVER_GAP) - RIVER_GAP;
+/** How tall B's pile and yours are, `rows` rows of `size` tiles. */
+export const acrossHeightOf = (size: number, rows: AcrossRows = 2) => rows * (Math.round(size * TILE_TALL) + RIVER_GAP) - RIVER_GAP;
 
-/** The biggest tile whose two rows fit in `height`, however few discards there are. */
-const acrossFitIn = (height: number) => {
-  let size = Math.floor((height - RIVER_GAP) / 2 / TILE_TALL);
-  while (size > 0 && acrossHeightOf(size) > height) size--;
+/** The biggest tile whose rows fit in `height`, however few discards there are. */
+const acrossFitIn = (height: number, rows: AcrossRows) => {
+  let size = Math.floor((height - (rows - 1) * RIVER_GAP) / rows / TILE_TALL);
+  while (size > 0 && acrossHeightOf(size, rows) > height) size--;
   return size;
 };
 
 /** A side pile's columns hold at least this many (or the whole pile), so it always reads as running down (A) or up (C). */
 const SIDE_RUN = 3;
 
-/** The biggest tile that fits `count` sideways discards in columns (A's and C's) in a box. */
-export const sideFit = (count: number, width: number, height: number) => {
+/** The footprint of A's or C's discard of `tile`: turned to their seat it lies across (a tile and a third wide), facing you it stands. */
+const sideFoot = (tile: number, facing: SideFacing) => (facing === "owner" ? { wide: Math.round(tile * TILE_TALL), tall: tile } : { wide: tile, tall: Math.round(tile * TILE_TALL) });
+
+/** Which way A's and C's discards face: you, upright (the default), or their owner, turned to their seat. */
+export type SideFacing = "me" | "owner";
+
+/** The biggest tile that fits `count` side discards in columns (A's and C's) in a box. */
+export const sideFit = (count: number, width: number, height: number, facing: SideFacing = "owner") => {
+  const [across, down] = facing === "owner" ? [TILE_TALL, 1] : [1, TILE_TALL];
   if (count === 0) return Infinity;
   let best = 0;
   for (let columns = 1; columns <= count; columns++) {
     const perColumn = Math.ceil(count / columns);
     if (perColumn < Math.min(count, SIDE_RUN)) break;
-    best = Math.max(best, Math.floor(Math.min((height - (perColumn - 1) * RIVER_GAP) / perColumn, (width - (columns - 1) * RIVER_GAP) / columns / TILE_TALL)));
+    let tile = Math.floor(Math.min((height - (perColumn - 1) * RIVER_GAP) / perColumn / down, (width - (columns - 1) * RIVER_GAP) / columns / across));
+    // sideSpot places them by sideFoot's rounded footprint: the size has to fit that, not the exact one.
+    const fits = (size: number) => {
+      const { wide, tall } = sideFoot(size, facing);
+      return perColumn * tall + (perColumn - 1) * RIVER_GAP <= height && columns * wide + (columns - 1) * RIVER_GAP <= width;
+    };
+    while (tile > 0 && !fits(tile)) tile--;
+    best = Math.max(best, tile);
   }
   return best;
 };
 
-/** A discard pile's rows: two of them, the first on top, each half the pile (the first gets the odd one). */
-export const acrossRows = (count: number) => {
-  const perRow = Math.max(1, Math.ceil(count / 2));
+/** A discard pile's rows: two of them, the first on top, each half the pile (the first gets the odd one); or the one row, sideways. */
+export const acrossRows = (count: number, most: AcrossRows = 2) => {
+  const perRow = Math.max(1, Math.ceil(count / most));
   return { perRow, rows: count > perRow ? 2 : 1 };
 };
 
 /** Where a side discard goes, from the top-left of its box: A fills each column down from the top, C up from the bottom; both start at their own seat's edge. */
-export const sideSpot = (i: number, tile: number, box: { width: number; height: number }, side: "left" | "right") => {
-  const perColumn = Math.max(1, Math.floor((box.height + RIVER_GAP) / (tile + RIVER_GAP)));
+export const sideSpot = (i: number, tile: number, box: { width: number; height: number }, side: "left" | "right", facing: SideFacing = "owner") => {
+  const { wide, tall } = sideFoot(tile, facing);
+  const perColumn = Math.max(1, Math.floor((box.height + RIVER_GAP) / (tall + RIVER_GAP)));
   const column = Math.floor(i / perColumn);
   const row = i % perColumn;
-  const wide = Math.round(tile * TILE_TALL);
   return side === "left"
-    ? { x: column * (wide + RIVER_GAP), y: row * (tile + RIVER_GAP) }
-    : { x: box.width - wide - column * (wide + RIVER_GAP), y: box.height - tile - row * (tile + RIVER_GAP) };
+    ? { x: column * (wide + RIVER_GAP), y: row * (tall + RIVER_GAP) }
+    : { x: box.width - wide - column * (wide + RIVER_GAP), y: box.height - tall - row * (tall + RIVER_GAP) };
 };
 
 export type PileCounts = { mine: number; across: number; left: number; right: number };
@@ -171,15 +197,16 @@ export type PileCounts = { mine: number; across: number; left: number; right: nu
  * that keeps the smaller of the two sizes biggest (then the closest pair);
  * the side piles then take whatever height the middle has.
  */
-export const pileSizes = ({ layout, height, counts, cap }: { layout: TableLayout; height: number; counts: PileCounts; cap: number }) => {
+export const pileSizes = ({ layout, height, counts, cap, facing = "owner" }: { layout: TableLayout; height: number; counts: PileCounts; cap: number; facing?: SideFacing }) => {
   const avail = height - 2 * TABLE_GAP;
+  const rows = acrossRowsOf(layout.sideways);
   let across = PILE_MIN;
   let best = -Infinity;
-  for (let rows = 16; avail - 2 * rows >= MIDDLE_MIN; rows++) {
-    const middle = avail - 2 * rows;
+  for (let band = 16; avail - 2 * band >= MIDDLE_MIN; band++) {
+    const middle = avail - 2 * band;
     // An empty pile still takes the rows its size needs, so it can't claim more height than this split gives it.
-    const a = Math.min(cap, acrossFitIn(rows), acrossFit(counts.across, layout.centre, rows), acrossFit(counts.mine, layout.centre, rows));
-    const b = Math.min(cap, sideFit(counts.left, layout.sideWidth, middle), sideFit(counts.right, layout.sideWidth, middle));
+    const a = Math.min(cap, acrossFitIn(band, rows), acrossFit(counts.across, layout.centre, band, rows), acrossFit(counts.mine, layout.centre, band, rows));
+    const b = Math.min(cap, sideFit(counts.left, layout.sideWidth, middle, facing), sideFit(counts.right, layout.sideWidth, middle, facing));
     const score = Math.min(a, b) * 1000 - Math.abs(a - b);
     if (score > best) {
       best = score;
@@ -187,12 +214,12 @@ export const pileSizes = ({ layout, height, counts, cap }: { layout: TableLayout
     }
   }
   // On a table too short for the usual minimums, everything goes compact rather than being sized for room it doesn't have.
-  const roomy = avail - 2 * acrossHeightOf(PILE_MIN) >= MIDDLE_MIN;
+  const roomy = avail - 2 * acrossHeightOf(PILE_MIN, rows) >= MIDDLE_MIN;
   across = Math.max(roomy ? PILE_MIN : COMPACT_MIN, across);
-  const acrossHeight = acrossHeightOf(across);
+  const acrossHeight = acrossHeightOf(across, rows);
   // The middle the table renders: what's left between B's pile and yours.
   const middle = Math.max(0, avail - 2 * acrossHeight);
-  const side = Math.max(roomy ? PILE_MIN : COMPACT_MIN, Math.min(cap, sideFit(counts.left, layout.sideWidth, middle), sideFit(counts.right, layout.sideWidth, middle)));
+  const side = Math.max(roomy ? PILE_MIN : COMPACT_MIN, Math.min(cap, sideFit(counts.left, layout.sideWidth, middle, facing), sideFit(counts.right, layout.sideWidth, middle, facing)));
   return { across, side, acrossHeight, middle };
 };
 

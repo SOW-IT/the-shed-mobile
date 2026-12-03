@@ -10,7 +10,7 @@
 //
 // Around that: the host takes the leader off a seat in the lobby (✕, then
 // a confirmation), the guest says they're ready, and the start counts
-// down. At the table, the timer runs under ✕, a picked tile slid down stays
+// down. At the table, the timer runs in the wall, a picked tile slid down stays
 // in the hand, a claim lights the tiles it would take, the table's options
 // open as a settings card, and when the leader gives back the bot they took
 // over, the seat shows the bot's name again.
@@ -40,6 +40,9 @@ const notes = [];
 
 const person = async (email, name) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
+  // This check plays the upright table (the desktop windows it opens are laid out upright too), so "On its side",
+  // on by default, is off before the app reads it; mahjong-landscape checks the sideways table.
+  await context.addInitScript(() => localStorage.setItem("worldMahjongLandscape", "off"));
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -401,7 +404,7 @@ try {
       await first.click();
       await host.page.waitForTimeout(250);
       await shot(host, "picked");
-      await expect(host, "the timer runs over the chat log on your turn", shown(host, "mahjong-timer"));
+      await expect(host, "the timer runs in the middle of the wall on your turn", shown(host, "mahjong-timer"));
       const glows = host.page.locator('[data-testid="mahjong-hand"] [data-testid="mahjong-turn-glow"]');
       // Every tile but the picked one (which has its own glow) is lit for your turn, and there's no "Your turn" row any more.
       await expect(host, "your turn lights the tiles in your hand", (async () => (await glows.count()) === before - 1)());
