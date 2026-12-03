@@ -642,11 +642,6 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
         <View key={`portal-${portal.to}`} pointerEvents="none">
           <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
           <View style={[styles.portalLabel, { left: at.x - 70, top: at.y - width * 0.85 - (portal.to === "garden" ? 24 : 40) }]} testID={`plains-portal-${portal.to}`}>
-            {onPortal === portal && tooLowFor(view.me.level, portal.to) ? (
-              <Text style={styles.tooLow} testID="plains-too-low">
-                Your level is too low for this area
-              </Text>
-            ) : null}
             <Text style={styles.portalText} numberOfLines={1}>
               {portal.title}
             </Text>
@@ -684,8 +679,23 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
           </View>
         );
       })}
+      {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} /> : null}
       <Air cam={cam} now={now} />
     </View>
+  );
+};
+
+const TOO_LOW_WIDTH = 240;
+const TOO_LOW_TOP = 64;
+
+const TooLow = ({ cam, portal }: { cam: PlainsCamera; portal: { x: number; z: number } }) => {
+  const at = cam.project([portal.x, 0, portal.z]);
+  const left = Math.min(Math.max(8, at.x - TOO_LOW_WIDTH / 2), cam.width - TOO_LOW_WIDTH - 8);
+  const top = Math.max(TOO_LOW_TOP, at.y - 1.4 * cam.k);
+  return (
+    <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
+      Your level is too low for this area
+    </Text>
   );
 };
 
@@ -1164,7 +1174,7 @@ const styles = StyleSheet.create({
   portalFill: { height: "100%", backgroundColor: colours.portal },
   portalLabel: { position: "absolute", width: 140, alignItems: "center" },
   portalLevel: { marginTop: 2, color: colours.exp },
-  tooLow: { width: 230, marginBottom: 4, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.tooLow, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
+  tooLow: { position: "absolute", width: TOO_LOW_WIDTH, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.tooLow, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },
   signBoard: { position: "absolute", backgroundColor: colours.signBoard, borderWidth: 1.5, borderColor: garden.ink, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   signText: { color: garden.ink, fontWeight: "800" },

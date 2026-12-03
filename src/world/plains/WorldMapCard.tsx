@@ -16,7 +16,7 @@ const MAP_SPOTS: Record<PlainsMap, { x: number; y: number }> = {
 
 const FIELD_LABELS = [
   { title: "The Plains", x: 172, y: 8 },
-  { title: "The Forest", x: 296, y: 96 },
+  { title: "The Forest", x: 304, y: 8 },
 ];
 
 const inForest = (id: Spot["id"]) => id === "forest1";
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   gardenDot: { backgroundColor: colours.gardenSpot },
   fieldDot: { backgroundColor: colours.fieldSpot },
   forestDot: { backgroundColor: colours.forestSpot },
-  forestGround: { position: "absolute", left: 266, top: 0, bottom: 0, right: 0, backgroundColor: colours.forestGround },
+  forestGround: { position: "absolute", left: 270, top: 0, bottom: 0, right: 0, backgroundColor: colours.forestGround },
   fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
