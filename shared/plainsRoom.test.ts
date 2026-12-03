@@ -7,7 +7,7 @@ type Conn = string;
 
 const LOOK = randomLook(() => 0.5);
 
-const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw"; down?: { now: boolean } } = {}) => {
+const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; down?: { now: boolean } } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
@@ -33,6 +33,7 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
     save: async (userId, _map, claim) => {
       saves.push({ userId, claim });
       if (options.saved === "throw" || options.down?.now) throw new Error("Convex is down");
+      if (options.saved === "rejected") return "rejected";
       return options.saved === false ? null : { level: 1, exp: claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
     },
     seed: () => 7,
@@ -134,6 +135,7 @@ describe("the map room", () => {
     me.heading = 0;
     await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
     step(20);
+    await room.settled;
     expect(saves).toEqual([]);
     step(60_000 / STEP_MS);
     await room.settled;
@@ -228,6 +230,54 @@ describe("the map room", () => {
     await room.settled;
     const batch = saves[0].claim.batch;
     expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES * 2).fill(batch));
+  });
+
+  test("a claim Convex refuses outright is dropped after one try, so it never holds up later saves", async () => {
+    const { room, join, step, saves } = setup({ saved: "rejected" });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    await join("a2", "a");
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    step(10_000 / STEP_MS);
+    await room.settled;
+    const first = saves[0].claim.batch;
+    expect(saves.map((s) => s.claim.batch)).toEqual([first, first]);
+  });
+
+  test("a socket that never says hello is closed after the wait, and too many waiting at once are turned away", async () => {
+    const { room, closed, join } = setup();
+    room.open("slow");
+    room.expire("slow");
+    expect(closed).toEqual([{ conn: "slow", reason: "timeout" }]);
+    await join("a");
+    room.expire("a");
+    expect(closed).toHaveLength(1);
+    for (let i = 0; i < 2 * ROOM_CAP; i++) room.open(`w${i}`);
+    room.open("one-too-many");
+    expect(closed.at(-1)).toEqual({ conn: "one-too-many", reason: "busy" });
+    room.closed("w0");
+    room.open("room-again");
+    expect(closed.at(-1)?.conn).toBe("one-too-many");
+  });
+
+  test("a player who leaves while Convex is down still has their last save sent once it's back", async () => {
+    const down = { now: true };
+    const { room, join, step, saves } = setup({ down });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves).toHaveLength(SAVE_TRIES);
+    expect(room.people).toBe(0);
+    expect(room.waitingSaves).toBe(1);
+    expect(room.ticking).toBe(true);
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES + 1).fill(saves[0].claim.batch));
+    expect(room.waitingSaves).toBe(0);
+    step();
+    expect(room.ticking).toBe(false);
   });
 
   test("a save that fails doesn't stop the room", async () => {

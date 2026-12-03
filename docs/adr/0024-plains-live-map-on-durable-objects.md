@@ -32,5 +32,6 @@ Convex as today's shops are. The room writes them, never the phone, in batches.
   Convex's (dev, then prod), never by hand. Its Cloudflare credentials are
   GitHub secrets that Daniel owns.
 - The room trusts a player through their Convex Auth token, checked against the
-  deployment's JWKS. It trusts Convex's HTTP endpoint through a shared secret.
+  deployment's JWKS. Convex trusts the room through a shared secret: the room
+  signs each join and milestone request, and Convex verifies the signature.
   Convex still caps what a milestone can claim.

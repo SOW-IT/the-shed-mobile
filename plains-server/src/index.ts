@@ -18,21 +18,52 @@ type Env = { MAP_ROOM: RoomNamespace; CONVEX_SITE_URL: string; PLAINS_SERVER_SEC
 const WebSocketPair = Reflect.get(globalThis, "WebSocketPair") as new () => Record<0 | 1, Socket>;
 
 const JWKS_TTL_MS = 10 * 60_000;
+const JWKS_REFRESH_MS = 30_000;
+const REQUEST_MS = 10_000;
+const ADMIT_MS = 10_000;
 let jwks: { keys: Jwk[]; at: number } | null = null;
 
-const keysFor = async (site: string) => {
-  if (jwks && Date.now() - jwks.at < JWKS_TTL_MS) return jwks.keys;
-  const res = await fetch(`${site}/.well-known/jwks.json`);
+const fetchKeys = async (site: string) => {
+  const res = await fetch(`${site}/.well-known/jwks.json`, { signal: AbortSignal.timeout(REQUEST_MS) });
   const body = res.ok ? ((await res.json()) as { keys?: unknown }) : null;
   if (!body || !Array.isArray(body.keys)) throw new Error(`JWKS unavailable (${res.status})`);
   jwks = { keys: body.keys as Jwk[], at: Date.now() };
   return jwks.keys;
 };
 
-const signedPost = async <T>(env: Env, path: string, payload: unknown): Promise<T | null> => {
+const keysFor = async (site: string) => (jwks && Date.now() - jwks.at < JWKS_TTL_MS ? jwks.keys : fetchKeys(site));
+
+const tokenKid = (token: string): unknown => {
+  try {
+    return (JSON.parse(atob(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/"))) as { kid?: unknown }).kid;
+  } catch {
+    return undefined;
+  }
+};
+
+const verify = async (token: string, site: string) => {
+  let keys = await keysFor(site);
+  const kid = tokenKid(token);
+  if (typeof kid === "string" && !keys.some((k) => k.kid === kid) && jwks && Date.now() - jwks.at >= JWKS_REFRESH_MS) keys = await fetchKeys(site);
+  return verifyConvexToken(token, keys, site, "convex", Date.now());
+};
+
+const signedPost = async (env: Env, path: string, payload: unknown) => {
   const body = JSON.stringify(payload);
-  const res = await fetch(`${env.CONVEX_SITE_URL}${path}`, { method: "POST", headers: await signedHeaders(env.PLAINS_SERVER_SECRET, body, Date.now()), body });
-  return res.ok ? ((await res.json()) as T | null) : null;
+  return fetch(`${env.CONVEX_SITE_URL}${path}`, { method: "POST", headers: await signedHeaders(env.PLAINS_SERVER_SECRET, body, Date.now()), body, signal: AbortSignal.timeout(REQUEST_MS) });
+};
+
+const joinFor = async (env: Env, userId: string, map: PlainsMap) => {
+  const res = await signedPost(env, "/plains/join", { userId, map });
+  if (!res.ok) throw new Error(`join failed (${res.status})`);
+  return (await res.json()) as Joined | null;
+};
+
+const saveFor = async (env: Env, userId: string, map: PlainsMap, claim: Claim): Promise<Saved | "rejected"> => {
+  const res = await signedPost(env, "/plains/milestone", { userId, map, ...claim });
+  if (res.status === 400) return "rejected";
+  if (!res.ok) throw new Error(`save failed (${res.status})`);
+  return ((await res.json()) as Saved | null) ?? "rejected";
 };
 
 export class MapRoom {
@@ -64,9 +95,9 @@ export class MapRoom {
           return;
         }
       },
-      verify: async (token) => verifyConvexToken(token, await keysFor(env.CONVEX_SITE_URL), env.CONVEX_SITE_URL, "convex", Date.now()),
-      join: (userId) => signedPost<Joined>(env, "/plains/join", { userId, map }),
-      save: (userId, savedMap, claim: Claim) => signedPost<Saved>(env, "/plains/milestone", { userId, map: savedMap, ...claim }),
+      verify: (token) => verify(token, env.CONVEX_SITE_URL),
+      join: (userId) => joinFor(env, userId, map),
+      save: (userId, savedMap, claim: Claim) => saveFor(env, userId, savedMap, claim),
       seed: () => Math.floor(Math.random() * 2 ** 31),
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
@@ -81,6 +112,7 @@ export class MapRoom {
     const socket = pair[1];
     socket.accept();
     room.open(socket);
+    setTimeout(() => room.expire(socket), ADMIT_MS);
     socket.addEventListener("message", (event) => {
       if (typeof event.data === "string") void room.message(socket, event.data);
     });

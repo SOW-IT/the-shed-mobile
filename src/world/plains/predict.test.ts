@@ -102,3 +102,18 @@ describe("being bumped", () => {
     expect(own.x).toBeGreaterThan(0);
   });
 });
+
+describe("corrections at the edges", () => {
+  test("a correction never carries you off the map", () => {
+    let own: Own = { ...startOwn(fighter({ x: 11.4 }), 0), fix: { x: 0.5, z: 0 } };
+    for (let t = 50; t <= 1000; t += 50) own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, t);
+    expect(own.x).toBe(11.4);
+    expect(Math.max(...own.history.map((h) => h.x))).toBe(11.4);
+  });
+
+  test("an update older than everything remembered changes nothing, instead of snapping you back", () => {
+    let own = startOwn(fighter(), 2000);
+    for (let t = 2050; t <= 4000; t += 50) own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
+    expect(heardOwn(own, fighter({ x: 0 }), 2400, 2000, 4000)).toBe(own);
+  });
+});
