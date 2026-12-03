@@ -187,6 +187,11 @@ jobs:
               exit 1
               ;;
           esac
+          if [ "$PLAINS" = "superseded" ]; then
+            echo "::notice::main moved past ${DEPLOYED_SHA} before the Plains room deployed, so the run for main's tip deploys and publishes."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$PLAINS" != "deployed" ]; then
             echo "::error title=Update not published::The Plains room didn't deploy for ${DEPLOYED_SHA:0:7} (${PLAINS:-not run}), so its update wasn't published and phones stay on the last release. Prod Convex has the commit, which a Convex change must allow. Run Plains Deploy (production), then EAS Update from main."
             echo "publish=false" >> "$GITHUB_OUTPUT"

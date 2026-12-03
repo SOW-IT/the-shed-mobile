@@ -7,7 +7,7 @@ type Conn = string;
 
 const LOOK = randomLook(() => 0.5);
 
-const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw" } = {}) => {
+const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw"; down?: { now: boolean } } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
@@ -32,7 +32,7 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
     join: async (userId) => (options.joined ? options.joined(userId) : { name: `Sweep ${userId}`, look: LOOK, level: 1, exp: 0, batch: 3, spoils: { "green-snail-shell": 2 } }),
     save: async (userId, _map, claim) => {
       saves.push({ userId, claim });
-      if (options.saved === "throw") throw new Error("Convex is down");
+      if (options.saved === "throw" || options.down?.now) throw new Error("Convex is down");
       return options.saved === false ? null : { level: 1, exp: claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
     },
     seed: () => 7,
@@ -134,6 +134,28 @@ describe("the map room", () => {
     await room.settled;
     expect(saves.map((s) => [s.userId, s.claim.batch, s.claim.exp, s.claim.kills, s.claim.died, s.claim.fled])).toEqual([["a", 4, MONSTERS["green-snail"].exp, 1, false, false]]);
     expect(to("a").some((m) => m.t === "saved")).toBe(true);
+  });
+
+  test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false }));
+    step(60_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES).fill(4));
+    expect(to("a").some((m) => m.t === "saved")).toBe(false);
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES + 1).fill(4));
+    expect(to("a").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: MONSTERS["green-snail"].exp, batchKills: 1 })]);
   });
 
   test("leaving by the exit saves the flee, a portal or plain disconnect doesn't, and nothing is saved when there's nothing to save", async () => {

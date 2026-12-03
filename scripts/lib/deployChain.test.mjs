@@ -138,6 +138,14 @@ describe("the deploy chain's workflows", () => {
     expect(workflow("eas-update-legacy.yml")).toMatch(/contains\(fromJSON\('\["success", "failure", "timed_out"\]'\), github\.event\.workflow_run\.conclusion\)/);
   });
 
+  test("the production room never deploys a commit main has moved past", () => {
+    const text = workflow("plains-deploy.yml");
+    expect(text).toMatch(/^ {6}- name: Skip a commit main has moved past\n {8}id: current\n/m);
+    expect(text).toMatch(/^ {8}id: deploy\n {8}if: steps\.current\.outputs\.deploy == 'true'\n/m);
+    expect(text).toContain("steps.current.outputs.deploy == 'false' && 'superseded'");
+    expect(workflow("eas-update.yml")).toMatch(/if \[ "\$PLAINS" = "superseded" \]; then\n.*\n\s+echo "publish=false" >> "\$GITHUB_OUTPUT"\n\s+exit 0/);
+  });
+
   test("EAS Update publishes each commit once", () => {
     expect(workflow("eas-update.yml")).toContain(`node scripts/deploy-once.mjs eas-update.yml "Publish to the production channel"; [ $? -eq 10 ]; }`);
     expect(workflow("eas-update.yml")).toMatch(/^ {6}- name: Publish to the production channel$/m);

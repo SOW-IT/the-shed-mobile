@@ -24,7 +24,7 @@ export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; m
 
 type PlainsRoomState = {
   view: FieldView | null;
-  status: "connecting" | "in" | "denied" | "offline" | "unavailable";
+  status: "connecting" | "in" | "denied" | "offline" | "unavailable" | "replaced";
   defeated: { lost: number } | null;
   kills: { unsaved: number; lastAt: number | null };
   setStick: (stick: Stick | null) => void;
@@ -163,6 +163,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           bag = message.bag;
           unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0 }));
+          setDefeated(null);
           ahead = message.now - local;
           setStatus("in");
           ws.send(JSON.stringify({ t: "input", stick: sentStick.current, attack: sentAttack.current } satisfies ClientMessage));
@@ -173,8 +174,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           setStatus("denied");
         } else if (message.t === "saved") {
           bag = message.bag;
-          unsavedExp = 0;
-          setKills((was) => ({ ...was, unsaved: 0 }));
+          unsavedExp = Math.max(0, unsavedExp - message.batchExp);
+          setKills((was) => ({ ...was, unsaved: Math.max(0, was.unsaved - message.batchKills) }));
         } else if (you) {
           ahead = serverAhead(ahead, message.now - local);
           snapshots = keepSnapshot(snapshots, { at: message.now, fighters: message.fighters, monsters: message.monsters });
@@ -194,7 +195,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           }
         }
       };
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (socket.current === ws) socket.current = null;
         const done = leaving.current;
         if (done) {
@@ -203,6 +204,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           return;
         }
         if (closed) return;
+        if (event.reason === "replaced") {
+          closed = true;
+          setStatus("replaced");
+          return;
+        }
         you = null;
         predicted = null;
         snapshots = [];

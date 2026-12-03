@@ -69,6 +69,12 @@ const unturnedTouches = (event: GestureTouchEvent, turned: boolean, height: numb
 
 type SidewaysView = ReturnType<typeof useSideways>;
 
+const closedTitle = (status: "denied" | "unavailable" | "replaced", title: string) => {
+  if (status === "denied") return `${title} isn't open to you right now.`;
+  if (status === "replaced") return `You're in ${title} on another device or tab.`;
+  return `${title} can't be reached from this app.`;
+};
+
 export const PlainsView = (props: Props) => {
   const sideways = useSideways(true);
   return (
@@ -462,10 +468,10 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & 
           </View>
         </View>
       ) : null}
-      {game.status === "denied" || game.status === "unavailable" ? (
+      {game.status === "denied" || game.status === "unavailable" || game.status === "replaced" ? (
         <View style={styles.scrim} testID={`plains-${game.status}`}>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{game.status === "denied" ? `${PLAINS[map].title} isn't open to you right now.` : `${PLAINS[map].title} can't be reached from this app.`}</Text>
+            <Text style={styles.cardTitle}>{closedTitle(game.status, PLAINS[map].title)}</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => onLeave(stayed)}>
               <Text style={styles.cardButtonText}>Back to the Garden</Text>
             </Pressable>

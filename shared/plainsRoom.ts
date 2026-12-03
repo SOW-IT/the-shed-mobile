@@ -44,6 +44,7 @@ type RoomDeps<Conn> = {
 };
 
 export const SAVE_TRIES = 3;
+const RESEND_MS = 10_000;
 const SAVE_RETRY_MS = 1000;
 
 export type Stick = { x: number; z: number };
@@ -67,9 +68,9 @@ export type ServerMessage =
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
-  | { t: "saved"; level: number; exp: number; bag: number };
+  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsavedExp: number; lastSaveAt: number; bag: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number };
 
 const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
 
@@ -197,7 +198,7 @@ export class PlainsRoom<Conn> {
     addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now));
     setAutoLock(this.field, userId, autoLock);
     const bag = bagOf(joined.spoils);
-    this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsavedExp: 0, lastSaveAt: now, bag });
+    this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsent: [], unsavedExp: 0, lastSaveAt: now, bag });
     this.deps.send(conn, { t: "welcome", you: userId, now, bag });
     this.start();
   }
@@ -239,7 +240,7 @@ export class PlainsRoom<Conn> {
     this.events.push(...events);
     for (const player of this.players.values()) {
       if (events.length > 0) player.pending = pendingAfter(player.pending, events, player.id);
-      if (saveDue(player.pending, player.lastSaveAt, now)) this.flush(player);
+      if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }
     this.steps += 1;
     if (this.steps % BROADCAST_EVERY !== 0 && events.length === 0) return;
@@ -276,17 +277,29 @@ export class PlainsRoom<Conn> {
 
   private flush(player: Player) {
     const claim = player.pending;
-    if (claim.kills === 0 && !claim.died && !claim.levelled && !claim.fled) return;
-    player.pending = NOTHING_PENDING;
+    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled;
+    if (!fresh && player.unsent.length === 0) return;
     player.lastSaveAt = this.deps.now();
+    const resend = player.unsent;
+    player.unsent = [];
+    for (const sent of resend) this.send(player, sent);
+    if (!fresh) return;
+    player.pending = NOTHING_PENDING;
     player.batch += 1;
     const sent: Claim = { batch: player.batch, exp: claim.exp, kills: claim.kills, spoils: claim.spoils, died: claim.died, fled: claim.fled };
     player.unsavedExp += sent.exp;
+    this.send(player, sent);
+  }
+
+  private send(player: Player, sent: Claim) {
     this.saving = this.saving
-      .then(() => this.persist(player.id, sent))
+      .then(() => (player.unsent.some((earlier) => earlier.batch < sent.batch) ? null : this.persist(player.id, sent)))
       .then((saved) => {
+        if (!saved) {
+          player.unsent = [...player.unsent, sent].sort((a, b) => a.batch - b.batch);
+          return;
+        }
         player.unsavedExp -= sent.exp;
-        if (!saved) return;
         player.bag = bagOf(saved.spoils);
         const conn = [...this.players].find(([, p]) => p === player)?.[0];
         const f = this.field?.fighters[player.id];
@@ -295,7 +308,7 @@ export class PlainsRoom<Conn> {
           f.level = expected.level;
           f.exp = expected.exp;
         }
-        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag });
+        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, batchExp: sent.exp, batchKills: sent.kills });
       });
   }
 
