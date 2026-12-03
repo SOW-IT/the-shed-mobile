@@ -25,6 +25,7 @@ import { heardOwn, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, sta
 import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
+import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 
 const EFFECT_MS = 1600;
@@ -59,6 +60,7 @@ type PlainsRoomState = {
   status: "connecting" | "in" | "denied" | "offline" | "unavailable" | "replaced";
   defeated: { lost: number } | null;
   kills: { unsaved: number; lastAt: number | null };
+  loot: Loot;
   setStick: (stick: Stick | null) => void;
   setAttack: (on: boolean) => void;
   walkTo: (to: Stick) => void;
@@ -113,6 +115,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
   const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
   const [kills, setKills] = useState<{ unsaved: number; lastAt: number | null }>({ unsaved: 0, lastAt: null });
+  const [loot, setLoot] = useState<Loot>(NO_LOOT);
   const socket = useRef<WebSocket | null>(null);
   const sentStick = useRef<Stick | null>(null);
   const sentAttack = useRef(false);
@@ -319,6 +322,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           drinkRef.current = null;
           unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0 }));
+          setLoot(NO_LOOT);
           setDefeated(null);
           ahead = message.now - local;
           setStatus("in");
@@ -335,6 +339,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           bag = message.bag;
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
           setKills((was) => ({ ...was, unsaved: Math.max(0, was.unsaved - message.batchKills) }));
+          setLoot((was) => lootSaved(was, message));
         } else if (you) {
           ahead = serverAhead(ahead, message.now - local);
           late = keepLate(late, ahead - (message.now - local));
@@ -373,6 +378,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           const mine = message.events.filter((event) => event.kind === "kill" && event.exp[me] !== undefined).length;
           for (const event of message.events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
           if (mine > 0) setKills((was) => ({ unsaved: was.unsaved + mine, lastAt: message.now }));
+          if (message.events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) setLoot((was) => lootAfter(was, message.events, me));
           for (const event of message.events) {
             if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
             if (event.kind === "drink" && event.fighter === me) {
@@ -501,5 +507,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const leaveEarly = useCallback(() => goodbye(true), [goodbye]);
   const flush = useCallback(() => goodbye(false), [goodbye]);
 
-  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, setStick, setAttack, walkTo, lockOnto, drink, leaveEarly, flush };
+  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, leaveEarly, flush };
 };

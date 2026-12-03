@@ -80,8 +80,10 @@ export type ServerMessage =
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
-  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number }
+  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number };
+
+const batchOf = (sent: Claim) => ({ batchExp: sent.exp, batchKills: sent.kills, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} });
 
 type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number };
 
@@ -383,7 +385,7 @@ export class PlainsRoom<Conn> {
         const conn = [...this.players].find(([, p]) => p === player)?.[0];
         if (saved === "rejected") {
           const f = this.field?.fighters[player.id];
-          if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, batchExp: sent.exp, batchKills: sent.kills });
+          if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, ...batchOf(sent) });
           return;
         }
         player.bag = bagOf(saved.spoils);
@@ -393,7 +395,7 @@ export class PlainsRoom<Conn> {
           f.level = expected.level;
           f.exp = expected.exp;
         }
-        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, batchExp: sent.exp, batchKills: sent.kills });
+        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent) });
       });
   }
 

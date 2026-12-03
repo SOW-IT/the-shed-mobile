@@ -22,6 +22,7 @@ import { GearThumb } from "./GearThumb";
 import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
+import { TapBox } from "./TapBox";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -443,37 +444,37 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
           <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * (me?.exp ?? 0)) / need}%` }]} />
         </View>
       </View>
-      <Pressable
-        style={[styles.bag, { bottom: 12 + insets.bottom, left: size.width / 2 + 148 }]}
+      <TapBox
+        box={[styles.bagBox, { bottom: 4 + insets.bottom, left: size.width / 2 + 148 }]}
+        look={styles.bag}
         accessibilityRole="button"
         accessibilityLabel={`Bag, ${view?.bag ?? 0} spoils`}
-        hitSlop={10}
         onPress={() => setBagOpen(true)}
         testID="plains-bag"
       >
         <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
-      </Pressable>
+      </TapBox>
 
-      <View pointerEvents="box-none" style={[styles.potions, { right: 152 + rightEdge, bottom: 26 + insets.bottom }]}>
-        <Pressable
+      <View pointerEvents="box-none" style={[styles.potions, { right: 148 + rightEdge, bottom: 22 + insets.bottom }]}>
+        <TapBox
           onPress={(event) => {
             if (Platform.OS === "web" && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
             if (byAttackKey(event) || byAttackKey(event.nativeEvent)) return;
             drink(RED_POTION);
           }}
-          hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={`Red potion, ${redPotions} left`}
           accessibilityState={{ disabled: redPotions === 0 }}
           testID="plains-potion-red"
-          style={({ pressed }) => [styles.potionRing, redPotions === 0 && styles.potionEmpty, !view?.drinkReady && styles.potionWait, pressed && styles.potionPressed]}
+          look={[styles.potionRing, !view?.drinkReady && styles.potionWait]}
+          dim={redPotions === 0}
         >
           <PotionIcon potion="red-potion" size={28} />
           <Text style={styles.potionCount} testID="plains-potion-red-count">
             {redPotions}
           </Text>
-        </Pressable>
+        </TapBox>
       </View>
       {SKILL_RINGS.map((spot) => (
         <View
@@ -527,7 +528,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
         </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
-      {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} potionsNow={view?.potions} hpNow={me ? me.hp : undefined} /> : null}
+      {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={view?.potions} hpNow={me ? me.hp : undefined} /> : null}
       {questsOpen ? <QuestCard intro={false} unsavedKills={game.kills.unsaved} onClose={() => setQuestsOpen(false)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -1054,13 +1055,12 @@ const styles = StyleSheet.create({
   hpFill: { height: "100%", backgroundColor: colours.hp },
   expTrack: { height: 4, borderRadius: 2, backgroundColor: colours.track, overflow: "hidden" },
   expFill: { height: "100%", backgroundColor: colours.exp },
-  bag: { position: "absolute", height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
+  bagBox: { position: "absolute" },
+  bag: { height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
   potions: { position: "absolute", gap: 8 },
   potionRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
-  potionEmpty: { opacity: 0.45 },
   potionWait: { borderColor: colours.well },
-  potionPressed: { transform: [{ scale: 0.92 }] },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   skillRing: { position: "absolute", width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
