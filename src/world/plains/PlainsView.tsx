@@ -67,6 +67,8 @@ type Props = {
   onLeave: (failed: () => void) => void;
   onTravel: (to: PlainsMap, failed: () => void) => void;
   from?: string | null;
+  /** The World room's instance: the room copy to open first. */
+  instance?: number;
   onExit: () => void;
   chatLog: ReactNode;
   /** Opens the chat box (Q17: chat in every map); the World draws it over the bottom of the field. */
@@ -103,7 +105,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLog, onChat, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -140,7 +142,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLo
   const [questsOpen, setQuestsOpen] = useState<PlainsMap | "all" | null>(null);
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
-  const game = usePlainsRoom(map, through, autoLockSetting === "on", from);
+  const game = usePlainsRoom(map, through, autoLockSetting === "on", from, instance);
   const { view, setStick, setAttack, walkTo, lockOnto, drink, flush, leaveEarly, pressSkill, releaseSkill, relearn } = game;
   const [skillsOpen, setSkillsOpen] = useState(false);
   const learned = learnedOf(progress?.skills);

@@ -2123,6 +2123,7 @@ export const WorldScreen = ({
           onLeave={(failed) => go(WORLD_PLACE, undefined, undefined, false, failed)}
           onTravel={(to, failed) => go(to, undefined, undefined, false, failed)}
           from={placeTrail.before}
+          instance={world.instance}
           onExit={onLeave}
           backAsked={backToPlace?.kind === "ask"}
           onBackSeen={onStay}

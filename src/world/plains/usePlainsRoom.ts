@@ -48,7 +48,7 @@ import { cooldownOf, skillLevel, type Learned, type SkillId } from "../../../sha
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
-import { retryWait, withProfiles } from "./roomWire";
+import { firstCopy, retryWait, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
 const LEAVE_WAIT_MS = 2000;
@@ -138,7 +138,7 @@ const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string
     return [];
   });
 
-export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, autoLock: boolean, from: string | null = null): PlainsRoomState => {
+export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, autoLock: boolean, from: string | null = null, instance?: number): PlainsRoomState => {
   const token = useAuthToken();
   const [view, setView] = useState<FieldView | null>(null);
   const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
@@ -172,7 +172,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const hasToken = token !== null;
   useEffect(() => {
     if (!hasToken || !PLAINS_ROOM_URL) return;
-    let copy = 1;
+    let copy = firstCopy(instance);
     let closed = false;
     let you: string | null = null;
     let snapshots: Snapshot[] = [];
@@ -625,7 +625,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       socket.current?.close();
       socket.current = null;
     };
-  }, [hasToken, map]);
+  }, [hasToken, map, instance]);
 
   const setStick = useCallback(
     (stick: Stick | null) => {
