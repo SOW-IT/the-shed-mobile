@@ -4,6 +4,7 @@ import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { fonts } from "@/theme";
 import { glass, hud } from "../palette";
 import { FieldsBag } from "./FieldsBag";
+import { TapBox } from "./TapBox";
 import type { Loot } from "./unsavedLoot";
 
 export const FieldsCard = ({ unsaved, onClose }: { unsaved: Loot; onClose: () => void }) => {
@@ -19,9 +20,9 @@ export const FieldsCard = ({ unsaved, onClose }: { unsaved: Loot; onClose: () =>
             Bag
           </Text>
           <View style={styles.grow} />
-          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={styles.close} testID="plains-fields-close">
+          <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" look={styles.close} testID="plains-fields-close">
             <Ionicons name="close" size={18} color={glass.text} />
-          </Pressable>
+          </TapBox>
         </View>
         <SharpScrollView style={styles.scroll}>
           <FieldsBag readOnly unsaved={unsaved} />
