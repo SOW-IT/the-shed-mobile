@@ -12,14 +12,17 @@
 #   - apt gives up on a stalled connection after 20 s and tries again, rather
 #     than waiting on one font for minutes;
 #   - each attempt has its own time limit, so a stalled one is retried inside
-#     the step's limit instead of using all of it.
+#     the step's limit instead of using all of it. At 70 s a crawling mirror
+#     (12 MB still downloading after 70 s, three times over, on #741) was
+#     stopped mid-download every time; 150 s lets it finish, and three
+#     attempts still fit the step's 10 minutes.
 # A runner whose package index is stale fails with "Unable to locate package
 # fonts-…" (exit 100); the retry covers that too (once in 371 installs on
 # 29 Nov 2026).
 set -u
 debs="${PLAYWRIGHT_DEBS:-$HOME/.cache/playwright-debs}"
 attempts=3
-attempt_seconds=70
+attempt_seconds=150
 mkdir -p "$debs"
 cached=$(find "$debs" -maxdepth 1 -name '*.deb' | wc -l)
 if [ "$cached" -gt 0 ]; then
@@ -42,6 +45,13 @@ for attempt in $(seq 1 "$attempts"); do
     pause=$((attempt * 5))
     echo "::warning title=Chromium install failed::Attempt ${attempt} of ${attempts} failed or took over ${attempt_seconds}s; trying again in ${pause}s."
     sleep "$pause"
+    # `timeout` stops npx, not the apt-get it started under sudo, which
+    # goes on holding dpkg's lock: every later attempt then failed at once
+    # ("dpkg frontend lock was locked by /usr/bin/apt-get", #741's first
+    # run). Stop whatever holds apt's and dpkg's locks first.
+    sudo fuser -k -TERM /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock /var/lib/apt/lists/lock 2>/dev/null || true
+    sleep 2
+    sudo fuser -k -KILL /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock /var/lib/apt/lists/lock 2>/dev/null || true
     # A stopped attempt may have stopped dpkg mid-install. Packages it had
     # already fetched stay in apt's archive, so the next attempt goes on
     # from there.

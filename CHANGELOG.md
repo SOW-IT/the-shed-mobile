@@ -8,6 +8,34 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.123] - 2026-12-03
+
+### Changed
+- CI is faster: the web sweep opens its signed-out screens side by side with the signed-in ones, Verify web's jobs are sized by measured time (the checks by each one's time on CI, the screens by how long a screen takes there), and the slowest unit test file runs in about a third of the time.
+- A core change's screens run in up to nine CI jobs instead of six, about 15 minutes each instead of 25-30.
+
+### Fixed
+- CI's Chromium install retries now work: a stalled attempt's apt-get kept the package lock, so every retry failed at once.
+- Playwright's system packages are cached per runner image as well, and each install attempt gets 150 s, so a slow Ubuntu mirror no longer fails a job three times over.
+- Hop's web check no longer fails now and then with "fell off in all 3 tries": it rewinds its seeded random numbers just before each run, so every run lays out the same platforms.
+
+## [2.14.122] - 2026-12-03
+
+### Fixed
+- The World's chat keeps what you said or heard at a home: going out to the
+  backyard or the World, or back home again, no longer takes those lines out
+  of your log. They show tagged [Home] when you're elsewhere. Anyone at that
+  home sees its lines, as before; once they leave, only the person who said
+  a line and those who were there when it was said keep it.
+
+## [2.14.121] - 2026-12-03
+
+### Fixed
+- Memory Match no longer moves the board up and down between turns. Two cards
+  that don't match just turn back face down, with no "No match" note, and the
+  line for "found a pair" is always kept, so the board stays put.
+- Releases reach phones on the older build again: the older-build smoke run waits up to 6 minutes for Maestro's iOS driver to start (it took over 3 on GitHub's Mac and was given 2), stops a driver an earlier attempt left on the simulator, gives each attempt its own 25-minute limit, and says why an attempt failed even when Maestro died before writing a report.
+
 ## [2.14.120] - 2026-12-03
 
 ### Added

@@ -97,15 +97,12 @@ export const localSowWords = (game: LocalCafeGame, names: LocalNames) => {
   return null;
 };
 
-/** Memory Match's note on the last turn: a pair found, or two that didn't match; null otherwise, or once the game's over. */
+/** Memory Match's note on a pair just found; null otherwise (two that didn't match just turn back), or once the game's over. */
 export const localMemoryWords = (game: LocalCafeGame, names: LocalNames) => {
   const { flipped, faces, turn } = game.board;
-  if (game.kind !== "memoryMatch" || game.winner !== null || !flipped || !faces) return null;
-  const missed = mismatchShown(game.board);
-  const mover = missed ? otherSide(turn) : turn;
-  const you = game.bot !== undefined && mover !== game.bot;
-  if (missed) return you ? "No match." : `${names[mover]}: no match.`;
-  return you ? "You found a pair: go again." : `${names[mover]} found a pair and goes again.`;
+  if (game.kind !== "memoryMatch" || game.winner !== null || !flipped || !faces || mismatchShown(game.board)) return null;
+  const you = game.bot !== undefined && turn !== game.bot;
+  return you ? "You found a pair: go again." : `${names[turn]} found a pair and goes again.`;
 };
 
 // Seeded games for the screenshots (`/games/cafe?preview=…`): real moves,

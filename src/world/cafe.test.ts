@@ -204,14 +204,15 @@ describe("sowWords", () => {
 describe("memoryWords", () => {
   const names = { a: "Anna", b: "Ben" };
   const down = Array.from({ length: 24 }, () => 0);
-  test("says when a pair was found, or two didn't match, to each player and to watchers", () => {
+  test("says when a pair was found, to each player and to watchers, and nothing when two didn't match", () => {
     const pair = { cells: down.map((_, i) => (i < 2 ? 1 : 0)), turn: "a" as const, flipped: [0, 1], faces: [1, 1] };
     expect(memoryWords(pair, "a", names)).toBe("You found a pair: go again.");
     expect(memoryWords(pair, "b", names)).toBe("Anna found a pair and goes again.");
     expect(memoryWords(pair, null, names)).toBe("Anna found a pair and goes again.");
     const miss = { cells: down, turn: "b" as const, flipped: [0, 2], faces: [1, 2] };
-    expect(memoryWords(miss, "a", names)).toBe("No match.");
-    expect(memoryWords(miss, "b", names)).toBe("Anna: no match.");
+    expect(memoryWords(miss, "a", names)).toBeNull();
+    expect(memoryWords(miss, "b", names)).toBeNull();
+    expect(memoryWords(miss, null, names)).toBeNull();
     expect(memoryWords({ cells: down, turn: "a" }, "a", names)).toBeNull();
   });
 });

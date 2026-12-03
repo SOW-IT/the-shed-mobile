@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 import { describe, expect, test } from "vitest";
-import { gameIds, landscapeShots, screenshots, smokeFlow } from "./legacySmoke.mjs";
+import { failureReason, gameIds, landscapeShots, screenshots, smokeFlow } from "./legacySmoke.mjs";
 
 describe("gameIds", () => {
   test("reads every game from shared/games.ts", () => {
@@ -79,5 +79,37 @@ describe("landscapeShots", () => {
     writeFileSync(join(dir, "notes.txt"), "not a screenshot");
     expect(screenshots(dir)).toEqual(["01-start.png", join("run", "05-game-glider.png")]);
     expect(landscapeShots(dir)).toEqual([join("run", "05-game-glider.png")]);
+  });
+});
+
+describe("failureReason", () => {
+  const report = (failure) => `<testsuites><testsuite><testcase id="flow"><failure>${failure}</failure></testcase></testsuite></testsuites>`;
+
+  test("gives the report's failure, unescaped", () => {
+    expect(failureReason({ report: report("Element not found: Text matching regex: &quot;Home&quot;"), code: 1 })).toBe('Element not found: Text matching regex: "Home"');
+  });
+
+  test("says the driver stopped answering when Maestro couldn't reach it (2.14.119, attempt 2)", () => {
+    expect(failureReason({ report: report("Unable to set permissions for app au.org.sow.theshed: Failed to connect to /127.0.0.1:53038"), code: 1 })).toBe(
+      "Unable to set permissions for app au.org.sow.theshed: Failed to connect to /127.0.0.1:53038 (Maestro's iOS driver stopped answering)"
+    );
+  });
+
+  test("names a driver that never started when there is no report (2.14.119, attempt 1)", () => {
+    const log = [
+      "iOS driver not ready in time, consider increasing timeout by configuring MAESTRO_DRIVER_STARTUP_TIMEOUT env variable",
+      "xcuitest.installer.LocalXCTestInstaller$IOSDriverTimeoutException: iOS driver not ready in time",
+      "\tat maestro.utils.Metrics.measured(Metrics.kt:48)",
+    ].join("\n");
+    expect(failureReason({ log, code: 1 })).toMatch(/^Maestro's iOS driver didn't start on the simulator in time/);
+  });
+
+  test("says when the attempt ran past its time limit, before anything else", () => {
+    expect(failureReason({ report: report("x"), code: 143, timedOut: true, minutes: 25 })).toBe("Maestro ran past 25 minutes and was stopped, so the attempt has no report");
+  });
+
+  test("falls back to Maestro's last error line, then its exit code", () => {
+    expect(failureReason({ log: "Running flow\njava.io.IOException: Broken pipe\n\tat x.y(Z.kt:1)\n", code: 1 })).toBe("Maestro stopped with no report: java.io.IOException: Broken pipe");
+    expect(failureReason({ log: "", code: 137 })).toBe("Maestro exited with code 137 and wrote no report");
   });
 });

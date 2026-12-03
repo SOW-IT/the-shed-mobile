@@ -6,7 +6,6 @@
 // CI"). Node built-ins only: the plan job runs before `npm ci`.
 import { existsSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
-import { MAX_SHARDS } from "./sweepShards.mjs";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
 import { planVerification } from "./verifyPlan.mjs";
 
@@ -41,28 +40,52 @@ export const VERIFY_TOOLING = [
 const CANARY_AREA = "home";
 
 /**
- * Seconds a check takes on a quiet Mac (verify --history, 29 Nov 2026), for
- * the ones well over the usual. Only the split uses them: a wrong number
- * makes one shard slower, never skips a check.
+ * Seconds a check takes in a CI job: the median of its runs in 120 passing
+ * check jobs, 1-3 Dec 2026 (each check's row in the job's log). Only the
+ * ones well off the usual are listed. Only the split uses them: a wrong
+ * number makes one shard slower, never skips a check. They were a quiet
+ * Mac's numbers, which put Chase (185 s on CI) down as a usual 40.
  */
-const CHECK_SECONDS = { mahjong: 180, hop: 170, "game-over-back": 70, "coins-rewin": 70, "backyard-chat": 60 };
-const USUAL_CHECK_SECONDS = 40;
+const CHECK_SECONDS = {
+  chase: 185, hop: 160, mahjong: 136, "arcade-crowd": 108, "game-over-back": 106, slicer: 100, "backyard-chat": 90,
+  "mahjong-landscape": 82, "garden-chairs": 74, crossing: 62, "world-nap": 55, "world-idle-commits": 54, "leaderboard-hub": 49,
+  outfits: 15, "swoop-letterbox": 15, "passage-picker-close": 11, "leaderboard-link-tab": 9, "devotional-invite": 9,
+  "coins-podium": 9, "update-blocker": 8, "merge-suggestions": 7, "hop-scroll": 5,
+};
+const USUAL_CHECK_SECONDS = 30;
 /**
- * What one shard's checks should add up to, in those seconds. At 150 a full
- * run made 6 check jobs of 4.6 min (median of 547 jobs, 30 Nov), about
- * 2.5 min of it the same setup in each: a runner gets through about 240 of
- * these seconds in the other 2. At 420 there are about 4 jobs of 7 min, still
- * inside the screen jobs' time, with two job starts fewer.
+ * What one shard's checks should add up to, in those seconds. A check job
+ * spends about 4.5 min before its first check (setup, the backend, Metro and
+ * the warm-up), so 330 s of checks ends it at about 10 min, inside the
+ * screen jobs' time. Every check (about 2,000 s) still fits the cap of six.
  */
-const SHARD_SECONDS = 420;
+const SHARD_SECONDS = 330;
 const MAX_CHECK_SHARDS = 6;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
 
-/** Screens one shard opens per phase; it opens them twice, before and after. */
-const SCREENS_PER_SHARD = 24;
-/** At most this many screen shards: the sweep's own limit (sweepShards.mjs). */
-const MAX_SCREEN_SHARDS = MAX_SHARDS;
+/**
+ * Seconds a signed-in screen takes in a CI job: loading, holding still, two
+ * identical frames and the tap-target audit, with the signed-out pass open
+ * beside it. 5.3 s in #741's first run (sweep shard 1: 78 signed-in screens
+ * in 448 s, 27 signed-out ones in 178 s beside them); a little over that
+ * for the first screens Metro builds.
+ */
+const SCREEN_SECONDS = 6;
+/**
+ * Seconds of screens one job opens, before and after together. With about
+ * 4.5 min of setup, two backends and two Metro starts, a job ends at about
+ * 8.5 min, next to the `ci` job's 8.
+ */
+const SCREEN_JOB_SECONDS = 240;
+/**
+ * At most this many screen shards. A core change opens every route as four
+ * roles before and after: at the sweep's 6 jobs (sweepShards.mjs) each one
+ * ran 25-30 min, the slowest part of CI on about half the PRs of 1-2 Dec
+ * 2026, and #740's overran its 30-minute limit. At 9 it is about 15 min a
+ * job, and fewer runner-minutes in all than 6 jobs of 28.
+ */
+const MAX_SCREEN_SHARDS = 9;
 
 const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;
@@ -136,10 +159,14 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [] }) => {
   const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", ...args].join(" ") });
 
   // Screens. The first shard also compares the native fingerprint.
-  // Screens a route opens in a job: its roles before, and after (all four when it stands in for the sweep).
-  const before = plan.tier === "full" ? 4 : 2;
-  const after = plan.tier === "full" || coversSweep ? 4 : 2;
-  const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil((plan.routes.length * (before + after)) / (2 * SCREENS_PER_SHARD))) : 0;
+  // A route's screens that take a job's time: its signed-in roles before, and
+  // after (all four roles when it stands in for the sweep). The signed-out
+  // screens open side by side with them (scripts/sweep.mjs), so they add
+  // next to nothing.
+  const before = plan.tier === "full" ? 3 : 1;
+  const after = plan.tier === "full" || coversSweep ? 3 : 1;
+  const screenSeconds = plan.routes.length * (before + after) * SCREEN_SECONDS;
+  const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil(screenSeconds / SCREEN_JOB_SECONDS)) : 0;
   for (let i = 1; i <= screenShards; i++) {
     const skip = i === 1 ? "static,checks" : "static,checks,fingerprint";
     add(`screens-${i}`, screenShards === 1 ? "screens" : `screens ${i} of ${screenShards}`, [
