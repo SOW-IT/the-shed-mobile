@@ -4,7 +4,8 @@
 // ground) or a line (ink edges, the arch). Toon shading is a three-step ramp
 // per shape; ink outlines are drawn as lines.
 
-import { OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, type Place } from "../../shared/world";
+import { OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, SIGNPOST, type Place } from "../../shared/world";
+import { isPlainsMap } from "../../shared/plains";
 import type { Camera, Vec3 } from "./camera";
 import { garden, places, shade } from "./palette";
 
@@ -219,6 +220,7 @@ export const depthOf = (cam: Camera, x: number, z: number) => cam.project([x, 0,
 
 export const drawPads = (g: Builder, place: Place) => {
   for (const pad of PORTALS[place]) {
+    if (isPlainsMap(pad.to)) continue;
     g.groundDisc(pad.x, pad.z, PORTAL_RADIUS + 0.07, PORTAL_RADIUS + 0.07, places.padRim, { y: 0.012 });
     g.groundDisc(pad.x, pad.z, PORTAL_RADIUS, PORTAL_RADIUS, places.padFill, { y: 0.014 });
     g.groundDisc(pad.x, pad.z, PORTAL_RADIUS * 0.62, PORTAL_RADIUS * 0.62, "transparent", { y: 0.016, ink: true, dashed: true });
@@ -430,6 +432,39 @@ export const buildGarden = (cam: Camera): Scene => {
       });
     },
     "notices"
+  );
+  prop(
+    "signpost",
+    SIGNPOST.x,
+    SIGNPOST.z,
+    (p) => {
+      const { x, z } = SIGNPOST;
+      p.groundDisc(x + 0.15, z - 0.12, 0.4, 0.25, garden.shadow);
+      p.box(x, 0.6, z, 0.1, 1.2, 0.1, garden.trunk);
+      p.box(x, 1.12, z, 0.86, 0.46, 0.08, garden.corkFrame);
+      const frontZ = z + 0.045;
+      p.face(
+        [
+          [x - 0.36, 1.29, frontZ],
+          [x + 0.36, 1.29, frontZ],
+          [x + 0.36, 0.95, frontZ],
+          [x - 0.36, 0.95, frontZ],
+        ],
+        garden.notes[0]
+      );
+      for (const [dy, half] of [[0.07, 0.24], [-0.04, 0.2], [-0.13, 0.14]] as const) {
+        p.face(
+          [
+            [x - half, 1.12 + dy + 0.012, frontZ + 0.004],
+            [x + half, 1.12 + dy + 0.012, frontZ + 0.004],
+            [x + half, 1.12 + dy - 0.012, frontZ + 0.004],
+            [x - half, 1.12 + dy - 0.012, frontZ + 0.004],
+          ],
+          garden.trunk
+        );
+      }
+    },
+    "signpost"
   );
   prop("basket", 3.7, 2.1, (p) => p.cylinder(3.7, 2.1, 0, 0.32, 0.24, 0.3, garden.basket));
   const arcade = OBSTACLES.find((o) => o.id === "arcade")!;

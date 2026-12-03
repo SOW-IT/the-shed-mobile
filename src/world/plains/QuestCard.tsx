@@ -1,0 +1,126 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { api } from "../../../convex/_generated/api";
+import { GoldCoin } from "@/components/games/GoldCoin";
+import { QUEST_IDS, QUESTS, type QuestId } from "@shared/plains";
+import { garden, hud } from "../palette";
+
+const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
+  { icon: "move", text: Platform.OS === "web" ? "Move with WASD or the arrow keys, or drag anywhere." : "Drag anywhere on the left to move." },
+  { icon: "flash", text: Platform.OS === "web" ? "Hold Space or the sword button to swing." : "Hold the sword button to swing." },
+  { icon: "locate", text: "Double-tap a monster to lock on and walk to it." },
+  { icon: "trending-up", text: "Beat monsters for EXP, level up, and pick up what they drop." },
+  { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
+  { icon: "sparkles", text: Platform.OS === "web" ? "Skills on Q, E, R and F are coming soon." : "Skills are coming soon." },
+];
+
+export const questKills = (id: QuestId, saved: { kills: number; doneAt?: number } | undefined, unsaved: number) =>
+  saved ? (saved.doneAt !== undefined ? QUESTS[id].count : Math.min(QUESTS[id].count, saved.kills + unsaved)) : null;
+
+export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean; unsavedKills?: number; onClose: () => void }) => {
+  const mine = useQuery(api.plains.mine, {});
+  const accept = useMutation(api.plains.acceptQuest);
+  const [problem, setProblem] = useState<string | null>(null);
+  const take = (quest: QuestId) => {
+    setProblem(null);
+    accept({ quest }).catch(() => setProblem("Couldn't accept that quest. Try again."));
+  };
+  return (
+    <View style={styles.scrim} testID="quest-card">
+      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
+      <View style={styles.card}>
+        <View style={styles.header}>
+          <Text style={styles.title} accessibilityRole="header">
+            {intro ? "The Plains" : "Quests"}
+          </Text>
+          <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="quest-card-close">
+            <Ionicons name="close" size={20} color={garden.ink} />
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.body}>
+          {intro ? (
+            <View style={styles.section}>
+              <Text style={styles.heading}>How to play</Text>
+              {HOW_TO_PLAY.map((line) => (
+                <View key={line.text} style={styles.row}>
+                  <Ionicons name={line.icon} size={16} color={hud.accent} />
+                  <Text style={styles.text}>{line.text}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <View style={styles.section}>
+            {intro ? <Text style={styles.heading}>Quests</Text> : null}
+            {QUEST_IDS.map((id) => {
+              const quest = QUESTS[id];
+              const saved = mine?.quests[id];
+              const kills = questKills(id, saved, unsavedKills);
+              const done = saved?.doneAt !== undefined;
+              return (
+                <View key={id} style={styles.quest} testID={`quest-${id}`}>
+                  <View style={styles.questTop}>
+                    <Text style={styles.questTitle}>{quest.title}</Text>
+                    <View style={styles.reward}>
+                      <GoldCoin size={14} />
+                      <Text style={styles.rewardText}>{quest.coins} SOW coins</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.text}>{quest.goal}.</Text>
+                  {kills === null ? (
+                    <Pressable
+                      style={styles.accept}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Accept ${quest.title}`}
+                      disabled={mine === undefined}
+                      onPress={() => take(id)}
+                      testID={`quest-accept-${id}`}
+                    >
+                      <Text style={styles.acceptText}>Accept</Text>
+                    </Pressable>
+                  ) : (
+                    <View style={styles.progressRow}>
+                      <View style={styles.track}>
+                        <View style={[styles.fill, { width: `${(100 * kills) / quest.count}%` }]} />
+                      </View>
+                      <Text style={styles.count} testID={`quest-progress-${id}`}>
+                        {done ? "Done! Paid" : `${kills} / ${quest.count}`}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+            {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center", padding: 16 },
+  card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8, width: "100%", maxWidth: 420, maxHeight: "92%" },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
+  close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10, marginTop: -8, marginBottom: -8 },
+  body: { gap: 14 },
+  section: { gap: 8 },
+  heading: { color: garden.ink, fontSize: 13, fontWeight: "800", opacity: 0.75, textTransform: "uppercase" },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  text: { color: garden.ink, fontSize: 13, flexShrink: 1 },
+  quest: { gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: hud.primarySoft },
+  questTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  questTitle: { color: garden.ink, fontSize: 15, fontWeight: "800" },
+  reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
+  rewardText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },
+  accept: { alignSelf: "flex-start", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
+  acceptText: { color: hud.onAccent, fontWeight: "800" },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: hud.primarySoft, overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4, backgroundColor: hud.accent },
+  count: { color: garden.ink, fontSize: 12, fontWeight: "800" },
+  problem: { color: garden.ink, fontSize: 12 },
+});

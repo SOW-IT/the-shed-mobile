@@ -655,3 +655,24 @@ export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me
 
 export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
   pending.died || pending.fled || pending.levelled || (pending.kills > 0 && now - lastSaveAt >= CHECKPOINT_MS);
+
+export const QUESTS = {
+  "snail-trouble": { title: "Snail trouble", goal: "Beat 12 green snails in The Plains", monster: "green-snail", count: 12, coins: 3 },
+} as const satisfies Record<string, { title: string; goal: string; monster: MonsterKind; count: number; coins: number }>;
+export type QuestId = keyof typeof QUESTS;
+export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
+export const isQuestId = (id: unknown): id is QuestId => typeof id === "string" && Object.hasOwn(QUESTS, id);
+export type QuestState = { kills: number; acceptedAt: number; doneAt?: number };
+
+export const questsAfterKills = (quests: Partial<Record<QuestId, QuestState>>, kills: number, now: number) => {
+  const next: Partial<Record<QuestId, QuestState>> = { ...quests };
+  const finished: QuestId[] = [];
+  for (const id of QUEST_IDS) {
+    const quest = next[id];
+    if (!quest || quest.doneAt !== undefined || kills <= 0) continue;
+    const total = Math.min(QUESTS[id].count, quest.kills + kills);
+    next[id] = total >= QUESTS[id].count ? { ...quest, kills: total, doneAt: now } : { ...quest, kills: total };
+    if (total >= QUESTS[id].count) finished.push(id);
+  }
+  return { quests: next, finished };
+};

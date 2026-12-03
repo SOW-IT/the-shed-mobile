@@ -377,6 +377,8 @@ const NARROW_PER_Z = 0.25;
 /** How far either side of the middle someone can stand at depth z. */
 export const halfWidthAt = (z: number) => WALK_BOUNDS.maxX - Math.max(0, z - NARROW_FROM_Z) * NARROW_PER_Z;
 
+export const SIGNPOST = { id: "signpost", x: 1.6, z: -10.2, rx: 0.3, rz: 0.2 } as const;
+
 /** Things in the courtyard nobody stands inside, as ellipses on the ground. */
 export const OBSTACLES = [
   { id: "birdbath", x: 0, z: -2.4, rx: 0.8, rz: 0.8 },
@@ -385,6 +387,7 @@ export const OBSTACLES = [
   // The notice board on the left: your notifications and the admins' notices.
   { id: "notices", x: -3.0, z: -6.0, rx: 0.65, rz: 0.4 },
   { id: "josh", x: 2.75, z: -2.75, rx: 0.4, rz: 0.3 },
+  SIGNPOST,
   // The garden table, on the lawn in front of the picnic blanket, and its
   // three chairs: behind it, on its right and on its left (see SEATS).
   { id: "garden-table", x: 2.4, z: 4.85, rx: 0.45, rz: 0.4 },

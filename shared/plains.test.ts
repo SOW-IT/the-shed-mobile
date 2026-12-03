@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  isQuestId,
+  questsAfterKills,
   acceptClaim,
   addFighter,
   advance,
@@ -454,5 +456,20 @@ describe("when the phone saves", () => {
     expect(saveDue(killed, T0, T0 + CHECKPOINT_MS - 1)).toBe(false);
     expect(saveDue(killed, T0, T0 + CHECKPOINT_MS)).toBe(true);
     expect(saveDue(NOTHING_PENDING, T0, T0 + 10 * CHECKPOINT_MS)).toBe(false);
+  });
+});
+
+describe("quests", () => {
+  test("kills count toward accepted quests only, and a quest finishes once", () => {
+    expect(questsAfterKills({}, 5, 1)).toEqual({ quests: {}, finished: [] });
+    const started = { "snail-trouble": { kills: 10, acceptedAt: 1 } };
+    expect(questsAfterKills(started, 0, 2)).toEqual({ quests: started, finished: [] });
+    expect(questsAfterKills(started, 1, 2)).toEqual({ quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } }, finished: [] });
+    const done = questsAfterKills(started, 5, 3);
+    expect(done).toEqual({ quests: { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 3 } }, finished: ["snail-trouble"] });
+    expect(questsAfterKills(done.quests, 4, 4).finished).toEqual([]);
+    expect(isQuestId("snail-trouble")).toBe(true);
+    expect(isQuestId("toString")).toBe(false);
+    expect(isQuestId(5)).toBe(false);
   });
 });

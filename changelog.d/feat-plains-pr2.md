@@ -1,3 +1,9 @@
 ### Added
 
 - **The Plains are shared.** Everyone in The Plains 1 now sees each other and fights the same snails, in rooms of up to 20 that run on a Cloudflare Durable Object. Your phone only sends its joystick and attack; the room decides every hit and saves your EXP, levels and shells to the app in batches, so nobody can claim a kill they didn't make.
+- **Quests and a signpost.** A signpost by The Plains portal in the Garden explains how to play and offers the first quest, Snail trouble: beat 12 green snails for 3 SOW coins. In The Plains, a Quests button by Leave lists your quests, and your count shows on the right each time you beat a snail.
+
+### Changed
+
+- The Garden's portal to The Plains now looks like the portal inside The Plains.
+- On iOS the attack button sits right at the edge of the screen's safe area. On web the skill rings show their keys: Q, E, R and F.

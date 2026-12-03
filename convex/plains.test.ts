@@ -12,6 +12,7 @@ import {
   NOTHING_PENDING,
   pendingAfter,
   PLAINS,
+  QUESTS,
   saveDue,
   STEP_MS,
   type Field,
@@ -84,7 +85,7 @@ describe("your progress", () => {
   test("is nothing when signed out and level 1 before your first fight", async () => {
     const t = newConvex();
     expect(await t.query(api.plains.mine, {})).toBeNull();
-    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {} });
+    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {}, quests: {} });
   });
 
   test("a batch is saved once, and a resent one changes nothing", async () => {
@@ -96,7 +97,7 @@ describe("your progress", () => {
     later(1000);
     expect(await save(claim(1, { exp: 60, kills: 30 }))).toMatchObject({ level: 2, exp: 10, batch: 1 });
     expect(await profileRow(t)).toEqual(row);
-    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 } });
+    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 }, quests: {} });
   });
 
   test("a death halves the EXP towards the next level and is counted", async () => {
@@ -148,6 +149,37 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
     await saver(t, userId)(claim(1, { exp: 60, kills: 30 }));
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
+  });
+});
+
+describe("quests", () => {
+  test("Snail trouble: accept it, beat 12 snails over a few saves, and get 3 coins once", async () => {
+    const { t, anna, save } = await inThePlains();
+    await expect(t.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).rejects.toThrow(/sign in/);
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "dragons" })).rejects.toThrow(/no such quest/);
+    await save(claim(1, { exp: 6, kills: 3 }));
+    expect(await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).toMatchObject({ kills: 0 });
+    expect((await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" }))?.kills).toBe(0);
+    later(60_000);
+    await save(claim(2, { exp: 14, kills: 7 }));
+    expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]).toMatchObject({ kills: 7 });
+    const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
+    later(60_000);
+    await save(claim(3, { exp: 20, kills: 10 }));
+    const quest = (await anna.query(api.plains.mine, {}))?.quests["snail-trouble"];
+    expect(quest).toMatchObject({ kills: QUESTS["snail-trouble"].count, doneAt: Date.now() });
+    later(60_000);
+    await save(claim(4, { exp: 2, kills: 1 }));
+    const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
+    expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([[3, "snail-trouble"]]);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
+  });
+
+  test("accepting before your first fight makes your progress row", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, quests: { "snail-trouble": { kills: 0 } } });
   });
 });
 

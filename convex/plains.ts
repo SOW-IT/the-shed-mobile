@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, isPlainsMap, PLAINS, START_CREDIT_MINUTES, type Claim } from "../shared/plains";
+import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
+import { acceptClaim, isPlainsMap, isQuestId, PLAINS, QUESTS, questsAfterKills, START_CREDIT_MINUTES, type Claim, type QuestState } from "../shared/plains";
 import { shortName } from "../shared/names";
-import { Ctx, optionalEmail } from "./model";
+import { awardQuest } from "./coins";
+import { Ctx, optionalEmail, requireEmail } from "./model";
 import { memberByEmail } from "./world";
 import { worldLookValidator } from "./worldData";
 
@@ -13,7 +14,8 @@ const profileOf = (ctx: Ctx, email: string) =>
     .withIndex("by_email", (q) => q.eq("email", email))
     .unique();
 
-const shown = v.object({ level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()) });
+const questShown = v.object({ kills: v.number(), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
+const shown = v.object({ level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()), quests: v.record(v.string(), questShown) });
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 
@@ -24,7 +26,8 @@ export const mine = query({
     const email = await optionalEmail(ctx);
     if (!email) return null;
     const row = await profileOf(ctx, email);
-    return row ? { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils } : FRESH;
+    const quests: Record<string, QuestState> = row?.quests ?? {};
+    return row ? { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils, quests } : { ...FRESH, quests };
   },
 });
 
@@ -46,6 +49,8 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const after = acceptClaim(map, saved, claim, now);
   const spoils = { ...saved.spoils };
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
+  const progressed = questsAfterKills(saved.quests ?? {}, after.kills, now);
+  for (const id of progressed.finished) await awardQuest(ctx, email, id, QUESTS[id].coins, now);
   const next = {
     level: after.level,
     exp: after.exp,
@@ -53,6 +58,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     deaths: saved.deaths + (claim.died ? 1 : 0),
     spoils,
     batch: claim.batch,
+    quests: progressed.quests,
     credit: after.credit,
     creditAt: after.creditAt,
     savedAt: now,
@@ -101,5 +107,23 @@ export const joinFor = internalQuery({
     const row = await profileOf(ctx, email);
     const progress = row ? { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils } : FRESH;
     return { name: shortName(member.name), look: member.look, ...progress };
+  },
+});
+
+export const acceptQuest = mutation({
+  args: { quest: v.string() },
+  returns: v.union(questShown, v.null()),
+  handler: async (ctx, { quest }) => {
+    const email = await requireEmail(ctx);
+    if (!isQuestId(quest)) throw new ConvexError("There's no such quest.");
+    const now = Date.now();
+    const row = await profileOf(ctx, email);
+    const quests: Record<string, QuestState> = { ...(row?.quests ?? {}) };
+    const had = quests[quest];
+    if (had) return had;
+    quests[quest] = { kills: 0, acceptedAt: now };
+    if (row) await ctx.db.patch("plainsProfiles", row._id, { quests });
+    else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), quests });
+    return quests[quest];
   },
 });

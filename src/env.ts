@@ -14,8 +14,8 @@ export const IS_DEV_ENVIRONMENT = DEV_CONVEX_DEPLOYMENTS.some((name) =>
 );
 
 const PLAINS_ROOMS: Record<string, string> = {
-  "successful-lynx-56": "wss://the-shed-plains-dev.WORKERS_SUBDOMAIN.workers.dev",
-  "giant-bloodhound-191": "wss://the-shed-plains.WORKERS_SUBDOMAIN.workers.dev",
+  "successful-lynx-56": "wss://the-shed-plains-dev.the-shed-mobile.workers.dev",
+  "giant-bloodhound-191": "wss://the-shed-plains.the-shed-mobile.workers.dev",
 };
 
 export const PLAINS_ROOM_URL =

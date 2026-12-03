@@ -434,6 +434,17 @@ Clear view, as drawn:
 - **Bottom right:** an 82 pt terracotta attack button. 4 skill rings arc above and left of it, and 2 potion rings stand to its left, all empty in PR 1.
 - **Over monsters:** "Lv. 1" and a 4 pt HP bar. Damage numbers are white with a soft shadow. Labels like "+1 Green snail shell" and names float as shadowed text, with no pill.
 
+## Quests and the signpost (3 Dec 2026, PR 2)
+
+Daniel asked for these while PR 2 was being built: "Show a sign post next to the portal which shows a pop up of instructions on how to play and the first quest which you can accept, killing 12 snails to get 3 gold", and "show the quests as a button on the top right next to the exit button and also show progress on the right side when you kill a mob".
+
+- **The signpost** stands right of The Plains 1's portal in the Garden. Tapping it walks you there and opens a card: how to play (move, swing, lock on, portal versus other exits, skills on Q, E, R and F coming) and the quests.
+- **The Garden's portal to The Plains** is now the same portal art as the one inside The Plains, instead of a Garden pad.
+- **First quest, Snail trouble:** beat 12 green snails, paid **3 SOW coins** once (gold is SOW coins, Q8). Accepting it is a tap on the card (`plains.acceptQuest`). Kills count from the room's saved milestones, so progress moves when a batch saves; the phone adds the kills not saved yet so the count moves on each kill.
+- **In The Plains:** a Quests button sits left of Leave and opens the same quest list. For 6 seconds after each of your kills, a panel on the right shows each accepted quest's count ("7 / 12 snails", then "Done! +3 coins").
+- **Schema (additive):** `plainsProfiles.quests` (optional record of `{ kills, acceptedAt, doneAt? }`) and the `coinLedger` kind `"quest"`.
+- **HUD:** on iOS the attack button sits on the safe-area edge with no extra padding; on web the four skill rings show their keys, Q, E, R and F, and light up when pressed. The keys do nothing else until skills arrive (PR 8).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

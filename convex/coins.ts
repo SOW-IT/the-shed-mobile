@@ -97,6 +97,11 @@ export const awardRewin = async (
   return { coins, place: 1, again: true };
 };
 
+export const awardQuest = async (ctx: MutationCtx, email: string, quest: string, coins: number, now: number) => {
+  await credit(ctx, email, coins, now);
+  await ctx.db.insert("coinLedger", { email, delta: coins, kind: "quest", item: quest, at: now });
+};
+
 export const mine = query({
   args: {},
   returns: v.union(

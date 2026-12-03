@@ -24,6 +24,7 @@ type PlainsRoomState = {
   view: FieldView | null;
   status: "connecting" | "in" | "denied" | "offline";
   defeated: { lost: number } | null;
+  kills: { unsaved: number; lastAt: number | null };
   setStick: (stick: Stick | null) => void;
   setAttack: (on: boolean) => void;
   walkTo: (to: Stick) => void;
@@ -78,6 +79,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const [view, setView] = useState<FieldView | null>(null);
   const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
   const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
+  const [kills, setKills] = useState<{ unsaved: number; lastAt: number | null }>({ unsaved: 0, lastAt: null });
   const socket = useRef<WebSocket | null>(null);
   const sentStick = useRef<Stick | null>(null);
   const sentAttack = useRef(false);
@@ -148,6 +150,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         if (message.t === "welcome") {
           you = message.you;
           bag = message.bag;
+          setKills((was) => ({ ...was, unsaved: 0 }));
           offset = message.now - local;
           setStatus("in");
         } else if (message.t === "full") {
@@ -157,6 +160,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           setStatus("denied");
         } else if (message.t === "saved") {
           bag = message.bag;
+          setKills((was) => ({ ...was, unsaved: 0 }));
         } else if (you) {
           offset = Math.min(offset, message.now - local);
           if (latest) gap = Math.max(50, Math.min(250, local - latest.at));
@@ -165,6 +169,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           const me = you;
           const where = (fighter: string) => message.fighters.find((f) => f.id === fighter) ?? null;
           effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
+          const mine = message.events.filter((event) => event.kind === "kill" && event.exp[me] !== undefined).length;
+          if (mine > 0) setKills((was) => ({ unsaved: was.unsaved + mine, lastAt: message.now }));
           for (const event of message.events) {
             if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
             if (event.kind === "portal" && event.fighter === me) portalRef.current();
@@ -238,5 +244,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const leaveEarly = useCallback(() => goodbye(true), [goodbye]);
   const flush = useCallback(() => goodbye(false), [goodbye]);
 
-  return { view, status, defeated, setStick, setAttack, walkTo, lockOnto, leaveEarly, flush };
+  return { view, status, defeated, kills, setStick, setAttack, walkTo, lockOnto, leaveEarly, flush };
 };

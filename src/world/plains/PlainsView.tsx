@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { expToNext, fleeCost, HIT_AT_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, SPAWN_MS, SWING_MS, type PlainsMap } from "@shared/plains";
+import { expToNext, fleeCost, HIT_AT_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, QUEST_IDS, QUESTS, SPAWN_MS, SWING_MS, type PlainsMap } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
@@ -14,6 +14,9 @@ import { useWorldSetting, WORLD_SETTINGS } from "../settings";
 import { usePlainsRoom, type FieldView } from "./usePlainsRoom";
 import { Air, Ground, plantsAt } from "./Scenery";
 import { WorldMapCard } from "./WorldMapCard";
+import { QuestCard, questKills } from "./QuestCard";
+import { useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 
 const FIELD_ART = require("../../../assets/images/plains/field-plains-1.jpg") as ImageSourcePropType;
 const SNAIL_ART = require("../../../assets/images/plains/green-snail.png") as ImageSourcePropType;
@@ -67,6 +70,9 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState(false);
+  const [skillHeld, setSkillHeld] = useState<string | null>(null);
+  const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, leave, autoLockSetting === "on");
   const { view, setStick, setAttack, walkTo, lockOnto, flush, leaveEarly } = game;
   const leaveBy = (then: () => void) => {
@@ -77,6 +83,18 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
     void leaveEarly().then(then);
   };
   const minimap = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
+  const rightEdge = Platform.OS === "ios" ? insets.right : insets.right + ATTACK_EDGE;
+  const shownAt = view?.now ?? 0;
+  const lastKill = game.kills.lastAt;
+  const tracked =
+    lastKill !== null && shownAt - lastKill < TRACKER_MS
+      ? QUEST_IDS.flatMap((id) => {
+          const saved = progress?.quests[id];
+          const kills = questKills(id, saved, game.kills.unsaved);
+          if (kills === null || (saved?.doneAt !== undefined && shownAt - saved.doneAt > TRACKER_MS)) return [];
+          return [{ id, kills }];
+        })
+      : [];
   useEffect(() => {
     flushRef.current = flush;
   });
@@ -122,15 +140,22 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
       setStick(length > 0 ? { x: x / length, z: z / length } : null);
       setAttack(held.has(" "));
     };
+    const typing = (event: KeyboardEvent) => event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName));
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
+      if (SKILL_KEYS.includes(key) && !typing(event)) {
+        setSkillHeld(key);
+        return;
+      }
       if (!(key in KEYS) && key !== " ") return;
       event.preventDefault();
       held.add(key);
       apply();
     };
     const up = (event: KeyboardEvent) => {
-      held.delete(keyOf(event));
+      const key = keyOf(event);
+      if (SKILL_KEYS.includes(key)) setSkillHeld((was) => (was === key ? null : was));
+      held.delete(key);
       apply();
     };
     const clear = () => {
@@ -316,10 +341,28 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Settings" onPress={() => setSettingsOpen(true)} testID="plains-settings">
           <Ionicons name="settings-outline" size={20} color={hud.card} />
         </Pressable>
+        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Quests" onPress={() => setQuestsOpen(true)} testID="plains-quests">
+          <Ionicons name="document-text-outline" size={20} color={hud.card} />
+        </Pressable>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Leave The Plains" onPress={() => (game.defeated ? leave() : setAskLeave(true))} testID="plains-leave">
           <Ionicons name="exit-outline" size={20} color={hud.card} />
         </Pressable>
       </View>
+
+      {tracked.length > 0 ? (
+        <View pointerEvents="none" style={[styles.tracker, { top: 70 + insets.top, right: 14 + insets.right }]} testID="plains-quest-tracker">
+          {tracked.map((quest) => (
+            <View key={quest.id} style={styles.trackerRow}>
+              <Text style={styles.trackerTitle} numberOfLines={1}>
+                {QUESTS[quest.id].title}
+              </Text>
+              <Text style={styles.trackerCount} testID={`plains-quest-tracker-${quest.id}`}>
+                {quest.kills >= QUESTS[quest.id].count ? "Done! +3 coins" : `${quest.kills} / ${QUESTS[quest.id].count} snails`}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View pointerEvents="none" style={[styles.bars, { bottom: 16 + insets.bottom }]} testID="plains-bars">
         <View style={styles.barText}>
@@ -338,16 +381,23 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
       </View>
 
-      <View pointerEvents="none" style={[styles.potions, { right: 176 + insets.right, bottom: 26 + insets.bottom }]}>
+      <View pointerEvents="none" style={[styles.potions, { right: 152 + rightEdge, bottom: 26 + insets.bottom }]}>
         <View style={styles.potionRing} />
         <View style={styles.potionRing} />
       </View>
       {SKILL_RINGS.map((spot) => (
-        <View key={`${spot.right}-${spot.bottom}`} pointerEvents="none" style={[styles.skillRing, { right: spot.right + insets.right, bottom: spot.bottom + insets.bottom }]} />
+        <View
+          key={spot.key}
+          pointerEvents="none"
+          style={[styles.skillRing, skillHeld === spot.key ? styles.skillRingHeld : null, { right: spot.right + rightEdge, bottom: spot.bottom + insets.bottom }]}
+          testID={`plains-skill-${spot.key}`}
+        >
+          {Platform.OS === "web" ? <Text style={styles.skillKey}>{spot.key.toUpperCase()}</Text> : null}
+        </View>
       ))}
       <GestureDetector gesture={attack}>
         <View
-          style={[styles.attack, { right: 24 + insets.right, bottom: 26 + insets.bottom }]}
+          style={[styles.attack, { right: rightEdge, bottom: 26 + insets.bottom }]}
           accessible
           accessibilityRole="button"
           accessibilityLabel="Attack"
@@ -387,6 +437,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
         </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
+      {questsOpen ? <QuestCard intro={false} unsavedKills={game.kills.unsaved} onClose={() => setQuestsOpen(false)} /> : null}
       {askLeave ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={() => setAskLeave(false)} />
@@ -429,11 +480,14 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
 };
 
 const SKILL_RINGS = [
-  { right: 116, bottom: 30 },
-  { right: 110, bottom: 82 },
-  { right: 70, bottom: 120 },
-  { right: 20, bottom: 130 },
+  { key: "q", right: 92, bottom: 30 },
+  { key: "e", right: 86, bottom: 82 },
+  { key: "r", right: 46, bottom: 120 },
+  { key: "f", right: -4, bottom: 130 },
 ];
+const SKILL_KEYS = SKILL_RINGS.map((spot) => spot.key);
+const TRACKER_MS = 6000;
+const ATTACK_EDGE = 24;
 
 const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look }) => {
   const { now } = view;
@@ -825,7 +879,13 @@ const styles = StyleSheet.create({
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
   potions: { position: "absolute", gap: 8 },
   potionRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well },
-  skillRing: { position: "absolute", width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well },
+  skillRing: { position: "absolute", width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
+  skillKey: { color: hud.card, fontSize: 13, fontWeight: "800", opacity: 0.85 },
+  tracker: { position: "absolute", gap: 6, padding: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, minWidth: 160 },
+  trackerRow: { gap: 2 },
+  trackerTitle: { color: hud.card, fontSize: 12, fontWeight: "800" },
+  trackerCount: { color: hud.card, fontSize: 13 },
   attack: {
     position: "absolute",
     width: 82,

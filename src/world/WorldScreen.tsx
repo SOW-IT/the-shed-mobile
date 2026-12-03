@@ -7,6 +7,7 @@ import {
   EMOTES,
   MUTUALS,
   OBSTACLES,
+  SIGNPOST,
   PLACE_OBSTACLES,
   PLACE_TITLES,
   placeName,
@@ -95,6 +96,7 @@ import { isSideways } from "./mahjong/layout";
 import { drawnTurned } from "./mahjong/turned";
 import { PlainsView } from "./plains/PlainsView";
 import { WorldMapCard } from "./plains/WorldMapCard";
+import { QuestCard } from "./plains/QuestCard";
 import { isPlainsMap } from "@shared/plains";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
@@ -132,6 +134,7 @@ const OBJECT_SPOTS: Record<InteractivePropId, { x: number; z: number }> = {
   piano: clampTarget(PIANO.x + 0.2, PIANO.z + 1.1, "chapel"),
   // Behind the lectern, facing the pews (see STANDS).
   lectern: standIn("chapel", "lectern")!,
+  signpost: clampTarget(SIGNPOST.x - 0.3, SIGNPOST.z + 0.9, "garden"),
 };
 
 const AT_OBJECT = 0.35;
@@ -552,6 +555,7 @@ export const WorldScreen = ({
   const inPlains = isPlainsMap(world.place) && world.status === "in" && active && awayKind === null;
   useLandscape(inPlains);
   const [worldMapOpen, setWorldMapOpen] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState(false);
   // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
   // sideways (the app landscape), chat waits behind its button; upright (a tall desktop window with the option on), the bar stays.
   const tableTurned = mahjongCovers && tableLandscape === "on" && drawnTurned(screen);
@@ -724,6 +728,7 @@ export const WorldScreen = ({
       else if (kind === "noticeboard") onCalendar();
       else if (kind === "notices") openBoard();
       else if (kind === "piano") onPraise();
+      else if (kind === "signpost") setQuestsOpen(true);
     }, 120);
     return () => clearInterval(id);
   }, [propTrip, openArcade, openBoard, onCalendar, onPraise]);
@@ -1147,6 +1152,7 @@ export const WorldScreen = ({
   const goToNoticeBoard = () => goToObject("noticeboard", onCalendar);
   const goToNotices = () => goToObject("notices", openBoard);
   const goToPiano = () => goToObject("piano", onPraise);
+  const goToSignpost = () => goToObject("signpost", () => setQuestsOpen(true));
   // The first tap takes you behind the lectern to face the room; a tap while
   // you stand there offers Devotionals.
   const goToLectern = () => goToObject("lectern", () => setDevotionalAsked(true));
@@ -1931,6 +1937,7 @@ export const WorldScreen = ({
           onDevotional();
         }}
       />
+      {questsOpen ? <QuestCard intro onClose={() => setQuestsOpen(false)} /> : null}
       {worldMapOpen ? <WorldMapCard here={world.place === WORLD_PLACE ? WORLD_PLACE : null} onClose={() => setWorldMapOpen(false)} /> : null}
       <LeaveDialog
         open={leaving || (leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave")}
@@ -2167,6 +2174,7 @@ export const WorldScreen = ({
         onTapNotices={goToNotices}
         onTapPiano={goToPiano}
         onTapLectern={goToLectern}
+        onTapSignpost={goToSignpost}
         onTapSeat={sitNear}
         highlighted={highlighted}
         onAccept={accept}

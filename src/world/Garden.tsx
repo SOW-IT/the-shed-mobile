@@ -29,7 +29,8 @@ import {
 } from "@shared/world";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type LayoutChangeEvent } from "react-native";
+import { isPlainsMap } from "@shared/plains";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
@@ -136,7 +137,10 @@ const GARDEN_CHAIR_SIDES: Record<string, string> = {
   "garden-table-2": "left",
 };
 
-const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern"]);
+const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern", "signpost"]);
+const PORTAL_ART = require("../../assets/images/plains/portal.png") as ImageSourcePropType;
+const PORTAL_ART_ASPECT = 223 / 320;
+const PORTAL_ART_WIDTH = 1.7;
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
   value !== undefined && INTERACTIVE_PROPS.has(value);
 
@@ -190,6 +194,7 @@ export const Garden = ({
   onTapNotices,
   onTapPiano,
   onTapLectern,
+  onTapSignpost,
   onTapSeat,
   highlighted = null,
   onAccept,
@@ -227,6 +232,7 @@ export const Garden = ({
   onTapNotices?: () => void;
   onTapPiano?: () => void;
   onTapLectern?: () => void;
+  onTapSignpost?: () => void;
   onTapSeat: (seatId: string) => void;
   highlighted?: HighlightTarget | null;
   /** Accept the ask `from` made of you at `askAt`. */
@@ -672,6 +678,7 @@ export const Garden = ({
     else if (p.hit.kind === "notices") onTapNotices?.();
     else if (p.hit.kind === "piano") onTapPiano?.();
     else if (p.hit.kind === "lectern") onTapLectern?.();
+    else if (p.hit.kind === "signpost") onTapSignpost?.();
     else if (p.hit.kind === "seat") onTapSeat(p.hit.id);
     else if (p.hit.kind === "npc") onTapNpc?.();
     else if (p.hit.kind === "farmer") onTapFarmer?.();
@@ -1092,6 +1099,7 @@ export const Garden = ({
     ["notices", "Notice board", onTapNotices],
     ["piano", "Piano, Praise List", onTapPiano],
     ["lectern", "Lectern, stand behind it", onTapLectern],
+    ["signpost", "Signpost, how to play The Plains and quests", onTapSignpost],
   ];
   for (const [id, label, onActivate] of propTaps) {
     const obs = PLACE_OBSTACLES[place].find((o) => o.id === id);
@@ -1187,6 +1195,23 @@ export const Garden = ({
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Layer prims={scene.ground} />
         <Layer prims={scene.backdrop} />
+        {cam
+          ? PORTALS[place]
+              .filter((pad) => isPlainsMap(pad.to))
+              .map((pad) => {
+                const at = cam.project([pad.x, 0, pad.z]);
+                const width = PORTAL_ART_WIDTH * at.scale;
+                const height = width * PORTAL_ART_ASPECT;
+                return (
+                  <Image
+                    key={`portal-art-${pad.to}`}
+                    source={PORTAL_ART}
+                    style={{ position: "absolute", left: at.x - width / 2, top: at.y - height * 0.8, width, height }}
+                    testID={`world-portal-art-${pad.to}`}
+                  />
+                );
+              })
+          : null}
         {padSpots.map((pad) => {
           const here = placeCounts?.[pad.to] ?? 0;
           const stoodOn = pad.up && poses.some((pose) => pose && !pose.walking && Math.hypot(pose.x - pad.x, pose.z - pad.z) <= PORTAL_RADIUS);
@@ -1315,6 +1340,7 @@ type Hit =
   | { kind: "notices" }
   | { kind: "piano" }
   | { kind: "lectern" }
+  | { kind: "signpost" }
   | { kind: "seat"; id: string }
   | { kind: "npc" }
   | { kind: "farmer" }
