@@ -46,6 +46,16 @@ import {
   spawning,
   lockOn,
   setAutoLock,
+  HIT_STOP_MS,
+  HIT_KNOCKBACK,
+  knockFor,
+  MAX_REWIND_MS,
+  reportTouch,
+  setRewind,
+  slideStep,
+  swordRoll,
+  touchRoll,
+  TOUCH_TRUST_MS,
 } from "./plains";
 import { DRINK_GAP_MS, type Potions } from "./plainsPotions";
 import { WALK_SPEED } from "./world";
@@ -462,6 +472,16 @@ describe("fighting", () => {
     for (const d of touches) expect(d).toBeLessThanOrEqual(8);
   });
 
+  test("the phone predicts the same hits with gear as the room deals", () => {
+    const snail = { id: 3, kind: "green-snail" as const, hp: 999 };
+    const geared = { id: "me", level: 1, hp: 50, gear: { sword: "steel-sword", helmet: "leather-cap", body: "padded-tunic" } };
+    const bare = { id: "me", level: 1, hp: 50 };
+    expect(swordRoll(geared, snail)).toBeGreaterThanOrEqual(18);
+    expect(swordRoll(bare, snail)).toBeLessThanOrEqual(9);
+    expect(touchRoll(geared, snail)).toBe(Math.max(1, touchRoll(bare, snail) - 2));
+    expect(swordRoll({ ...bare, gear: { sword: "made-up" } }, snail)).toBe(swordRoll(bare, snail));
+  });
+
   test("someone who died before the kill gets no EXP, no kill and no spoil from it", () => {
     const field = fieldWith(["a", "b"], 1);
     const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 8, b: 15 } });
@@ -507,6 +527,113 @@ describe("fighting", () => {
     run(one, 8000);
     run(two, 8000);
     expect(one).toEqual(two);
+  });
+});
+
+describe("lag", () => {
+  const trusting = () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.reportsTouch = true;
+    return { field, me };
+  };
+
+  test("a phone that reports touches is only hurt by a snail it saw reach it", () => {
+    const { field, me } = trusting();
+    const snail = only(field, { x: 0.4, z: 0 });
+    expect(ofKind(run(field, TOUCH_TRUST_MS - STEP_MS), "hurt")).toHaveLength(0);
+    reportTouch(field, "me", snail.id);
+    const [hurt] = ofKind(run(field, STEP_MS), "hurt");
+    expect(hurt).toEqual({ kind: "hurt", fighter: "me", damage: touchRoll({ id: "me", level: 1, hp: 50 }, snail) });
+    expect(me.hp).toBe(50 - hurt.damage);
+  });
+
+  test("a snail the phone never saw reach it can't be reported, but one that stays on you hurts after a second anyway", () => {
+    const { field, me } = trusting();
+    const snail = only(field, { x: 5, z: 0 });
+    run(field, 500);
+    reportTouch(field, "me", snail.id);
+    expect(ofKind(run(field, STEP_MS), "hurt")).toHaveLength(0);
+    snail.x = 0.4;
+    expect(ofKind(run(field, TOUCH_TRUST_MS - STEP_MS), "hurt")).toHaveLength(0);
+    expect(ofKind(run(field, 2 * STEP_MS), "hurt")).toHaveLength(1);
+    expect(me.guardUntil).toBeGreaterThan(field.now);
+  });
+
+  test("a touch report is checked against where the snail was as far back as the phone sees", () => {
+    const { field } = trusting();
+    setRewind(field, "me", 300);
+    const snail = only(field, { x: 0.4, z: 0 });
+    run(field, 200);
+    snail.x = 3;
+    run(field, 200);
+    reportTouch(field, "me", snail.id);
+    expect(ofKind(run(field, STEP_MS), "hurt")).toHaveLength(1);
+  });
+
+  test("a swing hits the snail where the phone saw it, not where it has moved to since", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    const snail = only(field, { x: 0, z: 1 });
+    run(field, 400);
+    setRewind(field, "me", 400);
+    me.input.attack = true;
+    run(field, STEP_MS);
+    snail.z = 2.5;
+    const [hit] = ofKind(run(field, HIT_AT_MS), "hit");
+    expect(hit).toMatchObject({ monster: snail.id, by: "me" });
+  });
+
+  test("a swing that hits nothing says so, so the phone can take back its guess", () => {
+    const field = fieldWith();
+    field.fighters.me.input.attack = true;
+    only(field, { x: 6, z: 6 });
+    expect(ofKind(run(field, SWING_MS), "miss")).toEqual([{ kind: "miss", fighter: "me" }]);
+  });
+
+  test("how far back the room looks is capped", () => {
+    const field = fieldWith();
+    setRewind(field, "me", 5000);
+    expect(field.fighters.me.rewind).toBe(MAX_REWIND_MS);
+    setRewind(field, "me", Number.NaN);
+    expect(field.fighters.me.rewind).toBe(MAX_REWIND_MS);
+  });
+
+  test("the damage a swing does is the one the phone works out for itself", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 1 });
+    const expected = swordRoll(me, snail);
+    me.input.attack = true;
+    const [hit] = ofKind(run(field, HIT_AT_MS + STEP_MS), "hit");
+    expect(hit.damage).toBe(expected);
+  });
+
+  test("a hit snail holds still for the hit-stop, then slides the full knockback", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 1 });
+    me.input.attack = true;
+    run(field, HIT_AT_MS + STEP_MS);
+    expect(snail.hitAt).toBe(field.now);
+    me.input.attack = false;
+    expect(snail.z).toBe(1);
+    run(field, STEP_MS);
+    expect(snail.z - 1).toBeCloseTo((HIT_KNOCKBACK * (2 * STEP_MS - HIT_STOP_MS)) / KNOCK_MS, 5);
+    run(field, KNOCK_MS);
+    expect(snail.z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
+  });
+
+  test("one slide step waits out the hit-stop before moving", () => {
+    const push = knockFor({ x: 0, z: 0 }, { x: 0, z: 1 }, 0, 1, 50);
+    const first = slideStep({ x: 0, z: 1 }, push, 0.05);
+    expect(first.at).toEqual({ x: 0, z: 1 });
+    if (!first.push) throw new Error("the push ended early");
+    const second = slideStep(first.at, first.push, 0.1);
+    expect(second.at.z).toBeCloseTo(1.5, 5);
+    if (!second.push) throw new Error("the push ended early");
+    expect(slideStep(second.at, second.push, 1).push).toBeNull();
   });
 });
 

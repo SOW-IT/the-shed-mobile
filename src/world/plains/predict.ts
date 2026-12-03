@@ -1,4 +1,4 @@
-import { inBounds, SWING_MS, walkStep } from "../../../shared/plains";
+import { inBounds, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 import { WALK_SPEED } from "../../../shared/world";
 
@@ -12,11 +12,13 @@ const HISTORY_MS = 1500;
 type Spot = { x: number; z: number };
 type Moving = { stick: Stick | null; walkTo: Spot | null; swinging: boolean };
 
-export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; fix: Spot; history: { at: number; x: number; z: number }[] };
+export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; history: { at: number; x: number; z: number }[] };
 
 const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
 
-export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.x, z: server.z, heading: server.heading, walking: false, at: now, walkTo: null, fix: { x: 0, z: 0 }, history: [{ at: now, x: server.x, z: server.z }] });
+export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.x, z: server.z, heading: server.heading, walking: false, at: now, walkTo: null, push: null, fix: { x: 0, z: 0 }, history: [{ at: now, x: server.x, z: server.z }] });
+
+export const pushOwn = (own: Own, push: Push): Own => ({ ...own, push, walkTo: null });
 
 const stepToward = (from: Spot, to: Spot, distance: number): { at: Spot; arrived: boolean; heading: number | null } => {
   const dx = to.x - from.x;
@@ -32,9 +34,16 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   let { x, z, heading } = own;
   let walkTo = moving.stick ? null : (moving.walkTo ?? own.walkTo);
   let walking = false;
-  const walked = moving.stick && !moving.swinging ? walkStep(own, moving.stick, dt) : null;
+  let push = own.push;
+  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt) : null;
   if (moving.stick && Math.hypot(moving.stick.x, moving.stick.z) > 0) heading = Math.atan2(moving.stick.x, moving.stick.z);
-  if (walked) {
+  if (push) {
+    const slid = slideStep(own, push, dt);
+    x = slid.at.x;
+    z = slid.at.z;
+    push = slid.push;
+    walkTo = null;
+  } else if (walked) {
     x = walked.x;
     z = walked.z;
     walking = true;
@@ -49,7 +58,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const k = settle(CORRECT_PER_S, dt);
   const shift = { x: own.fix.x * k, z: own.fix.z * k };
   const history = [...own.history.filter((h) => h.at >= now - HISTORY_MS).map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z })), { at: now, x: x + shift.x, z: z + shift.z }];
-  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, fix: { x: own.fix.x - shift.x, z: own.fix.z - shift.z }, history };
+  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x - shift.x, z: own.fix.z - shift.z }, history };
 };
 
 const ownAt = (own: Own, at: number): Spot => {
