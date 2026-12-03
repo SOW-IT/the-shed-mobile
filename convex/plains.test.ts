@@ -83,6 +83,22 @@ describe("the gate pad", () => {
     await expect(anna.mutation(api.world.travel, { to: "plains1" })).rejects.toThrow(/no way to The Plains 1/);
   });
 
+  test("coming back into a map tells the chat which map, not that you joined the World", async () => {
+    const { t, anna } = await inThePlains();
+    await anna.mutation(api.world.leave, {});
+    later(10 * 60_000);
+    expect(await anna.mutation(api.world.join, {})).toMatchObject({ place: "plains1" });
+    const lines = await t.run(async (ctx) => await ctx.db.query("worldChat").collect());
+    expect(lines.filter((row) => row.kind === "join").map((row) => row.text)).toEqual(["joined the World", "came to The Plains 1"]);
+  });
+
+  test("people in a map can chat there, and the Garden hears it tagged with the map", async () => {
+    const { t, anna } = await inThePlains();
+    expect(await anna.mutation(api.world.say, { text: "snails!" })).toMatchObject({ ok: true });
+    const lines = await t.run(async (ctx) => await ctx.db.query("worldChat").collect());
+    expect(lines.filter((row) => row.text === "snails!").map((row) => row.place)).toEqual(["plains1"]);
+  });
+
   test("an older app resumed in The Plains 1 thinks it's in the Garden, and can still go where the Garden goes", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);

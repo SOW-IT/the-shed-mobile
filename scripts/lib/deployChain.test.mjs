@@ -138,6 +138,12 @@ describe("the deploy chain's workflows", () => {
     expect(workflow("eas-update-legacy.yml")).toMatch(/contains\(fromJSON\('\["success", "failure", "timed_out"\]'\), github\.event\.workflow_run\.conclusion\)/);
   });
 
+  test("a push deploys the shared dev room only from the Plains stack's top branch", () => {
+    const text = workflow("plains-deploy.yml");
+    expect(text).toMatch(/^ {2}push:\n {4}branches: \["feat\/plains-\*\*"\]\n/m);
+    expect(text).toContain("if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/plains-') || github.ref_name == (vars.PLAINS_DEV_BRANCH || 'feat/plains-pr8')");
+  });
+
   test("the production room never deploys a commit main has moved past", () => {
     const text = workflow("plains-deploy.yml");
     expect(text).toMatch(/^ {6}- name: Skip a commit main has moved past\n {8}id: current\n/m);
