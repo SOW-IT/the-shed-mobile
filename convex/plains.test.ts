@@ -38,7 +38,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean };
+type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -169,6 +169,22 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
     await saver(t, userId)(claim(1, { exp: 110, kills: 55 }));
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
+  });
+
+  test("each admission to a room is a new visit with its own batches, and a save names its visit", async () => {
+    const { t, userId, save } = await inThePlains();
+    expect(await t.mutation(internal.plains.admitFor, { userId, map: "garden" })).toBeNull();
+    const first = await t.mutation(internal.plains.admitFor, { userId, map: "plains1" });
+    expect(first).toMatchObject({ level: 1, batch: 0, visit: 1, visits: [{ visit: 1, batch: 0 }] });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1, hp: 17 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {} });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {} });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 9 })).toBeNull();
+    expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).toMatchObject({ visit: 2, exp: 2, visits: [{ visit: 1, batch: 1 }, { visit: 2, batch: 0 }] });
+    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1, hp: 5 })).toEqual({ level: 1, exp: 4, batch: 2, lost: 0, spoils: {}, replaced: true });
+    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1 })).toMatchObject({ exp: 4, batch: 2, replaced: true });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 2 })).toEqual({ level: 1, exp: 6, batch: 1, lost: 0, spoils: {} });
+    expect(await profileRow(t)).toMatchObject({ kills: 3, batch: 0, hp: 17 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ exp: 8, batch: 1 });
   });
 
   test("EXP saved under the old curve past your level's new bar carries over: shown, joined and saved", async () => {

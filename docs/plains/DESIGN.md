@@ -2,7 +2,7 @@
 
 A MapleStory-style part of the World: a portal from the Garden leads to The Plains, where you walk with a joystick, fight snails, earn EXP and level up. This file holds everything worked out so far, so another agent can pick it up. No app code has been written.
 
-Decisions with lasting weight: [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md). Terms: [World glossary](../context/world.md), "The Plains" section.
+Decisions with lasting weight: [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md), [ADR 0025](../adr/0025-plains-newest-visit-wins.md). Terms: [World glossary](../context/world.md), "The Plains" section.
 
 ## Daniel's words
 
@@ -820,6 +820,19 @@ What was built:
 - **Signpost**: The Plains 3 gets one beside its far portal, for the forest quests, with the gold or grey "!".
 - **Saved EXP past the new bar** (players who levelled on the old curve: Lv. 3 to 7 can hold more than the new bar): it **carries over**. `settledProgress` levels them up on read (`mine`, `joinFor`, the Bag, equipping) and the next save writes it; a carried-over level joins with full HP, like any level up. Lv. 10 players, who sat at 0 EXP, now carry on to Lv. 15.
 - **Art**: Gemini 4 Neon through agy made the forest field, the mushroom, the slime, their dying poses and the two spoils, in Garden classic (`art/`, copied to `assets/images/plains/`).
+
+## PR 8: the Convex batch allocator as built
+
+The problem, raised by Greptile and CodeRabbit on #750 ("Different rooms lose saved progress"): each room numbered its milestone batches from the `batch` it read at `joinFor`, and Convex kept one high-water `batch` per profile. One account in two rooms at once (two copies of a map, two maps, two devices, a reconnect racing a stale room) made both rooms send batch N+1, and Convex counted the second as a resend: its EXP, kills, spoils and quest progress were dropped while the room reported it saved.
+
+What was built (decision and trade-offs in [ADR 0025](../adr/0025-plains-newest-visit-wins.md)):
+
+- **Convex numbers each admission.** The room's join now calls `/plains/admit` (`plains.admitFor`, a mutation), which runs the same checks as `joinFor` and adds a **visit** to the profile: `plainsProfiles.visits`, the newest 8 as `{ visit, batch, map, at }` (additive schema). One write per admission, none in combat.
+- **Saves are keyed by visit.** A room counts batches from 1 within its visit and sends `visit` with each milestone. Convex keeps a high-water batch per visit, so a resend still counts once and two rooms can never collide. A visit Convex no longer keeps (8 newer admissions) is refused, which the room reads as rejected; nothing else changes.
+- **The newest admission wins.** A save from an older visit is still applied, once, so the kills it carries aren't lost, but its HP isn't kept (the newer room owns your HP), and the reply says `replaced`. The older room then saves anything pending and closes the phone's socket with `replaced`, which every released app already shows as "You're in The Plains 1 on another device or tab." An older room that never saves again keeps the person standing there until they leave; that costs nothing, because its saves can't collide.
+- **Rejoin in the same room**: a parked claim from the last visit is resent under its own visit; the HP and potions it carries are applied on rejoin only if Convex hasn't saved it yet (`savedUpTo`, from the `visits` that `admitFor` returns).
+- **Rollout**: `/plains/join` and `joinFor` are unchanged, and a milestone without `visit` is still checked against the profile's `batch`, so a room deployed before this keeps working (with the old collision) until the worker is redeployed, which restarts every room. A new worker on an older Convex gets 404 from `/plains/admit`, falls back to `/plains/join`, and sends no visit. Phones need nothing new.
+- **Tests**: `convex/plainsCopies.test.ts` runs two real `PlainsRoom`s against `convex-test` as one account: both copies' first batch counts (the same rooms on `joinFor` lose one kill), and the older copy is told it was replaced after its save lands.
 
 ## Next agent: start here
 

@@ -30,14 +30,15 @@ import {
 } from "./plains";
 import { gearSeen, type Equipped } from "./plainsGear";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
+import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number };
-export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number> };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; visit?: number; visits?: VisitSaved[] };
+export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; replaced?: boolean };
 
 type RoomDeps<Conn> = {
   now: () => number;
@@ -85,12 +86,14 @@ export type ServerMessage =
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number };
 
+const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
+
 const batchOf = (sent: Claim, thisVisit: boolean) =>
   thisVisit
     ? { batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} }
     : { batchExp: 0, batchKills: 0, batchKillsBy: {}, batchSpoils: {}, batchGear: {} };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number; visit?: number };
 
 const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
@@ -244,7 +247,7 @@ export class PlainsRoom<Conn> {
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
-    const queued = (left?.unsent ?? []).filter((sent) => sent.batch > joined.batch);
+    const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const fighter = newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions);
     const hp = hpAfter(joined.hp, queued);
@@ -253,8 +256,8 @@ export class PlainsRoom<Conn> {
     setAutoLock(this.field, userId, autoLock);
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
-    const batch = Math.max(joined.batch, left?.batch ?? 0);
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
+    const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions });
@@ -369,6 +372,7 @@ export class PlainsRoom<Conn> {
     player.pending = NOTHING_PENDING;
     player.batch += 1;
     const sent: Claim = {
+      ...(player.visit === undefined ? {} : { visit: player.visit }),
       batch: player.batch,
       exp: claim.exp,
       kills: claim.kills,
@@ -401,7 +405,7 @@ export class PlainsRoom<Conn> {
           this.haltIfIdle();
         }
         const conn = [...this.players].find(([, p]) => p === player)?.[0];
-        const thisVisit = sent.batch >= player.visitFrom;
+        const thisVisit = inVisit(player, sent);
         if (saved === "rejected") {
           const f = this.field?.fighters[player.id];
           if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
@@ -418,8 +422,16 @@ export class PlainsRoom<Conn> {
           f.level = expected.level;
           f.exp = expected.exp;
         }
-        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
+        if (conn === undefined) return;
+        this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
+        if (saved.replaced && thisVisit) this.supersede(conn, player);
       });
+  }
+
+  private supersede(conn: Conn, player: Player) {
+    this.flush(player, true);
+    this.drop(conn);
+    this.deps.close(conn, "replaced");
   }
 
   private async persist(userId: string, claim: Claim): Promise<Saved | "rejected" | null> {

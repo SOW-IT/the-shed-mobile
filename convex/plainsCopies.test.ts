@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { MONSTERS, STEP_MS, type PlainsMap } from "../shared/plains";
+import { PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
+
+const ANNA = "anna@sow.org.au";
+const SNAIL_EXP = MONSTERS["green-snail"].exp;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(PINNED_NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+type Admit = "admit" | "join";
+
+const copyOf = (t: T, map: PlainsMap, admit: Admit) => {
+  const timers = new Map<number, () => void>();
+  let nextTimer = 1;
+  const sent: { conn: string; message: ServerMessage }[] = [];
+  const closed: { conn: string; reason: string }[] = [];
+  const room = new PlainsRoom<string>(map, {
+    now: () => Date.now(),
+    every: (_ms, run) => {
+      const id = nextTimer++;
+      timers.set(id, run);
+      return id;
+    },
+    stop: (timer) => timers.delete(timer as number),
+    send: (conn, message) => sent.push({ conn, message }),
+    close: (conn, reason) => closed.push({ conn, reason }),
+    verify: async (token) => token,
+    join: async (userId) =>
+      admit === "admit" ? await t.mutation(internal.plains.admitFor, { userId, map }) : await t.query(internal.plains.joinFor, { userId, map }),
+    save: async (userId, savedMap, claim) => (await t.mutation(internal.plains.saveFor, { userId, map: savedMap, ...claim })) ?? "rejected",
+    seed: () => 7,
+  });
+  const step = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      vi.setSystemTime(Date.now() + STEP_MS);
+      for (const run of [...timers.values()]) run();
+    }
+  };
+  const enter = async (conn: string, userId: string) => {
+    room.open(conn);
+    await room.message(conn, JSON.stringify({ t: "hello", token: userId }));
+  };
+  const killOne = async (conn: string, userId: string) => {
+    const field = room.current;
+    if (!field) throw new Error("the room has no field");
+    const me = field.fighters[userId];
+    field.monsters = [{ ...field.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message(conn, JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message(conn, JSON.stringify({ t: "input", stick: null, attack: false }));
+  };
+  return { room, sent, closed, step, enter, killOne };
+};
+
+const annaInThePlains = async () => {
+  const t = newConvex();
+  const anna = asUser(t, ANNA);
+  await anna.mutation(api.world.join, {});
+  await anna.mutation(api.world.travel, { to: "plains1" });
+  vi.setSystemTime(Date.now() + 60_000);
+  const userId: Id<"users"> = await t.run(async (ctx) => await ctx.db.insert("users", { email: ANNA }));
+  return { t, userId };
+};
+
+const profile = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProfiles").unique());
+
+const bothCopiesFightAndLeave = async (admit: Admit) => {
+  const { t, userId } = await annaInThePlains();
+  const one = copyOf(t, "plains1", admit);
+  const two = copyOf(t, "plains1", admit);
+  await one.enter("phone", userId);
+  await two.enter("tablet", userId);
+  await one.killOne("phone", userId);
+  await two.killOne("tablet", userId);
+  await one.room.message("phone", JSON.stringify({ t: "leave", fled: false }));
+  await one.room.settled;
+  await two.room.message("tablet", JSON.stringify({ t: "leave", fled: false }));
+  await two.room.settled;
+  return { t, one, two };
+};
+
+describe("one account in two map copies", () => {
+  test("both copies' kills count once each, though both rooms number their first batch 1", async () => {
+    const { t } = await bothCopiesFightAndLeave("admit");
+    expect(await profile(t)).toMatchObject({ kills: 2, exp: 2 * SNAIL_EXP, batch: 0, visits: [expect.objectContaining({ visit: 1, batch: 1 }), expect.objectContaining({ visit: 2, batch: 1 })] });
+  });
+
+  test("an older room still on the join it had before visits keeps saving by the profile's batch", async () => {
+    const { t } = await bothCopiesFightAndLeave("join");
+    expect(await profile(t)).toMatchObject({ kills: 1, batch: 1 });
+  });
+
+  test("the newer admission wins: the older copy's next save still counts, then its socket is told it was replaced", async () => {
+    const { t, userId } = await annaInThePlains();
+    const one = copyOf(t, "plains1", "admit");
+    const two = copyOf(t, "plains1", "admit");
+    await one.enter("phone", userId);
+    await one.killOne("phone", userId);
+    await two.enter("tablet", userId);
+    one.step(60_000 / STEP_MS);
+    await one.room.settled;
+    expect(one.closed).toEqual([{ conn: "phone", reason: "replaced" }]);
+    expect(one.room.people).toBe(0);
+    expect(one.sent.filter((s) => s.message.t === "saved")).toHaveLength(1);
+    await two.killOne("tablet", userId);
+    two.step(60_000 / STEP_MS);
+    await two.room.settled;
+    expect(two.closed).toEqual([]);
+    expect(two.room.people).toBe(1);
+    expect(await profile(t)).toMatchObject({ kills: 2, exp: 2 * SNAIL_EXP });
+  });
+});

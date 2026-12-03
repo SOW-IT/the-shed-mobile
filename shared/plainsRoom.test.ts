@@ -490,6 +490,30 @@ describe("the map room", () => {
     expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0, batchKillsBy: {} })]);
   });
 
+  test("with visits from Convex, each admission's claims carry its visit from batch 1, and a queued claim from the last visit is resent under its own", async () => {
+    const down = { now: true };
+    let visit = 0;
+    const { room, join, step, saves, to } = setup({
+      down,
+      joined: () => {
+        visit += 1;
+        return { name: "A", look: LOOK, level: 1, exp: 0, batch: 3, spoils: {}, visit, visits: [{ visit: 1, batch: 0 }, { visit: 2, batch: 0 }].slice(0, visit) };
+      },
+    });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves[0].claim).toMatchObject({ visit: 1, batch: 1 });
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0 })]);
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim).toMatchObject({ visit: 2, batch: 1, fled: true });
+  });
+
   test("a save that fails doesn't stop the room", async () => {
     const { room, join, saves } = setup({ saved: "throw" });
     await join("a");

@@ -926,7 +926,7 @@ export const advance = (field: Field, until: number): FieldEvent[] => {
 export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((p) => Math.hypot(p.x - at.x, p.z - at.z) < PORTAL_REACH) ?? null;
 
 export type Kills = Partial<Record<MonsterKind, number>>;
-export type Claim = { batch: number; exp: number; kills: number; killsBy?: Kills; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean };
+export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;

@@ -172,7 +172,7 @@ counts no higher than its cap.
 ## The Plains
 
 Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
-[ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md).
+[ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md); visits: [ADR 0025](../adr/0025-plains-newest-visit-wins.md).
 
 Planned for PR 3: the Bag gets a Fields tab for spoils and gear, and Wilfred
 Teh becomes a Shop that sells gear and buys spoils.
@@ -291,3 +291,11 @@ A lasting change to someone's progress in the fields: EXP gained, a level, a
 death, an item or a spoil. Only milestones are kept; a fight's moment-to-moment
 isn't.
 _Avoid_: save, checkpoint (in copy)
+
+**Plains visit**:
+One admission of one person to one map room, numbered by Convex when the
+room lets them in. The room's milestone batches are counted within a visit,
+so two rooms holding the same person never share batch numbers. The newest
+visit wins: an older room's next save still counts, and then that room tells
+the phone it was replaced.
+_Avoid_: session, lease (in copy)

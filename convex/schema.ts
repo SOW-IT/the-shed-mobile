@@ -619,6 +619,7 @@ export default defineSchema({
     potions: v.optional(v.record(v.string(), v.number())),
     hp: v.optional(v.number()),
     restSince: v.optional(v.number()),
+    visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
   }).index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind

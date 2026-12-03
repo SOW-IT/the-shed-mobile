@@ -42,6 +42,17 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/join", { userId, map: "garden" })).body).toBeNull();
   });
 
+  test("a signed admission hands out a new visit, and a milestone names it", async () => {
+    const { t, userId } = await annaInThePlains();
+    expect((await post(t, "/plains/admit", { userId, map: "plains1" })).body).toMatchObject({ level: 1, visit: 1, visits: [{ visit: 1, batch: 0 }] });
+    expect((await post(t, "/plains/admit", { userId: 7, map: "plains1" })).status).toBe(400);
+    expect((await post(t, "/plains/admit", "not signed", "wrong")).status).toBe(401);
+    const milestone = { userId, map: "plains1", visit: 1, batch: 1, exp: 2, kills: 1, spoils: {}, died: false };
+    expect((await post(t, "/plains/milestone", milestone)).body).toMatchObject({ batch: 1, exp: 2 });
+    expect((await post(t, "/plains/milestone", { ...milestone, visit: 4 })).body).toBeNull();
+    expect((await post(t, "/plains/milestone", { ...milestone, visit: "one" })).status).toBe(400);
+  });
+
   test("production keeps The Plains closed: no one gets there, and the room can't let anyone in", async () => {
     const { t, userId } = await annaInThePlains();
     process.env.CONVEX_CLOUD_URL = "https://giant-bloodhound-191.convex.cloud";

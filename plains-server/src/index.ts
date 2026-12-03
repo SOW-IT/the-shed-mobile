@@ -54,7 +54,8 @@ const signedPost = async (env: Env, path: string, payload: unknown) => {
 };
 
 const joinFor = async (env: Env, userId: string, map: PlainsMap) => {
-  const res = await signedPost(env, "/plains/join", { userId, map });
+  const admitted = await signedPost(env, "/plains/admit", { userId, map });
+  const res = admitted.status === 404 ? await signedPost(env, "/plains/join", { userId, map }) : admitted;
   if (!res.ok) throw new Error(`join failed (${res.status})`);
   return (await res.json()) as Joined | null;
 };

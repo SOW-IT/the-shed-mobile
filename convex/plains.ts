@@ -5,6 +5,7 @@ import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS,
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep } from "../shared/plainsFountain";
+import { admitVisit, newestVisit, visitSaved } from "../shared/plainsVisits";
 import { WILFRED } from "../shared/world";
 import { env } from "./environment";
 import { shortName } from "../shared/names";
@@ -67,7 +68,13 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   if (!claimIsValid(claim)) throw new ConvexError("That save doesn't add up.");
   const row = await profileOf(ctx, email);
   const saved = row ?? freshRow(email, now);
-  if (claim.batch <= saved.batch) return { ...settledProgress(saved), batch: saved.batch, lost: 0, spoils: saved.spoils };
+  const visits = saved.visits ?? [];
+  const visit = claim.visit === undefined ? undefined : visits.find((v) => v.visit === claim.visit);
+  if (claim.visit !== undefined && !visit) return null;
+  const stale = visit !== undefined && visit.visit !== newestVisit(visits);
+  const replaced = stale ? { replaced: true } : {};
+  const done = visit ? visit.batch : saved.batch;
+  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, ...replaced };
   const after = acceptClaim(map, saved, claim, now);
   const spoils = { ...saved.spoils };
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
@@ -81,10 +88,10 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     await awardQuest(ctx, email, id, QUESTS[id].coins, now);
     progress = gainExp(progress, questExp(id));
   }
-  const keptHp = claim.hp === undefined ? undefined : hpToKeep(claim.hp, maxHp(progress.level));
+  const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(progress.level));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
   const questLevelled = progress.level > after.level;
-  const kept = claim.died || questLevelled ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
+  const kept = stale ? {} : claim.died || questLevelled ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
   const next = {
     level: progress.level,
     exp: progress.exp,
@@ -94,7 +101,8 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     ...(Object.keys(after.gear).length > 0 ? { gear } : {}),
     ...(drank ? { potions } : {}),
     ...kept,
-    batch: claim.batch,
+    batch: visit ? saved.batch : claim.batch,
+    ...(visit ? { visits: visitSaved(visits, visit.visit, claim.batch) } : {}),
     quests: progressed.quests,
     credit: after.credit,
     creditAt: after.creditAt,
@@ -102,10 +110,11 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   };
   if (row) await ctx.db.patch("plainsProfiles", row._id, next);
   else await ctx.db.insert("plainsProfiles", { email, ...next });
-  return { level: next.level, exp: next.exp, batch: next.batch, lost: after.lost, spoils };
+  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, ...replaced };
 };
 
 const claimArgs = {
+  visit: v.optional(v.number()),
   batch: v.number(),
   exp: v.number(),
   kills: v.number(),
@@ -118,7 +127,7 @@ const claimArgs = {
   fled: v.optional(v.boolean()),
 };
 
-const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()) });
+const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), replaced: v.optional(v.boolean()) });
 
 const emailOfUser = async (ctx: Ctx, userId: string) => {
   const id = ctx.db.normalizeId("users", userId);
@@ -136,28 +145,35 @@ export const saveFor = internalMutation({
   },
 });
 
+const joinedFields = {
+  name: v.string(),
+  look: worldLookValidator,
+  level: v.number(),
+  exp: v.number(),
+  batch: v.number(),
+  spoils: v.record(v.string(), v.number()),
+  equipped: equippedShown,
+  potions: v.record(v.string(), v.number()),
+  hp: v.number(),
+};
+
+const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
+  if (!isPlainsMap(map) || !plainsOpenOn(env("CONVEX_CLOUD_URL"))) return null;
+  const email = await emailOfUser(ctx, userId);
+  if (!email) return null;
+  const member = await memberByEmail(ctx, email);
+  if (!member || member.place !== map) return null;
+  const row = await profileOf(ctx, email);
+  const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
+  const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
+  const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), now) : maxHp(progress.level);
+  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp } };
+};
+
 export const joinFor = internalQuery({
   args: { userId: v.string(), map: v.string() },
-  returns: v.union(
-    v.object({ name: v.string(), look: worldLookValidator, level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()),
-      equipped: equippedShown,
-      potions: v.record(v.string(), v.number()),
-      hp: v.number(),
-    }),
-    v.null(),
-  ),
-  handler: async (ctx, { userId, map }) => {
-    if (!isPlainsMap(map) || !plainsOpenOn(env("CONVEX_CLOUD_URL"))) return null;
-    const email = await emailOfUser(ctx, userId);
-    if (!email) return null;
-    const member = await memberByEmail(ctx, email);
-    if (!member || member.place !== map) return null;
-    const row = await profileOf(ctx, email);
-    const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
-    const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
-    const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), Date.now()) : maxHp(progress.level);
-    return { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp };
-  },
+  returns: v.union(v.object(joinedFields), v.null()),
+  handler: async (ctx, { userId, map }) => (await joining(ctx, userId, map, Date.now()))?.joined ?? null,
 });
 
 export const acceptQuest = mutation({
@@ -195,6 +211,20 @@ const ensureProfile = async (ctx: MutationCtx, email: string, now: number) => {
   const id = await ctx.db.insert("plainsProfiles", fresh);
   return { _id: id, _creationTime: now, ...fresh };
 };
+
+export const admitFor = internalMutation({
+  args: { userId: v.string(), map: v.string() },
+  returns: v.union(v.object({ ...joinedFields, visit: v.number(), visits: v.array(v.object({ visit: v.number(), batch: v.number() })) }), v.null()),
+  handler: async (ctx, { userId, map }) => {
+    const now = Date.now();
+    const found = await joining(ctx, userId, map, now);
+    if (!found) return null;
+    const row = found.row ?? (await ensureProfile(ctx, found.email, now));
+    const admitted = admitVisit(row.visits, map, now);
+    await ctx.db.patch("plainsProfiles", row._id, { visits: admitted.visits });
+    return { ...found.joined, visit: admitted.visit, visits: admitted.visits.map(({ visit, batch }) => ({ visit, batch })) };
+  },
+});
 
 const traded = v.object({ balance: v.number(), coins: v.number() });
 
