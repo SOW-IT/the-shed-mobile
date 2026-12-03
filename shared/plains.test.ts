@@ -748,13 +748,17 @@ describe("potions", () => {
     return { field, me: field.fighters.me };
   };
 
-  test("a red potion heals 50 HP, never past your most, and counts down", () => {
+  test("a red potion heals 30 HP, never past your most, and counts down", () => {
     const { field, me } = withPotions(3);
     me.hp = 5;
     askDrink(field, "me", "red-potion");
-    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "red-potion", healed: 45, left: 2 }]);
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "red-potion", healed: 30, left: 2 }]);
+    expect(me.hp).toBe(35);
+    run(field, DRINK_GAP_MS);
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "red-potion", healed: maxHp(1) - 35, left: 1 }]);
     expect(me.hp).toBe(maxHp(1));
-    expect(me.potions).toEqual({ "red-potion": 2 });
+    expect(me.potions).toEqual({ "red-potion": 1 });
   });
 
   test("half a second between drinks, and none at full HP, when dead or with none left", () => {
@@ -792,7 +796,7 @@ describe("potions", () => {
     steer(field, "me", { stick: { x: 1, z: 0 } });
     askDrink(field, "me", "red-potion");
     run(field, 500);
-    expect(me.hp).toBe(maxHp(1));
+    expect(me.hp).toBe(40);
     expect(me.x).toBeGreaterThan(0.5);
   });
 

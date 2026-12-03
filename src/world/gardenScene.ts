@@ -6,6 +6,7 @@
 
 import { OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, SIGNPOST, type Place } from "../../shared/world";
 import { isPlainsMap } from "../../shared/plains";
+import { FOUNTAIN } from "../../shared/plainsFountain";
 import type { Camera, Vec3 } from "./camera";
 import { garden, places, shade } from "./palette";
 
@@ -330,11 +331,24 @@ export const buildGarden = (cam: Camera): Scene => {
   bed("bed-d", 3.3, -9.6, 10, 1.3);
   bed("bed-e", -4.0, 6.6, 9, 1.2);
   bed("bed-f", 3.9, 6.2, 8, 1.1);
-  prop("birdbath", 0, -2.4, (p) => {
-    p.groundDisc(-0.35, -2.75, 0.75, 0.6, garden.shadow);
-    p.cylinder(0, -2.4, 0, 0.8, 0.26, 0.16, garden.bathStone);
-    p.cylinder(0, -2.4, 0.8, 1.0, 0.36, 0.62, garden.bathTop);
-    p.groundDisc(0, -2.4, 0.5, 0.5, garden.water, { y: 1.01 });
+  prop("birdbath", FOUNTAIN.x, FOUNTAIN.z, (p) => {
+    const { x, z } = FOUNTAIN;
+    const drops = [0, 1, 2, 3, 4, 5].map((i) => ({ dx: Math.cos((i * Math.PI) / 3 + 0.5) * 0.5, dz: Math.sin((i * Math.PI) / 3 + 0.5) * 0.5 }));
+    const drip = (d: { dx: number; dz: number }) => {
+      p.ball([x + d.dx * 0.8, 1.02, z + d.dz * 0.8], 0.045, garden.water);
+      p.ball([x + d.dx, 0.72, z + d.dz], 0.04, garden.water);
+    };
+    p.groundDisc(x - 0.35, z - 0.35, 0.95, 0.72, garden.shadow);
+    p.cylinder(x, z, 0, 0.36, 0.82, 0.82, garden.bathStone);
+    p.groundDisc(x, z, 0.7, 0.7, garden.water, { y: 0.37 });
+    p.groundDisc(x + 0.2, z + 0.18, 0.24, 0.12, garden.ripple, { y: 0.38 });
+    drops.filter((d) => d.dz < 0).forEach(drip);
+    p.cylinder(x, z, 0.36, 1.0, 0.15, 0.1, garden.bathStone);
+    p.cylinder(x, z, 1.0, 1.16, 0.16, 0.42, garden.bathTop);
+    p.groundDisc(x, z, 0.34, 0.34, garden.water, { y: 1.17 });
+    p.ball([x, 1.3, z], 0.09, garden.water);
+    p.ball([x, 1.45, z], 0.055, garden.water);
+    drops.filter((d) => d.dz >= 0).forEach(drip);
   });
   const noticeboard = OBSTACLES.find((o) => o.id === "noticeboard")!;
   prop(

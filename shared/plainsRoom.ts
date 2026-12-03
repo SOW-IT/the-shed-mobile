@@ -33,7 +33,7 @@ import type { Look } from "./world";
 export const ROOM_CAP = 20;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number> };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number> };
 
 type RoomDeps<Conn> = {
@@ -81,7 +81,7 @@ export type ServerMessage =
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number }
   | { t: "pong"; at: number };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number };
 
 const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
 
@@ -171,7 +171,7 @@ export class PlainsRoom<Conn> {
     }
     else if (message.t === "leave") {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
-      this.flush(player);
+      this.flush(player, true);
       this.drop(conn);
       this.deps.close(conn, "left");
     }
@@ -181,7 +181,7 @@ export class PlainsRoom<Conn> {
     this.waiting.delete(conn);
     this.admitting.delete(conn);
     const player = this.players.get(conn);
-    if (player) this.flush(player);
+    if (player) this.flush(player, true);
     this.drop(conn);
   }
 
@@ -215,11 +215,13 @@ export class PlainsRoom<Conn> {
     const now = this.deps.now();
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
     const potions = potionsOf(joined.potions);
-    addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now, gearSeen(joined.equipped), potions));
+    const fighter = newFighter(userId, joined, PLAINS[this.map].start, now, gearSeen(joined.equipped), potions);
+    if (typeof joined.hp === "number" && Number.isFinite(joined.hp)) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(joined.hp)));
+    addFighter(this.field, fighter);
     setAutoLock(this.field, userId, autoLock);
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
-    this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsent: [], unsavedExp: 0, lastSaveAt: now, bag });
+    this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsent: [], unsavedExp: 0, lastSaveAt: now, bag, hpSaved: fighter.hp });
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions });
     this.start();
   }
@@ -227,7 +229,7 @@ export class PlainsRoom<Conn> {
   private replace(userId: string) {
     for (const [other, player] of this.players) {
       if (player.id !== userId) continue;
-      this.flush(player);
+      this.flush(player, true);
       this.drop(other);
       this.deps.close(other, "replaced");
     }
@@ -297,9 +299,12 @@ export class PlainsRoom<Conn> {
     return seen;
   }
 
-  private flush(player: Player) {
+  private flush(player: Player, leaving = false) {
     const claim = player.pending;
-    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0;
+    const fighter = this.field?.fighters[player.id];
+    const hp = fighter && !fighter.dead ? fighter.hp : undefined;
+    const hpMoved = leaving && hp !== undefined && hp !== player.hpSaved;
+    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0 || hpMoved;
     if (!fresh && player.unsent.length === 0) return;
     player.lastSaveAt = this.deps.now();
     const resend = player.unsent;
@@ -317,7 +322,9 @@ export class PlainsRoom<Conn> {
       fled: claim.fled,
       ...(Object.keys(claim.gear).length > 0 ? { gear: claim.gear } : {}),
       ...(potionsDrunk(claim) > 0 ? { potions: claim.potions } : {}),
+      ...(hp === undefined || claim.died ? {} : { hp }),
     };
+    if (hp !== undefined && !claim.died) player.hpSaved = hp;
     player.unsavedExp += sent.exp;
     this.send(player, sent);
   }

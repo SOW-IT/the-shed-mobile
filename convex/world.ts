@@ -98,6 +98,8 @@ import { handOnIn, heldRoomOf, mahjongMoved, mahjongSit, mahjongStood } from "./
 import { IN_APP_MS, IN_APP_SCAN } from "../shared/appPresence";
 import { appPresenceOf } from "./presence";
 import { giveStarterSeeds } from "./farmData";
+import { byFountain } from "../shared/plainsFountain";
+import { restAt } from "./plainsRest";
 
 // Shed World, the Garden. See docs/adr/0021-shed-world-garden-without-gl.md for the write budget.
 // Every mutation writes at most the caller's own state row, plus their
@@ -371,6 +373,7 @@ export const sayLeft = internalMutation({
 });
 
 const leaveWorld = async (ctx: MutationCtx, member: Doc<"worldMembers">) => {
+  if (placeOf(member) === WORLD_PLACE) await restAt(ctx, member.email, false, Date.now());
   await removeMember(ctx, member);
   const leftAt = (await visitorOf(ctx, member.email))?.lastSeenAt ?? Date.now();
   await ctx.scheduler.runAfter(LEAVE_GRACE_MS, internal.world.sayLeft, { ...speakerOf(member), leftAt });
@@ -778,6 +781,7 @@ export const move = mutation({
       seat: undefined,
       moveBucket: token.bucket,
     });
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, to), now, posAt(walk, now).arrivesAt);
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
@@ -815,6 +819,7 @@ export const sit = mutation({
       moveBucket: token.bucket,
     });
     await cafeSat(ctx, member, seat.id, now);
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, seat), now, posAt(walk, now).arrivesAt);
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
@@ -878,6 +883,7 @@ export const travel = mutation({
     const room = (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await roomFor(ctx, to, owner));
     if (!room) throw new ConvexError(`Their ${to === BACKYARD ? "backyard" : "home"} is full. Try again in a bit.`);
     await switchRoom(ctx, member, here, room, to);
+    if (from === WORLD_PLACE) await restAt(ctx, email, false, now);
     if (isPrivatePlace(to) && !isPrivatePlace(from)) await rememberHomeFrom(ctx, email, member.name, from, now);
     if (to === BACKYARD && owner === email) await giveStarterSeeds(ctx, email, now);
     // Through a pad: on the pad back to where you came from, facing into the

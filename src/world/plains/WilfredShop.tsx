@@ -5,19 +5,19 @@ import { Animated, Image, Pressable, StyleSheet, Text, View, type ImageSourcePro
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
-import { SPOIL_NAMES, type SpoilId } from "@shared/plains";
-import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, ownedCount, sellPrice, SPOIL_PRICE, STARTER_SWORD, statOf, type GearId } from "@shared/plainsGear";
+import { SPOIL_NAMES, SPOIL_PRICES, type SpoilId } from "@shared/plains";
+import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId } from "@shared/plainsGear";
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
-import { POTION_CARRY_MAX, POTION_IDS, POTIONS, potionsOf, roomFor, type PotionId } from "@shared/plainsPotions";
+import { packsThatFit, POTION_CARRY_MAX, POTION_IDS, POTION_PACK, POTIONS, potionsOf, type PotionId } from "@shared/plainsPotions";
 import { PotionIcon } from "./PotionIcon";
 
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 
 type WilfredTab = "swords" | "armour" | "potions" | "sell";
 
-const BUY_COUNTS = [1, 10] as const;
+const BUY_PACKS = [1, 10] as const;
 const EFFECT_TEXT = { hp: "HP", mp: "MP" } as const;
 
 const Price = ({ amount }: { amount: number }) => (
@@ -58,30 +58,36 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
 
   if (tab === "potions") {
     const held = potionsOf(mine?.potions);
-    const buyButton = (id: PotionId, count: number) => {
-      const blocked = working || count > roomFor(held, id) || balance < POTIONS[id].price * count;
+    const buyButton = (id: PotionId, packs: number) => {
+      const count = packs * POTION_PACK;
+      const cost = POTIONS[id].packPrice * packs;
+      const blocked = working || packs > packsThatFit(held, id) || balance < cost;
       return (
         <Pressable
-          key={count}
-          onPress={() => void run(async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, count })).held}.`)}
+          key={packs}
+          onPress={() => void run(async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs })).held}.`)}
           disabled={blocked}
           accessibilityRole="button"
-          accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}${count > 1 ? "s" : ""} for ${POTIONS[id].price * count} coins`}
+          accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}s for ${cost} coin${cost === 1 ? "" : "s"}`}
           testID={`wilfred-buy-${id}-${count}`}
-          style={({ pressed }) => [styles.buySmall, blocked && styles.off, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.buyPack, blocked && styles.off, pressed && styles.pressed]}
         >
           <Text style={styles.buyText}>{`Buy ${count}`}</Text>
+          <View style={styles.packPrice}>
+            <GoldCoin size={12} />
+            <Text style={styles.packPriceText}>{cost}</Text>
+          </View>
         </Pressable>
       );
     };
     return (
       <>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>
-          {POTION_IDS.map((id, i) => {
+          {POTION_IDS.filter((id) => POTIONS[id].onSale).map((id, i) => {
             const spec = POTIONS[id];
             return (
               <Animated.View key={id} style={itemStyle(2 + i)}>
-                <View style={[styles.row, !spec.onSale && styles.off]} testID={`wilfred-item-${id}`}>
+                <View style={styles.row} testID={`wilfred-item-${id}`}>
                   <PotionIcon potion={id} size={44} />
                   <View style={styles.grow}>
                     <Text style={styles.name} numberOfLines={1}>
@@ -90,14 +96,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                     <Text style={styles.detail} numberOfLines={1}>{`Heals ${spec.amount} ${EFFECT_TEXT[spec.restores]}`}</Text>
                     <Text style={styles.detail} numberOfLines={1} testID={`wilfred-held-${id}`}>{`You have ${held[id] ?? 0} / ${POTION_CARRY_MAX}`}</Text>
                   </View>
-                  {spec.onSale ? (
-                    <>
-                      <Price amount={spec.price} />
-                      {BUY_COUNTS.map((count) => buyButton(id, count))}
-                    </>
-                  ) : (
-                    <Text style={styles.detail}>With skills</Text>
-                  )}
+                  {BUY_PACKS.map((packs) => buyButton(id, packs))}
                 </View>
               </Animated.View>
             );
@@ -117,7 +116,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   if (tab === "sell") {
     const spoils = Object.entries<number>(mine?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
     const spare = GEAR_IDS.filter((id) => id !== STARTER_SWORD && ownedCount(owned, id) - (worn[GEAR[id].slot] === id ? 1 : 0) > 0);
-    const allSpoils = spoils.reduce((sum, [, count]) => sum + count * SPOIL_PRICE, 0);
+    const allSpoils = spoils.reduce((sum, [id, count]) => sum + count * SPOIL_PRICES[id], 0);
     const choice = picked && spoils.some(([id]) => id === picked) ? picked : null;
     return (
       <>
@@ -133,7 +132,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                 onPress={() => setPicked(choice === id ? null : id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: choice === id }}
-                accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${SPOIL_PRICE} coin each`}
+                accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${SPOIL_PRICES[id]} coins each`}
                 testID={`wilfred-spoil-${id}`}
                 style={({ pressed }) => [styles.row, choice === id && styles.rowOn, pressed && styles.pressed]}
               >
@@ -142,7 +141,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                   {SPOIL_NAMES[id]}
                 </Text>
                 <Text style={styles.count}>×{count}</Text>
-                <Price amount={SPOIL_PRICE} />
+                <Price amount={SPOIL_PRICES[id]} />
               </Pressable>
             </Animated.View>
           ))}
@@ -188,7 +187,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
               >
                 <Text style={styles.softText}>Sell</Text>
                 <GoldCoin size={14} />
-                <Text style={styles.softText}>{(spoils.find(([id]) => id === choice)?.[1] ?? 0) * SPOIL_PRICE}</Text>
+                <Text style={styles.softText}>{(spoils.find(([id]) => id === choice)?.[1] ?? 0) * SPOIL_PRICES[choice]}</Text>
               </Pressable>
             ) : null}
             {spoils.length > 0 ? (
@@ -310,6 +309,9 @@ const styles = StyleSheet.create({
   equipped: { color: gold.light, fontWeight: "800", fontSize: 13, paddingHorizontal: 6 },
   soft: { flexDirection: "row", gap: 5, height: 34, paddingHorizontal: 12, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed },
   softText: { color: glass.text, fontWeight: "800", fontSize: 13 },
+  buyPack: { height: 40, paddingHorizontal: 10, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
+  packPrice: { flexDirection: "row", alignItems: "center", gap: 3 },
+  packPriceText: { color: hud.onAccent, fontWeight: "800", fontSize: 11 },
   buySmall: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: glass.edge },
   error: { color: glass.error, fontSize: 12, flex: 1 },

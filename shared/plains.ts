@@ -74,6 +74,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
 };
 
 export const SPOIL_NAMES: Record<SpoilId, string> = { "green-snail-shell": "Green snail shell" };
+export const SPOIL_PRICES: Record<SpoilId, number> = { "green-snail-shell": 2 };
 const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOIL_NAMES, id);
 const DROPPED_GEAR = new Set<string>(Object.values(MONSTERS).flatMap((m) => (m.gearDrop ? [m.gearDrop.id] : [])));
 
@@ -758,7 +759,7 @@ export const advance = (field: Field, until: number): FieldEvent[] => {
 
 export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((p) => Math.hypot(p.x - at.x, p.z - at.z) < PORTAL_REACH) ?? null;
 
-export type Claim = { batch: number; exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; died: boolean; fled?: boolean };
+export type Claim = { batch: number; exp: number; kills: number; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;

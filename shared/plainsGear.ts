@@ -29,7 +29,6 @@ export const gearOfSlot = (slot: GearSlot) => GEAR_IDS.filter((id) => GEAR[id].s
 export type Equipped = { sword: GearId; helmet: GearId | null; body: GearId | null };
 export const BARE: Equipped = { sword: STARTER_SWORD, helmet: null, body: null };
 
-export const SPOIL_PRICE = 1;
 export const sellPrice = (id: GearId) => Math.floor(GEAR[id].price / 2);
 export const canEquip = (id: GearId, level: number) => level >= GEAR[id].level;
 

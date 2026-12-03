@@ -617,6 +617,8 @@ export default defineSchema({
     gear: v.optional(v.record(v.string(), v.number())),
     equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
     potions: v.optional(v.record(v.string(), v.number())),
+    hp: v.optional(v.number()),
+    restSince: v.optional(v.number()),
   }).index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind

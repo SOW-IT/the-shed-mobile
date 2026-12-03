@@ -1,14 +1,15 @@
 export const POTIONS = {
-  "red-potion": { name: "Red potion", restores: "hp", amount: 50, price: 1, onSale: true },
-  "blue-potion": { name: "Blue potion", restores: "mp", amount: 30, price: 1, onSale: false },
-} as const satisfies Record<string, { name: string; restores: "hp" | "mp"; amount: number; price: number; onSale: boolean }>;
+  "red-potion": { name: "Red potion", restores: "hp", amount: 30, packPrice: 1, onSale: true },
+  "blue-potion": { name: "Blue potion", restores: "mp", amount: 30, packPrice: 1, onSale: false },
+} as const satisfies Record<string, { name: string; restores: "hp" | "mp"; amount: number; packPrice: number; onSale: boolean }>;
 
 export type PotionId = keyof typeof POTIONS;
 export const POTION_IDS = Object.keys(POTIONS) as PotionId[];
 export const isPotionId = (id: unknown): id is PotionId => typeof id === "string" && Object.hasOwn(POTIONS, id);
 export const RED_POTION = "red-potion" satisfies PotionId;
 
-export const POTION_CARRY_MAX = 99;
+export const POTION_PACK = 5;
+export const POTION_CARRY_MAX = 100;
 export const DRINK_GAP_MS = 500;
 
 export type Potions = Partial<Record<PotionId, number>>;
@@ -25,6 +26,7 @@ export const potionsOf = (raw: unknown): Potions => {
 };
 
 export const roomFor = (held: Potions, id: PotionId) => POTION_CARRY_MAX - (held[id] ?? 0);
+export const packsThatFit = (held: Potions, id: PotionId) => Math.floor(roomFor(held, id) / POTION_PACK);
 
 export const afterDrinking = (held: Potions, used: Potions): Potions => {
   const next: Potions = { ...held };

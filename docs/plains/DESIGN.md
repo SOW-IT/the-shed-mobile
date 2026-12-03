@@ -687,44 +687,63 @@ Build from this; the statuses above say why.
 - **Older apps** show no Wilfred, Fields tab or gear and draw everyone with the Starter sword; the room still applies their real gear.
 - **Signpost**: How to play gains "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest.
 
-## PR 4: Potions
+## PR 4: Potions and the fountain
 
 ### Round 8 (asked 4 Dec 2026)
 
-Daniel was asked these before sleeping. Each is built on its recommendation until he answers.
+❓ **Q57** - **Red potion**: Wilfred gets a 4th tab, Potions. Drink by tapping the red slot, 0.5 s between drinks, and you keep walking. The room reads your potion count at `joinFor` and reports potions drunk inside the normal batched milestone saves; drinking never calls Convex.
 
-❓ **Q57** - **Red potion**: Wilfred gets a 4th tab, Potions. A red potion heals 50 HP, costs 1 SOW coin, and you carry at most 99. Drink by tapping its slot, 0.5 s between drinks, and you keep walking. The room reads your potion count at `joinFor` and reports potions drunk inside the normal batched milestone saves; drinking never calls Convex.
-
-_Status:_ ⏳ **Provisional** (round 8, Daniel asleep; recommendation taken).
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: a red potion heals 30 HP. Wilfred sells them only in packs of 5, 1 SOW coin a pack, and you carry at most 100. Pack size and the limit are constants (`POTION_PACK`, `POTION_CARRY_MAX`).
 
 ---
 
-❓ **Q58** - **No more slow healing**: remove Q25's auto-regen. HP is full on a level up, on entering a map and on respawning in the Garden (you come back into a map at full HP). No healing in a map except potions.
+❓ **Q58** - **No more slow healing**: remove Q25's auto-regen.
 
-_Status:_ ⏳ **Provisional** (round 8, Daniel asleep; recommendation taken). Replaces Q25.
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: no healing in a map except potions, and none for leaving or entering a map either. The HP you leave a map with is saved on your Plains profile and you come back into the next map with it. Still full HP on a level up and on respawning after death. The HP goes in the normal batched milestone save, never per hit. Replaces Q25.
 
 ---
 
-❓ **Q59** - **Blue potion**: the blue slot is drawn but locked until PR 8 (skills), which starts selling blue potions (30 MP, 1 coin).
+❓ **Q59** - **Blue potion**.
 
-_Status:_ ⏳ **Provisional** (round 8, Daniel asleep; recommendation taken).
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: MP is postponed indefinitely. Wilfred doesn't sell blue potions. Q72 below replaces "draw it locked".
+
+---
+
+❓ **Q67** - **Healing outside a map**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: the Garden's centre table becomes a fountain. Standing within about 2.5 units of it heals your Plains HP by 4 every 10 s, up to your most. It is the only healing outside a map. Older apps still see the old prop, so the change is additive. The heal is credited without a Convex write every 10 s: Convex stores when you started resting and settles the HP when you walk off, leave the world or go into a map.
+
+_Built as:_ the birdbath at (0, -2.4), the centre of the courtyard, is drawn as a fountain on updated apps. Its obstacle and id are unchanged, so older apps keep the birdbath and the chair table at (2.4, 4.85) keeps its seats. (Asked the orchestrator which "centre table" was meant; no answer yet, so this is the assumption.)
+
+---
+
+❓ **Q72** - **The blue slot**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: hide it completely. Only the red slot shows until MP exists.
+
+---
+
+❓ **Spoil prices**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: every shell spoil sells for 2 coins, the green snail shell included, from one shared price table (`SPOIL_PRICES` in `shared/plains.ts`). Gear still sells back at half its price.
 
 ### PR 4 as built
 
-- **Rules** live in `shared/plainsPotions.ts` (catalogue, carry limit, drink gap) and `shared/plains.ts` (`askDrink`, the `drink` step in each tick, the `drink` field event). A drink at full HP, while dead, with none left, or inside the gap does nothing, so no potion is wasted. Only HP potions can be drunk until MP exists.
-- **The room** takes `{ t: "drink", potion }`, starts each fighter with the count `joinFor` gives (capped at 99), tells the phone that count in `welcome`, and adds potions drunk to `Pending.potions`. Potions alone make a batch worth saving, but only at the minute checkpoint or on leaving; they never force an early save.
-- **Convex**: `plainsProfiles.potions` (optional record) and the `coinLedger` kind `potion-buy`, both additive. `buyPotions(potion, count)` needs you in the Garden like Wilfred's other trades. A milestone's `potions` are taken off what you hold, never below none.
-- **The phone** shows the count left on the red slot, takes a potion off it and fills the HP bar as soon as you tap, and lets the room's `drink` event settle both (or puts them back after 1 s with no answer). Everyone in the map sees a green heal number over the drinker. Older apps ignore the new event kind and the `welcome` field.
+- **Rules** live in `shared/plainsPotions.ts` (catalogue, pack size, carry limit, drink gap) and `shared/plains.ts` (`askDrink`, the `drink` step in each tick, the `drink` field event). A drink at full HP, while dead, with none left, or inside the gap does nothing, so no potion is wasted. Only HP potions can be drunk until MP exists.
+- **The room** takes `{ t: "drink", potion }`, starts each fighter with the potions and HP `joinFor` gives, tells the phone the potions in `welcome`, and adds potions drunk to `Pending.potions`. Potions alone make a batch worth saving, but only at the minute checkpoint or on leaving; they never force an early save. Every claim carries the fighter's HP while alive (`Claim.hp`), and leaving sends one more claim only when the HP moved since the last one.
+- **Convex** (all additive): `plainsProfiles.potions`, `plainsProfiles.hp` (missing means full) and `plainsProfiles.restSince`, plus the `coinLedger` kind `potion-buy`. `buyPotions(potion, packs)` needs you in the Garden like Wilfred's other trades. A milestone's `potions` are taken off what you hold, never below none; its `hp` is kept (whole, at least 1, forgotten when full), and a death forgets it so you respawn full.
+- **The fountain** (`shared/plainsFountain.ts`, `convex/plainsRest.ts`): `world.move` and `world.sit` start a rest when the walk ends within 2.5 of the fountain and your HP is below your most (`restSince` is when you arrive). Walking off, `travel` out of the Garden and leaving the world settle the HP and clear `restSince`. Walking about inside the circle writes nothing. `joinFor` settles lazily too. Updated apps draw the HP over the fountain while you rest, and the Bag shows `HP 28 / 50` when you aren't full.
+- **The phone** shows the count left on the red slot, takes a potion off it and fills the HP bar as soon as you tap, and lets the room's `drink` event settle both (or puts them back after 1 s with no answer). Everyone in the map sees a green heal number over the drinker. Older apps ignore the new event kind, the `welcome` field and the new profile fields.
 
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
-2. **Grill again before the later PRs.** PR 3 (Wilfred) is settled in rounds 5 to 7; build it from "PR 3 in one place". PR 4 (potions) is built on round 8's provisional answers (Q57 to Q59); Daniel can still change them. Still open, and only needed for their own PRs: The Plains 2 and 3 monsters' numbers (PR 5); classes (PR 6). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+2. **Grill again before the later PRs.** PR 3 (Wilfred) is settled in rounds 5 to 7; build it from "PR 3 in one place". PR 4 (potions and the fountain) is built on Daniel's answers of 4 Dec 2026 (Q57 to Q59, Q67, Q72, spoil prices). Still open, and only needed for their own PRs: The Plains 2 and 3 monsters' numbers (PR 5); classes (PR 6). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
 3. **The PR split (Q1, accepted):**
    1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap (Q23). The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
    2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).
    3. Wilfred Teh by the notice board, buying weapons and armour for SOW coins, selling spoils for 1 coin each.
-   4. Red and blue potions in their slots. This PR removes the slow auto-healing from Q25.
+   4. Red potions in their slot (the blue slot stays hidden until MP exists), HP kept between maps, and the Garden fountain. This PR removes the slow auto-healing from Q25.
    5. The Plains 2 and 3 (red and blue snails…), with edge portals showing recommended levels and no minimum level (Q18).
    6. Classes at level 5 and class-only weapons.
    7. Forest 1 (mushrooms, slimes).

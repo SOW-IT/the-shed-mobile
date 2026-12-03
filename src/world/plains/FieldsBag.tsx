@@ -10,6 +10,7 @@ import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, o
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
 import { POTION_IDS, POTIONS, potionsOf, type Potions } from "@shared/plainsPotions";
+import { hpNow } from "@shared/plainsFountain";
 import { PotionIcon } from "./PotionIcon";
 
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
@@ -45,16 +46,18 @@ export const useEquip = () => {
   return { send, busy, error };
 };
 
-const Stats = ({ level, worn }: { level: number; worn: Equipped }) => {
+const Stats = ({ level, worn, hp }: { level: number; worn: Equipped; hp: number }) => {
   const damage = swordDamage(level, worn.sword);
+  const most = maxHp(level);
+  const hpText = hp < most ? `${hp} / ${most}` : `${most}`;
   const items = [
     ["Lv.", `${level}`],
     ["Damage", `${damage.min}-${damage.max}`],
     ["Defence", `${defenceOf(worn)}`],
-    ["HP", `${maxHp(level)}`],
+    ["HP", hpText],
   ] as const;
   return (
-    <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, Defence ${defenceOf(worn)}, ${maxHp(level)} HP`} testID="fields-stats">
+    <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, Defence ${defenceOf(worn)}, ${hp < most ? `${hp} of ${most}` : most} HP`} testID="fields-stats">
       {items.map(([label, value]) => (
         <View key={label} style={styles.stat}>
           <Text style={styles.statLabel}>{label}</Text>
@@ -67,6 +70,7 @@ const Stats = ({ level, worn }: { level: number; worn: Equipped }) => {
 
 export const FieldsBag = ({ readOnly = false, inMap = false, potionsNow }: { readOnly?: boolean; inMap?: boolean; potionsNow?: Potions }) => {
   const mine = useQuery(api.plains.mine);
+  const [openedAt] = useState(Date.now);
   const { level, owned, worn } = fieldsOf(mine);
   const { send, busy, error } = useEquip();
   const spoils = Object.entries<number>(mine?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
@@ -75,7 +79,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false, potionsNow }: { rea
   const potions = POTION_IDS.filter((id) => (held[id] ?? 0) > 0);
   return (
     <View style={styles.body} testID="fields-bag">
-      <Stats level={level} worn={worn} />
+      <Stats level={level} worn={worn} hp={potionsNow || !mine || !("hp" in mine) ? maxHp(level) : hpNow(mine, maxHp(level), openedAt)} />
       <Text style={styles.section} accessibilityRole="header">
         Spoils
       </Text>

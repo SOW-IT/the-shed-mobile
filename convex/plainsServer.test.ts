@@ -86,6 +86,15 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, potions: { "red-potion": -1 } })).status).toBe(400);
   });
 
+  test("a milestone can carry the HP you left with, and the join hands it back", async () => {
+    const { t, userId } = await annaInThePlains();
+    const milestone = { userId, map: "plains1", batch: 1, exp: 0, kills: 0, spoils: {}, hp: 17, died: false };
+    expect((await post(t, "/plains/milestone", milestone)).status).toBe(200);
+    expect((await post(t, "/plains/join", { userId, map: "plains1" })).body).toMatchObject({ hp: 17 });
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, hp: -3 })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, hp: "full" })).status).toBe(400);
+  });
+
   test("anything unsigned, signed with another secret, or badly shaped is refused", async () => {
     const { t, userId } = await annaInThePlains();
     const milestone = { userId, map: "plains1", batch: 1, exp: 60, kills: 30, spoils: {}, died: false };

@@ -193,12 +193,37 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
     await room.message("a", JSON.stringify({ t: "drink", potion: "laser" }));
     step(1);
-    expect(me.hp).toBe(50);
+    expect(me.hp).toBe(31);
     const state = to("a").find((m) => m.t === "state" && m.events.some((e) => e.kind === "drink"));
-    expect(state?.t === "state" && state.events.find((e) => e.kind === "drink")).toEqual({ kind: "drink", fighter: "a", potion: "red-potion", healed: 49, left: 2 });
+    expect(state?.t === "state" && state.events.find((e) => e.kind === "drink")).toEqual({ kind: "drink", fighter: "a", potion: "red-potion", healed: 30, left: 2 });
     await room.message("a", JSON.stringify({ t: "leave", fled: false }));
     await room.settled;
     expect(saves.map((s) => s.claim.potions)).toEqual([{ "red-potion": 1 }]);
+  });
+
+  test("you come in with the HP Convex kept, and leaving saves it only when it moved", async () => {
+    const hps: Record<string, number | undefined> = { a: 12, b: 999, c: undefined };
+    const { room, join, step, field, saves } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, ...(hps[id] === undefined ? {} : { hp: hps[id] }) }) });
+    await join("a");
+    await join("b");
+    await join("c");
+    field().monsters = [];
+    expect([field().fighters.a.hp, field().fighters.b.hp, field().fighters.c.hp]).toEqual([12, 50, 50]);
+    step(1);
+    await room.message("b", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves).toEqual([]);
+    field().fighters.a.hp = 7;
+    step(1);
+    expect(saves).toEqual([]);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    field().fighters.c.hp = 40;
+    room.closed("c");
+    await room.settled;
+    expect(saves.map((s) => [s.userId, s.claim.kills, s.claim.hp])).toEqual([
+      ["a", 0, 7],
+      ["c", 0, 40],
+    ]);
   });
 
   test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {
