@@ -420,6 +420,84 @@ Clear view, as drawn:
 - **Bottom right:** an 82 pt terracotta attack button. 4 skill rings arc above and left of it, and 2 potion rings stand to its left, all empty in PR 1.
 - **Over monsters:** "Lv. 1" and a 4 pt HP bar. Damage numbers are white with a soft shadow. Labels like "+1 Green snail shell" and names float as shadowed text, with no pill.
 
+## PR 3: Wilfred
+
+Grilled 3 Dec 2026, from rounds 5 on, against the code on `feat/plains-pr2` (PR 2, #750). Already settled before this: Wilfred stands behind the Notice board labelled "Wilfred Teh" with a sword icon (Q37), spoils sell for 1 SOW coin each from the same wallet as the farm, furniture and games (Q8), drops pay about 10 coins an hour of fighting (Q20), class-only weapons wait for PR 6 and potions for PR 4 (Q25).
+
+### Facts looked up in the code (3 Dec 2026, `feat/plains-pr2`)
+
+- **No gear exists.** `swordDamage(level)` in `shared/plains.ts` is 6-9 (+1 a level), with `SWING_MS` 800, `HIT_AT_MS` 350 and `SWORD_REACH` 1.5 as constants. There's no defence: a snail's touch is 8-10 against 50 HP (+10 a level).
+- **Spoils aren't in the Bag.** They're `plainsProfiles.spoils` (a record of counts). The Garden's Bag is `worldFarms` (seeds, crops, feed, goods, name tags) and never shows them; the Plains HUD shows only a count.
+- **The room reads progress once, when you join a map**: `/plains/join` (`convex/plainsServer.ts`) runs `plains.joinFor`, which returns name, look, level, EXP, batch and spoils. The client never sends stats.
+- **Coins**: everyone started with 100 (`START_COINS`). Furniture costs 10 to 150, a coop 50, a barn 80. The fields pay about 10 an hour, so about 50 coins by level 10, plus 3 for Snail trouble. Game podiums pay up to 30 a board.
+- **Josh's farm shop** (`convex/farm.ts` `sell`, `src/world/Shop.tsx`) sells one stack or Sell all, has no buyback, and refuses anyone not in the Garden (`atFarmShop`). Shop tabs per keeper are in `src/world/shopTabs.ts`.
+
+### Round 5
+
+"Yes" to a question accepts its ➡️ recommendation.
+
+❓ **Q38** - **The catalogue's shape**: (a) swords only, (b) swords plus two armour pieces, a **Helmet** and **Body armour**, (c) the full MapleStory set (hat, top, bottom, shoes, gloves, shield). Tiers follow the maps' recommended levels (Lv. 1-3, 3-6, 6-9, 9+). Other weapon types wait for classes (PR 6).
+
+➡️ (b): a sword at Lv. 3, 6 and 9 on top of the free Starter sword, and a helmet and body armour at Lv. 1, 3, 6 and 9. 3 swords and 8 armour pieces.
+
+_Status:_ ✅ **(b)** (round 5).
+
+---
+
+❓ **Q39** - **What prices are anchored to**: priced to what fighting at that level earns (about 10 to 40 coins), or like furniture (50 to 150), so game coins matter in the Plains too?
+
+➡️ Like furniture: field coins alone (about 50 by level 10) buy the first tier or two, and the top tier is a goal that game coins help reach. Numbers in round 6.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q40** - **Where spoils and gear are kept**: the Bag gets a **Fields** tab listing your spoils and the gear you own, with what you wear marked Equipped. Owned gear is kept on the Plains profile beside the spoils, not in the farm's row.
+
+➡️ Yes, and the glossary's Bag covers spoils and gear.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q41** - **Where you can change gear**: (a) only at Wilfred's, (b) from the Bag anywhere except inside a map, (c) anywhere, mid-fight included.
+
+➡️ (b). The room reads your gear when you join a map, so it stays fixed for that visit. In the Plains the HUD shows what you wear, read-only.
+
+_Status:_ ✅ **(b)** (round 5).
+
+---
+
+❓ **Q42** - **What the room trusts**: gear stats live in one table in `shared/`, keyed by item id. When you join, the room gets your equipped item ids from Convex in the `joinFor` call it already makes and works the stats out itself. The phone never sends stats or item ids to the room.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q43** - **Selling to Wilfred**: spoils one stack at a time or Sell all, 1 coin each. Gear sells back for half its price; what you wear can't be sold. No buyback list.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q44** - **Losing gear**: can gear be lost or wear out, for example when you die?
+
+➡️ No. Dying only costs EXP (Q7).
+
+_Status:_ ✅ **No** (round 5): "no". Read as gear is never lost; confirmed in round 6 (Q53).
+
+---
+
+❓ **Q45** - **Quests and the signpost**: (a) leave them, (b) a new quest that sends you to Wilfred, (c) a line in the signpost's How to play about Wilfred.
+
+➡️ (c) only: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest in PR 3.
+
+_Status:_ ✅ **(c)** (round 5).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
