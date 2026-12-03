@@ -861,16 +861,16 @@ What was built (decision and trade-offs in [ADR 0025](../adr/0025-plains-newest-
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
-2. **Grill again before the later PRs.** PR 3 (Wilfred) is settled in rounds 5 to 7; build it from "PR 3 in one place". PR 4 (potions and the fountain) is built on Daniel's answers of 4 Dec 2026 (Q57 to Q59, Q67, Q72, spoil prices). Still open, and only needed for their own PRs: The Plains 2 and 3 monsters' numbers (PR 5); classes (PR 6). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
-3. **The PR split (Q1, accepted):**
+2. **PRs 1 to 8 are built** (4 Dec 2026), each from its "as built" section; rounds 8 to 10 ("Daniel's answers, rounds 8 to 10") replaced round 1's split and prices, and a later round wins over an earlier one. Still open: classes and MP (Q62, Q63: postponed, a permanent choice at Lv. 10 when they come, with jobs using the points saved from Lv. 10 to 15, Q74). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+3. **The PR split as built** (round 10's, replacing Q1's):
    1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap (Q23). The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
    2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).
-   3. Wilfred Teh by the notice board, buying weapons and armour for SOW coins, selling spoils for 1 coin each.
+   3. Wilfred Teh by the notice board, buying weapons and armour for SOW coins and buying spoils (2 coins each since PR 4's answer; round 6 said 1).
    4. Red potions in their slot (the blue slot stays hidden until MP exists), HP kept between maps, and the Garden fountain. This PR removes the slow auto-healing from Q25.
-   5. The Plains 2 and 3 (red and blue snails…), with edge portals showing recommended levels and no minimum level (Q18).
-   6. Classes at level 5 and class-only weapons.
-   7. Forest 1 (mushrooms, slimes).
-   8. Skills in the slots (built as PR 7; see "PR 7: Skills as built").
+   5. The Plains 2 and 3 (blue and red snails, stumps), edge portals showing recommended levels with no minimum level (Q18), quests and follow-ups for every map so far, "!" signposts, quest EXP and the level-up burst.
+   6. The Forest 1 (mushrooms, slimes that bounce), the Lv. 15 cap, the new EXP curve, the low-level warning and the Forest quests.
+   7. The Skills window, skill points, Heavy attack, Dash and Pierce.
+   8. The Convex batch allocator (ADR 0025).
 4. **Hard rules, whatever is decided:**
    - Schema changes are additive only (list them in the PR). Nothing an older app calls is removed or renamed; older apps can still reach the Beach.
    - iOS and web only, no Android work.

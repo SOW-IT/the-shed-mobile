@@ -29,21 +29,23 @@ const spoilsOf = (spoils: unknown) => {
   return counts;
 };
 
-export const join = httpAction(async (ctx, req) => {
-  const body = await signedBody(req);
-  if (!body) return json({ error: "unsigned" }, 401);
-  const { userId, map } = body;
-  if (typeof userId !== "string" || typeof map !== "string") return json({ error: "bad request" }, 400);
-  return json(await ctx.runQuery(internal.plains.joinFor, { userId, map }));
-});
+type HttpCtx = Parameters<Parameters<typeof httpAction>[0]>[0];
 
-export const admit = httpAction(async (ctx, req) => {
-  const body = await signedBody(req);
-  if (!body) return json({ error: "unsigned" }, 401);
-  const { userId, map } = body;
-  if (typeof userId !== "string" || typeof map !== "string") return json({ error: "bad request" }, 400);
-  return json(await ctx.runMutation(internal.plains.admitFor, { userId, map }));
-});
+/** A signed room request about one person in one map: the signature and the body are checked in one place for both. */
+const personInMap = (answer: (ctx: HttpCtx, asked: { userId: string; map: string }) => Promise<unknown>) =>
+  httpAction(async (ctx, req) => {
+    const body = await signedBody(req);
+    if (!body) return json({ error: "unsigned" }, 401);
+    const { userId, map } = body;
+    if (typeof userId !== "string" || typeof map !== "string") return json({ error: "bad request" }, 400);
+    return json(await answer(ctx, { userId, map }));
+  });
+
+/** Older rooms' join: reads the profile and starts no visit. */
+export const join = personInMap((ctx, asked) => ctx.runQuery(internal.plains.joinFor, asked));
+
+/** Admission: reads the profile and starts a new visit (ADR 0025). */
+export const admit = personInMap((ctx, asked) => ctx.runMutation(internal.plains.admitFor, asked));
 
 export const milestone = httpAction(async (ctx, req) => {
   const body = await signedBody(req);

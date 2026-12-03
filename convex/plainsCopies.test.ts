@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { MONSTERS, STEP_MS, type PlainsMap } from "../shared/plains";
 import { PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
+import { VISITS_KEPT } from "../shared/plainsVisits";
 
 const ANNA = "anna@sow.org.au";
 const SNAIL_EXP = MONSTERS["green-snail"].exp;
@@ -178,6 +179,21 @@ describe("one account in two map copies", () => {
     await one.room.settled;
     expect(one.closed).toEqual([]);
     expect(one.room.people).toBe(1);
+    expect(await profile(t)).toMatchObject({ kills: 1 });
+  });
+
+  // ADR 0025: Convex keeps the newest VISITS_KEPT visits. Reloading that many
+  // times while a slow save is still in flight pushes its visit out, and the
+  // save is refused (Plains QA on #763, note 2). Pinned so a change is a choice.
+  test(`a save from a visit pushed out by ${VISITS_KEPT} newer admissions is refused, as ADR 0025 says`, async () => {
+    const { t, userId } = await annaInThePlains();
+    const first = await t.mutation(internal.plains.admitFor, { userId, map: "plains1" });
+    if (!first) throw new Error("Anna has no profile");
+    for (let i = 0; i < VISITS_KEPT - 1; i++) await t.mutation(internal.plains.admitFor, { userId, map: "plains1" });
+    const kept = { userId, map: "plains1", visit: first.visit, batch: 1, exp: SNAIL_EXP, kills: 1, spoils: {}, died: false, fled: false };
+    expect(await t.mutation(internal.plains.saveFor, kept)).not.toBeNull();
+    await t.mutation(internal.plains.admitFor, { userId, map: "plains1" });
+    expect(await t.mutation(internal.plains.saveFor, { ...kept, batch: 2 })).toBeNull();
     expect(await profile(t)).toMatchObject({ kills: 1 });
   });
 });
