@@ -30,6 +30,12 @@ export const person = (i) => ({ email: `sweep.person${i}@sow.org.au`, name: `${P
 export const sydneyDay = (now, days = 0) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(now - days * DAY));
 
+export const monthsBefore = (day, today) => {
+  const [dayYear, dayMonth] = day.split("-").map(Number);
+  const [todayYear, todayMonth] = today.split("-").map(Number);
+  return (todayYear - dayYear) * 12 + todayMonth - dayMonth;
+};
+
 /** The staff year the app is in at `at` (convex/model.ts currentStaffYear): it turns over in October, Sydney time. */
 export const staffYearAt = (at) => {
   const [year, month] = sydneyDay(at).split("-").map(Number);
