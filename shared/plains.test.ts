@@ -293,10 +293,59 @@ describe("fighting", () => {
     expect(me.lockedOn).toBeNull();
     const behind = only(field, { x: 0, z: -1 });
     lockOn(field, "me", behind.id);
-    run(field, SWING_MS);
-    expect(behind.hitAt).toBeGreaterThan(0);
+    expect(ofKind(run(field, SWING_MS), "hit").map((hit) => hit.monster)).toEqual([behind.id]);
     setAutoLock(field, "nobody", true);
     lockOn(field, "nobody", behind.id);
+  });
+
+  test("a locked-on snail that is still fading in can't be hit", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    const snail = only(field, { x: 0, z: 1 }, { bornAt: field.now });
+    lockOn(field, "me", snail.id);
+    me.input.attack = true;
+    expect(ofKind(run(field, HIT_AT_MS + STEP_MS), "hit")).toHaveLength(0);
+    expect(me.lockedOn).toBe(snail.id);
+  });
+
+  test("holding attack starts the next swing the moment the last one ends", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    only(field, { x: 6, z: 6 });
+    me.input.attack = true;
+    run(field, STEP_MS);
+    const first = field.now;
+    expect(me.swingAt).toBe(first);
+    run(field, SWING_MS);
+    expect(me.swingAt).toBe(first + SWING_MS);
+    me.input.attack = false;
+    run(field, SWING_MS);
+    expect(me.swingAt).toBeNull();
+  });
+
+  test("the stick walks you no faster than walking speed, whichever way it points", () => {
+    for (const stick of [{ x: 1, z: 0.5 }, { x: 1, z: 1 }, { x: 0.3, z: 0.4 }]) {
+      const field = fieldWith();
+      const me = field.fighters.me;
+      only(field, { x: 8, z: 8 });
+      steer(field, "me", { stick });
+      run(field, 1000);
+      expect(Math.hypot(me.x, me.z), JSON.stringify(stick)).toBeCloseTo(WALK_SPEED * Math.min(1, Math.hypot(stick.x, stick.z)), 5);
+    }
+  });
+
+  test("a bump on the step the portal wait would end keeps you in the field", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const pad = PLAINS.plains1.portals[0];
+    const snail = only(field, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z });
+    expect(ofKind(run(field, PORTAL_STAND_MS), "portal")).toHaveLength(0);
+    Object.assign(snail, { x: me.x + 0.4, z: me.z });
+    const events = run(field, STEP_MS);
+    expect(ofKind(events, "hurt")).toHaveLength(1);
+    expect(ofKind(events, "portal")).toHaveLength(0);
   });
 
   test("standing on the portal for 1.5 seconds takes you back, and a bump there starts the wait again", () => {
@@ -377,6 +426,26 @@ describe("fighting", () => {
     expect(spoils).toMatchObject([{ item: "green-snail-shell", to: "a", ...killedAt }]);
   });
 
+  test("someone who died before the kill gets no EXP, no kill and no spoil from it", () => {
+    const field = fieldWith(["a", "b"], 1);
+    const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 8, b: 15 } });
+    Object.assign(field.fighters.a, { x: 5, z: 4, heading: 0 });
+    Object.assign(field.fighters.b, { x: -8, z: -8, dead: true, hp: 0 });
+    let spoils: FieldEvent[] = [];
+    for (let seed = 1; seed < 400 && spoils.length === 0; seed++) {
+      field.seed = seed;
+      const copy: Field = structuredClone(field);
+      copy.fighters.a.input.attack = true;
+      const events = run(copy, HIT_AT_MS + STEP_MS);
+      expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id }]);
+      expect(ofKind(events, "kill")[0].exp).not.toHaveProperty("b");
+      expect(pendingAfter(NOTHING_PENDING, events, "b")).toEqual(NOTHING_PENDING);
+      expect(copy.fighters.b.exp).toBe(0);
+      spoils = ofKind(events, "spoil");
+    }
+    expect(spoils).toMatchObject([{ item: "green-snail-shell", to: "a" }]);
+  });
+
   test("steering changes only a living fighter's input", () => {
     const field = fieldWith();
     steer(field, "me", { attack: true });
@@ -428,6 +497,13 @@ describe("what Convex accepts", () => {
   test("a death in the batch takes half of what's left towards the next level", () => {
     const after = acceptClaim("plains1", { ...saved, exp: 20 }, { batch: 1, exp: 10, kills: 5, spoils: {}, died: true }, T0 + 60_000);
     expect(after).toMatchObject({ level: 1, exp: 15, lost: 15 });
+  });
+
+  test("leaving early costs a tenth of the EXP in the batch, taken before it levels you up", () => {
+    const fled = { batch: 1, kills: 5, spoils: {}, died: false, fled: true };
+    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 0, kills: 0 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 40, lost: 0 });
+    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 10 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 49, lost: 1 });
+    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 8, lost: 2 });
   });
 
   test("unknown spoils are dropped", () => {

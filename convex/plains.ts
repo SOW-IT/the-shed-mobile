@@ -19,6 +19,9 @@ const shown = v.object({ level: v.number(), exp: v.number(), batch: v.number(), 
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 
+const claimIsValid = (claim: Claim) =>
+  Number.isSafeInteger(claim.batch) && claim.batch > 0 && [claim.exp, claim.kills, ...Object.values(claim.spoils)].every((n) => n === undefined || Number.isFinite(n));
+
 export const mine = query({
   args: {},
   returns: v.union(shown, v.null()),
@@ -43,6 +46,7 @@ const freshRow = (email: string, now: number): Omit<Doc<"plainsProfiles">, "_id"
 
 const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim: Claim, now: number) => {
   if (!isPlainsMap(map)) throw new ConvexError("That isn't a map in the fields.");
+  if (!claimIsValid(claim)) throw new ConvexError("That save doesn't add up.");
   const row = await profileOf(ctx, email);
   const saved = row ?? freshRow(email, now);
   if (claim.batch <= saved.batch) return { level: saved.level, exp: saved.exp, batch: saved.batch, lost: 0, spoils: saved.spoils };

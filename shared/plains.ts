@@ -332,9 +332,11 @@ const slide = (thing: { x: number; z: number; push: Push | null }, dt: number) =
 };
 
 export const walkStep = (at: Spot, stick: Spot, dt: number): Spot | null => {
-  const push = Math.min(1, Math.hypot(stick.x, stick.z));
+  const tilt = Math.hypot(stick.x, stick.z);
+  const push = Math.min(1, tilt);
   if (push <= STICK_DEAD_ZONE) return null;
-  return inBounds({ x: at.x + stick.x * WALK_SPEED * dt, z: at.z + stick.z * WALK_SPEED * dt });
+  const step = (push * WALK_SPEED * dt) / tilt;
+  return inBounds({ x: at.x + stick.x * step, z: at.z + stick.z * step });
 };
 
 const moveFighter = (f: Fighter, dt: number) => {
@@ -343,7 +345,8 @@ const moveFighter = (f: Fighter, dt: number) => {
     return;
   }
   const { stick, walkTo } = f.input;
-  const push = stick ? Math.min(1, Math.hypot(stick.x, stick.z)) : 0;
+  const tilt = stick ? Math.hypot(stick.x, stick.z) : 0;
+  const push = Math.min(1, tilt);
   if (f.swingAt !== null) {
     f.walking = false;
     if (stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
@@ -382,9 +385,9 @@ const shareExp = (m: Monster): Record<string, number> => {
   return shares;
 };
 
-const topDamage = (m: Monster) => {
+const topDamage = (m: Monster, eligible: (id: string) => boolean = () => true) => {
   let top: string | null = null;
-  for (const [id, d] of Object.entries(m.damage)) if (top === null || d > m.damage[top]) top = id;
+  for (const [id, d] of Object.entries(m.damage)) if (eligible(id) && (top === null || d > m.damage[top])) top = id;
   return top;
 };
 
@@ -409,7 +412,7 @@ export const pickSwingTarget = <M extends SwingTargetable>(
   monsters: readonly M[],
 ): M | null => {
   const locked = f.lockedOn === null ? undefined : monsters.find((m) => m.id === f.lockedOn);
-  if (locked && Math.hypot(locked.x - f.x, locked.z - f.z) <= SWORD_REACH) return locked;
+  if (locked && !spawning({ now }, locked) && Math.hypot(locked.x - f.x, locked.z - f.z) <= SWORD_REACH) return locked;
   const ahead = facing(f.heading);
   let best: M | null = null;
   let bestDistance = Infinity;
@@ -456,20 +459,19 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   target.wanderTo = null;
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z });
   if (target.hp > 0) return;
-  const exp = shareExp(target);
+  const living = (id: string) => field.fighters[id]?.dead === false;
+  const exp = Object.fromEntries(Object.entries(shareExp(target)).filter(([id]) => living(id)));
   events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp });
-  const top = topDamage(target);
+  const top = topDamage(target, living);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
   field.monsters = field.monsters.filter((m) => m !== target);
   field.respawns.push(field.now + RESPAWN_MS);
-  for (const [id, amount] of Object.entries(exp)) {
-    const fighter = field.fighters[id];
-    if (fighter && !fighter.dead) award(fighter, amount, events);
-  }
+  for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
 const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.dead) return;
+  if (f.swingAt !== null && field.now - f.swingAt >= SWING_MS) f.swingAt = null;
   if (f.swingAt === null && f.input.attack && field.now >= f.nextSwingAt) {
     f.swingAt = field.now;
     f.swingLanded = false;
@@ -480,7 +482,6 @@ const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
     f.swingLanded = true;
     landSwing(field, f, events);
   }
-  if (field.now - f.swingAt >= SWING_MS) f.swingAt = null;
 };
 
 const regen = (field: Field, f: Fighter) => {
@@ -600,7 +601,6 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     if (f.dead) continue;
     moveFighter(f, dt);
     faceLock(field, f);
-    standOnPortal(field, f, events);
     swing(field, f, events);
     regen(field, f);
   }
@@ -608,6 +608,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     moveMonster(field, m, dt);
     bump(field, m, events);
   }
+  for (const f of Object.values(field.fighters)) if (!f.dead) standOnPortal(field, f, events);
 };
 
 export const advance = (field: Field, until: number): FieldEvent[] => {
@@ -645,9 +646,9 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
     if (taken > 0) spoils[id] = taken;
     spoilRoom -= taken;
   }
-  const gained = gainExp(saved, exp);
-  const fled = claim.fled === true && !claim.died ? fleeCost(gained.exp) : 0;
-  const after = claim.died ? deathPenalty(gained) : { level: gained.level, exp: gained.exp - fled, lost: fled };
+  const fled = claim.fled === true && !claim.died ? fleeCost(exp) : 0;
+  const gained = gainExp(saved, exp - fled);
+  const after = claim.died ? deathPenalty(gained) : { level: gained.level, exp: gained.exp, lost: fled };
   return { level: after.level, exp: after.exp, lost: after.lost, kills, gained: exp, spoils, credit: credit - kills, creditAt: now };
 };
 

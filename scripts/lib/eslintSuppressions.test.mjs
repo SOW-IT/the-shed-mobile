@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 const CEILING = {
-  "@typescript-eslint/no-non-null-assertion": 1787,
+  "@typescript-eslint/no-non-null-assertion": 1786,
   "@typescript-eslint/no-unsafe-argument": 35,
   "@typescript-eslint/no-unsafe-assignment": 144,
   "@typescript-eslint/no-unsafe-call": 6,

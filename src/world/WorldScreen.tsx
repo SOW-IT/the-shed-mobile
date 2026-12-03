@@ -851,7 +851,7 @@ export const WorldScreen = ({
   const clearPlanting = useCallback(() => setPlanting(null), []);
   const clearGain = useCallback(() => setGain(null), []);
   const triedFromWalk = useRef<number | null>(null);
-  const go = (to: Place, invite?: Id<"worldInvites">, onArrived?: () => void, door = false) => {
+  const go = (to: Place, invite?: Id<"worldInvites">, onArrived?: () => void, door = false, onFailed?: () => void) => {
     setPerson(null);
     setPlotTrip(null);
     setAnimalTrip(null);
@@ -883,8 +883,10 @@ export const WorldScreen = ({
     veil(1);
     void live.current.world.travel(to, { invite, door }).then((problem) => {
       veil(0);
-      if (problem) setNote(problem);
-      else {
+      if (problem) {
+        setNote(problem);
+        onFailed?.();
+      } else {
         announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${PLACE_TITLES[to]}.`);
         onArrived?.();
       }
@@ -1763,6 +1765,43 @@ export const WorldScreen = ({
       onSheetTop={setSheetTop}
     />
   );
+  const personSheet = (
+    <PersonSheet
+      // A report started for one person never carries over to another.
+      key={sheet?.memberId ?? "nobody"}
+      person={tapped}
+      where={tappedWhere}
+      visit={tapped ? visitFor(tapped.memberId, tapped.name) : null}
+      onVisit={(to, name) => {
+        setSheet(null);
+        visitPress(to, name);
+      }}
+      onInvite={(to, name) => {
+        setSheet(null);
+        invitePerson(to, name);
+      }}
+      onWalkOver={
+        tappedHere
+          ? (to) => {
+              setSheet(null);
+              walkOver(to);
+            }
+          : undefined
+      }
+      safetyOnly={sheet?.safetyOnly ?? false}
+      muted={sheet !== null && muted.has(sheet.memberId)}
+      onToggleMute={toggleMute}
+      onWave={() => emote("wave")}
+      onHighFive={highFive}
+      onDuel={(to) => walkOverAndAsk(to, "rps")}
+      // A Café game needs both at the same table room: not someone opened from Elsewhere.
+      onPlay={world.place === "cafe" && tapped && tappedHere && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
+      onSpectate={tappedGame ? () => spectate(tappedGame) : undefined}
+      onClose={() => setSheet(null)}
+      onDone={setNote}
+      onBlocked={() => setChatFresh((n) => n + 1)}
+    />
+  );
   const sheets = (
     <>
       <NoticeBoardPanel
@@ -1843,41 +1882,7 @@ export const WorldScreen = ({
         balance={wallet?.balance}
         onClose={() => setCoinsOpen(false)}
       />
-      <PersonSheet
-        // A report started for one person never carries over to another.
-        key={sheet?.memberId ?? "nobody"}
-        person={tapped}
-        where={tappedWhere}
-        visit={tapped ? visitFor(tapped.memberId, tapped.name) : null}
-        onVisit={(to, name) => {
-          setSheet(null);
-          visitPress(to, name);
-        }}
-        onInvite={(to, name) => {
-          setSheet(null);
-          invitePerson(to, name);
-        }}
-        onWalkOver={
-          tappedHere
-            ? (to) => {
-                setSheet(null);
-                walkOver(to);
-              }
-            : undefined
-        }
-        safetyOnly={sheet?.safetyOnly ?? false}
-        muted={sheet !== null && muted.has(sheet.memberId)}
-        onToggleMute={toggleMute}
-        onWave={() => emote("wave")}
-        onHighFive={highFive}
-        onDuel={(to) => walkOverAndAsk(to, "rps")}
-        // A Café game needs both at the same table room: not someone opened from Elsewhere.
-        onPlay={world.place === "cafe" && tapped && tappedHere && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
-        onSpectate={tappedGame ? () => spectate(tappedGame) : undefined}
-        onClose={() => setSheet(null)}
-        onDone={setNote}
-        onBlocked={() => setChatFresh((n) => n + 1)}
-      />
+      {personSheet}
       {/* Only once your look has loaded, so a draft never starts from a placeholder. */}
       {me ? <CharacterEditor
           visible={editing}
@@ -2078,14 +2083,25 @@ export const WorldScreen = ({
   if (away) return <View style={styles.fill} />;
 
   if (inPlains && isPlainsMap(world.place) && me) return (
-      <PlainsView
-        key={world.roomId ?? world.place}
-        map={world.place}
-        look={me.look}
-        onLeave={() => go(WORLD_PLACE)}
-        onExit={onLeave}
-        chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
-      />
+      <View style={styles.fill}>
+        <PlainsView
+          key={world.roomId ?? world.place}
+          map={world.place}
+          look={me.look}
+          onLeave={(failed) => go(WORLD_PLACE, undefined, undefined, false, failed)}
+          onExit={onLeave}
+          chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
+        />
+        {note ? (
+          <View style={[styles.noteOver, { top: insets.top + 8 }]} pointerEvents="none">
+            <Text style={styles.note} accessibilityLiveRegion={NOTE_LIVE_REGION}>
+              {note}
+            </Text>
+          </View>
+        ) : null}
+        {liveNote}
+        {personSheet}
+      </View>
     );
 
   return (

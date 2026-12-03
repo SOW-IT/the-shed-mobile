@@ -20,7 +20,7 @@ export type Effect =
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number };
 
-export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number };
+export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number };
 
 type PlainsRoomState = {
   view: FieldView | null;
@@ -104,6 +104,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     let landedSwing: number | null = null;
     let effects: Effect[] = [];
     let bag = 0;
+    let unsavedExp = 0;
     let nextId = 1;
     let raf = 0;
     let retry: ReturnType<typeof setTimeout> | null = null;
@@ -143,6 +144,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         monsters: withHits(shownMonsters, hits, now),
         effects,
         bag,
+        unsavedExp,
       });
     };
 
@@ -159,6 +161,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         if (message.t === "welcome") {
           you = message.you;
           bag = message.bag;
+          unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0 }));
           ahead = message.now - local;
           setStatus("in");
@@ -170,6 +173,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           setStatus("denied");
         } else if (message.t === "saved") {
           bag = message.bag;
+          unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0 }));
         } else if (you) {
           ahead = serverAhead(ahead, message.now - local);
@@ -182,6 +186,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           const where = (fighter: string) => message.fighters.find((f) => f.id === fighter) ?? null;
           effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
           const mine = message.events.filter((event) => event.kind === "kill" && event.exp[me] !== undefined).length;
+          for (const event of message.events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
           if (mine > 0) setKills((was) => ({ unsaved: was.unsaved + mine, lastAt: message.now }));
           for (const event of message.events) {
             if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });

@@ -51,7 +51,7 @@ const DOUBLE_TAP_SLOP = 30;
 type Props = {
   map: PlainsMap;
   look: Look;
-  onLeave: () => void;
+  onLeave: (failed: () => void) => void;
   onExit: () => void;
   chatLog: ReactNode;
 };
@@ -86,12 +86,16 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & 
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
   const flushRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const stayed = useCallback(() => {
+    leavingRef.current = false;
+    setLeaving(false);
+  }, []);
   const leave = useCallback(() => {
     if (leavingRef.current) return;
     leavingRef.current = true;
     setLeaving(true);
-    void flushRef.current().then(onLeave);
-  }, [onLeave]);
+    void flushRef.current().then(() => onLeave(stayed));
+  }, [onLeave, stayed]);
   const [minimapSize] = useWorldSetting("plainsMinimap");
   const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -462,7 +466,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & 
         <View style={styles.scrim} testID={`plains-${game.status}`}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{game.status === "denied" ? `${PLAINS[map].title} isn't open to you right now.` : `${PLAINS[map].title} can't be reached from this app.`}</Text>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={onLeave}>
+            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => onLeave(stayed)}>
               <Text style={styles.cardButtonText}>Back to the Garden</Text>
             </Pressable>
           </View>
@@ -479,8 +483,8 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & 
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={() => setAskLeave(false)} />
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
-            <Text style={styles.cardBody}>{`You'll lose ${fleeCost(me?.exp ?? 0)} EXP. Walk back through the portal to keep it.`}</Text>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(onLeave)} disabled={leaving} testID="plains-leave-garden">
+            <Text style={styles.cardBody}>{`You'll lose ${fleeCost(view?.unsavedExp ?? 0)} EXP. Walk back through the portal to keep it.`}</Text>
+            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed))} disabled={leaving} testID="plains-leave-garden">
               <Text style={styles.cardButtonText}>Back to the Garden</Text>
             </Pressable>
             <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit)} disabled={leaving} testID="plains-leave-world">

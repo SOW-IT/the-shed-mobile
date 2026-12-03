@@ -384,7 +384,7 @@ _Status:_ ✅ **Yes** (round 4), tuned on staging.
 - **Top left:** the Minimap.
 - **Top right:** the World map button and a Leave button.
 
-Leave takes you to the Garden at once, just like walking back through the entrance portal.
+Leave asks first and costs EXP, while the portal needs you to stand on it; Q30's second change has both.
 
 ➡️ Yes.
 
