@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { advance, arrivalSpot, maxHp, MONSTERS, PLAINS, STEP_MS, type Claim } from "./plains";
+import { advance, arrivalSpot, maxHp, MONSTERS, PLAINS, STEP_MS, type Claim, type PlainsMap } from "./plains";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, type Joined, type ServerMessage } from "./plainsRoom";
@@ -18,14 +18,14 @@ const opened = () => {
   return { gate, open };
 };
 
-const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; down?: { now: boolean }; gates?: Gates; savedLevel?: number } = {}) => {
+const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; down?: { now: boolean }; gates?: Gates; savedLevel?: number; map?: PlainsMap } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
   const sent: { conn: Conn; message: ServerMessage }[] = [];
   const closed: { conn: Conn; reason: string }[] = [];
   const saves: { userId: string; claim: Claim }[] = [];
-  const room = new PlainsRoom<Conn>("plains1", {
+  const room = new PlainsRoom<Conn>(options.map ?? "plains1", {
     now: () => clock,
     every: (ms, run) => {
       expect(ms).toBe(STEP_MS);
@@ -465,6 +465,29 @@ describe("the map room", () => {
     step(10_000 / STEP_MS);
     await room.settled;
     expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchKills: 0, batchKillsBy: {} })]);
+  });
+
+  test("in The Forest 1 too, an old visit's save landing after a rejoin reports none of its EXP or mushroom kills to the new visit", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down, map: "forest1" });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    const mushroom = f.monsters.find((m) => m.kind === "mushroom");
+    if (!mushroom) throw new Error("The Forest 1 has no mushroom");
+    f.monsters = [{ ...mushroom, x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim).toMatchObject({ killsBy: { mushroom: 1 } });
+    expect(saves.at(-1)?.claim.exp).toBeGreaterThan(0);
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0, batchKillsBy: {} })]);
   });
 
   test("a save that fails doesn't stop the room", async () => {
