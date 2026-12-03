@@ -95,6 +95,7 @@ import type * as notifications from "../notifications.js";
 import type * as orgSearch from "../orgSearch.js";
 import type * as pagination from "../pagination.js";
 import type * as photo from "../photo.js";
+import type * as plains from "../plains.js";
 import type * as presence from "../presence.js";
 import type * as profile from "../profile.js";
 import type * as push from "../push.js";
@@ -219,6 +220,7 @@ declare const fullApi: ApiFromModules<{
   orgSearch: typeof orgSearch;
   pagination: typeof pagination;
   photo: typeof photo;
+  plains: typeof plains;
   presence: typeof presence;
   profile: typeof profile;
   push: typeof push;

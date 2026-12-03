@@ -93,6 +93,9 @@ import { MahjongLayer } from "./mahjong/MahjongLayer";
 import { mahjongPreviewOf, type MahjongPreview } from "./mahjong/preview";
 import { isSideways } from "./mahjong/layout";
 import { drawnTurned } from "./mahjong/turned";
+import { PlainsView } from "./plains/PlainsView";
+import { WorldMapCard } from "./plains/WorldMapCard";
+import { isPlainsMap } from "@shared/plains";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -185,6 +188,7 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   cafe: "cafe",
   beach: "umbrella",
   library: "library",
+  plains1: "map",
   home: "home",
   backyard: "flower",
 };
@@ -545,6 +549,9 @@ export const WorldScreen = ({
   useAnyWayUp(inFront && tableLandscape === "off");
   // A sideways preview forces landscape too, but only while it's the screen in front (like the hold above).
   useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
+  const inPlains = isPlainsMap(world.place) && world.status === "in" && active && awayKind === null;
+  useLandscape(inPlains);
+  const [worldMapOpen, setWorldMapOpen] = useState(false);
   // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
   // sideways (the app landscape), chat waits behind its button; upright (a tall desktop window with the option on), the bar stays.
   const tableTurned = mahjongCovers && tableLandscape === "on" && drawnTurned(screen);
@@ -1924,6 +1931,7 @@ export const WorldScreen = ({
           onDevotional();
         }}
       />
+      {worldMapOpen ? <WorldMapCard here={world.place === WORLD_PLACE ? WORLD_PLACE : null} onClose={() => setWorldMapOpen(false)} /> : null}
       <LeaveDialog
         open={leaving || (leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave")}
         onStay={() => {
@@ -1975,6 +1983,17 @@ export const WorldScreen = ({
     ...(world.place === WORLD_PLACE
       ? []
       : [{ id: "garden", label: "Garden", icon: "leaf" as const, group: "place" as const, place: WORLD_PLACE as Place, accessibilityLabel: "Go to the Garden", onPress: () => go(WORLD_PLACE) }]),
+    {
+      id: "world-map",
+      label: "World map",
+      icon: "map-outline",
+      group: "action",
+      accessibilityLabel: "World map",
+      onPress: () => {
+        setPlacesOpen(false);
+        setWorldMapOpen(true);
+      },
+    },
     {
       id: "settings",
       label: "Settings",
@@ -2048,6 +2067,17 @@ export const WorldScreen = ({
     ) : null;
 
   if (away) return <View style={styles.fill} />;
+
+  if (inPlains && isPlainsMap(world.place) && me) return (
+      <PlainsView
+        key={world.roomId ?? world.place}
+        map={world.place}
+        look={me.look}
+        onLeave={() => go(WORLD_PLACE)}
+        onExit={onLeave}
+        chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={3} text={tableLog.text} fresh={chatFresh} />}
+      />
+    );
 
   return (
     <View

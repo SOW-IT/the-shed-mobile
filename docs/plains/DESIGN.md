@@ -337,6 +337,20 @@ _Status:_ ✅ **Yes** (round 3).
 
 _Status:_ ✅ **Changed** (round 4): "bumping into a snail does damage and pushes you back and your attack cancels". Touch damage, a step of knockback, and the swing in progress is cancelled. Bumping still doesn't make the snail chase.
 
+_Status:_ ✅ **Changed again** (Daniel, 3 Dec, trying PR 1 on web): "your attack still finishes even if you get hit but because it pushes you back, your attack might not land by the time it finishes swinging." The swing is no longer cancelled; the knockback can carry you out of reach. Stunned snails still bump. Also from that session:
+- While swinging you can't move, but the joystick still turns you.
+- Double-tapping a snail locks on: you face it whichever way you walk, until it dies or is more than 8 steps away.
+- Auto-lock (a switch in the field's settings, on by default) locks on to the snail you hit. A locked snail has a pulsing yellow ring.
+- The default sword is a bit slower: 800 ms a swing, landing at 350 ms. Your arm raises it beside your head and chops, and a white arc traces the blade's tip where the swing started, out to its real reach.
+- Snails chase at 0.65 of your walking speed, so you can get away.
+- A snail's touch does 8 to 10 damage. Knockback slides you back over 200 ms instead of jumping.
+- The portal home needs you to stand on it for 1.5 s, with a bar under it; a hit resets the timer.
+- Leaving any other way (the top-right button: back to the Garden or out of the World) asks first and costs 10% of the EXP gained since the last save. Walk through the portal to keep it all.
+- New snails fade in over a second and can't be hit or touch you until they have. A beaten snail stays where it fell with a sad face and fades out, with "+N EXP" above it and in a feed on the right.
+- The minimap shows the whole field (a smaller one is a setting); pressing it opens the World map. The chat log sits at the top middle.
+- Clients draw positions between the 50 ms steps, so movement looks smooth whatever the step rate.
+- The field has life: swaying grass and flowers, butterflies, cloud shadows and a passing flock of birds.
+
 ---
 
 ❓ **Q31** - **When a snail stops chasing**: it chases whoever hit it last. If that person is more than 8 steps away for 5 seconds, leaves the map or dies, it goes back to wandering with its HP as it was.
@@ -352,8 +366,8 @@ _Status:_ ✅ **Yes** (round 4).
 | | |
 | --- | --- |
 | Your HP | 50 at level 1, +10 a level |
-| Starter sword | 6-9 damage (+1 a level), one swing every 0.6 s while attack is held, hits the nearest monster in front within 1.5 steps, one monster per swing |
-| Green snail | level 1, 24 HP, touch damage 4, 2 EXP, wanders at half your walking speed, chases at your walking speed |
+| Starter sword | 6-9 damage (+1 a level), one swing every 0.8 s while attack is held, hits the nearest monster in front within 1.5 steps, one monster per swing |
+| Green snail | level 1, 24 HP, touch damage 8-10, 2 EXP, wanders at half your walking speed, chases at 0.65 of your walking speed |
 | Spoil drop | Green snail shell, **1.5%** a kill. About 600 kills an hour, so about 9 coins an hour |
 | EXP to the next level | 50, 130, 240, 380, 550, 750, 980, 1,240, 1,530 (5,850 to reach 10). About 5 hours on green snails alone; later maps' monsters give more |
 
@@ -410,7 +424,7 @@ _Status:_ ✅ **Yes, simpler** (round 4): "just \"Wilfred Teh\" with a sword ico
 
 ## Look and feel (3 Dec 2026)
 
-Gemini 4 Neon (through agy) generated art in three directions: Garden classic (flat shapes, dark teal outlines, the Garden's palette), Storybook (gouache) and Bright arcade (cel-shaded). Daniel picked **Garden classic for the field and the green snail**: "it closely aligns with current assets". Three HUD drafts on that art (Garden cards, Signposts, Clear view) are on the design canvas: https://claude.ai/code/artifact/8e2f7092-3744-4e87-bb20-69ef2bab3975. Daniel picked **HUD draft 3, Clear view**. The art Gemini made is in [`art/`](./art/): `field-plains-1.jpg`, `green-snail.png`, `green-snail-shell.png` and `portal.png` (transparent PNGs). Use them as reference, or ship them if a picture field fits the World's views-only drawing (ADR 0021).
+Gemini 4 Neon (through agy) generated art in three directions: Garden classic (flat shapes, dark teal outlines, the Garden's palette), Storybook (gouache) and Bright arcade (cel-shaded). Daniel picked **Garden classic for the field and the green snail**: "it closely aligns with current assets". Three HUD drafts on that art (Garden cards, Signposts, Clear view) are on the design canvas: https://claude.ai/code/artifact/8e2f7092-3744-4e87-bb20-69ef2bab3975. Daniel picked **HUD draft 3, Clear view**. The art Gemini made is in [`art/`](./art/): `field-plains-1.jpg`, `green-snail.png`, `green-snail-dying.png`, `green-snail-shell.png` and `portal.png` (transparent PNGs). Use them as reference, or ship them if a picture field fits the World's views-only drawing (ADR 0021).
 
 Clear view, as drawn:
 - **Top left:** a round Minimap, 84 pt, with a light rim. It shows you (yellow), others (white), monsters (red) and portals (blue), with the map's name beside it.

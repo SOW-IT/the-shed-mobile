@@ -1,0 +1,89 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { PLAINS, PLAINS_MAPS, recommendedLabel, type PlainsMap } from "@shared/plains";
+import { garden, hud, plains as colours } from "../palette";
+
+type Spot = { id: "garden" | PlainsMap; title: string; level: string | null; x: number; y: number };
+
+const WIDTH = 320;
+const HEIGHT = 170;
+
+const spots = (): Spot[] => [
+  { id: "garden", title: "The Garden", level: null, x: 60, y: 110 },
+  ...PLAINS_MAPS.map((map, i) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), x: 170 + i * 90, y: 70 })),
+];
+
+export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | null; onClose: () => void }) => {
+  const all = spots();
+  return (
+    <View style={styles.scrim} testID="world-map">
+      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
+      <View style={styles.card}>
+        <View style={styles.header}>
+          <Text style={styles.title} accessibilityRole="header">
+            World map
+          </Text>
+          <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="world-map-close">
+            <Ionicons name="close" size={20} color={garden.ink} />
+          </Pressable>
+        </View>
+        <View style={styles.board}>
+          {all.slice(1).map((spot, i) => {
+            const from = all[i];
+            const dx = spot.x - from.x;
+            const dy = spot.y - from.y;
+            const length = Math.hypot(dx, dy);
+            return (
+              <View
+                key={`path-${spot.id}`}
+                style={[styles.path, { left: (from.x + spot.x) / 2 - length / 2, top: (from.y + spot.y) / 2 - 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
+              />
+            );
+          })}
+          {all.map((spot) => {
+            const mine = spot.id === here;
+            return (
+              <View
+                key={spot.id}
+                style={[styles.spotWrap, { left: spot.x - 60, top: spot.y - 14 }]}
+                accessible
+                accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}`}
+              >
+                {mine ? (
+                  <View style={styles.here}>
+                    <Ionicons name="location" size={12} color={hud.onAccent} />
+                    <Text style={styles.hereText}>You are here</Text>
+                  </View>
+                ) : null}
+                <View style={[styles.dot, spot.id === "garden" ? styles.gardenDot : styles.fieldDot, mine ? styles.mineDot : null]} />
+                <Text style={styles.spotTitle} numberOfLines={1}>
+                  {spot.title}
+                </Text>
+                {spot.level ? <Text style={styles.level}>{spot.level}</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
+  card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
+  close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10, marginTop: -8, marginBottom: -8 },
+  board: { width: WIDTH, height: HEIGHT, borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden" },
+  path: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.mapPath, borderWidth: 1, borderColor: colours.mapEdge },
+  spotWrap: { position: "absolute", width: 120, alignItems: "center" },
+  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: garden.ink },
+  gardenDot: { backgroundColor: colours.gardenSpot },
+  fieldDot: { backgroundColor: colours.fieldSpot },
+  mineDot: { borderColor: hud.accent, borderWidth: 3 },
+  spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
+  level: { color: garden.ink, fontSize: 11, opacity: 0.75 },
+  here: { position: "absolute", top: -26, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
+  hereText: { color: hud.onAccent, fontSize: 10, fontWeight: "800" },
+});

@@ -1,0 +1,200 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api } from "./_generated/api";
+import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import {
+  addFighter,
+  advance,
+  CHECKPOINT_MS,
+  maxHp,
+  newField,
+  newFighter,
+  NOTHING_PENDING,
+  pendingAfter,
+  PLAINS,
+  saveDue,
+  STEP_MS,
+  type Field,
+  type Pending,
+} from "../shared/plains";
+
+const ANNA = "anna@sow.org.au";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(PINNED_NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProfiles").unique());
+
+const inThePlains = async () => {
+  const t = newConvex();
+  const anna = asUser(t, ANNA);
+  await anna.mutation(api.world.join, {});
+  const went = await anna.mutation(api.world.travel, { to: "plains1" });
+  expect(went).toMatchObject({ ok: true, place: "plains1" });
+  later(60_000);
+  return { t, anna };
+};
+
+const claim = (batch: number, extra: Partial<{ map: string; exp: number; kills: number; spoils: Record<string, number>; died: boolean }> = {}) => ({
+  map: "plains1",
+  batch,
+  exp: 0,
+  kills: 0,
+  spoils: {},
+  died: false,
+  ...extra,
+});
+
+describe("the gate pad", () => {
+  test("goes to The Plains 1 and back, and older apps can still go to the Beach", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    expect(await anna.mutation(api.world.travel, { to: "plains1" })).toMatchObject({ ok: true, place: "plains1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "beach" })).toMatchObject({ ok: true, place: "beach" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "plains1" })).rejects.toThrow(/no way to The Plains 1/);
+  });
+});
+
+describe("your progress", () => {
+  test("is nothing when signed out and level 1 before your first fight", async () => {
+    const t = newConvex();
+    expect(await t.query(api.plains.mine, {})).toBeNull();
+    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {} });
+  });
+
+  test("a batch is saved once, and a resent one changes nothing", async () => {
+    const { t, anna } = await inThePlains();
+    const saved = await anna.mutation(api.plains.save, claim(1, { exp: 60, kills: 30, spoils: { "green-snail-shell": 1 } }));
+    expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 } });
+    const row = await profileRow(t);
+    expect(row).toMatchObject({ level: 2, exp: 10, kills: 30, deaths: 0, batch: 1 });
+    later(1000);
+    expect(await anna.mutation(api.plains.save, claim(1, { exp: 60, kills: 30 }))).toMatchObject({ level: 2, exp: 10, batch: 1 });
+    expect(await profileRow(t)).toEqual(row);
+    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 } });
+  });
+
+  test("a death halves the EXP towards the next level and is counted", async () => {
+    const { t, anna } = await inThePlains();
+    await anna.mutation(api.plains.save, claim(1, { exp: 40, kills: 20 }));
+    later(30_000);
+    expect(await anna.mutation(api.plains.save, claim(2, { exp: 2, kills: 1, died: true }))).toMatchObject({ level: 1, exp: 21, lost: 21 });
+    expect(await profileRow(t)).toMatchObject({ deaths: 1, kills: 21 });
+  });
+
+  test("leaving by the exit costs a tenth of the EXP towards the next level, but not on top of a death", async () => {
+    const { t, anna } = await inThePlains();
+    await anna.mutation(api.plains.save, claim(1, { exp: 40, kills: 20 }));
+    later(30_000);
+    expect(await anna.mutation(api.plains.save, { ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 36, lost: 4 });
+    later(30_000);
+    expect(await anna.mutation(api.plains.save, { ...claim(3, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 19, lost: 19 });
+    expect(await profileRow(t)).toMatchObject({ exp: 19, deaths: 1 });
+  });
+
+  test("more than the map could give in the time is cut back", async () => {
+    const { t, anna } = await inThePlains();
+    await anna.mutation(api.plains.save, claim(1, { exp: 5000, kills: 5000, spoils: { "green-snail-shell": 5000 } }));
+    expect(await profileRow(t)).toMatchObject({
+      kills: PLAINS.plains1.maxKillsPerMinute,
+      spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
+      level: 2,
+      exp: 70,
+    });
+  });
+
+  test("only a signed-in person can save, and only for a map in the fields", async () => {
+    const t = newConvex();
+    await expect(t.mutation(api.plains.save, claim(1, { exp: 2, kills: 1 }))).rejects.toThrow(/sign in/);
+    const anna = asUser(t, ANNA);
+    await expect(anna.mutation(api.plains.save, claim(1, { map: "garden", exp: 2, kills: 1 }))).rejects.toThrow(/isn't a map/);
+    expect(await anna.mutation(api.plains.save, claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 1, exp: 2 });
+  });
+});
+
+describe("Convex budget in the Plains", () => {
+  const nearest = (field: Field) => {
+    const me = field.fighters.me;
+    let best: { x: number; z: number } | null = null;
+    for (const m of field.monsters) if (!best || Math.hypot(m.x - me.x, m.z - me.z) < Math.hypot(best.x - me.x, best.z - me.z)) best = m;
+    return best;
+  };
+
+  test("an hour of fighting at the fastest a bot manages costs about 1 save a minute, and every EXP reaches Convex", async () => {
+    const { t, anna } = await inThePlains();
+    const writes = { saves: 0, travel: 1 };
+    const minutes = 60;
+    const start = Date.now();
+    const field = newField("plains1", start, 11);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, PLAINS.plains1.start, start));
+    let pending: Pending = NOTHING_PENDING;
+    let lastSaveAt = start;
+    let batch = 0;
+    let level = 1;
+    let exp = 0;
+    let resting = false;
+    const tick = STEP_MS;
+    for (let at = start + tick; at <= start + minutes * 60_000; at += tick) {
+      const me = field.fighters.me;
+      if (me.dead) throw new Error(`died at ${(at - start) / 60000} min, level ${me.level}`);
+      const target = nearest(field);
+      const gap = target ? Math.hypot(target.x - me.x, target.z - me.z) : 0;
+      if (me.hp < 24) resting = true;
+      if (me.hp >= maxHp(me.level)) resting = false;
+      if (resting && target) {
+        const off = Math.hypot(me.x - target.x, me.z - target.z) || 1;
+        const away = { x: (me.x - target.x) / off - me.x / 6, z: (me.z - target.z) / off - me.z / 6 };
+        const length = Math.hypot(away.x, away.z) || 1;
+        me.input = gap > 10 ? { stick: null, walkTo: null, attack: false } : { stick: { x: away.x / length, z: away.z / length }, walkTo: null, attack: false };
+      }
+      const stopAt = target && gap > 1.4 ? { x: target.x + ((me.x - target.x) / gap) * 1.2, z: target.z + ((me.z - target.z) / gap) * 1.2 } : null;
+      if (resting) {
+        pending = pendingAfter(pending, advance(field, at), "me");
+        if (!saveDue(pending, lastSaveAt, at)) continue;
+        vi.setSystemTime(at);
+        batch += 1;
+        const saved = await anna.mutation(api.plains.save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
+        writes.saves += 1;
+        level = saved.level;
+        exp = saved.exp;
+        pending = NOTHING_PENDING;
+        lastSaveAt = at;
+        continue;
+      }
+      if (target && !stopAt) me.heading = Math.atan2(target.x - me.x, target.z - me.z);
+      me.input = { stick: null, walkTo: stopAt, attack: !stopAt };
+      pending = pendingAfter(pending, advance(field, at), "me");
+      if (!saveDue(pending, lastSaveAt, at)) continue;
+      vi.setSystemTime(at);
+      batch += 1;
+      const saved = await anna.mutation(api.plains.save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
+      writes.saves += 1;
+      level = saved.level;
+      exp = saved.exp;
+      pending = NOTHING_PENDING;
+      lastSaveAt = at;
+    }
+    vi.setSystemTime(start + minutes * 60_000 + STEP_MS);
+    await anna.mutation(api.world.travel, { to: "garden" });
+    writes.travel += 1;
+    const me = field.fighters.me;
+    expect({ level, exp: exp + pending.exp }).toEqual({ level: me.level, exp: me.exp });
+    expect(me.level).toBeGreaterThanOrEqual(3);
+    const perMinute = (writes.saves + writes.travel) / minutes;
+    expect(perMinute).toBeLessThanOrEqual(1.2);
+    expect(writes.saves).toBeGreaterThanOrEqual(minutes / 3);
+    expect(await profileRow(t)).toMatchObject({ level: me.level, batch });
+    expect(CHECKPOINT_MS).toBe(60_000);
+  }, 120_000);
+});

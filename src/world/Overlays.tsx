@@ -23,6 +23,7 @@ const PLACE_ICONS: Record<Place, string> = {
   cafe: "☕",
   beach: "🏖️",
   library: "📚",
+  plains1: "⚔️",
   home: "🏠",
   backyard: "🌱",
 };

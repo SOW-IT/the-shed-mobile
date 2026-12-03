@@ -602,6 +602,19 @@ export default defineSchema({
     draws: v.number(),
   }).index("by_email_and_kind", ["email", "kind"]),
 
+  plainsProfiles: defineTable({
+    email: v.string(),
+    level: v.number(),
+    exp: v.number(),
+    kills: v.number(),
+    deaths: v.number(),
+    spoils: v.record(v.string(), v.number()),
+    batch: v.number(),
+    credit: v.number(),
+    creditAt: v.number(),
+    savedAt: v.number(),
+  }).index("by_email", ["email"]),
+
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind
   // and "mahjong" (hands both sat at the same table). `a` sorts before `b`.
   // Café games before then are only in cafeVersus, as one total.

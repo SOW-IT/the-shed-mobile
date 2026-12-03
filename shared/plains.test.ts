@@ -1,0 +1,458 @@
+import { describe, expect, test } from "vitest";
+import {
+  acceptClaim,
+  addFighter,
+  advance,
+  BUMP_GUARD_MS,
+  CHECKPOINT_MS,
+  deathPenalty,
+  dealtMultiplier,
+  EXP_TO_NEXT,
+  gainExp,
+  GIVE_UP_MS,
+  HIT_AT_MS,
+  HIT_STUN_MS,
+  KNOCKBACK,
+  MAX_LEVEL,
+  maxHp,
+  monsterCount,
+  MONSTERS,
+  newField,
+  newFighter,
+  NOTHING_PENDING,
+  pendingAfter,
+  PLAINS,
+  recommendedLabel,
+  REGEN_AFTER_MS,
+  REGEN_EVERY_MS,
+  RESPAWN_MS,
+  saveDue,
+  steer,
+  removeFighter,
+  STEP_MS,
+  SWING_MS,
+  takenMultiplier,
+  type Field,
+  type FieldEvent,
+  type Monster,
+  type SpoilId,
+  LOCK_RANGE,
+  KNOCK_MS,
+  fleeCost,
+  PORTAL_STAND_MS,
+  SPAWN_MS,
+  spawning,
+  lockOn,
+  setAutoLock,
+} from "./plains";
+import { WALK_SPEED } from "./world";
+
+const T0 = 1_000_000;
+
+const fieldWith = (people: string[] = ["me"], seed = 7) => {
+  const field = newField("plains1", T0, seed);
+  for (const id of people) addFighter(field, newFighter(id, { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+  return field;
+};
+
+const only = (field: Field, at: { x: number; z: number }, patch: Partial<Monster> = {}) => {
+  field.monsters = [{ ...field.monsters[0], x: at.x, z: at.z, hp: MONSTERS["green-snail"].hp, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, bornAt: -Infinity, ...patch }];
+  field.respawns = [Infinity, ...Array.from({ length: 20 }, () => Infinity)];
+  return field.monsters[0];
+};
+
+const run = (field: Field, ms: number) => advance(field, field.now + ms);
+const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
+
+describe("levels and EXP", () => {
+  test("leaving early costs a tenth of your EXP, rounded down", () => {
+    expect(fleeCost(0)).toBe(0);
+    expect(fleeCost(9)).toBe(0);
+    expect(fleeCost(47)).toBe(4);
+  });
+
+  test("5,850 EXP takes you from level 1 to 10, where it stops", () => {
+    expect(EXP_TO_NEXT.reduce((a, b) => a + b, 0)).toBe(5850);
+    expect(gainExp({ level: 1, exp: 0 }, 5850)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 9 });
+    expect(gainExp({ level: 10, exp: 0 }, 500)).toEqual({ level: 10, exp: 0, levels: 0 });
+  });
+
+  test("one batch can carry you over a level with the rest left over", () => {
+    expect(gainExp({ level: 1, exp: 40 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
+  });
+
+  test("HP is 50 at level 1 and 10 more a level", () => {
+    expect(maxHp(1)).toBe(50);
+    expect(maxHp(3)).toBe(70);
+  });
+
+  test("dying takes half the EXP towards the next level and never a level", () => {
+    expect(deathPenalty({ level: 3, exp: 131 })).toEqual({ level: 3, exp: 66, lost: 65 });
+    expect(deathPenalty({ level: 2, exp: 0 })).toEqual({ level: 2, exp: 0, lost: 0 });
+  });
+
+  test("a monster above you takes 10% less from you a level, never under 20%, and hits 15% harder", () => {
+    expect(dealtMultiplier(1, 1)).toBe(1);
+    expect(dealtMultiplier(1, 3)).toBeCloseTo(0.8);
+    expect(dealtMultiplier(1, 20)).toBe(0.2);
+    expect(takenMultiplier(1, 3)).toBeCloseTo(1.3);
+    expect(takenMultiplier(5, 3)).toBe(1);
+  });
+
+  test("the portal shows the map's recommended levels", () => {
+    expect(recommendedLabel("plains1")).toBe("Lv. 1-3");
+  });
+});
+
+describe("snails", () => {
+  test("6 plus 2 a person, at most 20", () => {
+    expect(monsterCount(1)).toBe(8);
+    expect(monsterCount(3)).toBe(12);
+    expect(monsterCount(20)).toBe(20);
+    expect(fieldWith().monsters).toHaveLength(8);
+  });
+
+  test("they spawn away from everyone", () => {
+    const field = fieldWith();
+    for (const m of field.monsters) expect(Math.hypot(m.x, m.z)).toBeGreaterThanOrEqual(5);
+  });
+
+  test("they wander and don't chase someone standing close by", () => {
+    const field = fieldWith();
+    const snail = only(field, { x: 2, z: 0 }, { restUntil: T0 });
+    run(field, 10_000);
+    expect(snail.chasing).toBeNull();
+  });
+
+  test("a hit makes it chase whoever hit it, slower than you walk, so you can get away", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = Math.PI / 2;
+    const snail = only(field, { x: 1.2, z: 0 });
+    me.input.attack = true;
+    run(field, HIT_AT_MS + STEP_MS);
+    me.input.attack = false;
+    expect(snail.chasing).toBe("me");
+    me.x = -6;
+    run(field, HIT_STUN_MS);
+    const before = snail.x;
+    run(field, 1000);
+    expect(before - snail.x).toBeCloseTo(MONSTERS["green-snail"].chaseSpeed, 1);
+    expect(MONSTERS["green-snail"].chaseSpeed).toBeLessThan(WALK_SPEED);
+  });
+
+  test("it gives up 5 seconds after you're more than 8 steps away, keeping its HP", () => {
+    const field = fieldWith();
+    const snail = only(field, { x: 0, z: 0 }, { chasing: "me", hp: 10 });
+    Object.assign(field.fighters.me, { x: 11, z: 9 });
+    const held = (ms: number) => {
+      for (let t = 0; t < ms; t += STEP_MS) {
+        Object.assign(snail, { x: 0, z: 0 });
+        run(field, STEP_MS);
+      }
+    };
+    held(GIVE_UP_MS - STEP_MS);
+    expect(snail.chasing).toBe("me");
+    held(2 * STEP_MS);
+    expect(snail.chasing).toBeNull();
+    expect(snail.hp).toBe(10);
+  });
+
+  test("a dead snail is replaced 4 seconds later", () => {
+    const field = fieldWith();
+    const before = field.monsters.length;
+    const me = field.fighters.me;
+    me.heading = 0;
+    const first = field.monsters[0];
+    Object.assign(first, { x: 0, z: 1, hp: 1, restUntil: Infinity, bornAt: -Infinity });
+    for (const m of field.monsters.slice(1)) Object.assign(m, { x: 10, z: -8, restUntil: Infinity });
+    me.input.attack = true;
+    const events = run(field, HIT_AT_MS + STEP_MS);
+    me.input.attack = false;
+    expect(ofKind(events, "kill")).toHaveLength(1);
+    expect(field.monsters).toHaveLength(before - 1);
+    run(field, RESPAWN_MS - STEP_MS);
+    expect(field.monsters).toHaveLength(before - 1);
+    run(field, 2 * STEP_MS);
+    expect(field.monsters).toHaveLength(before);
+    const fresh = field.monsters[field.monsters.length - 1];
+    expect(spawning(field, fresh)).toBe(true);
+    Object.assign(fresh, { x: me.x, z: me.z + 0.5 });
+    me.input.attack = true;
+    expect(ofKind(run(field, SWING_MS), "hit")).toHaveLength(0);
+    expect(me.hp).toBe(maxHp(1));
+    me.input.attack = false;
+    run(field, SPAWN_MS);
+    expect(spawning(field, fresh)).toBe(false);
+  });
+});
+
+describe("fighting", () => {
+  test("holding attack swings every 0.6 s, kills a green snail and gives 2 EXP", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 1 });
+    me.input.attack = true;
+    const swings = run(field, 2 * SWING_MS);
+    expect(ofKind(swings, "hit").map((hit) => hit.by)).toEqual(["me", "me"]);
+    const events = [...swings, ...run(field, 8000)];
+    const hits = ofKind(events, "hit");
+    expect(hits.length).toBeGreaterThanOrEqual(3);
+    for (const hit of hits) expect(hit.damage).toBeGreaterThanOrEqual(6);
+    for (const hit of hits) expect(hit.damage).toBeLessThanOrEqual(9);
+    expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id, exp: { me: 2 } }]);
+    expect(me.exp).toBe(2);
+  });
+
+  test("nothing behind you or out of reach is hit", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    only(field, { x: 0, z: -1 });
+    me.input.attack = true;
+    expect(ofKind(run(field, SWING_MS), "hit")).toHaveLength(0);
+    only(field, { x: 0, z: 1.6 });
+    expect(ofKind(run(field, SWING_MS), "hit")).toHaveLength(0);
+  });
+
+  test("bumping into a snail hurts and pushes you back a step, but your swing carries on, and it doesn't make the snail chase", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = Math.PI / 2;
+    const snail = only(field, { x: 3, z: 0 }, { damage: {} });
+    me.input.attack = true;
+    run(field, STEP_MS);
+    const started = me.swingAt;
+    expect(started).not.toBeNull();
+    snail.x = 0.4;
+    const events = run(field, STEP_MS);
+    const [hurt] = ofKind(events, "hurt");
+    expect(hurt.damage).toBeGreaterThanOrEqual(8);
+    expect(hurt.damage).toBeLessThanOrEqual(10);
+    expect(me.hp).toBe(50 - hurt.damage);
+    expect(me.x).toBeGreaterThan(-KNOCKBACK);
+    run(field, KNOCK_MS);
+    expect(me.x).toBeCloseTo(-KNOCKBACK, 5);
+    expect(me.swingAt).toBe(started);
+    expect(snail.chasing).toBeNull();
+    me.input.attack = false;
+    snail.x = me.x + 0.3;
+    expect(ofKind(run(field, BUMP_GUARD_MS - 2 * STEP_MS), "hurt")).toHaveLength(0);
+  });
+
+  test("while you swing you stay put, and the stick only turns you", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    only(field, { x: 6, z: 6 });
+    me.input.attack = true;
+    run(field, STEP_MS);
+    me.input.attack = false;
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    run(field, STEP_MS * 3);
+    expect({ x: me.x, z: me.z, walking: me.walking }).toEqual({ x: 0, z: 0, walking: false });
+    expect(me.heading).toBeCloseTo(Math.PI / 2);
+    run(field, SWING_MS);
+    expect(me.x).toBeGreaterThan(0);
+  });
+
+  test("locking on keeps you facing the snail whichever way you walk, until it's gone or far away", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 3 });
+    lockOn(field, "me", 999);
+    expect(me.lockedOn).toBeNull();
+    lockOn(field, "me", snail.id);
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    run(field, STEP_MS * 4);
+    expect(me.x).toBeGreaterThan(0);
+    expect(me.heading).toBeCloseTo(Math.atan2(snail.x - me.x, snail.z - me.z));
+    snail.x = LOCK_RANGE + 2;
+    run(field, STEP_MS);
+    expect(me.lockedOn).toBeNull();
+    lockOn(field, "me", snail.id);
+    lockOn(field, "me", null);
+    expect(me.lockedOn).toBeNull();
+  });
+
+  test("a locked-on snail in reach is the one you hit, and hitting one locks on unless auto-lock is off", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    const snail = only(field, { x: 0, z: 1 });
+    me.input.attack = true;
+    run(field, HIT_AT_MS + STEP_MS);
+    expect(me.lockedOn).toBe(snail.id);
+    const other = only(field, { x: 0, z: 1 });
+    setAutoLock(field, "me", false);
+    me.lockedOn = null;
+    run(field, SWING_MS + HIT_AT_MS);
+    expect(other.hitAt).toBeGreaterThan(0);
+    expect(me.lockedOn).toBeNull();
+    const behind = only(field, { x: 0, z: -1 });
+    lockOn(field, "me", behind.id);
+    run(field, SWING_MS);
+    expect(behind.hitAt).toBeGreaterThan(0);
+    setAutoLock(field, "nobody", true);
+    lockOn(field, "nobody", behind.id);
+  });
+
+  test("standing on the portal for 1.5 seconds takes you back, and a bump there starts the wait again", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const pad = PLAINS.plains1.portals[0];
+    only(field, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z });
+    expect(ofKind(run(field, PORTAL_STAND_MS - STEP_MS), "portal")).toHaveLength(0);
+    const snail = field.monsters[0];
+    Object.assign(snail, { x: me.x + 0.4, z: me.z });
+    run(field, STEP_MS);
+    Object.assign(snail, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z, push: null });
+    expect(ofKind(run(field, PORTAL_STAND_MS - 2 * STEP_MS), "portal")).toHaveLength(0);
+    expect(ofKind(run(field, 2 * STEP_MS), "portal")).toEqual([{ kind: "portal", fighter: "me", to: "garden" }]);
+    me.x = 0;
+    run(field, STEP_MS);
+    expect(me.portalSince).toBeNull();
+  });
+
+  test("HP comes back 1 every 2 seconds once you haven't been hit for 5", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    only(field, { x: 10, z: 8 });
+    me.hp = 40;
+    me.lastHurtAt = field.now;
+    me.regenAt = field.now + REGEN_AFTER_MS;
+    run(field, REGEN_AFTER_MS - STEP_MS);
+    expect(me.hp).toBe(40);
+    run(field, STEP_MS + REGEN_EVERY_MS * 2);
+    expect(me.hp).toBe(43);
+  });
+
+  test("a level up fills your HP", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.exp = 49;
+    me.hp = 10;
+    only(field, { x: 0, z: 1 }, { hp: 1 });
+    me.input.attack = true;
+    const events = run(field, SWING_MS);
+    expect(ofKind(events, "level")).toEqual([{ kind: "level", fighter: "me", level: 2 }]);
+    expect(me.hp).toBe(60);
+    expect(me.exp).toBe(1);
+  });
+
+  test("dying halves the EXP towards the next level and snails stop chasing", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.exp = 31;
+    me.hp = 3;
+    const snail = only(field, { x: 0.3, z: 0 }, { chasing: "me" });
+    const events = run(field, STEP_MS);
+    expect(ofKind(events, "died")).toEqual([{ kind: "died", fighter: "me", lost: 15 }]);
+    expect(me).toMatchObject({ dead: true, hp: 0, exp: 16 });
+    expect(snail.chasing).toBeNull();
+  });
+
+  test("EXP is shared by damage and the spoil goes to whoever did the most", () => {
+    const field = fieldWith(["a", "b"], 1);
+    const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 15, b: 8 } });
+    const a = field.fighters.a;
+    Object.assign(a, { x: 5, z: 4, heading: 0 });
+    Object.assign(field.fighters.b, { x: -8, z: -8 });
+    let spoils: FieldEvent[] = [];
+    let killedAt = { x: snail.x, z: snail.z };
+    for (let seed = 1; seed < 400 && spoils.length === 0; seed++) {
+      field.seed = seed;
+      const copy: Field = structuredClone(field);
+      copy.fighters.a.input.attack = true;
+      const events = run(copy, HIT_AT_MS + STEP_MS);
+      const kill = ofKind(events, "kill")[0];
+      expect(kill.exp).toEqual({ a: 2, b: 0 });
+      killedAt = { x: kill.x, z: kill.z };
+      spoils = ofKind(events, "spoil");
+    }
+    expect(spoils).toMatchObject([{ item: "green-snail-shell", to: "a", ...killedAt }]);
+  });
+
+  test("steering changes only a living fighter's input", () => {
+    const field = fieldWith();
+    steer(field, "me", { attack: true });
+    expect(field.fighters.me.input).toEqual({ stick: null, walkTo: null, attack: true });
+    field.fighters.me.dead = true;
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    steer(field, "nobody", { attack: true });
+    expect(field.fighters.me.input.stick).toBeNull();
+  });
+
+  test("a fighter who leaves is dropped, and snails chasing them go back to wandering", () => {
+    const field = fieldWith(["me", "other"]);
+    const snail = only(field, { x: 3, z: 3 }, { chasing: "other" });
+    removeFighter(field, "other");
+    expect(Object.keys(field.fighters)).toEqual(["me"]);
+    expect(snail.chasing).toBeNull();
+  });
+
+  test("the same seed plays out the same on every device", () => {
+    const one = fieldWith(["me"], 42);
+    const two = fieldWith(["me"], 42);
+    for (const f of [one, two]) f.fighters.me.input.stick = { x: 1, z: 0.5 };
+    run(one, 8000);
+    run(two, 8000);
+    expect(one).toEqual(two);
+  });
+});
+
+describe("what Convex accepts", () => {
+  const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
+
+  test("a fair minute of kills is taken as sent", () => {
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 60, kills: 30, spoils: { "green-snail-shell": 1 }, died: false }, T0 + 60_000);
+    expect(after).toMatchObject({ level: 2, exp: 10, kills: 30, gained: 60, spoils: { "green-snail-shell": 1 } });
+  });
+
+  test("more kills than the map could give in the time are cut to what it could", () => {
+    const after = acceptClaim("plains1", { ...saved, credit: 0 }, { batch: 1, exp: 9999, kills: 9999, spoils: { "green-snail-shell": 9999 }, died: false }, T0 + 30_000);
+    expect(after.kills).toBe(PLAINS.plains1.maxKillsPerMinute / 2);
+    expect(after.gained).toBe(60);
+    expect(after.spoils).toEqual({ "green-snail-shell": 30 });
+  });
+
+  test("credit stops building after 10 minutes", () => {
+    const after = acceptClaim("plains1", { ...saved, credit: 0 }, { batch: 1, exp: 99_999, kills: 99_999, spoils: {}, died: false }, T0 + 3_600_000);
+    expect(after.kills).toBe(600);
+  });
+
+  test("a death in the batch takes half of what's left towards the next level", () => {
+    const after = acceptClaim("plains1", { ...saved, exp: 20 }, { batch: 1, exp: 10, kills: 5, spoils: {}, died: true }, T0 + 60_000);
+    expect(after).toMatchObject({ level: 1, exp: 15, lost: 15 });
+  });
+
+  test("unknown spoils are dropped", () => {
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 2, kills: 1, spoils: { "gold-bar": 5 } as Partial<Record<SpoilId, number>>, died: false }, T0 + 60_000);
+    expect(after.spoils).toEqual({});
+  });
+});
+
+describe("when the phone saves", () => {
+  const kill = (exp: Record<string, number>): FieldEvent => ({ kind: "kill", monster: 1, monsterKind: "green-snail", x: 0, z: 0, exp });
+
+  test("it adds up its own kills, EXP and spoils, and ignores other people's", () => {
+    const events: FieldEvent[] = [
+      kill({ me: 2 }),
+      kill({ other: 2 }),
+      { kind: "spoil", item: "green-snail-shell", to: "me", x: 0, z: 0 },
+      { kind: "spoil", item: "green-snail-shell", to: "other", x: 0, z: 0 },
+      { kind: "hurt", fighter: "me", damage: 4 },
+    ];
+    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, spoils: { "green-snail-shell": 1 }, levelled: false, died: false, fled: false });
+  });
+
+  test("a level up or a death saves at once; kills wait for the minute", () => {
+    expect(saveDue(pendingAfter(NOTHING_PENDING, [{ kind: "level", fighter: "me", level: 2 }], "me"), T0, T0)).toBe(true);
+    expect(saveDue(pendingAfter(NOTHING_PENDING, [{ kind: "died", fighter: "me", lost: 3 }], "me"), T0, T0)).toBe(true);
+    const killed = pendingAfter(NOTHING_PENDING, [kill({ me: 2 })], "me");
+    expect(saveDue(killed, T0, T0 + CHECKPOINT_MS - 1)).toBe(false);
+    expect(saveDue(killed, T0, T0 + CHECKPOINT_MS)).toBe(true);
+    expect(saveDue(NOTHING_PENDING, T0, T0 + 10 * CHECKPOINT_MS)).toBe(false);
+  });
+});

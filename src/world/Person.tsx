@@ -176,6 +176,11 @@ type Figure = {
 };
 
 /** Where someone stands on screen and how big they are. */
+export const bodyPoint = (figure: Figure, look: Look, x: number, y: number, lean = 0) => {
+  const body = bodyScale(look);
+  return { x: figure.foot.x + (x * body.width + lean * Math.min(1, y)) * figure.s, y: figure.foot.y - (y * body.height + figure.bob) * figure.up };
+};
+
 export const figureFor = (cam: Camera, pose: Pose & Stride): Figure => {
   const foot = cam.project([pose.x, 0, pose.z]);
   const top = cam.project([pose.x, 1, pose.z]);
@@ -323,6 +328,7 @@ export type Doing =
       /** Where the two raised palms meet, on screen. */
       reach?: { x: number; y: number };
     }
+  | { kind: "hold"; hand: -1 | 1; at: [number, number]; front: boolean; lean: number }
   | null;
 
 type Eyes = "dot" | "happy" | "closed" | "big" | "up";
@@ -374,6 +380,13 @@ const motion = (doing: Doing, t: number) => {
   let lean = 0;
   let nod = 0;
   let palms = 0;
+  if (doing?.kind === "hold") {
+    if (doing.hand > 0) hands.r = doing.at;
+    else hands.l = doing.at;
+    hands.front = doing.front;
+    hands.over = doing.front && doing.at[1] > 0.7;
+    return { hands, lift, shake, sink, lean: doing.lean, nod, palms };
+  }
   if (doing?.kind === "mutual") {
     // The garden steps them in and out; here the near hand rises (and, with
     // `reach`, meets the other's at the contact point), with a little hop at the slap.
@@ -2079,10 +2092,16 @@ const sameLook = (a: Look, b: Look) => {
   return true;
 };
 
+const sameHold = (a: Doing, b: Doing) =>
+  a?.kind === "hold" && b?.kind === "hold" && a.hand === b.hand && a.at[0] === b.at[0] && a.at[1] === b.at[1] && a.front === b.front && a.lean === b.lean;
+
 const sameDoing = (a: Doing, b: Doing) =>
   a === b ||
+  sameHold(a, b) ||
   (a !== null &&
     b !== null &&
+    a.kind !== "hold" &&
+    b.kind !== "hold" &&
     a.kind === b.kind &&
     a.id === b.id &&
     a.p === b.p &&

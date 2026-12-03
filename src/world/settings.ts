@@ -63,6 +63,8 @@ export const WORLD_SETTINGS = {
   mahjongLabels: choice("worldMahjongLabels", ["on", "off"] as const, "off"),
   // "on": the table is always on its side (the phone turns, or the table is drawn turned for you to turn it); "off" follows the phone.
   mahjongLandscape: choice("worldMahjongLandscape", ["off", "on"] as const, "off"),
+  plainsMinimap: choice("worldPlainsMinimap", ["big", "small"] as const, "big"),
+  plainsAutoLock: choice("worldPlainsAutoLock", ["on", "off"] as const, "on"),
 };
 
 /** Screens shorter than this get the one-row hand unless the player picks two. */

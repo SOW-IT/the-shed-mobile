@@ -243,6 +243,7 @@ const WATER: Record<Place, readonly Water[]> = {
   cafe: [],
   beach: [{ kind: "sea", beyondZ: -7.4 }],
   library: [],
+  plains1: [],
   home: [],
   backyard: [],
 };
@@ -393,7 +394,7 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1"] as const;
 export type PublicPlace = (typeof PLACES)[number];
 export const HOME = "home";
 export const BACKYARD = "backyard";
@@ -409,6 +410,7 @@ export const PLACE_TITLES: Record<Place, string> = {
   cafe: "The Café",
   beach: "The Beach",
   library: "The Library",
+  plains1: "The Plains 1",
   home: "Home",
   backyard: "Backyard",
 };
@@ -474,6 +476,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
     { id: "lamp-left", x: -3.4, z: -0.3, rx: 0.25, rz: 0.25 },
     { id: "lamp-right", x: 3.4, z: -0.3, rx: 0.25, rz: 0.25 },
   ],
+  plains1: [],
   home: [],
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
 };
@@ -490,7 +493,7 @@ const FACING_LEFT = -Math.PI / 2;
 
 export const PORTALS: Record<Place, readonly Portal[]> = {
   garden: [
-    { to: "beach", x: 0, z: -10 },
+    { to: "plains1", x: 0, z: -10 },
     { to: "cafe", x: 3.2, z: -0.4 },
     { to: "chapel", x: 2, z: 7 },
     { to: "library", x: -3.2, z: -0.4 },
@@ -509,6 +512,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "campfire", x: 3.2, z: -2 },
   ],
   library: [{ to: "garden", x: 0, z: 7 }],
+  plains1: [{ to: "garden", x: 0, z: 7 }],
   home: [
     { to: "garden", x: 0, z: 7 },
     { to: "backyard", x: 0, z: -10 },
@@ -518,8 +522,11 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
 
 const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to === to);
 
+const OLD_WAYS: readonly (readonly [Place, Place])[] = [["garden", "beach"]];
+const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
+
 export const canTravel = (from: Place, to: Place, homeExit: Place): boolean =>
-  from === to || to === WORLD_PLACE || to === HOME || leadsTo(from, to) || (from === HOME && to === homeExit);
+  from === to || to === WORLD_PLACE || to === HOME || leadsTo(from, to) || oldWay(from, to) || (from === HOME && to === homeExit);
 
 export type Seat = { id: string; x: number; z: number; heading: number; height: number };
 
@@ -621,6 +628,7 @@ export const SEATS: Record<Place, readonly Seat[]> = {
     ...["armchair-a", "armchair-b"].map((id) => armchair(id, FACING_RIGHT)),
     ...["armchair-c", "armchair-d"].map((id) => armchair(id, FACING_LEFT)),
   ]),
+  plains1: [],
   home: [],
   backyard: [],
 };
@@ -645,6 +653,7 @@ export const STANDS: Record<Place, readonly Stand[]> = {
   cafe: [],
   beach: [],
   library: [],
+  plains1: [],
   home: [],
   backyard: [],
 };
