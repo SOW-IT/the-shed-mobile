@@ -164,3 +164,25 @@ _Avoid_: round, game
 **Faan**:
 Mahjong's scoring unit. A hand needs at least the table's minimum to win, and
 counts no higher than its cap.
+
+## The Plains
+
+Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
+[ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md).
+
+**The Plains**:
+A place, reached through a portal from the Garden, where people fight
+monsters together to earn EXP and level up. Bigger than other places, with
+the view following you.
+_Avoid_: dungeon, RPG (in copy), level (that's what you reach)
+
+**Map room**:
+One live copy of a Plains map, holding the monsters and everyone in it at
+that moment.
+_Avoid_: server, instance (in copy); **Room** is the World's copy of a place
+
+**Milestone**:
+A lasting change to someone's progress in the Plains: EXP gained, a level, a
+death, an item or gold. Only milestones are kept; a fight's moment-to-moment
+isn't.
+_Avoid_: save, checkpoint (in copy)
