@@ -602,3 +602,5 @@ export const useAppTheme = (): AppTheme => {
       window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
   return prefersDark ? dark : light;
 };
+
+// TEMP (#741): second core-change CI sample; reverted in the next commit.
