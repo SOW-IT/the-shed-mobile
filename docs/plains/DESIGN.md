@@ -1,4 +1,4 @@
-# The Plains: design (grill rounds 1 to 3 answered, round 4 open)
+# The Plains: design (grilled, PR 1 ready to build)
 
 A MapleStory-style part of the World: a portal from the Garden leads to The Plains, where you walk with a joystick, fight snails, earn EXP and level up. This file holds everything worked out so far, so another agent can pick it up. No app code has been written.
 
@@ -329,17 +329,21 @@ _Status:_ ✅ **Yes** (round 3).
 
 _Status:_ ✅ **Yes** (round 3).
 
-## Round 4: questions and recommendations
+## Round 4: questions and answers
 
 ❓ **Q30** - **Walking into a snail**: snails only chase once hit (Q26). Does bumping into a wandering one hurt you, and does that make it chase?
 
 ➡️ Bumping costs you its touch damage and pushes you back a step, but it doesn't make the snail chase. Only your hits do.
+
+_Status:_ ✅ **Changed** (round 4): "bumping into a snail does damage and pushes you back and your attack cancels". Touch damage, a step of knockback, and the swing in progress is cancelled. Bumping still doesn't make the snail chase.
 
 ---
 
 ❓ **Q31** - **When a snail stops chasing**: it chases whoever hit it last. If that person is more than 8 steps away for 5 seconds, leaves the map or dies, it goes back to wandering with its HP as it was.
 
 ➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
 
 ---
 
@@ -355,6 +359,8 @@ _Status:_ ✅ **Yes** (round 3).
 
 ➡️ Yes. Tuned on staging after you've played it.
 
+_Status:_ ✅ **Yes** (round 4), tuned on staging.
+
 ---
 
 ❓ **Q33** - **The HUD**:
@@ -368,11 +374,15 @@ Leave takes you to the Garden at once, just like walking back through the entran
 
 ➡️ Yes.
 
+_Status:_ ✅ **Yes** (round 4).
+
 ---
 
 ❓ **Q34** - **The spoil animation** (Q21): the shell pops out of the snail, arcs over to the person who gets it, then shrinks into a small Bag icon by their HP bar, with "+1 Green snail shell" over their head. Everyone in the map room sees it fly to that person.
 
 ➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
 
 ---
 
@@ -380,11 +390,15 @@ Leave takes you to the Garden at once, just like walking back through the entran
 
 ➡️ Yes.
 
+_Status:_ ✅ **Yes** (round 4).
+
 ---
 
 ❓ **Q36** - **MP and blue potions**: blue potions restore MP, but nothing uses MP until skills (PR 8). Should PR 1 already show an MP bar?
 
 ➡️ No. The MP bar arrives with skills. PR 4 adds both potion slots, but the blue potion is only sold once skills exist, so nobody buys something useless.
+
+_Status:_ ✅ **Yes** (round 4).
 
 ---
 
@@ -392,10 +406,12 @@ Leave takes you to the Garden at once, just like walking back through the entran
 
 ➡️ Behind the Notice board, facing the Garden, with "Wilfred Teh · Weapons & armour" over him.
 
+_Status:_ ✅ **Yes, simpler** (round 4): "just \"Wilfred Teh\" with a sword icon or something is fine". The label is his name with a sword icon.
+
 ## Next agent: start here
 
-1. **Get round 4 answered first.** Q30 to Q37 are open. Don't build on a recommendation Daniel hasn't accepted. Rounds 1 to 3 are settled.
-2. **Then the next round.** Likely: what Wilfred sells and for how many coins (PR 3); The Plains 2 and 3 monsters' numbers (PR 5). Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
+2. **Grill again before the later PRs.** Still open, and only needed for their own PRs: what Wilfred sells and for how many coins (PR 3); potion prices and strength (PR 4); The Plains 2 and 3 monsters' numbers (PR 5); classes (PR 6). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
 3. **The PR split (Q1, accepted):**
    1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap (Q23). The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
    2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).
