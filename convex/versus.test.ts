@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { countVersus } from "./versus";
+import { currentStaffYear } from "./model";
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -79,5 +80,27 @@ describe("head to head", () => {
     expect(await asUser(t, ANNA).query(api.versus.headToHead, { memberId: ben })).toBeNull();
     await asUser(t, BEN).mutation(api.world.leave, {});
     expect(await asUser(t, ANNA).query(api.versus.headToHead, { memberId: ben })).toBeNull();
+  });
+
+  test("by staff profile for someone not in the World, their Café record too; nothing when blocked or no one is named", async () => {
+    const t = newConvex();
+    const anna = await join(t, ANNA);
+    const ben = await t.run((ctx) => ctx.db.insert("staffProfiles", { email: BEN, name: "Ben", year: currentStaffYear() }));
+    await t.run(async (ctx) => {
+      await countVersus(ctx, ANNA, BEN, "mahjong", { winner: BEN });
+      await ctx.db.insert("cafeRecords", { email: BEN, kind: "ticTacToe", wins: 3, losses: 1, draws: 0 });
+    });
+    expect(await asUser(t, ANNA).query(api.versus.headToHead, { profileId: ben })).toEqual({
+      games: [{ game: "mahjong", played: 1, mine: 0, theirs: 1, draws: 0 }],
+      earlierCafe: null,
+    });
+    expect(await asUser(t, ANNA).query(api.cafeGames.record, { profileId: ben })).toEqual([{ kind: "ticTacToe", wins: 3, losses: 1, draws: 0 }]);
+    expect(await asUser(t, ANNA).query(api.versus.headToHead, {})).toBeNull();
+    expect(await asUser(t, ANNA).query(api.cafeGames.record, {})).toEqual([]);
+    // Ben, back in the World, blocks Anna; his profile shows her nothing either.
+    await join(t, BEN);
+    await asUser(t, BEN).mutation(api.world.block, { memberId: anna });
+    expect(await asUser(t, ANNA).query(api.versus.headToHead, { profileId: ben })).toBeNull();
+    expect(await asUser(t, ANNA).query(api.cafeGames.record, { profileId: ben })).toEqual([]);
   });
 });
