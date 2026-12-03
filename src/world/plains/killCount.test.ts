@@ -17,4 +17,9 @@ describe("the phone's count of kills not saved yet", () => {
     expect(killsAfterSave(was, 1, undefined)).toEqual({ ...was, unsaved: 2 });
     expect(killsAfterSave(was, 5, undefined)).toEqual({ unsaved: 0, unsavedBy: {}, lastAt: 9 });
   });
+
+  test("an old visit's save, which the room reports as no kills, leaves this visit's count alone", () => {
+    const was = { unsaved: 3, unsavedBy: { "blue-snail": 2, "red-snail": 1 }, lastAt: 9 };
+    expect(killsAfterSave(was, 0, {})).toEqual(was);
+  });
 });

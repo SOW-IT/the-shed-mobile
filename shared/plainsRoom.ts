@@ -85,9 +85,12 @@ export type ServerMessage =
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number };
 
-const batchOf = (sent: Claim) => ({ batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} });
+const batchOf = (sent: Claim, thisVisit: boolean) =>
+  thisVisit
+    ? { batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} }
+    : { batchExp: 0, batchKills: 0, batchKillsBy: {}, batchSpoils: {}, batchGear: {} };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number };
 
 const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
@@ -250,7 +253,8 @@ export class PlainsRoom<Conn> {
     setAutoLock(this.field, userId, autoLock);
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
-    const fresh = { name: joined.name, look: joined.look, batch: Math.max(joined.batch, left?.batch ?? 0), pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
+    const batch = Math.max(joined.batch, left?.batch ?? 0);
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions });
@@ -397,9 +401,10 @@ export class PlainsRoom<Conn> {
           this.haltIfIdle();
         }
         const conn = [...this.players].find(([, p]) => p === player)?.[0];
+        const thisVisit = sent.batch >= player.visitFrom;
         if (saved === "rejected") {
           const f = this.field?.fighters[player.id];
-          if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, ...batchOf(sent) });
+          if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
           return;
         }
         player.bag = bagOf(saved.spoils);
@@ -413,7 +418,7 @@ export class PlainsRoom<Conn> {
           f.level = expected.level;
           f.exp = expected.exp;
         }
-        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent) });
+        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
       });
   }
 
