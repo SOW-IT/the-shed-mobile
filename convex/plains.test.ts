@@ -283,6 +283,36 @@ describe("HP between maps and the fountain", () => {
     expect((await profileRow(t))?.restSince).toBeGreaterThan(walkStarted);
   });
 
+  test("a walk that ends by the fountain but goes out of reach on the way settles the rest and starts it again on arrival", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince ?? Number.NaN;
+    vi.setSystemTime(restSince + 25_000);
+    const now = Date.now();
+    await anna.mutation(api.world.move, { toX: 1, toZ: -1.5, path: [{ x: 0, z: 3 }] });
+    const row = await profileRow(t);
+    expect(row?.hp).toBe(28);
+    expect(row?.restSince).toBeGreaterThan(now);
+  });
+
+  test("changing your mind on the way to the fountain moves the rest to the new arrival", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const first = (await profileRow(t))?.restSince ?? Number.NaN;
+    later(500);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -3.5 });
+    const second = (await profileRow(t))?.restSince ?? Number.NaN;
+    expect(second).not.toBe(first);
+    expect(second).toBeGreaterThan(Date.now());
+    expect((await profileRow(t))?.hp).toBe(20);
+  });
+
   test("coming back to the fountain after leaving starts the rest again", async () => {
     const { t, anna, save } = await inThePlains();
     await save({ ...claim(1), hp: 20 });

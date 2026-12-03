@@ -71,11 +71,11 @@ const Stats = ({ level, worn, hp }: { level: number; worn: Equipped; hp: number 
   );
 };
 
-export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, potionsNow, hpNow: hpInMap }: { readOnly?: boolean; inMap?: boolean; unsaved?: Loot; potionsNow?: Potions; hpNow?: number }) => {
+export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock }: { readOnly?: boolean; inMap?: boolean; unsaved?: Loot; potionsNow?: Potions; hpNow?: number; clock?: () => number }) => {
   const mine = useQuery(api.plains.mine);
   const { level, owned: saved, worn } = fieldsOf(mine);
   const owned = withLoot(saved, unsaved.gear);
-  const restingHp = useHealingHp(!mine || !("hp" in mine) ? {} : mine, maxHp(level));
+  const restingHp = useHealingHp(!mine || !("hp" in mine) ? {} : mine, maxHp(level), clock);
   const { send, busy, error } = useEquip();
   const spoils = Object.entries(withLoot(mine?.spoils, unsaved.spoils)).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
   const locked = readOnly || inMap;

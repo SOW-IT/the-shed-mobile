@@ -3,10 +3,10 @@ import type { Rest } from "@shared/plainsFountain";
 import { hud, plains as colours } from "../palette";
 import { useHealingHp } from "./useHealingHp";
 
-export type FountainRest = Rest & { most: number };
+export type FountainRest = Rest & { most: number; clock: () => number };
 
 export const FountainHp = ({ x, y, rest }: { x: number; y: number; rest: FountainRest }) => {
-  const hp = useHealingHp(rest, rest.most);
+  const hp = useHealingHp(rest, rest.most, rest.clock);
   return (
     <View pointerEvents="none" style={[styles.pill, { left: x - 60, top: y - 34 }]} accessible accessibilityLabel={`Resting at the fountain, ${hp} of ${rest.most} HP`} testID="fountain-hp">
       <Text style={styles.heart}>♥</Text>
