@@ -147,7 +147,9 @@ describe("the deploy chain's workflows", () => {
     const text = workflow("eas-update.yml");
     expect(text).toMatch(/^ {2}convex:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/convex-deploy\.yml\n/m);
     expect(text).toMatch(/^ {2}bundle:\n {4}needs: check\n/m);
-    expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, convex, bundle\]\n/m);
+    expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, convex, bundle, plains\]\n/m);
+    expect(text).toMatch(/^ {2}plains:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/plains-deploy\.yml\n {4}with:\n.*\n {6}environment: production\n/m);
+    expect(text).toMatch(/if \[ "\$PLAINS" != "deployed" \]; then/);
     // Only "deployed" lets the publish through.
     expect(text).toMatch(/case "\$CONVEX" in\n\s+deployed\) ;;/);
     expect(text).toContain("--skip-bundler --input-dir update-production");

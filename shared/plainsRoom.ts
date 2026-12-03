@@ -1,0 +1,290 @@
+import {
+  addFighter,
+  advance,
+  gainExp,
+  isPlainsMap,
+  lockOn,
+  newField,
+  newFighter,
+  NOTHING_PENDING,
+  pendingAfter,
+  PLAINS,
+  removeFighter,
+  saveDue,
+  setAutoLock,
+  steer,
+  STEP_MS,
+  type Claim,
+  type Field,
+  type FieldEvent,
+  type Fighter,
+  type Monster,
+  type Pending,
+  type PlainsMap,
+} from "./plains";
+import type { Look } from "./world";
+
+export const ROOM_CAP = 20;
+export const BROADCAST_EVERY = 2;
+
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number> };
+export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number> };
+
+type RoomDeps<Conn> = {
+  now: () => number;
+  every: (ms: number, run: () => void) => unknown;
+  stop: (timer: unknown) => void;
+  send: (conn: Conn, message: ServerMessage) => void;
+  close: (conn: Conn, reason: string) => void;
+  verify: (token: string) => Promise<string | null>;
+  join: (userId: string) => Promise<Joined | null>;
+  save: (userId: string, map: PlainsMap, claim: Claim) => Promise<Saved | null>;
+  seed: () => number;
+};
+
+export type Stick = { x: number; z: number };
+
+export type ClientMessage =
+  | { t: "hello"; token: string; autoLock?: boolean }
+  | { t: "input"; stick: Stick | null; attack: boolean }
+  | { t: "walk"; to: Stick }
+  | { t: "lock"; monster: number | null }
+  | { t: "auto"; on: boolean }
+  | { t: "leave"; fled: boolean };
+
+export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> & {
+  name: string;
+  look: Look;
+};
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
+
+export type ServerMessage =
+  | { t: "welcome"; you: string; now: number; bag: number }
+  | { t: "full" }
+  | { t: "denied" }
+  | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
+  | { t: "saved"; level: number; exp: number; bag: number };
+
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; lastSaveAt: number; bag: number };
+
+const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
+
+const parse = (data: string): ClientMessage | null => {
+  try {
+    const message = JSON.parse(data) as { t?: unknown };
+    return typeof message === "object" && message !== null && typeof message.t === "string" ? (message as ClientMessage) : null;
+  } catch {
+    return null;
+  }
+};
+
+const finite = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+const stickOf = (stick: unknown): Stick | null => {
+  if (!stick || typeof stick !== "object") return null;
+  const { x, z } = stick as { x?: unknown; z?: unknown };
+  if (!finite(x) || !finite(z)) return null;
+  const length = Math.hypot(x as number, z as number);
+  return length > 1 ? { x: (x as number) / length, z: (z as number) / length } : { x: x as number, z: z as number };
+};
+
+const spotOf = (spot: unknown): Stick | null => {
+  if (!spot || typeof spot !== "object") return null;
+  const { x, z } = spot as { x?: unknown; z?: unknown };
+  return finite(x) && finite(z) ? { x: x as number, z: z as number } : null;
+};
+
+export class PlainsRoom<Conn> {
+  readonly map: PlainsMap;
+  private readonly deps: RoomDeps<Conn>;
+  private field: Field | null = null;
+  private timer: unknown = null;
+  private steps = 0;
+  private events: FieldEvent[] = [];
+  private readonly players = new Map<Conn, Player>();
+  private readonly waiting = new Set<Conn>();
+  private saving: Promise<unknown> = Promise.resolve();
+
+  constructor(map: PlainsMap, deps: RoomDeps<Conn>) {
+    this.map = map;
+    this.deps = deps;
+  }
+
+  get current(): Field | null {
+    return this.field;
+  }
+
+  get ticking() {
+    return this.timer !== null;
+  }
+
+  get people() {
+    return this.players.size;
+  }
+
+  get settled() {
+    return this.saving;
+  }
+
+  open(conn: Conn) {
+    this.waiting.add(conn);
+  }
+
+  async message(conn: Conn, data: string) {
+    const message = parse(data);
+    if (!message) return;
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false);
+    const player = this.players.get(conn);
+    const field = this.field;
+    if (!player || !field) return;
+    if (message.t === "input") steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null });
+    else if (message.t === "walk") {
+      const to = spotOf(message.to);
+      if (to) steer(field, player.id, { walkTo: to, stick: null });
+    } else if (message.t === "lock") {
+      lockOn(field, player.id, typeof message.monster === "number" ? message.monster : null);
+      steer(field, player.id, { walkTo: null });
+    } else if (message.t === "auto") setAutoLock(field, player.id, message.on === true);
+    else if (message.t === "leave") {
+      if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
+      this.flush(player);
+      this.drop(conn);
+      this.deps.close(conn, "left");
+    }
+  }
+
+  closed(conn: Conn) {
+    this.waiting.delete(conn);
+    const player = this.players.get(conn);
+    if (player) this.flush(player);
+    this.drop(conn);
+  }
+
+  private async hello(conn: Conn, token: string, autoLock: boolean) {
+    if (!this.waiting.has(conn)) return;
+    this.waiting.delete(conn);
+    const userId = typeof token === "string" ? await this.deps.verify(token) : null;
+    const joined = userId ? await this.deps.join(userId) : null;
+    if (!userId || !joined) {
+      this.deps.send(conn, { t: "denied" });
+      this.deps.close(conn, "denied");
+      return;
+    }
+    for (const [other, player] of this.players) {
+      if (player.id !== userId) continue;
+      this.flush(player);
+      this.drop(other);
+      this.deps.close(other, "replaced");
+    }
+    if (this.players.size >= ROOM_CAP) {
+      this.deps.send(conn, { t: "full" });
+      this.deps.close(conn, "full");
+      return;
+    }
+    const now = this.deps.now();
+    if (!this.field) this.field = newField(this.map, now, this.deps.seed());
+    addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now));
+    setAutoLock(this.field, userId, autoLock);
+    const bag = bagOf(joined.spoils);
+    this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, lastSaveAt: now, bag });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag });
+    this.start();
+  }
+
+  private drop(conn: Conn) {
+    const player = this.players.get(conn);
+    this.players.delete(conn);
+    if (player && this.field) removeFighter(this.field, player.id);
+    if (this.players.size === 0) this.halt();
+  }
+
+  private start() {
+    if (this.timer !== null) return;
+    this.timer = this.deps.every(STEP_MS, () => this.tick());
+  }
+
+  private halt() {
+    if (this.timer !== null) this.deps.stop(this.timer);
+    this.timer = null;
+    this.field = null;
+    this.events = [];
+    this.steps = 0;
+  }
+
+  tick() {
+    const field = this.field;
+    if (!field) return;
+    const now = this.deps.now();
+    const events = advance(field, now);
+    this.events.push(...events);
+    for (const player of this.players.values()) {
+      if (events.length > 0) player.pending = pendingAfter(player.pending, events, player.id);
+      if (saveDue(player.pending, player.lastSaveAt, now)) this.flush(player);
+    }
+    this.steps += 1;
+    if (this.steps % BROADCAST_EVERY !== 0 && events.length === 0) return;
+    const message: ServerMessage = { t: "state", now: field.now, fighters: this.seenFighters(field), monsters: field.monsters.map(seenMonster), events: this.events };
+    this.events = [];
+    for (const conn of this.players.keys()) this.deps.send(conn, message);
+  }
+
+  private seenFighters(field: Field): SeenFighter[] {
+    const seen: SeenFighter[] = [];
+    for (const player of this.players.values()) {
+      const f = field.fighters[player.id];
+      if (!f) continue;
+      seen.push({
+        id: f.id,
+        x: f.x,
+        z: f.z,
+        heading: f.heading,
+        walking: f.walking,
+        level: f.level,
+        exp: f.exp,
+        hp: f.hp,
+        swingAt: f.swingAt,
+        guardUntil: f.guardUntil,
+        lockedOn: f.lockedOn,
+        portalSince: f.portalSince,
+        dead: f.dead,
+        name: player.name,
+        look: player.look,
+      });
+    }
+    return seen;
+  }
+
+  private flush(player: Player) {
+    const claim = player.pending;
+    if (claim.kills === 0 && !claim.died && !claim.levelled && !claim.fled) return;
+    player.pending = NOTHING_PENDING;
+    player.lastSaveAt = this.deps.now();
+    player.batch += 1;
+    const sent: Claim = { batch: player.batch, exp: claim.exp, kills: claim.kills, spoils: claim.spoils, died: claim.died, fled: claim.fled };
+    this.saving = this.saving
+      .then(() => this.deps.save(player.id, this.map, sent))
+      .then((saved) => {
+        if (!saved) return;
+        player.bag = bagOf(saved.spoils);
+        const conn = [...this.players].find(([, p]) => p === player)?.[0];
+        const f = this.field?.fighters[player.id];
+        if (f && !f.dead) {
+          const expected = gainExp(saved, player.pending.exp);
+          f.level = expected.level;
+          f.exp = expected.exp;
+        }
+        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag });
+      })
+      .catch(() => undefined);
+  }
+}
+
+const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, heading: m.heading, moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt });
+
+export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;
+
+export const parseRoomPath = (path: string): { map: PlainsMap; copy: number } | null => {
+  const match = /^\/rooms\/([a-z0-9]+)\/(\d{1,3})$/.exec(path);
+  if (!match || !isPlainsMap(match[1])) return null;
+  const copy = Number(match[2]);
+  return copy >= 1 ? { map: match[1], copy } : null;
+};

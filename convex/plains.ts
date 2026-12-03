@@ -1,8 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, isPlainsMap, PLAINS, START_CREDIT_MINUTES, type Claim } from "../shared/plains";
-import { Ctx, optionalEmail, requireEmail } from "./model";
+import { shortName } from "../shared/names";
+import { Ctx, optionalEmail } from "./model";
+import { memberByEmail } from "./world";
+import { worldLookValidator } from "./worldData";
 
 const profileOf = (ctx: Ctx, email: string) =>
   ctx.db
@@ -59,19 +62,44 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   return { level: next.level, exp: next.exp, batch: next.batch, lost: after.lost, spoils };
 };
 
-export const save = mutation({
-  args: {
-    map: v.string(),
-    batch: v.number(),
-    exp: v.number(),
-    kills: v.number(),
-    spoils: v.record(v.string(), v.number()),
-    died: v.boolean(),
-    fled: v.optional(v.boolean()),
-  },
-  returns: v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()) }),
-  handler: async (ctx, { map, ...claim }) => {
-    const email = await requireEmail(ctx);
+const claimArgs = {
+  batch: v.number(),
+  exp: v.number(),
+  kills: v.number(),
+  spoils: v.record(v.string(), v.number()),
+  died: v.boolean(),
+  fled: v.optional(v.boolean()),
+};
+
+const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()) });
+
+const emailOfUser = async (ctx: Ctx, userId: string) => {
+  const id = ctx.db.normalizeId("users", userId);
+  const user = id ? await ctx.db.get("users", id) : null;
+  return user?.email?.toLowerCase() ?? null;
+};
+
+export const saveFor = internalMutation({
+  args: { userId: v.string(), map: v.string(), ...claimArgs },
+  returns: v.union(savedResult, v.null()),
+  handler: async (ctx, { userId, map, ...claim }) => {
+    const email = await emailOfUser(ctx, userId);
+    if (!email) return null;
     return await saveMilestone(ctx, email, map, claim, Date.now());
+  },
+});
+
+export const joinFor = internalQuery({
+  args: { userId: v.string(), map: v.string() },
+  returns: v.union(v.object({ name: v.string(), look: worldLookValidator, level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()) }), v.null()),
+  handler: async (ctx, { userId, map }) => {
+    if (!isPlainsMap(map)) return null;
+    const email = await emailOfUser(ctx, userId);
+    if (!email) return null;
+    const member = await memberByEmail(ctx, email);
+    if (!member || member.place !== map) return null;
+    const row = await profileOf(ctx, email);
+    const progress = row ? { level: row.level, exp: row.exp, batch: row.batch, spoils: row.spoils } : FRESH;
+    return { name: shortName(member.name), look: member.look, ...progress };
   },
 });

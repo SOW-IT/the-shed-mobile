@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import {
   addFighter,
@@ -31,6 +32,18 @@ const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProfiles").unique());
 
+const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
+
+type Sent = { map: string; batch: number; exp: number; kills: number; spoils: Record<string, number>; died: boolean; fled?: boolean };
+
+const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
+
+const saveOrThrow = async (save: ReturnType<typeof saver>, sent: Sent) => {
+  const saved = await save(sent);
+  if (!saved) throw new Error("the save was refused");
+  return saved;
+};
+
 const inThePlains = async () => {
   const t = newConvex();
   const anna = asUser(t, ANNA);
@@ -38,7 +51,8 @@ const inThePlains = async () => {
   const went = await anna.mutation(api.world.travel, { to: "plains1" });
   expect(went).toMatchObject({ ok: true, place: "plains1" });
   later(60_000);
-  return { t, anna };
+  const userId = await userFor(t, ANNA);
+  return { t, anna, userId, save: saver(t, userId) };
 };
 
 const claim = (batch: number, extra: Partial<{ map: string; exp: number; kills: number; spoils: Record<string, number>; died: boolean }> = {}) => ({
@@ -74,38 +88,38 @@ describe("your progress", () => {
   });
 
   test("a batch is saved once, and a resent one changes nothing", async () => {
-    const { t, anna } = await inThePlains();
-    const saved = await anna.mutation(api.plains.save, claim(1, { exp: 60, kills: 30, spoils: { "green-snail-shell": 1 } }));
+    const { t, anna, save } = await inThePlains();
+    const saved = await save(claim(1, { exp: 60, kills: 30, spoils: { "green-snail-shell": 1 } }));
     expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 } });
     const row = await profileRow(t);
     expect(row).toMatchObject({ level: 2, exp: 10, kills: 30, deaths: 0, batch: 1 });
     later(1000);
-    expect(await anna.mutation(api.plains.save, claim(1, { exp: 60, kills: 30 }))).toMatchObject({ level: 2, exp: 10, batch: 1 });
+    expect(await save(claim(1, { exp: 60, kills: 30 }))).toMatchObject({ level: 2, exp: 10, batch: 1 });
     expect(await profileRow(t)).toEqual(row);
     expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 } });
   });
 
   test("a death halves the EXP towards the next level and is counted", async () => {
-    const { t, anna } = await inThePlains();
-    await anna.mutation(api.plains.save, claim(1, { exp: 40, kills: 20 }));
+    const { t, save } = await inThePlains();
+    await save(claim(1, { exp: 40, kills: 20 }));
     later(30_000);
-    expect(await anna.mutation(api.plains.save, claim(2, { exp: 2, kills: 1, died: true }))).toMatchObject({ level: 1, exp: 21, lost: 21 });
+    expect(await save(claim(2, { exp: 2, kills: 1, died: true }))).toMatchObject({ level: 1, exp: 21, lost: 21 });
     expect(await profileRow(t)).toMatchObject({ deaths: 1, kills: 21 });
   });
 
   test("leaving by the exit costs a tenth of the EXP towards the next level, but not on top of a death", async () => {
-    const { t, anna } = await inThePlains();
-    await anna.mutation(api.plains.save, claim(1, { exp: 40, kills: 20 }));
+    const { t, save } = await inThePlains();
+    await save(claim(1, { exp: 40, kills: 20 }));
     later(30_000);
-    expect(await anna.mutation(api.plains.save, { ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 36, lost: 4 });
+    expect(await save({ ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 36, lost: 4 });
     later(30_000);
-    expect(await anna.mutation(api.plains.save, { ...claim(3, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 19, lost: 19 });
+    expect(await save({ ...claim(3, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 19, lost: 19 });
     expect(await profileRow(t)).toMatchObject({ exp: 19, deaths: 1 });
   });
 
   test("more than the map could give in the time is cut back", async () => {
-    const { t, anna } = await inThePlains();
-    await anna.mutation(api.plains.save, claim(1, { exp: 5000, kills: 5000, spoils: { "green-snail-shell": 5000 } }));
+    const { t, save } = await inThePlains();
+    await save(claim(1, { exp: 5000, kills: 5000, spoils: { "green-snail-shell": 5000 } }));
     expect(await profileRow(t)).toMatchObject({
       kills: PLAINS.plains1.maxKillsPerMinute,
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
@@ -114,12 +128,26 @@ describe("your progress", () => {
     });
   });
 
-  test("only a signed-in person can save, and only for a map in the fields", async () => {
+  test("only the room saves: an unknown user saves nothing, and only for a map in the fields", async () => {
     const t = newConvex();
-    await expect(t.mutation(api.plains.save, claim(1, { exp: 2, kills: 1 }))).rejects.toThrow(/sign in/);
-    const anna = asUser(t, ANNA);
-    await expect(anna.mutation(api.plains.save, claim(1, { map: "garden", exp: 2, kills: 1 }))).rejects.toThrow(/isn't a map/);
-    expect(await anna.mutation(api.plains.save, claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 1, exp: 2 });
+    const userId = await userFor(t, ANNA);
+    const save = saver(t, userId);
+    await expect(save(claim(1, { map: "garden", exp: 2, kills: 1 }))).rejects.toThrow(/isn't a map/);
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 1, exp: 2 });
+    expect(await t.mutation(internal.plains.saveFor, { userId: "nobody", ...claim(2, { exp: 2, kills: 1 }) })).toBeNull();
+  });
+
+  test("joining a room needs someone who is in that map of the World", async () => {
+    const { t, userId } = await inThePlains();
+    const joined = await t.query(internal.plains.joinFor, { userId, map: "plains1" });
+    expect(joined).toMatchObject({ level: 1, exp: 0, batch: 0, spoils: {} });
+    expect(joined?.name.length).toBeGreaterThan(0);
+    expect(await t.query(internal.plains.joinFor, { userId, map: "garden" })).toBeNull();
+    expect(await t.query(internal.plains.joinFor, { userId: "nobody", map: "plains1" })).toBeNull();
+    const stranger = await userFor(t, "stranger@sow.org.au");
+    expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
+    await saver(t, userId)(claim(1, { exp: 60, kills: 30 }));
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
   });
 });
 
@@ -132,7 +160,7 @@ describe("Convex budget in the Plains", () => {
   };
 
   test("an hour of fighting at the fastest a bot manages costs about 1 save a minute, and every EXP reaches Convex", async () => {
-    const { t, anna } = await inThePlains();
+    const { t, anna, save } = await inThePlains();
     const writes = { saves: 0, travel: 1 };
     const minutes = 60;
     const start = Date.now();
@@ -164,7 +192,7 @@ describe("Convex budget in the Plains", () => {
         if (!saveDue(pending, lastSaveAt, at)) continue;
         vi.setSystemTime(at);
         batch += 1;
-        const saved = await anna.mutation(api.plains.save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
+        const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
         writes.saves += 1;
         level = saved.level;
         exp = saved.exp;
@@ -178,7 +206,7 @@ describe("Convex budget in the Plains", () => {
       if (!saveDue(pending, lastSaveAt, at)) continue;
       vi.setSystemTime(at);
       batch += 1;
-      const saved = await anna.mutation(api.plains.save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
+      const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, died: pending.died });
       writes.saves += 1;
       level = saved.level;
       exp = saved.exp;

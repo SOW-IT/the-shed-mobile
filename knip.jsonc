@@ -8,7 +8,8 @@
     "scripts/*.{mjs,sh}",
     "scripts/verify/checks/*.mjs",
     "babel.config.js",
-    "fingerprint.config.js"
+    "fingerprint.config.js",
+    "plains-server/src/index.ts"
   ],
   // verify writes its run files (settle.js and others) under .verify, which git ignores.
   "ignore": [".verify/**"],

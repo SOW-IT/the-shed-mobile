@@ -141,3 +141,11 @@ jobs:
           npx convex deploy
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY_DEV }}
+
+  plains:
+    needs: deploy
+    uses: ./.github/workflows/plains-deploy.yml
+    with:
+      sha: ${{ github.event.workflow_run.head_sha || github.sha }}
+      environment: dev
+    secrets: inherit

@@ -90,6 +90,15 @@ jobs:
       sha: ${{ needs.check.outputs.sha }}
     secrets: inherit
 
+  plains:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    uses: ./.github/workflows/plains-deploy.yml
+    with:
+      sha: ${{ needs.check.outputs.sha }}
+      environment: production
+    secrets: inherit
+
   # The slow part, while Convex deploys: what `eas update` runs itself
   # (eas-cli 27.11.0, build/project/publish.js), with the EAS environment's
   # variables and no .env files.
@@ -143,7 +152,7 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: [check, convex, bundle]
+    needs: [check, convex, bundle, plains]
     # Runs when the bundle or the deploy failed too, to fail clearly.
     if: ${{ always() && needs.check.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
@@ -157,6 +166,7 @@ jobs:
         env:
           CONVEX: ${{ needs.convex.outputs.outcome }}
           BUNDLE: ${{ needs.bundle.result }}
+          PLAINS: ${{ needs.plains.outputs.outcome }}
         run: |
           case "$CONVEX" in
             deployed) ;;
@@ -177,6 +187,12 @@ jobs:
               exit 1
               ;;
           esac
+          if [ "$PLAINS" != "deployed" ]; then
+            echo "::error title=Update not published::The Plains room didn't deploy for ${DEPLOYED_SHA:0:7} (${PLAINS:-not run}), so its update wasn't published and phones stay on the last release. Prod Convex has the commit, which a Convex change must allow. Run Plains Deploy (production), then EAS Update from main."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "report=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$BUNDLE" != "success" ]; then
             echo "::error title=Update not published::The bundle wasn't exported (${BUNDLE}). Prod Convex has ${DEPLOYED_SHA:0:7} while phones keep the last release, which a Convex change must allow (AGENTS.md, \"Old apps keep working\"). Run EAS Update from main."
             echo "publish=false" >> "$GITHUB_OUTPUT"

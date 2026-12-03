@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api } from "./_generated/api";
+import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { signedHeaders } from "../shared/plainsSignature";
+
+const ANNA = "anna@sow.org.au";
+const SECRET = "room-secret";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(PINNED_NOW);
+  process.env.PLAINS_SERVER_SECRET = SECRET;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  delete process.env.PLAINS_SERVER_SECRET;
+});
+
+const post = async (t: T, path: string, body: unknown, secret = SECRET) => {
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  const res = await t.fetch(path, { method: "POST", headers: await signedHeaders(secret, text, Date.now()), body: text });
+  return { status: res.status, body: (await res.json()) as unknown };
+};
+
+const annaInThePlains = async () => {
+  const t = newConvex();
+  const anna = asUser(t, ANNA);
+  await anna.mutation(api.world.join, {});
+  await anna.mutation(api.world.travel, { to: "plains1" });
+  vi.setSystemTime(Date.now() + 60_000);
+  const userId = await t.run(async (ctx) => await ctx.db.insert("users", { email: ANNA }));
+  return { t, userId };
+};
+
+describe("the room's way into Convex", () => {
+  test("a signed join gives the person's name, look and progress", async () => {
+    const { t, userId } = await annaInThePlains();
+    const joined = await post(t, "/plains/join", { userId, map: "plains1" });
+    expect(joined.status).toBe(200);
+    expect(joined.body).toMatchObject({ level: 1, exp: 0, batch: 0, spoils: {} });
+    expect(Object.keys(joined.body as object)).toEqual(expect.arrayContaining(["name", "look"]));
+    expect((await post(t, "/plains/join", { userId, map: "garden" })).body).toBeNull();
+  });
+
+  test("a signed milestone is saved once", async () => {
+    const { t, userId } = await annaInThePlains();
+    const milestone = { userId, map: "plains1", batch: 1, exp: 60, kills: 30, spoils: { "green-snail-shell": 1 }, died: false };
+    expect(await post(t, "/plains/milestone", milestone)).toEqual({ status: 200, body: { level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 } } });
+    expect((await post(t, "/plains/milestone", milestone)).body).toMatchObject({ batch: 1, exp: 10 });
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, exp: 0, kills: 0, spoils: {}, fled: true })).body).toMatchObject({ batch: 2, exp: 9, lost: 1 });
+  });
+
+  test("anything unsigned, signed with another secret, or badly shaped is refused", async () => {
+    const { t, userId } = await annaInThePlains();
+    const milestone = { userId, map: "plains1", batch: 1, exp: 60, kills: 30, spoils: {}, died: false };
+    expect((await post(t, "/plains/milestone", milestone, "forged")).status).toBe(401);
+    expect((await post(t, "/plains/join", { userId, map: "plains1" }, "forged")).status).toBe(401);
+    const unsigned = await t.fetch("/plains/join", { method: "POST", body: JSON.stringify({ userId, map: "plains1" }) });
+    expect(unsigned.status).toBe(401);
+    expect((await post(t, "/plains/join", "not json")).status).toBe(401);
+    expect((await post(t, "/plains/join", "5")).status).toBe(401);
+    expect((await post(t, "/plains/join", { userId: 5, map: "plains1" })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, exp: -1 })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, spoils: { shell: "lots" } })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, spoils: null })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, died: "no" })).status).toBe(400);
+    delete process.env.PLAINS_SERVER_SECRET;
+    expect((await post(t, "/plains/join", { userId, map: "plains1" })).status).toBe(401);
+  });
+});

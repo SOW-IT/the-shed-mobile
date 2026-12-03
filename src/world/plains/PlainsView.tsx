@@ -3,14 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { expToNext, fleeCost, HIT_AT_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, SPAWN_MS, SWING_MS, type Fighter, type Monster, type PlainsMap } from "@shared/plains";
+import { expToNext, fleeCost, HIT_AT_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, SPAWN_MS, SWING_MS, type PlainsMap } from "@shared/plains";
+import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
 import { garden, hud, plains as colours } from "../palette";
 import { plainsCamera, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
 import { useWorldSetting, WORLD_SETTINGS } from "../settings";
-import { ME, usePlainsField, type FieldView } from "./usePlainsField";
+import { usePlainsRoom, type FieldView } from "./usePlainsRoom";
 import { Air, Ground, plantsAt } from "./Scenery";
 import { WorldMapCard } from "./WorldMapCard";
 
@@ -20,7 +21,7 @@ const SNAIL_DYING_ART = require("../../../assets/images/plains/green-snail-dying
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
-const ART: Record<Monster["kind"], { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number }> = {
+const ART: Record<SeenMonster["kind"], { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number }> = {
   "green-snail": { source: SNAIL_ART, dying: SNAIL_DYING_ART, aspect: 229 / 256, width: 0.95 },
 };
 
@@ -66,7 +67,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
-  const game = usePlainsField(map, leave, autoLockSetting === "on");
+  const game = usePlainsRoom(map, leave, autoLockSetting === "on");
   const { view, setStick, setAttack, walkTo, lockOnto, flush, leaveEarly } = game;
   const leaveBy = (then: () => void) => {
     if (leavingRef.current) return;
@@ -87,7 +88,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   const me = view?.me;
   const cam: PlainsCamera | null = size.width > 0 && me ? plainsCamera(size.width, size.height, me) : null;
   const camRef = useRef(cam);
-  const monstersRef = useRef<Monster[]>([]);
+  const monstersRef = useRef<SeenMonster[]>([]);
   useEffect(() => {
     camRef.current = cam;
     monstersRef.current = view?.monsters ?? [];
@@ -160,7 +161,7 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
   const monsterAt = useCallback((x: number, y: number) => {
     const view = camRef.current;
     if (!view) return null;
-    let best: Monster | null = null;
+    let best: SeenMonster | null = null;
     let bestGap = 0.9 * view.k;
     for (const m of monstersRef.current) {
       const foot = view.project([m.x, 0, m.z]);
@@ -371,6 +372,20 @@ export const PlainsView = ({ map, look, onLeave, onExit, chatLog }: Props) => {
           </View>
         </View>
       ) : null}
+      {game.status === "denied" ? (
+        <View style={styles.scrim} testID="plains-denied">
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{`${PLAINS[map].title} isn't open to you right now.`}</Text>
+            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={onLeave}>
+              <Text style={styles.cardButtonText}>Back to the Garden</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : game.status !== "in" && !game.defeated ? (
+        <View style={styles.connecting} pointerEvents="none" testID="plains-connecting">
+          <Text style={styles.cardBody}>{game.status === "offline" ? "Reconnecting…" : "Joining the field…"}</Text>
+        </View>
+      ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
       {askLeave ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -445,7 +460,8 @@ const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; vi
   }
   things.push(...plantsAt(cam, now));
   for (const m of view.monsters) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} locked={view.me.lockedOn === m.id} /> });
-  things.push({ z: view.me.z, node: <FighterView key={ME} cam={cam} fighter={view.me} look={look} now={now} /> });
+  for (const other of view.others) things.push({ z: other.z, node: <FighterView key={other.id} cam={cam} fighter={other} look={other.look} now={now} name={other.name} /> });
+  things.push({ z: view.me.z, node: <FighterView key={view.me.id} cam={cam} fighter={view.me} look={look} now={now} name={null} /> });
   things.sort((a, b) => a.z - b.z);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -468,7 +484,7 @@ const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; vi
   );
 };
 
-const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster: Monster; now: number; locked: boolean }) => {
+const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster: SeenMonster; now: number; locked: boolean }) => {
   const spec = MONSTERS[monster.kind];
   const art = ART[monster.kind];
   const foot = cam.project([monster.x, 0, monster.z]);
@@ -509,7 +525,7 @@ const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster
   );
 };
 
-const FighterView = ({ cam, fighter, look, now }: { cam: PlainsCamera; fighter: Fighter; look: Look; now: number }) => {
+const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null }) => {
   const [deadAt, setDeadAt] = useState<number | null>(null);
   const [anchor, setAnchor] = useState<{ swingAt: number; x: number; z: number; side: number } | null>(null);
   if (fighter.dead && deadAt === null) setDeadAt(now);
@@ -542,11 +558,12 @@ const FighterView = ({ cam, fighter, look, now }: { cam: PlainsCamera; fighter: 
           transform: [{ rotate: `${fall * 90 * side}deg` }],
         },
       ]}
-      testID="plains-me"
+      testID={name ? "plains-other" : "plains-me"}
     >
       {towardCamera ? null : sword}
       <Avatar figure={lunged} pose={pose} look={look} t={now / 1000} seed={1} stride={stride} doing={doing} />
       {towardCamera ? sword : null}
+      {name ? <Text style={[styles.monsterLevel, styles.otherName, { left: lunged.foot.x - 40, top: lunged.foot.y - 1.9 * cam.k }]} numberOfLines={1}>{name}</Text> : null}
       {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} side={anchor.side} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} /> : null}
     </View>
   );
@@ -821,6 +838,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
+  connecting: { position: "absolute", alignSelf: "center", top: "45%", backgroundColor: hud.card, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 18 },
   card: { backgroundColor: hud.card, borderRadius: 20, paddingVertical: 22, paddingHorizontal: 26, alignItems: "center", gap: 8, minWidth: 260 },
   cardTitle: { color: garden.ink, fontSize: 18, fontWeight: "800" },
   cardBody: { color: garden.ink, fontSize: 15 },
@@ -831,6 +849,7 @@ const styles = StyleSheet.create({
   portalLabel: { position: "absolute", width: 140, alignItems: "center" },
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
+  otherName: { fontSize: 11 },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800" },
   monsterTrack: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.monsterTrack, overflow: "hidden" },
   monsterFill: { height: "100%", backgroundColor: colours.hp },

@@ -1,0 +1,67 @@
+name: Plains Deploy
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+      environment:
+        type: string
+        required: true
+    outputs:
+      outcome:
+        description: deployed when the room has this commit
+        value: ${{ jobs.deploy.outputs.outcome }}
+  push:
+    branches: ["feat/plains-**"]
+    paths:
+      - "plains-server/**"
+      - "shared/plains*.ts"
+      - ".github/workflows/plains-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, production]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plains-deploy-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      outcome: ${{ steps.deploy.outcome == 'success' && 'deployed' || 'failed' }}
+    env:
+      TARGET: ${{ inputs.environment || 'dev' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.sha || github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Deploy the ${{ env.TARGET }} room
+        id: deploy
+        working-directory: plains-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PLAINS_SERVER_SECRET: ${{ secrets.PLAINS_SERVER_SECRET }}
+        run: |
+          case "$TARGET" in
+            dev) ENV_ARGS=(--env=) ;;
+            production) ENV_ARGS=(--env production) ;;
+            *) echo "::error::Unknown environment $TARGET"; exit 1 ;;
+          esac
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$PLAINS_SERVER_SECRET"
+          npx --yes wrangler@4.164.0 deploy "${ENV_ARGS[@]}"
+          printf '%s' "$PLAINS_SERVER_SECRET" | npx --yes wrangler@4.164.0 secret put PLAINS_SERVER_SECRET "${ENV_ARGS[@]}"

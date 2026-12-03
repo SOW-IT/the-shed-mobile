@@ -12,3 +12,13 @@ const DEV_CONVEX_DEPLOYMENTS = ["successful-lynx-56"];
 export const IS_DEV_ENVIRONMENT = DEV_CONVEX_DEPLOYMENTS.some((name) =>
   (CONVEX_URL ?? "").includes(name)
 );
+
+const PLAINS_ROOMS: Record<string, string> = {
+  "successful-lynx-56": "wss://the-shed-plains-dev.WORKERS_SUBDOMAIN.workers.dev",
+  "giant-bloodhound-191": "wss://the-shed-plains.WORKERS_SUBDOMAIN.workers.dev",
+};
+
+export const PLAINS_ROOM_URL =
+  process.env.EXPO_PUBLIC_PLAINS_ROOM_URL ??
+  Object.entries(PLAINS_ROOMS).find(([deployment]) => (CONVEX_URL ?? "").includes(deployment))?.[1] ??
+  null;

@@ -1,0 +1,242 @@
+import { useAuthToken } from "@convex-dev/auth/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PLAINS_ROOM_URL } from "@/env";
+import { SPOIL_NAMES, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
+import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
+
+const EFFECT_MS = 1600;
+const JUMP = 1.5;
+const MAX_COPY = 50;
+const RETRY_MS = 2000;
+const STICK_ANGLES = 32;
+const STICK_LEVELS = 4;
+
+export type Effect =
+  | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean }
+  | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
+  | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
+  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number }
+  | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number };
+
+export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number };
+
+type PlainsRoomState = {
+  view: FieldView | null;
+  status: "connecting" | "in" | "denied" | "offline";
+  defeated: { lost: number } | null;
+  setStick: (stick: Stick | null) => void;
+  setAttack: (on: boolean) => void;
+  walkTo: (to: Stick) => void;
+  lockOnto: (monster: number | null) => void;
+  leaveEarly: () => Promise<void>;
+  flush: () => Promise<void>;
+};
+
+const quantizeStick = (stick: Stick | null): Stick | null => {
+  if (!stick) return null;
+  const length = Math.min(1, Math.hypot(stick.x, stick.z));
+  const level = Math.round(length * STICK_LEVELS) / STICK_LEVELS;
+  if (level === 0) return null;
+  const step = (2 * Math.PI) / STICK_ANGLES;
+  const angle = Math.round(Math.atan2(stick.z, stick.x) / step) * step;
+  return { x: Math.round(Math.cos(angle) * level * 1000) / 1000, z: Math.round(Math.sin(angle) * level * 1000) / 1000 };
+};
+
+const sameStick = (a: Stick | null, b: Stick | null) => (a === null || b === null ? a === b : a.x === b.x && a.z === b.z);
+
+const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number } | null, id: () => number, at: number): Effect[] =>
+  events.flatMap((event): Effect[] => {
+    if (event.kind === "kill") {
+      const corpse: Effect = { id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at };
+      const mine = event.exp[me] ?? 0;
+      return mine > 0 ? [corpse, { id: id(), kind: "exp", amount: mine, x: event.x, z: event.z, at }] : [corpse];
+    }
+    if (event.kind === "hit") return [{ id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false }];
+    if (event.kind === "hurt") {
+      const spot = where(event.fighter);
+      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text: `${event.damage}`, at, mine: event.fighter === me }] : [];
+    }
+    if (event.kind === "spoil" && event.to === me) {
+      return [
+        { id: id(), kind: "spoil", item: event.item, x: event.x, z: event.z, at },
+        { id: id(), kind: "label", text: `+1 ${SPOIL_NAMES[event.item]}`, at, tone: "plain" },
+      ];
+    }
+    if (event.kind === "level" && event.fighter === me) return [{ id: id(), kind: "label", text: `Level up! Lv. ${event.level}`, at, tone: "gold" }];
+    return [];
+  });
+
+type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
+
+const between = <T extends { x: number; z: number }>(from: T | undefined, to: T, share: number): T => {
+  if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return to;
+  return { ...to, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+};
+
+export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: boolean): PlainsRoomState => {
+  const token = useAuthToken();
+  const [view, setView] = useState<FieldView | null>(null);
+  const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
+  const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
+  const socket = useRef<WebSocket | null>(null);
+  const sentStick = useRef<Stick | null>(null);
+  const sentAttack = useRef(false);
+  const tokenRef = useRef(token);
+  const portalRef = useRef(onPortal);
+  const autoLockRef = useRef(autoLock);
+  const leaving = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    tokenRef.current = token;
+    portalRef.current = onPortal;
+  });
+
+  const send = useCallback((message: ClientMessage) => {
+    const ws = socket.current;
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+  }, []);
+
+  const hasToken = token !== null;
+  useEffect(() => {
+    if (!hasToken || !PLAINS_ROOM_URL) return;
+    let copy = 1;
+    let closed = false;
+    let you: string | null = null;
+    let offset = 0;
+    let previous: Snapshot | null = null;
+    let latest: Snapshot | null = null;
+    let gap = 100;
+    let effects: Effect[] = [];
+    let bag = 0;
+    let nextId = 1;
+    let raf = 0;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const id = () => nextId++;
+
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      if (!you || !latest) return;
+      const local = Date.now();
+      const share = Math.min(1, (local - latest.at) / gap);
+      const before = new Map(previous?.fighters.map((f) => [f.id, f]));
+      const fighters = latest.fighters.map((f) => between(before.get(f.id), f, share));
+      const monstersBefore = new Map(previous?.monsters.map((m) => [m.id, m]));
+      const me = fighters.find((f) => f.id === you);
+      if (!me) return;
+      effects = effects.filter((e) => local + offset - e.at < EFFECT_MS);
+      setView({
+        now: local + offset,
+        me,
+        others: fighters.filter((f) => f.id !== you),
+        monsters: latest.monsters.map((m) => between(monstersBefore.get(m.id), m, share)),
+        effects,
+        bag,
+      });
+    };
+
+    const connect = () => {
+      if (closed) return;
+      setStatus("connecting");
+      const ws = new WebSocket(`${PLAINS_ROOM_URL}${roomPath(map, copy)}`);
+      socket.current = ws;
+      sentStick.current = null;
+      sentAttack.current = false;
+      ws.onopen = () => ws.send(JSON.stringify({ t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current } satisfies ClientMessage));
+      ws.onmessage = (event) => {
+        if (typeof event.data !== "string") return;
+        const message = JSON.parse(event.data) as ServerMessage;
+        const local = Date.now();
+        if (message.t === "welcome") {
+          you = message.you;
+          bag = message.bag;
+          offset = message.now - local;
+          setStatus("in");
+        } else if (message.t === "full") {
+          copy = copy >= MAX_COPY ? 1 : copy + 1;
+        } else if (message.t === "denied") {
+          closed = true;
+          setStatus("denied");
+        } else if (message.t === "saved") {
+          bag = message.bag;
+        } else if (you) {
+          offset = Math.min(offset, message.now - local);
+          if (latest) gap = Math.max(50, Math.min(250, local - latest.at));
+          previous = latest;
+          latest = { at: local, fighters: message.fighters, monsters: message.monsters };
+          const me = you;
+          const where = (fighter: string) => message.fighters.find((f) => f.id === fighter) ?? null;
+          effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
+          for (const event of message.events) {
+            if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
+            if (event.kind === "portal" && event.fighter === me) portalRef.current();
+          }
+        }
+      };
+      ws.onclose = () => {
+        if (socket.current === ws) socket.current = null;
+        const done = leaving.current;
+        if (done) {
+          leaving.current = null;
+          done();
+          return;
+        }
+        if (closed) return;
+        you = null;
+        setStatus("offline");
+        retry = setTimeout(connect, RETRY_MS);
+      };
+    };
+
+    raf = requestAnimationFrame(draw);
+    connect();
+    return () => {
+      closed = true;
+      cancelAnimationFrame(raf);
+      if (retry) clearTimeout(retry);
+      socket.current?.close();
+      socket.current = null;
+    };
+  }, [hasToken, map]);
+
+  const setStick = useCallback(
+    (stick: Stick | null) => {
+      const next = quantizeStick(stick);
+      if (sameStick(next, sentStick.current)) return;
+      sentStick.current = next;
+      send({ t: "input", stick: next, attack: sentAttack.current });
+    },
+    [send],
+  );
+  const setAttack = useCallback(
+    (attack: boolean) => {
+      if (attack === sentAttack.current) return;
+      sentAttack.current = attack;
+      send({ t: "input", stick: sentStick.current, attack });
+    },
+    [send],
+  );
+  const walkTo = useCallback((to: Stick) => send({ t: "walk", to }), [send]);
+  const lockOnto = useCallback((monster: number | null) => send({ t: "lock", monster }), [send]);
+  useEffect(() => {
+    autoLockRef.current = autoLock;
+    send({ t: "auto", on: autoLock });
+  }, [autoLock, send]);
+
+  const goodbye = useCallback(
+    (fled: boolean) =>
+      new Promise<void>((resolve) => {
+        const ws = socket.current;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return resolve();
+        const timer = setTimeout(resolve, RETRY_MS);
+        leaving.current = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        ws.send(JSON.stringify({ t: "leave", fled } satisfies ClientMessage));
+      }),
+    [],
+  );
+  const leaveEarly = useCallback(() => goodbye(true), [goodbye]);
+  const flush = useCallback(() => goodbye(false), [goodbye]);
+
+  return { view, status, defeated, setStick, setAttack, walkTo, lockOnto, leaveEarly, flush };
+};
