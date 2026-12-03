@@ -415,7 +415,7 @@ Gemini 4 Neon (through agy) generated art in three directions: Garden classic (f
 Clear view, as drawn:
 - **Top left:** a round Minimap, 84 pt, with a light rim. It shows you (yellow), others (white), monsters (red) and portals (blue), with the map's name beside it.
 - **Top right:** two 44 pt round buttons, World map and Leave, on see-through dark teal.
-- **Bottom left:** the joystick, a see-through ring with a light knob.
+- **The joystick floats** (Daniel, 3 Dec): it isn't drawn until you touch the bottom-left quarter of the screen (left half, lower half, outside the HUD buttons). Where your finger lands becomes the centre of a see-through ring with a light knob. It follows your drag, and it disappears when you lift your finger. A quick tap there with no drag still walks you to that spot (tap to walk, Q1).
 - **Bottom middle:** "Lv. 3" and "55 / 70" over a thin HP bar (red), with a thinner EXP bar (yellow) under it. No panel behind them.
 - **Bottom right:** an 82 pt terracotta attack button. 4 skill rings arc above and left of it, and 2 potion rings stand to its left, all empty in PR 1.
 - **Over monsters:** "Lv. 1" and a 4 pt HP bar. Damage numbers are white with a soft shadow. Labels like "+1 Green snail shell" and names float as shadowed text, with no pill.
