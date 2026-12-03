@@ -2,12 +2,13 @@ import { fonts } from "@/theme";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Image, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
 import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
+import { TapBox } from "./TapBox";
 import { NO_LOOT, withLoot, type Loot } from "./unsavedLoot";
 
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
@@ -27,6 +28,7 @@ export const useEquip = () => {
   const equip = useMutation(api.plains.equip);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const clear = () => setError(null);
   const send = async (slot: GearSlot, item: GearId | null) => {
     setBusy(true);
     setError(null);
@@ -38,7 +40,7 @@ export const useEquip = () => {
       setBusy(false);
     }
   };
-  return { send, busy, error };
+  return { send, busy, error, clear };
 };
 
 const Stats = ({ level, worn }: { level: number; worn: Equipped }) => {
@@ -115,25 +117,26 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT }
                 </View>
                 {wearing ? (
                   slot !== "sword" && !locked ? (
-                    <Pressable hitSlop={6} onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${GEAR[id].name}`} testID={`fields-unequip-${id}`} style={({ pressed }) => [styles.chip, styles.chipOn, pressed && styles.pressed]}>
+                    <TapBox onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${GEAR[id].name}`} testID={`fields-unequip-${id}`} look={[styles.chip, styles.chipOn]}>
                       <Text style={styles.chipOnText}>Equipped</Text>
-                    </Pressable>
+                    </TapBox>
                   ) : (
                     <View style={[styles.chip, styles.chipOn]} testID={`fields-equipped-${id}`}>
                       <Text style={styles.chipOnText}>Equipped</Text>
                     </View>
                   )
                 ) : readOnly ? null : (
-                  <Pressable hitSlop={6}
+                  <TapBox
                     onPress={() => void send(slot, id)}
                     disabled={busy || locked || !ready}
                     accessibilityRole="button"
                     accessibilityLabel={ready ? `Equip the ${GEAR[id].name}` : `Lv. ${GEAR[id].level} to equip`}
                     testID={`fields-equip-${id}`}
-                    style={({ pressed }) => [styles.chip, (busy || locked || !ready) && styles.off, pressed && styles.pressed]}
+                    look={styles.chip}
+                    dim={busy || locked || !ready}
                   >
                     <Text style={styles.chipText}>{ready ? "Equip" : `Lv. ${GEAR[id].level} to equip`}</Text>
-                  </Pressable>
+                  </TapBox>
                 )}
               </View>
             );
@@ -167,7 +170,5 @@ const styles = StyleSheet.create({
   chipText: { color: hud.onAccent, fontWeight: "800", fontSize: 13 },
   chipOn: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: gold.light },
   chipOnText: { color: gold.light, fontWeight: "800", fontSize: 13 },
-  off: { opacity: 0.45 },
-  pressed: { opacity: 0.7 },
   error: { color: glass.error, fontSize: 12.5, textAlign: "center" },
 });

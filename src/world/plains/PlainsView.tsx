@@ -20,6 +20,7 @@ import { bladeOf, gearedLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { GearThumb } from "./GearThumb";
 import { FieldsCard } from "./FieldsCard";
+import { TapBox } from "./TapBox";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -439,17 +440,17 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
           <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * (me?.exp ?? 0)) / need}%` }]} />
         </View>
       </View>
-      <Pressable
-        style={[styles.bag, { bottom: 12 + insets.bottom, left: size.width / 2 + 148 }]}
+      <TapBox
+        box={[styles.bagBox, { bottom: 4 + insets.bottom, left: size.width / 2 + 148 }]}
+        look={styles.bag}
         accessibilityRole="button"
         accessibilityLabel={`Bag, ${view?.bag ?? 0} spoils`}
-        hitSlop={10}
         onPress={() => setBagOpen(true)}
         testID="plains-bag"
       >
         <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
-      </Pressable>
+      </TapBox>
 
       <View pointerEvents="none" style={[styles.potions, { right: 152 + rightEdge, bottom: 26 + insets.bottom }]}>
         <View style={styles.potionRing} />
@@ -1023,7 +1024,8 @@ const styles = StyleSheet.create({
   hpFill: { height: "100%", backgroundColor: colours.hp },
   expTrack: { height: 4, borderRadius: 2, backgroundColor: colours.track, overflow: "hidden" },
   expFill: { height: "100%", backgroundColor: colours.exp },
-  bag: { position: "absolute", height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
+  bagBox: { position: "absolute" },
+  bag: { height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
   potions: { position: "absolute", gap: 8 },
   potionRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well },

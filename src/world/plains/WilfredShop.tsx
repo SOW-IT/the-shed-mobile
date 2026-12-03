@@ -10,6 +10,7 @@ import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, ownedCount, sellPr
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
+import { TapBox } from "./TapBox";
 
 const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
 
@@ -39,6 +40,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   const run = async (work: () => Promise<string>) => {
     setBusy(true);
     setError(null);
+    equip.clear();
     try {
       onDone(await work());
     } catch (e) {
@@ -65,7 +67,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
           ) : null}
           {spoils.map(([id, count], i) => (
             <Animated.View key={id} style={itemStyle(2 + i)}>
-              <Pressable hitSlop={6}
+              <Pressable
                 onPress={() => setPicked(choice === id ? null : id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: choice === id }}
@@ -91,18 +93,19 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                 </Text>
                 <Text style={styles.detail}>{statOf(id)}</Text>
               </View>
-              <Pressable hitSlop={6}
+              <TapBox
                 onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id })).coins} coins.`)}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel={`Sell the ${GEAR[id].name} for ${sellPrice(id)} coins`}
                 testID={`wilfred-sell-${id}`}
-                style={({ pressed }) => [styles.soft, working && styles.off, pressed && styles.pressed]}
+                look={styles.soft}
+                dim={working}
               >
                 <Text style={styles.softText}>Sell for</Text>
                 <GoldCoin size={14} />
                 <Text style={styles.softText}>{sellPrice(id)}</Text>
-              </Pressable>
+              </TapBox>
             </Animated.View>
           ))}
         </SharpScrollView>
@@ -114,32 +117,35 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
               </Text>
             ) : null}
             {choice ? (
-              <Pressable hitSlop={6}
+              <TapBox
                 onPress={() => void run(async () => `Sold for ${(await sellSpoils({ stack: choice })).coins} coins.`)}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel="Sell this stack"
                 testID="wilfred-sell-one"
-                style={({ pressed }) => [styles.soft, working && styles.off, pressed && styles.pressed]}
+                look={styles.soft}
+                dim={working}
               >
                 <Text style={styles.softText}>Sell</Text>
                 <GoldCoin size={14} />
                 <Text style={styles.softText}>{(spoils.find(([id]) => id === choice)?.[1] ?? 0) * SPOIL_PRICE}</Text>
-              </Pressable>
+              </TapBox>
             ) : null}
             {spoils.length > 0 ? (
-              <Pressable hitSlop={6}
+              <TapBox
                 onPress={() => void run(async () => `Sold for ${(await sellSpoils({})).coins} coins.`)}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel={`Sell all spoils for ${allSpoils} coins`}
                 testID="wilfred-sell-all"
-                style={({ pressed }) => [styles.buy, working && styles.off, pressed && styles.pressed]}
+                look={styles.buy}
+                box={styles.push}
+                dim={working}
               >
                 <Text style={styles.buyText}>Sell all</Text>
                 <GoldCoin size={18} />
                 <Text style={styles.buyText}>{allSpoils}</Text>
-              </Pressable>
+              </TapBox>
             ) : null}
           </View>
         ) : null}
@@ -154,30 +160,35 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     if (ownedCount(owned, id) > 0) {
       const ready = canEquip(id, level);
       return (
-        <Pressable hitSlop={6}
-          onPress={() => void equip.send(slot, id)}
+        <TapBox
+          onPress={() => {
+            setError(null);
+            void equip.send(slot, id);
+          }}
           disabled={working || !ready}
           accessibilityRole="button"
           accessibilityLabel={ready ? `Equip the ${GEAR[id].name}` : `Lv. ${GEAR[id].level} to equip`}
           testID={`wilfred-equip-${id}`}
-          style={({ pressed }) => [styles.soft, (working || !ready) && styles.off, pressed && styles.pressed]}
+          look={styles.soft}
+          dim={working || !ready}
         >
           <Text style={styles.softText}>{ready ? "Equip" : `Lv. ${GEAR[id].level} to equip`}</Text>
-        </Pressable>
+        </TapBox>
       );
     }
     const short = balance < GEAR[id].price;
     return (
-      <Pressable hitSlop={6}
+      <TapBox
         onPress={() => void run(async () => (await buyGear({ item: id }), `${GEAR[id].name} bought.`))}
         disabled={working || short}
         accessibilityRole="button"
         accessibilityLabel={`Buy the ${GEAR[id].name} for ${GEAR[id].price} coins`}
         testID={`wilfred-buy-${id}`}
-        style={({ pressed }) => [styles.buySmall, (working || short) && styles.off, pressed && styles.pressed]}
+        look={styles.buySmall}
+        dim={working || short}
       >
         <Text style={styles.buyText}>Buy</Text>
-      </Pressable>
+      </TapBox>
     );
   };
   return (
@@ -249,8 +260,8 @@ const styles = StyleSheet.create({
   buySmall: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: glass.edge },
   error: { color: glass.error, fontSize: 12, flex: 1 },
-  buy: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: hud.accent },
+  push: { marginLeft: "auto" },
+  buy: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: hud.accent },
   buyText: { color: hud.onAccent, fontWeight: "800", fontSize: 15 },
-  off: { opacity: 0.45 },
   pressed: { opacity: 0.7 },
 });
