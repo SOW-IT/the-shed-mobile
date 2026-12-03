@@ -5,8 +5,9 @@ import { fonts } from "@/theme";
 import { glass, hud } from "../palette";
 import type { Potions } from "@shared/plainsPotions";
 import { FieldsBag } from "./FieldsBag";
+import type { Loot } from "./unsavedLoot";
 
-export const FieldsCard = ({ onClose, potionsNow, hpNow }: { onClose: () => void; potionsNow?: Potions; hpNow?: number }) => {
+export const FieldsCard = ({ unsaved, onClose, potionsNow, hpNow }: { unsaved: Loot; onClose: () => void; potionsNow?: Potions; hpNow?: number }) => {
   return (
     <View style={styles.scrim} testID="plains-fields-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the bag" onPress={onClose} />
@@ -24,7 +25,7 @@ export const FieldsCard = ({ onClose, potionsNow, hpNow }: { onClose: () => void
           </Pressable>
         </View>
         <SharpScrollView style={styles.scroll}>
-          <FieldsBag readOnly potionsNow={potionsNow} hpNow={hpNow} />
+          <FieldsBag readOnly unsaved={unsaved} potionsNow={potionsNow} hpNow={hpNow} />
         </SharpScrollView>
       </View>
     </View>

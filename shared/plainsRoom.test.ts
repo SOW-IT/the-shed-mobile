@@ -175,8 +175,8 @@ describe("the map room", () => {
     expect(field().fighters.b.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
   });
 
-  test("a dropped sword goes in the claim", async () => {
-    const { room, join, step, field, saves } = setup();
+  test("a dropped sword goes in the claim, and the phone hears it was saved", async () => {
+    const { room, join, step, field, saves, to } = setup();
     await join("a");
     const f = field();
     const me = f.fighters.a;
@@ -197,6 +197,7 @@ describe("the map room", () => {
     step(60_000 / STEP_MS + 20);
     await room.settled;
     expect(saves[0].claim.gear).toEqual({ "bronze-sword": 1 });
+    expect(to("a").find((m) => m.t === "saved")).toMatchObject({ batchGear: { "bronze-sword": 1 }, batchSpoils: saves[0].claim.spoils });
   });
 
   test("the potions Convex says you hold can be drunk, and leaving saves how many", async () => {
