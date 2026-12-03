@@ -98,6 +98,7 @@ import { PlainsView } from "./plains/PlainsView";
 import { WorldMapCard } from "./plains/WorldMapCard";
 import { QuestCard } from "./plains/QuestCard";
 import { isPlainsMap } from "@shared/plains";
+import { PLAINS_OPEN } from "@/env";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -1080,7 +1081,7 @@ export const WorldScreen = ({
         return;
       }
       const pad = portalReached(latest.place, mine.walk);
-      if (!pad) return;
+      if (!pad || (isPlainsMap(pad.to) && !PLAINS_OPEN)) return;
       triedFromWalk.current = mine.walk.startedAt;
       // A home's door goes back to where you came from (the server remembers).
       const trip = padTrip(latest.place, pad.to, latest.home);
@@ -1997,17 +1998,21 @@ export const WorldScreen = ({
     ...(world.place === WORLD_PLACE
       ? []
       : [{ id: "garden", label: "Garden", icon: "leaf" as const, group: "place" as const, place: WORLD_PLACE as Place, accessibilityLabel: "Go to the Garden", onPress: () => go(WORLD_PLACE) }]),
-    {
-      id: "world-map",
-      label: "World map",
-      icon: "map-outline",
-      group: "action",
-      accessibilityLabel: "World map",
-      onPress: () => {
-        setPlacesOpen(false);
-        setWorldMapOpen(true);
-      },
-    },
+    ...(PLAINS_OPEN
+      ? [
+          {
+            id: "world-map",
+            label: "World map",
+            icon: "map-outline" as const,
+            group: "action" as const,
+            accessibilityLabel: "World map",
+            onPress: () => {
+              setPlacesOpen(false);
+              setWorldMapOpen(true);
+            },
+          },
+        ]
+      : []),
     {
       id: "settings",
       label: "Settings",
@@ -2194,7 +2199,7 @@ export const WorldScreen = ({
         onTapNotices={goToNotices}
         onTapPiano={goToPiano}
         onTapLectern={goToLectern}
-        onTapSignpost={goToSignpost}
+        onTapSignpost={PLAINS_OPEN ? goToSignpost : undefined}
         onTapSeat={sitNear}
         highlighted={highlighted}
         onAccept={accept}

@@ -1,7 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, isPlainsMap, isQuestId, PLAINS, QUESTS, questsAfterKills, START_CREDIT_MINUTES, type Claim, type QuestState } from "../shared/plains";
+import { acceptClaim, isPlainsMap, isQuestId, PLAINS, plainsOpenOn, QUESTS, questsAfterKills, START_CREDIT_MINUTES, type Claim, type QuestState } from "../shared/plains";
+import { env } from "./environment";
 import { shortName } from "../shared/names";
 import { awardQuest } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
@@ -103,7 +104,7 @@ export const joinFor = internalQuery({
   args: { userId: v.string(), map: v.string() },
   returns: v.union(v.object({ name: v.string(), look: worldLookValidator, level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()) }), v.null()),
   handler: async (ctx, { userId, map }) => {
-    if (!isPlainsMap(map)) return null;
+    if (!isPlainsMap(map) || !plainsOpenOn(env("CONVEX_CLOUD_URL"))) return null;
     const email = await emailOfUser(ctx, userId);
     if (!email) return null;
     const member = await memberByEmail(ctx, email);

@@ -2,8 +2,8 @@ import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PLAINS_ROOM_URL } from "@/env";
 import { HIT_AT_MS, pickSwingTarget, SPOIL_NAMES, SWING_MS, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
-import { nextLocalSwing, predictMe, shownSwingAt, type LocalSwing, type Predicted } from "./predict";
-import { BEHIND_MS, hitSpent, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type OptimisticHit, type Snapshot } from "./smooth";
+import { heardOwn, moveOwn, nextLocalSwing, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
+import { behindFor, glide, hitSpent, keepLate, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type OptimisticHit, type Snapshot } from "./smooth";
 import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 
 const EFFECT_MS = 1600;
@@ -11,6 +11,9 @@ const MAX_COPY = 50;
 const RETRY_MS = 2000;
 const STICK_ANGLES = 32;
 const STICK_LEVELS = 4;
+const PING_MS = 1000;
+const ROUND_TRIP_MS = 150;
+const ROUND_TRIPS = 5;
 
 
 export type Effect =
@@ -82,6 +85,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const portalRef = useRef(onPortal);
   const autoLockRef = useRef(autoLock);
   const leaving = useRef<(() => void) | null>(null);
+  const walkToRef = useRef<Stick | null>(null);
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -108,7 +112,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     let nextId = 1;
     let raf = 0;
     let retry: ReturnType<typeof setTimeout> | null = null;
-    let predicted: Predicted | null = null;
+    let own: Own | null = null;
+    let heardAt: number | null = null;
+    let shownAhead: number | null = null;
+    let shownBehind: number | null = null;
+    let late: number[] = [];
+    let roundTrips: number[] = [];
+    let lastFrame: number | null = null;
+    let ping: ReturnType<typeof setInterval> | null = null;
+    const roundTrip = () => (roundTrips.length === 0 ? ROUND_TRIP_MS : [...roundTrips].sort((a, b) => a - b)[Math.floor(roundTrips.length / 2)]);
     let localSwing: LocalSwing = { at: null, lastEnd: 0 };
     const id = () => nextId++;
 
@@ -117,17 +129,26 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       const latest = snapshots.at(-1);
       if (!you || !latest || ahead === null) return;
       const local = Date.now();
-      const serverNow = local + ahead;
-      const shownAt = serverNow - BEHIND_MS;
+      const elapsed = lastFrame === null ? 0 : local - lastFrame;
+      lastFrame = local;
+      shownAhead = glide(shownAhead, ahead, elapsed);
+      shownBehind = glide(shownBehind, behindFor(late), elapsed);
+      const serverNow = local + shownAhead;
+      const shownAt = serverNow - shownBehind;
       const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
       const newest = latest.fighters.find((f) => f.id === you);
       if (!seenMe || !newest) return;
       const now = serverNow;
       localSwing = nextLocalSwing(localSwing, sentAttack.current, seenMe.dead, now);
       const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now);
-      const guessed = predictMe(seenMe, newest, predicted, sentStick.current, swingAt !== null && now < swingAt + SWING_MS, now);
-      predicted = guessed.predicted;
-      const me = { ...guessed.me, swingAt };
+      if (!own) own = startOwn(newest, now);
+      if (heardAt !== latest.at) {
+        own = heardOwn(own, newest, latest.at, roundTrip(), now);
+        heardAt = latest.at;
+      }
+      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: swingAt !== null && now < swingAt + SWING_MS }, now);
+      walkToRef.current = null;
+      const me = { ...shownOwn(own, seenMe), swingAt };
       const shownMonsters = sampleAt(snapshots, (s) => s.monsters, shownAt);
       const swingStart = localSwing.at;
       if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + HIT_AT_MS) {
@@ -166,18 +187,22 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           setDefeated(null);
           ahead = message.now - local;
           setStatus("in");
+          ws.send(JSON.stringify({ t: "ping", at: local } satisfies ClientMessage));
           ws.send(JSON.stringify({ t: "input", stick: sentStick.current, attack: sentAttack.current } satisfies ClientMessage));
         } else if (message.t === "full") {
           copy = copy >= MAX_COPY ? 1 : copy + 1;
         } else if (message.t === "denied") {
           closed = true;
           setStatus("denied");
+        } else if (message.t === "pong") {
+          roundTrips = [...roundTrips, local - message.at].slice(-ROUND_TRIPS);
         } else if (message.t === "saved") {
           bag = message.bag;
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
           setKills((was) => ({ ...was, unsaved: Math.max(0, was.unsaved - message.batchKills) }));
         } else if (you) {
           ahead = serverAhead(ahead, message.now - local);
+          late = keepLate(late, ahead - (message.now - local));
           snapshots = keepSnapshot(snapshots, { at: message.now, fighters: message.fighters, monsters: message.monsters });
           const me = you;
           for (const event of message.events) {
@@ -210,7 +235,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           return;
         }
         you = null;
-        predicted = null;
+        own = null;
+        heardAt = null;
+        shownAhead = null;
+        shownBehind = null;
+        late = [];
+        lastFrame = null;
         snapshots = [];
         ahead = null;
         hits = new Map();
@@ -223,9 +253,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
 
     raf = requestAnimationFrame(draw);
     connect();
+    ping = setInterval(() => {
+      const ws = socket.current;
+      if (you && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "ping", at: Date.now() } satisfies ClientMessage));
+    }, PING_MS);
     return () => {
       closed = true;
       cancelAnimationFrame(raf);
+      if (ping) clearInterval(ping);
       if (retry) clearTimeout(retry);
       socket.current?.close();
       socket.current = null;
@@ -249,7 +284,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     },
     [send],
   );
-  const walkTo = useCallback((to: Stick) => send({ t: "walk", to }), [send]);
+  const walkTo = useCallback(
+    (to: Stick) => {
+      walkToRef.current = to;
+      send({ t: "walk", to });
+    },
+    [send],
+  );
   const lockOnto = useCallback((monster: number | null) => send({ t: "lock", monster }), [send]);
   useEffect(() => {
     autoLockRef.current = autoLock;

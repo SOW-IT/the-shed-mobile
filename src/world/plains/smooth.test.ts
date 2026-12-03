@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HIT_KNOCKBACK, KNOCK_MS } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, CONFIRM_MS, hitSpent, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type Snapshot } from "./smooth";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, CONFIRM_MS, glide, hitSpent, keepLate, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type Snapshot } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -40,6 +40,24 @@ describe("drawing the room between its updates", () => {
     expect(serverAhead(null, 50)).toBe(50);
     expect(serverAhead(50, 80)).toBe(80);
     expect(serverAhead(80, 20)).toBe(79);
+  });
+
+  test("the clock it draws by glides to a new estimate instead of jumping, unless it's far off", () => {
+    expect(glide(null, 300, 16)).toBe(300);
+    expect(glide(100, 130, 100)).toBeCloseTo(108);
+    expect(glide(100, 90, 100)).toBeCloseTo(92);
+    expect(glide(100, 2000, 16)).toBe(2000);
+  });
+
+  test("updates that arrive late push the drawing further back, to a limit", () => {
+    expect(behindFor([])).toBe(BEHIND_MS);
+    const steady = Array.from({ length: 50 }, () => 5);
+    expect(behindFor(steady)).toBeLessThan(BEHIND_MS + 40);
+    const jittery = keepLate(steady.slice(0, 40), 120);
+    expect(behindFor([...jittery, ...Array.from({ length: 10 }, () => 150)])).toBeGreaterThan(BEHIND_MS + 100);
+    expect(behindFor(Array.from({ length: 50 }, () => 5000))).toBe(400);
+    expect(keepLate(Array.from({ length: 60 }, () => 1), -3)).toHaveLength(50);
+    expect(keepLate([], -3)).toEqual([0]);
   });
 });
 

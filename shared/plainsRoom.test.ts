@@ -209,6 +209,17 @@ describe("the map room", () => {
     expect(room.people).toBe(1);
   });
 
+  test("a ping from someone in the room is answered with its own time, so the phone can measure the round trip", async () => {
+    const { room, join, to } = setup();
+    room.open("x");
+    await room.message("x", JSON.stringify({ t: "ping", at: 5 }));
+    expect(to("x")).toEqual([]);
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "ping", at: 42 }));
+    await room.message("a", JSON.stringify({ t: "ping", at: "soon" }));
+    expect(to("a").filter((m) => m.t === "pong")).toEqual([{ t: "pong", at: 42 }]);
+  });
+
   test("the same person joining again replaces their old connection", async () => {
     const { room, join, closed } = setup();
     await join("phone", "dan");

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SWING_MS } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
-import { randomLook } from "../../../shared/world";
-import { LEAD_MS, nextLocalSwing, predictMe, shownSwingAt } from "./predict";
+import { randomLook, WALK_SPEED } from "../../../shared/world";
+import { heardOwn, LEAD_MS, moveOwn, nextLocalSwing, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -24,20 +24,53 @@ const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
 });
 
 describe("your own fighter on the phone", () => {
-  test("the stick moves you and turns you at once, before the room answers", () => {
-    const first = predictMe(fighter(), fighter(), null, { x: 1, z: 0 }, false, 1000);
-    expect(first.me.heading).toBeCloseTo(Math.PI / 2);
-    const next = predictMe(fighter(), fighter(), first.predicted, { x: 1, z: 0 }, false, 1100);
-    expect(next.me.x).toBeGreaterThan(0.1);
-    expect(next.me.walking).toBe(true);
+  const walk = (own: Own, stick: { x: number; z: number } | null, from: number, to: number) => {
+    let at = own;
+    for (let t = from; t <= to; t += 16) at = moveOwn(at, { stick, walkTo: null, swinging: false }, t);
+    return at;
+  };
+
+  test("the stick moves you at walking speed, every frame, before the room answers", () => {
+    const own = walk(startOwn(fighter(), 1000), { x: 1, z: 0 }, 1000, 2000);
+    expect(own.x).toBeCloseTo(WALK_SPEED * 0.992, 1);
+    expect(own.heading).toBeCloseTo(Math.PI / 2);
+    expect(own.walking).toBe(true);
   });
 
-  test("swinging or being down holds you still, and far from the room you snap back", () => {
-    const was = { x: 0.2, z: 0, heading: 0, at: 1000 };
-    expect(predictMe(fighter(), fighter(), was, { x: 1, z: 0 }, true, 1100).me.x).toBeLessThan(0.2);
-    expect(predictMe(fighter({ dead: true, heading: 2 }), fighter(), was, { x: 1, z: 0 }, false, 1100).me.heading).toBe(2);
-    expect(predictMe(fighter({ x: 5 }), fighter({ x: 5 }), was, null, false, 1100).me.x).toBe(5);
-    expect(predictMe(fighter({ x: 0.1 }), fighter({ x: 0.1 }), was, null, false, 900).me.x).toBe(0.2);
+  test("a room update that agrees with where you were a round trip ago changes nothing", () => {
+    const own = walk(startOwn(fighter(), 1000), { x: 1, z: 0 }, 1000, 2000);
+    const was = own.history.find((h) => h.at >= 1800);
+    const heard = heardOwn(own, fighter({ x: was?.x ?? 0 }), 1800 + 150, 150, 2000);
+    expect(heard.fix).toEqual({ x: 0, z: 0 });
+  });
+
+  test("a disagreement is worked off over a few frames, not in one jump", () => {
+    const own = startOwn(fighter(), 1000);
+    const heard = heardOwn(own, fighter({ x: 0.5 }), 1000, 0, 1000);
+    const next = moveOwn(heard, { stick: null, walkTo: null, swinging: false }, 1016);
+    expect(next.x).toBeGreaterThan(0);
+    expect(next.x).toBeLessThan(0.1);
+    const later = walk(next, null, 1032, 3000);
+    expect(later.x).toBeCloseTo(0.5, 2);
+  });
+
+  test("far from the room, or down, you snap to it", () => {
+    const own = startOwn(fighter(), 1000);
+    expect(heardOwn(own, fighter({ x: 5 }), 1000, 0, 1000).x).toBe(5);
+    expect(heardOwn(own, fighter({ x: 0.2, dead: true, heading: 2 }), 1000, 0, 1000)).toMatchObject({ x: 0.2, heading: 2 });
+  });
+
+  test("tapping the ground walks you there, swinging holds you, and the stick overrides a tap", () => {
+    let own = moveOwn(startOwn(fighter(), 1000), { stick: null, walkTo: { x: 0, z: 1 }, swinging: false }, 1000);
+    own = walk(own, null, 1016, 2000);
+    expect(own.z).toBeCloseTo(1, 5);
+    expect(own.walking).toBe(false);
+    const held = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: true }, 2100);
+    expect(held.x).toBe(own.x);
+    const tapped = moveOwn(own, { stick: null, walkTo: { x: 3, z: 1 }, swinging: false }, 2100);
+    expect(moveOwn(tapped, { stick: { x: 0, z: -1 }, walkTo: null, swinging: false }, 2200).walkTo).toBeNull();
+    expect(shownOwn(tapped, fighter({ hp: 7 }))).toMatchObject({ hp: 7, x: tapped.x, walking: true });
+    expect(shownOwn(tapped, fighter({ dead: true, heading: 1 })).heading).toBe(1);
   });
 
   test("a swing starts when you press, repeats while held, and the room's copy of it isn't played twice", () => {

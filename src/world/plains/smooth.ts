@@ -2,6 +2,11 @@ import { HIT_KNOCKBACK, KNOCK_MS } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
+const BEHIND_MAX_MS = 400;
+const BEHIND_MARGIN_MS = 20;
+const LATE_SAMPLES = 50;
+const SLEW = 0.08;
+const CLOCK_SNAP_MS = 500;
 export const AHEAD_MAX_MS = 100;
 export const CONFIRM_MS = 700;
 const KEEP_MS = 1000;
@@ -17,6 +22,21 @@ export const keepSnapshot = (buffer: readonly Snapshot[], snapshot: Snapshot): S
   [...buffer.filter((s) => s.at < snapshot.at), snapshot].filter((s) => s.at >= snapshot.at - KEEP_MS);
 
 export const serverAhead = (was: number | null, sample: number) => (was === null ? sample : Math.max(sample, was - CLOCK_SLIP_MS));
+
+export const glide = (shown: number | null, target: number, elapsed: number) => {
+  if (shown === null || Math.abs(target - shown) > CLOCK_SNAP_MS) return target;
+  const most = SLEW * Math.max(0, elapsed);
+  return shown + Math.max(-most, Math.min(most, target - shown));
+};
+
+export const keepLate = (late: readonly number[], sample: number) => [...late, Math.max(0, sample)].slice(-LATE_SAMPLES);
+
+export const behindFor = (late: readonly number[]) => {
+  if (late.length === 0) return BEHIND_MS;
+  const sorted = [...late].sort((a, b) => a - b);
+  const worst = sorted[Math.floor((sorted.length - 1) * 0.95)];
+  return Math.min(BEHIND_MAX_MS, BEHIND_MS + worst + BEHIND_MARGIN_MS);
+};
 
 const blend = <T extends Placed>(from: T | undefined, to: T, share: number): T => {
   if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return to;

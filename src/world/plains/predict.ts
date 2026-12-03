@@ -1,37 +1,77 @@
-import { SWING_MS, walkStep } from "../../../shared/plains";
+import { inBounds, SWING_MS, walkStep } from "../../../shared/plains";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 import { WALK_SPEED } from "../../../shared/world";
 
 export const LEAD_MS = 150;
-const WALK_LEAD = (WALK_SPEED * LEAD_MS) / 1000;
-const CATCH_UP_PER_S = 4;
-const FOLLOW_PER_S = 12;
+const CORRECT_PER_S = 5;
 const SNAP = 1.5;
+const STILL = 0.03;
 const MAX_DT = 0.1;
+const HISTORY_MS = 1500;
 
-export type Predicted = { x: number; z: number; heading: number; at: number };
+type Spot = { x: number; z: number };
+type Moving = { stick: Stick | null; walkTo: Spot | null; swinging: boolean };
+
+export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; fix: Spot; history: { at: number; x: number; z: number }[] };
 
 const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
 
-export const predictMe = (me: SeenFighter, newest: SeenFighter, was: Predicted | null, stick: Stick | null, swinging: boolean, now: number): { me: SeenFighter; predicted: Predicted } => {
-  const dt = was ? Math.min(MAX_DT, Math.max(0, (now - was.at) / 1000)) : 0;
-  const start = was && !me.dead && Math.hypot(newest.x - was.x, newest.z - was.z) <= SNAP ? was : { x: me.x, z: me.z, heading: me.heading, at: now };
-  const walked = stick && !swinging && !me.dead ? walkStep(start, stick, dt) : null;
-  const steering = stick !== null && !me.dead && Math.hypot(stick.x, stick.z) > 0;
-  const heading = steering ? Math.atan2(stick.x, stick.z) : me.heading;
-  let x = walked ? walked.x : start.x;
-  let z = walked ? walked.z : start.z;
-  if (walked && stick) {
-    const k = settle(CATCH_UP_PER_S, dt);
-    x += (newest.x + stick.x * WALK_LEAD - x) * k;
-    z += (newest.z + stick.z * WALK_LEAD - z) * k;
-  } else {
-    const k = settle(FOLLOW_PER_S, dt);
-    x += (me.x - x) * k;
-    z += (me.z - z) * k;
-  }
-  return { me: { ...me, x, z, heading, walking: walked !== null || me.walking }, predicted: { x, z, heading, at: now } };
+export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.x, z: server.z, heading: server.heading, walking: false, at: now, walkTo: null, fix: { x: 0, z: 0 }, history: [{ at: now, x: server.x, z: server.z }] });
+
+const stepToward = (from: Spot, to: Spot, distance: number): { at: Spot; arrived: boolean; heading: number | null } => {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 1e-6) return { at: from, arrived: true, heading: null };
+  const step = Math.min(distance, length);
+  return { at: inBounds({ x: from.x + (dx / length) * step, z: from.z + (dz / length) * step }), arrived: step >= length, heading: Math.atan2(dx, dz) };
 };
+
+export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
+  const dt = Math.min(MAX_DT, Math.max(0, (now - own.at) / 1000));
+  let { x, z, heading } = own;
+  let walkTo = moving.stick ? null : (moving.walkTo ?? own.walkTo);
+  let walking = false;
+  const walked = moving.stick && !moving.swinging ? walkStep(own, moving.stick, dt) : null;
+  if (moving.stick && Math.hypot(moving.stick.x, moving.stick.z) > 0) heading = Math.atan2(moving.stick.x, moving.stick.z);
+  if (walked) {
+    x = walked.x;
+    z = walked.z;
+    walking = true;
+  } else if (walkTo && !moving.swinging) {
+    const step = stepToward(own, walkTo, WALK_SPEED * dt);
+    x = step.at.x;
+    z = step.at.z;
+    if (step.heading !== null) heading = step.heading;
+    walking = !step.arrived;
+    if (step.arrived) walkTo = null;
+  }
+  const k = settle(CORRECT_PER_S, dt);
+  const shift = { x: own.fix.x * k, z: own.fix.z * k };
+  const history = [...own.history.filter((h) => h.at >= now - HISTORY_MS).map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z })), { at: now, x: x + shift.x, z: z + shift.z }];
+  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, fix: { x: own.fix.x - shift.x, z: own.fix.z - shift.z }, history };
+};
+
+const ownAt = (own: Own, at: number): Spot => {
+  const after = own.history.findIndex((h) => h.at >= at);
+  if (after === -1) return own.history.at(-1) ?? own;
+  if (after === 0) return own.history[0];
+  const a = own.history[after - 1];
+  const b = own.history[after];
+  const share = b.at === a.at ? 1 : (at - a.at) / (b.at - a.at);
+  return { x: a.x + (b.x - a.x) * share, z: a.z + (b.z - a.z) * share };
+};
+
+export const heardOwn = (own: Own, server: SeenFighter, serverAt: number, roundTrip: number, now: number): Own => {
+  if (server.dead) return { ...startOwn(server, now), heading: server.heading };
+  const was = ownAt(own, serverAt - roundTrip);
+  const err = { x: server.x - was.x, z: server.z - was.z };
+  const size = Math.hypot(err.x, err.z);
+  if (size > SNAP) return { ...startOwn(server, now), heading: own.heading };
+  return { ...own, fix: size < STILL ? { x: 0, z: 0 } : err };
+};
+
+export const shownOwn = (own: Own, server: SeenFighter): SeenFighter => ({ ...server, x: own.x, z: own.z, heading: server.dead ? server.heading : own.heading, walking: own.walking });
 
 export type LocalSwing = { at: number | null; lastEnd: number };
 
