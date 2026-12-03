@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { life } from "../../shared/animals";
+import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
 import {
@@ -10,6 +11,7 @@ import {
   devotionalGroupRows,
   DUPLICATE_MEMBERS,
   DUPLICATE_STAFF,
+  monthsBefore,
   person,
   staffYearAt,
   SWEEP_PEOPLE,
@@ -69,6 +71,20 @@ describe("the devotional group", () => {
     const multi = days(NOW).multi;
     const did = rows().devotionals.filter((row) => row.date === multi).map((row) => row.email);
     expect(members.map((member) => member.email).filter((email) => did.includes(email))).toHaveLength(3);
+  });
+
+  test("the invite check steps back to the multi day's own month, even when the month shown also draws that day", () => {
+    const beforeSydneyMidnight = Date.UTC(2026, 11, 3, 12);
+    const afterSydneyMidnight = Date.UTC(2026, 11, 3, 14);
+    expect(days(beforeSydneyMidnight).multi).toBe("2026-11-29");
+    expect(days(afterSydneyMidnight).multi).toBe("2026-11-30");
+    const december = monthGrid(2026, 12).flat();
+    expect(december.find((cell) => cell.key === "2026-11-30")).toMatchObject({ inMonth: false });
+    for (const now of [beforeSydneyMidnight, afterSydneyMidnight]) {
+      expect(monthsBefore(days(now).multi, sydneyDay(now))).toBe(1);
+    }
+    expect(monthsBefore(days(NOW).multi, sydneyDay(NOW))).toBe(0);
+    expect(monthsBefore("2026-12-29", "2027-01-02")).toBe(1);
   });
 
   test("members joined on the first day, the count matches, and everyone the group names has an account to invite", () => {
