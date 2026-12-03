@@ -277,7 +277,7 @@ export interface Pose {
   arrivesAt: number;
 }
 
-const walkPoints = (walk: Walk): Waypoint[] => [
+export const walkPoints = (walk: Walk): Waypoint[] => [
   { x: walk.fromX, z: walk.fromZ },
   ...(walk.path ?? []),
   { x: walk.toX, z: walk.toZ },

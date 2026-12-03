@@ -9,9 +9,9 @@ export const profileOf = (ctx: Ctx, email: string) =>
     .withIndex("by_email", (q) => q.eq("email", email))
     .unique();
 
-export const restAt = async (ctx: MutationCtx, email: string, resting: boolean, now: number, arrivesAt = now) => {
+export const restAt = async (ctx: MutationCtx, email: string, resting: boolean, now: number, arrivesAt = now, stays = false) => {
   const row = await profileOf(ctx, email);
   if (!row) return;
-  const next = restAfter(row, maxHp(row.level), resting, now, arrivesAt);
+  const next = restAfter(row, maxHp(row.level), resting, now, arrivesAt, stays);
   if (next) await ctx.db.patch("plainsProfiles", row._id, next);
 };
