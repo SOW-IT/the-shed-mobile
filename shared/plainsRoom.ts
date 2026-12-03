@@ -151,6 +151,7 @@ export class PlainsRoom<Conn> {
   private readonly admitting = new Set<Conn>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
   private saving: Promise<unknown> = Promise.resolve();
+  private saves = new Map<string, { flying: number; landed: number }>();
 
   constructor(map: PlainsMap, deps: RoomDeps<Conn>) {
     this.map = map;
@@ -236,8 +237,7 @@ export class PlainsRoom<Conn> {
     try {
       userId = typeof token === "string" ? await this.deps.verify(token) : null;
       if (userId && this.admitting.has(conn)) this.replace(userId);
-      if (userId) await this.saving;
-      joined = userId && this.admitting.has(conn) ? await this.deps.join(userId) : null;
+      joined = userId ? await this.joinAfterSaves(conn, userId) : null;
     } catch {
       if (this.admitting.delete(conn)) this.deps.close(conn, "unavailable");
       return;
@@ -418,10 +418,31 @@ export class PlainsRoom<Conn> {
     this.send(player, sent);
   }
 
+  private saveCount(userId: string) {
+    const count = this.saves.get(userId) ?? { flying: 0, landed: 0 };
+    this.saves.set(userId, count);
+    return count;
+  }
+
+  private async joinAfterSaves(conn: Conn, userId: string) {
+    for (;;) {
+      await this.saving;
+      if (!this.admitting.has(conn)) return null;
+      const landed = this.saveCount(userId).landed;
+      const joined = await this.deps.join(userId);
+      const after = this.saveCount(userId);
+      if (!joined || (after.flying === 0 && after.landed === landed)) return joined;
+    }
+  }
+
   private send(player: Player, sent: Claim) {
+    const count = this.saveCount(player.id);
+    count.flying += 1;
     this.saving = this.saving
       .then(() => (player.unsent.length > 0 ? null : this.persist(player.id, sent)))
       .then((saved) => {
+        count.flying -= 1;
+        if (saved && saved !== "rejected") count.landed += 1;
         if (!saved) {
           player.unsent = [...player.unsent, sent];
           this.depart(player);

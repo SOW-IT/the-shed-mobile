@@ -80,7 +80,7 @@ const EmptyBag = ({ style }: { style: object | null }) => (
   </Animated.View>
 );
 
-export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: number; bag: Bag | null | undefined; onClose: () => void }) => {
+export const BagPanel = ({ open, top, bag, clock, onClose }: { open: boolean; top: number; bag: Bag | null | undefined; clock: () => number; onClose: () => void }) => {
   const { width } = useWindowDimensions();
   const tile = Math.floor((Math.min(420, width - 28) - 24 - 16 - 6) / 3);
   const seeds = seedList(bag?.seeds ?? {});
@@ -130,7 +130,7 @@ export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: numb
           </Animated.View>
           {tab === "fields" ? (
             <SharpScrollView style={styles.scroll}>
-              <FieldsBag />
+              <FieldsBag clock={clock} />
             </SharpScrollView>
           ) : (
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body}>

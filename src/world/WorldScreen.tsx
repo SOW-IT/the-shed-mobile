@@ -373,8 +373,8 @@ export const WorldScreen = ({
   const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
   const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && world.place === WORLD_PLACE ? {} : "skip");
   const fountainRest = useMemo(
-    () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level) } : null),
-    [fieldsProgress]
+    () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level), clock: world.serverNow } : null),
+    [fieldsProgress, world.serverNow]
   );
   const fieldsLearned = learnedOf(fieldsProgress?.skills);
   const skillsWaiting = fieldsProgress && !allMaxed(fieldsLearned) ? pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned) : 0;
@@ -1855,7 +1855,7 @@ export const WorldScreen = ({
           sell: farm.sell,
         }}
       />
-      <BagPanel open={bagOpen} top={insets.top + TOP_BAR_GAP} bag={farm.bag} onClose={() => setBagOpen(false)} />
+      <BagPanel open={bagOpen} top={insets.top + TOP_BAR_GAP} bag={farm.bag} clock={world.serverNow} onClose={() => setBagOpen(false)} />
       <BuildingOffer
         kind={buildingOffer}
         top={insets.top + TOP_BAR_GAP}

@@ -244,8 +244,8 @@ _Avoid_: armour rating, DEF (in copy)
 **Potion**:
 Something you drink in a map by tapping its slot. A red potion heals 30 HP.
 Bought from Wilfred Teh in packs of 5 for 1 SOW coin a pack, at most 100
-carried. Potions are the only way to heal inside a map. Blue potions (MP)
-wait until MP exists and their slot is hidden.
+carried. Inside a map, potions are the only heal you choose; a level up also
+fills your HP. Blue potions (MP) wait until MP exists and their slot is hidden.
 _Avoid_: elixir, consumable (in copy)
 
 **Fountain**:

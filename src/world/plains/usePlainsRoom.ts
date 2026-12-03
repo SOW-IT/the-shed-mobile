@@ -39,7 +39,7 @@ import {
 } from "../../../shared/plains";
 import { laggedLine } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { heardOwn, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
+import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
 import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -155,7 +155,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const walkToRef = useRef<Stick | null>(null);
   const stopWalkRef = useRef(false);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
-  const drinkRef = useRef<{ potion: PotionId; at: number; hp: number } | null>(null);
+  const drinkRef = useRef<{ potion: PotionId; at: number } | null>(null);
   const heldRef = useRef<Potions>({});
   const readyRef = useRef(0);
   const hpRef = useRef<{ hp: number; top: number; dead: boolean } | null>(null);
@@ -286,7 +286,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const asking = drinkRef.current;
       if (asking && local - asking.at > DRINK_WAIT_MS) drinkRef.current = null;
       const sipping = drinkRef.current;
-      const hp = sipping && !shown.dead ? Math.max(shown.hp, Math.min(maxHp(shown.level), sipping.hp + POTIONS[sipping.potion].amount)) : shown.hp;
+      const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
       hpRef.current = { hp, top: maxHp(shown.level), dead: shown.dead };
       const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: heavyNow ? { skill: heavyNow.skill, at: heavyNow.at, heading: heavyNow.heading } : null, charging: localCharge };
       const held = heldRef.current;
@@ -626,7 +626,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const local = Date.now();
       const state = hpRef.current;
       if (!state || state.dead || state.hp >= state.top || drinkRef.current || local < readyRef.current || (heldRef.current[potion] ?? 0) < 1 || POTIONS[potion].restores !== "hp") return;
-      drinkRef.current = { potion, at: local, hp: state.hp };
+      drinkRef.current = { potion, at: local };
       readyRef.current = local + DRINK_GAP_MS;
       send({ t: "drink", potion });
     },

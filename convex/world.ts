@@ -98,7 +98,7 @@ import { handOnIn, heldRoomOf, mahjongMoved, mahjongSit, mahjongStood } from "./
 import { IN_APP_MS, IN_APP_SCAN } from "../shared/appPresence";
 import { appPresenceOf } from "./presence";
 import { giveStarterSeeds } from "./farmData";
-import { byFountain } from "../shared/plainsFountain";
+import { byFountain, walkStaysByFountain } from "../shared/plainsFountain";
 import { restAt } from "./plainsRest";
 
 // Shed World, the Garden. See docs/adr/0021-shed-world-garden-without-gl.md for the write budget.
@@ -791,7 +791,7 @@ export const move = mutation({
       seat: undefined,
       moveBucket: token.bucket,
     });
-    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, to), now, posAt(walk, now).arrivesAt);
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, to), now, posAt(walk, now).arrivesAt, walkStaysByFountain(walk));
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
@@ -829,7 +829,7 @@ export const sit = mutation({
       moveBucket: token.bucket,
     });
     await cafeSat(ctx, member, seat.id, now);
-    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, seat), now, posAt(walk, now).arrivesAt);
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, seat), now, posAt(walk, now).arrivesAt, walkStaysByFountain(walk));
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
