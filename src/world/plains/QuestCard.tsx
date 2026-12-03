@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   questTitle: { color: garden.ink, fontSize: 15, fontWeight: "800" },
   reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
   rewardText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },
-  accept: { alignSelf: "flex-start", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
+  accept: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
   acceptText: { color: hud.onAccent, fontWeight: "800" },
   progressRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: hud.primarySoft, overflow: "hidden" },

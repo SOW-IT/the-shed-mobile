@@ -56,7 +56,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           PLAINS_SERVER_SECRET: ${{ secrets.PLAINS_SERVER_SECRET }}
+          EVENT: ${{ github.event_name }}
         run: |
+          if [ "$TARGET" = production ] && [ "$EVENT" = workflow_dispatch ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A production room is deployed by hand only from main, so it never runs older code than the app EAS Update publishes."
+            exit 1
+          fi
           case "$TARGET" in
             dev) ENV_ARGS=(--env=) ;;
             production) ENV_ARGS=(--env production) ;;

@@ -24,7 +24,7 @@ export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; m
 
 type PlainsRoomState = {
   view: FieldView | null;
-  status: "connecting" | "in" | "denied" | "offline";
+  status: "connecting" | "in" | "denied" | "offline" | "unavailable";
   defeated: { lost: number } | null;
   kills: { unsaved: number; lastAt: number | null };
   setStick: (stick: Stick | null) => void;
@@ -98,7 +98,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     let copy = 1;
     let closed = false;
     let you: string | null = null;
-    let offset = 0;
     let snapshots: Snapshot[] = [];
     let ahead: number | null = null;
     let hits = new Map<number, OptimisticHit>();
@@ -122,7 +121,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
       const newest = latest.fighters.find((f) => f.id === you);
       if (!seenMe || !newest) return;
-      const now = local + offset;
+      const now = serverNow;
       localSwing = nextLocalSwing(localSwing, sentAttack.current, seenMe.dead, now);
       const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now);
       const guessed = predictMe(seenMe, newest, predicted, sentStick.current, swingAt !== null && now < swingAt + SWING_MS, now);
@@ -152,8 +151,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       setStatus("connecting");
       const ws = new WebSocket(`${PLAINS_ROOM_URL}${roomPath(map, copy)}`);
       socket.current = ws;
-      sentStick.current = null;
-      sentAttack.current = false;
       ws.onopen = () => ws.send(JSON.stringify({ t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current } satisfies ClientMessage));
       ws.onmessage = (event) => {
         if (typeof event.data !== "string") return;
@@ -163,8 +160,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           you = message.you;
           bag = message.bag;
           setKills((was) => ({ ...was, unsaved: 0 }));
-          offset = message.now - local;
+          ahead = message.now - local;
           setStatus("in");
+          ws.send(JSON.stringify({ t: "input", stick: sentStick.current, attack: sentAttack.current } satisfies ClientMessage));
         } else if (message.t === "full") {
           copy = copy >= MAX_COPY ? 1 : copy + 1;
         } else if (message.t === "denied") {
@@ -174,13 +172,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           bag = message.bag;
           setKills((was) => ({ ...was, unsaved: 0 }));
         } else if (you) {
-          offset = Math.min(offset, message.now - local);
           ahead = serverAhead(ahead, message.now - local);
           snapshots = keepSnapshot(snapshots, { at: message.now, fighters: message.fighters, monsters: message.monsters });
           const me = you;
           for (const event of message.events) {
             const hit = event.kind === "hit" && event.by === me ? hits.get(event.monster) : undefined;
-            if (event.kind === "hit" && hit && hit.confirmedAt === null) hits.set(event.monster, { ...hit, confirmedAt: local + offset });
+            if (event.kind === "hit" && hit && hit.confirmedAt === null) hits.set(event.monster, { ...hit, confirmedAt: local + (ahead ?? 0) });
           }
           const where = (fighter: string) => message.fighters.find((f) => f.id === fighter) ?? null;
           effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
@@ -265,5 +262,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
   const leaveEarly = useCallback(() => goodbye(true), [goodbye]);
   const flush = useCallback(() => goodbye(false), [goodbye]);
 
-  return { view, status, defeated, kills, setStick, setAttack, walkTo, lockOnto, leaveEarly, flush };
+  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, setStick, setAttack, walkTo, lockOnto, leaveEarly, flush };
 };

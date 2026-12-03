@@ -40,6 +40,7 @@ const MINIMAP = 176;
 const MINIMAP_EDGE = 8;
 const CHAT_MAX_WIDTH = 520;
 const CHAT_GAP = 12;
+const CHAT_MIN_WIDTH = 200;
 const TOP_BUTTONS = 3;
 const MINIMAP_SMALL = 120;
 const CORPSE_MS = 700;
@@ -344,8 +345,10 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & 
   const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
   const chatFrom = minimapLeft + minimap + CHAT_GAP;
   const chatTo = size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8) - CHAT_GAP;
-  const chatWidth = Math.max(0, Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom));
-  const chatLeft = chatFrom + (chatTo - chatFrom - chatWidth) / 2;
+  const besideMinimap = chatTo - chatFrom >= CHAT_MIN_WIDTH;
+  const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
+  const chatLeft = besideMinimap ? chatFrom + (chatTo - chatFrom - chatWidth) / 2 : minimapLeft;
+  const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
   const level = me?.level ?? 1;
   const hp = me?.hp ?? 0;
   const topHp = maxHp(level);
@@ -366,7 +369,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & 
       </GestureDetector>
 
       {cam && view ? <Minimap map={map} cam={cam} view={view} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} /> : null}
-      <View pointerEvents="box-none" style={[styles.chat, { top: 10 + insets.top, left: chatLeft, width: chatWidth }]} testID="plains-chat">
+      <View pointerEvents="box-none" style={[styles.chat, { top: chatTop, left: chatLeft, width: chatWidth }]} testID="plains-chat">
         {chatLog}
       </View>
 
@@ -455,10 +458,10 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, sideways }: Props & 
           </View>
         </View>
       ) : null}
-      {game.status === "denied" ? (
-        <View style={styles.scrim} testID="plains-denied">
+      {game.status === "denied" || game.status === "unavailable" ? (
+        <View style={styles.scrim} testID={`plains-${game.status}`}>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{`${PLAINS[map].title} isn't open to you right now.`}</Text>
+            <Text style={styles.cardTitle}>{game.status === "denied" ? `${PLAINS[map].title} isn't open to you right now.` : `${PLAINS[map].title} can't be reached from this app.`}</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={onLeave}>
               <Text style={styles.cardButtonText}>Back to the Garden</Text>
             </Pressable>
@@ -626,18 +629,20 @@ const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fig
   const swing = fighter.swingAt === null ? null : Math.min(1, (now - fighter.swingAt) / SWING_MS);
   const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
   const aimNow = sweepAim(cam, fighter);
-  const swingAim = anchor && anchor.swingAt === fighter.swingAt ? anchor.aim : aimNow;
+  const anchored = anchor !== null && anchor.swingAt === fighter.swingAt ? anchor : null;
+  const swingAim = anchored ? anchored.aim : aimNow;
+  const swingSide = anchored ? anchored.side : side;
   const sweeping = swing !== null && swingAim !== null;
   const posed = swordPose(swing);
   const held = sweeping ? { ...posed, lunge: 0 } : posed;
-  const bladeAngle = sweeping ? sweepAngle(swing, swingAim, side) : side * held.angle;
+  const bladeAngle = sweeping ? sweepAngle(swing, swingAim, swingSide) : side * held.angle;
   const towardCamera = Math.cos(fighter.heading) >= 0;
   const doing: Doing = fighter.dead ? null : { kind: "hold", hand: side > 0 ? 1 : -1, at: [side * held.hand[0], held.hand[1]], front: towardCamera, lean: side * held.lean };
   const lunge = side * held.lunge * cam.k;
   const lunged = { ...figure, foot: { ...figure.foot, x: figure.foot.x + lunge } };
   const hand = bodyPoint(lunged, look, side * held.hand[0], held.hand[1], side * held.lean);
   if (fighter.swingAt !== null && anchor?.swingAt !== fighter.swingAt) setAnchor({ swingAt: fighter.swingAt, x: fighter.x, z: fighter.z, side, aim: aimNow });
-  const swoosh = fighter.dead || !anchor || anchor.swingAt !== fighter.swingAt ? null : anchor.aim === null ? swooshOf(swing, side) : sweepSwooshOf(swing, anchor.aim, side);
+  const swoosh = fighter.dead || !anchor || anchor.swingAt !== fighter.swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
   const pivot = anchor ? swooshPivot(cam, look, anchor, fighter.heading) : null;
   const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} angle={bladeAngle} />;
   return (

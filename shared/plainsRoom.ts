@@ -40,7 +40,11 @@ type RoomDeps<Conn> = {
   join: (userId: string) => Promise<Joined | null>;
   save: (userId: string, map: PlainsMap, claim: Claim) => Promise<Saved | null>;
   seed: () => number;
+  wait?: (ms: number) => Promise<void>;
 };
+
+export const SAVE_TRIES = 3;
+const SAVE_RETRY_MS = 1000;
 
 export type Stick = { x: number; z: number };
 
@@ -65,7 +69,7 @@ export type ServerMessage =
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
   | { t: "saved"; level: number; exp: number; bag: number };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; lastSaveAt: number; bag: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsavedExp: number; lastSaveAt: number; bag: number };
 
 const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
 
@@ -102,6 +106,7 @@ export class PlainsRoom<Conn> {
   private events: FieldEvent[] = [];
   private readonly players = new Map<Conn, Player>();
   private readonly waiting = new Set<Conn>();
+  private readonly admitting = new Set<Conn>();
   private saving: Promise<unknown> = Promise.resolve();
 
   constructor(map: PlainsMap, deps: RoomDeps<Conn>) {
@@ -154,6 +159,7 @@ export class PlainsRoom<Conn> {
 
   closed(conn: Conn) {
     this.waiting.delete(conn);
+    this.admitting.delete(conn);
     const player = this.players.get(conn);
     if (player) this.flush(player);
     this.drop(conn);
@@ -162,19 +168,25 @@ export class PlainsRoom<Conn> {
   private async hello(conn: Conn, token: string, autoLock: boolean) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
-    const userId = typeof token === "string" ? await this.deps.verify(token) : null;
-    const joined = userId ? await this.deps.join(userId) : null;
+    this.admitting.add(conn);
+    let userId: string | null;
+    let joined: Joined | null;
+    try {
+      userId = typeof token === "string" ? await this.deps.verify(token) : null;
+      if (userId && this.admitting.has(conn)) this.replace(userId);
+      if (userId) await this.saving;
+      joined = userId && this.admitting.has(conn) ? await this.deps.join(userId) : null;
+    } catch {
+      if (this.admitting.delete(conn)) this.deps.close(conn, "unavailable");
+      return;
+    }
+    if (!this.admitting.delete(conn)) return;
     if (!userId || !joined) {
       this.deps.send(conn, { t: "denied" });
       this.deps.close(conn, "denied");
       return;
     }
-    for (const [other, player] of this.players) {
-      if (player.id !== userId) continue;
-      this.flush(player);
-      this.drop(other);
-      this.deps.close(other, "replaced");
-    }
+    this.replace(userId);
     if (this.players.size >= ROOM_CAP) {
       this.deps.send(conn, { t: "full" });
       this.deps.close(conn, "full");
@@ -185,9 +197,18 @@ export class PlainsRoom<Conn> {
     addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now));
     setAutoLock(this.field, userId, autoLock);
     const bag = bagOf(joined.spoils);
-    this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, lastSaveAt: now, bag });
+    this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsavedExp: 0, lastSaveAt: now, bag });
     this.deps.send(conn, { t: "welcome", you: userId, now, bag });
     this.start();
+  }
+
+  private replace(userId: string) {
+    for (const [other, player] of this.players) {
+      if (player.id !== userId) continue;
+      this.flush(player);
+      this.drop(other);
+      this.deps.close(other, "replaced");
+    }
   }
 
   private drop(conn: Conn) {
@@ -260,21 +281,31 @@ export class PlainsRoom<Conn> {
     player.lastSaveAt = this.deps.now();
     player.batch += 1;
     const sent: Claim = { batch: player.batch, exp: claim.exp, kills: claim.kills, spoils: claim.spoils, died: claim.died, fled: claim.fled };
+    player.unsavedExp += sent.exp;
     this.saving = this.saving
-      .then(() => this.deps.save(player.id, this.map, sent))
+      .then(() => this.persist(player.id, sent))
       .then((saved) => {
+        player.unsavedExp -= sent.exp;
         if (!saved) return;
         player.bag = bagOf(saved.spoils);
         const conn = [...this.players].find(([, p]) => p === player)?.[0];
         const f = this.field?.fighters[player.id];
         if (f && !f.dead) {
-          const expected = gainExp(saved, player.pending.exp);
+          const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
           f.level = expected.level;
           f.exp = expected.exp;
         }
         if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag });
-      })
-      .catch(() => undefined);
+      });
+  }
+
+  private async persist(userId: string, claim: Claim): Promise<Saved | null> {
+    for (let attempt = 1; attempt <= SAVE_TRIES; attempt += 1) {
+      const saved = await this.deps.save(userId, this.map, claim).catch(() => null);
+      if (saved) return saved;
+      if (attempt < SAVE_TRIES) await this.deps.wait?.(SAVE_RETRY_MS * attempt);
+    }
+    return null;
   }
 }
 

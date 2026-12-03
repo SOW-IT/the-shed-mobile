@@ -29,7 +29,13 @@ export const verifyConvexToken = async (token: string, keys: readonly Jwk[], iss
   if (!jwk) return null;
   const key = await crypto.subtle.importKey("jwk", { ...jwk, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const signed = new TextEncoder().encode(`${headerText}.${claimsText}`);
-  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromBase64Url(signatureText), signed);
+  let signature: Uint8Array<ArrayBuffer>;
+  try {
+    signature = fromBase64Url(signatureText);
+  } catch {
+    return null;
+  }
+  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, signed);
   if (!valid) return null;
   if (claims.iss !== issuer || !audienceMatches(claims.aud, audience)) return null;
   if (typeof claims.exp !== "number" || claims.exp * 1000 <= now) return null;

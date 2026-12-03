@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MONSTERS, STEP_MS, type Claim } from "./plains";
 import { randomLook } from "./world";
-import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
 
@@ -25,7 +25,10 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
     stop: (timer) => timers.delete(timer as number),
     send: (conn, message) => sent.push({ conn, message }),
     close: (conn, reason) => closed.push({ conn, reason }),
-    verify: async (token) => (token.startsWith("ok:") ? token.slice(3) : null),
+    verify: async (token) => {
+      if (token === "down") throw new Error("JWKS unavailable");
+      return token.startsWith("ok:") ? token.slice(3) : null;
+    },
     join: async (userId) => (options.joined ? options.joined(userId) : { name: `Sweep ${userId}`, look: LOOK, level: 1, exp: 0, batch: 3, spoils: { "green-snail-shell": 2 } }),
     save: async (userId, _map, claim) => {
       saves.push({ userId, claim });
@@ -134,7 +137,7 @@ describe("the map room", () => {
   });
 
   test("leaving by the exit saves the flee, a portal or plain disconnect doesn't, and nothing is saved when there's nothing to save", async () => {
-    const { room, join, saves, closed } = setup({ saved: false });
+    const { room, join, saves, closed } = setup();
     await join("a");
     await room.message("a", JSON.stringify({ t: "leave", fled: true }));
     await room.settled;
@@ -147,14 +150,41 @@ describe("the map room", () => {
     expect(saves.length).toBe(1);
   });
 
+  test("a claim Convex refuses is tried again with the same batch, and a rejoin waits for it and reuses the batch Convex has", async () => {
+    const { room, join, saves } = setup({ saved: false });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await join("a2", "a");
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const batch = saves[0].claim.batch;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES * 2).fill(batch));
+  });
+
   test("a save that fails doesn't stop the room", async () => {
     const { room, join, saves } = setup({ saved: "throw" });
     await join("a");
     await join("b");
     await room.message("a", JSON.stringify({ t: "leave", fled: true }));
     await room.settled;
-    expect(saves.length).toBe(1);
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES).fill(saves[0].claim.batch));
     expect(room.ticking).toBe(true);
+  });
+
+  test("a join that can't be checked closes the socket so the phone tries again, and one closed mid-join never joins", async () => {
+    const { room, closed, to, join } = setup();
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "down" }));
+    expect(closed).toEqual([{ conn: "a", reason: "unavailable" }]);
+    expect(to("a")).toEqual([]);
+    room.open("b");
+    const joining = room.message("b", JSON.stringify({ t: "hello", token: "ok:b" }));
+    room.closed("b");
+    await joining;
+    expect(room.people).toBe(0);
+    expect(room.ticking).toBe(false);
+    await join("c");
+    expect(room.people).toBe(1);
   });
 
   test("the same person joining again replaces their old connection", async () => {

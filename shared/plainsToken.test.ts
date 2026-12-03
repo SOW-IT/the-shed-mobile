@@ -35,6 +35,8 @@ describe("Convex sign-in tokens in the room", () => {
     expect(await verifyConvexToken(await sign(pair.privateKey, header, { ...claims, exp: "later" }), keys, ISSUER, "convex", NOW)).toBeNull();
     expect(await verifyConvexToken(await sign(pair.privateKey, header, { ...claims, sub: 5 }), keys, ISSUER, "convex", NOW)).toBeNull();
     expect(await verifyConvexToken(await sign(pair.privateKey, header, { ...claims, sub: "" }), keys, ISSUER, "convex", NOW)).toBeNull();
+    const good = await sign(pair.privateKey, header, claims);
+    expect(await verifyConvexToken(`${good.split(".").slice(0, 2).join(".")}.%%%`, keys, ISSUER, "convex", NOW)).toBeNull();
     expect(await verifyConvexToken("a.b", keys, ISSUER, "convex", NOW)).toBeNull();
     expect(await verifyConvexToken("%%%.%%%.%%%", keys, ISSUER, "convex", NOW)).toBeNull();
   });

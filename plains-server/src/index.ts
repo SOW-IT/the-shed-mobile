@@ -23,8 +23,9 @@ let jwks: { keys: Jwk[]; at: number } | null = null;
 const keysFor = async (site: string) => {
   if (jwks && Date.now() - jwks.at < JWKS_TTL_MS) return jwks.keys;
   const res = await fetch(`${site}/.well-known/jwks.json`);
-  const body = (await res.json()) as { keys?: Jwk[] };
-  jwks = { keys: body.keys ?? [], at: Date.now() };
+  const body = res.ok ? ((await res.json()) as { keys?: unknown }) : null;
+  if (!body || !Array.isArray(body.keys)) throw new Error(`JWKS unavailable (${res.status})`);
+  jwks = { keys: body.keys as Jwk[], at: Date.now() };
   return jwks.keys;
 };
 
@@ -67,6 +68,7 @@ export class MapRoom {
       join: (userId) => signedPost<Joined>(env, "/plains/join", { userId, map }),
       save: (userId, savedMap, claim: Claim) => signedPost<Saved>(env, "/plains/milestone", { userId, map: savedMap, ...claim }),
       seed: () => Math.floor(Math.random() * 2 ** 31),
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
     return this.room;
   }
