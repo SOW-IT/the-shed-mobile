@@ -1,9 +1,9 @@
 import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { PLAINS_ROOM_URL } from "@/env";
 import {
   BUMP_GUARD_MS,
-  CAST_WAIT_MS,
   castLasts,
   dashPush,
   HEAVY_HIT_MS,
@@ -38,6 +38,7 @@ import {
   type SpoilId,
 } from "../../../shared/plains";
 import { laggedLine } from "./lagSim";
+import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { heardOwn, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
 import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
@@ -158,7 +159,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const heldRef = useRef<Potions>({});
   const readyRef = useRef(0);
   const hpRef = useRef<{ hp: number; top: number; dead: boolean } | null>(null);
-  const asksRef = useRef<{ skill: SkillId; phase: "press" | "release" | "drop"; at: number }[]>([]);
+  const asksRef = useRef<SkillAsk[]>([]);
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -303,7 +304,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
       };
       const ws0 = socket.current;
-      const asks = asksRef.current;
+      const asks = freshAsks(asksRef.current, Date.now());
       asksRef.current = [];
       let kept: typeof asks = [];
       for (const ask of asks) {
@@ -340,7 +341,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const swingBusy = localSwing.at !== null && now < localSwing.at + HIT_AT_MS;
         const castBusy = localCast !== null && now < localCast.at + castLasts(localCast.skill);
         if (swingBusy || castBusy || localCharge !== null) {
-          if (Date.now() - ask.at < CAST_WAIT_MS) kept.push(ask);
+          kept.push(ask);
           continue;
         }
         if (now < (readyAt[ask.skill] ?? 0)) continue;
@@ -419,6 +420,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
 
     const connect = () => {
       if (closed) return;
+      asksRef.current = [];
       setStatus("connecting");
       const ws = new WebSocket(`${PLAINS_ROOM_URL}${roomPath(map, copy)}`);
       socket.current = ws;
@@ -533,6 +535,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       };
       ws.onclose = (event) => {
         if (socket.current === ws) socket.current = null;
+        asksRef.current = [];
         const done = leaving.current;
         leaving.current = null;
         done?.();
@@ -636,6 +639,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     if (skill === "pierce") asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];
   }, []);
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
+  useEffect(() => {
+    const watch = AppState.addEventListener("change", (state) => {
+      if (state !== "active") asksRef.current = pausedAsks(asksRef.current, Date.now());
+    });
+    return () => watch.remove();
+  }, []);
   useEffect(() => {
     autoLockRef.current = autoLock;
     send({ t: "auto", on: autoLock });
