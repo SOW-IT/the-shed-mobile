@@ -13,6 +13,7 @@ import {
   pendingAfter,
   PLAINS,
   QUESTS,
+  questExp,
   saveDue,
   STEP_MS,
   type Field,
@@ -35,7 +36,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; batch: number; exp: number; kills: number; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; died: boolean; fled?: boolean };
+type Sent = { map: string; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; died: boolean; fled?: boolean };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -299,7 +300,17 @@ describe("Wilfred Teh", () => {
     expect(await ledger()).toEqual([["gear-buy", "padded-tunic", -15], ["gear-sell", "padded-tunic", 7], ["gear-sell", "bronze-sword", 10]]);
   });
 
-  test("buys spoils for 1 coin each, one stack or all", async () => {
+  test("Wilfred buys the new shells and branches for 2 coins each", async () => {
+    const { t, anna } = await inGarden();
+    await anna.query(api.coins.mine, {});
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: { "green-snail-shell": 1, "blue-snail-shell": 2, "red-snail-shell": 1, "tree-branch": 3 }, batch: 0, credit: 0, creditAt: 0, savedAt: 0 });
+    });
+    expect(await anna.mutation(api.plains.sellSpoils, { stack: "tree-branch" })).toMatchObject({ coins: 6 });
+    expect(await anna.mutation(api.plains.sellSpoils, {})).toMatchObject({ coins: 1 + 4 + 2 });
+  });
+
+  test("buys green snail shells for 1 coin each, one stack or all", async () => {
     const { t, anna, balance, ledger } = await inGarden();
     await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow(/Nothing to sell/);
     await anna.query(api.coins.mine, {});
@@ -313,6 +324,22 @@ describe("Wilfred Teh", () => {
     await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow(/Nothing to sell/);
     expect(await ledger()).toEqual([["spoil-sell", "green-snail-shell", 7]]);
   });
+});
+
+describe("The Plains 2 and 3", () => {
+  test("edge portals lead on and back, but the Garden leads only to The Plains 1", async () => {
+    const { anna } = await inThePlains();
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "plains3" })).rejects.toThrow(/no way to The Plains 3/);
+  });
+
 });
 
 describe("quests", () => {
@@ -336,6 +363,37 @@ describe("quests", () => {
     const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
     expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([[3, "snail-trouble"]]);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
+  });
+
+  test("a finished quest pays its EXP, and its follow-up opens only then and pays three times the coins", async () => {
+    const { t, anna, save } = await inThePlains();
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish Snail trouble first/);
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    await save(claim(1, { exp: 24, kills: 12 }));
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, exp: 24 + questExp("snail-trouble") });
+    await anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" });
+    later(60_000);
+    await save(claim(2, { exp: 40, kills: 20 }));
+    expect((await anna.query(api.plains.mine, {}))?.quests["more-snail-trouble"]).toMatchObject({ kills: 20 });
+    later(60_000);
+    await save(claim(3, { exp: 8, kills: 4 }));
+    const mine = await anna.query(api.plains.mine, {});
+    expect(mine?.quests["more-snail-trouble"]?.doneAt).toBe(Date.now());
+    expect(mine).toMatchObject({ level: 2, exp: 24 + 40 + 8 + questExp("snail-trouble") + questExp("more-snail-trouble") - 50 });
+    const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
+    expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([
+      [3, "snail-trouble"],
+      [9, "more-snail-trouble"],
+    ]);
+  });
+
+  test("in The Plains 2, a quest counts only its own monster's kills", async () => {
+    const { anna, save } = await inThePlains();
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "feeling-blue" });
+    later(60_000);
+    await save({ map: "plains2", batch: 1, exp: 23, kills: 4, killsBy: { "blue-snail": 3, "red-snail": 1 }, spoils: {}, died: false });
+    expect((await anna.query(api.plains.mine, {}))?.quests["feeling-blue"]).toMatchObject({ kills: 3 });
   });
 
   test("accepting before your first fight makes your progress row", async () => {

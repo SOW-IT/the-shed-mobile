@@ -24,6 +24,8 @@ const PLACE_ICONS: Record<Place, string> = {
   beach: "🏖️",
   library: "📚",
   plains1: "⚔️",
+  plains2: "⚔️",
+  plains3: "⚔️",
   home: "🏠",
   backyard: "🌱",
 };

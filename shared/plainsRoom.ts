@@ -1,15 +1,16 @@
 import {
   addFighter,
   advance,
+  arrivalSpot,
   askDrink,
   gainExp,
   isPlainsMap,
   lockOn,
+  maxHp,
   newField,
   newFighter,
   NOTHING_PENDING,
   pendingAfter,
-  PLAINS,
   potionsDrunk,
   removeFighter,
   saveDue,
@@ -19,6 +20,7 @@ import {
   type Claim,
   type Field,
   type FieldEvent,
+  type Kills,
   type Fighter,
   type Monster,
   type Pending,
@@ -54,7 +56,7 @@ const SAVE_RETRY_MS = 1000;
 export type Stick = { x: number; z: number };
 
 export type ClientMessage =
-  | { t: "hello"; token: string; autoLock?: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; from?: string }
   | { t: "input"; stick: Stick | null; attack: boolean }
   | { t: "walk"; to: Stick }
   | { t: "lock"; monster: number | null }
@@ -75,7 +77,7 @@ export type ServerMessage =
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SeenFighter[]; monsters: SeenMonster[]; events: FieldEvent[] }
-  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number }
+  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills }
   | { t: "pong"; at: number };
 
 type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number };
@@ -146,7 +148,7 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false);
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.from);
     if (message.t === "ping") {
       if (this.players.has(conn) && typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
       return;
@@ -181,7 +183,7 @@ export class PlainsRoom<Conn> {
     this.drop(conn);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, from: unknown) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -211,7 +213,7 @@ export class PlainsRoom<Conn> {
     const now = this.deps.now();
     if (!this.field) this.field = newField(this.map, now, this.deps.seed());
     const potions = potionsOf(joined.potions);
-    addFighter(this.field, newFighter(userId, joined, PLAINS[this.map].start, now, gearSeen(joined.equipped), potions));
+    addFighter(this.field, newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions));
     setAutoLock(this.field, userId, autoLock);
     const bag = bagOf(joined.spoils);
     this.players.set(conn, { id: userId, name: joined.name, look: joined.look, batch: joined.batch, pending: NOTHING_PENDING, unsent: [], unsavedExp: 0, lastSaveAt: now, bag });
@@ -307,6 +309,7 @@ export class PlainsRoom<Conn> {
       batch: player.batch,
       exp: claim.exp,
       kills: claim.kills,
+      ...(claim.kills > 0 ? { killsBy: claim.killsBy } : {}),
       spoils: claim.spoils,
       died: claim.died,
       fled: claim.fled,
@@ -331,10 +334,14 @@ export class PlainsRoom<Conn> {
         const f = this.field?.fighters[player.id];
         if (f && !f.dead) {
           const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
+          if (expected.level > f.level) {
+            f.hp = maxHp(expected.level);
+            this.events.push({ kind: "level", fighter: f.id, level: expected.level });
+          }
           f.level = expected.level;
           f.exp = expected.exp;
         }
-        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, batchExp: sent.exp, batchKills: sent.kills });
+        if (conn !== undefined) this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {} });
       });
   }
 

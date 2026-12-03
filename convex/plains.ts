@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, isPlainsMap, isQuestId, PLAINS, plainsOpenOn, QUESTS, questsAfterKills, SPOIL_NAMES, START_CREDIT_MINUTES, type Claim, type QuestState } from "../shared/plains";
-import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, SPOIL_PRICE, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
+import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, PLAINS, plainsOpenOn, questBefore, questExp, questOpen, QUESTS, questsAfterKills, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
+import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { afterDrinking, POTION_CARRY_MAX, POTIONS, potionsOf, roomFor, isPotionId } from "../shared/plainsPotions";
 import { WILFRED } from "../shared/world";
 import { env } from "./environment";
@@ -73,11 +73,15 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
-  const progressed = questsAfterKills(saved.quests ?? {}, after.kills, now);
-  for (const id of progressed.finished) await awardQuest(ctx, email, id, QUESTS[id].coins, now);
+  const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, now);
+  let progress = { level: after.level, exp: after.exp };
+  for (const id of progressed.finished) {
+    await awardQuest(ctx, email, id, QUESTS[id].coins, now);
+    progress = gainExp(progress, questExp(id));
+  }
   const next = {
-    level: after.level,
-    exp: after.exp,
+    level: progress.level,
+    exp: progress.exp,
     kills: saved.kills + after.kills,
     deaths: saved.deaths + (claim.died ? 1 : 0),
     spoils,
@@ -98,6 +102,7 @@ const claimArgs = {
   batch: v.number(),
   exp: v.number(),
   kills: v.number(),
+  killsBy: v.optional(v.record(v.string(), v.number())),
   spoils: v.record(v.string(), v.number()),
   gear: v.optional(v.record(v.string(), v.number())),
   potions: v.optional(v.record(v.string(), v.number())),
@@ -156,6 +161,8 @@ export const acceptQuest = mutation({
     const quests: Record<string, QuestState> = { ...(row?.quests ?? {}) };
     const had = quests[quest];
     if (had) return had;
+    const before = questBefore(quest);
+    if (!questOpen(quest, quests) && before) throw new ConvexError(`Finish ${QUESTS[before].title} first.`);
     quests[quest] = { kills: 0, acceptedAt: now };
     if (row) await ctx.db.patch("plainsProfiles", row._id, { quests });
     else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), quests });
@@ -238,14 +245,14 @@ export const sellSpoils = mutation({
     const me = await atWilfred(ctx);
     const now = Date.now();
     const row = await profileOf(ctx, me.email);
-    const selling = Object.entries(row?.spoils ?? {}).filter(([id, count]) => Object.hasOwn(SPOIL_NAMES, id) && count > 0 && (stack === undefined || id === stack));
+    const selling = Object.entries(row?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => isSpoilId(entry[0]) && entry[1] > 0 && (stack === undefined || entry[0] === stack));
     if (!row || selling.length === 0) throw new ConvexError("Nothing to sell.");
     const spoils = { ...row.spoils };
     let coins = 0;
     for (const [id, count] of selling) {
       delete spoils[id];
-      coins += count * SPOIL_PRICE;
-      await ctx.db.insert("coinLedger", { email: me.email, delta: count * SPOIL_PRICE, kind: "spoil-sell", item: id, at: now });
+      coins += count * spoilPrice(id);
+      await ctx.db.insert("coinLedger", { email: me.email, delta: count * spoilPrice(id), kind: "spoil-sell", item: id, at: now });
     }
     const wallet = await ensureWallet(ctx, me.email, now);
     const balance = wallet.balance + coins;

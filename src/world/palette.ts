@@ -887,4 +887,11 @@ export const plains = {
   bird: "rgba(31, 58, 51, 0.7)",
   trail: "#F4FAFF",
   lock: "#FFD43B",
+  burst: "#FFE58A",
+  burstGlow: "rgba(255, 229, 138, 0.55)",
+  burstCore: "rgba(255, 252, 230, 0.9)",
+  markGold: "#F2B33D",
+  markGrey: "#9AA3A0",
+  signPost: "#8A5A3A",
+  signBoard: "#E9D9A8",
 } as const;

@@ -20,6 +20,7 @@ import {
   PORTAL_RADIUS,
   portalRadius,
   PORTALS,
+  SIGNPOST,
   NPC,
   FARMER,
   WILFRED,
@@ -32,7 +33,8 @@ import {
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type LayoutChangeEvent } from "react-native";
-import { isPlainsMap } from "@shared/plains";
+import { isPlainsMap, type QuestMark } from "@shared/plains";
+import { SignpostMark } from "./plains/SignpostMark";
 import { PLAINS_OPEN } from "@/env";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
@@ -198,6 +200,7 @@ export const Garden = ({
   onTapPiano,
   onTapLectern,
   onTapSignpost,
+  signpostMark = null,
   onTapSeat,
   highlighted = null,
   onAccept,
@@ -237,6 +240,7 @@ export const Garden = ({
   onTapPiano?: () => void;
   onTapLectern?: () => void;
   onTapSignpost?: () => void;
+  signpostMark?: QuestMark;
   onTapSeat: (seatId: string) => void;
   highlighted?: HighlightTarget | null;
   /** Accept the ask `from` made of you at `askAt`. */
@@ -1232,6 +1236,12 @@ export const Garden = ({
                   />
                 );
               })
+          : null}
+        {cam && signpostMark && place === "garden"
+          ? (() => {
+              const at = cam.project([SIGNPOST.x, 1.42, SIGNPOST.z]);
+              return <SignpostMark mark={signpostMark} now={0} left={at.x} bottom={at.y} size={Math.max(18, 0.42 * at.scale)} />;
+            })()
           : null}
         {padSpots.map((pad) => {
           const here = placeCounts?.[pad.to] ?? 0;

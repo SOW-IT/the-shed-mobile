@@ -96,7 +96,7 @@ import { drawnTurned } from "./mahjong/turned";
 import { PlainsView } from "./plains/PlainsView";
 import { WorldMapCard } from "./plains/WorldMapCard";
 import { QuestCard } from "./plains/QuestCard";
-import { isPlainsMap } from "@shared/plains";
+import { isPlainsMap, questMark } from "@shared/plains";
 import { PLAINS_OPEN } from "@/env";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
@@ -194,6 +194,8 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   beach: "umbrella",
   library: "library",
   plains1: "map",
+  plains2: "map",
+  plains3: "map",
   home: "home",
   backyard: "flower",
 };
@@ -365,6 +367,10 @@ export const WorldScreen = ({
   const [knockTries, setKnockTries] = useState(0);
   // The caller's invites and requests to visit, for the door buttons, and the requests this phone is waiting on.
   const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
+  const plainsProgress = useQuery(api.plains.mine, PLAINS_OPEN && world.status === "in" && world.place === WORLD_PLACE ? {} : "skip");
+  const signpostMark = plainsProgress ? questMark(plainsProgress.quests ?? {}, "plains1") : null;
+  const [placeTrail, setPlaceTrail] = useState<{ now: string; before: string | null }>({ now: world.place, before: null });
+  if (placeTrail.now !== world.place) setPlaceTrail({ now: world.place, before: placeTrail.now });
   const [watchedAsks, setWatchedAsks] = useState<readonly Watched[]>([]);
   const [, setAskExpired] = useState(0);
   const [shopOpen, setShopOpen] = useState(false);
@@ -1952,7 +1958,7 @@ export const WorldScreen = ({
           onDevotional();
         }}
       />
-      {questsOpen ? <QuestCard intro onClose={() => setQuestsOpen(false)} /> : null}
+      {questsOpen ? <QuestCard intro maps={["plains1"]} onClose={() => setQuestsOpen(false)} /> : null}
       {worldMapOpen ? <WorldMapCard here={world.place === WORLD_PLACE ? WORLD_PLACE : null} onClose={() => setWorldMapOpen(false)} /> : null}
       <LeaveDialog
         open={leaving || (leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave")}
@@ -2101,6 +2107,8 @@ export const WorldScreen = ({
           map={world.place}
           look={me.look}
           onLeave={(failed) => go(WORLD_PLACE, undefined, undefined, false, failed)}
+          onTravel={(to, failed) => go(to, undefined, undefined, false, failed)}
+          from={placeTrail.before}
           onExit={onLeave}
           backAsked={backToPlace?.kind === "ask"}
           onBackSeen={onStay}
@@ -2207,6 +2215,7 @@ export const WorldScreen = ({
         onTapPiano={goToPiano}
         onTapLectern={goToLectern}
         onTapSignpost={PLAINS_OPEN ? goToSignpost : undefined}
+        signpostMark={signpostMark}
         onTapSeat={sitNear}
         highlighted={highlighted}
         onAccept={accept}

@@ -4,7 +4,7 @@ import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePro
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
-import { expToNext, fleeCost, HIT_AT_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, QUEST_IDS, QUESTS, SPAWN_MS, SWING_MS, type PlainsMap } from "@shared/plains";
+import { expToNext, fleeCost, HIT_AT_MS, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, QUEST_IDS, questExp, questMark, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, type PlainsMap, type QuestMark, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
@@ -25,15 +25,11 @@ import { FieldsCard } from "./FieldsCard";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
-const FIELD_ART = require("../../../assets/images/plains/field-plains-1.jpg") as ImageSourcePropType;
-const SNAIL_ART = require("../../../assets/images/plains/green-snail.png") as ImageSourcePropType;
-const SNAIL_DYING_ART = require("../../../assets/images/plains/green-snail-dying.png") as ImageSourcePropType;
-const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
-const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
+import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { SignpostMark } from "./SignpostMark";
+import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 
-const ART: Record<SeenMonster["kind"], { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number }> = {
-  "green-snail": { source: SNAIL_ART, dying: SNAIL_DYING_ART, aspect: 229 / 256, width: 0.8 },
-};
+const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
 const STICK_RADIUS = 50;
 const TAP_SLOP = 10;
@@ -61,6 +57,8 @@ type Props = {
   map: PlainsMap;
   look: Look;
   onLeave: (failed: () => void) => void;
+  onTravel: (to: PlainsMap, failed: () => void) => void;
+  from?: string | null;
   onExit: () => void;
   chatLog: ReactNode;
   backAsked?: boolean;
@@ -95,7 +93,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, onExit, chatLog, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -114,14 +112,24 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
     setLeaving(true);
     void flushRef.current().then(() => onLeave(stayed));
   }, [onLeave, onBackSeen, stayed]);
+  const through = useCallback(
+    (to: string) => {
+      if (!isPlainsMap(to)) return leave();
+      if (leavingRef.current) return;
+      leavingRef.current = true;
+      setLeaving(true);
+      void flushRef.current().then(() => onTravel(to, stayed));
+    },
+    [leave, onTravel, stayed]
+  );
   const [minimapSize] = useWorldSetting("plainsMinimap");
   const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
-  const [questsOpen, setQuestsOpen] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState<PlainsMap | "all" | null>(null);
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
-  const game = usePlainsRoom(map, leave, autoLockSetting === "on");
+  const game = usePlainsRoom(map, through, autoLockSetting === "on", from);
   const { view, setStick, setAttack, walkTo, lockOnto, drink, flush, leaveEarly } = game;
   const leaveOpen = askLeave || (backAsked && !game.defeated);
   const stay = () => {
@@ -137,6 +145,8 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
     void leaveEarly().then(then);
   };
   const minimap = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
+  const sign = PLAINS[map].signpost;
+  const signMark: QuestMark = sign && progress ? questMark(progress.quests ?? {}, sign.quests) : null;
   const rightEdge = Platform.OS === "ios" ? (insets.right + ATTACK_EDGE) / 2 : insets.right + ATTACK_EDGE;
   const shownAt = view?.now ?? 0;
   const lastKill = game.kills.lastAt;
@@ -144,7 +154,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
     lastKill !== null && shownAt - lastKill < TRACKER_MS
       ? QUEST_IDS.flatMap((id) => {
           const saved = progress?.quests?.[id];
-          const kills = questKills(id, saved, game.kills.unsaved);
+          const kills = questKills(id, saved, game.kills.unsavedBy);
           if (kills === null || (saved?.doneAt !== undefined && shownAt - saved.doneAt > TRACKER_MS)) return [];
           return [{ id, kills }];
         })
@@ -261,11 +271,17 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
       const before = lastTap.current;
       const twice = before !== null && at - before.at < DOUBLE_TAP_MS && Math.hypot(before.x - x, before.y - y) < DOUBLE_TAP_SLOP;
       lastTap.current = twice ? null : { x, y, at };
+      const sign = signpostAt(camRef.current, map, x, y);
+      if (sign) {
+        lastTap.current = null;
+        setQuestsOpen(sign.quests);
+        return;
+      }
       const target = twice ? monsterAt(x, y) : null;
       if (target) lockOnto(target.id);
       else walkToward(x, y);
     },
-    [lockOnto, monsterAt, walkToward]
+    [lockOnto, map, monsterAt, walkToward]
   );
   const touchesDown = useCallback(
     (event: GestureTouchEvent) => {
@@ -389,7 +405,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          {cam && view ? <Scene cam={cam} map={map} view={view} look={look} /> : null}
+          {cam && view ? <Scene cam={cam} map={map} view={view} look={look} mark={signMark} /> : null}
           {cam && view ? <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - 26 - insets.bottom }} /> : null}
           {stick ? (
             <View pointerEvents="none" style={[styles.stickRing, { left: stick.x - STICK_RADIUS, top: stick.y - STICK_RADIUS }]} testID="plains-joystick">
@@ -408,7 +424,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Settings" onPress={() => setSettingsOpen(true)} testID="plains-settings">
           <Ionicons name="settings-outline" size={20} color={hud.card} />
         </Pressable>
-        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Quests" onPress={() => setQuestsOpen(true)} testID="plains-quests">
+        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Quests" onPress={() => setQuestsOpen("all")} testID="plains-quests">
           <Ionicons name="document-text-outline" size={20} color={hud.card} />
         </Pressable>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Leave The Plains" onPress={() => (game.defeated ? leave() : setAskLeave(true))} testID="plains-leave">
@@ -424,7 +440,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
                 {QUESTS[quest.id].title}
               </Text>
               <Text style={styles.trackerCount} testID={`plains-quest-tracker-${quest.id}`}>
-                {quest.kills >= QUESTS[quest.id].count ? "Done! +3 coins" : `${quest.kills} / ${QUESTS[quest.id].count} snails`}
+                {quest.kills >= QUESTS[quest.id].count ? `Done! +${QUESTS[quest.id].coins} coins, +${questExp(quest.id)} EXP` : `${quest.kills} / ${QUESTS[quest.id].count} ${MONSTERS[QUESTS[quest.id].monster].plural}`}
               </Text>
             </View>
           ))}
@@ -534,7 +550,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
       {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} potionsNow={view?.potions} /> : null}
-      {questsOpen ? <QuestCard intro={false} unsavedKills={game.kills.unsaved} onClose={() => setQuestsOpen(false)} /> : null}
+      {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClose={() => setQuestsOpen(null)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
@@ -588,7 +604,35 @@ const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
 const SKILL_EDGE = 6;
 
-const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look }) => {
+const SIGN_TAP = 0.9;
+
+const signpostAt = (cam: PlainsCamera | null, map: PlainsMap, x: number, y: number): Signpost | null => {
+  const sign = PLAINS[map].signpost;
+  if (!cam || !sign) return null;
+  const at = cam.project([sign.x, 0.8, sign.z]);
+  return Math.hypot(at.x - x, at.y - y) < SIGN_TAP * cam.k ? sign : null;
+};
+
+const SignpostView = ({ cam, sign, mark, now }: { cam: PlainsCamera; sign: Signpost; mark: QuestMark; now: number }) => {
+  const foot = cam.project([sign.x, 0, sign.z]);
+  const k = cam.k;
+  const post = { width: 0.12 * k, height: 1.1 * k };
+  const board = { width: 0.95 * k, height: 0.5 * k };
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`plains-signpost-${sign.quests}`}>
+      <View style={[styles.shadow, { left: foot.x - 0.35 * k, top: foot.y - 0.07 * k, width: 0.7 * k, height: 0.14 * k, borderRadius: k }]} />
+      <View style={[styles.signPost, { left: foot.x - post.width / 2, top: foot.y - post.height, width: post.width, height: post.height }]} />
+      <View style={[styles.signBoard, { left: foot.x - board.width / 2, top: foot.y - post.height - 0.1 * k, width: board.width, height: board.height, borderRadius: 0.06 * k }]}>
+        <Text style={[styles.signText, { fontSize: Math.max(8, 0.16 * k) }]} numberOfLines={1}>
+          {PLAINS[sign.quests].title}
+        </Text>
+      </View>
+      {mark ? <SignpostMark mark={mark} now={now} left={foot.x} bottom={foot.y - post.height - 0.18 * k} size={0.42 * k} /> : null}
+    </View>
+  );
+};
+
+const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark }) => {
   const { now } = view;
   const topLeft = cam.project([MAP_ART.minX, 0, MAP_ART.minZ]);
   const bottomRight = cam.project([MAP_ART.maxX, 0, MAP_ART.maxZ]);
@@ -602,15 +646,22 @@ const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; vi
       node: (
         <View key={`portal-${portal.to}`} pointerEvents="none">
           <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
-          <View style={[styles.portalLabel, { left: at.x - 70, top: at.y - width * 0.85 - 24 }]}>
+          <View style={[styles.portalLabel, { left: at.x - 70, top: at.y - width * 0.85 - (portal.to === "garden" ? 24 : 40) }]} testID={`plains-portal-${portal.to}`}>
             <Text style={styles.portalText} numberOfLines={1}>
               {portal.title}
             </Text>
+            {portal.to === "garden" ? null : (
+              <Text style={[styles.portalText, styles.portalLevel]} numberOfLines={1}>
+                {recommendedLabel(portal.to)}
+              </Text>
+            )}
           </View>
         </View>
       ),
     });
   }
+  const sign = PLAINS[map].signpost;
+  if (sign) things.push({ z: sign.z, node: <SignpostView key="signpost" cam={cam} sign={sign} mark={mark} now={now} /> });
   things.push(...plantsAt(cam, now));
   for (const e of view.effects) if (e.kind === "corpse" && now - e.at <= CORPSE_MS) things.push({ z: e.z, node: <CorpseView key={`c${e.id}`} cam={cam} corpse={e} now={now} /> });
   for (const m of view.monsters) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} locked={view.me.lockedOn === m.id} /> });
@@ -620,7 +671,7 @@ const Scene = ({ cam, map, view, look }: { cam: PlainsCamera; map: PlainsMap; vi
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: garden.lawn }]} />
-      <Image source={FIELD_ART} style={{ position: "absolute", left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y }} />
+      <Image source={FIELD_ART[map]} style={{ position: "absolute", left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y }} />
       <Ground cam={cam} now={now} />
       {things.map((t) => t.node)}
       {PLAINS[map].portals.map((portal) => {
@@ -912,6 +963,11 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
       {effects.map((e) => {
         const age = now - e.at;
         if (e.kind === "corpse") return null;
+        if (e.kind === "levelup") {
+          const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
+          if (!who || age > LEVEL_UP_MS) return null;
+          return <LevelUpBurst key={e.id} cam={cam} at={who} level={e.level} age={age} />;
+        }
         if (e.kind === "exp") {
           if (age > EXP_FEED_MS) return null;
           const row = gains++;
@@ -995,7 +1051,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           y = head.y + (bagAt.y - head.y) * p;
           scale = 1 - 0.7 * p;
         }
-        return <Image key={e.id} source={SHELL_ART} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size * (139 / 160), transform: [{ scale }, { rotate: `${age / 3}deg` }] }} testID="plains-spoil" />;
+        return <Image key={e.id} source={SPOIL_ART[e.item]} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size * SPOIL_ASPECT, transform: [{ scale }, { rotate: `${age / 3}deg` }] }} testID="plains-spoil" />;
       })}
     </View>
   );
@@ -1019,7 +1075,7 @@ const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap;
   return (
     <Pressable style={[styles.minimapRow, { top, left, opacity: behind ? MINIMAP_FADED : 1 }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
       <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>
-        <Image source={FIELD_ART} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
+        <Image source={FIELD_ART[map]} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
         <View style={[styles.minimapView, { left: sightAt.left, top: sightAt.top, width: sight.width * k, height: sight.depth * k * TILT }]} />
         {PLAINS[map].portals.map((p) => {
           const at = dot(p.x, p.z);
@@ -1099,6 +1155,10 @@ const styles = StyleSheet.create({
   portalTrack: { position: "absolute", height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: colours.rim, backgroundColor: colours.track, overflow: "hidden" },
   portalFill: { height: "100%", backgroundColor: colours.portal },
   portalLabel: { position: "absolute", width: 140, alignItems: "center" },
+  portalLevel: { marginTop: 2, color: colours.exp },
+  signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },
+  signBoard: { position: "absolute", backgroundColor: colours.signBoard, borderWidth: 1.5, borderColor: garden.ink, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  signText: { color: garden.ink, fontWeight: "800" },
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
   otherName: { fontSize: 11 },

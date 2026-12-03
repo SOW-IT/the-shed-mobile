@@ -1,5 +1,18 @@
 import { describe, expect, test } from "vitest";
 import {
+  arrivalSpot,
+  isPlainsMap,
+  questExp,
+  questBefore,
+  questGoal,
+  questMark,
+  questOpen,
+  questsOn,
+  QUESTS,
+  QUEST_IDS,
+  SPOILS,
+  spoilPrice,
+  expToNext,
   walkStep,
   isQuestId,
   questsAfterKills,
@@ -423,7 +436,7 @@ describe("fighting", () => {
   });
 
   test("a green snail drops a Bronze sword about once in 3,000 kills, to whoever did the most damage", () => {
-    expect(MONSTERS["green-snail"].gearDrop).toEqual({ id: "bronze-sword", chance: 1 / 3000 });
+    expect(PLAINS.plains1.gearDrop).toEqual({ id: "bronze-sword", chance: 1 / 3000 });
     const field = fieldWith(["a", "b"], 1);
     const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 15, b: 8 } });
     Object.assign(field.fighters.a, { x: 5, z: 4, heading: 0 });
@@ -569,7 +582,7 @@ describe("when the phone saves", () => {
       { kind: "spoil", item: "green-snail-shell", to: "other", x: 0, z: 0 },
       { kind: "hurt", fighter: "me", damage: 4 },
     ];
-    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, spoils: { "green-snail-shell": 1 }, gear: {}, potions: {}, levelled: false, died: false, fled: false });
+    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, killsBy: { "green-snail": 1 }, spoils: { "green-snail-shell": 1 }, gear: {}, potions: {}, levelled: false, died: false, fled: false });
   });
 
   test("it keeps the swords dropped for it", () => {
@@ -591,17 +604,139 @@ describe("when the phone saves", () => {
 });
 
 describe("quests", () => {
-  test("kills count toward accepted quests only, and a quest finishes once", () => {
-    expect(questsAfterKills({}, 5, 1)).toEqual({ quests: {}, finished: [] });
+  test("kills count toward accepted quests for their own monster only, and a quest finishes once", () => {
+    expect(questsAfterKills({}, { "green-snail": 5 }, 1)).toEqual({ quests: {}, finished: [] });
     const started = { "snail-trouble": { kills: 10, acceptedAt: 1 } };
-    expect(questsAfterKills(started, 0, 2)).toEqual({ quests: started, finished: [] });
-    expect(questsAfterKills(started, 1, 2)).toEqual({ quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } }, finished: [] });
-    const done = questsAfterKills(started, 5, 3);
+    expect(questsAfterKills(started, {}, 2)).toEqual({ quests: started, finished: [] });
+    expect(questsAfterKills(started, { "blue-snail": 9 }, 2)).toEqual({ quests: started, finished: [] });
+    expect(questsAfterKills(started, { "green-snail": 1 }, 2)).toEqual({ quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } }, finished: [] });
+    const done = questsAfterKills(started, { "green-snail": 5 }, 3);
     expect(done).toEqual({ quests: { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 3 } }, finished: ["snail-trouble"] });
-    expect(questsAfterKills(done.quests, 4, 4).finished).toEqual([]);
+    expect(questsAfterKills(done.quests, { "green-snail": 4 }, 4).finished).toEqual([]);
     expect(isQuestId("snail-trouble")).toBe(true);
     expect(isQuestId("toString")).toBe(false);
     expect(isQuestId(5)).toBe(false);
+  });
+
+  test("every map has a first quest and a follow-up for twice the kills and three times the coins", () => {
+    for (const map of ["plains1", "plains2", "plains3"] as const) {
+      const [first, next] = questsOn(map);
+      expect(questsOn(map)).toHaveLength(2);
+      expect(questBefore(next)).toBe(first);
+      expect(QUESTS[next].count).toBe(2 * QUESTS[first].count);
+      expect(QUESTS[next].coins).toBe(3 * QUESTS[first].coins);
+      expect(QUESTS[first].monster).toBe(QUESTS[next].monster);
+      expect(PLAINS[map].monsters).toContain(QUESTS[first].monster);
+    }
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ count: 24, coins: 9 });
+    expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
+    expect(questGoal("stumped")).toBe("Beat 10 stumps in The Plains 3");
+  });
+
+  test("quest EXP is a tenth (first) or a fifth (follow-up) of the bar at the map's lowest recommended level", () => {
+    expect(questExp("snail-trouble")).toBe(5);
+    expect(questExp("more-snail-trouble")).toBe(10);
+    expect(questExp("feeling-blue")).toBe(Math.round(expToNext(3) / 10));
+    expect(questExp("still-feeling-blue")).toBe(Math.round(expToNext(3) / 5));
+    expect(questExp("stumped")).toBe(75);
+    expect(questExp("still-stumped")).toBe(150);
+    for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
+  });
+
+  test("a follow-up opens once its first quest is done", () => {
+    expect(questOpen("snail-trouble", {})).toBe(true);
+    expect(questOpen("more-snail-trouble", {})).toBe(false);
+    expect(questOpen("more-snail-trouble", { "snail-trouble": { kills: 3, acceptedAt: 1 } })).toBe(false);
+    expect(questOpen("more-snail-trouble", { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } })).toBe(true);
+  });
+
+  test("a signpost's mark is gold until accepted, grey until done, gold for the follow-up, then gone", () => {
+    expect(questMark({}, "plains1")).toBe("gold");
+    expect(questMark({ "snail-trouble": { kills: 3, acceptedAt: 1 } }, "plains1")).toBe("grey");
+    expect(questMark({ "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } }, "plains1")).toBe("gold");
+    const both = { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 }, "more-snail-trouble": { kills: 5, acceptedAt: 3 } };
+    expect(questMark(both, "plains1")).toBe("grey");
+    expect(questMark({ ...both, "more-snail-trouble": { kills: 24, acceptedAt: 3, doneAt: 4 } }, "plains1")).toBeNull();
+    expect(questMark(both, "plains2")).toBe("gold");
+  });
+});
+
+describe("The Plains 2 and 3", () => {
+  test("monsters have the agreed numbers, and new spoils sell for 2 coins", () => {
+    expect(MONSTERS["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 4 });
+    expect(MONSTERS["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 7 });
+    expect(MONSTERS.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 12 });
+    expect(MONSTERS.stump.chaseSpeed).toBeLessThan(MONSTERS["green-snail"].chaseSpeed);
+    expect(spoilPrice("green-snail-shell")).toBe(1);
+    for (const id of ["blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(2);
+    for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
+  });
+
+  test("each map's monsters, recommended levels and sword drop", () => {
+    expect(PLAINS.plains2).toMatchObject({ recommended: [3, 6], gearDrop: { id: "iron-sword", chance: 1 / 3000 } });
+    expect(new Set(PLAINS.plains2.monsters)).toEqual(new Set(["blue-snail", "red-snail"]));
+    expect(PLAINS.plains3).toMatchObject({ recommended: [6, 9], gearDrop: { id: "steel-sword", chance: 1 / 3000 } });
+    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump"]));
+    expect(recommendedLabel("plains2")).toBe("Lv. 3-6");
+    expect(isPlainsMap("plains3")).toBe(true);
+  });
+
+  test("edge portals join the maps both ways, with a signpost by each portal into the next map", () => {
+    expect(PLAINS.plains1.portals.map((p) => p.to)).toEqual(["garden", "plains2"]);
+    expect(PLAINS.plains2.portals.map((p) => p.to)).toEqual(["plains1", "plains3"]);
+    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2"]);
+    for (const map of ["plains1", "plains2"] as const) {
+      const sign = PLAINS[map].signpost;
+      const portal = PLAINS[map].portals.find((p) => p.to === sign?.quests);
+      expect(sign && portal && Math.hypot(sign.x - portal.x, sign.z - portal.z)).toBeLessThan(3);
+    }
+  });
+
+  test("you arrive beside the portal you came through, not on it", () => {
+    const back = arrivalSpot("plains2", "plains3");
+    const portal = PLAINS.plains2.portals.find((p) => p.to === "plains3") ?? { x: Infinity, z: Infinity };
+    const gap = Math.hypot(back.x - portal.x, back.z - portal.z);
+    expect(gap).toBeGreaterThan(1);
+    expect(gap).toBeLessThan(2.5);
+    expect(arrivalSpot("plains2", "garden")).toEqual(PLAINS.plains2.start);
+    expect(arrivalSpot("plains1", undefined)).toEqual(PLAINS.plains1.start);
+  });
+
+  test("a kill in The Plains 2 counts by kind, and Convex keeps only kinds that live in that map", () => {
+    const events: FieldEvent[] = [
+      { kind: "kill", monster: 1, monsterKind: "blue-snail", x: 0, z: 0, exp: { me: 4 } },
+      { kind: "kill", monster: 2, monsterKind: "red-snail", x: 0, z: 0, exp: { me: 7 } },
+      { kind: "kill", monster: 3, monsterKind: "blue-snail", x: 0, z: 0, exp: { me: 4 } },
+    ];
+    expect(pendingAfter(NOTHING_PENDING, events, "me")).toMatchObject({ kills: 3, exp: 15, killsBy: { "blue-snail": 2, "red-snail": 1 } });
+    const saved = { level: 3, exp: 0, credit: 40, creditAt: T0, batch: 0 };
+    const after = acceptClaim("plains2", saved, { batch: 1, exp: 15, kills: 3, killsBy: { "blue-snail": 2, "red-snail": 5, stump: 1 }, spoils: {}, died: false }, T0);
+    expect(after.killsBy).toEqual({ "blue-snail": 2, "red-snail": 1 });
+    expect(after.gained).toBe(15);
+    expect(acceptClaim("plains2", saved, { batch: 1, exp: 15, kills: 3, spoils: {}, died: false }, T0).killsBy).toEqual({});
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0).killsBy).toEqual({ "green-snail": 2 });
+  });
+
+  test("a map's EXP cap follows its own monsters, and only its own sword drops", () => {
+    const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(4);
+    expect(acceptClaim("plains3", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(24);
+    expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
+  });
+
+  test("a stump hits harder and a Plains 3 kill can drop a Steel sword", () => {
+    const field = newField("plains3", T0, 3);
+    addFighter(field, newFighter("me", { level: 7, exp: 0 }, { x: 0, z: 0 }, T0));
+    only(field, { x: 0, z: 1 }, { kind: "stump", hp: 1 });
+    Object.assign(field.fighters.me, { heading: 0 });
+    let drops: FieldEvent[] = [];
+    for (let i = 0; i < 6000 && drops.length === 0; i++) {
+      const copy = structuredClone(field);
+      copy.seed = i;
+      copy.fighters.me.input.attack = true;
+      drops = ofKind(run(copy, HIT_AT_MS + STEP_MS), "gear");
+    }
+    expect(drops[0]).toMatchObject({ item: "steel-sword", to: "me" });
   });
 });
 

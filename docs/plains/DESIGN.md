@@ -706,6 +706,69 @@ _Status:_ ⏳ **Provisional** (round 8, Daniel asleep; recommendation taken).
 - **Convex**: `plainsProfiles.potions` (optional record) and the `coinLedger` kind `potion-buy`, both additive. `buyPotions(potion, count)` needs you in the Garden like Wilfred's other trades. A milestone's `potions` are taken off what you hold, never below none.
 - **The phone** shows the count left on the red slot, takes a potion off it and fills the HP bar as soon as you tap, and lets the room's `drink` event settle both (or puts them back after 1 s with no answer). Everyone in the map sees a green heal number over the drinker. Older apps ignore the new event kind and the `welcome` field.
 
+## Daniel's answers, rounds 8 to 10 (4 Dec 2026)
+
+Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommendations while Daniel slept (Q57 to Q66 above and in the brief); his answers below replace those recommendations, and a later round wins over an earlier one.
+
+### Round 8 (Q57 to Q66)
+
+- **Q57 Red potion:** ✅ **Changed**: heals **30 HP**, and **1 coin buys 5**.
+- **Q58 No slow healing:** ✅ **Yes, but** no healing on leaving or entering a map. Your HP is saved as you leave. HP is still full on a level up and on respawning in the Garden.
+- **Q59 Blue potion:** ✅ **Yes**, then **hidden** (Q72).
+- **Q60 The Plains 2 and 3:** ✅ **Yes**, and **shell spoils sell for 2 coins**. Plains 2: Blue snail Lv. 3, 45 HP, touch 11-13, 4 EXP; Red snail Lv. 5, 70 HP, touch 15-18, 7 EXP. Plains 3: Red snail and Stump Lv. 7, 110 HP, touch 20-24, 12 EXP, slow. Sword drops 1 in 3,000: Iron from Plains 2, Steel from Plains 3. Edge portals show recommended levels; no minimum level (Q18). The World map gains the new maps.
+- **Q61 Art:** ✅ **Yes**: Garden classic through agy, recolours as the fallback.
+- **Q62 and Q63 Classes:** ⏸ **Postponed**, with MP. Swords only. When classes come, the choice is permanent and at Lv. 10 (Q74).
+- **Q64 Level cap:** first "don't raise it, make Forest 1 really hard", then **raised to Lv. 15** (Q74).
+- **Q65 Forest monsters:** ✅ **Yes**, but slimes **don't split**, they just bounce.
+- **Q66 Skills:** ✅ **Changed**: Beginners get two skills, a Heavy attack (a bigger, slower swing for about 150% damage) and a Dash. Pierce joined them in round 9 (Q70).
+- **PR order:** 4 Potions, 5 The Plains 2 and 3, 6 Forest 1, 7 Skills, 8 Convex batch allocator.
+
+### Round 9
+
+- **Quests:** every map gets a one-time quest, like Snail trouble, with a **signpost near the portal into that map** and a **"!" above it until you accept**. The Garden signpost gets the "!" too. Quests replace the Forest rewards idea.
+- **Q67:** the Garden's centre table becomes a **fountain**; standing near it heals 4 HP per 10 s (PR 4).
+- **Q68:** potions in **packs of 5 only**, carry up to 100.
+- **Q69:** gear still sells back at half.
+- **Q70 Heavy attack:** 3 skill levels, 120/130/140% damage, cooldown 8/7/6 s, knockback 150% of a swing, a bigger slower swing that hits several monsters. **Dash:** 3 units with a fading cool-blue trail, cooldown 10/8/6 s. **Pierce:** a charged single-target lunge with knockback, 140/160/180% damage, cooldown 12/11/10 s.
+- **Q71 Skill points:** 1 a level (a Lv. 1 player has 1). Spent in a Skills screen with a confirmation each time. Every beginner skill is maxed at Lv. 9; Lv. 10 to 15's 6 points wait for jobs.
+- **Q72:** hide the blue potion slot.
+- **Q73:** standing on a portal to a map above your level shows a red line: "Your level is too low for this area".
+- **Q74:** level cap **Lv. 15**; jobs from Lv. 10 later, using the unassigned points.
+- **PR order:** 4 Potions and the fountain; 5 The Plains 2 and 3, their quests and the "!" signposts; 6 Forest 1, the Lv. 15 cap, the low-level warning and its quest; 7 Skills and skill points; 8 Convex batch allocator.
+
+### Round 10 (final)
+
+- **Q75 Follow-up quests:** ✅ every map, The Plains 1 included, gets a follow-up that opens once you finish its first quest: **twice the kills for 3x the coins**. Snail trouble's follow-up is 24 green snails for 9 coins.
+- **Quest EXP:** **10%** of the EXP bar at the map's lowest recommended level for the first quest, **20%** for the follow-up.
+- **Q76:** once you accept, the "!" turns **grey** until the quest is done; the next quest's "!" is then **gold** again.
+- **Q77 Pierce:** hold 0.6 s, release to lunge 4 units the way the stick points (or you face), stopping at the first snail hit. Releasing early cancels with no cooldown. You can be hit during it.
+- **Q78:** the Skills screen is its own window, opened from a Skills button on the HUD, in maps and the Garden. Learned skills fill the slots in the order learned.
+- **Q79 EXP curve:** a smooth exponential from Lv. 1, about `round(100 * 1.44^(L-1))`, keeping the total to Lv. 10 near today's 5,850. HP +10 a level. Forest 1's portal shows "Lv. 10-15". PR 6, with the cap raise.
+- **Level ups:** a **burst of light around the player** and **"Level up!" with the new level**, which **everyone in the room sees**. PR 5.
+- **PR split:** 4 Potions and the fountain; 5 The Plains 2 and 3, quests and follow-ups for every map so far, "!" signposts, quest EXP and the level-up animation; 6 Forest 1, the Lv. 15 cap, the new EXP curve, the low-level warning and Forest quests; 7 the Skills window, skill points, Heavy attack, Dash and Pierce; 8 the Convex batch allocator.
+
+## PR 5: The Plains 2 and 3 as built
+
+- **Maps** (`PLAINS` in `shared/plains.ts`): every map is the same size, with its own field art. The Plains 1's far corner (top right) has a portal to The Plains 2, whose near corner leads back and whose far corner leads to The Plains 3. Map portals show the map's name and recommended level ("Lv. 3-6"). You come out beside the portal you came through (`arrivalSpot`; the phone says where it came from in `hello`, and an old room ignores it and uses the map's start).
+- **Monsters** (Q60): The Plains 2 spawns two blue snails for each red one; The Plains 3 two stumps for each red snail. Stumps wander at 0.3 and chase at 0.42 of walking speed (snails 0.42 and 0.58).
+- **Spoils**: Blue snail shell, Red snail shell and Tree branch (the stump's) sell for **2 coins**; the Green snail shell stays at 1 (Daniel's "shell spoils sell for 2 coins" was read as the new maps' spoils; say if the green shell should be 2 as well). Drop chances aim at about 10 coins an hour at each map's level: blue 1.25%, red 1.6%, stump 2%.
+- **Sword drops** belong to the map, not the monster: 1 in 3,000 kills gives a Bronze sword in The Plains 1, Iron in 2 and Steel in 3, so a red snail drops Iron in The Plains 2 and Steel in 3. Convex keeps only the map's own sword.
+- **Quests**: one first quest and one follow-up per map (`QUESTS`):
+
+| Map | First quest | Follow-up |
+| --- | --- | --- |
+| The Plains 1 | Snail trouble: 12 green snails, 3 coins, 5 EXP | More snail trouble: 24 green snails, 9 coins, 10 EXP |
+| The Plains 2 | Feeling blue: 12 blue snails, 4 coins, 24 EXP | Still feeling blue: 24 blue snails, 12 coins, 48 EXP |
+| The Plains 3 | Stumped: 10 stumps, 5 coins, 75 EXP | Still stumped: 20 stumps, 15 coins, 150 EXP |
+
+  EXP is worked out from `expToNext`, so the new curve in PR 6 moves it. Quests count kills of their own monster only: the room sends `killsBy` (kills by monster) in each milestone, Convex caps it at the kills it accepted and at monsters that live in that map, and a claim without it (an older room) counts only in a map with one kind of monster. A follow-up can only be accepted once its first quest is done (`acceptQuest` refuses with "Finish Snail trouble first.").
+- **Quest EXP** is added in Convex when the batch that finishes the quest is saved. The room already sets your level and EXP from each save; when that save raises your level, the room fills your HP and sends a `level` event, so a quest's level up bursts like any other.
+- **Signposts**: The Garden's signpost holds The Plains 1's quests. Inside a map, a signpost stands left of the portal into the next map, for that map's quests: in The Plains 1 for The Plains 2, in The Plains 2 for The Plains 3. Tapping one opens the quest card for its map. Over each: a **gold "!"** while a quest there can be accepted, **grey** while one is accepted and not done, and nothing once both are done (`questMark`). The HUD's Quests button lists every map's open quests by map; a follow-up appears once it opens.
+- **Level up**: a burst of light (a glow, a ring and rays, with a beam up through the player) and "Level up! Lv. N" over the player who levelled, drawn for everyone in the map room from the room's `level` event.
+- **World map**: the Garden, then The Plains 1, 2 and 3 in a zigzag with their recommended levels. **Minimap**: each map's own art and portals.
+- **Schema** (additive): none. `plainsProfiles.quests` is a record, so new quest ids need no change. The milestone gains an optional `killsBy` (validator and HTTP body).
+- **Art**: Gemini 4 Neon through agy made the blue and red snails, the stump, their dying poses and spoils, and the two fields, in Garden classic (`art/`, copied to `assets/images/plains/`).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

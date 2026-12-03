@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { advance, MONSTERS, STEP_MS, type Claim } from "./plains";
+import { advance, arrivalSpot, maxHp, MONSTERS, PLAINS, STEP_MS, type Claim } from "./plains";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, type Joined, type ServerMessage } from "./plainsRoom";
 
@@ -7,7 +7,7 @@ type Conn = string;
 
 const LOOK = randomLook(() => 0.5);
 
-const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw"; down?: { now: boolean } } = {}) => {
+const setup = (options: { joined?: (userId: string) => Joined | null; saved?: boolean | "throw"; down?: { now: boolean }; savedLevel?: number } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
@@ -33,7 +33,7 @@ const setup = (options: { joined?: (userId: string) => Joined | null; saved?: bo
     save: async (userId, _map, claim) => {
       saves.push({ userId, claim });
       if (options.saved === "throw" || options.down?.now) throw new Error("Convex is down");
-      return options.saved === false ? null : { level: 1, exp: claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
+      return options.saved === false ? null : { level: options.savedLevel ?? 1, exp: options.savedLevel ? 0 : claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
     },
     seed: () => 7,
   });
@@ -297,6 +297,34 @@ describe("the map room", () => {
     await join("late");
     expect(to("late")).toEqual([{ t: "full" }]);
     expect(room.people).toBe(ROOM_CAP);
+  });
+
+  test("you arrive beside the portal you came through, or at the start", async () => {
+    const { room, join, field } = setup();
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", from: "plains2" }));
+    await join("b");
+    expect({ x: field().fighters.a.x, z: field().fighters.a.z }).toEqual(arrivalSpot("plains1", "plains2"));
+    expect({ x: field().fighters.b.x, z: field().fighters.b.z }).toEqual(PLAINS.plains1.start);
+  });
+
+  test("a kill's kind goes in the claim, and a save that levels you up (a quest's EXP) fills your HP and bursts for everyone", async () => {
+    const { room, join, step, field, saves, to } = setup({ savedLevel: 2 });
+    await join("a");
+    await join("b");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20 + 60_000 / STEP_MS);
+    await room.settled;
+    expect(saves.find((s) => s.userId === "a")?.claim.killsBy).toEqual({ "green-snail": 1 });
+    expect(to("a").find((m) => m.t === "saved")).toMatchObject({ batchKills: 1, batchKillsBy: { "green-snail": 1 } });
+    expect(field().fighters.a).toMatchObject({ level: 2, hp: maxHp(2) });
+    step(BROADCAST_EVERY);
+    const bursts = to("b").flatMap((m) => (m.t === "state" ? m.events.filter((e) => e.kind === "level") : []));
+    expect(bursts).toEqual([{ kind: "level", fighter: "a", level: 2 }]);
   });
 
   test("room paths name a map in the fields and a copy from 1", () => {

@@ -206,7 +206,8 @@ _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 **Spoil**:
 What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
-of whoever did the most damage, and Wilfred buys each one for 1 SOW coin.
+of whoever did the most damage. Wilfred buys a Green snail shell for 1 SOW
+coin, and the Blue and Red snail shells and the stump's Tree branch for 2.
 _Avoid_: loot, drop (in copy)
 
 **Gear**:
@@ -249,6 +250,24 @@ _Avoid_: atlas, overview (in copy)
 **Minimap**:
 The small map in the corner of a map, showing you, other people, monsters
 and portals.
+
+**Quest**:
+A task a map's signpost gives you, such as "Beat 12 green snails". Each map
+has a first quest and a **follow-up** that opens once the first is done,
+asking for twice the kills for three times the coins. A quest pays SOW coins
+and some EXP once, when the save that finishes it reaches Convex.
+_Avoid_: mission, task (in copy)
+
+**Signpost**:
+The post by the portal into a map that holds that map's quests: the
+Garden's for The Plains 1, and one inside each map for the next. A gold "!"
+over it means a quest there can be accepted; a grey one, that you have one
+going.
+_Avoid_: notice, quest board
+
+**Level up**:
+Reaching the next level, from a fight or a quest. Everyone in the map room
+sees a burst of light around you and "Level up!" with your new level.
 
 **Milestone**:
 A lasting change to someone's progress in the fields: EXP gained, a level, a

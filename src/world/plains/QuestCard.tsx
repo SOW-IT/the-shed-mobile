@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { QUEST_IDS, QUESTS, type QuestId } from "@shared/plains";
+import { PLAINS, PLAINS_MAPS, questExp, questGoal, questOpen, QUESTS, questsOn, type Kills, type PlainsMap, type QuestId } from "@shared/plains";
 import { garden, hud } from "../palette";
 
 const WIDE = 640;
@@ -17,13 +17,16 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "storefront", text: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." },
   { icon: "flask", text: "HP doesn't come back by itself in a map. Tap the red potion to drink one; Wilfred sells them for 1 coin." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
+  { icon: "alert-circle", text: "A signpost stands by the portal into each map. A gold ! means a quest is waiting; it turns grey once you accept it." },
   { icon: "sparkles", text: Platform.OS === "web" ? "Skills on Q, E, R and F are coming soon." : "Skills are coming soon." },
 ];
 
-export const questKills = (id: QuestId, saved: { kills: number; doneAt?: number } | undefined, unsaved: number) =>
-  saved ? (saved.doneAt !== undefined ? QUESTS[id].count : Math.min(QUESTS[id].count, saved.kills + unsaved)) : null;
+export const questKills = (id: QuestId, saved: { kills: number; doneAt?: number } | undefined, unsaved: Kills) =>
+  saved ? (saved.doneAt !== undefined ? QUESTS[id].count : Math.min(QUESTS[id].count, saved.kills + (unsaved[QUESTS[id].monster] ?? 0))) : null;
 
-export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean; unsavedKills?: number; onClose: () => void }) => {
+type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; onClose: () => void };
+
+export const QuestCard = ({ intro, maps = null, unsavedKills = {}, onClose }: Props) => {
   const mine = useQuery(api.plains.mine, {});
   const accept = useMutation(api.plains.acceptQuest);
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,49 +62,57 @@ export const QuestCard = ({ intro, unsavedKills = 0, onClose }: { intro: boolean
           ) : null}
           <View style={[styles.section, wide ? styles.column : null]}>
             {intro ? <Text style={styles.heading}>Quests</Text> : null}
-            {QUEST_IDS.map((id) => {
-              const quest = QUESTS[id];
-              const saved = mine?.quests?.[id];
-              const kills = questKills(id, saved, unsavedKills);
-              const done = saved?.doneAt !== undefined;
-              return (
-                <View key={id} style={styles.quest} testID={`quest-${id}`}>
-                  <View style={styles.questTop}>
-                    <Text style={styles.questTitle}>{quest.title}</Text>
-                    <View style={styles.reward}>
-                      <GoldCoin size={14} />
-                      <Text style={styles.rewardText}>{quest.coins} SOW coins</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.text}>{quest.goal}.</Text>
-                  {kills === null ? (
-                    <Pressable
-                      style={styles.accept}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Accept ${quest.title}`}
-                      disabled={mine === undefined}
-                      onPress={() => take(id)}
-                      testID={`quest-accept-${id}`}
-                    >
-                      <Text style={styles.acceptText}>Accept</Text>
-                    </Pressable>
-                  ) : (
-                    <View style={styles.progressRow}>
-                      <View style={styles.track}>
-                        <View style={[styles.fill, { width: `${(100 * kills) / quest.count}%` }]} />
-                      </View>
-                      <Text style={styles.count} testID={`quest-progress-${id}`}>
-                        {done ? "Done! Paid" : `${kills} / ${quest.count}`}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              );
+            {(maps ?? PLAINS_MAPS).flatMap((map) => {
+              const shown = questsOn(map).filter((id) => mine?.quests?.[id] !== undefined || questOpen(id, mine?.quests ?? {}));
+              if (shown.length === 0) return [];
+              return [
+                ...(maps?.length === 1 ? [] : [<Text key={`map-${map}`} style={styles.mapHeading}>{PLAINS[map].title}</Text>]),
+                ...shown.map((id) => <QuestRow key={id} id={id} saved={mine?.quests?.[id]} unsaved={unsavedKills} ready={mine !== undefined} onAccept={take} />),
+              ];
             })}
             {problem ? <Text style={styles.problem}>{problem}</Text> : null}
           </View>
         </ScrollView>
       </View>
+    </View>
+  );
+};
+
+type RowProps = { id: QuestId; saved: { kills: number; doneAt?: number } | undefined; unsaved: Kills; ready: boolean; onAccept: (id: QuestId) => void };
+
+const QuestRow = ({ id, saved, unsaved, ready, onAccept }: RowProps) => {
+  const quest = QUESTS[id];
+  const kills = questKills(id, saved, unsaved);
+  const done = saved?.doneAt !== undefined;
+  return (
+    <View style={styles.quest} testID={`quest-${id}`}>
+      <View style={styles.questTop}>
+        <Text style={styles.questTitle}>{quest.title}</Text>
+        <View style={styles.rewards}>
+          <View style={styles.reward}>
+            <GoldCoin size={14} />
+            <Text style={styles.rewardText}>{quest.coins} SOW coins</Text>
+          </View>
+          <View style={[styles.reward, styles.rewardExp]}>
+            <Text style={styles.rewardText}>{`${questExp(id)} EXP`}</Text>
+          </View>
+        </View>
+      </View>
+      <Text style={styles.text}>{questGoal(id)}.</Text>
+      {kills === null ? (
+        <Pressable style={styles.accept} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
+          <Text style={styles.acceptText}>Accept</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.progressRow}>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${(100 * kills) / quest.count}%` }]} />
+          </View>
+          <Text style={styles.count} testID={`quest-progress-${id}`}>
+            {done ? "Done! Paid" : `${kills} / ${quest.count}`}
+          </Text>
+        </View>
+      )}
     </View>
   );
 };
@@ -123,6 +134,9 @@ const styles = StyleSheet.create({
   quest: { gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: hud.primarySoft },
   questTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   questTitle: { color: garden.ink, fontSize: 15, fontWeight: "800" },
+  rewards: { flexDirection: "row", gap: 4, flexShrink: 0 },
+  rewardExp: { backgroundColor: hud.primarySoft },
+  mapHeading: { color: garden.ink, fontSize: 12, fontWeight: "800", opacity: 0.75, marginTop: 4 },
   reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
   rewardText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },
   accept: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },

@@ -6,6 +6,7 @@ import { heardOwn, moveOwn, nextLocalSwing, shownOwn, shownSwingAt, startOwn, ty
 import { behindFor, glide, hitSpent, keepLate, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type OptimisticHit, type Snapshot } from "./smooth";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
+import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 
 const EFFECT_MS = 1600;
@@ -27,7 +28,8 @@ export type Effect =
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
-  | { id: number; kind: "heal"; fighter: string; amount: number; at: number };
+  | { id: number; kind: "heal"; fighter: string; amount: number; at: number }
+  | { id: number; kind: "levelup"; fighter: string; level: number; at: number };
 
 export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean };
 
@@ -35,7 +37,7 @@ type PlainsRoomState = {
   view: FieldView | null;
   status: "connecting" | "in" | "denied" | "offline" | "unavailable" | "replaced";
   defeated: { lost: number } | null;
-  kills: { unsaved: number; lastAt: number | null };
+  kills: KillCount;
   setStick: (stick: Stick | null) => void;
   setAttack: (on: boolean) => void;
   walkTo: (to: Stick) => void;
@@ -77,21 +79,22 @@ const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string
     }
     if (event.kind === "gear" && Object.hasOwn(GEAR, event.item)) return [{ id: id(), kind: "drop", item: event.item, to: event.to, x: event.x, z: event.z, at }];
     if (event.kind === "drink" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
-    if (event.kind === "level" && event.fighter === me) return [{ id: id(), kind: "label", text: `Level up! Lv. ${event.level}`, at, tone: "gold" }];
+    if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     return [];
   });
 
-export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: boolean): PlainsRoomState => {
+export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, autoLock: boolean, from: string | null = null): PlainsRoomState => {
   const token = useAuthToken();
   const [view, setView] = useState<FieldView | null>(null);
   const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
   const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
-  const [kills, setKills] = useState<{ unsaved: number; lastAt: number | null }>({ unsaved: 0, lastAt: null });
+  const [kills, setKills] = useState<KillCount>(NO_KILLS);
   const socket = useRef<WebSocket | null>(null);
   const sentStick = useRef<Stick | null>(null);
   const sentAttack = useRef(false);
   const tokenRef = useRef(token);
   const portalRef = useRef(onPortal);
+  const fromRef = useRef(from);
   const autoLockRef = useRef(autoLock);
   const leaving = useRef<(() => void) | null>(null);
   const walkToRef = useRef<Stick | null>(null);
@@ -203,7 +206,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       setStatus("connecting");
       const ws = new WebSocket(`${PLAINS_ROOM_URL}${roomPath(map, copy)}`);
       socket.current = ws;
-      ws.onopen = () => ws.send(JSON.stringify({ t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current } satisfies ClientMessage));
+      ws.onopen = () => ws.send(JSON.stringify({ t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, ...(fromRef.current ? { from: fromRef.current } : {}) } satisfies ClientMessage));
       ws.onmessage = (event) => {
         if (typeof event.data !== "string") return;
         const message = JSON.parse(event.data) as ServerMessage;
@@ -214,7 +217,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           heldRef.current = message.potions ?? {};
           drinkRef.current = null;
           unsavedExp = 0;
-          setKills((was) => ({ ...was, unsaved: 0 }));
+          setKills((was) => ({ ...was, unsaved: 0, unsavedBy: {} }));
           setDefeated(null);
           ahead = message.now - local;
           setStatus("in");
@@ -230,7 +233,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         } else if (message.t === "saved") {
           bag = message.bag;
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
-          setKills((was) => ({ ...was, unsaved: Math.max(0, was.unsaved - message.batchKills) }));
+          setKills((was) => killsAfterSave(was, message.batchKills, message.batchKillsBy));
         } else if (you) {
           ahead = serverAhead(ahead, message.now - local);
           late = keepLate(late, ahead - (message.now - local));
@@ -242,16 +245,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
           }
           const where = (fighter: string) => message.fighters.find((f) => f.id === fighter) ?? null;
           effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
-          const mine = message.events.filter((event) => event.kind === "kill" && event.exp[me] !== undefined).length;
+          const mine = message.events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
           for (const event of message.events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
-          if (mine > 0) setKills((was) => ({ unsaved: was.unsaved + mine, lastAt: message.now }));
+          if (mine) setKills((was) => killsAfterEvents(was, message.events, me, message.now));
           for (const event of message.events) {
             if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
             if (event.kind === "drink" && event.fighter === me) {
               heldRef.current = { ...heldRef.current, [event.potion]: event.left };
               if (drinkRef.current?.potion === event.potion) drinkRef.current = null;
             }
-            if (event.kind === "portal" && event.fighter === me) portalRef.current();
+            if (event.kind === "portal" && event.fighter === me) portalRef.current(event.to);
           }
         }
       };

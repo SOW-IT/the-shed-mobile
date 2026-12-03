@@ -44,10 +44,11 @@ export const milestone = httpAction(async (ctx, req) => {
   const spoils = spoilsOf(body.spoils);
   const gear = body.gear === undefined ? {} : spoilsOf(body.gear);
   const potions = body.potions === undefined ? {} : spoilsOf(body.potions);
-  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear || !potions) {
+  const killsBy = body.killsBy === undefined ? undefined : spoilsOf(body.killsBy);
+  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear || !potions || killsBy === null) {
     return json({ error: "bad request" }, 400);
   }
-  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, batch, exp, kills, spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}),
+  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, batch, exp, kills, ...(killsBy ? { killsBy } : {}), spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}),
       ...(Object.keys(potions).length > 0 ? { potions } : {}),
       died, fled: fled === true }));
 });

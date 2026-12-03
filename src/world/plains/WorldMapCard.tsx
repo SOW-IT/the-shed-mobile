@@ -5,12 +5,17 @@ import { garden, hud, plains as colours } from "../palette";
 
 type Spot = { id: "garden" | PlainsMap; title: string; level: string | null; x: number; y: number };
 
-const WIDTH = 320;
-const HEIGHT = 170;
+const WIDTH = 340;
+const HEIGHT = 190;
+const MAP_SPOTS: Record<PlainsMap, { x: number; y: number }> = {
+  plains1: { x: 125, y: 62 },
+  plains2: { x: 205, y: 140 },
+  plains3: { x: 285, y: 62 },
+};
 
 const spots = (): Spot[] => [
-  { id: "garden", title: "The Garden", level: null, x: 60, y: 110 },
-  ...PLAINS_MAPS.map((map, i) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), x: 170 + i * 90, y: 70 })),
+  { id: "garden", title: "The Garden", level: null, x: 50, y: 140 },
+  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...MAP_SPOTS[map] })),
 ];
 
 export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | null; onClose: () => void }) => {
