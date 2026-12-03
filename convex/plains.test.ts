@@ -176,9 +176,12 @@ describe("your progress", () => {
     await save(claim(1, { exp: 2, kills: 1 }));
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 7, exp: 979, hp: 40 });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 7, exp: 979, hp: 40, restSince: Date.now() });
     });
-    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 8, exp: 87 });
+    const shownCarried = await anna.query(api.plains.mine, {});
+    expect(shownCarried).toMatchObject({ level: 8, exp: 87 });
+    expect(shownCarried).not.toHaveProperty("hp");
+    expect(shownCarried).not.toHaveProperty("restSince");
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 8, exp: 87, hp: 120 });
     expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 8, exp: 87, batch: 1 });
     later(60_000);
@@ -186,9 +189,10 @@ describe("your progress", () => {
     expect(await profileRow(t)).toMatchObject({ level: 8, exp: 89 });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0, hp: 40 });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0, hp: 40, restSince: undefined });
     });
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 10, exp: 0, hp: 40 });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 10, exp: 0, hp: 40 });
   });
 
   test("joining reads the gear you wear, as long as you own it and are at its level", async () => {

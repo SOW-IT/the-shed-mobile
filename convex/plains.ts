@@ -49,9 +49,10 @@ export const mine = query({
     if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {}, skills: [] };
     const gear = row.gear ?? {};
     const { level, exp } = settledProgress(row);
+    const sameLevel = level === row.level;
     return { level, exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, level, gear), potions: potionsOf(row.potions), skills: learnedOf(row.skills),
-      ...(row.hp === undefined ? {} : { hp: row.hp }),
-      ...(row.restSince === undefined ? {} : { restSince: row.restSince }) };
+      ...(row.hp === undefined || !sameLevel ? {} : { hp: row.hp }),
+      ...(row.restSince === undefined || !sameLevel ? {} : { restSince: row.restSince }) };
   },
 });
 
