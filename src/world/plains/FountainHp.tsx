@@ -1,19 +1,12 @@
-import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { hpNow, nextHealAt, type Rest } from "@shared/plainsFountain";
+import type { Rest } from "@shared/plainsFountain";
 import { hud, plains as colours } from "../palette";
+import { useHealingHp } from "./useHealingHp";
 
 export type FountainRest = Rest & { most: number };
 
 export const FountainHp = ({ x, y, rest }: { x: number; y: number; rest: FountainRest }) => {
-  const [now, setNow] = useState(Date.now);
-  const next = nextHealAt(rest, rest.most, now);
-  useEffect(() => {
-    if (next === null) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.max(50, next - Date.now()));
-    return () => clearTimeout(timer);
-  }, [next]);
-  const hp = hpNow(rest, rest.most, now);
+  const hp = useHealingHp(rest, rest.most);
   return (
     <View pointerEvents="none" style={[styles.pill, { left: x - 60, top: y - 34 }]} accessible accessibilityLabel={`Resting at the fountain, ${hp} of ${rest.most} HP`} testID="fountain-hp">
       <Text style={styles.heart}>♥</Text>
