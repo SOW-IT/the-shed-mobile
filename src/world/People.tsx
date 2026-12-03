@@ -14,7 +14,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { blurBehind, Bust, connectionLabel, elsewhereLabel, GlassPill, itemStyle, placeLabel, popStyle, scrimStyle, SignalBars, useOverlayClock } from "./Overlays";
 import { glass, signal } from "./palette";
 import { useWorldName } from "./settings";
-import { problem } from "./Sheets";
+import { problem, type AwayPerson } from "./Sheets";
 import type { WorldMember } from "./useWorld";
 import type { VisitButton } from "./visitAsk";
 
@@ -160,12 +160,20 @@ type Pokes = ReturnType<typeof usePokes>;
 const AwayRow = ({
   person,
   status,
+  where,
+  seen,
   pokes,
+  onOpen,
   testID,
 }: {
   person: { id: Id<"staffProfiles">; name: string; look: Look };
   status: ReactNode;
+  /** Where they are, in words, for their profile and the row's label. */
+  where: string;
+  /** When they were last online, for someone not in the app either. */
+  seen?: string;
   pokes: Pokes;
+  onOpen: (person: AwayPerson) => void;
   testID?: string;
 }) => {
   const worldName = useWorldName();
@@ -173,13 +181,21 @@ const AwayRow = ({
   return (
     <View style={styles.offlineRow} testID={testID}>
       <View style={styles.offlineHead}>
-        <Bust look={person.look} size={32} />
-        <View style={styles.grow}>
-          <Text style={styles.name} numberOfLines={1}>
-            {worldName(person.name)}
-          </Text>
-          {status}
-        </View>
+        <Pressable
+          onPress={() => onOpen({ profileId: person.id, name: person.name, look: person.look, where, ...(seen ? { seen } : {}) })}
+          accessibilityRole="button"
+          accessibilityLabel={`${worldName(person.name)}, ${seen ?? where}. Open profile`}
+          testID={`world-away-${person.id}`}
+          style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
+        >
+          <Bust look={person.look} size={32} />
+          <View style={styles.grow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {worldName(person.name)}
+            </Text>
+            {status}
+          </View>
+        </Pressable>
         {writing ? null : (
           <>
             <GlassPill
@@ -238,7 +254,7 @@ const ShowMore = ({ testID, onPress }: { testID: string; onPress: () => void }) 
   </View>
 );
 
-const InAppList = ({ visible }: { visible: boolean }) => {
+const InAppList = ({ visible, onOpen }: { visible: boolean; onOpen: (person: AwayPerson) => void }) => {
   const [limit, setLimit] = useState(OFFLINE_FIRST);
   const tick = useInAppTick(visible);
   const fetched = useQuery(api.world.inApp, visible ? { limit, tick } : "skip");
@@ -257,27 +273,32 @@ const InAppList = ({ visible }: { visible: boolean }) => {
       </View>
       {pokes.waitMs > 0 ? <Text style={styles.note}>{pokeWaitNote(pokes.waitMs)}</Text> : null}
       {pokes.sent ? <Text style={styles.sent}>{pokes.sent}</Text> : null}
-      {list.people.map((p) => (
-        <AwayRow
-          key={p.id}
-          person={p}
-          pokes={pokes}
-          testID={`world-in-app-${p.id}`}
-          status={
-            <View style={styles.status}>
-              <View style={styles.inAppDot} />
-              <Text style={styles.where}>{gameWhere(p.playing) ?? "In the app"}</Text>
-            </View>
-          }
-        />
-      ))}
+      {list.people.map((p) => {
+        const where = gameWhere(p.playing) ?? "In the app";
+        return (
+          <AwayRow
+            key={p.id}
+            person={p}
+            pokes={pokes}
+            where={where}
+            onOpen={onOpen}
+            testID={`world-in-app-${p.id}`}
+            status={
+              <View style={styles.status}>
+                <View style={styles.inAppDot} />
+                <Text style={styles.where}>{where}</Text>
+              </View>
+            }
+          />
+        );
+      })}
       {fetched === undefined ? <Text style={styles.note}>Loading…</Text> : null}
       {more ? <ShowMore testID="world-in-app-more" onPress={() => setLimit((was) => Math.min(OFFLINE_ALL_MAX, was + OFFLINE_FIRST))} /> : null}
     </View>
   );
 };
 
-const OfflineList = ({ startOpen = false }: { startOpen?: boolean }) => {
+const OfflineList = ({ startOpen = false, onOpen }: { startOpen?: boolean; onOpen: (person: AwayPerson) => void }) => {
   const [open, setOpen] = useState(startOpen);
   const [asked, setAsked] = useState(startOpen);
   if (startOpen !== asked) {
@@ -318,14 +339,21 @@ const OfflineList = ({ startOpen = false }: { startOpen?: boolean }) => {
       ) : null}
       {open && pokes.sent ? <Text style={styles.sent}>{pokes.sent}</Text> : null}
       {open
-        ? list?.people.map((p) => (
-            <AwayRow
-              key={p.id}
-              person={p}
-              pokes={pokes}
-              status={<Text style={styles.where}>{p.lastOnlineAt === null ? "Not seen yet" : `Seen ${timeAgo(p.lastOnlineAt, now)}`}</Text>}
-            />
-          ))
+        ? list?.people.map((p) => {
+            const seen = p.lastOnlineAt === null ? "Not seen yet" : `Seen ${timeAgo(p.lastOnlineAt, now)}`;
+            return (
+              <AwayRow
+                key={p.id}
+                person={p}
+                pokes={pokes}
+                where="🌙 Not here right now"
+                seen={seen}
+                onOpen={onOpen}
+                testID={`world-offline-${p.id}`}
+                status={<Text style={styles.where}>{seen}</Text>}
+              />
+            );
+          })
         : null}
       {open && list?.loading ? <Text style={styles.note}>Loading…</Text> : null}
       {open && list?.more && !list.loading ? (
@@ -368,6 +396,7 @@ export const PeoplePanel = ({
   place,
   online,
   onPerson,
+  onAway,
   onInvite,
   onVisit,
   visitFor,
@@ -384,6 +413,8 @@ export const PeoplePanel = ({
   online: number;
   /** Opens their profile. `where` is given for someone elsewhere. */
   onPerson: (memberId: Id<"worldMembers">, name: string, look: Look, where?: string) => void;
+  /** Opens the profile of someone in the In the app or Not here right now lists. */
+  onAway: (person: AwayPerson) => void;
   onInvite: (memberId: Id<"worldMembers">, name: string) => void;
   /** The door button: ask them to invite you home, or go in on their invite. */
   onVisit: (memberId: Id<"worldMembers">, name: string) => void;
@@ -488,10 +519,10 @@ export const PeoplePanel = ({
             </Animated.View>
           ))}
           <Animated.View style={itemStyle(overlay, next())}>
-            <InAppList visible={overlay.mounted} />
+            <InAppList visible={overlay.mounted} onOpen={onAway} />
           </Animated.View>
           <Animated.View style={itemStyle(overlay, next())}>
-            <OfflineList startOpen={pokeListOpen} />
+            <OfflineList startOpen={pokeListOpen} onOpen={onAway} />
           </Animated.View>
           {blocked && blocked.length > 0 ? (
             <Animated.View style={[styles.stack, itemStyle(overlay, next())]}>

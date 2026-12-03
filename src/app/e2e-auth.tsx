@@ -10,10 +10,12 @@ const E2E_ENABLED = __DEV__ || E2E_BUILD;
 export default function E2eAuthScreen() {
   const { signIn, signOut } = useAuthActions();
   const router = useRouter();
-  const { email, secret, signout } = useLocalSearchParams<{
+  const { email, secret, signout, table } = useLocalSearchParams<{
     email?: string;
     secret?: string;
     signout?: string;
+    /** The mahjong table's device options for a check: "upright" (On its side off) or "default" (on); either way A's and C's tiles face you. */
+    table?: string;
   }>();
   const ran = useRef(false);
 
@@ -21,6 +23,13 @@ export default function E2eAuthScreen() {
     if (ran.current) return;
     ran.current = true;
     void (async () => {
+      // Kept in the Keychain, past the simulator's app reset: one link sets them instead of a trip through the table's options.
+      if (E2E_ENABLED && (table === "upright" || table === "default")) {
+        // Loaded here, not at startup: the World's code stays out of the first bundle.
+        const { WORLD_SETTINGS } = await import("@/world/settings");
+        WORLD_SETTINGS.mahjongLandscape.set(table === "upright" ? "off" : "on");
+        WORLD_SETTINGS.mahjongSideTiles.set("me");
+      }
       if (E2E_ENABLED && signout === "1") {
         await signOut().catch(() => {});
       } else if (
@@ -37,7 +46,7 @@ export default function E2eAuthScreen() {
       }
       router.replace("/");
     })();
-  }, [email, secret, signout, signIn, signOut, router]);
+  }, [email, secret, signout, table, signIn, signOut, router]);
 
   // The smoke run waits for this to go (scripts/lib/legacySmoke.mjs): the
   // sign-in can take a while on a cold test backend, and leaving early

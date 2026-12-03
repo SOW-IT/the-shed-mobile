@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },
   bagTabs: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingBottom: 8 },
-  bagTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 38, borderRadius: 16, backgroundColor: glass.row },
+  bagTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 44, borderRadius: 16, backgroundColor: glass.row },
   bagTabOn: { backgroundColor: glass.here },
   bagTabIcon: { fontSize: 15 },
   bagTabText: { color: glass.text, fontWeight: "700", fontSize: 13 },

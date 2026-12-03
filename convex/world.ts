@@ -175,6 +175,18 @@ const blocks = async (ctx: Ctx, email: string, other: string) =>
 export const blockedEither = async (ctx: Ctx, a: string, b: string) =>
   a !== b && ((await blocks(ctx, a, b)) || (await blocks(ctx, b, a)));
 
+/**
+ * Who a profile card is for: someone in the World by their member id, or
+ * someone who isn't (People's In the app and Not here right now lists) by
+ * their staff profile. Their email, or null when neither is found.
+ */
+export const personArgs = { memberId: v.optional(v.id("worldMembers")), profileId: v.optional(v.id("staffProfiles")) };
+export const personEmail = async (ctx: Ctx, who: { memberId?: Id<"worldMembers">; profileId?: Id<"staffProfiles"> }) => {
+  if (who.memberId) return (await ctx.db.get("worldMembers", who.memberId))?.email ?? null;
+  if (who.profileId) return (await ctx.db.get("staffProfiles", who.profileId))?.email ?? null;
+  return null;
+};
+
 /** The caller's member and state rows. Throws when they aren't in the world. */
 export const requireMe = async (ctx: MutationCtx) => {
   const email = await requireEmail(ctx);

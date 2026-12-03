@@ -62,7 +62,10 @@ _Avoid_: invite, nudge (that's for a Request)
 Another person's card, opened from More in the menu you get by tapping them,
 from the People list or from their name in the chat: their character drawn
 large, where they are, your **head to head** with them, their Café record,
-and the actions (visit, invite, play, mute, block, report).
+and the actions (visit, invite, play, mute, block, report). Someone under
+In the app or **Not here right now** has one too, opened from their row in
+People: their character, where they are, head to head and Café record, and
+no actions (their row's Poke and invite call them in).
 _Avoid_: card (in copy), avatar (that's the profile photo)
 
 **Head to head**:

@@ -387,7 +387,7 @@ export const OBSTACLES = [
   // The notice board on the left: your notifications and the admins' notices.
   { id: "notices", x: -3.0, z: -6.0, rx: 0.65, rz: 0.4 },
   { id: "josh", x: 2.75, z: -2.75, rx: 0.4, rz: 0.3 },
-  { id: "wilfred", x: -3.0, z: -7.0, rx: 0.4, rz: 0.3 },
+  { id: "wilfred", x: -1.5, z: -6.8, rx: 0.4, rz: 0.3 },
   SIGNPOST,
   // The garden table, on the lawn in front of the picnic blanket, and its
   // three chairs: behind it, on its right and on its left (see SEATS).
@@ -1271,9 +1271,9 @@ export const WILFRED = {
   id: "npc:wilfred",
   name: "Wilfred Teh",
   place: "garden",
-  x: -3.0,
-  z: -7.0,
-  heading: 0.35,
+  x: -1.5,
+  z: -6.8,
+  heading: 0.2,
   // Side-swept black hair, square glasses and a royal blue flannel shirt,
   // khaki trousers and orange shoes.
   look: {

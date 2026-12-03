@@ -3,7 +3,8 @@
 // they get the request card and invite you, and you get the invite card.
 // More opens their profile (no games against them yet); the People list
 // opens the same profile, here for someone with games seeded against the
-// admin (scripts/lib/sweepSeedData.mjs, worldVersus and cafeVersus).
+// admin (scripts/lib/sweepSeedData.mjs, worldVersus and cafeVersus), and for
+// someone in the app and someone not here, who aren't in the World.
 // Screenshots of each, on both phones. The World's accessible targets don't
 // take clicks themselves (the stage above them does), so a click lands at a
 // target's middle, as a finger would.
@@ -186,6 +187,52 @@ try {
   const mahjong = await admin.getByTestId("world-h2h-mahjong").getAttribute("aria-label");
   await expect(admin, `mahjong reads 5 played, 1 won, 2 lost, 1 drawn (got "${mahjong}")`, mahjong === `Mahjong: 5 played, you won 1, ${worldNameOf(seed.people.leader)} won 2, 1 drawn`);
   await expect(admin, "older Café games show as one row", (await admin.getByTestId("world-h2h-earlier").count()) === 1);
+  await closeSheet(admin);
+
+  // Someone in the app but not in the World: their profile says where they
+  // are and has no door, invite or walk over.
+  const openPeople = async () => {
+    await admin.getByTestId("world-people").click();
+    await admin.getByTestId("world-people-panel").waitFor();
+    await settled(admin.getByTestId("world-people-panel"));
+  };
+  const noRoomActions = async (who) => {
+    for (const id of ["world-profile-visit", "world-profile-invite", "world-profile-walk"])
+      await expect(admin, `${who}'s profile has no ${id}`, (await admin.getByTestId(id).count()) === 0);
+  };
+  await openPeople();
+  const inApp = admin.getByTestId("world-in-app").locator('[data-testid^="world-away-"]').first();
+  await inApp.waitFor({ timeout: 30_000 });
+  await inApp.click();
+  await admin.getByTestId("world-profile").waitFor();
+  await settled(admin.getByTestId("world-profile"));
+  await admin.screenshot({ path: `${OUT}/profile-in-app.png` });
+  const inAppWhere = await admin.getByTestId("world-profile-away").innerText();
+  await expect(admin, `the in-app profile says where they are (got "${inAppWhere}")`, /In the app|🕹️/.test(inAppWhere));
+  await noRoomActions("an in-app person");
+  await closeSheet(admin);
+
+  // Someone not here at all: Poke on their row opens the message, not the
+  // profile; tapping their name opens the profile.
+  await openPeople();
+  await admin.getByTestId("world-offline-toggle").click();
+  const offline = admin.locator('[data-testid^="world-offline-"]').filter({ has: admin.locator('[data-testid^="world-away-"]') }).first();
+  await offline.waitFor({ timeout: 30_000 });
+  const poke = offline.getByRole("button", { name: /^Poke / });
+  if ((await poke.isEnabled()) === true) {
+    await poke.click();
+    await admin.getByTestId("world-poke-message").waitFor();
+    await expect(admin, "Poke opens the message, not the profile", (await admin.getByTestId("world-profile").count()) === 0);
+    await admin.getByRole("button", { name: "Cancel" }).last().click();
+  } else console.log("poke is waiting out the hour: its button is off, so only the profile is tapped");
+  await offline.locator('[data-testid^="world-away-"]').click();
+  await admin.getByTestId("world-profile").waitFor();
+  await settled(admin.getByTestId("world-profile"));
+  await admin.screenshot({ path: `${OUT}/profile-offline.png` });
+  const offlineWhere = await admin.getByTestId("world-profile-away").innerText();
+  await expect(admin, `the offline profile says they're not here (got "${offlineWhere}")`, offlineWhere.includes("Not here right now"));
+  await noRoomActions("an offline person");
+  await closeSheet(admin);
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
   for (const [i, context] of browser.contexts().entries())
@@ -197,7 +244,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Person card: the door asked for an invite, the owner invited from the request card, the asker got the invite, and More and the People list opened the profile with and without games."
+    ? "Person card: the door asked for an invite, the owner invited from the request card, the asker got the invite, More and the People list opened the profile with and without games, and so did someone in the app and someone not here."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
