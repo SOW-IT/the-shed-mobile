@@ -1,7 +1,8 @@
 import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PLAINS_ROOM_URL } from "@/env";
-import { SPOIL_NAMES, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
+import { SPOIL_NAMES, SWING_MS, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
+import { nextLocalSwing, predictMe, shownSwingAt, type LocalSwing, type Predicted } from "./predict";
 import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 
 const EFFECT_MS = 1600;
@@ -10,6 +11,7 @@ const MAX_COPY = 50;
 const RETRY_MS = 2000;
 const STICK_ANGLES = 32;
 const STICK_LEVELS = 4;
+
 
 export type Effect =
   | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean }
@@ -112,6 +114,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
     let nextId = 1;
     let raf = 0;
     let retry: ReturnType<typeof setTimeout> | null = null;
+    let predicted: Predicted | null = null;
+    let localSwing: LocalSwing = { at: null, lastEnd: 0 };
     const id = () => nextId++;
 
     const draw = () => {
@@ -122,11 +126,18 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
       const before = new Map(previous?.fighters.map((f) => [f.id, f]));
       const fighters = latest.fighters.map((f) => between(before.get(f.id), f, share));
       const monstersBefore = new Map(previous?.monsters.map((m) => [m.id, m]));
-      const me = fighters.find((f) => f.id === you);
-      if (!me) return;
-      effects = effects.filter((e) => local + offset - e.at < EFFECT_MS);
+      const seenMe = fighters.find((f) => f.id === you);
+      const newest = latest.fighters.find((f) => f.id === you);
+      if (!seenMe || !newest) return;
+      const now = local + offset;
+      localSwing = nextLocalSwing(localSwing, sentAttack.current, seenMe.dead, now);
+      const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now);
+      const guessed = predictMe(seenMe, newest, predicted, sentStick.current, swingAt !== null && now < swingAt + SWING_MS, now);
+      predicted = guessed.predicted;
+      const me = { ...guessed.me, swingAt };
+      effects = effects.filter((e) => now - e.at < EFFECT_MS);
       setView({
-        now: local + offset,
+        now,
         me,
         others: fighters.filter((f) => f.id !== you),
         monsters: latest.monsters.map((m) => between(monstersBefore.get(m.id), m, share)),
@@ -187,6 +198,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: () => void, autoLock: bo
         }
         if (closed) return;
         you = null;
+        predicted = null;
+        localSwing = { at: null, lastEnd: 0 };
         setStatus("offline");
         retry = setTimeout(connect, RETRY_MS);
       };

@@ -445,6 +445,12 @@ Daniel asked for these while PR 2 was being built: "Show a sign post next to the
 - **Schema (additive):** `plainsProfiles.quests` (optional record of `{ kills, acceptedAt, doneAt? }`) and the `coinLedger` kind `"quest"`.
 - **HUD:** the minimap sits 8 pt from the left edge, and the chat log shows 5 lines, up to 520 pt wide (Daniel: "map can go to the very left (small padding) and make the chat log bigger"). On iOS the attack button keeps half its old gap from the right edge (Daniel: "not the very edge, slight padding (half of what it used to be)"); on web the four skill rings show their keys, Q, E, R and F, and light up when pressed. The keys do nothing else until skills arrive (PR 8).
 
+## Swing direction and prediction (3 Dec 2026, PR 2)
+
+- **The sword swings where you face** (Daniel: "if I am facing north, I want the sword to swing in the north direction"). Facing roughly east or west keeps the side-on chop. Facing north, south or a diagonal, the sword winds back and sweeps a 150 degree arc centred on your facing on screen, and the trail follows it. The aim is fixed when the swing starts, like the trail's anchor.
+- **Your own fighter is predicted on the phone** (Daniel: "optimistically render on the client so it's not janky when the server takes a little longer to respond"). The stick moves and turns you at once with the same `walkStep` the room runs, and the drawn position eases toward where the room has you plus about 150 ms of walking, snapping back only when it is more than 1.5 units off. A swing starts when you press, repeats while you hold, and the room's copy of the same swing isn't played again. Monsters, others, damage and EXP still come only from the room.
+- **The Plains stay landscape on iOS** through reconnects. The lock used to drop whenever the World connection blinked.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

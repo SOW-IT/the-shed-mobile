@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  walkStep,
   isQuestId,
   questsAfterKills,
   acceptClaim,
@@ -471,5 +472,13 @@ describe("quests", () => {
     expect(isQuestId("snail-trouble")).toBe(true);
     expect(isQuestId("toString")).toBe(false);
     expect(isQuestId(5)).toBe(false);
+  });
+});
+
+describe("one walking step", () => {
+  test("follows the stick at walking speed, stays on the map, and ignores a stick inside the dead zone", () => {
+    expect(walkStep({ x: 0, z: 0 }, { x: 0.05, z: 0 }, 0.05)).toBeNull();
+    expect(walkStep({ x: 0, z: 0 }, { x: 1, z: 0 }, 1)?.x).toBeCloseTo(WALK_SPEED);
+    expect(walkStep({ x: 0, z: 0 }, { x: 0, z: 1 }, 1000)?.z).toBeLessThan(1000);
   });
 });

@@ -331,6 +331,12 @@ const slide = (thing: { x: number; z: number; push: Push | null }, dt: number) =
   return true;
 };
 
+export const walkStep = (at: Spot, stick: Spot, dt: number): Spot | null => {
+  const push = Math.min(1, Math.hypot(stick.x, stick.z));
+  if (push <= STICK_DEAD_ZONE) return null;
+  return inBounds({ x: at.x + stick.x * WALK_SPEED * dt, z: at.z + stick.z * WALK_SPEED * dt });
+};
+
 const moveFighter = (f: Fighter, dt: number) => {
   if (slide(f, dt)) {
     f.walking = false;
@@ -343,12 +349,12 @@ const moveFighter = (f: Fighter, dt: number) => {
     if (stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
   }
-  if (stick && push > STICK_DEAD_ZONE) {
+  const walked = stick ? walkStep(f, stick, dt) : null;
+  if (stick && walked) {
     f.input.walkTo = null;
     f.heading = Math.atan2(stick.x, stick.z);
-    const at = inBounds({ x: f.x + (stick.x / push) * push * WALK_SPEED * dt, z: f.z + (stick.z / push) * push * WALK_SPEED * dt });
-    f.x = at.x;
-    f.z = at.z;
+    f.x = walked.x;
+    f.z = walked.z;
     f.walking = true;
     return;
   }

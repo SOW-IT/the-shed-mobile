@@ -590,7 +590,7 @@ const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster
 
 const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null }) => {
   const [deadAt, setDeadAt] = useState<number | null>(null);
-  const [anchor, setAnchor] = useState<{ swingAt: number; x: number; z: number; side: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ swingAt: number; x: number; z: number; side: number; aim: number | null } | null>(null);
   if (fighter.dead && deadAt === null) setDeadAt(now);
   if (!fighter.dead && deadAt !== null) setDeadAt(null);
   const stride = { stridePhase: now / 1000, strideAmp: fighter.walking ? 1 : 0 };
@@ -600,16 +600,21 @@ const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fig
   const side = Math.sin(fighter.heading) < -0.2 ? -1 : 1;
   const swing = fighter.swingAt === null ? null : Math.min(1, (now - fighter.swingAt) / SWING_MS);
   const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
-  const held = swordPose(swing);
+  const aimNow = sweepAim(cam, fighter);
+  const swingAim = anchor && anchor.swingAt === fighter.swingAt ? anchor.aim : aimNow;
+  const sweeping = swing !== null && swingAim !== null;
+  const posed = swordPose(swing);
+  const held = sweeping ? { ...posed, lunge: 0 } : posed;
+  const bladeAngle = sweeping ? sweepAngle(swing, swingAim, side) : side * held.angle;
   const towardCamera = Math.cos(fighter.heading) >= 0;
   const doing: Doing = fighter.dead ? null : { kind: "hold", hand: side > 0 ? 1 : -1, at: [side * held.hand[0], held.hand[1]], front: towardCamera, lean: side * held.lean };
   const lunge = side * held.lunge * cam.k;
   const lunged = { ...figure, foot: { ...figure.foot, x: figure.foot.x + lunge } };
   const hand = bodyPoint(lunged, look, side * held.hand[0], held.hand[1], side * held.lean);
-  if (fighter.swingAt !== null && anchor?.swingAt !== fighter.swingAt) setAnchor({ swingAt: fighter.swingAt, x: fighter.x, z: fighter.z, side });
-  const swoosh = fighter.dead || !anchor || anchor.swingAt !== fighter.swingAt ? null : swooshOf(swing);
+  if (fighter.swingAt !== null && anchor?.swingAt !== fighter.swingAt) setAnchor({ swingAt: fighter.swingAt, x: fighter.x, z: fighter.z, side, aim: aimNow });
+  const swoosh = fighter.dead || !anchor || anchor.swingAt !== fighter.swingAt ? null : anchor.aim === null ? swooshOf(swing, side) : sweepSwooshOf(swing, anchor.aim, side);
   const pivot = anchor ? swooshPivot(cam, look, anchor, fighter.heading) : null;
-  const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} side={side} angle={held.angle} />;
+  const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} angle={bladeAngle} />;
   return (
     <View
       pointerEvents="none"
@@ -627,7 +632,7 @@ const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fig
       <Avatar figure={lunged} pose={pose} look={look} t={now / 1000} seed={1} stride={stride} doing={doing} />
       {towardCamera ? sword : null}
       {name ? <Text style={[styles.monsterLevel, styles.otherName, { left: lunged.foot.x - 40, top: lunged.foot.y - 1.9 * cam.k }]} numberOfLines={1}>{name}</Text> : null}
-      {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} side={anchor.side} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} /> : null}
+      {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} /> : null}
     </View>
   );
 };
@@ -667,14 +672,58 @@ const SWOOSH_FADE = 0.3;
 const BLADE = 0.74;
 const GRIP = 0.16;
 
-const swooshOf = (swing: number | null) => {
+const swooshOf = (swing: number | null, side: number) => {
   if (swing === null) return null;
   const hitShare = HIT_AT_MS / SWING_MS;
   const startShare = hitShare * 0.7;
   if (swing < startShare || swing > hitShare + SWOOSH_FADE) return null;
   const to = swing < hitShare ? swordPose(swing).angle : CHOPPED.angle;
   const fade = swing <= hitShare ? 1 : 1 - (swing - hitShare) / SWOOSH_FADE;
-  return { from: RAISED.angle, to, fade };
+  return { from: side * RAISED.angle, to: side * to, fade };
+};
+
+const SWEEP = 75;
+const SIDEWAYS_SHARE = 0.35;
+
+const sweepAim = (cam: PlainsCamera, fighter: { x: number; z: number; heading: number }) => {
+  const from = cam.project([fighter.x, 0, fighter.z]);
+  const to = cam.project([fighter.x + Math.sin(fighter.heading), 0, fighter.z + Math.cos(fighter.heading)]);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0 || Math.abs(dy) < SIDEWAYS_SHARE * length) return null;
+  return (Math.atan2(dx, -dy) * 180) / Math.PI;
+};
+
+const nearest = (angle: number, to: number) => angle + 360 * Math.round((to - angle) / 360);
+
+const sweepEnds = (aim: number, side: number) => {
+  const rest = side * AT_REST.angle;
+  const start = nearest(aim - SWEEP * side, rest);
+  const end = start + 2 * SWEEP * side;
+  return { rest, start, end, back: nearest(rest, end) };
+};
+
+const sweepAngle = (swing: number, aim: number, side: number) => {
+  const { rest, start, end, back } = sweepEnds(aim, side);
+  const hitShare = HIT_AT_MS / SWING_MS;
+  const raiseShare = hitShare * 0.7;
+  if (swing < raiseShare) return rest + (start - rest) * easeInOut(swing / raiseShare);
+  if (swing < hitShare) {
+    const k = (swing - raiseShare) / (hitShare - raiseShare);
+    return start + (end - start) * k * k;
+  }
+  return end + (back - end) * easeInOut(Math.min(1, (swing - hitShare) / ((1 - hitShare) * 0.75)));
+};
+
+const sweepSwooshOf = (swing: number | null, aim: number, side: number) => {
+  if (swing === null) return null;
+  const hitShare = HIT_AT_MS / SWING_MS;
+  const startShare = hitShare * 0.7;
+  if (swing < startShare || swing > hitShare + SWOOSH_FADE) return null;
+  const { start, end } = sweepEnds(aim, side);
+  const fade = swing <= hitShare ? 1 : 1 - (swing - hitShare) / SWOOSH_FADE;
+  return { from: start, to: swing < hitShare ? sweepAngle(swing, aim, side) : end, fade };
 };
 
 const swooshPivot = (cam: PlainsCamera, look: Look, at: { x: number; z: number; side: number }, heading: number) => {
@@ -686,10 +735,10 @@ const swooshPivot = (cam: PlainsCamera, look: Look, at: { x: number; z: number; 
 
 const taper = (share: number) => Math.pow(Math.sin(Math.PI * Math.min(1, share * 1.05)), 0.7) * (0.3 + 0.7 * share);
 
-const Swoosh = ({ cam, hand, side, from, to, fade }: { cam: PlainsCamera; hand: { x: number; y: number }; side: number; from: number; to: number; fade: number }) => {
+const Swoosh = ({ cam, hand, from, to, fade }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number }) => {
   const reach = (BLADE + GRIP / 2) * cam.k;
   const point = (share: number) => {
-    const angle = ((from + (to - from) * share) * side * Math.PI) / 180;
+    const angle = ((from + (to - from) * share) * Math.PI) / 180;
     return { x: hand.x + Math.sin(angle) * reach, y: hand.y - Math.cos(angle) * reach };
   };
   const shares = Array.from({ length: SWOOSH_POINTS }, (_, n) => n / SWOOSH_POINTS);
@@ -720,7 +769,7 @@ const Swoosh = ({ cam, hand, side, from, to, fade }: { cam: PlainsCamera; hand: 
   );
 };
 
-const Sword = ({ cam, hand, side, angle }: { cam: PlainsCamera; hand: { x: number; y: number }; side: number; angle: number }) => {
+const Sword = ({ cam, hand, angle }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number }) => {
   const k = cam.k;
   const blade = BLADE * k;
   const grip = GRIP * k;
@@ -733,7 +782,7 @@ const Sword = ({ cam, hand, side, angle }: { cam: PlainsCamera; hand: { x: numbe
         width: 0.1 * k,
         height: blade + grip,
         transformOrigin: `${0.05 * k}px ${blade + grip / 2}px`,
-        transform: [{ rotate: `${side * angle}deg` }],
+        transform: [{ rotate: `${angle}deg` }],
         alignItems: "center",
       }}
     >

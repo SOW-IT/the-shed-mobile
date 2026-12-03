@@ -554,7 +554,7 @@ export const WorldScreen = ({
   useAnyWayUp(inFront && tableLandscape === "off");
   // A sideways preview forces landscape too, but only while it's the screen in front (like the hold above).
   useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
-  const inPlains = isPlainsMap(world.place) && world.status === "in" && active && awayKind === null;
+  const inPlains = isPlainsMap(world.place) && active && awayKind === null;
   useLandscape(inPlains);
   const [worldMapOpen, setWorldMapOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
