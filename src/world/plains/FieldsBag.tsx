@@ -68,7 +68,7 @@ const Stats = ({ level, worn, hp }: { level: number; worn: Equipped; hp: number 
   );
 };
 
-export const FieldsBag = ({ readOnly = false, inMap = false, potionsNow }: { readOnly?: boolean; inMap?: boolean; potionsNow?: Potions }) => {
+export const FieldsBag = ({ readOnly = false, inMap = false, potionsNow, hpNow: hpInMap }: { readOnly?: boolean; inMap?: boolean; potionsNow?: Potions; hpNow?: number }) => {
   const mine = useQuery(api.plains.mine);
   const [openedAt] = useState(Date.now);
   const { level, owned, worn } = fieldsOf(mine);
@@ -79,7 +79,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false, potionsNow }: { rea
   const potions = POTION_IDS.filter((id) => (held[id] ?? 0) > 0);
   return (
     <View style={styles.body} testID="fields-bag">
-      <Stats level={level} worn={worn} hp={potionsNow || !mine || !("hp" in mine) ? maxHp(level) : hpNow(mine, maxHp(level), openedAt)} />
+      <Stats level={level} worn={worn} hp={hpInMap ?? (!mine || !("hp" in mine) ? maxHp(level) : hpNow(mine, maxHp(level), openedAt))} />
       <Text style={styles.section} accessibilityRole="header">
         Spoils
       </Text>

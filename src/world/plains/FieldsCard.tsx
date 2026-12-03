@@ -6,7 +6,7 @@ import { glass, hud } from "../palette";
 import type { Potions } from "@shared/plainsPotions";
 import { FieldsBag } from "./FieldsBag";
 
-export const FieldsCard = ({ onClose, potionsNow }: { onClose: () => void; potionsNow?: Potions }) => {
+export const FieldsCard = ({ onClose, potionsNow, hpNow }: { onClose: () => void; potionsNow?: Potions; hpNow?: number }) => {
   const { width, height } = useWindowDimensions();
   return (
     <View style={styles.scrim} testID="plains-fields-card">
@@ -25,7 +25,7 @@ export const FieldsCard = ({ onClose, potionsNow }: { onClose: () => void; potio
           </Pressable>
         </View>
         <SharpScrollView style={styles.scroll}>
-          <FieldsBag readOnly potionsNow={potionsNow} />
+          <FieldsBag readOnly potionsNow={potionsNow} hpNow={hpNow} />
         </SharpScrollView>
       </View>
     </View>

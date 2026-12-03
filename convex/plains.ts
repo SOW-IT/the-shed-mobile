@@ -10,7 +10,7 @@ import { env } from "./environment";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
-import { memberByEmail, placeOf, requireMe } from "./world";
+import { byFountainNow, memberByEmail, placeOf, requireMe } from "./world";
 import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 
@@ -74,7 +74,9 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
-  const kept = claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: hpToKeep(claim.hp, maxHp(after.level)), restSince: undefined };
+  const keptHp = claim.hp === undefined ? undefined : hpToKeep(claim.hp, maxHp(after.level));
+  const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? ((await byFountainNow(ctx, email)) ? now : undefined));
+  const kept = claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
   const progressed = questsAfterKills(saved.quests ?? {}, after.kills, now);
   for (const id of progressed.finished) await awardQuest(ctx, email, id, QUESTS[id].coins, now);
   const next = {

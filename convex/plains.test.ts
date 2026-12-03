@@ -256,6 +256,41 @@ describe("HP between maps and the fountain", () => {
     expect((await profileRow(t))?.restSince).toBeUndefined();
   });
 
+  test("a save that lands after you reached the fountain keeps the rest, or starts one", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince;
+    expect(restSince).toBeDefined();
+    await save({ ...claim(2), hp: 15 });
+    expect(await profileRow(t)).toMatchObject({ hp: 15, restSince });
+    await save({ ...claim(3), hp: 50 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    const before = Date.now();
+    await save({ ...claim(4), hp: 12 });
+    expect((await profileRow(t))?.hp).toBe(12);
+    expect((await profileRow(t))?.restSince).toBeGreaterThanOrEqual(before);
+  });
+
+  test("a poke that moves you out of the Garden settles the rest", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince ?? Number.NaN;
+    vi.setSystemTime(restSince + 20_000);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("worldPokes", { from: "ben@sow.org.au", to: ANNA, place: "cafe", x: 0, z: 0, at: Date.now() });
+    });
+    const poke = await t.run(async (ctx) => (await ctx.db.query("worldPokes").first())?._id);
+    expect(await anna.mutation(api.world.join, { poke })).toMatchObject({ place: "cafe" });
+    expect(await profileRow(t)).toMatchObject({ hp: 28 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+  });
+
   test("a full bar, or no Plains profile yet, never starts a rest", async () => {
     const { t, anna, save } = await inThePlains();
     await anna.mutation(api.world.travel, { to: "garden" });

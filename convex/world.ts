@@ -155,6 +155,13 @@ const stateOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
     .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
     .unique();
 
+export const byFountainNow = async (ctx: Ctx, email: string) => {
+  const member = await memberByEmail(ctx, email);
+  if (!member || placeOf(member) !== WORLD_PLACE) return false;
+  const state = await stateOf(ctx, member._id);
+  return state !== null && byFountain(WORLD_PLACE, { x: state.toX, z: state.toZ });
+};
+
 const pingOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
   ctx.db
     .query("worldPings")
@@ -695,10 +702,12 @@ export const join = mutation({
       const asked = await askedFor();
       const there = asked && (await arrivalRoom(ctx, asked, room));
       if (asked && there) {
+        const fromGarden = placeOf(member) === WORLD_PLACE;
         if (there._id !== room._id) await switchRoom(ctx, member, room, there, asked.place);
         const state = (await stateOf(ctx, member._id))!;
         const { x, z } = await landIn(ctx, there, asked.spot, now, member._id);
         await ctx.db.patch("worldState", state._id, { fromX: x, fromZ: z, toX: x, toZ: z, startedAt: now, ...FRESH_IN_ROOM });
+        if (fromGarden || asked.place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(asked.place, { x, z }), now);
         room = (await ctx.db.get("worldRooms", there._id))!;
         member = (await ctx.db.get("worldMembers", member._id))!;
       }

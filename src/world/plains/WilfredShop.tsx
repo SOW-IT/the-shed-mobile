@@ -65,6 +65,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
       return (
         <Pressable
           key={packs}
+          hitSlop={6}
           onPress={() => void run(async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs })).held}.`)}
           disabled={blocked}
           accessibilityRole="button"
