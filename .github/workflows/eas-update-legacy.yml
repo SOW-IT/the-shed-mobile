@@ -178,12 +178,14 @@ jobs:
     if: ${{ needs.plan.outputs.any == 'true' && needs.plan.outputs.smoke != '[]' }}
     # GitHub's macOS runners are free for this public repository. The older
     # app takes about 30 to 40 minutes to build the first time and is cached
-    # by commit; each run after that is about 15 minutes. A job GitHub finds
-    # no macOS runner for is cancelled by GitHub after about 15 minutes
-    # ("not acquired by Runner"); no setting here waits longer, so re-run
-    # the failed jobs.
+    # by commit; each run after that is about 25 minutes (the flow itself
+    # about 14). The limit fits a build, setup and both flow attempts at
+    # their own limits. A job GitHub finds no macOS runner for is cancelled
+    # by GitHub after about 15 minutes ("not acquired by Runner", both
+    # cancels on 2.14.118); no setting here waits longer, so re-run the
+    # failed jobs.
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -203,6 +205,17 @@ jobs:
       # clear because the client keeps the failed result. This only gives
       # the slow runner time; it doesn't hide an error the bundle causes.
       DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
+      # Maestro waits 2 minutes by default for its XCTest driver to start on
+      # the simulator. On this runner it took over 3: on 2.14.119 three of
+      # four attempts gave up before the app was ever opened ("iOS driver
+      # not ready in time") and wrote no report. verify uses 3 minutes on
+      # the Mac; this runner is slower.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "360000"
+      MAESTRO_CLI_NO_ANALYTICS: "1"
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+      # Each flow attempt's limit (scripts/legacy-smoke.mjs attempt): a
+      # passing flow takes about 14 minutes, plus up to 6 for the driver.
+      SMOKE_ATTEMPT_MINUTES: "25"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -391,9 +404,14 @@ jobs:
 
       # Twice at most, each from a fresh launch (the flow clears the app's
       # state). The CI Mac has failed this in a different way each time
-      # (slow sign-in, a cold backend, a download); a bundle that really
-      # breaks on the older build fails both attempts, and only then the
-      # gate. Each attempt keeps its own screenshots, logs and report.
+      # (slow sign-in, a cold backend, a download, a slow Maestro driver); a
+      # bundle that really breaks on the older build fails both attempts,
+      # and only then the gate. Each attempt keeps its own screenshots,
+      # Maestro output (maestro.log), report and, when it fails, one line
+      # on why (reason.txt), which the summary shows even when Maestro died
+      # before writing a report. Each attempt stops any Maestro driver left
+      # on the simulator first, and has its own time limit, so a hung first
+      # attempt still leaves the second its turn.
       - name: Open the app, sign in, Home, the World and each game
         timeout-minutes: 60
         run: |
@@ -404,15 +422,13 @@ jobs:
           summary "### Smoke run on the older ${PROFILE} build"
           for attempt in 1 2; do
             dir="legacy-smoke/attempt-${attempt}"
-            mkdir -p "$dir"
-            if maestro --device "$SIM_UDID" test legacy-smoke/flow.yaml --test-output-dir "$dir/shots" \
-                --format junit --output "$dir/report.xml" --debug-output "$dir/maestro" \
+            if node scripts/legacy-smoke.mjs attempt "$dir" legacy-smoke/flow.yaml \
               && node scripts/legacy-smoke.mjs check "$dir/shots"; then
               summary "- Attempt ${attempt} passed."
               exit 0
             fi
-            why="$(grep -o '<failure>[^<]*' "$dir/report.xml" 2>/dev/null | head -1 | sed 's/<failure>//')"
-            summary "- Attempt ${attempt} failed: ${why:-no Maestro report, see this attempt in the artifact}."
+            why="$(head -1 "$dir/reason.txt" 2>/dev/null || true)"
+            summary "- Attempt ${attempt} failed: ${why:-the flow passed but the screenshot check didn't (see this step's log)}."
             xcrun simctl terminate "$SIM_UDID" "$(defaults read "$SMOKE_APP/Info.plist" CFBundleIdentifier)" 2>/dev/null || true
           done
           summary "Both attempts failed, so this commit isn't published for the older builds."
