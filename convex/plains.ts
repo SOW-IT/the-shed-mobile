@@ -82,7 +82,8 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   }
   const keptHp = claim.hp === undefined ? undefined : hpToKeep(claim.hp, maxHp(progress.level));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? ((await byFountainNow(ctx, email)) ? now : undefined));
-  const kept = claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
+  const questLevelled = progress.level > after.level;
+  const kept = claim.died || questLevelled ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
   const next = {
     level: progress.level,
     exp: progress.exp,
