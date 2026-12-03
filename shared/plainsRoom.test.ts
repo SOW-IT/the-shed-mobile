@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { advance, MONSTERS, STEP_MS, type Claim } from "./plains";
+import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, type Joined, type ServerMessage } from "./plainsRoom";
 
@@ -268,6 +269,39 @@ describe("the map room", () => {
     expect([field().fighters.a.hp, field().fighters.a.potions]).toEqual([50, { "red-potion": 2 }]);
   });
 
+  test("an old visit's save landing after a rejoin leaves the new visit's potions and HP alone, and the new visit's save only counts its own drinks", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down, joined: () => ({ name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 20, potions: { "red-potion": 5 } }) });
+    await join("a");
+    field().monsters = [];
+    field().fighters.a.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    const oldBatch = saves[0].claim.batch;
+    await join("a2", "a");
+    field().monsters = [];
+    const me = field().fighters.a;
+    expect([me.hp, me.potions]).toEqual([31, { "red-potion": 4 }]);
+    me.hp = 5;
+    step(DRINK_GAP_MS / STEP_MS + 1);
+    await room.message("a2", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    expect([me.hp, me.potions]).toEqual([35, { "red-potion": 3 }]);
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    const oldSaved = to("a2").find((m) => m.t === "saved");
+    expect(oldSaved).toMatchObject({ batchExp: 0, batchKills: 0, batchSpoils: {}, batchGear: {} });
+    expect(oldSaved && ("potions" in oldSaved || "hp" in oldSaved)).toBe(false);
+    expect([me.hp, me.potions]).toEqual([35, { "red-potion": 3 }]);
+    await room.message("a2", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    const newer = saves.filter((save) => save.claim.batch > oldBatch);
+    expect(newer.map((save) => [save.claim.potions, save.claim.hp])).toEqual([[{ "red-potion": 1 }, 35]]);
+  });
+
   test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {
     const down = { now: true };
     const { room, join, step, field, saves, to } = setup({ down });
@@ -390,6 +424,27 @@ describe("the map room", () => {
     await room.settled;
     const after = saves.slice(SAVE_TRIES * 2).map((s) => s.claim.batch);
     expect(after).toEqual([parked, parked + 1]);
+  });
+
+  test("a parked save from an earlier visit that lands after a rejoin doesn't clear the new visit's unsaved kills or drops", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim.kills).toBe(1);
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0, batchSpoils: {}, batchGear: {} })]);
   });
 
   test("a save that fails doesn't stop the room", async () => {
