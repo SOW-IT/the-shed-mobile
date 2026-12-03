@@ -794,8 +794,12 @@ export const mahjong = {
   passChip: "rgba(46, 52, 50, 0.82)",
   passChipEdge: "rgba(245, 243, 227, 0.32)",
   passText: "#D3D7D1",
-  /** The timer's backing where it lies over the chat log. */
+  /** The timer's backing: the disc inside the turn's ring. */
   timerBacking: "rgba(0, 0, 0, 0.55)",
+  /** The ring's track, behind what's left. */
+  timerTrack: "rgba(245, 243, 227, 0.18)",
+  /** The ring and its number with a quarter of the time left or less: a red that reads on the dark disc (5.3:1). */
+  timerLow: "#FF5A4E",
   win: "#F6D365",
   lose: "#FFB4A6",
   gain: "#9BF0B4",

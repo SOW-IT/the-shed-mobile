@@ -56,8 +56,11 @@ export const frontSpot = ({ dealer, breakAt, n }: { dealer: number; breakAt: num
  * along the top, the last down the left, each running anticlockwise. The
  * box is the stack's own, its long side along the wall.
  */
+/** How deep the wall's stacks are on a wall `size` across: what's inside is the turn's ring (TurnRing). */
+export const wallThick = (size: number) => Math.max(3, Math.round(size * 0.09));
+
 export const stackBox = (spot: StackSpot, viewer: number, size: number) => {
-  const thick = Math.max(3, Math.round(size * 0.09));
+  const thick = wallThick(size);
   const long = (size - 2 * thick) / STACKS_PER_SIDE;
   const at = thick + spot.along * long;
   const place = (spot.side - viewer + 4) % 4;

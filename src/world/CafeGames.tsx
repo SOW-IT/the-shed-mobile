@@ -104,9 +104,12 @@ const STAT_COLUMNS = [
   { key: "draws", label: "Drew" },
 ] as const;
 
-export const CafeStats = ({ memberId, name, testID }: { memberId: Id<"worldMembers">; name: string; testID?: string }) => {
+/** Whose card: someone in the World by member id, or someone who isn't by staff profile. */
+type PersonRef = { memberId: Id<"worldMembers"> } | { profileId: Id<"staffProfiles"> };
+
+export const CafeStats = ({ who, name, testID }: { who: PersonRef; name: string; testID?: string }) => {
   const c = useCafeTheme();
-  const records = useQuery(api.cafeGames.record, { memberId });
+  const records = useQuery(api.cafeGames.record, who);
   const rows = CAFE_GAME_ORDER.map((kind) => ({ kind, row: records?.find((r) => r.kind === kind) }));
   const played = rows.some(({ row }) => row !== undefined && row.wins + row.losses + row.draws > 0);
   if (!played) return null;
@@ -186,9 +189,9 @@ const h2hGlyph = (game: string) =>
  * game the two of you have played each other at. Arcade scores aren't
  * head to head, and scissors paper rock duels aren't kept, so neither shows.
  */
-export const HeadToHead = ({ memberId, name, testID }: { memberId: Id<"worldMembers">; name: string; testID?: string }) => {
+export const HeadToHead = ({ who, name, testID }: { who: PersonRef; name: string; testID?: string }) => {
   const c = useCafeTheme();
-  const h2h = useQuery(api.versus.headToHead, { memberId });
+  const h2h = useQuery(api.versus.headToHead, who);
   if (!h2h) return null;
   const rows = headToHeadRows(h2h, h2hGlyph);
   return (

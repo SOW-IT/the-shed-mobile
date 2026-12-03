@@ -28,7 +28,7 @@ import { dealMemory } from "../shared/cafeMemory";
 import { DUEL_LOSER_EMOTE, DUEL_WINNER_EMOTE, ROOM_CAP, takeToken, type EmoteId } from "../shared/world";
 import { cafeBoardValidator, cafeResultValidator, cafeSideValidator } from "./cafeGamesData";
 import { Ctx, optionalEmail, requireEmail } from "./model";
-import { blockedEither, memberByEmail, placeOf, requireMe } from "./world";
+import { blockedEither, memberByEmail, personArgs, personEmail, placeOf, requireMe } from "./world";
 import { countVersus } from "./versus";
 
 type Game = Doc<"cafeGames">;
@@ -692,16 +692,17 @@ export const versus = query({
   },
 });
 
+/** Someone's Café record, by member id (in the World) or staff profile (not). */
 export const record = query({
-  args: { memberId: v.id("worldMembers") },
+  args: personArgs,
   returns: v.array(v.object({ kind: v.string(), wins: v.number(), losses: v.number(), draws: v.number() })),
-  handler: async (ctx, { memberId }) => {
+  handler: async (ctx, args) => {
     const email = await optionalEmail(ctx);
-    const member = await ctx.db.get("worldMembers", memberId);
-    if (!email || !member || (await blockedEither(ctx, email, member.email))) return [];
+    const other = await personEmail(ctx, args);
+    if (!email || !other || (await blockedEither(ctx, email, other))) return [];
     const rows = await ctx.db
       .query("cafeRecords")
-      .withIndex("by_email_and_kind", (q) => q.eq("email", member.email))
+      .withIndex("by_email_and_kind", (q) => q.eq("email", other))
       .take(GAMES_SCAN);
     return rows.map(({ kind, wins, losses, draws }) => ({ kind, wins, losses, draws }));
   },

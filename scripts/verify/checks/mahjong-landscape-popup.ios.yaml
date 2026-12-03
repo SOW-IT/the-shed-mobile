@@ -1,0 +1,112 @@
+appId: au.org.sow.theshed
+# Starts upright with the "On its side" option off (flows/mahjong-landscape-off.yaml,
+# a link, since the option is kept in the Keychain past the simulator's app
+# reset), and ends that way even when a step fails, so the next flow on the
+# shared simulator reads an upright app with the option as the other checks
+# set it.
+onFlowStart:
+  - runFlow: flows/mahjong-landscape-off.yaml
+onFlowComplete:
+  - runFlow: flows/mahjong-landscape-off.yaml
+---
+# A player's tiles pop up when you tap their plate or their pile: upright, on
+# a phone turned on its side, and with the table's "On its side" option (on,
+# as it is by default). Sideways the pop-up has the height down to your hand
+# (its ✕ on screen, its tiles scrolling inside it), and it's above the wall
+# in the middle of the table, the top bar and the piles.
+# Screenshots only for the look: read them. The simulator saves every frame
+# in portrait pixels, so the table looks turned in the file. Taps at the
+# table wait only 2 s to settle: the table never stops moving. The rest of
+# the sideways table is mahjong-landscape-look.
+- openLink: "theshedmobile://world?preview=mahjong-melds"
+- extendedWaitUntil:
+    visible:
+      id: mahjong-table
+    timeout: 60000
+# The route screens before this flow end on /world?sheet=arcade, and the arcade can still be open over the table.
+- runFlow:
+    when:
+      visible:
+        id: world-arcade-close
+    commands:
+      - tapOn:
+          id: world-arcade-close
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: mahjong-plate-1
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-mahjong-popup-upright"
+- tapOn:
+    id: mahjong-zoom-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+# A phone turned on its side (the option off): the sideways preview turns the app, and Maestro is told.
+- openLink: "theshedmobile://world?preview=mahjong-melds-sideways"
+- waitForAnimationToEnd:
+    timeout: 3000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: mahjong-chat
+    timeout: 20000
+# B, in the top bar.
+- tapOn:
+    id: mahjong-plate-2
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- assertVisible:
+    id: mahjong-zoom-close
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways"
+# Its tiles scroll inside it: a swipe up from the card's middle (the let-go row runs past the card's foot, under the
+# backdrop, so a swipe from the row's own middle would be a tap that closes it).
+- swipe:
+    from:
+      id: mahjong-zoom-card
+    direction: UP
+    duration: 400
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-scrolled"
+- tapOn:
+    id: mahjong-zoom-close
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+# C's pile, beside the wall.
+- tapOn:
+    id: mahjong-river-1
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-mahjong-popup-sideways-pile"
+# The option on (the default): an upright preview opens on its side.
+- runFlow: flows/mahjong-table-default.yaml
+- openLink: "theshedmobile://world?preview=mahjong-melds"
+- waitForAnimationToEnd:
+    timeout: 3000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: mahjong-chat
+    timeout: 20000
+- tapOn:
+    id: mahjong-plate-3
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: mahjong-zoom-discards
+    timeout: 5000
+- assertVisible:
+    id: mahjong-zoom-close
+- takeScreenshot: "${OUT}/check-mahjong-popup-option-on"

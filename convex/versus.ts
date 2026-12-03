@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { query, type MutationCtx } from "./_generated/server";
 import { Ctx, optionalEmail } from "./model";
-import { blockedEither } from "./world";
+import { blockedEither, personArgs, personEmail } from "./world";
 
 /** How a head-to-head game ended for one pair: one of them won, it was drawn, or someone else won (mahjong). */
 export type PairOutcome = { winner: string } | "draw" | "neither";
@@ -44,19 +44,20 @@ const tally = v.object({ played: v.number(), mine: v.number(), theirs: v.number(
 /**
  * Your games against one person: a row per game the two of you have played
  * since games were counted by kind, and the Café games from before then as
- * one total. Reads the other member, the two block rows, at most
+ * one total. By member id (in the World) or staff profile (not). Reads the
+ * other member or profile, the two block rows, at most
  * PAIR_GAMES_MAX worldVersus rows by the pair's index, and the pair's one
  * cafeVersus row: no scan of games.
  */
 export const headToHead = query({
-  args: { memberId: v.id("worldMembers") },
+  args: personArgs,
   returns: v.union(v.null(), v.object({ games: v.array(v.object({ game: v.string(), ...tally.fields })), earlierCafe: v.union(v.null(), tally) })),
-  handler: async (ctx, { memberId }) => {
+  handler: async (ctx, args) => {
     const email = await optionalEmail(ctx);
-    const member = await ctx.db.get("worldMembers", memberId);
-    if (!email || !member || member.email === email || (await blockedEither(ctx, email, member.email))) return null;
-    const mineIsA = email < member.email;
-    const rows = await pairRows(ctx, email, member.email);
+    const other = await personEmail(ctx, args);
+    if (!email || !other || other === email || (await blockedEither(ctx, email, other))) return null;
+    const mineIsA = email < other;
+    const rows = await pairRows(ctx, email, other);
     const games = rows
       .filter((row) => row.played > 0)
       .map((row) => ({
@@ -66,7 +67,7 @@ export const headToHead = query({
         theirs: mineIsA ? row.bWins : row.aWins,
         draws: row.draws,
       }));
-    const [a, b] = ordered(email, member.email);
+    const [a, b] = ordered(email, other);
     const cafe = await ctx.db
       .query("cafeVersus")
       .withIndex("by_a_and_b", (q) => q.eq("a", a).eq("b", b))
