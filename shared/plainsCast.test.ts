@@ -3,6 +3,7 @@ import {
   addFighter,
   advance,
   aimHeading,
+  skillAim,
   askCast,
   CAST_SLACK_MS,
   castLasts,
@@ -279,6 +280,17 @@ describe("what the room checks", () => {
 });
 
 describe("shared skill rules", () => {
+  test("a held direction aims a skill; otherwise Heavy and Pierce aim at the locked monster in range, and Dash goes the way you face", () => {
+    const me = { x: 0, z: 0, heading: 0 };
+    expect(skillAim("pierce", { x: -1, z: 0 }, me, { x: 3, z: 0 })).toEqual({ x: -1, z: 0 });
+    expect(skillAim("pierce", { x: 0.05, z: 0 }, me, { x: 3, z: 0 })).toEqual({ x: 3, z: 0 });
+    expect(skillAim("heavy", null, me, { x: 0, z: -2 })).toEqual({ x: 0, z: -2 });
+    expect(skillAim("dash", null, me, { x: 3, z: 0 })).toEqual({ x: 0, z: 1 });
+    expect(skillAim("heavy", null, me, { x: 30, z: 0 })).toEqual({ x: 0, z: 1 });
+    expect(skillAim("heavy", null, me, { x: 0, z: 0 })).toEqual({ x: 0, z: 1 });
+    expect(skillAim("heavy", null, me, undefined)).toEqual({ x: 0, z: 1 });
+  });
+
   test("castLasts, aimHeading, the pushes and where they end", () => {
     expect([castLasts("heavy"), castLasts("dash"), castLasts("pierce")]).toEqual([HEAVY_MS, DASH_MS, PIERCE_MS]);
     expect(aimHeading({ x: 1, z: 0 }, 0)).toBeCloseTo(Math.PI / 2, 5);

@@ -445,6 +445,13 @@ export const castLasts = (skill: SkillId) => (skill === "heavy" ? HEAVY_MS : ski
 
 export const aimHeading = (aim: Spot | null, heading: number) => (aim && Math.hypot(aim.x, aim.z) > 1e-6 ? Math.atan2(aim.x, aim.z) : heading);
 
+export const skillAim = (skill: SkillId, stick: Spot | null, me: Spot & { heading: number }, locked: Spot | undefined): Spot => {
+  if (stick && Math.hypot(stick.x, stick.z) > 0.15) return stick;
+  const toLock = locked && skill !== "dash" ? { x: locked.x - me.x, z: locked.z - me.z } : null;
+  if (toLock && Math.hypot(toLock.x, toLock.z) > 1e-6 && Math.hypot(toLock.x, toLock.z) <= LOCK_RANGE) return toLock;
+  return facing(me.heading);
+};
+
 export const dashPush = (heading: number): Push => ({ ...facing(heading), speed: DASH_DISTANCE / (DASH_MS / 1000), left: DASH_DISTANCE, wait: 0 });
 
 export const lungePush = (heading: number, distance: number): Push | null =>

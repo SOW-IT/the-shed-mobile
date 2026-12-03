@@ -21,6 +21,7 @@ import {
   PIERCE_KNOCKBACK,
   pierceTarget,
   pushEnd,
+  skillAim,
   skillRoll,
   spawning,
   SPOIL_NAMES,
@@ -307,7 +308,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const level = skillLevel(learned, ask.skill);
         if (level < 1 || seenMe.dead || !ws0) continue;
         const stick = sentStick.current;
-        const aim = stick && Math.hypot(stick.x, stick.z) > 0.15 ? stick : { x: Math.sin(me.heading), z: Math.cos(me.heading) };
+        const aim = skillAim(ask.skill, stick, me, lockTarget);
         const heading = Math.atan2(aim.x, aim.z);
         if (ask.phase === "release") {
           if (ask.skill !== "pierce" || localCharge === null) continue;
