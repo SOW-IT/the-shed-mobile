@@ -742,7 +742,7 @@ const Scene = ({ cam, map, view, look, mark }: { cam: PlainsCamera; map: PlainsM
   if (sign) things.push({ z: sign.z, node: <SignpostView key="signpost" cam={cam} sign={sign} mark={mark} now={now} /> });
   things.push(...plantsAt(cam, now));
   for (const e of view.effects) if (e.kind === "corpse" && now - e.at <= CORPSE_MS) things.push({ z: e.z, node: <CorpseView key={`c${e.id}`} cam={cam} corpse={e} now={now} /> });
-  for (const m of view.monsters) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} locked={view.me.lockedOn === m.id} /> });
+  for (const m of view.monsters) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} /> });
   for (const other of view.others) things.push({ z: other.z, node: <FighterView key={other.id} cam={cam} fighter={other} look={other.look} now={now} name={other.name} /> });
   things.push({ z: view.me.z, node: <FighterView key={view.me.id} cam={cam} fighter={view.me} look={look} now={now} name={null} /> });
   things.sort((a, b) => a.z - b.z);
@@ -796,7 +796,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
   );
 };
 
-const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster: SeenMonster; now: number; locked: boolean }) => {
+const MonsterView = ({ cam, monster, now, shownAt, locked }: { cam: PlainsCamera; monster: SeenMonster; now: number; shownAt: number; locked: boolean }) => {
   const spec = MONSTERS[monster.kind];
   const art = ART[monster.kind];
   const foot = cam.project([monster.x, 0, monster.z]);
@@ -805,7 +805,7 @@ const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster
   const right = Math.sin(monster.heading) > 0;
   const hit = now - monster.hitAt < 160;
   const born = Math.min(1, (now - monster.bornAt) / SPAWN_MS);
-  const lift = spec.gait === "hop" && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, now);
+  const lift = spec.gait === "hop" && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, shownAt);
   const bob = spec.gait === "glide" ? (monster.moving ? Math.abs(Math.sin(now / 140 + monster.id)) * 0.04 * cam.k : 0) : lift * (spec.gait === "hop" ? 0.45 : 0.16) * cam.k;
   const squash = spec.gait === "bounce" ? 0.14 * (1 - lift) : 0;
   return (

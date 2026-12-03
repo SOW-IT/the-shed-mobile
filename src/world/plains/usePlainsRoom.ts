@@ -74,7 +74,7 @@ export type Effect =
 
 export type SkillsView = { learned: Learned; readyAt: Partial<Record<SkillId, number>>; charging: number | null };
 
-export type FieldView = { now: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
+export type FieldView = { now: number; shownAt: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
 
 type PlainsRoomState = {
   view: FieldView | null;
@@ -392,6 +392,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       effects = effects.filter((e) => now - e.at < EFFECT_MS);
       setView({
         now,
+        shownAt,
         me,
         others: sampleAt(snapshots, (s) => s.fighters, shownAt).filter((f) => f.id !== you),
         monsters: shownMonsters,
