@@ -18,7 +18,7 @@ export const WorldMapCard = ({ here, onClose }: { here: "garden" | PlainsMap | n
   return (
     <View style={styles.scrim} testID="world-map">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
-      <View style={styles.card}>
+      <View style={styles.card} accessibilityViewIsModal>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
             World map

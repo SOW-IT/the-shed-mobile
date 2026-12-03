@@ -38,7 +38,7 @@ export type Effect =
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number };
 
-export type FieldView = { now: number; me: Fighter; monsters: Monster[]; effects: Effect[]; bag: number };
+export type FieldView = { now: number; me: Fighter; monsters: Monster[]; effects: Effect[]; bag: number; unsavedExp: number };
 
 type PlainsField = {
   view: FieldView | null;
@@ -165,6 +165,7 @@ export const usePlainsField = (map: PlainsMap, onPortal: () => void, autoLock: b
         monsters: field.monsters.map((m) => between(m.id, m)),
         effects,
         bag: savedBag.current + spoilCount(pending.current.spoils),
+        unsavedExp: pending.current.exp,
       });
       raf = requestAnimationFrame(loop);
     };

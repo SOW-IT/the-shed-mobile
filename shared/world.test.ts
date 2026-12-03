@@ -488,12 +488,14 @@ describe("places and the pads between them", () => {
     expect(whereIs("library")).toBe("in The Library");
   });
 
-  test("you can only travel along a pad, or jump to the Garden or home from anywhere", () => {
+  test("you can only travel along a pad, or jump to the Garden or home from anywhere, and The Plains 1 goes where the Garden does for older apps", () => {
     const everywhere = [...PLACES, HOME, BACKYARD] as const;
     for (const from of everywhere) {
       for (const to of everywhere) {
         const byPad = PORTALS[from].some((pad) => pad.to === to);
-        const expected = from === to || to === "garden" || to === HOME || byPad || (from === "garden" && to === "beach");
+        const fromGarden = from === "garden" || from === "plains1";
+        const gardenPad = PORTALS.garden.some((pad) => pad.to === to);
+        const expected = from === to || to === "garden" || to === HOME || byPad || (fromGarden && (to === "beach" || gardenPad));
         expect(canTravel(from, to, "garden"), `${from} to ${to}`).toBe(expected);
       }
     }
@@ -504,6 +506,9 @@ describe("places and the pads between them", () => {
     expect(canTravel("home", "beach", "beach")).toBe(true);
     expect(canTravel("home", "beach", "garden")).toBe(false);
     expect(canTravel("backyard", "beach", "beach")).toBe(false);
+    expect(canTravel("plains1", "beach", "garden")).toBe(true);
+    expect(canTravel("plains1", "cafe", "garden")).toBe(true);
+    expect(canTravel("plains1", "campfire", "garden")).toBe(false);
   });
 
   test("you arrive on the pad that leads back, facing into the room", () => {

@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, isPlainsMap, PLAINS, START_CREDIT_MINUTES, type Claim } from "../shared/plains";
+import { acceptClaim, isPlainsMap, PLAINS, PLAINS_MAPS, START_CREDIT_MINUTES, type Claim } from "../shared/plains";
 import { Ctx, optionalEmail, requireEmail } from "./model";
 
 const profileOf = (ctx: Ctx, email: string) =>
@@ -13,6 +13,11 @@ const profileOf = (ctx: Ctx, email: string) =>
 const shown = v.object({ level: v.number(), exp: v.number(), batch: v.number(), spoils: v.record(v.string(), v.number()) });
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
+
+const plainsMap = v.union(...PLAINS_MAPS.map((map) => v.literal(map)));
+
+const claimIsValid = (claim: Claim) =>
+  Number.isSafeInteger(claim.batch) && claim.batch > 0 && [claim.exp, claim.kills, ...Object.values(claim.spoils)].every((n) => n === undefined || Number.isFinite(n));
 
 export const mine = query({
   args: {},
@@ -37,6 +42,7 @@ const freshRow = (email: string, now: number): Omit<Doc<"plainsProfiles">, "_id"
 
 const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim: Claim, now: number) => {
   if (!isPlainsMap(map)) throw new ConvexError("That isn't a map in the fields.");
+  if (!claimIsValid(claim)) throw new ConvexError("That save doesn't add up.");
   const row = await profileOf(ctx, email);
   const saved = row ?? freshRow(email, now);
   if (claim.batch <= saved.batch) return { level: saved.level, exp: saved.exp, batch: saved.batch, lost: 0, spoils: saved.spoils };
@@ -61,7 +67,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
 
 export const save = mutation({
   args: {
-    map: v.string(),
+    map: plainsMap,
     batch: v.number(),
     exp: v.number(),
     kills: v.number(),

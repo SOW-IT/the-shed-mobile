@@ -525,8 +525,20 @@ const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to =
 const OLD_WAYS: readonly (readonly [Place, Place])[] = [["garden", "beach"]];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-export const canTravel = (from: Place, to: Place, homeExit: Place): boolean =>
-  from === to || to === WORLD_PLACE || to === HOME || leadsTo(from, to) || oldWay(from, to) || (from === HOME && to === homeExit);
+const OLD_APPS_SEE: Partial<Record<Place, Place>> = { plains1: "garden" };
+
+export const canTravel = (from: Place, to: Place, homeExit: Place): boolean => {
+  const seenAs = OLD_APPS_SEE[from];
+  return (
+    from === to ||
+    to === WORLD_PLACE ||
+    to === HOME ||
+    leadsTo(from, to) ||
+    oldWay(from, to) ||
+    (from === HOME && to === homeExit) ||
+    (seenAs !== undefined && canTravel(seenAs, to, homeExit))
+  );
+};
 
 export type Seat = { id: string; x: number; z: number; heading: number; height: number };
 
