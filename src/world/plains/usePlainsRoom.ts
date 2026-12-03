@@ -4,6 +4,7 @@ import { PLAINS_ROOM_URL } from "@/env";
 import { HIT_AT_MS, pickSwingTarget, SPOIL_NAMES, SWING_MS, type FieldEvent, type MonsterKind, type PlainsMap, type SpoilId } from "../../../shared/plains";
 import { nextLocalSwing, predictMe, shownSwingAt, type LocalSwing, type Predicted } from "./predict";
 import { BEHIND_MS, hitSpent, keepSnapshot, landHit, sampleAt, serverAhead, withHits, type OptimisticHit, type Snapshot } from "./smooth";
+import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { roomPath, type ClientMessage, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 
 const EFFECT_MS = 1600;
@@ -17,6 +18,7 @@ export type Effect =
   | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean }
   | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
+  | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number };
 
@@ -65,6 +67,7 @@ const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string
         { id: id(), kind: "label", text: `+1 ${SPOIL_NAMES[event.item]}`, at, tone: "plain" },
       ];
     }
+    if (event.kind === "gear" && Object.hasOwn(GEAR, event.item)) return [{ id: id(), kind: "drop", item: event.item, to: event.to, x: event.x, z: event.z, at }];
     if (event.kind === "level" && event.fighter === me) return [{ id: id(), kind: "label", text: `Level up! Lv. ${event.level}`, at, tone: "gold" }];
     return [];
   });

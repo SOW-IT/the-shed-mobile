@@ -22,6 +22,7 @@ import {
   PORTALS,
   NPC,
   FARMER,
+  WILFRED,
   DUEL_PICKS,
   type Place,
   type Look,
@@ -209,6 +210,7 @@ export const Garden = ({
   home = null,
   onTapNpc,
   onTapFarmer,
+  onTapWilfred,
   decor = null,
   ball = null,
   onKick,
@@ -253,6 +255,7 @@ export const Garden = ({
   cardTop?: number;
   onTapNpc?: () => void;
   onTapFarmer?: () => void;
+  onTapWilfred?: () => void;
   decor?: {
     selected: string | null;
     onItem: (key: string) => void;
@@ -353,6 +356,7 @@ export const Garden = ({
   );
   const npcHere = place === NPC.place;
   const farmerHere = place === FARMER.place;
+  const wilfredHere = place === WILFRED.place;
 
   const saver = useBatterySaver();
   const [tagMode] = useWorldSetting("nameTags");
@@ -583,6 +587,10 @@ export const Garden = ({
       const box = hitBox(figureFor(cam, FARMER_POSE), FARMER.look);
       if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return { kind: "farmer" };
     }
+    if (wilfredHere) {
+      const box = hitBox(figureFor(cam, WILFRED_POSE), WILFRED.look);
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return { kind: "wilfred" };
+    }
     if (yard && pens && place === BACKYARD) {
       const hit = yardAtScreen(cam, pens, yard, x, y, !paused && !saver);
       if (hit) return hit;
@@ -683,6 +691,7 @@ export const Garden = ({
     else if (p.hit.kind === "seat") onTapSeat(p.hit.id);
     else if (p.hit.kind === "npc") onTapNpc?.();
     else if (p.hit.kind === "farmer") onTapFarmer?.();
+    else if (p.hit.kind === "wilfred") onTapWilfred?.();
     else if (p.hit.kind === "plot") farm?.onTapPlot(p.hit.index);
     else if (p.hit.kind === "animal") yard?.onTapAnimal(p.hit.id);
     else if (p.hit.kind === "egg") yard?.onTapEgg(p.hit.id);
@@ -749,6 +758,12 @@ export const Garden = ({
     actors.push({ depth: figure.foot.depth, key: FARMER.id, node: <Avatar figure={figure} pose={FARMER_POSE} look={FARMER.look} t={0} seed={5} doing={FARMER_CHEER} /> });
     const head = cam.project([FARMER.x, headTop(FARMER.look), FARMER.z]);
     actors.push({ depth: figure.foot.depth, key: `${FARMER.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={FARMER_TAG} me={false} npc emoteRise={0} /> });
+  }
+  if (wilfredHere) {
+    const figure = figureFor(cam, WILFRED_POSE);
+    actors.push({ depth: figure.foot.depth, key: WILFRED.id, node: <Avatar figure={figure} pose={WILFRED_POSE} look={WILFRED.look} t={0} seed={7} /> });
+    const head = cam.project([WILFRED.x, headTop(WILFRED.look), WILFRED.z]);
+    actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={WILFRED_TAG} me={false} npc emoteRise={0} /> });
   }
   if (place === "campfire") {
     const base = cam.project([FIRE.x, 0, FIRE.z]);
@@ -1094,6 +1109,10 @@ export const Garden = ({
     const at = cam.project([FARMER.x, 0.8, FARMER.z]);
     targets.push({ key: "a11y-farmer", label: `${FARMER.name}, farm shop`, x: at.x, y: at.y, onActivate: onTapFarmer });
   }
+  if (wilfredHere && onTapWilfred) {
+    const at = cam.project([WILFRED.x, 0.8, WILFRED.z]);
+    targets.push({ key: "a11y-wilfred", label: `${WILFRED.name}, gear shop`, x: at.x, y: at.y, onActivate: onTapWilfred });
+  }
   const propTaps: [string, string, (() => void) | undefined][] = [
     ["arcade", "Arcade", onTapArcade],
     ["noticeboard", "Calendar board", onTapNoticeBoard],
@@ -1345,6 +1364,7 @@ type Hit =
   | { kind: "seat"; id: string }
   | { kind: "npc" }
   | { kind: "farmer" }
+  | { kind: "wilfred" }
   | { kind: "ball" }
   | { kind: "item"; key: string }
   | { kind: "plot"; index: number }
@@ -1457,6 +1477,8 @@ const NPC_POSE = { x: NPC.x, z: NPC.z, heading: NPC.heading, walking: false, arr
 const NPC_TAG = "☕ Sijin Y.";
 const FARMER_POSE = { x: FARMER.x, z: FARMER.z, heading: FARMER.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
 const FARMER_TAG = "🌱 Josh K.";
+const WILFRED_POSE = { x: WILFRED.x, z: WILFRED.z, heading: WILFRED.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
+const WILFRED_TAG = `⚔️ ${WILFRED.name}`;
 const FARMER_CHEER: Doing = { kind: "emote", id: "cheer", p: 0.5 };
 const SEATED_WITHIN = 0.25;
 const SHOUTS = new Set<string>(Object.values(DUEL_PICKS).map((pick) => pick.icon));

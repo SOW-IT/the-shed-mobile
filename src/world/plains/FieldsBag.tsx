@@ -1,0 +1,171 @@
+import { fonts } from "@/theme";
+import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
+import { useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { api } from "../../../convex/_generated/api";
+import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
+import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot } from "@shared/plainsGear";
+import { glass, gold, hud } from "../palette";
+import { GearThumb } from "./GearThumb";
+
+const SHELL_ART = require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType;
+
+export const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet", body: "Body armour" };
+
+type Mine = { level: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: { sword: string; helmet: string | null; body: string | null } };
+
+export const fieldsOf = (mine: Mine | null | undefined) => {
+  const level = mine?.level ?? 1;
+  const owned = mine?.gear ?? {};
+  const worn: Equipped = mine ? equippedFor(mine.equipped, level, owned) : BARE;
+  return { level, owned, worn };
+};
+
+export const useEquip = () => {
+  const equip = useMutation(api.plains.equip);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async (slot: GearSlot, item: GearId | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await equip({ slot, item });
+    } catch (e) {
+      setError(e instanceof ConvexError ? String(e.data) : "That didn't go through.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { send, busy, error };
+};
+
+const Stats = ({ level, worn }: { level: number; worn: Equipped }) => {
+  const damage = swordDamage(level, worn.sword);
+  const items = [
+    ["Lv.", `${level}`],
+    ["Damage", `${damage.min}-${damage.max}`],
+    ["Defence", `${defenceOf(worn)}`],
+    ["HP", `${maxHp(level)}`],
+  ] as const;
+  return (
+    <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, Defence ${defenceOf(worn)}, ${maxHp(level)} HP`} testID="fields-stats">
+      {items.map(([label, value]) => (
+        <View key={label} style={styles.stat}>
+          <Text style={styles.statLabel}>{label}</Text>
+          <Text style={styles.statValue}>{value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+};
+
+export const FieldsBag = ({ readOnly = false, inMap = false }: { readOnly?: boolean; inMap?: boolean }) => {
+  const mine = useQuery(api.plains.mine);
+  const { level, owned, worn } = fieldsOf(mine);
+  const { send, busy, error } = useEquip();
+  const spoils = Object.entries<number>(mine?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
+  const locked = readOnly || inMap;
+  return (
+    <View style={styles.body} testID="fields-bag">
+      <Stats level={level} worn={worn} />
+      <Text style={styles.section} accessibilityRole="header">
+        Spoils
+      </Text>
+      {spoils.length === 0 ? (
+        <Text style={styles.empty}>No spoils yet. Beat snails in The Plains.</Text>
+      ) : (
+        <View style={styles.spoils}>
+          {spoils.map(([id, count]) => (
+            <View key={id} style={styles.spoil} accessible accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}`} testID={`fields-spoil-${id}`}>
+              <Image source={SHELL_ART} style={styles.shell} />
+              <Text style={styles.name} numberOfLines={1}>
+                {SPOIL_NAMES[id]}
+              </Text>
+              <Text style={styles.count}>×{count}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <Text style={styles.section} accessibilityRole="header">
+        Gear
+      </Text>
+      {inMap && !readOnly ? <Text style={styles.note}>Change your gear back in the Garden.</Text> : null}
+      {GEAR_SLOTS.flatMap((slot) =>
+        gearOfSlot(slot)
+          .filter((id) => ownedCount(owned, id) > 0)
+          .map((id) => {
+            const wearing = worn[slot] === id;
+            const ready = canEquip(id, level);
+            const count = ownedCount(owned, id);
+            return (
+              <View key={id} style={[styles.row, wearing && styles.rowOn]} testID={`fields-gear-${id}`}>
+                <GearThumb item={id} size={40} />
+                <View style={styles.rowText}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {GEAR[id].name}
+                    {count > 1 ? ` ×${count}` : ""}
+                  </Text>
+                  <View style={styles.facts}>
+                    <Text style={styles.detail}>{`Lv. ${GEAR[id].level}`}</Text>
+                    <Text style={styles.detail}>{statOf(id)}</Text>
+                  </View>
+                </View>
+                {wearing ? (
+                  slot !== "sword" && !locked ? (
+                    <Pressable onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${GEAR[id].name}`} testID={`fields-unequip-${id}`} style={({ pressed }) => [styles.chip, styles.chipOn, pressed && styles.pressed]}>
+                      <Text style={styles.chipOnText}>Equipped</Text>
+                    </Pressable>
+                  ) : (
+                    <View style={[styles.chip, styles.chipOn]} testID={`fields-equipped-${id}`}>
+                      <Text style={styles.chipOnText}>Equipped</Text>
+                    </View>
+                  )
+                ) : readOnly ? null : (
+                  <Pressable
+                    onPress={() => void send(slot, id)}
+                    disabled={busy || locked || !ready}
+                    accessibilityRole="button"
+                    accessibilityLabel={ready ? `Equip the ${GEAR[id].name}` : `Lv. ${GEAR[id].level} to equip`}
+                    testID={`fields-equip-${id}`}
+                    style={({ pressed }) => [styles.chip, (busy || locked || !ready) && styles.off, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.chipText}>{ready ? "Equip" : `Lv. ${GEAR[id].level} to equip`}</Text>
+                  </Pressable>
+                )}
+              </View>
+            );
+          }),
+      )}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  body: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
+  stats: { flexDirection: "row", gap: 6 },
+  stat: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 14, backgroundColor: glass.row },
+  statLabel: { color: glass.muted, fontWeight: "700", fontSize: 11 },
+  statValue: { color: glass.text, fontFamily: fonts.display, fontSize: 16 },
+  section: { color: glass.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", paddingTop: 6 },
+  empty: { color: glass.muted, fontSize: 13, fontWeight: "600" },
+  note: { color: glass.muted, fontSize: 12.5, fontWeight: "600" },
+  spoils: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  spoil: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row },
+  shell: { width: 30, height: 26 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row, borderWidth: 2, borderColor: "transparent" },
+  rowOn: { borderColor: gold.light },
+  rowText: { flex: 1 },
+  name: { color: glass.text, fontWeight: "700", fontSize: 14 },
+  facts: { flexDirection: "row", gap: 10 },
+  detail: { color: glass.muted, fontWeight: "600", fontSize: 12 },
+  count: { color: glass.text, fontWeight: "800", fontSize: 14 },
+  chip: { height: 32, paddingHorizontal: 12, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
+  chipText: { color: hud.onAccent, fontWeight: "800", fontSize: 13 },
+  chipOn: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: gold.light },
+  chipOnText: { color: gold.light, fontWeight: "800", fontSize: 13 },
+  off: { opacity: 0.45 },
+  pressed: { opacity: 0.7 },
+  error: { color: glass.error, fontSize: 12.5, textAlign: "center" },
+});

@@ -17,6 +17,7 @@ import { ANIMALS, BUILDINGS, buildingFor, cleanName, FEED_BUYS, FEED_IDS, FEEDS,
 import { AnimalThumb, FeedThumb, GoodThumb, TagThumb } from "./Animals";
 import { KEEPERS, SHOP_TABS, type Keeper, type Tab } from "./shopTabs";
 import { Days } from "./FarmPanels";
+import { WilfredShop } from "./plains/WilfredShop";
 
 type Wallet = { balance: number; items: Record<string, number>; wallpapers: string[] };
 type FarmShop = {
@@ -222,6 +223,10 @@ export const ShopPanel = ({
             </Pressable>
           ))}
         </Animated.View>
+        {keeper === "wilfred" ? (
+          <WilfredShop tab={tab === "armour" || tab === "sell" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
+        ) : (
+          <>
         {tab === "seeds" ? (
           <SharpScrollView style={styles.scroll} contentContainerStyle={styles.grid}>
             {CROP_IDS.map((id, i) => (
@@ -530,6 +535,8 @@ export const ShopPanel = ({
             </Pressable>
           </View>
         ) : null}
+          </>
+        )}
       </Animated.View>
       <NameAnimalDialog
         open={open && naming.open}

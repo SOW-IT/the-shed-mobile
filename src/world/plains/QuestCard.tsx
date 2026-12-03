@@ -14,6 +14,7 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "flash", text: Platform.OS === "web" ? "Hold Space or the sword button to swing." : "Hold the sword button to swing." },
   { icon: "locate", text: "Double-tap a monster to lock on and walk to it." },
   { icon: "trending-up", text: "Beat monsters for EXP, level up, and pick up what they drop." },
+  { icon: "storefront", text: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
   { icon: "sparkles", text: Platform.OS === "web" ? "Skills on Q, E, R and F are coming soon." : "Skills are coming soon." },
 ];

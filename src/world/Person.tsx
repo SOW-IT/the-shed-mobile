@@ -506,6 +506,7 @@ const AvatarView = ({
   talk,
   layer,
   nap = false,
+  capColour: capTint,
 }: {
   figure: Figure;
   pose: Pose;
@@ -526,6 +527,7 @@ const AvatarView = ({
   layer?: "legs" | "body";
   /** Napping (shared/nap.ts): eyes shut and the head dropped, still. Breathing is Sway's. */
   nap?: boolean;
+  capColour?: string;
 }) => {
   const { foot, s, up } = figure;
   const move = motion(doing, t);
@@ -589,7 +591,7 @@ const AvatarView = ({
   const headLeft = head.x - hw / 2;
   const headTopY = head.y - hh / 2 - (hh - r * 2) * 0.25;
   const onScreen = headView(headLeft, headTopY);
-  const capColour = people.hats.cap;
+  const capColour = capTint ?? people.hats.cap;
   const innerHeadView = headView(-ink, -ink);
   const crownLayer = (cap: ReturnType<typeof capShape>, fill: string, grow: number, key: string) => {
     const cover = <View key={`${key}Cover`} style={[styles.abs, { left: -iw, top: -ih, width: iw * 3, height: ih * 3, backgroundColor: fill }]} />;
@@ -2134,6 +2136,7 @@ export const Avatar = memo(
     a.talk === b.talk &&
     a.layer === b.layer &&
     a.nap === b.nap &&
+    a.capColour === b.capColour &&
     sameDoing(a.doing ?? null, b.doing ?? null)
 );
 

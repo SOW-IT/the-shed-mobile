@@ -23,7 +23,6 @@ import {
   type Walk,
   INVITE_CARD_MS,
   KNOCK_AGAIN_MS,
-  NPC,
   FARMER,
   WORLD_PLACE,
   asksDevotional,
@@ -84,7 +83,7 @@ import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
 import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
-import type { Keeper } from "./shopTabs";
+import { KEEPERS, type Keeper } from "./shopTabs";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
@@ -380,7 +379,7 @@ export const WorldScreen = ({
   const removeItemM = useMutation(api.worldHome.removeItem);
   const wallpaperM = useMutation(api.worldHome.setWallpaper);
   const myHome = world.home?.mine === true;
-  if (shopOpen && world.status === "in" && world.place !== (shopKeeper === "josh" ? FARMER.place : NPC.place)) setShopOpen(false);
+  if (shopOpen && world.status === "in" && world.place !== KEEPERS[shopKeeper].place) setShopOpen(false);
   if (decorating && !myHome && world.status === "in") setDecorating(false);
   // Where the walk to a prop ends: its spot, or at the arcade, the spot picked for you there.
   const [propTrip, setPropTrip] = useState<{ kind: InteractivePropId; since: number; spot: { x: number; z: number } } | null>(null);
@@ -2213,6 +2212,12 @@ export const WorldScreen = ({
           setPerson(null);
           setTray(false);
           setShopKeeper("josh");
+          setShopOpen(true);
+        }}
+        onTapWilfred={() => {
+          setPerson(null);
+          setTray(false);
+          setShopKeeper("wilfred");
           setShopOpen(true);
         }}
         decor={

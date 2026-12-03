@@ -16,6 +16,10 @@ import { usePlainsRoom, type FieldView } from "./usePlainsRoom";
 import { Air, Ground, plantsAt } from "./Scenery";
 import { WorldMapCard } from "./WorldMapCard";
 import { QuestCard, questKills } from "./QuestCard";
+import { bladeOf, gearedLook } from "./gearLook";
+import { GEAR, gearSeen } from "@shared/plainsGear";
+import { GearThumb } from "./GearThumb";
+import { FieldsCard } from "./FieldsCard";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -145,6 +149,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
   });
   const [stick, setStickShown] = useState<Joystick | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
+  const [bagOpen, setBagOpen] = useState(false);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
@@ -431,10 +436,17 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
           <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * (me?.exp ?? 0)) / need}%` }]} />
         </View>
       </View>
-      <View pointerEvents="none" style={[styles.bag, { bottom: 12 + insets.bottom, left: size.width / 2 + 148 }]} testID="plains-bag">
+      <Pressable
+        style={[styles.bag, { bottom: 12 + insets.bottom, left: size.width / 2 + 148 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Bag, ${view?.bag ?? 0} spoils`}
+        hitSlop={10}
+        onPress={() => setBagOpen(true)}
+        testID="plains-bag"
+      >
         <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
         <Text style={styles.bagCount}>{view?.bag ?? 0}</Text>
-      </View>
+      </Pressable>
 
       <View pointerEvents="none" style={[styles.potions, { right: 152 + rightEdge, bottom: 26 + insets.bottom }]}>
         <View style={styles.potionRing} />
@@ -492,6 +504,7 @@ const PlainsField = ({ map, look, onLeave, onExit, chatLog, backAsked = false, o
         </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
+      {bagOpen ? <FieldsCard onClose={() => setBagOpen(false)} /> : null}
       {questsOpen ? <QuestCard intro={false} unsavedKills={game.kills.unsaved} onClose={() => setQuestsOpen(false)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -635,7 +648,9 @@ const MonsterView = ({ cam, monster, now, locked }: { cam: PlainsCamera; monster
   );
 };
 
-const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null }) => {
+const FighterView = ({ cam, fighter, look: plainLook, now, name }: { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null }) => {
+  const gear = gearSeen(fighter.gear);
+  const { look, capColour } = gearedLook(plainLook, gear);
   const [deadAt, setDeadAt] = useState<number | null>(null);
   const [anchor, setAnchor] = useState<{ swingAt: number; x: number; z: number; side: number; aim: number | null } | null>(null);
   if (fighter.dead && deadAt === null) setDeadAt(now);
@@ -663,7 +678,7 @@ const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fig
   if (fighter.swingAt !== null && anchor?.swingAt !== fighter.swingAt) setAnchor({ swingAt: fighter.swingAt, x: fighter.x, z: fighter.z, side, aim: aimNow });
   const swoosh = fighter.dead || !anchor || anchor.swingAt !== fighter.swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
   const pivot = anchor ? swooshPivot(cam, look, anchor, fighter.heading) : null;
-  const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} angle={bladeAngle} />;
+  const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} angle={bladeAngle} colours={bladeOf(gear.sword)} />;
   return (
     <View
       pointerEvents="none"
@@ -678,7 +693,7 @@ const FighterView = ({ cam, fighter, look, now, name }: { cam: PlainsCamera; fig
       testID={name ? "plains-other" : "plains-me"}
     >
       {towardCamera ? null : sword}
-      <Avatar figure={lunged} pose={pose} look={look} t={now / 1000} seed={1} stride={stride} doing={doing} />
+      <Avatar figure={lunged} pose={pose} look={look} t={now / 1000} seed={1} stride={stride} doing={doing} capColour={capColour} />
       {towardCamera ? sword : null}
       {name ? <Text style={[styles.monsterLevel, styles.otherName, { left: lunged.foot.x - 40, top: lunged.foot.y - 1.9 * cam.k }]} numberOfLines={1}>{name}</Text> : null}
       {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} /> : null}
@@ -818,7 +833,7 @@ const Swoosh = ({ cam, hand, from, to, fade }: { cam: PlainsCamera; hand: { x: n
   );
 };
 
-const Sword = ({ cam, hand, angle }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number }) => {
+const Sword = ({ cam, hand, angle, colours: metal }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; colours: { blade: string; guard: string } }) => {
   const k = cam.k;
   const blade = BLADE * k;
   const grip = GRIP * k;
@@ -835,8 +850,8 @@ const Sword = ({ cam, hand, angle }: { cam: PlainsCamera; hand: { x: number; y: 
         alignItems: "center",
       }}
     >
-      <View style={{ width: 0.07 * k, height: blade - 0.05 * k, backgroundColor: colours.blade, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: 0.04 * k, borderTopRightRadius: 0.04 * k }} />
-      <View style={{ width: 0.24 * k, height: 0.05 * k, backgroundColor: colours.guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
+      <View style={{ width: 0.07 * k, height: blade - 0.05 * k, backgroundColor: metal.blade, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: 0.04 * k, borderTopRightRadius: 0.04 * k }} />
+      <View style={{ width: 0.24 * k, height: 0.05 * k, backgroundColor: metal.guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
       <View style={{ width: 0.05 * k, height: grip, backgroundColor: colours.grip }} />
     </View>
   );
@@ -905,6 +920,31 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
               {e.text}
             </Text>
           );
+        }
+        if (e.kind === "drop") {
+          const to = e.to === me.id ? me : view.others.find((f) => f.id === e.to);
+          if (!to || age > Math.max(LABEL_MS, SPOIL_FLY_MS + SPOIL_BAG_MS)) return null;
+          const over = cam.project([to.x, 1.55, to.z]);
+          const from = cam.project([e.x, 0.4, e.z]);
+          const size = 0.6 * cam.k;
+          const flying = age < SPOIL_FLY_MS;
+          const p = flying ? age / SPOIL_FLY_MS : Math.min(1, (age - SPOIL_FLY_MS) / SPOIL_BAG_MS);
+          const end = e.to === me.id ? bagAt : over;
+          const x = flying ? from.x + (over.x - from.x) * p : over.x + (end.x - over.x) * p;
+          const y = flying ? from.y + (over.y - from.y) * p - Math.sin(p * Math.PI) * 1.6 * cam.k : over.y + (end.y - over.y) * p;
+          const shown = age < SPOIL_FLY_MS + SPOIL_BAG_MS;
+          return [
+            shown ? (
+              <View key={`${e.id}-fly`} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, transform: [{ scale: flying ? 1 : 1 - 0.7 * p }] }} testID="plains-gear-drop">
+                <GearThumb item={e.item} size={size} />
+              </View>
+            ) : null,
+            age < LABEL_MS ? (
+              <Text key={e.id} style={[styles.floatLabel, styles.gold, { left: over.x - 100, top: over.y - 42 - (age / LABEL_MS) * 16, opacity: Math.min(1, 2 * (1 - age / LABEL_MS)) }]} testID="plains-gear-label">
+                {`+1 ${GEAR[e.item].name}`}
+              </Text>
+            ) : null,
+          ];
         }
         if (age > SPOIL_FLY_MS + SPOIL_BAG_MS) return null;
         const from = cam.project([e.x, 0.4, e.z]);

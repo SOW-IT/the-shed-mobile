@@ -147,7 +147,7 @@ describe("the map room", () => {
   });
 
   test("a join without gear, or with gear the room doesn't know, fights with the Starter sword", async () => {
-    const { join, field } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, ...(id === "b" ? { equipped: { sword: "laser" } as never } : {}) }) });
+    const { join, field } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, ...(id === "b" ? { equipped: JSON.parse('{"sword":"laser","helmet":null,"body":null}') as Joined["equipped"] } : {}) }) });
     await join("a");
     await join("b");
     expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });

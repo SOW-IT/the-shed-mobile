@@ -164,8 +164,9 @@ const atWilfred = async (ctx: MutationCtx) => {
 const ensureProfile = async (ctx: MutationCtx, email: string, now: number) => {
   const row = await profileOf(ctx, email);
   if (row) return row;
-  const id = await ctx.db.insert("plainsProfiles", freshRow(email, now));
-  return (await ctx.db.get("plainsProfiles", id))!;
+  const fresh = freshRow(email, now);
+  const id = await ctx.db.insert("plainsProfiles", fresh);
+  return { _id: id, _creationTime: now, ...fresh };
 };
 
 const traded = v.object({ balance: v.number(), coins: v.number() });
