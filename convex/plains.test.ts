@@ -7,6 +7,7 @@ import {
   advance,
   askDrink,
   CHECKPOINT_MS,
+  expToNext,
   newField,
   newFighter,
   maxHp,
@@ -525,7 +526,7 @@ describe("quests", () => {
     await save({ ...claim(1, { exp: 22, kills: 11 }), hp: 30 });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { exp: 50 - questExp("snail-trouble") - 1 });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { exp: expToNext(1) - questExp("snail-trouble") - 1 });
     });
     later(60_000);
     await save({ ...claim(2, { exp: 1, kills: 1 }), hp: 9 });
