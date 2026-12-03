@@ -1,0 +1,41 @@
+# After (this PR's worker, port 8798), run 1
+19:59:25 A(copy1) room socket ws://127.0.0.1:8798/rooms/plains1/1
+19:59:26 A(copy1) welcome
+19:59:30 B(copy2) room socket ws://127.0.0.1:8798/rooms/plains1/2
+19:59:30 B(copy2) welcome
+20:00:26 A(copy1) saved batchKills=1 batchExp=2 -> Lv 1 4 EXP
+20:00:26 A(copy1) room socket closed
+20:00:30 B(copy2) saved batchKills=2 batchExp=4 -> Lv 1 8 EXP
+20:01:07 A(copy1) screen says: You're in The Plains 1 on another device or tab.
+{"a":{"url":"ws://127.0.0.1:8798/rooms/plains1/1","kills":1,"saved":[{"batchKills":1,"batchExp":2,"level":1,"exp":4}],"closed":1},"b":{"url":"ws://127.0.0.1:8798/rooms/plains1/2","kills":3,"saved":[{"batchKills":2,"batchExp":4,"level":1,"exp":8}],"closed":0}}
+
+Profile kills 1 -> 5 (A 1 + B 3 = 4 fought, 4 counted)
+
+# After, run 2
+20:01:42 A(copy1) room socket ws://127.0.0.1:8798/rooms/plains1/1
+20:01:42 A(copy1) welcome
+20:01:47 B(copy2) room socket ws://127.0.0.1:8798/rooms/plains1/2
+20:01:47 B(copy2) welcome
+20:02:42 A(copy1) saved batchKills=1 batchExp=2 -> Lv 1 12 EXP
+20:02:43 A(copy1) room socket closed
+20:02:47 B(copy2) saved batchKills=2 batchExp=4 -> Lv 1 16 EXP
+20:03:24 A(copy1) screen says: You're in The Plains 1 on another device or tab.
+{"a":{"url":"ws://127.0.0.1:8798/rooms/plains1/1","kills":1,"saved":[{"batchKills":1,"batchExp":2,"level":1,"exp":12}],"closed":1},"b":{"url":"ws://127.0.0.1:8798/rooms/plains1/2","kills":2,"saved":[{"batchKills":2,"batchExp":4,"level":1,"exp":16}],"closed":0}}
+
+Profile kills 5 -> 8 (A 1 + B 2 = 3 fought, 3 counted)
+
+# Before (pre-PR worker from feat/plains-pr7, port 8799), same Convex
+20:06:10 A(copy1) room socket ws://127.0.0.1:8799/rooms/plains1/1
+20:06:10 A(copy1) welcome
+20:06:15 B(copy2) room socket ws://127.0.0.1:8799/rooms/plains1/2
+20:06:15 B(copy2) welcome
+20:07:10 A(copy1) saved batchKills=1 batchExp=2 -> Lv 1 20 EXP
+20:07:22 B(copy2) saved batchKills=1 batchExp=2 -> Lv 1 20 EXP
+20:08:10 A(copy1) saved batchKills=1 batchExp=2 -> Lv 1 22 EXP
+20:08:21 A(copy1) screen says: (no replaced message)
+{"a":{"url":"ws://127.0.0.1:8799/rooms/plains1/1","kills":3,"saved":[{"batchKills":1,"batchExp":2,"level":1,"exp":20},{"batchKills":1,"batchExp":2,"level":1,"exp":22}],"closed":0},"b":{"url":"ws://127.0.0.1:8799/rooms/plains1/2","kills":1,"saved":[{"batchKills":1,"batchExp":2,"level":1,"exp":20}],"closed":0}}
+
+Profile kills 9 -> 12 (A 3 + B 1 = 4 fought, 3 counted: B's batch 2 collided with A's batch 2 and was reported saved with EXP unchanged)
+
+# iOS simulator (iPhone 17, dev client on this branch)
+Admitted as visit 8; one kill saved at the minute checkpoint: profile kills 12 -> 13, EXP 24 -> 26, HP 33 kept, visits[-1] = {visit: 8, batch: 1}
