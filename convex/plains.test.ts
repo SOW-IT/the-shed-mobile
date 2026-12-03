@@ -9,6 +9,7 @@ import {
   CHECKPOINT_MS,
   newField,
   newFighter,
+  maxHp,
   NOTHING_PENDING,
   pendingAfter,
   PLAINS,
@@ -293,6 +294,15 @@ describe("HP between maps and the fountain", () => {
     await save({ ...claim(4), hp: 12 });
     expect((await profileRow(t))?.hp).toBe(12);
     expect((await profileRow(t))?.restSince).toBeGreaterThanOrEqual(before);
+    await anna.mutation(api.world.move, { toX: 0, toZ: 5 });
+    later(60_000);
+    await save({ ...claim(5), hp: 50 });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    const walkStarted = Date.now();
+    await save({ ...claim(6), hp: 10 });
+    expect((await profileRow(t))?.restSince).toBeGreaterThan(walkStarted);
   });
 
   test("a poke that moves you out of the Garden settles the rest", async () => {
@@ -507,6 +517,20 @@ describe("quests", () => {
       [3, "snail-trouble"],
       [9, "more-snail-trouble"],
     ]);
+  });
+
+  test("a quest whose EXP levels you up fills your HP, even in the save you leave with", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    await save({ ...claim(1, { exp: 22, kills: 11 }), hp: 30 });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { exp: 50 - questExp("snail-trouble") - 1 });
+    });
+    later(60_000);
+    await save({ ...claim(2, { exp: 1, kills: 1 }), hp: 9 });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 2 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: maxHp(2) });
   });
 
   test("in The Plains 2, a quest counts only its own monster's kills", async () => {

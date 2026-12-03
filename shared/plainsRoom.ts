@@ -237,7 +237,8 @@ export class PlainsRoom<Conn> {
     const bag = bagOf(joined.spoils);
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
-    const player: Player = { id: userId, name: joined.name, look: joined.look, batch: Math.max(joined.batch, left?.batch ?? 0), pending: NOTHING_PENDING, unsent: left?.unsent ?? [], unsavedExp: left?.unsavedExp ?? 0, lastSaveAt: now, bag, hpSaved: fighter.hp };
+    const fresh = { name: joined.name, look: joined.look, batch: Math.max(joined.batch, left?.batch ?? 0), pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: fighter.hp };
+    const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions });
     this.start();

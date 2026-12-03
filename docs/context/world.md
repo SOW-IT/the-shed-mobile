@@ -216,8 +216,8 @@ _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 **Spoil**:
 What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
-of whoever did the most damage. Wilfred buys a Green snail shell for 1 SOW
-coin, and the Blue and Red snail shells and the stump's Tree branch for 2.
+of whoever did the most damage. Wilfred buys each spoil for 2 SOW coins:
+the Green, Blue and Red snail shells and the stump's Tree branch.
 _Avoid_: loot, drop (in copy)
 
 **Gear**:
