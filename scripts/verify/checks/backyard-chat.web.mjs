@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The World's chat in the backyard: two people, one in their backyard and one
-// in the Garden. In the backyard you read the Garden's lines and what you say
+// in the Garden. First the owner says a line at home: it stays in their log,
+// tagged [Home], in the backyard, out in the Garden and back in the backyard,
+// and the Garden never sees it. In the backyard you read the Garden's lines and what you say
 // there reaches the Garden, tagged [Backyard]. Then out to the Garden and back
 // in, and the chat is still there both ways. Then, in the Garden, the log
 // pages back through the week's chat (the seed's history) as it's scrolled
@@ -29,6 +31,7 @@ const HEAR_MS = 15_000;
 const STAMP = String(Date.now()).slice(-5);
 const FROM_GARDEN = `Anyone out back? ${STAMP}`;
 const FROM_YARD = `In my backyard ${STAMP}`;
+const FROM_HOME = `Said at home ${STAMP}`;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -68,11 +71,16 @@ const clickMiddle = async (page, locator) => {
   const box = await locator.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
+const intoHome = async (who) => {
+  const here = await who.page.getByTestId("world-title").textContent();
+  if (/home/i.test(here ?? "") && !/backyard/i.test(here ?? "")) return true;
+  await menu(who, "home");
+  return titled(who, /home/i);
+};
 const intoBackyard = async (who) => {
   const here = await who.page.getByTestId("world-title").textContent();
   if (/backyard/i.test(here ?? "")) return true;
-  await menu(who, "home");
-  await titled(who, /home/i);
+  await intoHome(who);
   const pad = who.page.getByLabel("Go to Backyard");
   await pad.waitFor({ state: "attached" });
   await who.page.waitForTimeout(800);
@@ -183,10 +191,19 @@ try {
   await visitor.page.context().close();
   const visitorLines = Date.now();
 
+  // At home: a line said there.
+  expect("owner: didn't get home", await intoHome(owner));
+  await owner.page.getByTestId("world-chat-input").waitFor();
+  await say(owner, FROM_HOME);
+  expect("home: didn't show your own line", await hears(owner, FROM_HOME, null));
+  await shot(owner, "said-at-home");
+
   expect("owner: didn't get into the backyard", await intoBackyard(owner));
   await owner.page.waitForTimeout(1500);
   expect("owner: no chat box in the backyard", await owner.page.getByTestId("world-chat-input").isVisible());
   await shot(owner, "arrived");
+  // What you said at home is still in your log out back, tagged [Home].
+  expect("backyard: your line from home went missing", await hears(owner, FROM_HOME, "Home"));
 
   // Reading: the Garden's line shows in the backyard, tagged.
   await say(neighbour, FROM_GARDEN);
@@ -205,6 +222,9 @@ try {
   // Out to the Garden and back in: the chat is there all along.
   expect("owner: didn't get to the Garden", await toGarden(owner));
   expect("garden: the owner's backyard line went missing", await hears(owner, FROM_YARD, "Backyard"));
+  expect("garden: the owner's line from home went missing", await hears(owner, FROM_HOME, "Home"));
+  // The Garden never heard it.
+  expect("garden: the neighbour saw a line said at someone's home", !(await hears(neighbour, FROM_HOME, "Home")));
   await owner.page.waitForTimeout(600);
   await shot(owner, "left-to-garden");
   expect("owner: didn't get back into the backyard", await intoBackyard(owner));
@@ -212,6 +232,7 @@ try {
   expect("back in the backyard: the chat box is gone", await owner.page.getByTestId("world-chat-input").isVisible());
   expect("back in the backyard: the Garden's line went missing", await hears(owner, FROM_GARDEN, "The Garden"));
   expect("back in the backyard: your earlier line went missing", await hears(owner, FROM_YARD, "Backyard"));
+  expect("back in the backyard: your line from home went missing", await hears(owner, FROM_HOME, "Home"));
   await shot(owner, "back-in-backyard");
 
   // The visitor's left line comes a minute after they went.
@@ -276,7 +297,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Backyard: the World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back. The log pages back to the start of the week, showing the join and leave lines from while you're there and none of the week's old ones, and a new line while you read shows a cue."
+    ? "Backyard: a line said at home stays in your log in the backyard, in the Garden and back again, and the Garden never sees it. The World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back. The log pages back to the start of the week, showing the join and leave lines from while you're there and none of the week's old ones, and a new line while you read shows a cue."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

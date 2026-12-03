@@ -304,6 +304,12 @@ export default defineSchema({
     // Said in a backyard to the whole World. Other lines from a home or a
     // backyard stay in that room, as did backyard lines said before this.
     toWorld: v.optional(v.boolean()),
+    // A line said at a home or in a backyard (not to the World): whose
+    // place it was, and the emails of everyone in the room when it was
+    // said. They keep seeing it after they move on, and the room's id goes
+    // when it empties. Lines from before this have neither.
+    owner: v.optional(v.string()),
+    heard: v.optional(v.array(v.string())),
   })
     .index("by_roomId_and_at", ["roomId", "at"])
     .index("by_roomId_and_email_and_at", ["roomId", "email", "at"])
