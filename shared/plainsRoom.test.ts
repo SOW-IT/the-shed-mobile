@@ -616,9 +616,12 @@ describe("the map room", () => {
 
     learned = [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }];
     await room.message("a", JSON.stringify({ t: "skills" }));
+    await room.message("a", JSON.stringify({ t: "skills" }));
     expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
     step(SKILLS_GAP_MS / STEP_MS);
-    await room.message("a", JSON.stringify({ t: "skills" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step(SKILLS_GAP_MS / STEP_MS);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(to("a").filter((m) => m.t === "skills")).toEqual([{ t: "skills", skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }] }]);
     expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
   });

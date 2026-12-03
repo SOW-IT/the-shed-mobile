@@ -102,7 +102,7 @@ const batchOf = (sent: Claim, thisVisit: boolean) =>
     ? { batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} }
     : { batchExp: 0, batchKills: 0, batchKillsBy: {}, batchSpoils: {}, batchGear: {} };
 
-type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number; skillsAt: number };
+type Player = { id: string; name: string; look: Look; batch: number; pending: Pending; unsent: Claim[]; unsavedExp: number; lastSaveAt: number; bag: number; hpSaved: number; visitFrom: number; skillsAt: number; skillsDue?: boolean };
 
 const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
@@ -278,7 +278,11 @@ export class PlainsRoom<Conn> {
 
   private async relearn(conn: Conn, player: Player) {
     const now = this.deps.now();
-    if (now - player.skillsAt < SKILLS_GAP_MS) return;
+    if (now - player.skillsAt < SKILLS_GAP_MS) {
+      player.skillsDue = true;
+      return;
+    }
+    player.skillsDue = false;
     player.skillsAt = now;
     const joined = await this.deps.join(player.id).catch(() => null);
     if (!joined || this.players.get(conn) !== player || !this.field) return;
@@ -342,7 +346,8 @@ export class PlainsRoom<Conn> {
     if (!field) return;
     const events = advance(field, now);
     this.events.push(...events);
-    for (const player of this.players.values()) {
+    for (const [conn, player] of this.players) {
+      if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
       if (events.length > 0) player.pending = pendingAfter(player.pending, events, player.id);
       if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }

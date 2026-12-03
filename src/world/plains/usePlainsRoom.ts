@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PLAINS_ROOM_URL } from "@/env";
 import {
   BUMP_GUARD_MS,
+  CAST_WAIT_MS,
   castLasts,
   dashPush,
   HEAVY_HIT_MS,
@@ -89,7 +90,7 @@ type PlainsRoomState = {
   lockOnto: (monster: number | null) => void;
   drink: (potion: PotionId) => void;
   pressSkill: (skill: SkillId) => void;
-  releaseSkill: (skill: SkillId) => void;
+  releaseSkill: (skill: SkillId, drop?: boolean) => void;
   relearn: () => void;
   leaveEarly: () => Promise<void>;
   flush: () => Promise<void>;
@@ -157,7 +158,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const heldRef = useRef<Potions>({});
   const readyRef = useRef(0);
   const hpRef = useRef<{ hp: number; top: number; dead: boolean } | null>(null);
-  const asksRef = useRef<{ skill: SkillId; phase: "press" | "release" }[]>([]);
+  const asksRef = useRef<{ skill: SkillId; phase: "press" | "release" | "drop"; at: number }[]>([]);
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -304,17 +305,22 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const ws0 = socket.current;
       const asks = asksRef.current;
       asksRef.current = [];
+      let kept: typeof asks = [];
       for (const ask of asks) {
         const level = skillLevel(learned, ask.skill);
         if (level < 1 || seenMe.dead || !ws0) continue;
         const stick = sentStick.current;
         const aim = skillAim(ask.skill, stick, me, lockTarget);
         const heading = Math.atan2(aim.x, aim.z);
-        if (ask.phase === "release") {
-          if (ask.skill !== "pierce" || localCharge === null) continue;
+        if (ask.phase !== "press") {
+          if (ask.skill !== "pierce") continue;
+          if (localCharge === null) {
+            kept = kept.filter((waiting) => waiting.skill !== "pierce");
+            continue;
+          }
           const held = now - localCharge;
           localCharge = null;
-          if (held < PIERCE_CHARGE_MS) {
+          if (held < PIERCE_CHARGE_MS || ask.phase === "drop") {
             put(ws0, { t: "skill", skill: "pierce", phase: "cancel", rewind: rewind() });
             continue;
           }
@@ -333,7 +339,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         const swingBusy = localSwing.at !== null && now < localSwing.at + HIT_AT_MS;
         const castBusy = localCast !== null && now < localCast.at + castLasts(localCast.skill);
-        if (swingBusy || castBusy || localCharge !== null || now < (readyAt[ask.skill] ?? 0)) continue;
+        if (swingBusy || castBusy || localCharge !== null) {
+          if (Date.now() - ask.at < CAST_WAIT_MS) kept.push(ask);
+          continue;
+        }
+        if (now < (readyAt[ask.skill] ?? 0)) continue;
         if (ask.skill === "pierce") {
           localCharge = now;
           put(ws0, { t: "skill", skill: "pierce", phase: "charge", rewind: rewind() });
@@ -349,6 +359,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         put(ws0, { t: "skill", skill: ask.skill, phase: "cast", aim, rewind: rewind() });
       }
+      asksRef.current = [...kept, ...asksRef.current];
       if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) {
         localCast = { ...localCast, landed: true };
         const cast = localCast;
@@ -619,10 +630,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
   const pressSkill = useCallback((skill: SkillId) => {
-    asksRef.current = [...asksRef.current, { skill, phase: "press" }];
+    asksRef.current = [...asksRef.current, { skill, phase: "press", at: Date.now() }];
   }, []);
-  const releaseSkill = useCallback((skill: SkillId) => {
-    if (skill === "pierce") asksRef.current = [...asksRef.current, { skill, phase: "release" }];
+  const releaseSkill = useCallback((skill: SkillId, drop = false) => {
+    if (skill === "pierce") asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];
   }, []);
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
   useEffect(() => {
