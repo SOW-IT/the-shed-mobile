@@ -12,4 +12,4 @@
 ### Fixed
 
 - The Plains moves smoothly on a laggy connection: when snapshots run late, snails slow down for a moment instead of freezing and jumping, and the room's corrections to your own player melt away under your feet instead of dragging you back.
-- The Garden portal's count of who's there sits in its own chip, so stepping through no longer makes "The Plains 1" read as "The Plains 2" for a moment.
+- The Garden portal's count of who's there is a badge on the label's corner, so stepping through no longer makes "The Plains 1" read as "The Plains 2" for a moment.

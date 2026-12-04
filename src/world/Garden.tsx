@@ -1282,7 +1282,7 @@ export const Garden = ({
                 <Text style={styles.padLabelText} numberOfLines={1}>
                   {PLACE_TITLES[pad.to]}
                 </Text>
-                {/* How many are there, in a chip of its own: run into the name, "The Plains 1 👤2" read as
+                {/* How many are there, in a badge on the corner: run into the name, "The Plains 1 👤2" read as
                     The Plains 2 while you stepped through (Daniel, 5 Dec). */}
                 {here > 0 ? (
                   <View style={styles.padCount} testID={`world-pad-count-${pad.to}`}>
@@ -1636,8 +1636,8 @@ const styles = StyleSheet.create({
   away: { opacity: 0.45 },
   padLabel: { position: "absolute", width: PAD_LABEL_WIDTH, alignItems: "center" },
   target: { position: "absolute", width: TARGET, height: TARGET },
-  padLabelRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  padCount: { flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: places.padLabelText, borderColor: places.padLabel, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1.5 },
+  padLabelRow: { alignItems: "center" },
+  padCount: { position: "absolute", right: -12, top: -11, flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: places.padLabelText, borderColor: places.padLabel, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 5, paddingVertical: 1 },
   padCountText: { fontSize: 11, fontWeight: "800", color: places.padLabel },
   padLabelText: {
     fontSize: 11.5,
