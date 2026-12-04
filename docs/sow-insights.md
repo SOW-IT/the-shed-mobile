@@ -76,15 +76,18 @@ From the release after 2.15.0, a campus leader can ask to miss a TWIG, and
 the **Human Resources** division approves or declines it. Code:
 `convex/twigAbsences.ts`, rules in `shared/twigAbsence.ts`.
 
-- **Asking** (Attendance → Absences, or `/attendance/twig-absence`): campus
-  leaders only (a university role on their staff profile for the TWIG's staff
+- **Asking** (the round button at the bottom left of Attendance opens a
+  pop-up of your requests, with **Request absence** and an info icon that
+  explains the process; `/attendance?absences=mine|review|new` opens it, and
+  the old `/attendance/twig-absence` links redirect there): campus leaders only (a university role on their staff profile for the TWIG's staff
   year). They pick a TWIG event from the last 60 days or the next year, one of
   the next six Mondays that has no TWIG event yet, or another day, and give a
   reason. One request per day, unless HR declined the last one. A pending
   request can be withdrawn. A leader whose staff profile isn't linked to an
   attendance member can't ask (Insights couldn't show it). HR's list holds
   every request still to decide from last, this and next staff year, and the
-  decided ones of the staff year picked.
+  decided ones of the staff year picked, in the same pop-up (its button shows
+  how many are waiting).
 - **A day without an event**: the request keeps the Sydney day. Any TWIG
   event later created on that day picks it up (matched on read, so nothing
   needs to run when the event is made).
