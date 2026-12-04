@@ -34,7 +34,7 @@ export const sellPrice = (id: GearId) => Math.floor(GEAR[id].price / 2);
 /**
  * Buying anything from 10 coins asks first (Daniel, 4 Dec: "for buying sword,
  * and any bigger item, confirmation dialog before buying"): every sword, helmet
- * and piece of armour (the cheapest is 10), and the 10-pack of potions, but not
+ * and piece of armour (the cheapest is 10), and 50 potions for 10 coins, but not
  * a single 5-pack for 1 coin.
  */
 const CONFIRM_FROM_COINS = 10;
