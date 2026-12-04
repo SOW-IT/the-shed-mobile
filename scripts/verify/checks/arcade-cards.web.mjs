@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -118,7 +119,7 @@ for (const size of SIZES) {
       await expect("Dash's title stays inside its card", dash && dashTitle && dashTitle.x + dashTitle.width <= dash.x + dash.width);
       await expect("no sideways scroll", page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     } catch (error) {
-      failures.push(`${where}: ${String(error).split("\n")[0]}`);
+      failures.push(`${where}: ${failureLine(error)}`);
       await page.screenshot({ path: `${OUT}/failed-error-${size.name}-${scheme}.png` }).catch(() => {});
     } finally {
       await context.close();

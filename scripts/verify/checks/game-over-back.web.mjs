@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -94,13 +95,13 @@ try {
         id(`games-open-${game}`).waitFor({ timeout: 20_000 }).then(() => true, () => false)
       );
     } catch (error) {
-      failures.push(`${game}: ${String(error).split("\n")[0]}`);
+      failures.push(`${game}: ${failureLine(error)}`);
       await page.screenshot({ path: `${OUT}/failed-${game}.png` }).catch(() => {});
     }
   }
   await page.screenshot({ path: `${OUT}/games-list-after.png` });
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
 } finally {
   await browser.close();
 }
