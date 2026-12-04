@@ -556,6 +556,39 @@ On the iOS Simulator (iPhone 17, dev client) the field draws the same: walking, 
 - A swing still rebuilds the whole avatar on every frame, because the arm follows the sword hand through `Avatar`'s `doing`, and the swoosh is 32 views. That is what keeps "swinging" above the other two rows. Making it cheaper means changing `Person.tsx`, which the Garden shares.
 - `FieldStage` still renders once a frame to move the wrappers. Driving those transforms from the draw loop through Reanimated shared values would take React out of a quiet frame altogether.
 
+## A cheaper swing: what the shared avatar needs (plan, not built)
+
+After #766 a frame costs 1.58 ms of script standing still and 2.13 ms while swinging (production web build). The difference is the swing rebuilding the whole person. Nothing here is built yet; this is what to change and how to know it worked.
+
+**Why a swing rebuilds everything.** `FighterArt` hands `Avatar` (`src/world/Person.tsx`) a `doing` of kind `hold` with the sword hand's place and a `lean`, and both change on every frame of a swing.
+
+- `AvatarView` is one function that pushes about 126 parts (capsules, quads, ellipses) into one list. Any prop change rebuilds all of them: feet, legs, shirt, sleeves, head, hair, hat, face.
+- `lean` goes into `dx = move.shake + move.lean + limbs.sway`, and `at(x, y)` adds `dx * min(1, y)` to every point. So a lean moves every part above the feet, even though it is one shear of the body and one shift of the head.
+- The hand only matters to `arm(e)` and `arms(layer)`: two to five capsules for the holding arm and its sleeve.
+- `lunge` is added to `figure.foot.x` in `FighterArt`, which also changes every point.
+- The swoosh (`Swoosh` in `PlainsView.tsx`) is 32 views with new positions each frame while it shows, about a third of each swing.
+
+**What to change.**
+
+1. **Lunge as a transform.** In `FighterArt`, move the lunge out of `figure.foot` and onto the art wrapper as `translateX`. The avatar's `figure` then never changes during a swing.
+2. **Lean as a transform.** Draw the body with `lean` 0 and apply the lean on a wrapping view: a horizontal skew pivoted at the feet for everything up to `y = 1`, and a matching `translateX` for the head group above it. That is the same picture as `dx * min(1, y)`. It needs the parts split into two groups (up to the neck, and the head), which is the main work in `Person.tsx`.
+3. **The holding arm on its own.** Pull `arm` and `arms` for a `hold` into a small memoised component that takes the hand point. The body, memoised on everything else, stops re-rendering when only the hand moves. The arm is drawn in one of three layers (`back`, `front`, `over`), so the body has to leave a slot for each.
+4. **Only for `hold`.** Emotes, sitting, swimming, napping and the garden's `mutual` keep the path they have. The Garden passes `t = 0` and no `hold`, so its avatars should produce the same elements as today.
+5. **The swoosh as one or two views.** The arc has a fixed centre and radius per swing; only its end angle and fade change. Draw it as a ring segment (a bordered circle clipped by a rotating mask) or keep the 32 segments mounted with fixed positions and change only each one's opacity. Either way no positions are recomputed per frame.
+
+**How to know it worked.**
+
+- Script per frame while swinging, production web export, same probe as #766: at or under 1.7 ms (from 2.13), close to the standing-still row.
+- A swing looks the same: capture frames at 0, 120, 245, 350, 500 and 700 ms into a swing before and after, facing each of the four ways, and compare. The lean and the arm are the parts to look at.
+- The Garden is untouched: the web sweep's screens that show avatars (garden, chapel pews, arcade crowd, outfits, person card) match their baselines, and `Avatar`'s `memo` comparison still passes for a standing garden avatar.
+- Checked on the iOS Simulator and on Android, since skew support and `transformOrigin` differ there.
+
+**Risks.**
+
+- `Person.tsx` is shared by every room of the World. The change should be the smallest that lets a `hold` skip the body, not a rewrite.
+- A skew on Android is drawn through `flatQuad` paths in places (`quad` already branches on `Platform.OS === "android"`), so the lean transform needs its own check there.
+- The arm's shoulder end is computed from the body's points. With the lean on a wrapper, the arm must be drawn inside the same wrapper or it will come away from the shoulder at full lean.
+
 ## PR 3: Wilfred
 
 Grilled 3 Dec 2026, from rounds 5 on, against the code on `feat/plains-pr2` (PR 2, #750). Already settled before this: Wilfred stands behind the Notice board labelled "Wilfred Teh" with a sword icon (Q37), spoils sell for 1 SOW coin each from the same wallet as the farm, furniture and games (Q8), drops pay about 10 coins an hour of fighting (Q20), class-only weapons wait for PR 6 and potions for PR 4 (Q25).
