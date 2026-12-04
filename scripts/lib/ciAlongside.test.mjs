@@ -57,6 +57,17 @@ describe("ci-alongside.mjs", () => {
     expect(wait.stdout).toContain("✓ echo ok: passed");
   });
 
+  test("a stalled command: wait still prints what finished, names the stalled one and shows its output so far", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ci-alongside-"));
+    run(dir, "start", "echo lint-error-here; exit 1", "echo types-so-far; sleep 30");
+    const wait = spawnSync(process.execPath, [SCRIPT, "wait"], { encoding: "utf8", env: { ...process.env, CI_ALONGSIDE_DIR: dir, CI_ALONGSIDE_WAIT_MINUTES: String(3 / 60) } });
+    expect(wait.status).toBe(1);
+    expect(wait.stdout).toContain("lint-error-here");
+    expect(wait.stdout).toContain("✘ echo lint-error-here; exit 1: failed (exit 1)");
+    expect(wait.stdout).toMatch(/::group::… echo types-so-far; sleep 30 \(still running after \d+ s\)\ntypes-so-far/);
+    expect(wait.stdout).toContain("::error title=echo types-so-far; sleep 30::still running");
+  }, 10_000);
+
   test("wait gives up when nothing was started", () => {
     const dir = mkdtempSync(join(tmpdir(), "ci-alongside-"));
     const wait = spawnSync(process.execPath, [SCRIPT, "wait"], { encoding: "utf8", env: { ...process.env, CI_ALONGSIDE_DIR: dir, CI_ALONGSIDE_WAIT_MINUTES: "0" } });

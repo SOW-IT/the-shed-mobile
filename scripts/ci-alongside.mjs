@@ -12,15 +12,19 @@
 // Every command runs even when one before it failed, so one run reports them
 // all, as the separate steps did. CI_ALONGSIDE_DIR (default
 // node_modules/.cache/ci-alongside, which git and the linters skip) holds
-// each command's output and, once all have finished, results.json.
+// each command's output, progress.json (the commands finished so far and the
+// one running), and, once all have finished, results.json. If one stalls past
+// the wait, wait still prints the finished ones' output and the stalled one's
+// output so far, and names it.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { summary } from "./lib/ciAlongside.mjs";
+import { STEP, summary } from "./lib/ciAlongside.mjs";
 
 const DIR = process.env.CI_ALONGSIDE_DIR ?? "node_modules/.cache/ci-alongside";
 const RESULTS = join(DIR, "results.json");
+const PROGRESS = join(DIR, "progress.json");
 const [mode, ...commands] = process.argv.slice(2);
 
 if (mode === "start") {
@@ -30,29 +34,49 @@ if (mode === "start") {
   child.unref();
   console.log(`Running alongside the next steps: ${commands.join("; ")}`);
 } else if (mode === "run") {
-  const results = commands.map((command, index) => {
+  const results = [];
+  for (const [index, command] of commands.entries()) {
     const log = join(DIR, `${index}.log`);
     const out = openSync(log, "w");
     const started = Date.now();
+    writeFileSync(PROGRESS, JSON.stringify({ results, running: { command, log, started } }));
     const { status } = spawnSync(command, { shell: true, stdio: ["ignore", out, out] });
-    return { command, log, status: status ?? 1, seconds: Math.round((Date.now() - started) / 1000) };
-  });
+    results.push({ command, log, status: status ?? 1, seconds: Math.round((Date.now() - started) / 1000) });
+  }
+  writeFileSync(PROGRESS, JSON.stringify({ results }));
   writeFileSync(RESULTS, JSON.stringify(results, null, 2));
 } else if (mode === "wait") {
-  const deadline = Date.now() + Number(process.env.CI_ALONGSIDE_WAIT_MINUTES ?? 15) * 60_000;
+  const minutes = Number(process.env.CI_ALONGSIDE_WAIT_MINUTES ?? 15);
+  const deadline = Date.now() + minutes * 60_000;
+  const printLogs = (results) => {
+    for (const result of results) {
+      console.log(`::group::${result.status === 0 ? "✓" : "✘"} ${result.command} (${result.seconds} s)`);
+      console.log(readFileSync(result.log, "utf8"));
+      console.log("::endgroup::");
+    }
+  };
   while (!existsSync(RESULTS)) {
     if (Date.now() > deadline) {
-      console.log(`::error::The commands started alongside the unit tests didn't finish in time (no ${RESULTS}).`);
+      // Print what finished, and the stalled command's output so far, so the run still shows every error it found.
+      const progress = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, "utf8")) : { results: [] };
+      printLogs(progress.results);
+      const { lines } = summary(progress.results);
+      for (const line of lines) console.log(line);
+      const { running } = progress;
+      if (running) {
+        console.log(`::group::… ${running.command} (still running after ${Math.round((Date.now() - running.started) / 1000)} s)`);
+        console.log(existsSync(running.log) ? readFileSync(running.log, "utf8") : "");
+        console.log("::endgroup::");
+        console.log(`::error title=${running.command}::still running after the ${minutes}-minute wait; its output so far is in the "${STEP}" step's log.`);
+      } else {
+        console.log(`::error::The commands started alongside the unit tests never began (no ${PROGRESS}).`);
+      }
       process.exit(1);
     }
     await sleep(1000);
   }
   const results = JSON.parse(readFileSync(RESULTS, "utf8"));
-  for (const result of results) {
-    console.log(`::group::${result.status === 0 ? "✓" : "✘"} ${result.command} (${result.seconds} s)`);
-    console.log(readFileSync(result.log, "utf8"));
-    console.log("::endgroup::");
-  }
+  printLogs(results);
   const { lines, failed } = summary(results);
   for (const line of lines) console.log(line);
   process.exit(failed ? 1 : 0);
