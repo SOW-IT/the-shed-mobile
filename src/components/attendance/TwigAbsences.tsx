@@ -116,66 +116,65 @@ const AbsenceSheet = ({
   };
   if (!row) return null;
   return (
-    <>
-      <Sheet visible={row !== null} onClose={close} title="TWIG absence">
-        <View style={{ gap: spacing.md }}>
-          <View style={{ gap: 4 }}>
-            <Txt style={typography.headline}>{row.dayLabel}</Txt>
-            <Facts parts={[twigLine(row), forHr ? row.requesterName : null]} />
-            <View style={styles.footer}>
-              <AbsenceStatusPill status={row.status} />
-            </View>
+    <Sheet visible={row !== null} onClose={close} title="TWIG absence">
+      <View style={{ gap: spacing.md }}>
+        <View style={{ gap: 4 }}>
+          <Txt style={typography.headline}>{row.dayLabel}</Txt>
+          <Facts parts={[twigLine(row), forHr ? row.requesterName : null]} />
+          <View style={styles.footer}>
+            <AbsenceStatusPill status={row.status} />
           </View>
-          <View style={{ gap: 4 }}>
-            <Muted>Reason (only you and HR see it)</Muted>
-            <Txt>{row.reason}</Txt>
-          </View>
-          {row.decidedByName ? (
-            <View style={{ gap: 4 }}>
-              <Muted>{`${TWIG_ABSENCE_STATUS_LABELS[row.status]} by ${row.decidedByName}`}</Muted>
-              {row.note ? <Txt>{row.note}</Txt> : null}
-            </View>
-          ) : null}
-          {forHr ? (
-            <>
-              <Field
-                label="Note to them (optional)"
-                value={note}
-                onChangeText={setNote}
-                autoCapitalize="sentences"
-                multiline
-                maxLength={MAX_DECISION_NOTE}
-              />
-              <ErrorBanner message={error} />
-              <View style={styles.buttons}>
-                {row.status !== "DECLINED" ? (
-                  <Btn
-                    title="Decline"
-                    variant="danger"
-                    icon="close-outline"
-                    disabled={busy}
-                    onPress={() => void run(() => decide({ id: row._id, approve: false, note }))}
-                  />
-                ) : null}
-                {row.status !== "APPROVED" ? (
-                  <Btn
-                    title="Approve"
-                    variant="success"
-                    icon="checkmark-outline"
-                    disabled={busy}
-                    onPress={() => void run(() => decide({ id: row._id, approve: true, note }))}
-                  />
-                ) : null}
-              </View>
-            </>
-          ) : row.status === "PENDING" ? (
-            <>
-              <ErrorBanner message={error} />
-              <Btn title="Withdraw request" variant="ghost" icon="trash-outline" onPress={() => setConfirmWithdraw(true)} />
-            </>
-          ) : null}
         </View>
-      </Sheet>
+        <View style={{ gap: 4 }}>
+          <Muted>Reason (only you and HR see it)</Muted>
+          <Txt>{row.reason}</Txt>
+        </View>
+        {row.decidedByName ? (
+          <View style={{ gap: 4 }}>
+            <Muted>{`${TWIG_ABSENCE_STATUS_LABELS[row.status]} by ${row.decidedByName}`}</Muted>
+            {row.note ? <Txt>{row.note}</Txt> : null}
+          </View>
+        ) : null}
+        {forHr ? (
+          <>
+            <Field
+              label="Note to them (optional)"
+              value={note}
+              onChangeText={setNote}
+              autoCapitalize="sentences"
+              multiline
+              maxLength={MAX_DECISION_NOTE}
+            />
+            <ErrorBanner message={error} />
+            <View style={styles.buttons}>
+              {row.status !== "DECLINED" ? (
+                <Btn
+                  title="Decline"
+                  variant="danger"
+                  icon="close-outline"
+                  disabled={busy}
+                  onPress={() => void run(() => decide({ id: row._id, approve: false, note }))}
+                />
+              ) : null}
+              {row.status !== "APPROVED" ? (
+                <Btn
+                  title="Approve"
+                  variant="success"
+                  icon="checkmark-outline"
+                  disabled={busy}
+                  onPress={() => void run(() => decide({ id: row._id, approve: true, note }))}
+                />
+              ) : null}
+            </View>
+          </>
+        ) : row.status === "PENDING" ? (
+          <>
+            <ErrorBanner message={error} />
+            <Btn title="Withdraw request" variant="ghost" icon="trash-outline" onPress={() => setConfirmWithdraw(true)} />
+          </>
+        ) : null}
+      </View>
+      {/* Inside the sheet, so iOS can present it over the sheet. */}
       <ConfirmDialog
         visible={confirmWithdraw}
         title="Withdraw this request?"
@@ -184,7 +183,7 @@ const AbsenceSheet = ({
         onConfirm={() => void run(() => withdraw({ id: row._id }))}
         onClose={() => setConfirmWithdraw(false)}
       />
-    </>
+    </Sheet>
   );
 };
 
@@ -244,62 +243,62 @@ const AbsencesSheetBody = ({
   const rows = forHr ? review?.rows : mine;
   const live = open ? (rows ?? []).find((r) => r._id === open._id) ?? null : null;
   return (
-    <>
-      <Sheet
-        visible={visible}
-        onClose={onClose}
-        title="TWIG absences"
-        footer={
-          <View style={styles.sheetFooter}>
-            {canRequest ? (
-              <View style={{ flex: 1 }}>
-                <Btn title="Request absence" icon="add" onPress={() => setFormOpen(true)} />
-              </View>
-            ) : (
-              <View style={{ flex: 1 }} />
-            )}
-            <IconButton
-              name="information-circle-outline"
-              size={44}
-              onPress={() => setProcessOpen(true)}
-              accessibilityLabel="How absence requests work"
-            />
-          </View>
-        }
-      >
-        <View style={{ gap: spacing.sm }}>
-          {isHr && canRequest ? (
-            <Segmented
-              segments={[
-                { key: "mine", label: "Mine" },
-                { key: "review", label: "To review", badge: viewer?.waiting || undefined },
-              ]}
-              active={view}
-              onChange={setPicked}
-            />
-          ) : null}
-          <GroupedList
-            rows={viewer === undefined ? undefined : viewer === null ? null : rows}
-            groups={forHr ? REVIEW_GROUPS : MINE_GROUPS}
-            icon="calendar-clear-outline"
-            empty={
-              forHr
-                ? { title: "No requests yet", message: `Nothing to decide, and nothing decided in staff year ${review?.year ?? ""}.` }
-                : { title: "No requests yet" }
-            }
-            header={
-              forHr && review ? (
-                <Segmented
-                  segments={review.years.map((y) => ({ key: String(y), label: `Decided ${y}` }))}
-                  active={String(review.year)}
-                  onChange={(key) => setStaffYear(Number(key))}
-                />
-              ) : null
-            }
-            renderRow={(row) => <AbsenceListRow row={row} forHr={forHr} onPress={() => setOpen(row)} />}
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="TWIG absences"
+      footer={
+        <View style={styles.sheetFooter}>
+          {canRequest ? (
+            <View style={{ flex: 1 }}>
+              <Btn title="Request absence" icon="add" onPress={() => setFormOpen(true)} />
+            </View>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+          <IconButton
+            name="information-circle-outline"
+            size={44}
+            onPress={() => setProcessOpen(true)}
+            accessibilityLabel="How absence requests work"
           />
         </View>
-      </Sheet>
+      }
+    >
+      <View style={{ gap: spacing.sm }}>
+        {isHr && canRequest ? (
+          <Segmented
+            segments={[
+              { key: "mine", label: "Mine" },
+              { key: "review", label: "To review", badge: viewer?.waiting || undefined },
+            ]}
+            active={view}
+            onChange={setPicked}
+          />
+        ) : null}
+        <GroupedList
+          rows={viewer === undefined ? undefined : viewer === null ? null : rows}
+          groups={forHr ? REVIEW_GROUPS : MINE_GROUPS}
+          icon="calendar-clear-outline"
+          empty={
+            forHr
+              ? { title: "No requests yet", message: `Nothing to decide, and nothing decided in staff year ${review?.year ?? ""}.` }
+              : { title: "No requests yet" }
+          }
+          header={
+            forHr && review ? (
+              <Segmented
+                segments={review.years.map((y) => ({ key: String(y), label: `Decided ${y}` }))}
+                active={String(review.year)}
+                onChange={(key) => setStaffYear(Number(key))}
+              />
+            ) : null
+          }
+          renderRow={(row) => <AbsenceListRow row={row} forHr={forHr} onPress={() => setOpen(row)} />}
+        />
+      </View>
+      {/* The pop-ups over this one are inside it: iOS presents a modal
+          only from the one on top, and drops a sibling's. */}
       <RequestAbsenceSheet
         visible={formOpen}
         onClose={() => setFormOpen(false)}
@@ -320,7 +319,7 @@ const AbsencesSheetBody = ({
         forHr={forHr}
         onClose={(id) => setOpen((shown) => (shown?._id === id ? null : shown))}
       />
-    </>
+    </Sheet>
   );
 };
 

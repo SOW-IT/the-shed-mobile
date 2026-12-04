@@ -93,6 +93,7 @@ const RequestAbsenceForm = ({ onSent }: { onSent: () => void }) => {
             label={absenceDayLabel(e.day)}
             detail={e.name}
             icon="calendar-outline"
+            detailBelow
             selected={isPicked(e.day, e.eventId)}
             onPress={() => pick({ day: e.day, eventId: e.eventId })}
           />
@@ -103,6 +104,7 @@ const RequestAbsenceForm = ({ onSent }: { onSent: () => void }) => {
             label={absenceDayLabel(day)}
             detail="No TWIG event yet"
             icon="calendar-clear-outline"
+            detailBelow
             selected={isPicked(day)}
             onPress={() => pick({ day })}
           />
@@ -141,6 +143,7 @@ const RequestAbsenceForm = ({ onSent }: { onSent: () => void }) => {
                 label={absenceDayLabel(e.day)}
                 detail={e.name}
                 icon="time-outline"
+                detailBelow
                 selected={isPicked(e.day, e.eventId)}
                 onPress={() => pick({ day: e.day, eventId: e.eventId })}
               />
