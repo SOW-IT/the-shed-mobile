@@ -26,6 +26,9 @@ let uprightHolds = 0;
 let anyWayHolds = 0;
 
 const apply = () => {
+  // Not while the app is in the background or on its way there: the field (or a game) can unmount meanwhile and
+  // turn the lock upright, and the app would come back portrait under a landscape field. The return applies it.
+  if (orientation && AppState.currentState !== "active") return;
   const landscape = holds > 0;
   // LOCK.DEFAULT lets iOS turn portrait or sideways, leaving out upside down on an iPhone.
   orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : uprightHolds > 0 ? LOCK.PORTRAIT_UP : anyWayHolds > 0 ? LOCK.DEFAULT : HOME).catch(() => undefined);
@@ -38,10 +41,14 @@ const apply = () => {
 // (Daniel, 4 Dec: "the app stays portrait while it shows landscape so when i
 // chat it shows as portrait chat sometimes").
 let relocks: { remove: () => void } | null = null;
+const RELOCK_AGAIN_MS = 600;
 const relockOnReturn = () => {
   if (relocks || !orientation) return;
   relocks = AppState.addEventListener("change", (state) => {
-    if (state === "active") apply();
+    if (state !== "active") return;
+    apply();
+    // iOS can ignore a turn asked for as the app comes back: ask again once it has settled.
+    setTimeout(apply, RELOCK_AGAIN_MS);
   });
 };
 

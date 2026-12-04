@@ -70,7 +70,7 @@ describe("what you can wear", () => {
   });
 });
 
-test("buying from 10 coins asks first: all the gear and the 10-pack of potions, not a 5-pack for 1 coin (Daniel, 4 Dec)", () => {
+test("buying from 10 coins asks first: all the gear and 50 potions for 10 coins, not a 5-pack for 1 coin (Daniel, 4 Dec)", () => {
   expect(needsConfirm(1)).toBe(false);
   expect(needsConfirm(9)).toBe(false);
   expect(needsConfirm(10)).toBe(true);
