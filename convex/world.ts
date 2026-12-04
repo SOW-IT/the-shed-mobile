@@ -3,8 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { isPlainsMap, plainsOpenOn } from "../shared/plains";
-import { env } from "./environment";
+import { isPlainsMap } from "../shared/plains";
 import {
   ASK_MS,
   CHAT_LOG_SIZE,
@@ -858,7 +857,6 @@ export const travel = mutation({
     const from = placeOf(member);
     const homeExit = from === HOME ? await homeBackTo(ctx, email) : WORLD_PLACE;
     if (!canTravel(from, to, homeExit)) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
-    if (isPlainsMap(to) && !plainsOpenOn(env("CONVEX_CLOUD_URL"))) throw new ConvexError(`${PLACE_TITLES[to]} isn't open yet.`);
     const here = (await ctx.db.get("worldRooms", member.roomId))!;
     let owner: string | undefined;
     if (isPrivatePlace(to)) {

@@ -36,7 +36,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type LayoutChangeEvent } from "react-native";
 import { isPlainsMap, type QuestMark } from "@shared/plains";
 import { SignpostMark } from "./plains/SignpostMark";
-import { PLAINS_OPEN } from "@/env";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
@@ -326,8 +325,7 @@ export const Garden = ({
   const propActors = useMemo(
     () =>
       scene
-        ? // The Plains' signpost stays out of a deployment where The Plains is closed (agy on #764).
-          scene.props.filter((prop) => PLAINS_OPEN || prop.id !== "signpost").map((prop) => ({
+        ? scene.props.map((prop) => ({
             depth: prop.depth,
             key: prop.id,
             node: <PropView prop={prop} />,
@@ -338,7 +336,7 @@ export const Garden = ({
   const padSpots = useMemo(
     () =>
       cam
-        ? PORTALS[place].filter((pad) => PLAINS_OPEN || !isPlainsMap(pad.to)).map((pad) => {
+        ? PORTALS[place].map((pad) => {
             const below = cam.project([pad.x, 0, pad.z + PORTAL_RADIUS + 0.45]);
             const above = cam.project([pad.x, 0, pad.z - PORTAL_RADIUS - 0.45]);
             const up = below.y > cam.height - PAD_LABEL_CLEAR_BOTTOM;
@@ -369,7 +367,7 @@ export const Garden = ({
   const npcHere = place === NPC.place;
   const farmerHere = place === FARMER.place;
   // Wilfred keeps The Plains' shop, so he is away while The Plains is closed (agy on #764).
-  const wilfredHere = PLAINS_OPEN && place === WILFRED.place;
+  const wilfredHere = place === WILFRED.place;
 
   const saver = useBatterySaver();
   const [tagMode] = useWorldSetting("nameTags");
@@ -778,7 +776,7 @@ export const Garden = ({
     const head = cam.project([WILFRED.x, headTop(WILFRED.look), WILFRED.z]);
     actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={WILFRED_TAG} me={false} npc emoteRise={0} /> });
   }
-  if (PLAINS_OPEN && place === WORLD_PLACE) {
+  if (place === WORLD_PLACE) {
     // The fountain's healing area: a faint ring, brighter while you rest in it.
     const at = cam.project([FOUNTAIN.x, 0.02, FOUNTAIN.z]);
     const rx = FOUNTAIN_REACH * at.scale;
@@ -1250,7 +1248,7 @@ export const Garden = ({
         <Layer prims={scene.backdrop} />
         {cam
           ? PORTALS[place]
-              .filter((pad) => PLAINS_OPEN && isPlainsMap(pad.to))
+              .filter((pad) => isPlainsMap(pad.to))
               .map((pad) => {
                 const at = cam.project([pad.x, 0, pad.z]);
                 const width = PORTAL_ART_WIDTH * at.scale;

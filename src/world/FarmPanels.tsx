@@ -12,7 +12,6 @@ import { CropThumb, SeedCluster } from "./Farm";
 import { blurBehind, Bust, itemStyle, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { glass, gold, hud } from "./palette";
 import { FieldsBag } from "./plains/FieldsBag";
-import { PLAINS_OPEN } from "@/env";
 
 type Bag = { seeds: Record<string, number>; crops: Record<string, number>; feed?: Record<string, number>; goods?: Record<string, number>; nameTags?: number };
 
@@ -114,7 +113,7 @@ export const BagPanel = ({ open, top, bag, clock, onClose }: { open: boolean; to
       {(overlay) => (
         <>
           <Animated.View style={[styles.bagTabs, itemStyle(overlay, 1)]}>
-            {BAG_TABS.filter((t) => PLAINS_OPEN || t.id !== "fields").map((t) => (
+            {BAG_TABS.map((t) => (
               <Pressable
                 key={t.id}
                 onPress={() => setTab(t.id)}

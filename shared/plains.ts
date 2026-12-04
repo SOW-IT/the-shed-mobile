@@ -7,8 +7,6 @@ export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1"] as const
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
-const PLAINS_CLOSED_ON = ["giant-bloodhound-191"];
-export const plainsOpenOn = (deploymentUrl: string | undefined) => !PLAINS_CLOSED_ON.some((name) => (deploymentUrl ?? "").includes(name));
 
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;

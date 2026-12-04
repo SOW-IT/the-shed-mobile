@@ -56,19 +56,16 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, killsBy: { "green-snail": 1 }, killedAt: { "green-snail": [Date.now()] } })).body).toMatchObject({ batch: 2 });
   });
 
-  test("production keeps The Plains closed: no one gets there, and the room can't let anyone in", async () => {
+  test("The Plains is open on production too: the room lets you in, its shop sells, and you can travel there", async () => {
     const { t, userId } = await annaInThePlains();
     process.env.CONVEX_CLOUD_URL = "https://giant-bloodhound-191.convex.cloud";
     try {
-      expect((await post(t, "/plains/join", { userId, map: "plains1" })).body).toBeNull();
+      expect((await post(t, "/plains/join", { userId, map: "plains1" })).body).toMatchObject({ level: 1 });
       const anna = asUser(t, ANNA);
       await anna.mutation(api.world.travel, { to: "garden" });
+      await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).resolves.not.toBeNull();
       vi.setSystemTime(Date.now() + 60_000);
-      await expect(anna.mutation(api.world.travel, { to: "plains1" })).rejects.toThrow(/The Plains 1 isn't open yet/);
-      // Nor its shop, quests or skills: no real coins spent on a closed game (agy on #764).
-      await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).rejects.toThrow(/The Plains isn't open yet/);
-      await expect(anna.mutation(api.plains.buyGear, { item: "bronze-sword" })).rejects.toThrow(/The Plains isn't open yet/);
-      await expect(anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).rejects.toThrow(/The Plains isn't open yet/);
+      await expect(anna.mutation(api.world.travel, { to: "plains1" })).resolves.not.toThrow();
     } finally {
       delete process.env.CONVEX_CLOUD_URL;
     }

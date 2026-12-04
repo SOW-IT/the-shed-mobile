@@ -1,14 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, plainsOpenOn, questBefore, questExp, questOpen, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
+import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { WILFRED } from "../shared/world";
-import { env } from "./environment";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
@@ -168,7 +167,7 @@ const joinedFields = {
 };
 
 const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
-  if (!isPlainsMap(map) || !plainsOpenOn(env("CONVEX_CLOUD_URL"))) return null;
+  if (!isPlainsMap(map)) return null;
   const email = await emailOfUser(ctx, userId);
   if (!email) return null;
   const member = await memberByEmail(ctx, email);
@@ -186,20 +185,10 @@ export const joinFor = internalQuery({
   handler: async (ctx, { userId, map }) => (await joining(ctx, userId, map, Date.now()))?.joined ?? null,
 });
 
-/**
- * While The Plains is closed on this deployment (production, for now), its
- * shop, quests and skills are closed too, so nobody spends real coins on
- * gear for a game they can't reach (agy on #764).
- */
-const requirePlainsOpen = () => {
-  if (!plainsOpenOn(env("CONVEX_CLOUD_URL"))) throw new ConvexError("The Plains isn't open yet.");
-};
-
 export const acceptQuest = mutation({
   args: { quest: v.string() },
   returns: v.union(questShown, v.null()),
   handler: async (ctx, { quest }) => {
-    requirePlainsOpen();
     const email = await requireEmail(ctx);
     if (!isQuestId(quest)) throw new ConvexError("There's no such quest.");
     const now = Date.now();
@@ -222,7 +211,6 @@ export const learnSkill = mutation({
   args: { skill: v.string() },
   returns: skillsShown,
   handler: async (ctx, { skill }) => {
-    requirePlainsOpen();
     const email = await requireEmail(ctx);
     if (!isSkillId(skill)) throw new ConvexError("There's no such skill.");
     const now = Date.now();
@@ -276,7 +264,6 @@ export const buyGear = mutation({
   args: { item: v.string() },
   returns: traded,
   handler: async (ctx, { item }) => {
-    requirePlainsOpen();
     const me = await atWilfred(ctx);
     if (!isGearId(item) || item === STARTER_SWORD) throw new ConvexError(`${WILFRED_NAME} doesn't sell that.`);
     const now = Date.now();
@@ -298,7 +285,6 @@ export const sellGear = mutation({
   args: { item: v.string() },
   returns: traded,
   handler: async (ctx, { item }) => {
-    requirePlainsOpen();
     const me = await atWilfred(ctx);
     if (!isGearId(item)) throw new ConvexError(`${WILFRED_NAME} doesn't buy that.`);
     if (item === STARTER_SWORD) throw new ConvexError("Your Starter sword stays with you.");
@@ -326,7 +312,6 @@ export const sellSpoils = mutation({
   args: { stack: v.optional(v.string()) },
   returns: traded,
   handler: async (ctx, { stack }) => {
-    requirePlainsOpen();
     const me = await atWilfred(ctx);
     const now = Date.now();
     const row = await profileOf(ctx, me.email);
@@ -351,7 +336,6 @@ export const equip = mutation({
   args: { slot: v.union(v.literal("sword"), v.literal("helmet"), v.literal("body")), item: v.union(v.string(), v.null()) },
   returns: equippedShown,
   handler: async (ctx, { slot, item }) => {
-    requirePlainsOpen();
     const me = await requireMe(ctx);
     if (isPlainsMap(me.member.place)) throw new ConvexError("Change your gear once you're back in the Garden.");
     const now = Date.now();
@@ -376,7 +360,6 @@ export const buyPotions = mutation({
   args: { potion: v.string(), packs: v.number() },
   returns: v.object({ balance: v.number(), coins: v.number(), held: v.number() }),
   handler: async (ctx, { potion, packs }) => {
-    requirePlainsOpen();
     const me = await atWilfred(ctx);
     if (!isPotionId(potion) || !POTIONS[potion].onSale) throw new ConvexError(`${WILFRED_NAME} doesn't sell that.`);
     if (!Number.isSafeInteger(packs) || packs < 1) throw new ConvexError("Pick how many packs to buy.");

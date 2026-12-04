@@ -5,7 +5,6 @@
 
 ### Changed
 
-- The Plains are closed in the production app for now: the Garden has no portal or World map, and the backend refuses the trip, so only the staging app can play.
 
 - The Garden's portal to The Plains now looks like the portal inside The Plains, a little smaller, and stepping anywhere on it takes you through, not only its middle.
 - In The Plains the minimap sits closer to the left edge and the chat log is bigger: five lines, and wider.

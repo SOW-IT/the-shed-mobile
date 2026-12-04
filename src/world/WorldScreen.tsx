@@ -100,7 +100,6 @@ import { SkillsCard } from "./plains/SkillsCard";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
-import { PLAINS_OPEN } from "@/env";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -1099,7 +1098,7 @@ export const WorldScreen = ({
         return;
       }
       const pad = portalReached(latest.place, mine.walk);
-      if (!pad || (isPlainsMap(pad.to) && !PLAINS_OPEN)) return;
+      if (!pad) return;
       triedFromWalk.current = mine.walk.startedAt;
       // A home's door goes back to where you came from (the server remembers).
       const trip = padTrip(latest.place, pad.to, latest.home);
@@ -1977,7 +1976,7 @@ export const WorldScreen = ({
           here={world.place === WORLD_PLACE ? WORLD_PLACE : null}
           onClose={() => setWorldMapOpen(false)}
           // Nothing hurts you outside the Plains, so from here the map only asks (Daniel, 4 Dec).
-          teleport={PLAINS_OPEN ? { level: fieldsProgress ? settledProgress(fieldsProgress).level : null, attacked: () => false, go: async (to) => (to === world.place ? "failed" : (go(to), "ok")) } : undefined}
+          teleport={{ level: fieldsProgress ? settledProgress(fieldsProgress).level : null, attacked: () => false, go: async (to) => (to === world.place ? "failed" : (go(to), "ok")) }}
         />
       ) : null}
       <LeaveDialog
@@ -2031,21 +2030,17 @@ export const WorldScreen = ({
     ...(world.place === WORLD_PLACE
       ? []
       : [{ id: "garden", label: "Garden", icon: "leaf" as const, group: "place" as const, place: WORLD_PLACE as Place, accessibilityLabel: "Go to the Garden", onPress: () => go(WORLD_PLACE) }]),
-    ...(PLAINS_OPEN
-      ? [
-          {
-            id: "world-map",
-            label: "World map",
-            icon: "map-outline" as const,
-            group: "action" as const,
-            accessibilityLabel: "World map",
-            onPress: () => {
-              setPlacesOpen(false);
-              setWorldMapOpen(true);
-            },
-          },
-        ]
-      : []),
+    {
+      id: "world-map",
+      label: "World map",
+      icon: "map-outline" as const,
+      group: "action" as const,
+      accessibilityLabel: "World map",
+      onPress: () => {
+        setPlacesOpen(false);
+        setWorldMapOpen(true);
+      },
+    },
     {
       id: "settings",
       label: "Settings",
@@ -2267,7 +2262,7 @@ export const WorldScreen = ({
         onTapNotices={goToNotices}
         onTapPiano={goToPiano}
         onTapLectern={goToLectern}
-        onTapSignpost={PLAINS_OPEN ? goToSignpost : undefined}
+        onTapSignpost={goToSignpost}
         onTapSeat={sitNear}
         highlighted={highlighted}
         onAccept={accept}
@@ -2324,7 +2319,7 @@ export const WorldScreen = ({
         </View>
         {gain ? <GainChip key={gain.key} text={gain.text} x={20} y={52} live={!calm} onDone={clearGain} /> : null}
         <View style={styles.right}>
-          {PLAINS_OPEN && world.place === WORLD_PLACE ? (
+          {world.place === WORLD_PLACE ? (
             <TapBox
               look={styles.round}
               accessibilityRole="button"
