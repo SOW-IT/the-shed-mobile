@@ -109,6 +109,15 @@ describe("holding attack", () => {
     expect(nextLocalSwing(released, true, false, 1000 + SWING_MS + 40).at).toBe(1000 + SWING_MS + 40);
     expect(nextLocalSwing(first, true, false, 1000 + SWING_MS + 400).at).toBe(1000 + SWING_MS + 400);
   });
+
+  test("letting go during a swing and pressing again just after it ends starts on the press, not on the old beat", () => {
+    const first = nextLocalSwing({ at: null, lastEnd: 0 }, true, false, 1000);
+    const letGo = nextLocalSwing(first, false, false, 1500);
+    expect(letGo.at).toBe(1000);
+    expect(nextLocalSwing(letGo, false, false, 1600)).toBe(letGo);
+    expect(nextLocalSwing(letGo, true, false, 1000 + SWING_MS + 10).at).toBe(1000 + SWING_MS + 10);
+    expect(nextLocalSwing(first, true, false, 1000 + SWING_MS + 10).at).toBe(1000 + SWING_MS);
+  });
 });
 
 describe("being bumped", () => {
