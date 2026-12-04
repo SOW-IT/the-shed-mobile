@@ -170,7 +170,8 @@ try {
   expect("Attendance has no absences button", await shown(absencesButton));
   expect("the Absences tab is still there", !(await shown(text("Absences"), 2_000)));
   await shot("button");
-  await absencesButton.click();
+  // Each tab's footer carries the button (the pager keeps them all mounted).
+  await absencesButton.first().click();
   expect("the pop-up doesn't say there are no requests yet", await shown(text("No requests yet")));
   await shot("leader-empty");
   await page.getByRole("button", { name: "How absence requests work", exact: true }).click();
