@@ -1,0 +1,259 @@
+import { describe, expect, test, vi } from "vitest";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { WeeklyBlock } from "../shared/weeklyInsightsView";
+import { ADMIN, UNSW, USYD, asUser, notificationsFor, pinClock, seeded, type T } from "../test/convexFixture";
+
+// Wed 20 Jan 2027, 1pm in Sydney: staff year 2027.
+const NOW = Date.UTC(2027, 0, 20, 2);
+pinClock(NOW);
+
+const LEE = "lee@sow.org.au"; // campus leader
+const UMA = "uma@sow.org.au"; // campus leader
+const HANA = "hana@sow.org.au"; // People and Culture, in Human Resources
+const HUGO = "hugo@sow.org.au"; // Head of Division, Human Resources
+const STEVE = "steve@sow.org.au"; // staff in Events, not HR
+
+// 7pm in Sydney (AEDT) on a day.
+const at7pm = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d, 8);
+
+type Block = WeeklyBlock;
+
+function got<V>(value: V | null | undefined): V {
+  if (value === null || value === undefined) throw new Error("Expected a value");
+  return value;
+}
+const pick = <K extends Block["type"]>(blocks: Block[], type: K) =>
+  blocks.filter((b): b is Extract<Block, { type: K }> => b.type === type);
+
+async function setup() {
+  const t = await seeded();
+  const ids = await t.run(async (ctx) => {
+    const twig = await ctx.db.insert("attendanceTags", { name: "TWIG", list: "events" });
+    const member = (name: string) => ctx.db.insert("attendanceMembers", { name, metadata: {} });
+    const lee = await member("Lee Leader");
+    const uma = await member("Uma Usyd");
+    const profile = (email: string, name: string, assignments: { role: string; university?: string; department?: string; division?: string }[], memberId?: Id<"attendanceMembers">) =>
+      ctx.db.insert("staffProfiles", { email, year: 2027, name, assignments, ...(memberId ? { memberId } : {}) });
+    await profile(LEE, "Lee Leader", [{ role: "Student Leader", university: UNSW }], lee);
+    await profile(UMA, "Uma Usyd", [{ role: "President", university: USYD }], uma);
+    await profile(HANA, "Hana Hr", [{ role: "Staff", department: "People and Culture" }]);
+    await profile(HUGO, "Hugo Head", [{ role: "Head of Division", division: "Human Resources" }]);
+    await profile(STEVE, "Steve Staff", [{ role: "Staff", department: "Events" }]);
+    return { twig, lee, uma };
+  });
+  return { t, ...ids };
+}
+
+const addTwig = (t: T, twig: Id<"attendanceTags">, name: string, start: number, who: Id<"attendanceMembers">[]) =>
+  t.run(async (ctx) => {
+    const eventId = await ctx.db.insert("events", {
+      name,
+      dateStart: start,
+      dateEnd: start + 2 * 3600_000,
+      subgroups: ["SOW"],
+      tagIds: [twig],
+    });
+    for (const memberId of who) await ctx.db.insert("attendance", { eventId, memberId, signInTime: start });
+    return eventId;
+  });
+
+describe("TWIG absence requests", () => {
+  test("only campus leaders can ask, once per day unless declined", async () => {
+    const { t } = await setup();
+    await expect(
+      asUser(t, STEVE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Away" })
+    ).rejects.toThrow(/Only campus leaders/);
+    await expect(
+      asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "  " })
+    ).rejects.toThrow(/Say why/);
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    await expect(
+      asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam again" })
+    ).rejects.toThrow(/already asked/);
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: false, note: "Please come" });
+    await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam, truly" });
+
+    const mine = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(mine.map((r) => [r.status, r.reason])).toEqual(
+      expect.arrayContaining([
+        ["DECLINED", "Exam"],
+        ["PENDING", "Exam, truly"],
+      ])
+    );
+    expect(got(await asUser(t, LEE).query(api.twigAbsences.viewer, {})).canRequest).toBe(true);
+    expect(got(await asUser(t, STEVE).query(api.twigAbsences.viewer, {})).canRequest).toBe(false);
+  });
+
+  test("a leader can ask after the TWIG, but not long after", async () => {
+    const { t } = await setup();
+    await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason: "Sick" });
+    await expect(
+      asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2026-10-05", reason: "Sick" })
+    ).rejects.toThrow(/more than 60 days ago/);
+  });
+
+  test("the HR division decides; nobody else does or sees the reason", async () => {
+    const { t } = await setup();
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Grandma's 80th" });
+    // HR hears about it in the app; no email for each request.
+    for (const who of [HANA, HUGO]) {
+      const notes = await notificationsFor(t, who);
+      expect(notes.map((n) => n.title)).toContain("TWIG absence request");
+    }
+    expect(await notificationsFor(t, STEVE)).toEqual([]);
+
+    for (const who of [LEE, UMA, STEVE, ADMIN]) {
+      await expect(asUser(t, who).mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(
+        /Only the Human Resources division/
+      );
+      expect(await asUser(t, who).query(api.twigAbsences.toReview, {})).toBeNull();
+    }
+    const review = got(await asUser(t, HUGO).query(api.twigAbsences.toReview, {}));
+    expect(review.rows.map((r) => [r.requesterName, r.reason, r.status])).toEqual([
+      ["Lee Leader", "Grandma's 80th", "PENDING"],
+    ]);
+    expect(got(await asUser(t, HANA).query(api.twigAbsences.viewer, {}))).toMatchObject({ isHr: true, waiting: 1 });
+
+    await asUser(t, HUGO).mutation(api.twigAbsences.decide, { id, approve: true });
+    const [row] = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(row).toMatchObject({ status: "APPROVED", decidedByName: "Hugo Head" });
+    expect((await notificationsFor(t, LEE)).map((n) => n.title)).toContain("TWIG absence approved: Mon 1 Feb 2027");
+    await expect(asUser(t, LEE).mutation(api.twigAbsences.withdraw, { id })).rejects.toThrow(/already decided/);
+  });
+
+  test("HR's list: pending first, soonest first, then decided, latest first", async () => {
+    const { t } = await setup();
+    const ask = (who: string, day: string) => asUser(t, who).mutation(api.twigAbsences.submit, { day, reason: "Away" });
+    await ask(LEE, "2027-02-08");
+    await ask(UMA, "2027-02-01");
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: await ask(LEE, "2027-02-15"), approve: true });
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: await ask(UMA, "2027-02-22"), approve: false });
+    const review = got(await asUser(t, HANA).query(api.twigAbsences.toReview, { staffYear: 2027 }));
+    expect(review.rows.map((r) => [r.day, r.status])).toEqual([
+      ["2027-02-01", "PENDING"],
+      ["2027-02-08", "PENDING"],
+      ["2027-02-22", "DECLINED"],
+      ["2027-02-15", "APPROVED"],
+    ]);
+    expect(review.years).toEqual([2028, 2027, 2026]);
+  });
+
+  test("a leader can withdraw a pending request; only their own", async () => {
+    const { t } = await setup();
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    await expect(asUser(t, UMA).mutation(api.twigAbsences.withdraw, { id })).rejects.toThrow(/isn't yours/);
+    await asUser(t, LEE).mutation(api.twigAbsences.withdraw, { id });
+    expect(await asUser(t, LEE).query(api.twigAbsences.mine, {})).toEqual([]);
+  });
+
+  test("a request for a day attaches to the TWIG created on it later", async () => {
+    const { t, twig, uma } = await setup();
+    const options = got(await asUser(t, LEE).query(api.twigAbsences.options, {}));
+    expect(options.mondays[0]).toBe("2027-01-25");
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-01-25", reason: "Camp" });
+    expect(got(await asUser(t, LEE).query(api.twigAbsences.mine, {}))[0].twigName).toBeNull();
+
+    await addTwig(t, twig, "TWIG 25 Jan", at7pm(2027, 1, 25), [uma]);
+    expect(got(await asUser(t, LEE).query(api.twigAbsences.mine, {}))[0].twigName).toBe("TWIG 25 Jan");
+    const after = got(await asUser(t, LEE).query(api.twigAbsences.options, {}));
+    expect(after.mondays).not.toContain("2027-01-25");
+    expect(after.upcoming.map((e) => e.name)).toEqual(["TWIG 25 Jan"]);
+
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true });
+    vi.setSystemTime(Date.UTC(2027, 0, 27, 2));
+    const view = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
+    const other = got(pick(view.blocks, "followUpGroups").find((b) => b.title === "Other absences"));
+    expect(other.groups[0].people.map((p) => [p.name, p.reason])).toEqual([["Lee Leader", "Approved leave"]]);
+  });
+});
+
+describe("TWIG absence requests for an event", () => {
+  test("the form lists TWIGs before and after today; a request can name one", async () => {
+    const { t, twig, uma } = await setup();
+    const past = await addTwig(t, twig, "TWIG 11 Jan", at7pm(2027, 1, 11), [uma]);
+    await addTwig(t, twig, "TWIG 1 Feb", at7pm(2027, 2, 1), []);
+    await addTwig(t, twig, "TWIG 25 Jan", at7pm(2027, 1, 25), []);
+    const notTwig = await t.run((ctx) =>
+      ctx.db.insert("events", { name: "Weekly", dateStart: at7pm(2027, 1, 26), dateEnd: at7pm(2027, 1, 26) + 3600_000, subgroups: [UNSW] })
+    );
+    const options = got(await asUser(t, LEE).query(api.twigAbsences.options, {}));
+    expect(options.upcoming.map((e) => e.name)).toEqual(["TWIG 25 Jan", "TWIG 1 Feb"]);
+    expect(options.recent.map((e) => e.name)).toEqual(["TWIG 11 Jan"]);
+    expect(options.mondays).not.toContain("2027-02-01");
+
+    await expect(
+      asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-01-26", eventId: notTwig, reason: "Sick" })
+    ).rejects.toThrow(/isn't on the calendar/);
+    // The event's own day wins over the one sent.
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-08", eventId: past, reason: "Sick" });
+    const [row] = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(row).toMatchObject({ day: "2027-01-11", twigName: "TWIG 11 Jan", flagged: true });
+
+    await expect(
+      asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true, note: "x".repeat(501) })
+    ).rejects.toThrow(/under 500/);
+    await asUser(t, LEE).mutation(api.twigAbsences.withdraw, { id });
+    await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(/withdrawn/);
+  });
+});
+
+describe("TWIG Insights absences", () => {
+  test("flags absences without approved leave from 2027; 2026 TWIGs are only noted", async () => {
+    const { t, twig, lee, uma } = await setup();
+    await addTwig(t, twig, "TWIG 7 Dec", at7pm(2026, 12, 7), [uma]);
+    const jan11 = await addTwig(t, twig, "TWIG 11 Jan", at7pm(2027, 1, 11), [lee, uma]);
+    await addTwig(t, twig, "TWIG 18 Jan", at7pm(2027, 1, 18), []);
+    await t.run(async (ctx) => {
+      // Someone else signed in, so 18 Jan has a roll.
+      const other = await ctx.db.insert("attendanceMembers", { name: "Olive Other", metadata: {} });
+      const event = got((await ctx.db.query("events").collect()).find((e) => e.name === "TWIG 18 Jan"));
+      await ctx.db.insert("attendance", { eventId: event._id, memberId: other, signInTime: event.dateStart });
+    });
+    // Lee: approved leave for 18 Jan (asked after, sick on the day). Uma: declined.
+    const leeLeave = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason: "Sick" });
+    const umaLeave = await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason: "Busy" });
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: leeLeave, approve: true });
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: umaLeave, approve: false });
+
+    const view = got(await asUser(t, STEVE).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
+    const groups = pick(view.blocks, "followUpGroups");
+    const flagged = got(groups.find((b) => b.title === "Absent without leave"));
+    expect(flagged.groups.map((g) => [g.title, g.people.map((p) => [p.name, p.reason])])).toEqual([
+      ["TWIG 18 Jan (18 Jan 2027)", [["Uma Usyd", "Leave declined"]]],
+    ]);
+    const other = got(groups.find((b) => b.title === "Other absences"));
+    expect(other.groups.map((g) => [g.title, g.people.map((p) => [p.name, p.reason])])).toEqual([
+      ["TWIG 18 Jan (18 Jan 2027)", [["Lee Leader", "Approved leave"]]],
+      ["TWIG 7 Dec (7 Dec 2026)", [["Lee Leader", "Absent"]]],
+    ]);
+    // Approved leave isn't attendance: Lee is still 1 of 3.
+    const everyone = pick(view.blocks, "people")[0];
+    const leeRow = got(everyone.rows.find((r) => r.name === "Lee Leader"));
+    expect(leeRow.primary).toBe("1/3 (33%)");
+    expect(leeRow.warning).toBeUndefined();
+    const umaRow = got(everyone.rows.find((r) => r.name === "Uma Usyd"));
+    expect(umaRow.tags).toContain("flagged");
+    expect(umaRow.warning).toBe("Absent without leave at 1 TWIG");
+    // Nobody but HR and the leader sees why.
+    expect(JSON.stringify(view)).not.toMatch(/Sick|Busy/);
+    expect(jan11).toBeDefined();
+  });
+
+  test("a pending request isn't flagged until the TWIG ends without an approval", async () => {
+    const { t, twig, lee } = await setup();
+    // Today, noon to 2pm; Lee's there, Uma has asked.
+    await addTwig(t, twig, "TWIG today", Date.UTC(2027, 0, 20, 1), [lee]);
+    await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-20", reason: "Late lab" });
+    const during = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
+    const reasons = (blocks: Block[], title: string) =>
+      got(pick(blocks, "followUpGroups").find((b) => b.title === title))
+        .groups.flatMap((g) => g.people.map((p) => p.reason));
+    expect(reasons(during.blocks, "Absent without leave")).toEqual([]);
+    expect(reasons(during.blocks, "Other absences")).toEqual(["Leave pending"]);
+
+    vi.setSystemTime(Date.UTC(2027, 0, 20, 6));
+    const later = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
+    expect(reasons(later.blocks, "Absent without leave")).toEqual(["Leave not decided before the TWIG"]);
+  });
+});

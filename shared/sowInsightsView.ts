@@ -2,6 +2,7 @@ import { type ViewCard } from "./attendanceMetricsView";
 import { sydneyYmd } from "./flow";
 import { isOrgWideSubgroup, subgroupColour, subgroupLabel } from "./rollcall";
 import {
+  campusIn,
   SOW_ROLE_ORDER,
   type PpnResult,
   type SowEvent,
@@ -19,6 +20,7 @@ import {
   type WeeklyBlock,
 } from "./weeklyInsightsView";
 import { pctText, round1 } from "./numbers";
+import { type AbsenceKind, type TwigAttendance } from "./twigAbsence";
 import { plural } from "./reminders";
 
 const THIS_COLOUR = "primary";
@@ -35,6 +37,7 @@ const ROLE_META: Record<SowRole, { section: string; label: string; colour: strin
 
 const REGULAR_FILTER = { key: "regular", label: "Regular", colour: "#16A34A" };
 const NOT_YET_FILTER = { key: "notYet", label: "Not yet", colour: "#DC2626" };
+const FLAGGED_FILTER = { key: "flagged", label: "Absent without leave", colour: "#B91C1C" };
 
 const fullDate = (at: number) => `${dayLabel(at)} ${sydneyYmd(new Date(at)).year}`;
 
@@ -115,20 +118,31 @@ function twigCards(result: TwigResult, missesForFollowUp: number): ViewCard[] {
   ];
 }
 
-function twigRows(result: TwigResult, people: SowPeople): PeopleRow[] {
+function twigRows(result: TwigResult, people: SowPeople, flags: Map<string, number>): PeopleRow[] {
   return result.rows.map((r: TwigRow) => {
     const person = people.get(r.key);
     const name = person?.name ?? "Unknown";
+    const flagged = flags.get(r.key) ?? 0;
     return {
       key: r.key,
       name,
       photo: person?.photo ?? null,
       section: r.role,
-      tags: [r.role, ...(r.regular ? ["regular"] : []), ...(r.attended === 0 ? ["notYet"] : [])],
+      tags: [
+        r.role,
+        ...(r.regular ? ["regular"] : []),
+        ...(r.attended === 0 ? ["notYet"] : []),
+        ...(flagged > 0 ? ["flagged"] : []),
+      ],
       category: rolePill(r),
       primary: `${r.attended}/${r.held} (${pctText(r.pct)})`,
       secondary: r.attended === 0 ? "Hasn't come to a TWIG this staff year" : lastCame(r.lastAt),
-      warning: r.role === "none" ? `No staff profile for ${result.year}` : undefined,
+      warning:
+        r.role === "none"
+          ? `No staff profile for ${result.year}`
+          : flagged > 0
+            ? `Absent without leave at ${plural(flagged, "TWIG")}`
+            : undefined,
       badge: r.regular ? { label: REGULAR_FILTER.label, colour: REGULAR_FILTER.colour } : undefined,
       dimmed: r.role === "staff" ? true : undefined,
       subgroup: campusPage(r.campus),
@@ -141,13 +155,148 @@ function twigRows(result: TwigResult, people: SowPeople): PeopleRow[] {
 const seeYear = (year: number | undefined) =>
   year === undefined ? {} : { action: { label: `See ${year}`, period: String(year) } };
 
+const ABSENCE_META: Record<AbsenceKind | "came", { label: string; colour: string }> = {
+  came: { label: "Came", colour: "#0F766E" },
+  leave: { label: "Approved leave", colour: "#2563EB" },
+  pending: { label: "Leave pending", colour: "#D97706" },
+  flagged: { label: "Absent without leave", colour: "#B91C1C" },
+  noted: { label: "Absent (before 2027)", colour: "#9CA3AF" },
+};
+
+const ABSENCE_ORDER: AbsenceKind[] = ["leave", "pending", "flagged", "noted"];
+
+const twigTitle = (t: TwigAttendance) => `${t.name} (${fullDate(t.at)})`;
+
+// Insights → TWIG → Absences: per held TWIG, which campus leaders came, were
+// on approved leave, are waiting on HR, or were absent without leave (flagged
+// from 2027; earlier TWIGs only note it).
+function buildTwigAbsenceBlocks(twigs: TwigAttendance[], people: SowPeople, year: number): WeeklyBlock[] {
+  if (twigs.length === 0) return [];
+  const count = (kind: AbsenceKind) => twigs.reduce((n, t) => n + t.absences.filter((a) => a.kind === kind).length, 0);
+  const totals = Object.fromEntries(ABSENCE_ORDER.map((k) => [k, count(k)])) as Record<AbsenceKind, number>;
+  const anyFlagYear = twigs.some((t) => t.flagged);
+  const used = ABSENCE_ORDER.filter((k) => totals[k] > 0);
+  const person = (key: string, reason: string, at: number): FollowRow => {
+    const p = people.get(key);
+    const campus = campusIn(p, year);
+    return {
+      key: `${key}:${at}`,
+      name: p?.name ?? "Unknown",
+      photo: p?.photo ?? null,
+      category: rolePill({ role: "leader", campus }),
+      reason,
+      secondary: fullDate(at),
+      subgroup: campusPage(campus),
+    };
+  };
+  const newest = [...twigs].reverse();
+  const groupsOf = (kinds: AbsenceKind[]) =>
+    newest
+      .map((t) => ({
+        key: t.id,
+        title: twigTitle(t),
+        people: t.absences.filter((a) => kinds.includes(a.kind)).map((a) => person(a.key, a.reason, t.at)),
+      }))
+      .filter((g) => g.people.length > 0);
+  const cards: ViewCard[] = [
+    {
+      label: "Absent without leave",
+      value: anyFlagYear ? String(totals.flagged) : "–",
+      hint: anyFlagYear ? undefined : "From 2027",
+      info: {
+        title: "Absent without leave",
+        body: "Campus leaders who didn't sign in to a TWIG from 1 January 2027 on and had no approved absence request for it. A declined request counts as none, and so does one HR hadn't decided by the end of the TWIG.",
+      },
+    },
+    {
+      label: "Approved leave",
+      value: String(totals.leave),
+      info: {
+        title: "Approved leave",
+        body: "Absences HR approved. They aren't counted as coming: the attendance numbers above stay as they are.",
+      },
+    },
+  ];
+  if (totals.pending > 0) {
+    cards.push({
+      label: "Leave pending",
+      value: String(totals.pending),
+      info: { title: "Leave pending", body: "Asked, and waiting for HR. Flagged if the TWIG ends without an approval." },
+    });
+  }
+  if (totals.noted > 0) {
+    cards.push({
+      label: "Absent before 2027",
+      value: String(totals.noted),
+      info: {
+        title: "Absent before 2027",
+        body: "Absences at TWIGs before 2027 are only noted, never flagged: there was no absence form to ask with.",
+      },
+    });
+  }
+  return [
+    { type: "heading", text: "Absences" },
+    {
+      type: "caption",
+      text: "Every campus leader of the staff year at each TWIG with a roll. From 2027, missing a TWIG without approved leave is flagged; 2026 TWIGs only note the absence.",
+    },
+    { type: "cards", layout: "grid", cards },
+    {
+      type: "multiBars",
+      title: "Campus leaders at each TWIG",
+      subtitle: "Came, on approved leave, or absent",
+      legend: [
+        { key: "came", colour: ABSENCE_META.came.colour, label: ABSENCE_META.came.label },
+        ...used.map((k) => ({ key: k, colour: ABSENCE_META[k].colour, label: ABSENCE_META[k].label })),
+      ],
+      points: twigs.map((t) => ({
+        at: t.at,
+        label: dayLabel(t.at),
+        segments: [
+          { key: "came", value: t.came, colour: ABSENCE_META.came.colour },
+          ...used.map((k) => ({
+            key: k,
+            value: t.absences.filter((a) => a.kind === k).length,
+            colour: ABSENCE_META[k].colour,
+          })),
+        ],
+      })),
+      stacked: true,
+    },
+    {
+      type: "followUpGroups",
+      title: "Absent without leave",
+      icon: "flag-outline",
+      groups: groupsOf(["flagged"]),
+      preview: FOLLOW_UP_PREVIEW,
+      emptyText: anyFlagYear
+        ? "Every campus leader came, or had approved leave."
+        : "Flagging starts with the first TWIG of 2027.",
+    },
+    {
+      type: "followUpGroups",
+      title: "Other absences",
+      icon: "calendar-clear-outline",
+      groups: groupsOf(["leave", "pending", "noted"]),
+      preview: FOLLOW_UP_PREVIEW,
+      emptyText: "No other absences.",
+    },
+  ];
+}
+
 export function buildTwigBlocks(input: {
   result: TwigResult;
   people: SowPeople;
   missesForFollowUp: number;
   earlierYear?: number;
+  absences?: TwigAttendance[];
 }): WeeklyBlock[] {
   const { result, people } = input;
+  const absences = input.absences ?? [];
+  const flags = new Map<string, number>();
+  for (const t of absences) {
+    for (const a of t.absences) if (a.kind === "flagged") flags.set(a.key, (flags.get(a.key) ?? 0) + 1);
+  }
   const { held, year } = result;
   if (held.length === 0) {
     return [
@@ -226,7 +375,8 @@ export function buildTwigBlocks(input: {
           : `Follow-up starts once ${input.missesForFollowUp + 1} TWIGs have a roll.`,
     });
   }
-  const rows = twigRows(result, people);
+  blocks.push(...buildTwigAbsenceBlocks(absences, people, year));
+  const rows = twigRows(result, people, flags);
   const present = new Set(rows.flatMap((r) => r.tags));
   blocks.push({
     type: "people",
@@ -241,6 +391,7 @@ export function buildTwigBlocks(input: {
       })),
       ...(present.has("regular") ? [REGULAR_FILTER] : []),
       ...(present.has("notYet") ? [NOT_YET_FILTER] : []),
+      ...(present.has("flagged") ? [FLAGGED_FILTER] : []),
     ],
     sorts: [
       { key: "pct", label: "Attendance %" },

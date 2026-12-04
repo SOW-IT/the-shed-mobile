@@ -81,6 +81,7 @@ import {
 } from "./teamJobs";
 import { sameEmail } from "../shared/memberMerge";
 import { env } from "./environment";
+import { HR_DIVISION } from "../shared/twigAbsence";
 
 const syncDirectorCacheAfterProfileChange = async (
   ctx: MutationCtx,
@@ -296,7 +297,8 @@ const renameActingAsDepartment = async (
 
 const APP_KEYED_DEPARTMENTS: readonly string[] = [CHAPLAINCY_DEPARTMENT];
 
-const APP_KEYED_DIVISIONS: readonly string[] = [];
+// HR_DIVISION reviews TWIG absence requests (convex/twigAbsences.ts).
+const APP_KEYED_DIVISIONS: readonly string[] = [HR_DIVISION];
 
 const assertRenamable = (
   kind: "department" | "division",

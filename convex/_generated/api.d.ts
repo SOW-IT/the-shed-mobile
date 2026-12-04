@@ -117,6 +117,7 @@ import type * as stepTiming from "../stepTiming.js";
 import type * as storageBackup from "../storageBackup.js";
 import type * as teamJobs from "../teamJobs.js";
 import type * as teams from "../teams.js";
+import type * as twigAbsences from "../twigAbsences.js";
 import type * as userLink from "../userLink.js";
 import type * as versus from "../versus.js";
 import type * as waitingOnMe from "../waitingOnMe.js";
@@ -244,6 +245,7 @@ declare const fullApi: ApiFromModules<{
   storageBackup: typeof storageBackup;
   teamJobs: typeof teamJobs;
   teams: typeof teams;
+  twigAbsences: typeof twigAbsences;
   userLink: typeof userLink;
   versus: typeof versus;
   waitingOnMe: typeof waitingOnMe;

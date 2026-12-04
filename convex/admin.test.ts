@@ -2692,12 +2692,12 @@ describe("names the app relies on", () => {
     expect(view.jobs.every((j) => j.exists)).toBe(true);
   });
 
-  test("only Chaplaincy is locked against renaming; heads and divisions still change", async () => {
+  test("only Chaplaincy and Human Resources are locked against renaming; heads still change", async () => {
     const t = await setup();
     const admin = asUser(t, ADMIN);
     const locked = await t.query(api.admin.lockedNames, {});
     expect(locked.departments).toEqual(["Chaplaincy"]);
-    expect(locked.divisions).toEqual([]);
+    expect(locked.divisions).toEqual(["Human Resources"]);
 
     const structure = (await admin.query(api.directory.yearStructure, {
       year: YEAR,
