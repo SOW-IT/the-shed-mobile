@@ -1,5 +1,5 @@
 import { bodyScale, FULL_OUTFITS, lookPart, nudge, OUTFIT, sleevesOf, type EmoteId, type Look, type MutualKind, type Pose } from "@shared/world";
-import { memo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";
 import { favouriteColour, garden, hud, isLight, pantsColour, people, shade, shirtColour } from "./palette";
@@ -2165,14 +2165,20 @@ const sameAvatar = (a: AvatarProps, b: AvatarProps) =>
 
 export const Avatar = memo(AvatarView, sameAvatar);
 
-type AvatarLayerName = keyof ReturnType<typeof avatarLayers>;
+type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> };
 
-export const AvatarLayer = memo(
-  function AvatarLayer({ part, ...props }: AvatarProps & { part: AvatarLayerName }) {
-    return <>{avatarLayers(props)[part]}</>;
-  },
-  (a, b) => a.part === b.part && sameAvatar(a, b)
-);
+/**
+ * `avatarLayers` for someone holding something, built again only when what
+ * `sameAvatar` compares changed. An avatar drawn in pieces takes all its
+ * layers from one build: one build per layer cost a walking fighter four a
+ * frame (Greptile on #767).
+ */
+export const useAvatarLayers = ({ figure, pose, look, t, seed, stride, capColour, doing }: HeldAvatar) =>
+  useMemo(
+    () => avatarLayers({ figure, pose, look, t, seed, stride, capColour, doing }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the numbers sameAvatar compares: figure, pose, stride and doing are new objects every frame.
+    [figure.foot.x, figure.foot.y, figure.s, figure.up, figure.bob, pose.heading, pose.walking, look, t, seed, stride?.stridePhase, stride?.strideAmp, capColour, doing.hand, doing.at[0], doing.at[1], doing.front, doing.lean],
+  );
 
 const TYPING_DOTS = [0, 1, 2];
 const TAG_WIDTH = 200;

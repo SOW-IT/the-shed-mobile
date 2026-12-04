@@ -8,7 +8,7 @@ import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsO
 import { expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
-import { Avatar, AvatarLayer, avatarLayers, bodyPoint, figureFor, type Doing } from "../Person";
+import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
 import { bodyLean, headLean, leanShift } from "./lean";
 import { garden, hud, plains as colours } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
@@ -1114,26 +1114,28 @@ type SwordPose = { hand: [number, number]; angle: number; lean: number; lunge: n
 const AT_REST: SwordPose = { hand: [0.42, 0.42], angle: 18, lean: 0, lunge: 0 };
 
 const SPLIT_HOLD = Platform.OS !== "android";
-const STILL_HOLD: Doing = { kind: "hold", hand: 1, at: [AT_REST.hand[0], AT_REST.hand[1]], front: true, lean: 0 };
+const STILL_HOLD: Extract<Doing, { kind: "hold" }> = { kind: "hold", hand: 1, at: [AT_REST.hand[0], AT_REST.hand[1]], front: true, lean: 0 };
 
 type AvatarInputs = Parameters<typeof avatarLayers>[0];
 
 const HoldAvatar = ({ figure, pose, look, stride, doing, capColour }: Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> }) => {
   const still = { figure, pose, look, t: 0, seed: 1, stride, capColour };
   const shift = leanShift(figure, look, doing.lean);
-  const arms = avatarLayers({ ...still, doing });
+  // One build for the upright body's three layers, one for the arms: walking redraws both, swinging on the spot only the arms.
+  const body = useAvatarLayers({ ...still, doing: STILL_HOLD });
+  const arms = useAvatarLayers({ ...still, doing });
   return (
     <>
       <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
-        <AvatarLayer part="behind" {...still} doing={STILL_HOLD} />
+        {body.behind}
       </View>
       {arms.backArm}
       <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
-        <AvatarLayer part="torso" {...still} doing={STILL_HOLD} />
+        {body.torso}
       </View>
       {arms.frontArm}
       <View pointerEvents="none" style={[styles.origin, headLean(shift)]}>
-        <AvatarLayer part="head" {...still} doing={STILL_HOLD} />
+        {body.head}
       </View>
       {arms.overArm}
     </>
