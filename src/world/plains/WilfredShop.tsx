@@ -351,7 +351,7 @@ const BuyConfirm = ({ asking, balance, onBuy, onCancel }: { asking: Asking; bala
 
 const styles = StyleSheet.create({
   confirmScrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: colours.confirmScrim, borderRadius: 24 },
-  confirmCard: { width: 260, alignItems: "center", gap: 10, padding: 16, borderRadius: 20, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
+  confirmCard: { width: 260, alignItems: "center", gap: 10, padding: 16, borderRadius: 20, backgroundColor: glass.panelSolid, borderWidth: 1, borderColor: glass.edge },
   confirmTitle: { color: glass.text, fontWeight: "800", fontSize: 16, textAlign: "center" },
   confirmLine: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-between", alignItems: "center" },
   confirmButtons: { flexDirection: "row", gap: 10, marginTop: 4 },
