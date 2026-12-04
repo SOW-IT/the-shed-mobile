@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.14.127] - 2026-12-04
+
+### Changed
+- fix(verify): devotional invite check steps back to the multi day's own month (#758)
+
 ## [2.14.126] - 2026-12-03
 
 ### Fixed
