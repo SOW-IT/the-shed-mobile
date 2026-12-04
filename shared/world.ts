@@ -387,8 +387,8 @@ export const OBSTACLES = [
   { id: "birdbath", x: 0, z: -2.4, rx: 0.8, rz: 0.8 },
   { id: "arcade", x: -3.1, z: 5.7, rx: 0.6, rz: 0.5 },
   { id: "noticeboard", x: 3.0, z: -6.0, rx: 0.65, rz: 0.4 },
-  // The notice board below the fountain, in the middle: your notifications and the admins' notices.
-  { id: "notices", x: 0, z: -0.2, rx: 0.65, rz: 0.4 },
+  // The notice board below the fountain's paving, in the middle, clear of the pond: your notifications and the admins' notices.
+  { id: "notices", x: 0, z: 1.3, rx: 0.65, rz: 0.4 },
   { id: "josh", x: 2.75, z: -2.75, rx: 0.4, rz: 0.3 },
   // Wilfred's spot (WILFRED below): in front of the portal's label, not on it.
   { id: "wilfred", x: -3.0, z: -8.6, rx: 0.4, rz: 0.3 },

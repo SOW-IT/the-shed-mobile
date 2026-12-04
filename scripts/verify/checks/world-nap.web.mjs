@@ -79,7 +79,8 @@ const toGarden = async (page) => {
 // On the paved circle, clear of the table.
 const lawn = async (page, step) => {
   const stage = await page.getByTestId("world-stage").boundingBox();
-  await page.mouse.click(stage.x + stage.width * (0.35 + 0.1 * step), stage.y + stage.height * 0.5);
+  // Left of the fountain, as the iOS flow taps (30%, 45%): the notices board stands below the fountain.
+  await page.mouse.click(stage.x + stage.width * (0.3 + 0.04 * step), stage.y + stage.height * 0.47);
 };
 const signedIn = async (email, step) => {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 }, deviceScaleFactor: 2 })).newPage();

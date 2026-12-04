@@ -793,7 +793,8 @@ export const Garden = ({
     });
   }
   if (fountain && place === WORLD_PLACE) {
-    const top = cam.project([FOUNTAIN.x, 1.7, FOUNTAIN.z]);
+    // Between the name tag of whoever rests beside the basin and the portal's label above it.
+    const top = cam.project([FOUNTAIN.x, 2.2, FOUNTAIN.z]);
     actors.push({ depth: top.depth, key: "fountain-hp", tag: true, node: <FountainHp x={top.x} y={top.y} rest={fountain} /> });
   }
   if (place === "campfire") {

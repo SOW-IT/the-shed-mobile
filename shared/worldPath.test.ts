@@ -40,7 +40,7 @@ describe("findPath", () => {
   });
 
   test("routes around the Garden birdbath instead of walking through it", () => {
-    const from = { x: 0, z: 1.5 };
+    const from = { x: 0, z: 2.5 };
     const to = { x: 0, z: -6.0 };
     const path = findPath("garden", from, to);
     expect(path.length).toBeGreaterThan(0);
