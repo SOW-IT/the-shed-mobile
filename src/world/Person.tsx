@@ -492,7 +492,7 @@ const motion = (doing: Doing, t: number) => {
  * accessory. Turned by its heading; bobs while walking; plays emotes with a
  * face and a body animation.
  */
-const AvatarView = ({
+const drawAvatar = ({
   figure,
   pose,
   look,
@@ -789,7 +789,8 @@ const AvatarView = ({
       }
     }
     feet();
-    return <>{parts}</>;
+    const end = parts.length;
+    return { parts, cuts: { backArm: end, torso: end, frontArm: end, head: end, overArm: end }, ink };
   }
   const feetInFront = seated && facing >= 0;
   if (!feetInFront && !swim && layer !== "body") feet();
@@ -902,7 +903,9 @@ const AvatarView = ({
     if (hood.seam) parts.push(capsule(hood.seam.a, hood.seam.b, 0.025 * s, shade(shirt, -0.35), "hoodSeam"));
   };
   if (hood?.layer === "behind") drawHood();
+  const cuts = { backArm: parts.length, torso: 0, frontArm: 0, head: 0, overArm: 0 };
   arms("back");
+  cuts.torso = parts.length;
   if (pack && !pack.over) drawBackpack("packBehind");
   // Bottoms, unless the outfit has its own (a dress, a skirt, overalls). With
   // them the top stops at the waist.
@@ -1223,7 +1226,9 @@ const AvatarView = ({
     if (neck.pendant) ball("pendant", neck.pendant.x, neck.pendant.y, 0.04 * s, fav(garden.blooms[0]));
   }
   if (feetInFront && layer !== "body") feet();
+  cuts.frontArm = parts.length;
   arms("front");
+  cuts.head = parts.length;
 
   const bun = look.hair === 1 && !hidesBun(hat) ? headPoint(onScreen, [0, 1.02, -0.36]) : null;
   if (bun && !bun.front) ball("bun", bun.at.x, bun.at.y, 0.17 * s, hair);
@@ -2063,6 +2068,7 @@ const AvatarView = ({
     headphones("front");
   }
   if (earFlower && earFlower.front) drawEarFlower();
+  cuts.overArm = parts.length;
   arms("over");
   if (move.palms > 0.6 && facing >= 0) {
     const y = move.hands.l?.[1] ?? 0.46;
@@ -2071,8 +2077,16 @@ const AvatarView = ({
       parts.push(<Ellipse key={`palm${e}`} cx={hand.x} cy={hand.y} rx={0.065 * s} ry={0.095 * s} fill={skin} ink={ink * 0.8} inkColour={garden.ink} />);
     }
   }
-  if (!swim) return <>{parts}</>;
-  const lap = 1 + 0.08 * Math.sin(t * 5 + seed);
+  return { parts, cuts, ink };
+};
+
+type AvatarProps = Parameters<typeof drawAvatar>[0];
+
+const AvatarView = (props: AvatarProps) => {
+  const { parts, ink } = drawAvatar(props);
+  if (!props.swim) return <>{parts}</>;
+  const { foot, s } = props.figure;
+  const lap = 1 + 0.08 * Math.sin(props.t * 5 + props.seed);
   return (
     <>
       <Ellipse cx={foot.x} cy={foot.y} rx={0.6 * s * lap} ry={0.16 * s * lap} fill={garden.ripple} ink={ink * 0.7} inkColour={garden.water} />
@@ -2081,6 +2095,18 @@ const AvatarView = ({
       </View>
     </>
   );
+};
+
+export const avatarLayers = (props: AvatarProps) => {
+  const { parts, cuts } = drawAvatar(props);
+  return {
+    behind: parts.slice(0, cuts.backArm),
+    backArm: parts.slice(cuts.backArm, cuts.torso),
+    torso: parts.slice(cuts.torso, cuts.frontArm),
+    frontArm: parts.slice(cuts.frontArm, cuts.head),
+    head: parts.slice(cuts.head, cuts.overArm),
+    overArm: parts.slice(cuts.overArm),
+  };
 };
 
 const sameLook = (a: Look, b: Look) => {
@@ -2115,29 +2141,37 @@ const sameDoing = (a: Doing, b: Doing) =>
  * still gets the same numbers every frame (the garden passes them t = 0), so
  * they're skipped while someone else walks.
  */
-export const Avatar = memo(
-  AvatarView,
-  (a, b) =>
-    a.figure.foot.x === b.figure.foot.x &&
-    a.figure.foot.y === b.figure.foot.y &&
-    a.figure.s === b.figure.s &&
-    a.figure.up === b.figure.up &&
-    a.figure.bob === b.figure.bob &&
-    a.pose.heading === b.pose.heading &&
-    a.pose.walking === b.pose.walking &&
-    sameLook(a.look, b.look) &&
-    a.t === b.t &&
-    a.seed === b.seed &&
-    a.stride?.stridePhase === b.stride?.stridePhase &&
-    a.stride?.strideAmp === b.stride?.strideAmp &&
-    a.sit === b.sit &&
-    a.shadow === b.shadow &&
-    a.swim === b.swim &&
-    a.talk === b.talk &&
-    a.layer === b.layer &&
-    a.nap === b.nap &&
-    a.capColour === b.capColour &&
-    sameDoing(a.doing ?? null, b.doing ?? null)
+const sameAvatar = (a: AvatarProps, b: AvatarProps) =>
+  a.figure.foot.x === b.figure.foot.x &&
+  a.figure.foot.y === b.figure.foot.y &&
+  a.figure.s === b.figure.s &&
+  a.figure.up === b.figure.up &&
+  a.figure.bob === b.figure.bob &&
+  a.pose.heading === b.pose.heading &&
+  a.pose.walking === b.pose.walking &&
+  sameLook(a.look, b.look) &&
+  a.t === b.t &&
+  a.seed === b.seed &&
+  a.stride?.stridePhase === b.stride?.stridePhase &&
+  a.stride?.strideAmp === b.stride?.strideAmp &&
+  a.sit === b.sit &&
+  a.shadow === b.shadow &&
+  a.swim === b.swim &&
+  a.talk === b.talk &&
+  a.layer === b.layer &&
+  a.nap === b.nap &&
+  a.capColour === b.capColour &&
+  sameDoing(a.doing ?? null, b.doing ?? null);
+
+export const Avatar = memo(AvatarView, sameAvatar);
+
+type AvatarLayerName = keyof ReturnType<typeof avatarLayers>;
+
+export const AvatarLayer = memo(
+  function AvatarLayer({ part, ...props }: AvatarProps & { part: AvatarLayerName }) {
+    return <>{avatarLayers(props)[part]}</>;
+  },
+  (a, b) => a.part === b.part && sameAvatar(a, b)
 );
 
 const TYPING_DOTS = [0, 1, 2];

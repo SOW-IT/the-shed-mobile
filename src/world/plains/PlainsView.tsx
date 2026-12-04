@@ -8,7 +8,8 @@ import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsO
 import { expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
-import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
+import { Avatar, AvatarLayer, avatarLayers, bodyPoint, figureFor, type Doing } from "../Person";
+import { bodyLean, headLean, leanShift } from "./lean";
 import { garden, hud, plains as colours } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
@@ -1087,8 +1088,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const towardCamera = Math.cos(fighter.heading) >= 0;
   const doing: Doing = fighter.dead ? null : { kind: "hold", hand: side > 0 ? 1 : -1, at: [side * held.hand[0], held.hand[1]], front: towardCamera, lean: side * held.lean };
   const lunge = side * held.lunge * cam.k;
-  const lunged = { ...figure, foot: { ...figure.foot, x: figure.foot.x + lunge } };
-  const hand = bodyPoint(lunged, look, side * held.hand[0], held.hand[1], side * held.lean);
+  const hand = bodyPoint(figure, look, side * held.hand[0], held.hand[1], side * held.lean);
   if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, side, aim: aimNow });
   const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
   const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
@@ -1098,10 +1098,12 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} /> : null}
       {!name && charging !== null ? <PierceAim cam={cam} at={HERE} heading={fighter.heading} since={charging} now={now} /> : null}
-      {towardCamera ? null : sword}
-      <Avatar figure={lunged} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />
-      {towardCamera ? sword : null}
-      {name ? <Text style={[styles.monsterLevel, styles.otherName, { left: lunged.foot.x - 40, top: lunged.foot.y - 1.9 * cam.k }]} numberOfLines={1}>{name}</Text> : null}
+      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }] }]}>
+        {towardCamera ? null : sword}
+        {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
+        {towardCamera ? sword : null}
+        {name ? <Text style={[styles.monsterLevel, styles.otherName, { left: figure.foot.x - 40, top: figure.foot.y - 1.9 * cam.k }]} numberOfLines={1}>{name}</Text> : null}
+      </View>
       {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={heavy !== null} /> : null}
     </View>
   );
@@ -1110,6 +1112,33 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
 type SwordPose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 
 const AT_REST: SwordPose = { hand: [0.42, 0.42], angle: 18, lean: 0, lunge: 0 };
+
+const SPLIT_HOLD = Platform.OS !== "android";
+const STILL_HOLD: Doing = { kind: "hold", hand: 1, at: [AT_REST.hand[0], AT_REST.hand[1]], front: true, lean: 0 };
+
+type AvatarInputs = Parameters<typeof avatarLayers>[0];
+
+const HoldAvatar = ({ figure, pose, look, stride, doing, capColour }: Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> }) => {
+  const still = { figure, pose, look, t: 0, seed: 1, stride, capColour };
+  const shift = leanShift(figure, look, doing.lean);
+  const arms = avatarLayers({ ...still, doing });
+  return (
+    <>
+      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
+        <AvatarLayer part="behind" {...still} doing={STILL_HOLD} />
+      </View>
+      {arms.backArm}
+      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
+        <AvatarLayer part="torso" {...still} doing={STILL_HOLD} />
+      </View>
+      {arms.frontArm}
+      <View pointerEvents="none" style={[styles.origin, headLean(shift)]}>
+        <AvatarLayer part="head" {...still} doing={STILL_HOLD} />
+      </View>
+      {arms.overArm}
+    </>
+  );
+};
 const RAISED: SwordPose = { hand: [0.62, 1.08], angle: -70, lean: -0.14, lunge: -0.06 };
 const CHOPPED: SwordPose = { hand: [0.56, 0.3], angle: 150, lean: 0.2, lunge: 0.2 };
 
@@ -1208,39 +1237,52 @@ const taper = (share: number) => Math.pow(Math.sin(Math.PI * Math.min(1, share *
 const HEAVY_REACH_SCALE = 1.55;
 const HEAVY_THICK_SCALE = 1.8;
 
+const SwooshSegment = memo(function SwooshSegment({ left, top, width, height, colour, opacity, turn }: { left: number; top: number; width: number; height: number; colour: string; opacity: number; turn: number }) {
+  return <View style={{ position: "absolute", left, top, width, height, backgroundColor: colour, opacity, transform: [{ rotate: `${turn}rad` }] }} />;
+});
+
+const SWOOSH_SHARES = Array.from({ length: SWOOSH_POINTS }, (_, n) => n / SWOOSH_POINTS);
+
 const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number; big: boolean }) => {
   const reach = (BLADE + GRIP / 2) * cam.k * (big ? HEAVY_REACH_SCALE : 1);
   const point = (share: number) => {
     const angle = ((from + (to - from) * share) * Math.PI) / 180;
     return { x: hand.x + Math.sin(angle) * reach, y: hand.y - Math.cos(angle) * reach };
   };
-  const shares = Array.from({ length: SWOOSH_POINTS }, (_, n) => n / SWOOSH_POINTS);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
-      {shares.map((share) => {
+    <View pointerEvents="none" style={[styles.origin, { opacity: fade }]} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
+      {SWOOSH_SHARES.map((share) => {
         const a = point(share);
         const b = point(share + 1 / SWOOSH_POINTS);
         const length = Math.hypot(b.x - a.x, b.y - a.y) + 1.5;
         const thick = Math.max(1, SWOOSH_WIDTH * cam.k * taper(share) * (big ? HEAVY_THICK_SCALE : 1));
         return (
-          <View
+          <SwooshSegment
             key={share}
-            style={{
-              position: "absolute",
-              left: (a.x + b.x) / 2 - length / 2,
-              top: (a.y + b.y) / 2 - thick / 2,
-              width: length,
-              height: thick,
-              backgroundColor: big ? colours.heavyTrail : colours.trail,
-              opacity: fade * 0.9 * (0.3 + 0.7 * share),
-              transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }],
-            }}
+            left={(a.x + b.x) / 2 - length / 2}
+            top={(a.y + b.y) / 2 - thick / 2}
+            width={length}
+            height={thick}
+            colour={big ? colours.heavyTrail : colours.trail}
+            opacity={0.9 * (0.3 + 0.7 * share)}
+            turn={Math.atan2(b.y - a.y, b.x - a.x)}
           />
         );
       })}
     </View>
   );
 };
+
+const SwordArt = memo(function SwordArt({ k, blade, guard }: { k: number; blade: string; guard: string }) {
+  const long = BLADE * k;
+  return (
+    <>
+      <View style={{ width: 0.07 * k, height: long - 0.05 * k, backgroundColor: blade, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: 0.04 * k, borderTopRightRadius: 0.04 * k }} />
+      <View style={{ width: 0.24 * k, height: 0.05 * k, backgroundColor: guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
+      <View style={{ width: 0.05 * k, height: GRIP * k, backgroundColor: colours.grip }} />
+    </>
+  );
+});
 
 const Sword = ({ cam, hand, angle, colours: metal }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; colours: { blade: string; guard: string } }) => {
   const k = cam.k;
@@ -1259,9 +1301,7 @@ const Sword = ({ cam, hand, angle, colours: metal }: { cam: PlainsCamera; hand: 
         alignItems: "center",
       }}
     >
-      <View style={{ width: 0.07 * k, height: blade - 0.05 * k, backgroundColor: metal.blade, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: 0.04 * k, borderTopRightRadius: 0.04 * k }} />
-      <View style={{ width: 0.24 * k, height: 0.05 * k, backgroundColor: metal.guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
-      <View style={{ width: 0.05 * k, height: grip, backgroundColor: colours.grip }} />
+      <SwordArt k={k} blade={metal.blade} guard={metal.guard} />
     </View>
   );
 };
