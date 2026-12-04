@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { staffYearAt } from "../../lib/sweepSeedData.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -73,7 +74,7 @@ const cleanUp = () => {
     try {
       step();
     } catch (error) {
-      failures.push(`cleanup: ${what}: ${String(error).split("\n")[0]}`);
+      failures.push(`cleanup: ${what}: ${failureLine(error)}`);
     }
   };
   // Only this check writes TWIG absences on the seed: empty the table.
@@ -198,7 +199,7 @@ try {
   await heading.first().scrollIntoViewIfNeeded();
   await shot("insights");
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page?.screenshot().then((png) => writeFileSync(`${OUT}/twig-absence-failed.png`, png)).catch(() => {});
 } finally {
   await browser.close();
