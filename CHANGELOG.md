@@ -8,6 +8,83 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-04
+
+### Added
+- The Plains 1: the Garden's gate pad now leads to a field of green snails. Fight them with the sword for EXP and levels up to 10, collect green snail shells, and lose half your EXP towards the next level if they beat you. Phones turn sideways there, with a floating joystick, an attack button and a minimap that opens the World map. Double-tap a snail to lock on, or leave auto-lock on to lock on to whatever you hit. Stand on the portal for a moment to go home with all your EXP; leaving any other way costs a little. Older apps can still reach the Beach from the Garden.
+- **The Plains are shared.** Everyone in The Plains 1 now sees each other and fights the same snails, in rooms of up to 20 that run on a Cloudflare Durable Object. Your phone only sends its joystick and attack; the room decides every hit and saves your EXP, levels and shells to the app in batches, so nobody can claim a kill they didn't make.
+- **Quests and a signpost.** A signpost by The Plains portal in the Garden explains how to play and offers the first quest, Snail trouble: beat 12 green snails for 3 SOW coins. In The Plains, a Quests button by Leave lists your quests, and your count shows on the right each time you beat a snail.
+- **Wilfred Teh's gear shop.** Wilfred stands behind the Notice board in the Garden. He sells a sword, a helmet and body armour at Lv. 1, 3, 6 and 9 for SOW coins (swords 20, 40 and 60 on top of your free Starter sword; helmets 10 to 35; body armour 15 to 45), buys spoils for 1 coin each, one stack or all at once, and buys gear back for half its price.
+- **Gear.** A better sword does more damage (Bronze 9-12, Iron 13-17, Steel 18-23, plus 1 a level), and armour gives Defence, taken off every hit you take, never below 1. Buy anything any time, but equip it only at its level. Gear is never lost.
+- **The Bag's Fields tab.** Your spoils, the gear you own and what you have equipped, with your damage, Defence and HP. Change gear here anywhere but inside a map. In The Plains, tap the bag counter to see it.
+- **Sword drops.** A green snail very rarely drops a Bronze sword (about 1 kill in 3,000) for whoever did the most damage, and everyone in the map sees it fly to them.
+- In The Plains everyone's gear shows: the blade's colour is its tier, a helmet replaces your hat, and body armour colours your top.
+- The signpost's How to play says where to find Wilfred.
+- **Red potions.** Wilfred Teh's shop has a Potions tab: a red potion heals 30 HP, and he sells them in packs of 5 for 1 SOW coin a pack. You can carry 100. In The Plains, tap the red potion slot left of the attack button to drink one; you keep walking, and there's half a second between drinks. The slot shows how many you have left, and your Bag lists them.
+- **The Garden fountain.** The birdbath in the middle of the Garden is now a fountain. Stand by it and your Plains HP comes back, 4 HP every 10 seconds, with your HP shown over the fountain while you rest.
+- The Plains 2 (blue and red snails, recommended Lv. 3-6) and The Plains 3 (red snails and stumps, Lv. 6-9), reached through portals at the far edge of each map that show the next map's recommended levels. They are on the World map, and each map's minimap shows its own field. The Plains 2 can drop an Iron sword and The Plains 3 a Steel sword, each about once in 3,000 kills; the new shells and the stump's Tree branch sell to Wilfred for 2 coins.
+- A first quest and a follow-up for every map, The Plains 1 included (More snail trouble: 24 green snails for 9 coins). Quests now pay a little EXP too. A signpost by the portal into each map holds its quests, with a gold "!" while one is waiting and a grey one while you have it going.
+- Levelling up bursts with light around you and shows "Level up!" with your new level, and everyone in the map sees it.
+- The Forest 1, the first map of a new field, The Forest, through the far portal of The Plains 3 (recommended Lv. 10-15). Mushrooms (Lv. 13) hop at you and slimes (Lv. 15) bounce, and both hit hard. Their Mushroom cap and Slime gel sell to Wilfred for 2 coins. It is on the World map as its own field.
+- Two Forest quests from a signpost by The Plains 3's far portal: Into the woods (10 mushrooms and 5 slimes, 20 coins) and Deeper into the woods (20 and 10, 60 coins).
+- Standing on a portal to a map above your level shows "Your level is too low for this area".
+- Skills in the fields. You get a skill point each level (1 at Lv. 1), and spend them in a new Skills window, opened from the Skills button in a map or in the Garden. Every spend asks first. Three skills, each up to Lv. 3: Heavy attack (a bigger, slower swing that hits every monster in its arc for 120 to 140% and knocks them back further), Dash (a 3-unit burst with a blue trail) and Pierce (hold to charge, let go to lunge 4 units into the first monster in your way for 140 to 180%). All three are maxed at Lv. 9; points from Lv. 10 are saved for jobs.
+- Learned skills fill the rings by the sword button in the order you learned them, with a cooldown sweep on each. On the web they're on Q, E, R and F. Everyone in the map sees your skills.
+- Tap a place on the World map to teleport there, after a "Teleport to …?" check. You can't teleport for 6 seconds after a snail hurts you.
+- Trees stand in every Plains and Forest map. You walk round their trunks, and they fade when you're behind them.
+- Charging Pierce shows an arrow on the ground for where you'll dash, growing with the charge.
+- Drinking a potion shows a red glow that everyone in the map can see.
+- Wilfred asks you to confirm any purchase of 10 coins or more, showing your coins after.
+
+### Changed
+- **Swinging a sword in the Plains costs the phone less.** Only the sword arm is redrawn while you swing; the rest of your character leans and steps forward as one piece instead of being rebuilt 60 times a second, and the white arc behind the blade only fades. A swing looks the same as before.
+- **Walking in the Plains costs the phone less too.** A walking fighter's body is built once a frame for all its layers, not once per layer: half the drawing work on web (3.8 builds a frame to 2.0).
+- **The Plains is open in the production app.** The Garden's portal, Wilfred, the signpost and the World map are there for everyone.
+- The Garden's portal to The Plains now looks like the portal inside The Plains, a little smaller, and stepping anywhere on it takes you through, not only its middle.
+- In The Plains the minimap sits closer to the left edge and the chat log is bigger: five lines, and wider.
+- Your sword swings the way you face: north, south and diagonals sweep an arc that way instead of the side-on chop.
+- Your own walking and swings start the moment you press, without waiting for the room, so a slow connection no longer makes you stutter.
+- The Plains are always played sideways on a phone, like Swoop and Mystic Man: an iPhone turns to landscape, and where it can't (or in a phone browser held upright) The Plains are drawn turned for you to hold the phone sideways. They stay that way while the connection drops and comes back.
+- Snails and other players glide between the room's updates instead of jumping every tenth of a second. On a jittery connection they're drawn a little further behind, just enough that a late update no longer makes them jump.
+- Your own fighter walks at an even speed from your joystick or tap alone; where the room disagrees, the difference is worked off over a few frames instead of tugging you back with every update.
+- Your hits land on screen the moment your swing connects: a short hit-stop, the flash, the damage number and the full knockback, all at once, with no waiting for the room. The room checks the hit against where you saw the snail, so a hit you saw land counts. One the room didn't count blends back instead of snapping.
+- A snail only hurts you when you see it reach you: your phone tells the room about the bump, and you're pushed back and see the damage straight away. The room checks the snail really was near you, and a snail that stays on you for a second hurts anyway.
+- On iOS the attack button sits closer to the right edge, with half the gap it had. On web the skill rings show their keys: Q, E, R and F.
+- While you're locked onto a snail you always face it, from the moment you lock on, even while walking another way.
+- The minimap and the chat log fade when you or a snail are under it, so you can see what's behind it.
+- You can chat in The Plains: a Chat button by Settings opens the chat box over the field.
+- At the bottom edge of a map the view moves on a little, so you're never drawn under the HP and EXP bars.
+- Stopping no longer slides you back on a slow connection, and the room sends far less each second: names and looks once, positions rounded.
+- Putting the app in the background (or hiding the tab) takes you out of the room, so snails stop hitting you and nobody sees you standing there; coming back rejoins. A phone the room stops hearing from is dropped after 8 seconds.
+- "Joining the field…" shows until the field is drawn, instead of a blank field with 0 HP.
+- Green snails are a little smaller and a little slower: they wander at 0.42 of your walking speed (was 0.5) and chase at 0.58 (was 0.65).
+- **Your HP carries over.** HP no longer comes back by itself in The Plains, and going into or out of a map doesn't heal you: you come back with the HP you left with. It fills when you level up and when you respawn after dying; otherwise drink a red potion or rest at the fountain.
+- **Shells sell for 2 coins** each at Wilfred Teh's, the green snail shell included.
+- The level cap is now 15, and the EXP to the next level grows smoothly, by 1.44 times a level from 100. Reaching Lv. 10 takes about the same EXP as before. Anyone holding more EXP than their level's new bar moves up a level, keeping the rest, and quests pay EXP from the new bars.
+- Levelling up in The Plains is about 20% easier at every level, and still gets steeper as you go. You keep all the EXP you have, so some players go up a level straight away; nobody goes down.
+- Each map's quests are now on a signpost in that map, near where you arrive. You can only accept a quest from its own map's signpost. The Garden's signpost now only explains how to play.
+- The Garden's notice board now sits below the fountain in the middle, and Wilfred stands higher up in the top-left corner.
+- Resting by the Garden fountain now shows a green glow and a green "+" number above you as you heal. It heals more as you level (8 HP every 10 seconds at level 1, up to 23 at level 15, instead of 4), but only right by the fountain, inside a faint ring that lights up while you rest.
+- The minimap, the chat log and the trees fade gradually as you walk near or behind them, instead of all at once.
+- Portal names in The Plains only show while the portal is on screen.
+- **The Plains draws less on every frame, so it runs smoother on phones.** Grass, flowers, trees, portals and anyone standing still are no longer redrawn 60 times a second, and neither are the buttons and bars around the field. Walking now slides the whole field as one piece. Nothing looks different, except that butterflies, birds and cloud shadows update a little less often.
+
+### Fixed
+- **The World menu's last row reads in full.** With World map beside Settings and Leave, each button showed only its first letter; a row of three now puts each label under its icon.
+- **Hits in The Plains land with their numbers.** The damage number, the snail's health bar and a kill used to show a beat after your sword visibly hit, by however long your connection took. The server still works out every hit, but it now answers in time for the moment your swing lands, on connections up to about a quarter of a second.
+- **Holding attack stays in step.** Over a long hold, your swings on screen drifted away from the server's, so numbers came at the wrong point of the swing. Each swing now starts exactly where the last one ended.
+- **A snail's health bar drops with its damage number**, not a moment after.
+- **The Plains runs smoother on phones.** Grass, flowers, trees and snails that are off screen are no longer drawn, and plants no longer redraw on every frame.
+- A snail fading away after it's beaten is drawn behind anyone standing in front of it, instead of over them.
+- Playing The Plains on two devices or tabs at once, or reconnecting while an old map room was still open, could drop the kills, EXP and spoils one of the rooms saved. Convex now numbers each time a room lets you in, so both rooms' saves count once each. The newest one wins: the older room saves what it has and then says you're playing on another device or tab.
+- A poke or invite to someone in The Plains 2 or later room of a map now brings you into their field, not the first one.
+- A snail you hit in The Plains no longer looks dead and then gets up again. The damage number, the snail's health bar and its death now wait for the server; the knockback still plays as soon as you swing.
+- Under lag, swings landed on your phone but missed on the server, because the server aimed from where it thought you were. It now aims from where your phone showed you, within a small margin.
+- The red potion now works while your other thumb is on the joystick, like attack and the skills.
+- Leaving The Plains by the menu cost a tenth of the EXP you hadn't saved yet. Leaving by any way (the portal, the map, the menu, or closing the app) now keeps all your EXP, kills and spoils.
+- Resting by the fountain flashed the whole screen green. The glow is now only round your feet.
+- Charging a skill or chatting in The Plains after the app came back from the background could open in portrait. The field now stays in landscape.
+
 ## [2.14.127] - 2026-12-04
 
 ### Changed
