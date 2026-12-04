@@ -1118,7 +1118,7 @@ export const Garden = ({
     });
   }
   const layered = layerOrder(actors);
-  const targets: { key: string; label: string; x: number; y: number; onActivate: () => void }[] = [];
+  const targets: { key: string; label: string; hint?: string; x: number; y: number; onActivate: () => void }[] = [];
   people.forEach((p, i) => {
     const pose = poses[i];
     if (!pose || p.me) return;
@@ -1128,7 +1128,8 @@ export const Garden = ({
   for (const pad of padSpots) {
     const at = cam.project([pad.x, 0, pad.z]);
     const here = placeCounts?.[pad.to] ?? 0;
-    targets.push({ key: `a11y-pad-${pad.to}`, label: here > 0 ? `Go to ${PLACE_TITLES[pad.to]}, ${here} here` : `Go to ${PLACE_TITLES[pad.to]}`, x: at.x, y: at.y, onActivate: () => {
+    // The name stays "Go to …" (checks find the pad by it); who's there is the hint, read after it.
+    targets.push({ key: `a11y-pad-${pad.to}`, label: `Go to ${PLACE_TITLES[pad.to]}`, hint: here > 0 ? `${here} here` : undefined, x: at.x, y: at.y, onActivate: () => {
       onHoldStart(pad.x, pad.z);
       onHoldEnd(pad.x, pad.z);
     } });
@@ -1310,6 +1311,7 @@ export const Garden = ({
             accessible
             accessibilityRole="button"
             accessibilityLabel={target.label}
+            accessibilityHint={target.hint}
             accessibilityActions={ACTIVATE}
             onAccessibilityAction={target.onActivate}
             style={[styles.target, { left: target.x - TARGET / 2, top: target.y - TARGET / 2 }]}
