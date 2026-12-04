@@ -11,6 +11,7 @@ import { GoldCoin } from "@/components/games/GoldCoin";
 import { CropThumb, SeedCluster } from "./Farm";
 import { blurBehind, Bust, itemStyle, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { glass, gold, hud } from "./palette";
+import { FieldsBag } from "./plains/FieldsBag";
 
 type Bag = { seeds: Record<string, number>; crops: Record<string, number>; feed?: Record<string, number>; goods?: Record<string, number>; nameTags?: number };
 
@@ -79,7 +80,7 @@ const EmptyBag = ({ style }: { style: object | null }) => (
   </Animated.View>
 );
 
-export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: number; bag: Bag | null | undefined; onClose: () => void }) => {
+export const BagPanel = ({ open, top, bag, clock, onClose }: { open: boolean; top: number; bag: Bag | null | undefined; clock: () => number; onClose: () => void }) => {
   const { width } = useWindowDimensions();
   const tile = Math.floor((Math.min(420, width - 28) - 24 - 16 - 6) / 3);
   const seeds = seedList(bag?.seeds ?? {});
@@ -88,6 +89,7 @@ export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: numb
   const feed = feedList(bag?.feed ?? {});
   const tags = bag?.nameTags ?? 0;
   const empty = bag !== undefined && seeds.length + crops.length + goods.length + feed.length + tags === 0;
+  const [tab, setTab] = useState<"farm" | "fields">("farm");
   return (
     <Panel
       open={open}
@@ -109,6 +111,28 @@ export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: numb
       )}
     >
       {(overlay) => (
+        <>
+          <Animated.View style={[styles.bagTabs, itemStyle(overlay, 1)]}>
+            {BAG_TABS.map((t) => (
+              <Pressable
+                key={t.id}
+                onPress={() => setTab(t.id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === t.id }}
+                accessibilityLabel={t.label}
+                testID={`world-bag-tab-${t.id}`}
+                style={[styles.bagTab, tab === t.id && styles.bagTabOn]}
+              >
+                <Text style={styles.bagTabIcon}>{t.icon}</Text>
+                <Text style={styles.bagTabText}>{t.label}</Text>
+              </Pressable>
+            ))}
+          </Animated.View>
+          {tab === "fields" ? (
+            <SharpScrollView style={styles.scroll}>
+              <FieldsBag clock={clock} />
+            </SharpScrollView>
+          ) : (
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body}>
           {empty ? <EmptyBag style={itemStyle(overlay, 1)} /> : null}
           {seeds.length > 0 ? (
@@ -204,10 +228,17 @@ export const BagPanel = ({ open, top, bag, onClose }: { open: boolean; top: numb
             </>
           ) : null}
         </SharpScrollView>
+          )}
+        </>
       )}
     </Panel>
   );
 };
+
+const BAG_TABS = [
+  { id: "farm", icon: "🧺", label: "Farm" },
+  { id: "fields", icon: "⚔️", label: "Fields" },
+] as const;
 
 const Wilts = ({ n }: { n: number }) => (
   <View style={styles.wiltChip}>
@@ -656,6 +687,11 @@ const styles = StyleSheet.create({
   close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },
+  bagTabs: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingBottom: 8 },
+  bagTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 44, borderRadius: 16, backgroundColor: glass.row },
+  bagTabOn: { backgroundColor: glass.here },
+  bagTabIcon: { fontSize: 15 },
+  bagTabText: { color: glass.text, fontWeight: "700", fontSize: 13 },
   body: { paddingHorizontal: 12, paddingBottom: 14, gap: 8 },
   section: { color: glass.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

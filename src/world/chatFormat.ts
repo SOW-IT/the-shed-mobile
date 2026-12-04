@@ -1,8 +1,13 @@
 import { styledName, type NameStyle } from "../../shared/names";
+import { isPlainsMap } from "../../shared/plains";
 import { isPlace, PLACE_TITLES } from "../../shared/world";
 import { clock, lineText } from "./view";
 
-export const placeTag = (place: string | undefined) => (place && isPlace(place) ? PLACE_TITLES[place].replace(/^The /, "") : "Elsewhere");
+/** "Garden", "Café"; a Plains map keeps its whole name ("The Plains 1"), as everywhere else. */
+export const placeTag = (place: string | undefined) => {
+  if (!place || !isPlace(place)) return "Elsewhere";
+  return isPlainsMap(place) ? PLACE_TITLES[place] : PLACE_TITLES[place].replace(/^The /, "");
+};
 
 type Line = { at: number; name: string; text: string; here: boolean; place?: string; kind?: "join" | "leave" };
 

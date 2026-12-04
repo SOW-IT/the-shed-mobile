@@ -16,8 +16,8 @@ _Avoid_: game, metaverse, Shed World (in copy, it's "the World")
 
 **Place**:
 One area of the World you can walk to: the Garden, the Chapel, the Campfire,
-the Café, the Beach or the Library, plus each person's home.
-_Avoid_: level, map, scene
+the Café, the Beach or the Library, plus each person's home and each map.
+_Avoid_: level, scene, map (that's one part of a field)
 
 **Garden**:
 The place everyone arrives in, with the paths to every other place.
@@ -119,13 +119,14 @@ day.
 _Avoid_: garden (that's the shared place), farm (alone, in copy)
 
 **Bag**:
-Where someone's seeds, feed and harvest are kept.
+Where someone's seeds, feed and harvest are kept, and, on its Fields tab,
+their spoils, potions and gear.
 _Avoid_: inventory
 
 **Shop**:
 A character who trades in SOW coins: the Café's shop sells furniture, and the
 farm shop by the Garden's flower bed sells seeds, animals and feed and buys
-crops and eggs.
+crops and eggs, and Wilfred Teh sells gear and potions and buys spoils.
 _Avoid_: store
 
 **Notice board**:
@@ -167,3 +168,155 @@ _Avoid_: round, game
 **Faan**:
 Mahjong's scoring unit. A hand needs at least the table's minimum to win, and
 counts no higher than its cap.
+
+## The Plains
+
+Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
+[ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md); visits: [ADR 0025](../adr/0025-plains-newest-visit-wins.md).
+
+Planned for PR 3: the Bag gets a Fields tab for spoils and gear, and Wilfred
+Teh becomes a Shop that sells gear and buys spoils.
+
+**Field**:
+A group of maps where people fight monsters together to earn EXP and level
+up: The Plains (reached through a portal from the Garden) and The Forest
+(through the far portal of The Plains 3).
+_Avoid_: dungeon, RPG (in copy), zone
+
+**The Plains**:
+The first field, made of The Plains 1, 2 and 3.
+
+**The Forest**:
+The second field, for levels 10 to 15. For now one map, The Forest 1, with
+mushrooms that hop at you and slimes that bounce.
+
+**Map**:
+One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
+place of its own, bigger than other places, with the view following you.
+Portals join neighbouring maps, and each portal shows its map's
+**recommended level**. Anyone can go through; nothing is locked by level,
+but standing on a portal to a map whose lowest recommended level is above
+yours shows "Your level is too low for this area" in red.
+_Avoid_: level, stage, zone
+
+**Level**:
+How far a person has come in the fields, from 1 to 15. The EXP to the next
+level grows 1.44 times a level, from 100 at level 1.
+Never an area.
+
+**Monster level**:
+The level shown over a monster. Monsters above your level take less damage
+from you and hit you harder.
+
+**Map room**:
+One live copy of a map, holding the monsters and up to 20 people at that
+moment. When it's full, the next person gets a new copy.
+_Avoid_: server, instance (in copy); **Room** is the World's copy of a place
+
+**Spoil**:
+What a monster sometimes leaves when it dies, such as a Green snail shell.
+Each monster has its own small chance of leaving one. It goes into the Bag
+of whoever did the most damage. Wilfred buys each spoil for 2 SOW coins:
+the Green, Blue and Red snail shells and the stump's Tree branch.
+_Avoid_: loot, drop (in copy)
+
+**Gear**:
+The weapons and armour someone owns for the fields: a sword, a helmet and
+body armour. Bought from Wilfred Teh for SOW coins, kept in the Bag, never
+lost.
+_Avoid_: equipment, items (in copy)
+
+**Equip** / **Equipped**:
+Choosing which owned sword, helmet and body armour you wear. You change it
+from the Bag anywhere except inside a map, and a map uses what you wore when
+you came in.
+_Avoid_: wield, wear (in copy)
+
+**Starter sword**:
+The sword everyone has from the start. It can't be sold, and you always
+have a sword equipped.
+
+**Defence**:
+What armour gives: that many points come off each hit you take, never below
+1.
+_Avoid_: armour rating, DEF (in copy)
+
+**Potion**:
+Something you drink in a map by tapping its slot. A red potion heals 30 HP.
+Bought from Wilfred Teh in packs of 5 for 1 SOW coin a pack, at most 100
+carried. Inside a map, potions are the only heal you choose; a level up also
+fills your HP. Blue potions (MP) wait until MP exists and their slot is hidden.
+_Avoid_: elixir, consumable (in copy)
+
+**Fountain**:
+The Garden's centre piece (the birdbath on older apps). Standing within
+about 2.5 units of it heals your Plains HP by 4 every 10 seconds, up to your
+most: the only healing outside a map. Your HP otherwise carries over between
+maps, and fills only on a level up and when you respawn after dying.
+_Avoid_: well, healing spot (in copy)
+
+**Wilfred Teh**:
+The Garden's shop behind the Notice board: he sells gear and potions and
+buys spoils and gear.
+
+**World map**:
+The overview of every field, with the Garden as one spot, the maps joined
+by their portals, each map's recommended level, and where you are.
+_Avoid_: atlas, overview (in copy)
+
+**Minimap**:
+The small map in the corner of a map, showing you, other people, monsters
+and portals.
+
+**Quest**:
+A task a map's signpost gives you, such as "Beat 12 green snails". Each map
+has a first quest and a **follow-up** that opens once the first is done,
+asking for twice the kills for three times the coins. A quest pays SOW coins
+and some EXP once, when the save that finishes it reaches Convex.
+_Avoid_: mission, task (in copy)
+
+**Signpost**:
+The post by the portal into a map that holds that map's quests: the
+Garden's for The Plains 1, and one inside each map for the next. A gold "!"
+over it means a quest there can be accepted; a grey one, that you have one
+going.
+_Avoid_: notice, quest board
+
+**Level up**:
+Reaching the next level, from a fight or a quest. Everyone in the map room
+sees a burst of light around you and "Level up!" with your new level.
+
+**Skill**:
+Something you use from a skill slot in a map, beside the sword's basic
+swing: Heavy attack, Dash and Pierce for now. Each has a skill level from 1
+to 3 and a cooldown before it can be used again.
+_Avoid_: ability, spell, move (in copy)
+
+**Skill point**:
+What you spend in the Skills window to learn a skill or raise its level. You
+get one each level, so a Lv. N player has N. Points left over once every
+skill is maxed are saved for jobs.
+_Avoid_: SP (in copy)
+
+**Skill slot**:
+One of the four rings by the sword button. Learned skills fill them in the
+order you learned them; on the web they're Q, E and R (the fourth ring, F, waits for job skills).
+
+**Job**:
+A path chosen later, from Lv. 10, using the unassigned skill points. Not
+built yet.
+_Avoid_: class (in copy, until it's built)
+
+**Milestone**:
+A lasting change to someone's progress in the fields: EXP gained, a level, a
+death, an item or a spoil. Only milestones are kept; a fight's moment-to-moment
+isn't.
+_Avoid_: save, checkpoint (in copy)
+
+**Plains visit**:
+One admission of one person to one map room, numbered by Convex when the
+room lets them in. The room's milestone batches are counted within a visit,
+so two rooms holding the same person never share batch numbers. The newest
+visit wins once it has saved: an older room's next save still counts, and then
+that room tells the phone it was replaced.
+_Avoid_: session, lease (in copy)

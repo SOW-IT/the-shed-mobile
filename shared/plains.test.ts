@@ -1,0 +1,1237 @@
+import { describe, expect, test } from "vitest";
+import {
+  arrivalSpot,
+  claimAim,
+  SWORD_REACH,
+  PLAINS_MAPS,
+  gaitLift,
+  gaitPace,
+  progressTotal,
+  questCount,
+  questProgress,
+  questProgressText,
+  questTargets,
+  settledProgress,
+  tooLowFor,
+  isPlainsMap,
+  questExp,
+  questBefore,
+  questGoal,
+  questMark,
+  questOpen,
+  questsOn,
+  QUESTS,
+  QUEST_IDS,
+  SPOILS,
+  spoilPrice,
+  expToNext,
+  walkStep,
+  isQuestId,
+  questsAfterKills,
+  acceptClaim,
+  addFighter,
+  advance,
+  BUMP_GUARD_MS,
+  CHECKPOINT_MS,
+  deathPenalty,
+  dealtMultiplier,
+  gainExp,
+  GIVE_UP_MS,
+  HIT_AT_MS,
+  HIT_STUN_MS,
+  KNOCKBACK,
+  MAX_LEVEL,
+  maxHp,
+  mayTeleport,
+  TELEPORT_CALM_MS,
+  monsterCount,
+  MONSTERS,
+  newField,
+  newFighter,
+  NOTHING_PENDING,
+  pendingAfter,
+  PLAINS,
+  recommendedLabel,
+  askDrink,
+  RESPAWN_MS,
+  saveDue,
+  steer,
+  removeFighter,
+  STEP_MS,
+  SWING_MS,
+  takenMultiplier,
+  type Field,
+  type FieldEvent,
+  type Monster,
+  type SpoilId,
+  LOCK_RANGE,
+  KNOCK_MS,
+  PORTAL_STAND_MS,
+  SPAWN_MS,
+  spawning,
+  lockOn,
+  setAutoLock,
+  HIT_STOP_MS,
+  HIT_KNOCKBACK,
+  knockFor,
+  MAX_LEAD_MS,
+  MAX_REWIND_MS,
+  reportTouch,
+  setLead,
+  setRewind,
+  slideStep,
+  swordRoll,
+  touchRoll,
+  TOUCH_TRUST_MS,
+} from "./plains";
+import { DRINK_GAP_MS, type Potions } from "./plainsPotions";
+import { WALK_SPEED } from "./world";
+
+const T0 = 1_000_000;
+
+const fieldWith = (people: string[] = ["me"], seed = 7) => {
+  const field = newField("plains1", T0, seed);
+  for (const id of people) addFighter(field, newFighter(id, { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+  return field;
+};
+
+const only = (field: Field, at: { x: number; z: number }, patch: Partial<Monster> = {}) => {
+  field.monsters = [{ ...field.monsters[0], x: at.x, z: at.z, hp: MONSTERS["green-snail"].hp, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, bornAt: -Infinity, ...patch }];
+  field.respawns = [Infinity, ...Array.from({ length: 20 }, () => Infinity)];
+  return field.monsters[0];
+};
+
+const run = (field: Field, ms: number) => advance(field, field.now + ms);
+const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
+
+describe("levels and EXP", () => {
+  test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, then on to 15, where it stops", () => {
+    const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
+    expect(MAX_LEVEL).toBe(15);
+    expect(bars).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130, 3067, 4416, 6360, 9158]);
+    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(4658);
+    expect(bars.reduce((a, b) => a + b, 0)).toBe(29789);
+    expect(expToNext(15)).toBe(0);
+    expect(gainExp({ level: 1, exp: 0 }, 4658)).toEqual({ level: 10, exp: 0, levels: 9 });
+    expect(gainExp({ level: 1, exp: 0 }, 29789)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 14 });
+    expect(gainExp({ level: 15, exp: 0 }, 500)).toEqual({ level: 15, exp: 0, levels: 0 });
+  });
+
+  test("one batch can carry you over a level with the rest left over", () => {
+    expect(gainExp({ level: 1, exp: 70 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
+  });
+
+  test("saved EXP past the new bar for your level carries over into the next levels", () => {
+    expect(settledProgress({ level: 3, exp: 230 })).toEqual({ level: 4, exp: 64 });
+    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 266 });
+    expect(settledProgress({ level: 9, exp: 1400 })).toEqual({ level: 9, exp: 1400 });
+    // The 4 Dec curve (Daniel: about 20% easier) moves someone up a level on what they already had, never down.
+    expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 10, exp: 21 });
+    expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
+    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
+  });
+
+  test("HP is 50 at level 1 and 10 more a level", () => {
+    expect(maxHp(1)).toBe(50);
+    expect(maxHp(3)).toBe(70);
+  });
+
+  test("dying takes half the EXP towards the next level and never a level", () => {
+    expect(deathPenalty({ level: 3, exp: 131 })).toEqual({ level: 3, exp: 66, lost: 65 });
+    expect(deathPenalty({ level: 2, exp: 0 })).toEqual({ level: 2, exp: 0, lost: 0 });
+  });
+
+  test("a monster above you takes 10% less from you a level, never under 20%, and hits 15% harder", () => {
+    expect(dealtMultiplier(1, 1)).toBe(1);
+    expect(dealtMultiplier(1, 3)).toBeCloseTo(0.8);
+    expect(dealtMultiplier(1, 20)).toBe(0.2);
+    expect(takenMultiplier(1, 3)).toBeCloseTo(1.3);
+    expect(takenMultiplier(5, 3)).toBe(1);
+  });
+
+  test("the portal shows the map's recommended levels", () => {
+    expect(recommendedLabel("plains1")).toBe("Lv. 1-3");
+    expect(recommendedLabel("forest1")).toBe("Lv. 10-15");
+  });
+
+  test("a portal warns you when its map's lowest recommended level is above yours", () => {
+    expect(tooLowFor(9, "forest1")).toBe(true);
+    expect(tooLowFor(10, "forest1")).toBe(false);
+    expect(tooLowFor(5, "plains3")).toBe(true);
+    expect(tooLowFor(6, "plains3")).toBe(false);
+    expect(tooLowFor(1, "plains1")).toBe(false);
+    expect(tooLowFor(1, "garden")).toBe(false);
+  });
+});
+
+describe("snails", () => {
+  test("6 plus 2 a person, at most 20", () => {
+    expect(monsterCount(1)).toBe(8);
+    expect(monsterCount(3)).toBe(12);
+    expect(monsterCount(20)).toBe(20);
+    expect(fieldWith().monsters).toHaveLength(8);
+  });
+
+  test("they spawn away from everyone", () => {
+    const field = fieldWith();
+    for (const m of field.monsters) expect(Math.hypot(m.x, m.z)).toBeGreaterThanOrEqual(5);
+  });
+
+  test("they wander and don't chase someone standing close by", () => {
+    const field = fieldWith();
+    const snail = only(field, { x: 2, z: 0 }, { restUntil: T0 });
+    run(field, 10_000);
+    expect(snail.chasing).toBeNull();
+  });
+
+  test("a hit makes it chase whoever hit it, slower than you walk, so you can get away", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = Math.PI / 2;
+    const snail = only(field, { x: 1.2, z: 0 });
+    me.input.attack = true;
+    run(field, HIT_AT_MS + STEP_MS);
+    me.input.attack = false;
+    expect(snail.chasing).toBe("me");
+    me.x = -6;
+    run(field, HIT_STUN_MS);
+    const before = snail.x;
+    run(field, 1000);
+    expect(before - snail.x).toBeCloseTo(MONSTERS["green-snail"].chaseSpeed, 1);
+    expect(MONSTERS["green-snail"].chaseSpeed).toBeLessThan(WALK_SPEED);
+  });
+
+  test("it gives up 5 seconds after you're more than 8 steps away, keeping its HP", () => {
+    const field = fieldWith();
+    const snail = only(field, { x: 0, z: 0 }, { chasing: "me", hp: 10 });
+    Object.assign(field.fighters.me, { x: 11, z: 9 });
+    const held = (ms: number) => {
+      for (let t = 0; t < ms; t += STEP_MS) {
+        Object.assign(snail, { x: 0, z: 0 });
+        run(field, STEP_MS);
+      }
+    };
+    held(GIVE_UP_MS - STEP_MS);
+    expect(snail.chasing).toBe("me");
+    held(2 * STEP_MS);
+    expect(snail.chasing).toBeNull();
+    expect(snail.hp).toBe(10);
+  });
+
+  test("a dead snail is replaced 4 seconds later", () => {
+    const field = fieldWith();
+    const before = field.monsters.length;
+    const me = field.fighters.me;
+    me.heading = 0;
+    const first = field.monsters[0];
+    Object.assign(first, { x: 0, z: 1, hp: 1, restUntil: Infinity, bornAt: -Infinity });
+    for (const m of field.monsters.slice(1)) Object.assign(m, { x: 10, z: -8, restUntil: Infinity });
+    me.input.attack = true;
+    const events = run(field, HIT_AT_MS + STEP_MS);
+    me.input.attack = false;
+    expect(ofKind(events, "kill")).toHaveLength(1);
+    expect(field.monsters).toHaveLength(before - 1);
+    run(field, RESPAWN_MS - STEP_MS);
+    expect(field.monsters).toHaveLength(before - 1);
+    run(field, 2 * STEP_MS);
+    expect(field.monsters).toHaveLength(before);
+    const fresh = field.monsters[field.monsters.length - 1];
+    expect(spawning(field, fresh)).toBe(true);
+    Object.assign(fresh, { x: me.x, z: me.z + 0.5 });
+    me.input.attack = true;
+    expect(ofKind(run(field, SWING_MS), "hit")).toHaveLength(0);
+    expect(me.hp).toBe(maxHp(1));
+    me.input.attack = false;
+    run(field, SPAWN_MS);
+    expect(spawning(field, fresh)).toBe(false);
+  });
+});
+
+describe("fighting", () => {
+  test("holding attack swings every 0.6 s, kills a green snail and gives 2 EXP", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 1 });
+    me.input.attack = true;
+    const swings = run(field, 2 * SWING_MS);
+    expect(ofKind(swings, "hit").map((hit) => hit.by)).toEqual(["me", "me"]);
+    const events = [...swings, ...run(field, 8000)];
+    const hits = ofKind(events, "hit");
+    expect(hits.length).toBeGreaterThanOrEqual(3);
+    for (const hit of hits) expect(hit.damage).toBeGreaterThanOrEqual(6);
+    for (const hit of hits) expect(hit.damage).toBeLessThanOrEqual(9);
+    expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id, exp: { me: 2 } }]);
+    expect(me.exp).toBe(2);
+  });
+
+  test("nothing behind you or out of reach is hit", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    only(field, { x: 0, z: -1 });
+    me.input.attack = true;
+    expect(ofKind(run(field, SWING_MS), "hit")).toHaveLength(0);
+    only(field, { x: 0, z: 1.6 });
+    expect(ofKind(run(field, SWING_MS), "hit")).toHaveLength(0);
+  });
+
+  test("bumping into a snail hurts and pushes you back a step, but your swing carries on, and it doesn't make the snail chase", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = Math.PI / 2;
+    const snail = only(field, { x: 3, z: 0 }, { damage: {} });
+    me.input.attack = true;
+    run(field, STEP_MS);
+    const started = me.swingAt;
+    expect(started).not.toBeNull();
+    snail.x = 0.4;
+    const events = run(field, STEP_MS);
+    const [hurt] = ofKind(events, "hurt");
+    expect(hurt.damage).toBeGreaterThanOrEqual(8);
+    expect(hurt.damage).toBeLessThanOrEqual(10);
+    expect(me.hp).toBe(50 - hurt.damage);
+    expect(me.x).toBeGreaterThan(-KNOCKBACK);
+    run(field, KNOCK_MS);
+    expect(me.x).toBeCloseTo(-KNOCKBACK, 5);
+    expect(me.swingAt).toBe(started);
+    expect(snail.chasing).toBeNull();
+    me.input.attack = false;
+    snail.x = me.x + 0.3;
+    expect(ofKind(run(field, BUMP_GUARD_MS - 2 * STEP_MS), "hurt")).toHaveLength(0);
+  });
+
+  test("while you swing you stay put, and the stick only turns you", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    only(field, { x: 6, z: 6 });
+    me.input.attack = true;
+    run(field, STEP_MS);
+    me.input.attack = false;
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    run(field, STEP_MS * 3);
+    expect({ x: me.x, z: me.z, walking: me.walking }).toEqual({ x: 0, z: 0, walking: false });
+    expect(me.heading).toBeCloseTo(Math.PI / 2);
+    run(field, SWING_MS);
+    expect(me.x).toBeGreaterThan(0);
+  });
+
+  test("locking on keeps you facing the snail whichever way you walk, until it's gone or far away", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 3 });
+    lockOn(field, "me", 999);
+    expect(me.lockedOn).toBeNull();
+    lockOn(field, "me", snail.id);
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    run(field, STEP_MS * 4);
+    expect(me.x).toBeGreaterThan(0);
+    expect(me.heading).toBeCloseTo(Math.atan2(snail.x - me.x, snail.z - me.z));
+    snail.x = LOCK_RANGE + 2;
+    run(field, STEP_MS);
+    expect(me.lockedOn).toBeNull();
+    lockOn(field, "me", snail.id);
+    lockOn(field, "me", null);
+    expect(me.lockedOn).toBeNull();
+  });
+
+  test("a locked-on snail in reach is the one you hit, and hitting one locks on unless auto-lock is off", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    const snail = only(field, { x: 0, z: 1 });
+    me.input.attack = true;
+    run(field, HIT_AT_MS + STEP_MS);
+    expect(me.lockedOn).toBe(snail.id);
+    const other = only(field, { x: 0, z: 1 });
+    setAutoLock(field, "me", false);
+    me.lockedOn = null;
+    run(field, SWING_MS + HIT_AT_MS);
+    expect(other.hitAt).toBeGreaterThan(0);
+    expect(me.lockedOn).toBeNull();
+    const behind = only(field, { x: 0, z: -1 });
+    lockOn(field, "me", behind.id);
+    expect(ofKind(run(field, SWING_MS), "hit").map((hit) => hit.monster)).toEqual([behind.id]);
+    setAutoLock(field, "nobody", true);
+    lockOn(field, "nobody", behind.id);
+  });
+
+  test("a locked-on snail that is still fading in can't be hit", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    const snail = only(field, { x: 0, z: 1 }, { bornAt: field.now });
+    lockOn(field, "me", snail.id);
+    me.input.attack = true;
+    expect(ofKind(run(field, HIT_AT_MS + STEP_MS), "hit")).toHaveLength(0);
+    expect(me.lockedOn).toBe(snail.id);
+  });
+
+  test("holding attack starts the next swing the moment the last one ends", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    only(field, { x: 6, z: 6 });
+    me.input.attack = true;
+    run(field, STEP_MS);
+    const first = field.now;
+    expect(me.swingAt).toBe(first);
+    run(field, SWING_MS);
+    expect(me.swingAt).toBe(first + SWING_MS);
+    me.input.attack = false;
+    run(field, SWING_MS);
+    expect(me.swingAt).toBeNull();
+  });
+
+  test("the stick walks you no faster than walking speed, whichever way it points", () => {
+    for (const stick of [{ x: 1, z: 0.5 }, { x: 1, z: 1 }, { x: 0.3, z: 0.4 }]) {
+      const field = fieldWith();
+      const me = field.fighters.me;
+      only(field, { x: 8, z: 8 });
+      steer(field, "me", { stick });
+      run(field, 1000);
+      expect(Math.hypot(me.x, me.z), JSON.stringify(stick)).toBeCloseTo(WALK_SPEED * Math.min(1, Math.hypot(stick.x, stick.z)), 5);
+    }
+  });
+
+  test("a bump on the step the portal wait would end keeps you in the field", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const pad = PLAINS.plains1.portals[0];
+    const snail = only(field, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z });
+    expect(ofKind(run(field, PORTAL_STAND_MS), "portal")).toHaveLength(0);
+    Object.assign(snail, { x: me.x + 0.4, z: me.z });
+    const events = run(field, STEP_MS);
+    expect(ofKind(events, "hurt")).toHaveLength(1);
+    expect(ofKind(events, "portal")).toHaveLength(0);
+  });
+
+  test("standing on the portal for 1.5 seconds takes you back, and a bump there starts the wait again", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const pad = PLAINS.plains1.portals[0];
+    only(field, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z });
+    expect(ofKind(run(field, PORTAL_STAND_MS - STEP_MS), "portal")).toHaveLength(0);
+    const snail = field.monsters[0];
+    Object.assign(snail, { x: me.x + 0.4, z: me.z });
+    run(field, STEP_MS);
+    Object.assign(snail, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z, push: null });
+    expect(ofKind(run(field, PORTAL_STAND_MS - 2 * STEP_MS), "portal")).toHaveLength(0);
+    expect(ofKind(run(field, 2 * STEP_MS), "portal")).toEqual([{ kind: "portal", fighter: "me", to: "garden" }]);
+    me.x = 0;
+    run(field, STEP_MS);
+    expect(me.portalSince).toBeNull();
+  });
+
+  test("HP never comes back by itself in a map", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    only(field, { x: 10, z: 8 });
+    me.hp = 40;
+    run(field, 60_000);
+    expect(me.hp).toBe(40);
+  });
+
+  test("a level up fills your HP", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.exp = 79;
+    me.hp = 10;
+    only(field, { x: 0, z: 1 }, { hp: 1 });
+    me.input.attack = true;
+    const events = run(field, SWING_MS);
+    expect(ofKind(events, "level")).toEqual([{ kind: "level", fighter: "me", level: 2 }]);
+    expect(me.hp).toBe(60);
+    expect(me.exp).toBe(1);
+  });
+
+  test("dying halves the EXP towards the next level and snails stop chasing", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.exp = 31;
+    me.hp = 3;
+    const snail = only(field, { x: 0.3, z: 0 }, { chasing: "me" });
+    const events = run(field, STEP_MS);
+    expect(ofKind(events, "died")).toEqual([{ kind: "died", fighter: "me", lost: 15 }]);
+    expect(me).toMatchObject({ dead: true, hp: 0, exp: 16 });
+    expect(snail.chasing).toBeNull();
+  });
+
+  test("EXP is shared by damage and the spoil goes to whoever did the most", () => {
+    const field = fieldWith(["a", "b"], 1);
+    const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 15, b: 8 } });
+    const a = field.fighters.a;
+    Object.assign(a, { x: 5, z: 4, heading: 0 });
+    Object.assign(field.fighters.b, { x: -8, z: -8 });
+    let spoils: FieldEvent[] = [];
+    let killedAt = { x: snail.x, z: snail.z };
+    for (let seed = 1; seed < 400 && spoils.length === 0; seed++) {
+      field.seed = seed;
+      const copy: Field = structuredClone(field);
+      copy.fighters.a.input.attack = true;
+      const events = run(copy, HIT_AT_MS + STEP_MS);
+      const kill = ofKind(events, "kill")[0];
+      expect(kill.exp).toEqual({ a: 2, b: 0 });
+      killedAt = { x: kill.x, z: kill.z };
+      spoils = ofKind(events, "spoil");
+    }
+    expect(spoils).toMatchObject([{ item: "green-snail-shell", to: "a", ...killedAt }]);
+  });
+
+  test("a green snail drops a Bronze sword about once in 3,000 kills, to whoever did the most damage", () => {
+    expect(PLAINS.plains1.gearDrop).toEqual({ id: "bronze-sword", chance: 1 / 3000 });
+    const field = fieldWith(["a", "b"], 1);
+    const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 15, b: 8 } });
+    Object.assign(field.fighters.a, { x: 5, z: 4, heading: 0 });
+    Object.assign(field.fighters.b, { x: -8, z: -8 });
+    let drops: FieldEvent[] = [];
+    let tries = 0;
+    for (let seed = 1; seed < 40_000 && drops.length === 0; seed++) {
+      tries = seed;
+      field.seed = seed;
+      const copy: Field = structuredClone(field);
+      copy.fighters.a.input.attack = true;
+      drops = ofKind(run(copy, HIT_AT_MS + STEP_MS), "gear");
+    }
+    expect(drops).toMatchObject([{ kind: "gear", item: "bronze-sword", to: "a", x: snail.x, z: snail.z }]);
+    expect(tries).toBeGreaterThan(10);
+  });
+
+  test("a better sword hits harder and armour takes Defence off a snail's touch", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, { sword: "steel-sword", helmet: "leather-cap", body: "padded-tunic" }));
+    const me = field.fighters.me;
+    only(field, { x: 0, z: 1 }, { hp: 999 });
+    me.input.attack = true;
+    const hits = ofKind(run(field, 6 * SWING_MS), "hit");
+    expect(hits.length).toBeGreaterThan(0);
+    for (const hit of hits) expect(hit.damage).toBeGreaterThanOrEqual(18);
+    me.input.attack = false;
+    const touches: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      Object.assign(me, { hp: 50, guardUntil: field.now, push: null, x: 0, z: 0 });
+      only(field, { x: 0, z: 0.3 });
+      touches.push(...ofKind(run(field, STEP_MS), "hurt").map((h) => h.damage));
+    }
+    expect(touches.length).toBeGreaterThan(0);
+    for (const d of touches) expect(d).toBeGreaterThanOrEqual(6);
+    for (const d of touches) expect(d).toBeLessThanOrEqual(8);
+  });
+
+  test("the phone predicts the same hits with gear as the room deals", () => {
+    const snail = { id: 3, kind: "green-snail" as const, hp: 999 };
+    const geared = { id: "me", level: 1, hp: 50, gear: { sword: "steel-sword", helmet: "leather-cap", body: "padded-tunic" } };
+    const bare = { id: "me", level: 1, hp: 50 };
+    expect(swordRoll(geared, snail)).toBeGreaterThanOrEqual(18);
+    expect(swordRoll(bare, snail)).toBeLessThanOrEqual(9);
+    expect(touchRoll(geared, snail)).toBe(Math.max(1, touchRoll(bare, snail) - 2));
+    expect(swordRoll({ ...bare, gear: { sword: "made-up" } }, snail)).toBe(swordRoll(bare, snail));
+  });
+
+  test("someone who died before the kill gets no EXP, no kill and no spoil from it", () => {
+    const field = fieldWith(["a", "b"], 1);
+    const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 8, b: 15 } });
+    Object.assign(field.fighters.a, { x: 5, z: 4, heading: 0 });
+    Object.assign(field.fighters.b, { x: -8, z: -8, dead: true, hp: 0 });
+    let spoils: FieldEvent[] = [];
+    for (let seed = 1; seed < 400 && spoils.length === 0; seed++) {
+      field.seed = seed;
+      const copy: Field = structuredClone(field);
+      copy.fighters.a.input.attack = true;
+      const events = run(copy, HIT_AT_MS + STEP_MS);
+      expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id }]);
+      expect(ofKind(events, "kill")[0].exp).toEqual({ a: MONSTERS["green-snail"].exp });
+      expect(pendingAfter(NOTHING_PENDING, events, "b")).toEqual(NOTHING_PENDING);
+      expect(copy.fighters.b.exp).toBe(0);
+      spoils = ofKind(events, "spoil");
+    }
+    expect(spoils).toMatchObject([{ item: "green-snail-shell", to: "a" }]);
+  });
+
+  test("steering changes only a living fighter's input", () => {
+    const field = fieldWith();
+    steer(field, "me", { attack: true });
+    expect(field.fighters.me.input).toEqual({ stick: null, walkTo: null, attack: true });
+    field.fighters.me.dead = true;
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    steer(field, "nobody", { attack: true });
+    expect(field.fighters.me.input.stick).toBeNull();
+  });
+
+  test("a fighter who leaves is dropped, and snails chasing them go back to wandering", () => {
+    const field = fieldWith(["me", "other"]);
+    const snail = only(field, { x: 3, z: 3 }, { chasing: "other" });
+    removeFighter(field, "other");
+    expect(Object.keys(field.fighters)).toEqual(["me"]);
+    expect(snail.chasing).toBeNull();
+  });
+
+  test("the same seed plays out the same on every device", () => {
+    const one = fieldWith(["me"], 42);
+    const two = fieldWith(["me"], 42);
+    for (const f of [one, two]) f.fighters.me.input.stick = { x: 1, z: 0.5 };
+    run(one, 8000);
+    run(two, 8000);
+    expect(one).toEqual(two);
+  });
+});
+
+describe("lag", () => {
+  const trusting = () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.reportsTouch = true;
+    return { field, me };
+  };
+
+  test("a phone that reports touches is only hurt by a snail it saw reach it", () => {
+    const { field, me } = trusting();
+    const snail = only(field, { x: 0.4, z: 0 });
+    expect(ofKind(run(field, TOUCH_TRUST_MS - STEP_MS), "hurt")).toHaveLength(0);
+    reportTouch(field, "me", snail.id);
+    const [hurt] = ofKind(run(field, STEP_MS), "hurt");
+    expect(hurt).toEqual({ kind: "hurt", fighter: "me", damage: touchRoll({ id: "me", level: 1, hp: 50 }, snail) });
+    expect(me.hp).toBe(50 - hurt.damage);
+  });
+
+  test("a snail the phone never saw reach it can't be reported, but one that stays on you hurts after a second anyway", () => {
+    const { field, me } = trusting();
+    const snail = only(field, { x: 5, z: 0 });
+    run(field, 500);
+    reportTouch(field, "me", snail.id);
+    expect(ofKind(run(field, STEP_MS), "hurt")).toHaveLength(0);
+    snail.x = 0.4;
+    expect(ofKind(run(field, TOUCH_TRUST_MS - STEP_MS), "hurt")).toHaveLength(0);
+    expect(ofKind(run(field, 2 * STEP_MS), "hurt")).toHaveLength(1);
+    expect(me.guardUntil).toBeGreaterThan(field.now);
+  });
+
+  test("a touch report is checked against where the snail was as far back as the phone sees", () => {
+    const { field } = trusting();
+    setRewind(field, "me", 300);
+    const snail = only(field, { x: 0.4, z: 0 });
+    run(field, 200);
+    snail.x = 3;
+    run(field, 200);
+    reportTouch(field, "me", snail.id);
+    expect(ofKind(run(field, STEP_MS), "hurt")).toHaveLength(1);
+  });
+
+  test("a swing hits the snail where the phone saw it, not where it has moved to since", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    const snail = only(field, { x: 0, z: 1 });
+    run(field, 400);
+    setRewind(field, "me", 400);
+    me.input.attack = true;
+    run(field, STEP_MS);
+    snail.z = 2.5;
+    const [hit] = ofKind(run(field, HIT_AT_MS), "hit");
+    expect(hit).toMatchObject({ monster: snail.id, by: "me" });
+  });
+
+  test("a swing that hits nothing says so, so the phone can take back its guess", () => {
+    const field = fieldWith();
+    field.fighters.me.input.attack = true;
+    only(field, { x: 6, z: 6 });
+    expect(ofKind(run(field, SWING_MS), "miss")).toEqual([{ kind: "miss", fighter: "me" }]);
+  });
+
+  test("with 150 ms of lag each way, a swing at a snail in reach on the phone lands in the room, from where the phone showed you", () => {
+    // The room's copy of you trails the phone by the lag; the snails it rewinds, you it didn't (Daniel, 4 Dec).
+    const lag = 150;
+    const trailing = WALK_SPEED * (lag / 1000) * 2;
+    for (const edge of [0.2, 0.5, 0.9]) {
+      const field = fieldWith();
+      const me = field.fighters.me;
+      me.heading = 0;
+      me.z = -trailing;
+      const snail = only(field, { x: 0, z: SWORD_REACH * edge });
+      run(field, 400);
+      setRewind(field, "me", 2 * lag);
+      claimAim(field, "me", { x: 0, z: 0, heading: 0 });
+      me.input.attack = true;
+      const events = run(field, HIT_AT_MS + STEP_MS);
+      expect(ofKind(events, "hit").map((h) => h.monster)).toEqual([snail.id]);
+      expect(field.refused).toEqual([]);
+    }
+  });
+
+  test("an aim further from the room's copy than the slack is ignored and logged: the swing comes from the room's copy", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    only(field, { x: 0, z: 6 });
+    claimAim(field, "me", { x: 0, z: 6 - 0.5, heading: 0 });
+    me.input.attack = true;
+    expect(ofKind(run(field, HIT_AT_MS + STEP_MS), "miss")).toHaveLength(1);
+    expect(field.refused.join("\n")).toMatch(/over 1\.5[\s\S]*nothing in reach/);
+  });
+
+  test("how far back the room looks is capped", () => {
+    const field = fieldWith();
+    setRewind(field, "me", 5000);
+    expect(field.fighters.me.rewind).toBe(MAX_REWIND_MS);
+    setRewind(field, "me", Number.NaN);
+    expect(field.fighters.me.rewind).toBe(MAX_REWIND_MS);
+  });
+
+  test("a swing led by the phone's round trip lands that much sooner, so the answer is back by the hit frame", () => {
+    const plain = fieldWith();
+    only(plain, { x: 0, z: 1 });
+    plain.fighters.me.input.attack = true;
+    expect(ofKind(run(plain, HIT_AT_MS), "hit")).toHaveLength(0);
+    expect(ofKind(run(plain, STEP_MS), "hit")).toHaveLength(1);
+
+    const led = fieldWith();
+    const me = led.fighters.me;
+    only(led, { x: 0, z: 1 });
+    setLead(led, "me", 200);
+    me.input.attack = true;
+    run(led, STEP_MS);
+    const started = me.swingAt;
+    expect(ofKind(run(led, HIT_AT_MS - 200 - STEP_MS), "hit")).toHaveLength(0);
+    expect(ofKind(run(led, STEP_MS), "hit")).toHaveLength(1);
+    expect(me.swingAt).toBe(started);
+    me.input.attack = false;
+    run(led, SWING_MS - HIT_AT_MS + 200 - STEP_MS);
+    expect(me.swingAt).toBe(started);
+    run(led, STEP_MS);
+    expect(me.swingAt).toBeNull();
+  });
+
+  test("holding attack with a lead keeps one swing every 0.8 s", () => {
+    const field = fieldWith();
+    only(field, { x: 0, z: 1 }, { hp: 10_000 });
+    setLead(field, "me", 250);
+    field.fighters.me.input.attack = true;
+    const landed: number[] = [];
+    for (let step = 0; step < (4 * SWING_MS) / STEP_MS; step++) {
+      const events = run(field, STEP_MS);
+      if (ofKind(events, "hit").length + ofKind(events, "miss").length > 0) landed.push(field.now - T0);
+    }
+    expect(landed).toEqual([150, 150 + SWING_MS, 150 + 2 * SWING_MS, 150 + 3 * SWING_MS]);
+  });
+
+  test("a led swing looks back only as far as the phone draws behind, not the round trip it already made up", () => {
+    const lead = 250;
+    const swingWith = (movedBeforeSwing: number) => {
+      const field = fieldWith();
+      const me = field.fighters.me;
+      me.heading = 0;
+      const snail = only(field, { x: 0, z: 1 });
+      run(field, 600 - movedBeforeSwing);
+      snail.z = 2.5;
+      run(field, movedBeforeSwing);
+      setRewind(field, "me", 400);
+      setLead(field, "me", lead);
+      me.input.attack = true;
+      return run(field, STEP_MS + HIT_AT_MS - lead);
+    };
+    expect(ofKind(swingWith(0), "hit")).toHaveLength(1);
+    expect(ofKind(swingWith(200), "miss")).toHaveLength(1);
+  });
+
+  test("the lead is capped so a swing always keeps some windup in the room", () => {
+    const field = fieldWith();
+    setLead(field, "me", 5000);
+    expect(field.fighters.me.lead).toBe(MAX_LEAD_MS);
+    expect(MAX_LEAD_MS).toBeLessThan(HIT_AT_MS);
+    setLead(field, "me", Number.NaN);
+    expect(field.fighters.me.lead).toBe(MAX_LEAD_MS);
+    setLead(field, "me", -40);
+    expect(field.fighters.me.lead).toBe(0);
+  });
+
+  test("a hit says how much HP the snail has left, so its bar can drop with the number", () => {
+    const field = fieldWith();
+    const snail = only(field, { x: 0, z: 1 });
+    field.fighters.me.input.attack = true;
+    const [hit] = ofKind(run(field, HIT_AT_MS + STEP_MS), "hit");
+    expect(hit.left).toBe(snail.hp);
+    expect(hit.left).toBe(MONSTERS["green-snail"].hp - hit.damage);
+  });
+
+  test("the damage a swing does is the one the phone works out for itself", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 1 });
+    const expected = swordRoll(me, snail);
+    me.input.attack = true;
+    const [hit] = ofKind(run(field, HIT_AT_MS + STEP_MS), "hit");
+    expect(hit.damage).toBe(expected);
+  });
+
+  test("a hit snail holds still for the hit-stop, then slides the full knockback", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 1 });
+    me.input.attack = true;
+    run(field, HIT_AT_MS + STEP_MS);
+    expect(snail.hitAt).toBe(field.now);
+    me.input.attack = false;
+    expect(snail.z).toBe(1);
+    run(field, STEP_MS);
+    expect(snail.z - 1).toBeCloseTo((HIT_KNOCKBACK * (2 * STEP_MS - HIT_STOP_MS)) / KNOCK_MS, 5);
+    run(field, KNOCK_MS);
+    expect(snail.z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
+  });
+
+  test("one slide step waits out the hit-stop before moving", () => {
+    const push = knockFor({ x: 0, z: 0 }, { x: 0, z: 1 }, 0, 1, 50);
+    const first = slideStep({ x: 0, z: 1 }, push, 0.05);
+    expect(first.at).toEqual({ x: 0, z: 1 });
+    if (!first.push) throw new Error("the push ended early");
+    const second = slideStep(first.at, first.push, 0.1);
+    expect(second.at.z).toBeCloseTo(1.5, 5);
+    if (!second.push) throw new Error("the push ended early");
+    expect(slideStep(second.at, second.push, 1).push).toBeNull();
+  });
+});
+
+describe("what Convex accepts", () => {
+  const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
+
+  test("a fair minute of kills is taken as sent", () => {
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 60, kills: 30, spoils: { "green-snail-shell": 1 }, died: false }, T0 + 60_000);
+    expect(after).toMatchObject({ level: 1, exp: 60, kills: 30, gained: 60, spoils: { "green-snail-shell": 1 } });
+    expect(acceptClaim("plains1", { ...saved, exp: 30 }, { batch: 1, exp: 60, kills: 30, spoils: {}, died: false }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10 });
+  });
+
+  test("more kills than the map could give in the time are cut to what it could", () => {
+    const after = acceptClaim("plains1", { ...saved, credit: 0 }, { batch: 1, exp: 9999, kills: 9999, spoils: { "green-snail-shell": 9999 }, died: false }, T0 + 30_000);
+    expect(after.kills).toBe(PLAINS.plains1.maxKillsPerMinute / 2);
+    expect(after.gained).toBe(60);
+    expect(after.spoils).toEqual({ "green-snail-shell": 30 });
+  });
+
+  test("credit stops building after 10 minutes", () => {
+    const after = acceptClaim("plains1", { ...saved, credit: 0 }, { batch: 1, exp: 99_999, kills: 99_999, spoils: {}, died: false }, T0 + 3_600_000);
+    expect(after.kills).toBe(600);
+  });
+
+  test("a death in the batch takes half of what's left towards the next level", () => {
+    const after = acceptClaim("plains1", { ...saved, exp: 20 }, { batch: 1, exp: 10, kills: 5, spoils: {}, died: true }, T0 + 60_000);
+    expect(after).toMatchObject({ level: 1, exp: 15, lost: 15 });
+  });
+
+  test("leaving early costs no EXP any more: an older app's fled claim is saved in full (Daniel, 4 Dec)", () => {
+    const fled = { batch: 1, kills: 5, spoils: {}, died: false, fled: true };
+    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 0, kills: 0 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 40, lost: 0 });
+    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 10 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 50, lost: 0 });
+    expect(acceptClaim("plains1", { ...saved, exp: 70 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10, lost: 0 });
+  });
+
+  test("unknown spoils are dropped", () => {
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 2, kills: 1, spoils: { "gold-bar": 5 } as Partial<Record<SpoilId, number>>, died: false }, T0 + 60_000);
+    expect(after.spoils).toEqual({});
+  });
+});
+
+describe("what Convex accepts for dropped gear", () => {
+  const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
+
+  test("no more swords than kills, and only gear a monster can drop", () => {
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, gear: { "bronze-sword": 5, "steel-plate": 1 }, died: false }, T0 + 60_000);
+    expect(after.gear).toEqual({ "bronze-sword": 2 });
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0 + 60_000).gear).toEqual({});
+  });
+});
+
+describe("when the phone saves", () => {
+  const kill = (exp: Record<string, number>): FieldEvent => ({ kind: "kill", monster: 1, monsterKind: "green-snail", x: 0, z: 0, exp });
+
+  test("it adds up its own kills, EXP and spoils, and ignores other people's", () => {
+    const events: FieldEvent[] = [
+      kill({ me: 2 }),
+      kill({ other: 2 }),
+      { kind: "spoil", item: "green-snail-shell", to: "me", x: 0, z: 0 },
+      { kind: "spoil", item: "green-snail-shell", to: "other", x: 0, z: 0 },
+      { kind: "hurt", fighter: "me", damage: 4 },
+    ];
+    expect(pendingAfter(NOTHING_PENDING, events, "me")).toEqual({ exp: 2, kills: 1, killsBy: { "green-snail": 1 }, spoils: { "green-snail-shell": 1 }, gear: {}, potions: {}, levelled: false, died: false, fled: false });
+  });
+
+  test("it keeps the swords dropped for it", () => {
+    const events: FieldEvent[] = [
+      { kind: "gear", item: "bronze-sword", to: "me", x: 0, z: 0 },
+      { kind: "gear", item: "bronze-sword", to: "other", x: 0, z: 0 },
+    ];
+    expect(pendingAfter(NOTHING_PENDING, events, "me").gear).toEqual({ "bronze-sword": 1 });
+  });
+
+  test("a level up or a death saves at once; kills wait for the minute", () => {
+    expect(saveDue(pendingAfter(NOTHING_PENDING, [{ kind: "level", fighter: "me", level: 2 }], "me"), T0, T0)).toBe(true);
+    expect(saveDue(pendingAfter(NOTHING_PENDING, [{ kind: "died", fighter: "me", lost: 3 }], "me"), T0, T0)).toBe(true);
+    const killed = pendingAfter(NOTHING_PENDING, [kill({ me: 2 })], "me");
+    expect(saveDue(killed, T0, T0 + CHECKPOINT_MS - 1)).toBe(false);
+    expect(saveDue(killed, T0, T0 + CHECKPOINT_MS)).toBe(true);
+    expect(saveDue(NOTHING_PENDING, T0, T0 + 10 * CHECKPOINT_MS)).toBe(false);
+  });
+});
+
+describe("quests", () => {
+  test("kills count toward accepted quests for their own monster only, and a quest finishes once", () => {
+    expect(questsAfterKills({}, { "green-snail": 5 }, 1)).toEqual({ quests: {}, finished: [] });
+    const started = { "snail-trouble": { kills: 10, acceptedAt: 1 } };
+    expect(questsAfterKills(started, {}, 2)).toEqual({ quests: started, finished: [] });
+    expect(questsAfterKills(started, { "blue-snail": 9 }, 2)).toEqual({ quests: started, finished: [] });
+    expect(questsAfterKills(started, { "green-snail": 1 }, 2)).toEqual({ quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } }, finished: [] });
+    const done = questsAfterKills(started, { "green-snail": 5 }, 3);
+    expect(done).toEqual({ quests: { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 3 } }, finished: ["snail-trouble"] });
+    expect(questsAfterKills(done.quests, { "green-snail": 4 }, 4).finished).toEqual([]);
+    expect(isQuestId("snail-trouble")).toBe(true);
+    expect(isQuestId("toString")).toBe(false);
+    expect(isQuestId(5)).toBe(false);
+  });
+
+  test("every map has a first quest and a follow-up for twice the kills and three times the coins", () => {
+    for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
+      const [first, next] = questsOn(map);
+      expect(questsOn(map)).toHaveLength(2);
+      expect(questBefore(next)).toBe(first);
+      expect(questTargets(next)).toEqual(questTargets(first).map(([kind, count]) => [kind, 2 * count]));
+      expect(questCount(next)).toBe(2 * questCount(first));
+      expect(QUESTS[next].coins).toBe(3 * QUESTS[first].coins);
+      for (const [kind] of questTargets(first)) expect(PLAINS[map].monsters).toContain(kind);
+    }
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 9 });
+    expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
+    expect(questGoal("stumped")).toBe("Beat 10 stumps in The Plains 3");
+  });
+
+  test("quest EXP is a tenth (first) or a fifth (follow-up) of the bar at the map's lowest recommended level", () => {
+    expect(questExp("snail-trouble")).toBe(8);
+    expect(questExp("more-snail-trouble")).toBe(16);
+    expect(questExp("feeling-blue")).toBe(Math.round(expToNext(3) / 10));
+    expect(questExp("still-feeling-blue")).toBe(Math.round(expToNext(3) / 5));
+    expect(questExp("stumped")).toBe(50);
+    expect(questExp("still-stumped")).toBe(99);
+    expect(questExp("into-the-woods")).toBe(213);
+    expect(questExp("deeper-into-the-woods")).toBe(426);
+    for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
+  });
+
+  test("a follow-up opens once its first quest is done", () => {
+    expect(questOpen("snail-trouble", {})).toBe(true);
+    expect(questOpen("more-snail-trouble", {})).toBe(false);
+    expect(questOpen("more-snail-trouble", { "snail-trouble": { kills: 3, acceptedAt: 1 } })).toBe(false);
+    expect(questOpen("more-snail-trouble", { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } })).toBe(true);
+  });
+
+  test("a signpost's mark is gold until accepted, grey until done, gold for the follow-up, then gone", () => {
+    expect(questMark({}, "plains1")).toBe("gold");
+    expect(questMark({ "snail-trouble": { kills: 3, acceptedAt: 1 } }, "plains1")).toBe("grey");
+    expect(questMark({ "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } }, "plains1")).toBe("gold");
+    const both = { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 }, "more-snail-trouble": { kills: 5, acceptedAt: 3 } };
+    expect(questMark(both, "plains1")).toBe("grey");
+    expect(questMark({ ...both, "more-snail-trouble": { kills: 24, acceptedAt: 3, doneAt: 4 } }, "plains1")).toBeNull();
+    expect(questMark(both, "plains2")).toBe("gold");
+  });
+});
+
+describe("The Plains 2 and 3", () => {
+  test("monsters have the agreed numbers, and every spoil sells for 2 coins", () => {
+    expect(MONSTERS["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 4 });
+    expect(MONSTERS["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 7 });
+    expect(MONSTERS.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 12 });
+    expect(MONSTERS.stump.chaseSpeed).toBeLessThan(MONSTERS["green-snail"].chaseSpeed);
+    for (const id of ["green-snail-shell", "blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(2);
+    for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
+  });
+
+  test("each map's monsters, recommended levels and sword drop", () => {
+    expect(PLAINS.plains2).toMatchObject({ recommended: [3, 6], gearDrop: { id: "iron-sword", chance: 1 / 3000 } });
+    expect(new Set(PLAINS.plains2.monsters)).toEqual(new Set(["blue-snail", "red-snail"]));
+    expect(PLAINS.plains3).toMatchObject({ recommended: [6, 9], gearDrop: { id: "steel-sword", chance: 1 / 3000 } });
+    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump"]));
+    expect(recommendedLabel("plains2")).toBe("Lv. 3-6");
+    expect(isPlainsMap("plains3")).toBe(true);
+  });
+
+  test("edge portals join the maps both ways, and each map's signpost, near where you arrive, has that map's own quests", () => {
+    expect(PLAINS.plains1.portals.map((p) => p.to)).toEqual(["garden", "plains2"]);
+    expect(PLAINS.plains2.portals.map((p) => p.to)).toEqual(["plains1", "plains3"]);
+    for (const map of PLAINS_MAPS) {
+      const sign = PLAINS[map].signpost;
+      expect(sign?.quests).toBe(map);
+      expect(sign && Math.hypot(sign.x - PLAINS[map].start.x, sign.z - PLAINS[map].start.z)).toBeLessThan(3.5);
+    }
+  });
+
+  test("you arrive beside the portal you came through, not on it", () => {
+    const back = arrivalSpot("plains2", "plains3");
+    const portal = PLAINS.plains2.portals.find((p) => p.to === "plains3") ?? { x: Infinity, z: Infinity };
+    const gap = Math.hypot(back.x - portal.x, back.z - portal.z);
+    expect(gap).toBeGreaterThan(1);
+    expect(gap).toBeLessThan(2.5);
+    expect(arrivalSpot("plains2", "garden")).toEqual(PLAINS.plains2.start);
+    expect(arrivalSpot("plains1", undefined)).toEqual(PLAINS.plains1.start);
+  });
+
+  test("a kill in The Plains 2 counts by kind, and Convex keeps only kinds that live in that map", () => {
+    const events: FieldEvent[] = [
+      { kind: "kill", monster: 1, monsterKind: "blue-snail", x: 0, z: 0, exp: { me: 4 } },
+      { kind: "kill", monster: 2, monsterKind: "red-snail", x: 0, z: 0, exp: { me: 7 } },
+      { kind: "kill", monster: 3, monsterKind: "blue-snail", x: 0, z: 0, exp: { me: 4 } },
+    ];
+    expect(pendingAfter(NOTHING_PENDING, events, "me")).toMatchObject({ kills: 3, exp: 15, killsBy: { "blue-snail": 2, "red-snail": 1 } });
+    const saved = { level: 3, exp: 0, credit: 40, creditAt: T0, batch: 0 };
+    const after = acceptClaim("plains2", saved, { batch: 1, exp: 15, kills: 3, killsBy: { "blue-snail": 2, "red-snail": 5, stump: 1 }, spoils: {}, died: false }, T0);
+    expect(after.killsBy).toEqual({ "blue-snail": 2, "red-snail": 1 });
+    expect(after.gained).toBe(15);
+    expect(acceptClaim("plains2", saved, { batch: 1, exp: 15, kills: 3, spoils: {}, died: false }, T0).killsBy).toEqual({});
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0).killsBy).toEqual({ "green-snail": 2 });
+  });
+
+  test("a map's EXP cap follows its own monsters, and only its own sword drops", () => {
+    const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(4);
+    expect(acceptClaim("plains3", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(24);
+    expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
+  });
+
+  test("a stump hits harder and a Plains 3 kill can drop a Steel sword", () => {
+    const field = newField("plains3", T0, 3);
+    addFighter(field, newFighter("me", { level: 7, exp: 0 }, { x: 0, z: 0 }, T0));
+    only(field, { x: 0, z: 1 }, { kind: "stump", hp: 1 });
+    Object.assign(field.fighters.me, { heading: 0 });
+    let drops: FieldEvent[] = [];
+    for (let i = 0; i < 6000 && drops.length === 0; i++) {
+      const copy = structuredClone(field);
+      copy.seed = i;
+      copy.fighters.me.input.attack = true;
+      drops = ofKind(run(copy, HIT_AT_MS + STEP_MS), "gear");
+    }
+    expect(drops[0]).toMatchObject({ item: "steel-sword", to: "me" });
+  });
+});
+
+describe("one walking step", () => {
+  test("follows the stick at walking speed, stays on the map, and ignores a stick inside the dead zone", () => {
+    expect(walkStep({ x: 0, z: 0 }, { x: 0.05, z: 0 }, 0.05)).toBeNull();
+    expect(walkStep({ x: 0, z: 0 }, { x: 1, z: 0 }, 1)?.x).toBeCloseTo(WALK_SPEED);
+    expect(walkStep({ x: 0, z: 0 }, { x: 0, z: 1 }, 1000)?.z).toBeLessThan(1000);
+  });
+});
+
+describe("potions", () => {
+  const withPotions = (red: number) => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, undefined, { "red-potion": red }));
+    only(field, { x: 10, z: 8 });
+    return { field, me: field.fighters.me };
+  };
+
+  test("a red potion heals 30 HP, never past your most, and counts down", () => {
+    const { field, me } = withPotions(3);
+    me.hp = 5;
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "red-potion", healed: 30, left: 2 }]);
+    expect(me.hp).toBe(35);
+    run(field, DRINK_GAP_MS);
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "red-potion", healed: maxHp(1) - 35, left: 1 }]);
+    expect(me.hp).toBe(maxHp(1));
+    expect(me.potions).toEqual({ "red-potion": 1 });
+  });
+
+  test("half a second between drinks, and none at full HP, when dead or with none left", () => {
+    const { field, me } = withPotions(1);
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+    me.hp = 1;
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(1);
+    me.hp = 1;
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+    run(field, DRINK_GAP_MS);
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+    expect(me.hp).toBe(1);
+    const other = withPotions(5);
+    other.me.hp = 0;
+    other.me.dead = true;
+    askDrink(other.field, "me", "red-potion");
+    expect(ofKind(run(other.field, STEP_MS), "drink")).toHaveLength(0);
+  });
+
+  test("a blue potion does nothing until there is MP", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, undefined, { "blue-potion": 4 }));
+    field.fighters.me.hp = 1;
+    askDrink(field, "me", "blue-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+  });
+
+  test("drinking keeps you walking", () => {
+    const { field, me } = withPotions(2);
+    me.hp = 10;
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    askDrink(field, "me", "red-potion");
+    run(field, 500);
+    expect(me.hp).toBe(40);
+    expect(me.x).toBeGreaterThan(0.5);
+  });
+
+  test("potions drunk go in the next save, and alone they wait for the checkpoint", () => {
+    const drank = pendingAfter(NOTHING_PENDING, [{ kind: "drink", fighter: "me", potion: "red-potion", healed: 50, left: 4 }, { kind: "drink", fighter: "b", potion: "red-potion", healed: 50, left: 4 }], "me");
+    expect(drank.potions).toEqual({ "red-potion": 1 });
+    expect(saveDue(drank, T0, T0 + CHECKPOINT_MS - 1)).toBe(false);
+    expect(saveDue(drank, T0, T0 + CHECKPOINT_MS)).toBe(true);
+  });
+
+  test("Convex keeps only known potions, as whole counts", () => {
+    const saved = { level: 1, exp: 0, credit: 100, creditAt: T0, batch: 0 };
+    const after = acceptClaim("plains1", saved, { batch: 1, exp: 0, kills: 0, spoils: {}, potions: JSON.parse('{"red-potion":2.7,"gold-potion":3}') as Potions, died: false }, T0);
+    expect(after.potions).toEqual({ "red-potion": 2 });
+  });
+});
+
+describe("The Forest 1", () => {
+  test("the mushroom and the slime have the agreed numbers, and their spoils sell for 2 coins", () => {
+    expect(MONSTERS.mushroom).toMatchObject({ level: 13, hp: 220, touch: { min: 28, max: 33 }, gait: "hop" });
+    expect(MONSTERS.slime).toMatchObject({ level: 15, hp: 300, touch: { min: 34, max: 40 }, gait: "bounce" });
+    expect(spoilPrice("mushroom-cap")).toBe(2);
+    expect(spoilPrice("slime-gel")).toBe(2);
+    expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
+  });
+
+  test("it is reached from The Plains 3's far portal, recommends Lv. 10-15 and drops no sword", () => {
+    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
+    expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3"]);
+    expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [10, 15], gearDrop: null });
+    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
+    expect(PLAINS.forest1.signpost?.quests).toBe("forest1");
+    expect(isPlainsMap("forest1")).toBe(true);
+  });
+
+  test("it is really hard at Lv. 10: a slime takes half your hits and hits 75% harder", () => {
+    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.5);
+    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.75);
+    expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(0.7);
+    expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1.45);
+    const me = { id: "me", level: 10, hp: maxHp(10) };
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(34 * 1.75));
+  });
+
+  test("about three quarters of an hour a level from 10 to 15, from the kill rate the design assumes", () => {
+    const perKill = (2 * MONSTERS.mushroom.exp + MONSTERS.slime.exp) / 3;
+    const killsPerHour = (level: number) => 200 + 40 * (level - 10);
+    const hours = [10, 11, 12, 13, 14].map((level) => expToNext(level) / (perKill * killsPerHour(level)));
+    for (const h of hours) {
+      expect(h).toBeGreaterThan(0.4);
+      expect(h).toBeLessThan(1.4);
+    }
+    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeGreaterThan(0.65);
+    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeLessThan(1.2);
+  });
+
+  test("a mushroom hops: it moves only in the air, as far on average as gliding, and lands", () => {
+    const paces = Array.from({ length: 900 }, (_, t) => gaitPace("mushroom", 4, t));
+    expect(paces.some((pace) => pace === 0)).toBe(true);
+    expect(paces.reduce((a, b) => a + b, 0) / paces.length).toBeCloseTo(1, 1);
+    expect(gaitPace("green-snail", 4, 123)).toBe(1);
+    expect(gaitPace("slime", 4, 123)).toBe(1);
+    const lifts = Array.from({ length: 900 }, (_, t) => gaitLift("mushroom", 4, t));
+    expect(Math.max(...lifts)).toBeGreaterThan(0.99);
+    expect(lifts.filter((lift) => lift === 0).length).toBeGreaterThan(300);
+    expect(gaitLift("mushroom", 4, -50)).toBeGreaterThanOrEqual(0);
+  });
+
+  test("a slime bounces in place and a snail doesn't", () => {
+    const lifts = Array.from({ length: 640 }, (_, t) => gaitLift("slime", 2, t));
+    expect(Math.max(...lifts)).toBeGreaterThan(0.99);
+    expect(Math.min(...lifts)).toBeLessThan(0.01);
+    expect(gaitLift("stump", 2, 300)).toBe(0);
+  });
+
+  test("a chasing mushroom stops between hops and still catches up", () => {
+    const field = newField("forest1", T0, 3);
+    addFighter(field, newFighter("me", { level: 10, exp: 0 }, { x: 0, z: 0 }, T0));
+    const shroom = only(field, { x: 0, z: 5 }, { kind: "mushroom", hp: MONSTERS.mushroom.hp, chasing: "me" });
+    const seen: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      run(field, STEP_MS);
+      seen.push(shroom.z);
+    }
+    const still = seen.filter((z, i) => i > 0 && z === seen[i - 1]).length;
+    expect(still).toBeGreaterThan(5);
+    expect(shroom.z).toBeLessThan(5 - 1);
+  });
+
+  test("a slime does not split when it dies, and nothing drops a sword in the forest", () => {
+    const field = newField("forest1", T0, 3);
+    addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: 0, z: 0 }, T0));
+    only(field, { x: 0, z: 1 }, { kind: "slime", hp: 1 });
+    Object.assign(field.fighters.me, { heading: 0 });
+    let gear = 0;
+    for (let i = 0; i < 400; i++) {
+      const copy = structuredClone(field);
+      copy.seed = i;
+      copy.fighters.me.input.attack = true;
+      const events = run(copy, HIT_AT_MS + STEP_MS);
+      expect(ofKind(events, "kill")).toHaveLength(1);
+      expect(copy.monsters.filter((m) => m.kind === "slime")).toHaveLength(0);
+      gear += ofKind(events, "gear").length;
+    }
+    expect(gear).toBe(0);
+  });
+
+  test("the forest's claim caps EXP at a slime's 30 a kill and refuses swords", () => {
+    const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
+    const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "steel-sword": 1 }, died: false }, T0);
+    expect(after.gained).toBe(90);
+    expect(after.gear).toEqual({});
+    expect(after.killsBy).toEqual({ mushroom: 2, slime: 1 });
+    expect(after.spoils).toEqual({ "mushroom-cap": 1 });
+  });
+
+  test("a two-kind quest counts each kind to its own goal, and finishes when both are met", () => {
+    expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
+    expect(questCount("into-the-woods")).toBe(15);
+    expect(QUESTS["into-the-woods"].coins).toBe(20);
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 60 });
+    const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
+    const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 }, 2);
+    expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, finished: [] });
+    expect(questsAfterKills(some.quests, { mushroom: 3 }, 3).quests["into-the-woods"]).toEqual(some.quests["into-the-woods"]);
+    const done = questsAfterKills(some.quests, { slime: 4 }, 4);
+    expect(done.finished).toEqual(["into-the-woods"]);
+    expect(done.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1, doneAt: 4 });
+  });
+
+  test("quest progress adds kills not yet saved, per kind, and reads as one line", () => {
+    expect(questProgress("into-the-woods", undefined, {})).toBeNull();
+    const going = { kills: 7, killsBy: { mushroom: 6, slime: 1 }, acceptedAt: 1 };
+    const progress = questProgress("into-the-woods", going, { mushroom: 9, slime: 1 });
+    expect(progress).toEqual({ mushroom: 10, slime: 2 });
+    expect(progressTotal(progress ?? {})).toBe(12);
+    expect(questProgressText("into-the-woods", progress ?? {})).toBe("10 / 10 mushrooms, 2 / 5 slimes");
+    expect(questProgress("into-the-woods", { kills: 0, acceptedAt: 1 }, {})).toEqual({ mushroom: 0, slime: 0 });
+    expect(questProgress("into-the-woods", { ...going, doneAt: 2 }, {})).toEqual({ mushroom: 10, slime: 5 });
+    expect(questProgress("snail-trouble", { kills: 4, acceptedAt: 1 }, { "green-snail": 2, mushroom: 5 })).toEqual({ "green-snail": 6 });
+    expect(questProgressText("snail-trouble", { "green-snail": 6 })).toBe("6 / 12 green snails");
+    expect(questProgressText("snail-trouble", {})).toBe("0 / 12 green snails");
+  });
+
+  test("the signpost by The Plains 3's far portal shows a gold mark for the forest quests until accepted", () => {
+    expect(questMark({}, "forest1")).toBe("gold");
+    expect(questMark({ "into-the-woods": { kills: 1, acceptedAt: 1 } }, "forest1")).toBe("grey");
+    expect(questOpen("deeper-into-the-woods", {})).toBe(false);
+  });
+});
+
+describe("teleporting from the World map (Daniel, 4 Dec)", () => {
+  test("is refused for 6 s after a snail last hurt you, and to the defeated", () => {
+    expect(mayTeleport({ dead: false, hurtAt: null }, 0)).toBe(true);
+    expect(mayTeleport({ dead: false, hurtAt: 10_000 }, 10_000 + TELEPORT_CALM_MS - 1)).toBe(false);
+    expect(mayTeleport({ dead: false, hurtAt: 10_000 }, 10_000 + TELEPORT_CALM_MS)).toBe(true);
+    expect(mayTeleport({ dead: true, hurtAt: null }, 0)).toBe(false);
+  });
+});

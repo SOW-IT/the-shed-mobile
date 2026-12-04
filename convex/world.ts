@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { isPlainsMap } from "../shared/plains";
 import {
   ASK_MS,
   CHAT_LOG_SIZE,
@@ -96,6 +97,8 @@ import { handOnIn, heldRoomOf, mahjongMoved, mahjongSit, mahjongStood } from "./
 import { IN_APP_MS, IN_APP_SCAN } from "../shared/appPresence";
 import { appPresenceOf } from "./presence";
 import { giveStarterSeeds } from "./farmData";
+import { byFountain, walkStaysByFountain } from "../shared/plainsFountain";
+import { restAt } from "./plainsRest";
 
 // Shed World, the Garden. See docs/adr/0021-shed-world-garden-without-gl.md for the write budget.
 // Every mutation writes at most the caller's own state row, plus their
@@ -150,6 +153,13 @@ const stateOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
     .query("worldState")
     .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
     .unique();
+
+export const fountainArrival = async (ctx: Ctx, email: string, now: number) => {
+  const member = await memberByEmail(ctx, email);
+  if (!member || placeOf(member) !== WORLD_PLACE) return null;
+  const state = await stateOf(ctx, member._id);
+  return state && byFountain(WORLD_PLACE, { x: state.toX, z: state.toZ }) ? Math.max(now, posAt(state, now).arrivesAt) : null;
+};
 
 const pingOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
   ctx.db
@@ -315,10 +325,10 @@ const addChatLine = async (ctx: MutationCtx, speaker: Speaker, line: ChatLine, n
   for (const row of lines.slice(CHAT_ROOM_CAP)) await ctx.db.delete("worldChat", row._id);
 };
 
-const joinedLine = (member: Doc<"worldMembers">): ChatLine => ({
-  text: isPrivatePlace(placeOf(member)) ? "came in" : JOINED_WORLD,
-  kind: "join",
-});
+const joinedLine = (member: Doc<"worldMembers">): ChatLine => {
+  const place = placeOf(member);
+  return { text: isPrivatePlace(place) ? "came in" : isPlainsMap(place) ? `came to ${PLACE_TITLES[place]}` : JOINED_WORLD, kind: "join" };
+};
 
 const ballOf = (ctx: Ctx, roomId: Id<"worldRooms">) =>
   ctx.db
@@ -369,6 +379,7 @@ export const sayLeft = internalMutation({
 });
 
 const leaveWorld = async (ctx: MutationCtx, member: Doc<"worldMembers">) => {
+  if (placeOf(member) === WORLD_PLACE) await restAt(ctx, member.email, false, Date.now());
   await removeMember(ctx, member);
   const leftAt = (await visitorOf(ctx, member.email))?.lastSeenAt ?? Date.now();
   await ctx.scheduler.runAfter(LEAVE_GRACE_MS, internal.world.sayLeft, { ...speakerOf(member), leftAt });
@@ -677,6 +688,7 @@ export const join = mutation({
       });
       await ctx.db.patch("worldRooms", room._id, { memberCount: room.memberCount + 1 });
       member = (await ctx.db.get("worldMembers", memberId))!;
+      if (placeOf(member) === WORLD_PLACE) await restAt(ctx, email, byFountain(WORLD_PLACE, spawn), now);
       await cafeMoved(ctx, email, room._id, now);
       await mahjongMoved(ctx, email, room._id, now);
       await markSeen(ctx, email, member.name, now, { arrivedAt });
@@ -690,10 +702,12 @@ export const join = mutation({
       const asked = await askedFor();
       const there = asked && (await arrivalRoom(ctx, asked, room));
       if (asked && there) {
+        const fromGarden = placeOf(member) === WORLD_PLACE;
         if (there._id !== room._id) await switchRoom(ctx, member, room, there, asked.place);
         const state = (await stateOf(ctx, member._id))!;
         const { x, z } = await landIn(ctx, there, asked.spot, now, member._id);
         await ctx.db.patch("worldState", state._id, { fromX: x, fromZ: z, toX: x, toZ: z, startedAt: now, ...FRESH_IN_ROOM });
+        if (fromGarden || asked.place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(asked.place, { x, z }), now);
         room = (await ctx.db.get("worldRooms", there._id))!;
         member = (await ctx.db.get("worldMembers", member._id))!;
       }
@@ -776,6 +790,7 @@ export const move = mutation({
       seat: undefined,
       moveBucket: token.bucket,
     });
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, to), now, posAt(walk, now).arrivesAt, walkStaysByFountain(walk));
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
@@ -813,6 +828,7 @@ export const sit = mutation({
       moveBucket: token.bucket,
     });
     await cafeSat(ctx, member, seat.id, now);
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, seat), now, posAt(walk, now).arrivesAt, walkStaysByFountain(walk));
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
@@ -875,6 +891,7 @@ export const travel = mutation({
     const room = (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await roomFor(ctx, to, owner));
     if (!room) throw new ConvexError(`Their ${to === BACKYARD ? "backyard" : "home"} is full. Try again in a bit.`);
     await switchRoom(ctx, member, here, room, to);
+    if (from === WORLD_PLACE) await restAt(ctx, email, false, now);
     if (isPrivatePlace(to) && !isPrivatePlace(from)) await rememberHomeFrom(ctx, email, member.name, from, now);
     if (to === BACKYARD && owner === email) await giveStarterSeeds(ctx, email, now);
     // Through a pad: on the pad back to where you came from, facing into the

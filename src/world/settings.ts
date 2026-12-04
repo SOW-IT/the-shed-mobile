@@ -66,6 +66,8 @@ export const WORLD_SETTINGS = {
   mahjongLandscape: choice("worldMahjongLandscape", ["off", "on"] as const, "on"),
   // Which way A's and C's discards face: "me" (the default since 3 Dec 2026), upright for you to read, or "owner", turned to their seats.
   mahjongSideTiles: choice("worldMahjongSideTiles", ["me", "owner"] as const, "me"),
+  plainsMinimap: choice("worldPlainsMinimap", ["big", "small"] as const, "big"),
+  plainsAutoLock: choice("worldPlainsAutoLock", ["on", "off"] as const, "on"),
 };
 
 /** Screens shorter than this get the one-row hand unless the player picks two. */

@@ -435,6 +435,13 @@ const loadQuarantine = () =>
   parseQuarantine(readFileSync(join(ROOT, "scripts/verify/quarantine.json"), "utf8"), (name, platform) =>
     existsSync(join(CHECKS_DIR, `${name}.${platform === "web" ? "web.mjs" : "ios.yaml"}`))
   );
+/**
+ * The iOS route flow's time limit: 20 minutes, or 12 s a route once there are
+ * more than 100. A flat 20 minutes cut a full run off at route 151 of 158 on
+ * 4 Dec 2026 (about 8 s a route), after the list grew from 129 on 30 Nov.
+ */
+const routeFlowLimitMs = (routes) => Math.max(20 * 60_000, routes * 12_000);
+
 const timedOutWhy = `timed out after ${CHECK_LIMIT_SECONDS} s (verify's limit for one check)`;
 
 // Runs a platform's checks and records them. Resolves to the step's detail,
@@ -853,7 +860,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     await stopStrayMaestro(udid);
     sh("xcrun", ["simctl", "status_bar", udid, "override", ...STATUS_BAR]);
     const result = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), flowFile, "--test-output-dir", join(work, "maestro"), "-e", `FRAMES_URL=${frames.url}`], {
-      cwd: work, env: maestroEnv, timeout: 20 * 60_000,
+      cwd: work, env: maestroEnv, timeout: routeFlowLimitMs(routes.length),
     });
     writeFileSync(join(work, "logs/maestro.log"), `${result.stdout}\n${result.stderr}`);
     const shots = readdirSync(out).filter((f) => f.endsWith(".png") && !f.endsWith(".frame.png")).length;

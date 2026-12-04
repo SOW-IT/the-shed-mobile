@@ -1,0 +1,773 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import {
+  addFighter,
+  advance,
+  askDrink,
+  CHECKPOINT_MS,
+  expToNext,
+  newField,
+  newFighter,
+  maxHp,
+  NOTHING_PENDING,
+  pendingAfter,
+  PLAINS,
+  questCount,
+  questExp,
+  saveDue,
+  STEP_MS,
+  type Field,
+  type Pending,
+} from "../shared/plains";
+
+const ANNA = "anna@sow.org.au";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(PINNED_NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProfiles").unique());
+
+const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
+
+type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean };
+
+const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
+
+const saveOrThrow = async (save: ReturnType<typeof saver>, sent: Sent) => {
+  const saved = await save(sent);
+  if (!saved) throw new Error("the save was refused");
+  return saved;
+};
+
+const inThePlains = async () => {
+  const t = newConvex();
+  const anna = asUser(t, ANNA);
+  await anna.mutation(api.world.join, {});
+  const went = await anna.mutation(api.world.travel, { to: "plains1" });
+  expect(went).toMatchObject({ ok: true, place: "plains1" });
+  later(60_000);
+  const userId = await userFor(t, ANNA);
+  return { t, anna, userId, save: saver(t, userId) };
+};
+
+const claim = (batch: number, extra: Partial<{ exp: number; kills: number; spoils: Record<string, number>; died: boolean }> = {}) => ({
+  map: "plains1" as const,
+  batch,
+  exp: 0,
+  kills: 0,
+  spoils: {},
+  died: false,
+  ...extra,
+});
+
+describe("the gate pad", () => {
+  test("goes to The Plains 1 and back, and older apps can still go to the Beach", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    expect(await anna.mutation(api.world.travel, { to: "plains1" })).toMatchObject({ ok: true, place: "plains1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "beach" })).toMatchObject({ ok: true, place: "beach" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "plains1" })).rejects.toThrow(/no way to The Plains 1/);
+  });
+
+  test("coming back into a map tells the chat which map, not that you joined the World", async () => {
+    const { t, anna } = await inThePlains();
+    await anna.mutation(api.world.leave, {});
+    later(10 * 60_000);
+    expect(await anna.mutation(api.world.join, {})).toMatchObject({ place: "plains1" });
+    const lines = await t.run(async (ctx) => await ctx.db.query("worldChat").collect());
+    expect(lines.filter((row) => row.kind === "join").map((row) => row.text)).toEqual(["joined the World", "came to The Plains 1"]);
+  });
+
+  test("people in a map can chat there, and the Garden hears it tagged with the map", async () => {
+    const { t, anna } = await inThePlains();
+    expect(await anna.mutation(api.world.say, { text: "snails!" })).toMatchObject({ ok: true });
+    const lines = await t.run(async (ctx) => await ctx.db.query("worldChat").collect());
+    expect(lines.filter((row) => row.text === "snails!").map((row) => row.place)).toEqual(["plains1"]);
+  });
+
+  test("an older app resumed in The Plains 1 thinks it's in the Garden, and can still go where the Garden goes", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    expect(await anna.mutation(api.world.travel, { to: "plains1" })).toMatchObject({ ok: true, place: "plains1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "beach" })).toMatchObject({ ok: true, place: "beach" });
+    later(10_000);
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(10_000);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "cafe" })).toMatchObject({ ok: true, place: "cafe" });
+  });
+});
+
+describe("your progress", () => {
+  test("is nothing when signed out and level 1 before your first fight", async () => {
+    const t = newConvex();
+    expect(await t.query(api.plains.mine, {})).toBeNull();
+    expect(await asUser(t, ANNA).query(api.plains.mine, {})).toEqual({ level: 1, exp: 0, batch: 0, spoils: {}, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {}, skills: [] });
+  });
+
+  test("a batch is saved once, and a resent one changes nothing", async () => {
+    const { t, anna, save } = await inThePlains();
+    const saved = await save(claim(1, { exp: 90, kills: 55, spoils: { "green-snail-shell": 1 } }));
+    expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 } });
+    const row = await profileRow(t);
+    expect(row).toMatchObject({ level: 2, exp: 10, kills: 55, deaths: 0, batch: 1 });
+    later(1000);
+    expect(await save(claim(1, { exp: 110, kills: 55 }))).toMatchObject({ level: 2, exp: 10, batch: 1 });
+    expect(await profileRow(t)).toEqual(row);
+    expect(await anna.query(api.plains.mine, {})).toEqual({ level: 2, exp: 10, batch: 1, spoils: { "green-snail-shell": 1 }, quests: {}, gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null }, potions: {}, skills: [] });
+  });
+
+  test("a death halves the EXP towards the next level and is counted", async () => {
+    const { t, save } = await inThePlains();
+    await save(claim(1, { exp: 40, kills: 20 }));
+    later(30_000);
+    expect(await save(claim(2, { exp: 2, kills: 1, died: true }))).toMatchObject({ level: 1, exp: 21, lost: 21 });
+    expect(await profileRow(t)).toMatchObject({ deaths: 1, kills: 21 });
+  });
+
+  test("leaving by the exit keeps every EXP (Daniel, 4 Dec), and a death still costs its share", async () => {
+    const { t, save } = await inThePlains();
+    await save(claim(1, { exp: 70, kills: 35 }));
+    later(30_000);
+    expect(await save({ ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 70, lost: 0 });
+    later(30_000);
+    expect(await save({ ...claim(3, { exp: 30, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
+    later(30_000);
+    expect(await save({ ...claim(4, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 11, lost: 11 });
+    expect(await profileRow(t)).toMatchObject({ exp: 11, deaths: 1 });
+  });
+
+  test("more than the map could give in the time is cut back", async () => {
+    const { t, save } = await inThePlains();
+    await save(claim(1, { exp: 5000, kills: 5000, spoils: { "green-snail-shell": 5000 } }));
+    expect(await profileRow(t)).toMatchObject({
+      kills: PLAINS.plains1.maxKillsPerMinute,
+      spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
+      level: 2,
+      exp: 40,
+    });
+  });
+
+  test("only the room saves: an unknown user saves nothing, and only for a map in the fields", async () => {
+    const t = newConvex();
+    const userId = await userFor(t, ANNA);
+    const save = saver(t, userId);
+    await expect(save({ ...claim(1, { exp: 2, kills: 1 }), map: "garden" })).rejects.toThrow(/isn't a map/);
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 1, exp: 2 });
+    expect(await t.mutation(internal.plains.saveFor, { userId: "nobody", ...claim(2, { exp: 2, kills: 1 }) })).toBeNull();
+  });
+
+  test("joining a room needs someone who is in that map of the World", async () => {
+    const { t, userId } = await inThePlains();
+    const joined = await t.query(internal.plains.joinFor, { userId, map: "plains1" });
+    expect(joined).toMatchObject({ level: 1, exp: 0, batch: 0, spoils: {} });
+    expect(joined?.name.length).toBeGreaterThan(0);
+    expect(await t.query(internal.plains.joinFor, { userId, map: "garden" })).toBeNull();
+    expect(await t.query(internal.plains.joinFor, { userId: "nobody", map: "plains1" })).toBeNull();
+    const stranger = await userFor(t, "stranger@sow.org.au");
+    expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
+    await saver(t, userId)(claim(1, { exp: 90, kills: 55 }));
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
+  });
+
+  test("each admission to a room is a new visit with its own batches, and a save names its visit", async () => {
+    const { t, userId, save } = await inThePlains();
+    expect(await t.mutation(internal.plains.admitFor, { userId, map: "garden" })).toBeNull();
+    const first = await t.mutation(internal.plains.admitFor, { userId, map: "plains1" });
+    expect(first).toMatchObject({ level: 1, batch: 0, visit: 1, visits: [{ visit: 1, batch: 0 }] });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1, hp: 17 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {} });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {} });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 9 })).toBeNull();
+    expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).toMatchObject({ visit: 2, exp: 2, visits: [{ visit: 1, batch: 1 }, { visit: 2, batch: 0 }] });
+    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1, hp: 15 })).toEqual({ level: 1, exp: 4, batch: 2, lost: 0, spoils: {} });
+    expect(await profileRow(t)).toMatchObject({ hp: 15 });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 2 })).toEqual({ level: 1, exp: 6, batch: 1, lost: 0, spoils: {} });
+    expect(await save({ ...claim(3, { exp: 2, kills: 1 }), visit: 1, hp: 5 })).toEqual({ level: 1, exp: 8, batch: 3, lost: 0, spoils: {}, replaced: true });
+    expect(await save({ ...claim(3, { exp: 2, kills: 1 }), visit: 1 })).toMatchObject({ exp: 8, batch: 3, replaced: true });
+    expect(await profileRow(t)).toMatchObject({ kills: 4, batch: 0, hp: 15 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ exp: 10, batch: 1 });
+  });
+
+  test("EXP saved under the old curve past your level's new bar carries over: shown, joined and saved", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 7, exp: 979, hp: 40, restSince: Date.now() });
+    });
+    const shownCarried = await anna.query(api.plains.mine, {});
+    expect(shownCarried).toMatchObject({ level: 8, exp: 266 });
+    expect(shownCarried).not.toHaveProperty("hp");
+    expect(shownCarried).not.toHaveProperty("restSince");
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 8, exp: 266, hp: 120 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 8, exp: 266, batch: 1 });
+    later(60_000);
+    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 8, exp: 268 });
+    expect(await profileRow(t)).toMatchObject({ level: 8, exp: 268 });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0, hp: 40, restSince: undefined });
+    });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 10, exp: 0, hp: 40 });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 10, exp: 0, hp: 40 });
+  });
+
+  test("joining reads the gear you wear, as long as you own it and are at its level", async () => {
+    const { t, userId } = await inThePlains();
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ equipped: { sword: "starter-sword", helmet: null, body: null } });
+    await saver(t, userId)(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (!row) throw new Error("no profile");
+      await ctx.db.patch("plainsProfiles", row._id, { level: 3, gear: { "bronze-sword": 1, "iron-mail": 1 }, equipped: { sword: "bronze-sword", body: "iron-mail", helmet: "leather-cap" } });
+    });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ equipped: { sword: "bronze-sword", helmet: null, body: null } });
+  });
+
+  test("a sword dropped in the field is kept, no more than the batch's kills", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1, { exp: 4, kills: 2 }), gear: { "bronze-sword": 5 } });
+    expect((await profileRow(t))?.gear).toEqual({ "bronze-sword": 2 });
+    expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "bronze-sword": 2 });
+  });
+});
+
+describe("skills", () => {
+  test("a Lv. 1 player learns one skill with their one point, and that makes the progress row", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await expect(anna.mutation(api.plains.learnSkill, { skill: "fly" })).rejects.toThrow("There's no such skill.");
+    expect(await anna.mutation(api.plains.learnSkill, { skill: "dash" })).toEqual([{ id: "dash", level: 1 }]);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, skills: [{ id: "dash", level: 1 }] });
+    await expect(anna.mutation(api.plains.learnSkill, { skill: "heavy" })).rejects.toThrow("You have no skill points left");
+    await expect(t.mutation(api.plains.learnSkill, { skill: "heavy" })).rejects.toThrow();
+  });
+
+  test("one point a level: raise in the order learned, up to Lv. 3 each, and the room hears them", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10 });
+    });
+    for (const skill of ["pierce", "heavy", "pierce", "pierce"]) await anna.mutation(api.plains.learnSkill, { skill });
+    await expect(anna.mutation(api.plains.learnSkill, { skill: "pierce" })).rejects.toThrow("Pierce is already at its top level.");
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ skills: [{ id: "pierce", level: 3 }, { id: "heavy", level: 1 }] });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ skills: [{ id: "pierce", level: 3 }, { id: "heavy", level: 1 }] });
+    later(60_000);
+    await save(claim(2, { exp: 2, kills: 1 }));
+    expect((await profileRow(t))?.skills).toEqual([{ id: "pierce", level: 3 }, { id: "heavy", level: 1 }]);
+  });
+});
+
+describe("potions drunk in a map", () => {
+  test("a save takes them from what you hold and never below none, and the room hears what you hold", async () => {
+    const { t, save, userId } = await inThePlains();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 30, creditAt: Date.now(), savedAt: 0, potions: { "red-potion": 5 } });
+    });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ potions: { "red-potion": 5 } });
+    await save({ ...claim(1), potions: { "red-potion": 2 } });
+    expect((await profileRow(t))?.potions).toEqual({ "red-potion": 3 });
+    await save({ ...claim(2), potions: { "red-potion": 7, "gold-potion": 1 } });
+    expect((await profileRow(t))?.potions).toEqual({});
+    await save(claim(3, { exp: 2, kills: 1 }));
+    expect((await profileRow(t))?.potions).toEqual({});
+  });
+});
+
+describe("HP between maps and the fountain", () => {
+  test("the HP you leave a map with comes back with you; dying or a full bar forgets it", async () => {
+    const { t, save, userId } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    expect((await profileRow(t))?.hp).toBe(20);
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: 20 });
+    await save({ ...claim(2), hp: 80 });
+    expect((await profileRow(t))?.hp).toBeUndefined();
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: 50 });
+    await save({ ...claim(3), hp: 12 });
+    await save({ ...claim(4), hp: 0.4 });
+    expect((await profileRow(t))?.hp).toBe(1);
+    await save(claim(5, { died: true }));
+    expect((await profileRow(t))?.hp).toBeUndefined();
+    await save({ ...claim(6), hp: 9 });
+    await save(claim(7, { exp: 2, kills: 1 }));
+    expect((await profileRow(t))?.hp).toBe(9);
+  });
+
+  test("resting by the fountain heals 8 HP (12% of your most, at least 8) every 10 s up to your most, settled when you walk off or go into a map", async () => {
+    const { t, anna, save, userId } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince ?? Number.NaN;
+    expect(restSince).toBeGreaterThan(Date.now());
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ hp: 20, restSince });
+    vi.setSystemTime(restSince + 25_000);
+    await anna.mutation(api.world.move, { toX: 1, toZ: -1.5 });
+    expect(await profileRow(t)).toMatchObject({ hp: 20, restSince });
+    await anna.mutation(api.world.move, { toX: 0, toZ: 5 });
+    expect(await profileRow(t)).toMatchObject({ hp: 36 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    later(60_000);
+    expect((await profileRow(t))?.hp).toBe(36);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const back = (await profileRow(t))?.restSince ?? Number.NaN;
+    vi.setSystemTime(back + 15_000);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    expect(await profileRow(t)).toMatchObject({ hp: 44 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: 44 });
+    later(60_000);
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    later(10 * 60_000);
+    await anna.mutation(api.world.leave, {});
+    expect((await profileRow(t))?.hp).toBeUndefined();
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+  });
+
+  test("a save that lands after you reached the fountain keeps the rest, or starts one", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince;
+    expect(restSince).toBeDefined();
+    await save({ ...claim(2), hp: 15 });
+    expect(await profileRow(t)).toMatchObject({ hp: 15, restSince });
+    await save({ ...claim(3), hp: 50 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    const before = Date.now();
+    await save({ ...claim(4), hp: 12 });
+    expect((await profileRow(t))?.hp).toBe(12);
+    expect((await profileRow(t))?.restSince).toBeGreaterThanOrEqual(before);
+    await anna.mutation(api.world.move, { toX: 0, toZ: 5 });
+    later(60_000);
+    await save({ ...claim(5), hp: 50 });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    const walkStarted = Date.now();
+    await save({ ...claim(6), hp: 10 });
+    expect((await profileRow(t))?.restSince).toBeGreaterThan(walkStarted);
+  });
+
+  test("a walk that ends by the fountain but goes out of reach on the way settles the rest and starts it again on arrival", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince ?? Number.NaN;
+    vi.setSystemTime(restSince + 25_000);
+    const now = Date.now();
+    await anna.mutation(api.world.move, { toX: 1, toZ: -1.5, path: [{ x: 0, z: 3 }] });
+    const row = await profileRow(t);
+    expect(row?.hp).toBe(36);
+    expect(row?.restSince).toBeGreaterThan(now);
+  });
+
+  test("changing your mind on the way to the fountain moves the rest to the new arrival", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const first = (await profileRow(t))?.restSince ?? Number.NaN;
+    later(500);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -3.5 });
+    const second = (await profileRow(t))?.restSince ?? Number.NaN;
+    expect(second).not.toBe(first);
+    expect(second).toBeGreaterThan(Date.now());
+    expect((await profileRow(t))?.hp).toBe(20);
+  });
+
+  test("coming back to the fountain after leaving starts the rest again", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince ?? Number.NaN;
+    vi.setSystemTime(restSince + 5_000);
+    await anna.mutation(api.world.leave, {});
+    expect(await profileRow(t)).toMatchObject({ hp: 20 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+    later(5_000);
+    const backAt = Date.now();
+    expect(await anna.mutation(api.world.join, {})).toMatchObject({ place: "garden" });
+    expect((await profileRow(t))?.restSince).toBe(backAt);
+    vi.setSystemTime(backAt + 10_000);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    expect(await profileRow(t)).toMatchObject({ hp: 28 });
+  });
+
+  test("a poke that moves you out of the Garden settles the rest", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save({ ...claim(1), hp: 20 });
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    const restSince = (await profileRow(t))?.restSince ?? Number.NaN;
+    vi.setSystemTime(restSince + 20_000);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("worldPokes", { from: "ben@sow.org.au", to: ANNA, place: "cafe", x: 0, z: 0, at: Date.now() });
+    });
+    const poke = await t.run(async (ctx) => (await ctx.db.query("worldPokes").first())?._id);
+    expect(await anna.mutation(api.world.join, { poke })).toMatchObject({ place: "cafe" });
+    expect(await profileRow(t)).toMatchObject({ hp: 36 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+  });
+
+  test("a full bar, or no Plains profile yet, never starts a rest", async () => {
+    const { t, anna, save } = await inThePlains();
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    expect(await profileRow(t)).toBeNull();
+    await save(claim(1));
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: 5 });
+    later(1000);
+    await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
+    expect((await profileRow(t))?.restSince).toBeUndefined();
+  });
+});
+
+describe("Wilfred Teh", () => {
+  const inGarden = async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const balance = async () => (await anna.query(api.coins.mine, {}))?.balance ?? 0;
+    const setLevel = (level: number) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db.query("plainsProfiles").unique();
+        if (row) await ctx.db.patch("plainsProfiles", row._id, { level });
+      });
+    const ledger = () => t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind.startsWith("gear") || r.kind === "spoil-sell").map((r) => [r.kind, r.item, r.delta]));
+    return { t, anna, balance, setLevel, ledger };
+  };
+
+  test("sells red potions in packs of 5 for 1 coin, up to 100 carried, and no blue ones", async () => {
+    const { t, anna, balance } = await inGarden();
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).toEqual({ balance: 99, coins: -1, held: 5 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).toEqual({ balance: 89, coins: -10, held: 55 });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "blue-potion", packs: 1 })).rejects.toThrow(/doesn't sell that/);
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 0 })).rejects.toThrow(/how many packs/);
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1.5 })).rejects.toThrow(/how many packs/);
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).rejects.toThrow(/carry 100/);
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 9 })).toEqual({ balance: 80, coins: -9, held: 100 });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).rejects.toThrow(/carry 100/);
+    expect(await balance()).toBe(80);
+    expect((await anna.query(api.plains.mine, {}))?.potions).toEqual({ "red-potion": 100 });
+    const rows = await t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind === "potion-buy").map((r) => [r.item, r.delta]));
+    expect(rows).toEqual([["red-potion", -1], ["red-potion", -10], ["red-potion", -9]]);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).rejects.toThrow(/Find Wilfred Teh/);
+  });
+
+  test("sells anything at any time, once, for its price", async () => {
+    const { anna, balance, ledger } = await inGarden();
+    expect(await anna.mutation(api.plains.buyGear, { item: "steel-sword" })).toEqual({ balance: 40, coins: -60 });
+    expect(await balance()).toBe(40);
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-sword" })).rejects.toThrow(/already have/);
+    await expect(anna.mutation(api.plains.buyGear, { item: "starter-sword" })).rejects.toThrow(/doesn't sell/);
+    await expect(anna.mutation(api.plains.buyGear, { item: "laser" })).rejects.toThrow(/doesn't sell/);
+    await anna.mutation(api.plains.buyGear, { item: "iron-mail" });
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow(/need 25 more coins/);
+    expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "steel-sword": 1, "iron-mail": 1 });
+    expect(await ledger()).toEqual([["gear-buy", "steel-sword", -60], ["gear-buy", "iron-mail", -30]]);
+  });
+
+  test("trades only in the Garden", async () => {
+    const { anna } = await inGarden();
+    later(60_000);
+    await anna.mutation(api.world.travel, { to: "cafe" });
+    await expect(anna.mutation(api.plains.buyGear, { item: "leather-cap" })).rejects.toThrow(/Find Wilfred Teh/);
+    await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow(/Find Wilfred Teh/);
+    await expect(anna.mutation(api.plains.sellGear, { item: "leather-cap" })).rejects.toThrow(/Find Wilfred Teh/);
+  });
+
+  test("you equip a piece from the Bag at its level, anywhere but a map", async () => {
+    const { anna, setLevel } = await inGarden();
+    await anna.mutation(api.plains.buyGear, { item: "iron-helmet" });
+    await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "iron-helmet" })).rejects.toThrow(/Lv. 6 to equip/);
+    await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "bronze-helmet" })).rejects.toThrow(/don't have/);
+    await expect(anna.mutation(api.plains.equip, { slot: "body", item: "iron-helmet" })).rejects.toThrow(/doesn't go there/);
+    await setLevel(6);
+    expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: "iron-helmet" })).toEqual({ sword: "starter-sword", helmet: "iron-helmet", body: null });
+    later(60_000);
+    await anna.mutation(api.world.travel, { to: "cafe" });
+    expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: null })).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    expect(await anna.mutation(api.plains.equip, { slot: "sword", item: null })).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    later(60_000);
+    await anna.mutation(api.world.travel, { to: "garden" });
+    later(60_000);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "iron-helmet" })).rejects.toThrow(/back in the Garden/);
+  });
+
+  test("buys gear back for half, but not the Starter sword or what you wear", async () => {
+    const { t, anna, balance, ledger } = await inGarden();
+    await anna.mutation(api.plains.buyGear, { item: "padded-tunic" });
+    await anna.mutation(api.plains.equip, { slot: "body", item: "padded-tunic" });
+    await expect(anna.mutation(api.plains.sellGear, { item: "padded-tunic" })).rejects.toThrow(/Take it off/);
+    await expect(anna.mutation(api.plains.sellGear, { item: "starter-sword" })).rejects.toThrow(/stays with you/);
+    await expect(anna.mutation(api.plains.sellGear, { item: "iron-mail" })).rejects.toThrow(/don't have/);
+    await anna.mutation(api.plains.equip, { slot: "body", item: null });
+    expect(await anna.mutation(api.plains.sellGear, { item: "padded-tunic" })).toEqual({ balance: 92, coins: 7 });
+    expect(await balance()).toBe(92);
+    expect((await profileRow(t))?.gear).toEqual({});
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (!row) throw new Error("no profile");
+      await ctx.db.patch("plainsProfiles", row._id, { level: 3, gear: { "bronze-sword": 2 }, equipped: { sword: "bronze-sword" } });
+    });
+    expect(await anna.mutation(api.plains.sellGear, { item: "bronze-sword" })).toMatchObject({ coins: 10 });
+    await expect(anna.mutation(api.plains.sellGear, { item: "bronze-sword" })).rejects.toThrow(/Take it off/);
+    expect(await ledger()).toEqual([["gear-buy", "padded-tunic", -15], ["gear-sell", "padded-tunic", 7], ["gear-sell", "bronze-sword", 10]]);
+  });
+
+  test("Wilfred buys the new shells and branches for 2 coins each", async () => {
+    const { t, anna } = await inGarden();
+    await anna.query(api.coins.mine, {});
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: { "green-snail-shell": 1, "blue-snail-shell": 2, "red-snail-shell": 1, "tree-branch": 3 }, batch: 0, credit: 0, creditAt: 0, savedAt: 0 });
+    });
+    expect(await anna.mutation(api.plains.sellSpoils, { stack: "tree-branch" })).toMatchObject({ coins: 6 });
+    expect(await anna.mutation(api.plains.sellSpoils, {})).toMatchObject({ coins: 2 + 4 + 2 });
+  });
+
+  test("buys every shell for 2 coins, one stack or all", async () => {
+    const { t, anna, balance, ledger } = await inGarden();
+    await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow(/Nothing to sell/);
+    await anna.query(api.coins.mine, {});
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: { "green-snail-shell": 7, "gold-bar": 3 }, batch: 0, credit: 0, creditAt: 0, savedAt: 0 });
+    });
+    const before = await balance();
+    expect(await anna.mutation(api.plains.sellSpoils, { stack: "green-snail-shell" })).toMatchObject({ coins: 14 });
+    expect(await balance()).toBe(before + 14);
+    expect((await profileRow(t))?.spoils).toEqual({ "gold-bar": 3 });
+    await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow(/Nothing to sell/);
+    expect(await ledger()).toEqual([["spoil-sell", "green-snail-shell", 14]]);
+  });
+});
+
+describe("The Plains 2 and 3", () => {
+  test("edge portals lead on and back, but the Garden leads only to The Plains 1", async () => {
+    const { anna } = await inThePlains();
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "plains3" })).rejects.toThrow(/no way to The Plains 3/);
+  });
+
+});
+
+describe("quests", () => {
+  test("Snail trouble: accept it, beat 12 snails over a few saves, and get 3 coins once", async () => {
+    const { t, anna, save } = await inThePlains();
+    await expect(t.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).rejects.toThrow(/sign in/);
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "dragons" })).rejects.toThrow(/no such quest/);
+    await save(claim(1, { exp: 6, kills: 3 }));
+    expect(await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).toMatchObject({ kills: 0 });
+    expect((await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" }))?.kills).toBe(0);
+    later(60_000);
+    await save(claim(2, { exp: 14, kills: 7 }));
+    expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]).toMatchObject({ kills: 7 });
+    const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
+    later(60_000);
+    await save(claim(3, { exp: 20, kills: 10 }));
+    const quest = (await anna.query(api.plains.mine, {}))?.quests["snail-trouble"];
+    expect(quest).toMatchObject({ kills: questCount("snail-trouble"), doneAt: Date.now() });
+    later(60_000);
+    await save(claim(4, { exp: 2, kills: 1 }));
+    const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
+    expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([[3, "snail-trouble"]]);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
+  });
+
+  test("kills waiting in the room's batch when you accept a quest don't count towards it; the ones after do", async () => {
+    const { anna, save } = await inThePlains();
+    const before = Date.now() - 30_000;
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    const after = Date.now() + 1_000;
+    later(60_000);
+    const times = [...Array<number>(12).fill(before), after, after];
+    await save({ ...claim(1, { exp: 28, kills: 14 }), killsBy: { "green-snail": 14 }, killedAt: { "green-snail": times } });
+    expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]).toEqual(expect.objectContaining({ kills: 2 }));
+    expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]?.doneAt).toBeUndefined();
+    later(60_000);
+    await expect(save({ ...claim(2, { exp: 2, kills: 1 }), killedAt: { "green-snail": [after, after] } })).rejects.toThrow(/doesn't add up/);
+  });
+
+  test("a finished quest pays its EXP, and its follow-up opens only then and pays three times the coins", async () => {
+    const { t, anna, save } = await inThePlains();
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish Snail trouble first/);
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    await save(claim(1, { exp: 24, kills: 12 }));
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, exp: 24 + questExp("snail-trouble") });
+    await anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" });
+    later(60_000);
+    await save(claim(2, { exp: 40, kills: 20 }));
+    expect((await anna.query(api.plains.mine, {}))?.quests["more-snail-trouble"]).toMatchObject({ kills: 20 });
+    later(60_000);
+    await save(claim(3, { exp: 8, kills: 4 }));
+    const mine = await anna.query(api.plains.mine, {});
+    expect(mine?.quests["more-snail-trouble"]?.doneAt).toBe(Date.now());
+    expect(mine).toMatchObject({ level: 2, exp: 24 + 40 + 8 + questExp("snail-trouble") + questExp("more-snail-trouble") - expToNext(1) });
+    const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
+    expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([
+      [3, "snail-trouble"],
+      [9, "more-snail-trouble"],
+    ]);
+  });
+
+  test("a quest whose EXP levels you up fills your HP, even in the save you leave with", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    await save({ ...claim(1, { exp: 22, kills: 11 }), hp: 30 });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { exp: expToNext(1) - questExp("snail-trouble") - 1 });
+    });
+    later(60_000);
+    await save({ ...claim(2, { exp: 1, kills: 1 }), hp: 9 });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 2 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: maxHp(2) });
+  });
+
+  test("in The Plains 2, a quest counts only its own monster's kills", async () => {
+    const { anna, save } = await inThePlains();
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "feeling-blue" });
+    later(60_000);
+    await save({ map: "plains2", batch: 1, exp: 23, kills: 4, killsBy: { "blue-snail": 3, "red-snail": 1 }, spoils: {}, died: false });
+    expect((await anna.query(api.plains.mine, {}))?.quests["feeling-blue"]).toMatchObject({ kills: 3 });
+  });
+
+  test("a quest is taken only in its own map: not from the Garden, and not from another map", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).rejects.toThrow(/signpost in The Plains 1/);
+    await anna.mutation(api.world.travel, { to: "plains1" });
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "feeling-blue" })).rejects.toThrow(/signpost in The Plains 2/);
+  });
+
+  test("accepting before your first fight makes your progress row", async () => {
+    const { anna } = await inThePlains();
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, quests: { "snail-trouble": { kills: 0 } } });
+  });
+
+  test("a save whose batch isn't a whole number from 1, or whose numbers aren't finite, is turned away and changes nothing", async () => {
+    const { t, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    const row = await profileRow(t);
+    for (const bad of [
+      claim(0, { exp: 2, kills: 1 }),
+      claim(2.5, { exp: 2, kills: 1 }),
+      claim(Infinity, { exp: 2, kills: 1 }),
+      claim(NaN, { exp: 2, kills: 1 }),
+      claim(2, { exp: NaN, kills: 1 }),
+      claim(2, { exp: 2, kills: Infinity }),
+      claim(2, { exp: 2, kills: 1, spoils: { "green-snail-shell": NaN } }),
+    ]) {
+      await expect(save(bad), JSON.stringify(bad)).rejects.toThrow(/doesn't add up/);
+    }
+    expect(await profileRow(t)).toEqual(row);
+    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 1, exp: 4, batch: 2 });
+  });
+});
+
+describe("Convex budget in the Plains", () => {
+  const nearest = (field: Field) => {
+    const me = field.fighters.me;
+    let best: { x: number; z: number } | null = null;
+    for (const m of field.monsters) if (!best || Math.hypot(m.x - me.x, m.z - me.z) < Math.hypot(best.x - me.x, best.z - me.z)) best = m;
+    return best;
+  };
+
+  test("an hour of fighting at the fastest a bot manages costs about 1 save a minute, and every EXP reaches Convex", async () => {
+    const { t, anna, save } = await inThePlains();
+    const writes = { saves: 0, travel: 1 };
+    const minutes = 60;
+    const start = Date.now();
+    const field = newField("plains1", start, 11);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, PLAINS.plains1.start, start, undefined, { "red-potion": 99 }));
+    let pending: Pending = NOTHING_PENDING;
+    let lastSaveAt = start;
+    let batch = 0;
+    let level = 1;
+    let exp = 0;
+    const tick = STEP_MS;
+    for (let at = start + tick; at <= start + minutes * 60_000; at += tick) {
+      const me = field.fighters.me;
+      if (me.dead) throw new Error(`died at ${(at - start) / 60000} min, level ${me.level}`);
+      const target = nearest(field);
+      const gap = target ? Math.hypot(target.x - me.x, target.z - me.z) : 0;
+      if (me.hp < 24) askDrink(field, "me", "red-potion");
+      const stopAt = target && gap > 1.4 ? { x: target.x + ((me.x - target.x) / gap) * 1.2, z: target.z + ((me.z - target.z) / gap) * 1.2 } : null;
+      if (target && !stopAt) me.heading = Math.atan2(target.x - me.x, target.z - me.z);
+      me.input = { stick: null, walkTo: stopAt, attack: !stopAt };
+      pending = pendingAfter(pending, advance(field, at), "me");
+      if (!saveDue(pending, lastSaveAt, at)) continue;
+      vi.setSystemTime(at);
+      batch += 1;
+      const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, potions: pending.potions, died: pending.died });
+      writes.saves += 1;
+      level = saved.level;
+      exp = saved.exp;
+      pending = NOTHING_PENDING;
+      lastSaveAt = at;
+    }
+    vi.setSystemTime(start + minutes * 60_000 + STEP_MS);
+    if (pending.kills > 0) {
+      batch += 1;
+      const saved = await saveOrThrow(save, { map: "plains1", batch, exp: pending.exp, kills: pending.kills, spoils: pending.spoils, potions: pending.potions, died: pending.died });
+      writes.saves += 1;
+      level = saved.level;
+      exp = saved.exp;
+      pending = NOTHING_PENDING;
+    }
+    await anna.mutation(api.world.travel, { to: "garden" });
+    writes.travel += 1;
+    const me = field.fighters.me;
+    expect(pending).toEqual(NOTHING_PENDING);
+    expect({ level, exp }).toEqual({ level: me.level, exp: me.exp });
+    expect(me.level).toBeGreaterThanOrEqual(3);
+    const perMinute = (writes.saves + writes.travel) / minutes;
+    expect(perMinute).toBeLessThanOrEqual(1.2);
+    expect(writes.saves).toBeGreaterThanOrEqual(minutes / 3);
+    expect(await profileRow(t)).toMatchObject({ level: me.level, exp: me.exp, batch });
+    expect(CHECKPOINT_MS).toBe(60_000);
+  }, 120_000);
+});

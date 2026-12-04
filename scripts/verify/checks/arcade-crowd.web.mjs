@@ -22,6 +22,8 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-arcade-crowd";
 const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+// Left of the fountain, above the notices board below it.
+const BY_THE_BIRDBATH = 0.47;
 const TIMEOUT_MS = 60_000;
 // Long enough to walk from anywhere in the Garden to the arcade.
 const WALK_MS = 30_000;
@@ -91,7 +93,7 @@ const signedIn = async (email, step) => {
   await toGarden(page);
   // Away from the arcade, by the birdbath, each somewhere else.
   const stage = await page.getByTestId("world-stage").boundingBox();
-  await page.mouse.click(stage.x + stage.width * (0.35 + 0.1 * step), stage.y + stage.height * 0.42);
+  await page.mouse.click(stage.x + stage.width * (0.3 + 0.04 * step), stage.y + stage.height * BY_THE_BIRDBATH);
   return page;
 };
 // Where each person's target is on this page's screen, by name.
@@ -182,7 +184,7 @@ try {
     const close = page.getByTestId("world-arcade-close");
     if (await close.isVisible()) await close.click();
     const stage = await page.getByTestId("world-stage").boundingBox();
-    await page.mouse.click(stage.x + stage.width * (0.35 + 0.1 * i), stage.y + stage.height * 0.42);
+    await page.mouse.click(stage.x + stage.width * (0.35 + 0.1 * i), stage.y + stage.height * BY_THE_BIRDBATH);
   }
 
   // The preview: eight made-up people at the arcade.

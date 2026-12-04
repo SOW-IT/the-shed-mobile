@@ -1,0 +1,72 @@
+import { expect, test } from "vitest";
+import { inBounds } from "../../../shared/plains";
+import { depthOf, inSight, inView, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
+
+const bottomEdge = inBounds({ x: 0, z: 99 });
+
+test("someone at the map's bottom edge is drawn above the HUD's bottom strip", () => {
+  const cam = plainsCamera(1280, 800, bottomEdge, 60);
+  expect(cam.project([bottomEdge.x, 0, bottomEdge.z]).y).toBeLessThan(800 - 60);
+  expect(plainsCamera(1280, 800, bottomEdge).project([bottomEdge.x, 0, bottomEdge.z]).y).toBeGreaterThan(800 - 60);
+});
+
+test("away from the bottom edge the clearance changes nothing", () => {
+  const middle = { x: 0, z: 0 };
+  expect(plainsCamera(1280, 800, middle, 60).focus).toEqual(plainsCamera(1280, 800, middle).focus);
+});
+
+test("only what can show on screen counts as in view, with room for its width and height", () => {
+  const cam = plainsCamera(844, 390, { x: 0, z: 0 });
+  const halfWide = 844 / 2 / cam.k;
+  const halfDeep = 390 / 2 / (cam.k * TILT);
+  const down = (units: number) => ({ x: 0, z: halfDeep + units / TILT });
+  expect(inView(cam, { x: 0, z: 0 }, 1, 2)).toBe(true);
+  expect(inView(cam, { x: halfWide + 0.9, z: 0 }, 1, 2)).toBe(true);
+  expect(inView(cam, { x: halfWide + 1.1, z: 0 }, 1, 2)).toBe(false);
+  expect(inView(cam, { x: -halfWide - 1.1, z: 0 }, 1, 2)).toBe(false);
+  expect(inView(cam, { x: halfWide, z: 0 }, 0, 0)).toBe(false);
+  expect(inView(cam, down(1.5), 1, 2)).toBe(true);
+  expect(inView(cam, down(1.5), 1, 1)).toBe(false);
+  expect(inView(cam, { x: 0, z: -halfDeep - 1.5 / TILT }, 1, 2)).toBe(false);
+});
+
+test("the origin camera draws the world where the following camera does, less one shift", () => {
+  const cam = plainsCamera(844, 390, { x: 3.3, z: -1.7 });
+  const flat = originCamera(844, 390);
+  const shift = cam.project([0, 0, 0]);
+  expect(flat.project([0, 0, 0])).toMatchObject({ x: 0, y: 0 });
+  expect(flat.k).toBe(cam.k);
+  for (const point of [[2, 0, 5], [-7.5, 1.4, 0.25], [9, 2.9, -6]] as const) {
+    const seen = cam.project([...point]);
+    const drawn = flat.project([...point]);
+    expect(drawn.x + shift.x).toBeCloseTo(seen.x, 9);
+    expect(drawn.y + shift.y).toBeCloseTo(seen.y, 9);
+  }
+});
+
+test("what is in sight covers the screen wherever the camera is inside its cell", () => {
+  const spots = [-9, -4.2, 0, 3.7, 8.5];
+  for (const x of [-0.99, 0, 0.6, 0.99]) {
+    for (const z of [-0.99, 0.3, 0.99]) {
+      const cam = plainsCamera(844, 390, { x, z });
+      const cell = sightCell(cam);
+      const sight = sightAround(844, 390, cell);
+      for (const px of spots) for (const pz of spots) if (inView(cam, { x: px, z: pz }, 0.6, 0.6)) expect(inSight(sight, { x: px, z: pz }, 0.6, 0.6)).toBe(true);
+    }
+  }
+});
+
+test("the cell only changes every two tiles, and far things are out of sight", () => {
+  expect(sightCell(plainsCamera(844, 390, { x: 0.4, z: 0.9 }))).toEqual(sightCell(plainsCamera(844, 390, { x: -0.6, z: -0.2 })));
+  expect(sightCell(plainsCamera(844, 390, { x: 1.2, z: 0 }))).toEqual({ x: 2, z: 0 });
+  const sight = sightAround(844, 390, { x: 0, z: 0 });
+  expect(inSight(sight, { x: sight.maxX + 1, z: 0 }, 0.6, 0.6)).toBe(false);
+  expect(inSight(sight, { x: 0, z: sight.minZ - 2 }, 0.6, 0.6)).toBe(false);
+  expect(inSight(sight, { x: 0, z: 0 }, 0.6, 0.6)).toBe(true);
+});
+
+test("things further down the field are drawn over things further up", () => {
+  expect(depthOf(2.01)).toBeGreaterThan(depthOf(2));
+  expect(depthOf(-3)).toBeLessThan(depthOf(-2.99));
+  expect(Number.isInteger(depthOf(1.23456))).toBe(true);
+});

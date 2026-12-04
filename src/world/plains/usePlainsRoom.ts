@@ -1,0 +1,730 @@
+import { useAuthToken } from "@convex-dev/auth/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { PLAINS_ROOM_URL } from "@/env";
+import { newFrames, type Frames } from "./frames";
+import {
+  BUMP_GUARD_MS,
+  castLasts,
+  dashPush,
+  HEAVY_HIT_MS,
+  HEAVY_MS,
+  HEAVY_KNOCKBACK,
+  heavyTargets,
+  HIT_AT_MS,
+  HIT_STOP_MS,
+  KNOCKBACK,
+  knockFor,
+  lungeMs,
+  lungePush,
+  maxHp,
+  pickSwingTarget,
+  PIERCE_CHARGE_MS,
+  PIERCE_KNOCKBACK,
+  pierceTarget,
+  pushEnd,
+  skillAim,
+  portalAt,
+  spawning,
+  SWING_MS,
+  TOUCH_RANGE,
+  type Cast,
+  type FieldEvent,
+  type MonsterKind,
+  type Push,
+  type PlainsMap,
+  type SpoilId,
+  TELEPORT_CALM_MS,
+} from "../../../shared/plains";
+import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./earlyHits";
+import { laggedLine } from "./lagSim";
+import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
+import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
+import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import type { GearId } from "../../../shared/plainsGear";
+import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
+import { cooldownOf, skillLevel, type Learned, type SkillId } from "../../../shared/plainsSkills";
+import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
+import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
+import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
+import { effectsOf } from "./fieldEffects";
+import { firstCopy, retryWait, withProfiles } from "./roomWire";
+
+const EFFECT_MS = 1600;
+const LEAVE_WAIT_MS = 2000;
+const STICK_ANGLES = 32;
+const STICK_LEVELS = 4;
+const PING_MS = 1000;
+const LOCK_WAIT_MS = 1000;
+const ROUND_TRIP_MS = 150;
+const ROUND_TRIPS = 5;
+const DRINK_WAIT_MS = 1000;
+const ACK_SLACK_MS = 300;
+const AWAIT_MS = 2000;
+const GONE_MS = 3000;
+const FLASH_KEEP_MS = 2000;
+
+
+export type Effect =
+  | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean }
+  | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
+  | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
+  | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
+  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number }
+  | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
+  | { id: number; kind: "heal"; fighter: string; amount: number; at: number }
+  | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
+  | { id: number; kind: "trail"; skill: "dash" | "pierce"; from: { x: number; z: number }; to: { x: number; z: number }; at: number };
+
+export type SkillsView = { learned: Learned; readyAt: Partial<Record<SkillId, number>>; charging: number | null };
+
+export type FieldView = { now: number; shownAt: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
+
+type PlainsRoomState = {
+  frames: Frames<FieldView>;
+  status: "connecting" | "in" | "denied" | "offline" | "unavailable" | "replaced";
+  defeated: { lost: number } | null;
+  kills: KillCount;
+  loot: Loot;
+  setStick: (stick: Stick | null) => void;
+  setAttack: (on: boolean) => void;
+  walkTo: (to: Stick) => void;
+  lockOnto: (monster: number | null) => void;
+  drink: (potion: PotionId) => void;
+  pressSkill: (skill: SkillId) => void;
+  releaseSkill: (skill: SkillId, drop?: boolean) => void;
+  relearn: () => void;
+  flush: () => Promise<void>;
+  attacked: () => boolean;
+  teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline">;
+};
+
+const quantizeStick = (stick: Stick | null): Stick | null => {
+  if (!stick) return null;
+  const length = Math.min(1, Math.hypot(stick.x, stick.z));
+  const level = Math.round(length * STICK_LEVELS) / STICK_LEVELS;
+  if (level === 0) return null;
+  const step = (2 * Math.PI) / STICK_ANGLES;
+  const angle = Math.round(Math.atan2(stick.z, stick.x) / step) * step;
+  return { x: Math.round(Math.cos(angle) * level * 1000) / 1000, z: Math.round(Math.sin(angle) * level * 1000) / 1000 };
+};
+
+const sameStick = (a: Stick | null, b: Stick | null) => (a === null || b === null ? a === b : a.x === b.x && a.z === b.z);
+
+
+
+export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, autoLock: boolean, from: string | null = null, instance?: number): PlainsRoomState => {
+  const token = useAuthToken();
+  const [frames] = useState(() => newFrames<FieldView>());
+  const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
+  const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
+  const [kills, setKills] = useState<KillCount>(NO_KILLS);
+  const [loot, setLoot] = useState<Loot>(NO_LOOT);
+  const socket = useRef<WebSocket | null>(null);
+  const sentStick = useRef<Stick | null>(null);
+  const sentAttack = useRef(false);
+  const tokenRef = useRef(token);
+  const portalRef = useRef(onPortal);
+  const fromRef = useRef(from);
+  const autoLockRef = useRef(autoLock);
+  const leaving = useRef<(() => void) | null>(null);
+  /** Local time a snail last hurt you, for the map's "you're being attacked" notice before asking the room. */
+  const hurtAt = useRef<number | null>(null);
+  const teleportAnswer = useRef<((ok: boolean) => void) | null>(null);
+  const walkToRef = useRef<Stick | null>(null);
+  const stopWalkRef = useRef(false);
+  const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
+  const drinkRef = useRef<{ potion: PotionId; at: number } | null>(null);
+  const heldRef = useRef<Potions>({});
+  const readyRef = useRef(0);
+  const hpRef = useRef<{ hp: number; top: number; dead: boolean } | null>(null);
+  const asksRef = useRef<SkillAsk[]>([]);
+  useEffect(() => {
+    tokenRef.current = token;
+    portalRef.current = onPortal;
+  });
+
+  const sendRef = useRef<(message: ClientMessage) => void>(() => undefined);
+  const send = useCallback((message: ClientMessage) => sendRef.current(message), []);
+
+  const hasToken = token !== null;
+  useEffect(() => {
+    if (!hasToken || !PLAINS_ROOM_URL) return;
+    let copy = firstCopy(instance);
+    let closed = false;
+    let you: string | null = null;
+    let snapshots: Snapshot[] = [];
+    let ahead: number | null = null;
+    let strikes = new Map<number, Strike>();
+    let awaiting: { at: number; monster: number | null }[] = [];
+    // Snails the room said it killed, hidden until their spot in the snapshots catches up.
+    let gone = new Map<number, number>();
+    // Where you stand and face on this phone, sent with attack so the room swings from where you saw yourself.
+    let aimFrom: { x: number; z: number; heading: number } | null = null;
+    let flashes = new Map<number, { server: number; local: number; at: number }>();
+    let landedSwing: number | null = null;
+    let stopFrom: { swing: number; at: number } | null = null;
+    let localGuard = 0;
+    let effects: Effect[] = [];
+    let bag = 0;
+    let unsavedExp = 0;
+    let nextId = 1;
+    let raf = 0;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let tries = 0;
+    let away = AppState.currentState === "background";
+    let profiles = new Map<string, Profile>();
+    let latestAck: number | null = null;
+    let own: Own | null = null;
+    let heardAt: number | null = null;
+    let shownAhead: number | null = null;
+    let shownBehind: number | null = null;
+    let late: number[] = [];
+    let roundTrips: number[] = [];
+    let lastFrame: number | null = null;
+    let ping: ReturnType<typeof setInterval> | null = null;
+    const roundTrip = () => (roundTrips.length === 0 ? ROUND_TRIP_MS : [...roundTrips].sort((a, b) => a - b)[Math.floor(roundTrips.length / 2)]);
+    let localSwing: LocalSwing = { at: null, lastEnd: 0 };
+    let learned: Learned = [];
+    let readyAt: Partial<Record<SkillId, number>> = {};
+    let localCast: Cast | null = null;
+    let localCharge: number | null = null;
+    let skillGuesses: { at: number; skill: SkillId; monster: number }[] = [];
+    const id = () => nextId++;
+    const outbound = laggedLine();
+    const inbound = laggedLine();
+    const rewind = () => Math.round(roundTrip() + (shownBehind ?? 0));
+    const timing = () => ({ rewind: rewind(), lead: leadFor(roundTrip()) });
+    /** `kept`: each struck snail as it was before the held hits, shown until they're released, so its bar doesn't drop and a killed one doesn't vanish before its number (Greptile and CodeRabbit on #765). */
+    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; kept: SeenMonster[] }[] = [];
+    let hpKnown = new Map<number, { hp: number; at: number }>();
+    const unlanded = (): Unlanded => ({
+      sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
+      heavy: localCast !== null && localCast.skill === "heavy" && !localCast.landed,
+    });
+    const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number) => {
+      const me = you;
+      if (!me || events.length === 0) return;
+      const local = Date.now();
+      const confirm = (monster: number) => {
+        const strike = strikes.get(monster);
+        if (strike) strikes.set(monster, { ...strike, ackAt: Date.now() });
+        flashes.set(monster, { server: stamp, local: strike?.at ?? local + (ahead ?? 0), at: local });
+      };
+      const unpush = (monster: number) => {
+        const strike = strikes.get(monster);
+        if (strike && strike.ackAt === null) strikes.set(monster, { ...strike, expires: 0 });
+      };
+      for (const event of events) {
+        // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
+        const known = event.kind === "hit" ? hpKnown.get(event.monster) : undefined;
+        if (event.kind === "hit" && event.left !== undefined && (!known || stamp >= known.at)) hpKnown.set(event.monster, { hp: event.left, at: stamp });
+        if (event.kind === "hit" && event.by === me && event.skill) {
+          const guess = skillGuesses.find((g) => g.skill === event.skill && g.monster === event.monster);
+          if (guess) {
+            skillGuesses = skillGuesses.filter((g) => g !== guess);
+            confirm(event.monster);
+          }
+        } else if (event.kind === "fizzle" && event.fighter === me) {
+          for (const guess of skillGuesses.filter((g) => g.skill === event.skill)) unpush(guess.monster);
+          skillGuesses = skillGuesses.filter((g) => g.skill !== event.skill);
+          readyAt = { ...readyAt, [event.skill]: 0 };
+          if (localCast?.skill === event.skill) localCast = null;
+          if (event.skill === "pierce") localCharge = null;
+        } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
+          const guess = awaiting.shift();
+          if (guess !== undefined && event.kind === "hit" && guess.monster === event.monster) confirm(event.monster);
+          else if (guess && guess.monster !== null) unpush(guess.monster);
+        }
+        if (event.kind === "kill") {
+          gone.set(event.monster, local + GONE_MS);
+          strikes.delete(event.monster);
+          hpKnown.delete(event.monster);
+        }
+      }
+      const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
+      effects = [...effects, ...effectsOf(events, me, where, id, effectAt)];
+      if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
+      for (const event of events) {
+        if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
+        if (event.kind === "drink" && event.fighter === me) {
+          heldRef.current = { ...heldRef.current, [event.potion]: event.left };
+          if (drinkRef.current?.potion === event.potion) drinkRef.current = null;
+        }
+        // Only when the room has you on a portal in this same message: a
+        // stale event from an older connection's fighter (Plains QA on
+        // #750, finding 9) never sends a fresh arrival home.
+        const here = event.kind === "portal" && event.fighter === me ? where(me) : null;
+        if (event.kind === "portal" && here && portalAt(map, here)) portalRef.current(event.to);
+      }
+    };
+    /**
+     * EXP, kills and spoils count the moment the room's message arrives, held
+     * hits included: a save that comes back while a kill is held then takes
+     * off what was really added (Greptile on #765). Only the look waits.
+     */
+    const countEvents = (events: readonly FieldEvent[], stamp: number) => {
+      const me = you;
+      if (!me || events.length === 0) return;
+      const mine = events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
+      for (const event of events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
+      if (mine) setKills((was) => killsAfterEvents(was, events, me, stamp));
+      if (events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) setLoot((was) => lootAfter(was, events, me));
+    };
+    const put = (ws: WebSocket, message: ClientMessage) => {
+      const text = JSON.stringify(message);
+      outbound(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(text);
+      });
+    };
+    sendRef.current = (message) => {
+      const ws = socket.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const moving = message.t === "input" || message.t === "walk" || message.t === "lock" ? { ...message, at: Date.now() } : message;
+      const aimed = moving.t === "input" && moving.attack && aimFrom ? { ...moving, from: aimFrom } : moving;
+      put(ws, "attack" in aimed ? { ...aimed, ...timing() } : aimed);
+    };
+
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const latest = snapshots.at(-1);
+      if (!you || !latest || ahead === null) return;
+      const local = Date.now();
+      const elapsed = lastFrame === null ? 0 : local - lastFrame;
+      lastFrame = local;
+      shownAhead = glide(shownAhead, ahead, elapsed);
+      shownBehind = glide(shownBehind, behindFor(late), elapsed);
+      const serverNow = local + shownAhead;
+      const shownAt = serverNow - shownBehind;
+      const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
+      const newest = latest.fighters.find((f) => f.id === you);
+      if (!seenMe || !newest) return;
+      const now = serverNow;
+      const castingNow = localCharge !== null || (localCast !== null && now < localCast.at + castLasts(localCast.skill));
+      const heavyNow = localCast !== null && localCast.skill === "heavy" && now < localCast.at + HEAVY_MS ? localCast : null;
+      localSwing = nextLocalSwing(localSwing, sentAttack.current && !castingNow, seenMe.dead, now);
+      const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now);
+      if (!own) own = startOwn(newest, local);
+      if (heardAt !== latest.at) {
+        own = heardOwn(own, newest, latestAck ?? latest.at - shownAhead - roundTrip(), local);
+        heardAt = latest.at;
+      }
+      if (stopWalkRef.current) own = { ...own, walkTo: null };
+      stopWalkRef.current = false;
+      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
+      walkToRef.current = null;
+      const dt = Math.min(0.1, elapsed / 1000);
+      for (const [monster, until] of gone) if (local > until) gone.delete(monster);
+      for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
+      for (const [monster, known] of hpKnown) if (shownAt >= known.at) hpKnown.delete(monster);
+      awaiting = awaiting.filter((a) => local - a.at < AWAIT_MS);
+      skillGuesses = skillGuesses.filter((g) => local - g.at < AWAIT_MS);
+      const behind = now - shownAt;
+      const keep = new Map<number, SeenMonster>();
+      for (const batch of heldBack) for (const m of batch.kept) if (!keep.has(m.id)) keep.set(m.id, m);
+      const seenMonsters = keptWhileHeld(sampleAt(snapshots, (s) => s.monsters, shownAt), keep).filter((m) => !gone.has(m.id));
+      const seenById = new Map(seenMonsters.map((m) => [m.id, m]));
+      for (const [monster, strike] of strikes) {
+        const next = stepStrike(strike, seenById.get(monster), shownAt, now, dt);
+        if (next) strikes.set(monster, next);
+        else strikes.delete(monster);
+      }
+      const shownMonsters = seenMonsters.map((m) => {
+        const flash = flashes.get(m.id);
+        const hitAt = flash && flash.server === m.hitAt ? flash.local : m.hitAt + behind;
+        const strike = strikes.get(m.id);
+        const placed = strike ? struck(m, strike, now) : m;
+        const known = hpKnown.get(m.id);
+        const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind };
+      });
+      const asked = lockRef.current;
+      if (asked && (asked.monster === seenMe.lockedOn || local - asked.at > LOCK_WAIT_MS)) lockRef.current = null;
+      const lockedOn = lockRef.current ? lockRef.current.monster : seenMe.lockedOn;
+      const lockTarget = lockedOn === null || seenMe.dead ? undefined : shownMonsters.find((m) => m.id === lockedOn);
+      const shown = shownOwn(own, seenMe);
+      const facing = heavyNow ? heavyNow.heading : lockTarget && Math.hypot(lockTarget.x - shown.x, lockTarget.z - shown.z) > 1e-3 ? Math.atan2(lockTarget.x - shown.x, lockTarget.z - shown.z) : shown.heading;
+      aimFrom = { x: shown.x, z: shown.z, heading: facing };
+      const guardUntil = Math.max(localGuard, newest.guardUntil);
+      const stopped = stopFrom && stopFrom.swing === swingAt ? Math.min(HIT_STOP_MS, Math.max(0, now - stopFrom.at)) : 0;
+      const asking = drinkRef.current;
+      if (asking && local - asking.at > DRINK_WAIT_MS) drinkRef.current = null;
+      const sipping = drinkRef.current;
+      const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
+      hpRef.current = { hp, top: maxHp(shown.level), dead: shown.dead };
+      const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: heavyNow ? { skill: heavyNow.skill, at: heavyNow.at, heading: heavyNow.heading } : null, charging: localCharge };
+      const held = heldRef.current;
+      const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
+      // A hit plays its knockback and flash at once; its number, the HP drop and any death wait for the room.
+      const predictSkillHit = (skill: SkillId, target: SeenMonster, push: Push) => {
+        skillGuesses = [...skillGuesses, { at: local, skill, monster: target.id }];
+        strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
+      };
+      const ws0 = socket.current;
+      const asks = freshAsks(asksRef.current, Date.now());
+      asksRef.current = [];
+      let kept: typeof asks = [];
+      for (const ask of asks) {
+        const level = skillLevel(learned, ask.skill);
+        if (level < 1 || seenMe.dead || !ws0) continue;
+        const stick = sentStick.current;
+        const aim = skillAim(ask.skill, stick, me, lockTarget);
+        const heading = Math.atan2(aim.x, aim.z);
+        if (ask.phase !== "press") {
+          if (ask.skill !== "pierce") continue;
+          if (localCharge === null) {
+            kept = kept.filter((waiting) => waiting.skill !== "pierce");
+            continue;
+          }
+          const held = now - localCharge;
+          localCharge = null;
+          if (held < PIERCE_CHARGE_MS || ask.phase === "drop") {
+            put(ws0, { t: "skill", skill: "pierce", phase: "cancel", ...timing(), at: Date.now() });
+            continue;
+          }
+          readyAt = { ...readyAt, pierce: now + cooldownOf("pierce", level) };
+          localCast = { skill: "pierce", at: now, heading, level, landed: true };
+          const { target, distance } = pierceTarget(now, me, heading, shownMonsters);
+          const lunge = lungePush(heading, distance);
+          if (lunge) own = pushOwn(own, lunge);
+          effects = [...effects, { id: id(), kind: "trail", skill: "pierce", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge), at: now }];
+          if (target) predictSkillHit("pierce", target, knockFor(me, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)));
+          put(ws0, { t: "skill", skill: "pierce", phase: "release", aim, ...timing(), at: Date.now() });
+          continue;
+        }
+        const swingBusy = localSwing.at !== null && now < localSwing.at + HIT_AT_MS;
+        const castBusy = localCast !== null && now < localCast.at + castLasts(localCast.skill);
+        if (swingBusy || castBusy || localCharge !== null) {
+          kept.push(ask);
+          continue;
+        }
+        if (now < (readyAt[ask.skill] ?? 0)) continue;
+        if (ask.skill === "pierce") {
+          localCharge = now;
+          put(ws0, { t: "skill", skill: "pierce", phase: "charge", ...timing(), at: Date.now() });
+          continue;
+        }
+        localSwing = { at: null, lastEnd: now };
+        readyAt = { ...readyAt, [ask.skill]: now + cooldownOf(ask.skill, level) };
+        localCast = { skill: ask.skill, at: now, heading, level, landed: ask.skill !== "heavy" };
+        if (ask.skill === "dash") {
+          const push = dashPush(heading);
+          own = pushOwn(own, push);
+          effects = [...effects, { id: id(), kind: "trail", skill: "dash", from: { x: me.x, z: me.z }, to: pushEnd(me, push), at: now }];
+        }
+        put(ws0, { t: "skill", skill: ask.skill, phase: "cast", aim, ...timing(), at: Date.now() });
+      }
+      asksRef.current = [...kept, ...asksRef.current];
+      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) {
+        localCast = { ...localCast, landed: true };
+        const cast = localCast;
+        for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) predictSkillHit("heavy", target, knockFor(me, target, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS));
+      }
+      if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
+      const swingStart = localSwing.at;
+      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + HIT_AT_MS) {
+        landedSwing = swingStart;
+        const target = pickSwingTarget(now, me, shownMonsters);
+        awaiting = [...awaiting, { at: local, monster: target?.id ?? null }];
+        if (target) {
+          stopFrom = { swing: swingStart, at: now };
+          strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS));
+        }
+      }
+      const waiting = unlanded();
+      const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at));
+      if (due.length > 0) {
+        heldBack = heldBack.filter((batch) => !due.includes(batch));
+        for (const batch of due) applyEvents(batch.events, batch.stamp, batch.fighters, now);
+      }
+      const ws = socket.current;
+      if (!seenMe.dead && now >= guardUntil && ws) {
+        const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        if (touching) {
+          localGuard = now + BUMP_GUARD_MS;
+          own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
+          put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
+        }
+      }
+      effects = effects.filter((e) => now - e.at < EFFECT_MS);
+      frames.set({
+        now,
+        shownAt,
+        me,
+        others: sampleAt(snapshots, (s) => s.fighters, shownAt).filter((f) => f.id !== you),
+        monsters: shownMonsters,
+        effects,
+        bag,
+        unsavedExp,
+        potions,
+        drinkReady: local >= readyRef.current && drinkRef.current === null,
+        skills: { learned, readyAt, charging: localCharge },
+      });
+    };
+
+    const connect = () => {
+      retry = null;
+      if (closed || away) return;
+      asksRef.current = [];
+      setStatus("connecting");
+      const ws = new WebSocket(`${PLAINS_ROOM_URL}${roomPath(map, copy)}`);
+      socket.current = ws;
+      ws.onopen = () => {
+        if (away) ws.close();
+        else put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}) });
+      };
+      ws.onmessage = (event) => {
+        if (typeof event.data !== "string") return;
+        const data = event.data;
+        inbound(() => {
+          if (socket.current === ws) heard(ws, JSON.parse(data) as ServerMessage);
+        });
+      };
+      const heard = (ws: WebSocket, message: ServerMessage) => {
+        const local = Date.now();
+        if (message.t === "welcome") {
+          you = message.you;
+          tries = 0;
+          bag = message.bag;
+          heldRef.current = message.potions ?? {};
+          learned = message.skills ?? [];
+          drinkRef.current = null;
+          unsavedExp = 0;
+          setKills((was) => ({ ...was, unsaved: 0, unsavedBy: {} }));
+          setLoot(NO_LOOT);
+          setDefeated(null);
+          ahead = message.now - local;
+          setStatus("in");
+          put(ws, { t: "ping", at: local, ...timing() });
+          put(ws, { t: "input", stick: sentStick.current, attack: sentAttack.current, ...timing(), at: local, ...(sentAttack.current && aimFrom ? { from: aimFrom } : {}) });
+        } else if (message.t === "full") {
+          copy = copy >= MAX_COPY ? 1 : copy + 1;
+          tries = 0;
+        } else if (message.t === "denied") {
+          closed = true;
+          setStatus("denied");
+        } else if (message.t === "skills") {
+          learned = message.skills;
+        } else if (message.t === "pong") {
+          roundTrips = [...roundTrips, local - message.at].slice(-ROUND_TRIPS);
+        } else if (message.t === "teleport") {
+          const answer = teleportAnswer.current;
+          teleportAnswer.current = null;
+          answer?.(message.ok);
+        } else if (message.t === "saved") {
+          bag = message.bag;
+          unsavedExp = Math.max(0, unsavedExp - message.batchExp);
+          setKills((was) => killsAfterSave(was, message.batchKills, message.batchKillsBy));
+          setLoot((was) => lootSaved(was, message));
+        } else if (you) {
+          ahead = serverAhead(ahead, message.now - local);
+          late = keepLate(late, ahead - (message.now - local));
+          const fighters = withProfiles(message.fighters, profiles);
+          latestAck = message.ack ?? null;
+          const before = snapshots.at(-1);
+          snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
+          const early = splitEarly(message.events, you, unlanded());
+          countEvents(message.events, message.now);
+          if (early.held.length > 0) {
+            const struck = new Set(early.held.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
+            const kept = before ? before.monsters.filter((m) => struck.has(m.id)) : [];
+            heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, kept }];
+          }
+          applyEvents(early.shown, message.now, fighters, message.now);
+        }
+      };
+      ws.onclose = (event) => {
+        if (socket.current === ws) socket.current = null;
+        asksRef.current = [];
+        const done = leaving.current;
+        leaving.current = null;
+        done?.();
+        if (closed) return;
+        if (event.reason === "replaced") {
+          closed = true;
+          setStatus("replaced");
+          return;
+        }
+        you = null;
+        own = null;
+        heardAt = null;
+        shownAhead = null;
+        shownBehind = null;
+        late = [];
+        lastFrame = null;
+        snapshots = [];
+        ahead = null;
+        strikes = new Map();
+        awaiting = [];
+        gone = new Map();
+        flashes = new Map();
+        heldBack = [];
+        hpKnown = new Map();
+        stopFrom = null;
+        localGuard = 0;
+        landedSwing = null;
+        localSwing = { at: null, lastEnd: 0 };
+        readyAt = {};
+        localCast = null;
+        localCharge = null;
+        skillGuesses = [];
+        profiles = new Map();
+        latestAck = null;
+        // A leave you asked for (portal, exit, Leave the World) travels on: no reconnect to this map behind it (agy on #764).
+        if (done) return;
+        setStatus("offline");
+        if (away) return;
+        retry = setTimeout(connect, retryWait(tries));
+        tries += 1;
+      };
+    };
+
+    raf = requestAnimationFrame(draw);
+    connect();
+    // In the background (or a hidden tab) you leave the room, so snails stop
+    // hitting you and nobody sees you standing there; coming back rejoins.
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "background" && !away) {
+        away = true;
+        if (retry) clearTimeout(retry);
+        retry = null;
+        const ws = socket.current;
+        // Close a socket still opening too, or its hello would join the room while you're away (agy on #764).
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
+          ws.close();
+        }
+      } else if (state === "active" && away) {
+        away = false;
+        tries = 0;
+        if (!socket.current && !retry) connect();
+      }
+    });
+    ping = setInterval(() => {
+      const ws = socket.current;
+      if (you && ws && ws.readyState === WebSocket.OPEN) put(ws, { t: "ping", at: Date.now(), ...timing() });
+    }, PING_MS);
+    return () => {
+      closed = true;
+      appState.remove();
+      cancelAnimationFrame(raf);
+      if (ping) clearInterval(ping);
+      if (retry) clearTimeout(retry);
+      socket.current?.close();
+      socket.current = null;
+    };
+  }, [hasToken, map, instance, frames]);
+
+  const setStick = useCallback(
+    (stick: Stick | null) => {
+      const next = quantizeStick(stick);
+      if (sameStick(next, sentStick.current)) return;
+      sentStick.current = next;
+      send({ t: "input", stick: next, attack: sentAttack.current });
+    },
+    [send],
+  );
+  const setAttack = useCallback(
+    (attack: boolean) => {
+      if (attack === sentAttack.current) return;
+      sentAttack.current = attack;
+      send({ t: "input", stick: sentStick.current, attack });
+    },
+    [send],
+  );
+  const walkTo = useCallback(
+    (to: Stick) => {
+      walkToRef.current = to;
+      send({ t: "walk", to });
+    },
+    [send],
+  );
+  const lockOnto = useCallback(
+    (monster: number | null) => {
+      lockRef.current = { monster, at: Date.now() };
+      walkToRef.current = null;
+      stopWalkRef.current = true;
+      send({ t: "lock", monster });
+    },
+    [send],
+  );
+  const drink = useCallback(
+    (potion: PotionId) => {
+      const local = Date.now();
+      const state = hpRef.current;
+      if (!state || state.dead || state.hp >= state.top || drinkRef.current || local < readyRef.current || (heldRef.current[potion] ?? 0) < 1 || POTIONS[potion].restores !== "hp") return;
+      drinkRef.current = { potion, at: local };
+      readyRef.current = local + DRINK_GAP_MS;
+      send({ t: "drink", potion });
+    },
+    [send],
+  );
+  const pressSkill = useCallback((skill: SkillId) => {
+    asksRef.current = [...asksRef.current, { skill, phase: "press", at: Date.now() }];
+  }, []);
+  const releaseSkill = useCallback((skill: SkillId, drop = false) => {
+    if (skill === "pierce") asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];
+  }, []);
+  const relearn = useCallback(() => send({ t: "skills" }), [send]);
+  useEffect(() => {
+    const watch = AppState.addEventListener("change", (state) => {
+      if (state !== "active") asksRef.current = pausedAsks(asksRef.current, Date.now());
+    });
+    return () => watch.remove();
+  }, []);
+  useEffect(() => {
+    autoLockRef.current = autoLock;
+    send({ t: "auto", on: autoLock });
+  }, [autoLock, send]);
+
+  const goodbye = useCallback(
+    (fled: boolean) =>
+      new Promise<void>((resolve) => {
+        const ws = socket.current;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return resolve();
+        const finish = () => {
+          clearTimeout(timer);
+          if (leaving.current === finish) leaving.current = null;
+          resolve();
+        };
+        const timer = setTimeout(finish, LEAVE_WAIT_MS);
+        leaving.current = finish;
+        send({ t: "leave", fled });
+      }),
+    [send],
+  );
+  const flush = useCallback(() => goodbye(false), [goodbye]);
+  /** True when a snail hurt you in the last TELEPORT_CALM_MS, as this phone saw it. The room checks again. */
+  const attacked = useCallback(() => hurtAt.current !== null && Date.now() - hurtAt.current < TELEPORT_CALM_MS, []);
+  /**
+   * Asks the room to let you teleport to `to` from the World map. Resolves true once the room has saved you and
+   * closed (then travel), false when it refused because a snail hurt you lately, or "offline" without a room.
+   */
+  const teleport = useCallback(
+    (to: "garden" | PlainsMap) =>
+      new Promise<boolean | "offline">((resolve) => {
+        const ws = socket.current;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return resolve("offline");
+        const timer = setTimeout(() => {
+          teleportAnswer.current = null;
+          resolve(false);
+        }, LEAVE_WAIT_MS);
+        teleportAnswer.current = (ok) => {
+          clearTimeout(timer);
+          if (!ok) return resolve(false);
+          // Saved and closing: wait for the close, as leaving does.
+          const done = setTimeout(() => finish(), LEAVE_WAIT_MS);
+          const finish = () => {
+            clearTimeout(done);
+            if (leaving.current === finish) leaving.current = null;
+            resolve(true);
+          };
+          leaving.current = finish;
+        };
+        send({ t: "teleport", to });
+      }),
+    [send],
+  );
+
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
+};

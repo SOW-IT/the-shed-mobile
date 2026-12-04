@@ -1,0 +1,105 @@
+import { inBounds, maxHp, moveToward, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
+import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
+import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
+import { WALK_SPEED } from "../../../shared/world";
+
+export const LEAD_MS = 150;
+const CORRECT_PER_S = 5;
+const SNAP = 1.5;
+const STILL = 0.03;
+const MAX_DT = 0.1;
+const HISTORY_MS = 1500;
+const CHAIN_MS = 100;
+
+type Spot = { x: number; z: number };
+type Moving = { stick: Stick | null; walkTo: Spot | null; swinging: boolean };
+
+export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; history: { at: number; x: number; z: number }[] };
+
+const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
+
+export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.x, z: server.z, heading: server.heading, walking: false, at: now, walkTo: null, push: null, fix: { x: 0, z: 0 }, history: [{ at: now, x: server.x, z: server.z }] });
+
+export const pushOwn = (own: Own, push: Push): Own => ({ ...own, push, walkTo: null });
+
+export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
+  const dt = Math.min(MAX_DT, Math.max(0, (now - own.at) / 1000));
+  let { x, z, heading } = own;
+  let walkTo = moving.stick ? null : (moving.walkTo ?? own.walkTo);
+  let walking = false;
+  let push = own.push;
+  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt) : null;
+  if (moving.stick && Math.hypot(moving.stick.x, moving.stick.z) > 0) heading = Math.atan2(moving.stick.x, moving.stick.z);
+  if (push) {
+    const slid = slideStep(own, push, dt);
+    x = slid.at.x;
+    z = slid.at.z;
+    push = slid.push;
+    walkTo = null;
+  } else if (walked) {
+    x = walked.x;
+    z = walked.z;
+    walking = true;
+  } else if (walkTo && !moving.swinging) {
+    const at = { x, z, heading };
+    const arrived = moveToward(at, inBounds(walkTo), WALK_SPEED * dt);
+    ({ x, z, heading } = at);
+    walking = !arrived;
+    if (arrived) walkTo = null;
+  }
+  const k = settle(CORRECT_PER_S, dt);
+  const corrected = inBounds({ x: x + own.fix.x * k, z: z + own.fix.z * k });
+  const shift = { x: corrected.x - x, z: corrected.z - z };
+  const history = [...own.history.filter((h) => h.at >= now - HISTORY_MS).map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z })), { at: now, x: x + shift.x, z: z + shift.z }];
+  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, history };
+};
+
+const ownAt = (own: Own, at: number): Spot => {
+  const after = own.history.findIndex((h) => h.at >= at);
+  if (after === -1) return own.history.at(-1) ?? own;
+  if (after === 0) return own.history[0];
+  const a = own.history[after - 1];
+  const b = own.history[after];
+  const share = b.at === a.at ? 1 : (at - a.at) / (b.at - a.at);
+  return { x: a.x + (b.x - a.x) * share, z: a.z + (b.z - a.z) * share };
+};
+
+/**
+ * Checks your fighter against the room's. `sampledAt` is the moment of your
+ * own history the room's position matches: the room echoes the phone's clock
+ * from your last movement message, moved on by the room's time since
+ * (`ack`), so a stop lines up with the stop and nothing is pulled back.
+ */
+export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: number): Own => {
+  if (server.dead) return { ...startOwn(server, now), heading: server.heading };
+  if (own.history.length === 0 || sampledAt < own.history[0].at) return own;
+  const was = ownAt(own, sampledAt);
+  const err = { x: server.x - was.x, z: server.z - was.z };
+  const size = Math.hypot(err.x, err.z);
+  if (size > SNAP) return { ...startOwn(server, now), heading: own.heading };
+  return { ...own, fix: size < STILL ? { x: 0, z: 0 } : err };
+};
+
+export const shownOwn = (own: Own, server: SeenFighter): SeenFighter => ({ ...server, x: own.x, z: own.z, heading: server.dead ? server.heading : own.heading, walking: own.walking });
+
+/** `letGo`: attack was released during this swing, so a press after it starts on the press, not on the old beat (CodeRabbit on #765). */
+export type LocalSwing = { at: number | null; lastEnd: number; letGo?: boolean };
+
+export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean, now: number): LocalSwing => {
+  if (dead) return { at: null, lastEnd: swing.lastEnd };
+  const active = swing.at !== null && now < swing.at + SWING_MS;
+  if (active) return attack || swing.letGo ? swing : { ...swing, letGo: true };
+  const ended = swing.at === null ? swing.lastEnd : swing.at + SWING_MS;
+  if (!attack) return { at: null, lastEnd: ended };
+  const chained = swing.at !== null && !swing.letGo && now - ended <= CHAIN_MS;
+  return { at: chained ? ended : now, lastEnd: ended };
+};
+
+export const shownSwingAt = (swing: LocalSwing, server: number | null, now: number) => {
+  if (swing.at !== null && now < swing.at + SWING_MS) return swing.at;
+  if (server !== null && server >= swing.lastEnd - LEAD_MS) return server;
+  return null;
+};
+
+export const hpWhileDrinking = (shown: Pick<SeenFighter, "hp" | "level" | "dead">, sipping: PotionId | null) =>
+  sipping === null || shown.dead ? shown.hp : Math.min(maxHp(shown.level), shown.hp + POTIONS[sipping].amount);

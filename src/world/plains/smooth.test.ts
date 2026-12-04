@@ -1,0 +1,118 @@
+import { describe, expect, test } from "vitest";
+import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
+import type { SeenMonster } from "../../../shared/plainsRoom";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+
+const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
+const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
+const monsters = (s: Snapshot) => s.monsters;
+
+describe("drawing the room between its updates", () => {
+  const buffer = [snap(1000, [snail(1, 0)]), snap(1100, [snail(1, 1)]), snap(1200, [snail(1, 2)])];
+
+  test("a time between two updates blends their positions", () => {
+    expect(sampleAt(buffer, monsters, 1050)[0].x).toBeCloseTo(0.5);
+    expect(sampleAt(buffer, monsters, 1175)[0].x).toBeCloseTo(1.75);
+  });
+
+  test("past the newest update it carries on briefly, then holds", () => {
+    expect(sampleAt(buffer, monsters, 1250)[0].x).toBeCloseTo(2.5);
+    expect(sampleAt(buffer, monsters, 1200 + AHEAD_MAX_MS * 5)[0].x).toBeCloseTo(2 + AHEAD_MAX_MS / 100);
+  });
+
+  test("before the oldest update, or with one update, it shows what it has", () => {
+    expect(sampleAt(buffer, monsters, 900)[0].x).toBe(0);
+    expect(sampleAt([buffer[0]], monsters, 1500)[0].x).toBe(0);
+    expect(sampleAt([], monsters, 1500)).toEqual([]);
+  });
+
+  test("a monster that jumps far, or is new, isn't slid there", () => {
+    const jumped = [snap(1000, [snail(1, 0)]), snap(1100, [snail(1, 5), snail(2, 3)])];
+    expect(sampleAt(jumped, monsters, 1050).map((m) => m.x)).toEqual([5, 3]);
+  });
+
+  test("old and out-of-order updates are dropped", () => {
+    const kept = keepSnapshot(keepSnapshot(keepSnapshot([], snap(1000, [])), snap(2100, [])), snap(2000, []));
+    expect(kept.map((s) => s.at)).toEqual([2000]);
+  });
+
+  test("the room's clock follows the quickest update and slowly lets go", () => {
+    expect(serverAhead(null, 50)).toBe(50);
+    expect(serverAhead(50, 80)).toBe(80);
+    expect(serverAhead(80, 20)).toBe(79);
+  });
+
+  test("the clock it draws by glides to a new estimate instead of jumping, unless it's far off", () => {
+    expect(glide(null, 300, 16)).toBe(300);
+    expect(glide(100, 130, 100)).toBeCloseTo(108);
+    expect(glide(100, 90, 100)).toBeCloseTo(92);
+    expect(glide(100, 2000, 16)).toBe(2000);
+  });
+
+  test("updates that arrive late push the drawing further back, to a limit", () => {
+    expect(behindFor([])).toBe(BEHIND_MS);
+    const steady = Array.from({ length: 50 }, () => 5);
+    expect(behindFor(steady)).toBeLessThan(BEHIND_MS + 40);
+    const jittery = keepLate(steady.slice(0, 40), 120);
+    expect(behindFor([...jittery, ...Array.from({ length: 10 }, () => 150)])).toBeGreaterThan(BEHIND_MS + 100);
+    expect(behindFor(Array.from({ length: 50 }, () => 5000))).toBe(400);
+    expect(keepLate(Array.from({ length: 60 }, () => 1), -3)).toHaveLength(50);
+    expect(keepLate([], -3)).toEqual([0]);
+  });
+});
+
+const live = (strike: Strike | null) => {
+  if (!strike) throw new Error("the hit ended early");
+  return strike;
+};
+const released = (strike: Strike) => {
+  if (!strike.release) throw new Error("the hit was not released");
+  return strike.release;
+};
+const pushed = (strike: Strike) => {
+  if (!strike.push) throw new Error("the hit has no push");
+  return strike.push;
+};
+
+describe("hits shown before the room confirms them", () => {
+  const me = { x: 0, z: 0, heading: 0 };
+  const target = snail(1, 0, 1);
+
+  test("the snail holds for the hit-stop, then slides the full knockback at once, without waiting for the room", () => {
+    let strike = startStrike(me, target, 1000, 500);
+    strike = live(stepStrike(strike, target, 600, 1050, 0.05));
+    expect(struck(target, strike, 1050)).toMatchObject({ x: 0, z: 1, moving: false });
+    for (let t = 1100; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 600, t, 0.05));
+    expect(struck(target, strike, 1400).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
+  });
+
+  test("it ignores the room's position until the room's own knockback has been drawn, then blends the gap away", () => {
+    let strike: Strike = { ...startStrike(me, target, 1000, 5000), ackAt: 1100 };
+    for (let t = 1050; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 1200, t, 0.05));
+    expect(strike.release).toBeNull();
+    const caughtUp = snail(1, 0, 1.4);
+    strike = live(stepStrike(strike, caughtUp, 1100 + HIT_STOP_MS + KNOCK_MS + STEP_MS, 1450, 0.05));
+    expect(strike.release).toMatchObject({ at: 1450, dx: 0 });
+    expect(released(strike).dz).toBeCloseTo(0.1, 5);
+    expect(struck(caughtUp, strike, 1450).z).toBeCloseTo(1.5, 5);
+    expect(struck(caughtUp, strike, 1450 + BLEND_MS / 2).z).toBeCloseTo(1.45, 5);
+    expect(stepStrike(strike, caughtUp, 2000, 1450 + BLEND_MS, 0.05)).toBeNull();
+  });
+
+  test("a hit the room never confirms blends back instead of snapping", () => {
+    let strike = startStrike(me, target, 1000, 300);
+    for (let t = 1050; t <= 1300; t += 50) strike = live(stepStrike(strike, target, 900, t, 0.05));
+    expect(strike.release?.at).toBe(1300);
+    expect(struck(target, strike, 1300).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
+  });
+
+  test("a snail that is gone ends its hit", () => {
+    expect(stepStrike(startStrike(me, target, 1000, 300), undefined, 900, 1050, 0.05)).toBeNull();
+  });
+
+  test("a snail on top of you is pushed the way you face", () => {
+    const strike = startStrike({ x: 0, z: 1, heading: Math.PI / 2 }, target, 1000, 300);
+    expect(strike.push).toMatchObject({ z: expect.closeTo(0, 5) as number });
+    expect(pushed(strike).x).toBeCloseTo(1, 5);
+  });
+});

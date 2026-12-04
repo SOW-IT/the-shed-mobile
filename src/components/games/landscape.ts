@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from "expo";
 import { useEffect } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 type OrientationModule = { lockAsync: (lock: number) => Promise<void>; getOrientationAsync?: () => Promise<number> };
 type EdgesModule = { setDeferred: (deferred: boolean) => void };
@@ -26,14 +26,38 @@ let uprightHolds = 0;
 let anyWayHolds = 0;
 
 const apply = () => {
+  // Not while the app is in the background or on its way there: the field (or a game) can unmount meanwhile and
+  // turn the lock upright, and the app would come back portrait under a landscape field. The return applies it.
+  if (orientation && AppState.currentState !== "active") return;
   const landscape = holds > 0;
   // LOCK.DEFAULT lets iOS turn portrait or sideways, leaving out upside down on an iPhone.
   orientation?.lockAsync(landscape ? LOCK.LANDSCAPE : uprightHolds > 0 ? LOCK.PORTRAIT_UP : anyWayHolds > 0 ? LOCK.DEFAULT : HOME).catch(() => undefined);
   edges?.setDeferred(landscape);
 };
 
+// Coming back from the background, iOS can bring the app up the way the phone
+// is held, not the way it was locked: lock it again, so the Plains and the
+// sideways games stay landscape and their keyboards come up landscape too
+// (Daniel, 4 Dec: "the app stays portrait while it shows landscape so when i
+// chat it shows as portrait chat sometimes").
+let relocks: { remove: () => void } | null = null;
+const RELOCK_AGAIN_MS = 600;
+const relockOnReturn = () => {
+  if (relocks || !orientation) return;
+  relocks = AppState.addEventListener("change", (state) => {
+    if (state !== "active") return;
+    apply();
+    // iOS can ignore a turn asked for as the app comes back: ask again once it has settled.
+    setTimeout(apply, RELOCK_AGAIN_MS);
+  });
+};
+
 /** Locks the app to its usual orientation once it starts (an iPad is locked upright until then). */
-export const useHomeOrientation = () => useEffect(apply, []);
+export const useHomeOrientation = () =>
+  useEffect(() => {
+    relockOnReturn();
+    apply();
+  }, []);
 
 /**
  * While `on`, the phone turns to landscape (either way round, following the

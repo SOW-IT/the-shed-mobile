@@ -1,0 +1,63 @@
+import type { ImageSourcePropType } from "react-native";
+import type { MonsterKind, PlainsMap, SpoilId } from "@shared/plains";
+
+type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number };
+
+const SNAIL_ASPECT = 229 / 256;
+
+export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
+  "green-snail": {
+    source: require("../../../assets/images/plains/green-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/green-snail-dying.png") as ImageSourcePropType,
+    aspect: SNAIL_ASPECT,
+    width: 0.8,
+  },
+  "blue-snail": {
+    source: require("../../../assets/images/plains/blue-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/blue-snail-dying.png") as ImageSourcePropType,
+    aspect: SNAIL_ASPECT,
+    width: 0.85,
+  },
+  "red-snail": {
+    source: require("../../../assets/images/plains/red-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/red-snail-dying.png") as ImageSourcePropType,
+    aspect: SNAIL_ASPECT,
+    width: 0.9,
+  },
+  stump: {
+    source: require("../../../assets/images/plains/stump.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/stump-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.05,
+  },
+  mushroom: {
+    source: require("../../../assets/images/plains/mushroom.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/mushroom-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.0,
+  },
+  slime: {
+    source: require("../../../assets/images/plains/slime.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/slime-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.05,
+  },
+};
+
+export const SPOIL_ASPECT = 139 / 160;
+
+export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
+  "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
+  "blue-snail-shell": require("../../../assets/images/plains/blue-snail-shell.png") as ImageSourcePropType,
+  "red-snail-shell": require("../../../assets/images/plains/red-snail-shell.png") as ImageSourcePropType,
+  "tree-branch": require("../../../assets/images/plains/tree-branch.png") as ImageSourcePropType,
+  "mushroom-cap": require("../../../assets/images/plains/mushroom-cap.png") as ImageSourcePropType,
+  "slime-gel": require("../../../assets/images/plains/slime-gel.png") as ImageSourcePropType,
+};
+
+export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
+  plains1: require("../../../assets/images/plains/field-plains-1.jpg") as ImageSourcePropType,
+  plains2: require("../../../assets/images/plains/field-plains-2.jpg") as ImageSourcePropType,
+  plains3: require("../../../assets/images/plains/field-plains-3.jpg") as ImageSourcePropType,
+  forest1: require("../../../assets/images/plains/field-forest-1.jpg") as ImageSourcePropType,
+};

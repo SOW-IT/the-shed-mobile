@@ -1,3 +1,4 @@
+import { isPlainsMap } from "../../shared/plains";
 import { isPlace, isPrivatePlace, type Place } from "../../shared/world";
 
 /** Where a home's door leads: back to the place you came from, else the Garden. */
@@ -8,8 +9,9 @@ export const backFrom = (
   place: Place,
   home: { backTo?: string } | null | undefined,
   homeLoading = false
-): { kind: "leave" } | { kind: "wait" } | { kind: "travel"; to: Place; door?: true } => {
+): { kind: "leave" } | { kind: "wait" } | { kind: "ask" } | { kind: "travel"; to: Place; door?: true } => {
   if (place === "backyard") return { kind: "travel", to: "home", door: true };
+  if (isPlainsMap(place)) return { kind: "ask" };
   if (place !== "home") return { kind: "leave" };
   return homeLoading ? { kind: "wait" } : { kind: "travel", to: exitOf(home) };
 };

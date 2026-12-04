@@ -1,0 +1,1025 @@
+# The Plains: design (grilled, PR 1 ready to build)
+
+A MapleStory-style part of the World: a portal from the Garden leads to The Plains, where you walk with a joystick, fight snails, earn EXP and level up. This file holds everything worked out so far, so another agent can pick it up. No app code has been written.
+
+Decisions with lasting weight: [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md), [ADR 0025](../adr/0025-plains-newest-visit-wins.md). Terms: [World glossary](../context/world.md), "The Plains" section.
+
+## Daniel's words
+
+**3 Dec 2026, 4:20pm** (the ask):
+
+> i want a new subagent to work on a new feature in the app where if i go through a portal (replace The Beach) with The Plains
+> and from then it will be like a Maplestory (experience to level up and get skills), default sword max level 10 for now
+> Wilfred Teh above the notice board in the garden sells armour/weapons (some weapons only allowed to be equipped by certain classes that are chosen at level 5)
+> He also buys spoils from monsters
+> The Plains have green snails and The Plains 2 have red snails + blue etc. similar to maplestory
+> and after the plains 3 it will be the forest 1 where you will see mushrooms and slimes more that are harder
+>
+> From the plains make the device landscape and show a joystick on the bottom left where the user can walk around (they can also tap like currently) and on the bottom right a basic attack button (skills will be later that can be equipped in the slots around the basic attack
+>
+> the map for the plains and forest are bigger so the player will be mostly centered as they walk around and move the camera around as they go to different parts of the map
+> new enemies spawn and run towards the player, and when they are killed new ones spawn
+> show a health bar at the bottom middle and experience as well
+> and place to drink potions (red and blue)
+>
+> when a player dies they respawn in the garden with half their exp of the current level
+
+He asked for it to be grilled first with Matt Pocock's `/grill-with-docs`.
+
+**4:25pm:** "try not to overload convex with this"
+
+**4:32pm:** "is there another game-focused db/multiplayer be store we can use? and store only the milestones/etc on convex?"
+
+**4:34pm:** "use cloudflare durable objects"
+
+**4:37pm:** "actually can you create a draft pr with all the context so another agent can work on it?" (this PR)
+
+## Facts looked up in the code (3 Dec 2026, at 2.14.123)
+
+- **The portal.** Places and pads are `PLACES` and `PORTALS` in `shared/world.ts`. The Garden's gate pad (`{ to: "beach", x: 0, z: -10 }`) goes to The Beach, and the Beach's pad leads back. The Beach has towels (`SEATS`), a sea (`inWater`) and a kickable ball (`shared/ball.ts`, a `beach` table in `convex/schema.ts`). Older apps travel there through `world.travel` / `canTravel`, so the server has to keep accepting it.
+- **Every place shares the Garden's floor and fixed camera** (`WALK_BOUNDS`, `src/world/camera.ts`; ADR 0021). The scenes are plain React Native views with no GL. A bigger map with a following camera is new work.
+- **Wilfred Teh already has a look**: `WILFRED` in `shared/world.ts` (id `npc:wilfred`: side-swept black hair, square glasses, royal blue flannel, khaki trousers, orange shoes). Garden Dash draws him as a chaser (`src/world/chaseFigurePose.ts`). He isn't in the World yet.
+- **The boards.** `OBSTACLES` in `shared/world.ts` has two boards at the back of the Garden. On the left, `notices` (-3.0, -6.0) is the **Notice board**: admins' notices and your notifications. On the right, `noticeboard` (3.0, -6.0) is the **Calendar board** (`src/world/Garden.tsx` labels it that). "Above the notice board" most likely means behind the left one.
+- **Landscape already works over the air**: `useLandscape(on)` in `src/components/games/landscape.ts` (iOS). It asks for the native module through `requireOptionalNativeModule`, so a build without `expo-screen-orientation` draws the game turned instead. Android stays portrait, and a browser tab can't be turned.
+- **Installed and usable**: `react-native-gesture-handler` ~3.3 (Pan/Tap gestures used in `src/components/AttendanceRow.tsx`) and `react-native-reanimated` 4.7.1, enough for a joystick and attack button. `@shopify/react-native-skia` is installed, but only newer builds have its native module (`hasSkia()` in `src/lib/skia.ts`), so anything drawn with Skia needs a views fallback (as `ChaseSkiaStage` / `ChaseStage` do).
+- **Coins and the Bag exist**: SOW coins live on `worldWallets`, with every change in `coinLedger`. They're earned from top-3 game leaderboard places (at most 30 a person per board) and spent at Sijin's furniture shop and the farm shop. The **Bag** holds seeds, feed and harvest. Nothing RPG-like exists: no levels, EXP, HP, monsters, weapons or armour.
+- **Convex Auth issues one-hour RS256 tokens** and serves the public keys at `<CONVEX_SITE_URL>/.well-known/jwks.json`, so a Cloudflare worker can check a player's existing sign-in token with no new login.
+- **The Garden's write budget** is about 15 document writes a minute for a typical player (`docs/context/world.md`, "Write budget"). Database bandwidth is the Convex limit this app reaches first (AGENTS.md).
+
+## Decided so far
+
+- **The live map runs on Cloudflare Durable Objects** (4:34pm). One room per map copy: monsters, hits, everyone's positions and other players. Phones talk to it over a plain WebSocket, so no native module is needed. **Convex keeps only milestones**: EXP, level, items, spoils, coins, deaths. ADR 0024.
+- **Round 2 (3 Dec, evening)**: every round 1 question is answered (statuses below), plus Q15 to Q18. The money is **SOW coins**, not gold (Q8). There's **no minimum level** for a map (Q18).
+- **Keep Convex light** (4:25pm). Combat, spawning, monster movement, HP and the camera never cost a Convex call per hit, step or tick (Q10 and Q14 hold the budget).
+
+## Round 1: questions and recommendations
+
+"Yes" to a question accepts its ➡️ recommendation.
+
+❓ **Q1** - **First PR's size**: The whole ask is too big for one PR you can test. Shall the first (staging) PR be:
+the gate pad goes to **The Plains** (one map) · landscape with a **joystick** bottom-left (tap-to-walk still works) and an **attack button** bottom-right (empty skill slots drawn around it) · a bigger map with the **camera following you** · **green snails** spawning, walking at you, dying, and new ones spawning · **HP and EXP bars** bottom-middle · **levelling up** (to 10) · **dying → back in the Garden** with the EXP penalty · everyone uses the **starter sword**.
+And later PRs, in this order: (2) Wilfred Teh by the notice board, coins/spoils, buying weapons and armour, selling spoils · (3) red and blue potions and the potion slots · (4) The Plains 2 and 3 (red and blue snails…) · (5) classes at level 5 and class-only weapons · (6) Forest 1 (mushrooms, slimes) · (7) skills in the slots.
+
+➡️ Yes, that split. (Potion slots drawn empty in PR 1 so the layout is set.)
+
+_Status:_ ✅ **Yes** (Daniel, 3 Dec, round 2): that split.
+
+---
+
+❓ **Q2** - **Alone or together in the Plains?**
+(a) **Alone**: the Plains are yours only, your snails are your own; in the World's people list you show as "In The Plains". About **2 to 3 Convex calls a minute** per player (see Q10).
+(b) **See other people** walking in the same Plains, each phone with its own snails. Joystick walking has to be sent about twice a second: about **120 writes a minute per player**, and each one is pushed to everyone else in the room (10 players ≈ 1,200 writes and ~11,000 row pushes a minute). That is 40 to 50 times the Garden's typical player (about 15 writes a minute).
+(c) **Shared snails**: everyone fights the same monsters, like real MapleStory. The server has to move the monsters several times a second and record every hit: roughly **300+ writes a minute per room just for monsters, plus about 60 a minute per player for hits**, all pushed to everyone. By far the most Convex use and work.
+
+_Status: decided 4:34pm._ ✅ **Decided 4:34pm**: shared maps on Cloudflare Durable Objects ("use cloudflare durable objects"), so (c): everyone in a map sees each other and fights the same snails, and none of that touches Convex. Recorded in `docs/adr/0024-plains-live-map-on-durable-objects.md`. Whether the *first* PR is already shared is Q12.
+
+---
+
+❓ **Q3** - **What happens to The Beach?** "Replace The Beach" — shall the gate pad go to The Plains and The Beach (with its ball) be gone from the app, while the server still lets older apps that haven't updated go to the Beach until they do?
+
+➡️ Yes: the Beach is gone for updated apps; old apps keep working.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q4** - **The look of the Plains**: MapleStory is side-on with jumping and platforms. Shall the Plains instead be drawn like the Garden (looking down at an angle, same characters, walk in any direction, tap to walk), just bigger with the camera following you?
+
+➡️ Yes, Garden-style from above, no jumping. (Side-on would mean a new kind of drawing and new characters.)
+
+_Status:_ ✅ **Garden-style** (round 2): "existing garden-style".
+
+---
+
+❓ **Q5** - **Where your level is kept**: Shall level, EXP (and later items) be saved on the server against your account, so it follows you to another phone or the web, saved at moments (level up, dying, leaving the map, and at most once a minute while playing) rather than every hit or kill?
+
+➡️ Yes, saved in Convex at those moments, batched (one write carries all the kills and EXP since the last one). With Durable Objects the **map room** writes them, not the phone (Q14); Convex still refuses impossible jumps.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q6** - **"Default sword max level 10"**: Does this mean everyone starts with the same basic sword, and **you** can level up to **level 10** for now (classes come at 5)? Not a sword that itself has levels.
+
+➡️ Yes: one starter sword for everyone, player level capped at 10 for now.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q7** - **Dying**: "half their exp of the current level" — shall dying take away half the EXP you've built up **towards the next level** (you never drop a level; at 0 EXP you lose nothing), and you come back in the Garden with full HP?
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q8** - **Money for Wilfred** (decided now because it shapes what's saved; built in PR 2): Shall the Plains use **SOW coins** (the same ones as the farm, furniture and games), or its own money only for weapons, armour and potions?
+(a) SOW coins: one wallet, spoils can pay for furniture too. Grinding snails would then out-earn the games (top-3 leaderboard pays at most 30 coins a game).
+(b) Its own money (e.g. "gold"), separate from coins.
+
+➡️ (b) Its own money, so the furniture and farm economy doesn't change.
+
+_Status:_ ✅ **SOW coins, not gold** (round 2), against the recommendation: "sow coins, but spoils are 1 shell for 1 coin and snails don't drop it that much (make it rare so farming doesn't seem as bad)". Each spoil sells to Wilfred for 1 coin, and drops are rare. The drop rate is Q20.
+
+---
+
+❓ **Q9** - **On the web** (a browser can't turn sideways): shall the web show the same landscape layout in the window, with the on-screen joystick and attack button for touch, and on a keyboard arrow keys/WASD to walk and space to attack?
+
+➡️ Yes. And iPad the same as iPhone, sideways.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q10** - **Keeping Convex light** (your 4:25pm "try not to overload convex with this"): Shall this be the rule for the Plains, now and in the later PRs?
+- **On the phone only, never a Convex call:** walking, the joystick, the camera, snails spawning, moving and chasing, every hit, HP, kills.
+- **Written to Convex only at milestones:** entering and leaving the Plains, a level up, dying, an EXP checkpoint (at most once a minute, carrying everything since the last), and later each shop buy or sell and each equip.
+- **Read:** one small query for your own Plains profile (level, EXP, later gear and gold), one row, which only changes when you save. No live data per monster or per person.
+
+Rough cost for one player in the Plains, if the first PR is solo on the phone (Q12 a); with the room, Q14 has it lower:
+| | Calls a minute |
+| --- | ---: |
+| EXP checkpoint | at most 1 |
+| Level up (early levels, a few minutes apart) | under 1 on average |
+| The World's existing idle heartbeat while you're away in the Plains | about 1.3 (already there today) |
+| Entering / leaving, dying | a single write each, once per trip |
+| **Total** | **about 2 to 3**, against about 11 for a typical Garden player |
+
+The server also refuses a checkpoint that claims more EXP than the map could give in the time since the last one, so a cheat can't skip levels, without the server watching each fight.
+
+➡️ Yes, that rule and that budget. A test pins it like the Garden's write budget test does.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q11** - **A separate game server for shared maps?** (your 4:32pm question). This only matters if you want shared Plains (Q2 b or c); with Q2 (a) nothing new is needed. The split would be: the **game server** runs the live map (walking, snails, hits) for everyone in it, and **Convex keeps only the milestones** (EXP, level, items, gold, deaths), written by the game server, not the phone, so a phone can't fake them.
+
+Compared at our size (tens of people at once at most). Every one of them has a plain JavaScript/WebSocket client, so none needs a native module or a store build:
+
+| | Cost at our size | Running it | Server can check fights (anti-cheat) | Status |
+| --- | --- | --- | --- | --- |
+| **Cloudflare Durable Objects + PartyServer** | Probably **$0** on the free plan; **$5/month** Workers Paid covers it with lots to spare (1M requests + 400k GB-s a month). An empty map sleeps and costs nothing | Nothing to run or patch; deploys like a website | Yes: the map's code is TypeScript, and can share `shared/` code with the app | Cloudflare-owned since 2024, actively developed |
+| **Colyseus** (self-host on Fly.io, or Colyseus Cloud) | Cloud **$15/month** per location (no free tier); a small Fly.io machine is a few $/month | A server that's always on, to update and watch | Yes: built for authoritative rooms, TypeScript | Open source (MIT), active |
+| **Nakama** (Heroic Labs) | Self-host free but needs its own database too; Heroic Cloud is priced per CPU (about **$6.67/CPU/day**, i.e. ~$200+/month), with support plans from $2,000/month | The most to run: server + database | Yes (TypeScript runtime) | Active, aimed at studios |
+| **Photon Realtime** | Free 20 at once is **development / non-commercial only**; 500 at once is **$95/month** | Nothing to run | **No**: it only relays messages between phones, so each phone decides its own fights | Active, aimed at Unity |
+
+What you'd set up for the recommended one (I won't create any account): a Cloudflare account, a Cloudflare API token saved as a GitHub secret for deploys, and one shared secret set in both Cloudflare and Convex so only the game server can write milestones. It also adds a second backend to the release chain (a deploy step after Convex's).
+
+_Status: decided 4:34pm._ ✅ **Decided 4:34pm: Cloudflare Durable Objects.** The questions that follow from it are Q12 to Q14.
+
+Prices looked up 3 Dec 2026 from the vendors' pricing pages and recent write-ups (Cloudflare's own pricing page wasn't fetched; some third-party figures disagree); check them again before signing up.
+
+---
+
+❓ **Q12** - **Does the first staging PR already use Durable Objects?**
+(a) **Solo first, then the room.** PR 1 is everything in Q1, with the snails and fights running on the phone. The game rules (snail moves, hits, EXP, spawning) are written once as plain TypeScript in `shared/`, so PR 2 moves that same code into the Durable Object room and adds other players. PR 1 saves EXP straight to Convex, capped per minute. You can test how it feels on staging today, without waiting on a Cloudflare account.
+(b) **Room from day one.** PR 1 waits until you've set up Cloudflare (Q13). It's bigger, and it changes the deploy chain, so it needs a CodeRabbit/Greptile review. You test on staging only once the dev worker is deployed.
+
+➡️ (a). It isn't blocked on you, and it gets you testing the joystick, the camera and the snails soonest. Nothing is thrown away, because the room runs the same `shared/` code. One catch: PR 1 would merge to main, so phones would briefly write their own EXP until PR 2 (capped, and the Plains are new, so little is at stake). If you'd rather never have that, keep PR 1 as a draft on staging until PR 2 is ready and merge them together.
+
+_Status:_ ✅ **(a)** (round 2): PR 1 runs the fights on the phone with the rules in `shared/`, stays a staging draft, and merges together with PR 2 (the room), so phones never write their own EXP on main.
+
+---
+
+❓ **Q13** - **What you'd set up for Cloudflare** (I create nothing). Shall it be:
+1. A **Cloudflare account** on **Workers Paid ($5/month)**. The free plan's 100,000 requests a day could run out on a busy evening, and Paid includes 1M requests and 400,000 GB-s a month.
+2. An **API token** with permission "Edit Cloudflare Workers", saved as the GitHub secret **`CLOUDFLARE_API_TOKEN`**, and your account id as the GitHub variable **`CLOUDFLARE_ACCOUNT_ID`**.
+3. One random secret, which you make and paste in three places: the GitHub secret **`PLAINS_SERVER_SECRET`**, and the Convex env var **`PLAINS_SERVER_SECRET`** on both dev and prod (`npx convex env set`, or the dashboard). It's how Convex knows a milestone came from the room.
+4. **Two workers, deployed only by CI**, never from this Mac: `the-shed-plains-dev` (talks to dev Convex, used by staging) and `the-shed-plains` (prod Convex). A new workflow, `plains-deploy.yml`, runs `wrangler deploy` with those secrets: dev after the dev Convex deploy, prod inside the release chain before the over-the-air update is published, so phones never get an app that needs a room that isn't there. The worker lives in its own folder (`plains-server/`). As built it has no `package.json`: CI and local runs fetch a pinned wrangler with `npx wrangler@4.164.0`, and the room's code is plain TypeScript from `shared/`, so the app's `package.json` and its native fingerprint don't change. Running it locally: README, "Tests".
+
+➡️ Yes, that setup. Needed only for PR 2 if Q12 is (a).
+
+_Status:_ ✅ **Yes** (round 2), with a question: is the free tier generous? Answered in round 3, Q19.
+
+---
+
+❓ **Q14** - **How the room trusts players, and how kills become EXP.** Shall it work like this:
+- **Joining:** the phone opens the room's WebSocket with the Convex sign-in token it already has. The room checks it against Convex's public keys (`<convex site>/.well-known/jwks.json`, which Convex Auth already serves) once, on connect. There's no extra Convex call and no new login. Tokens last an hour, so the phone reconnects with a fresh one when it's refreshed.
+- **Playing:** the phone sends only inputs (joystick direction, "attack"). The room moves everyone and the snails, decides hits from where it says people are, and enforces attack speed and reach. A phone can't claim a kill.
+- **EXP:** the room adds up each player's kills and sends Convex one signed batch: on level up, on death, on leaving, and at most once a minute. It goes to a Convex HTTP endpoint checked with `PLAINS_SERVER_SECRET`, with a batch number so a resend is counted once. Convex also refuses more EXP than the map could give in that time, in case the secret ever leaks.
+- **Cost:** for Convex, about 1 to 2 writes a minute per player plus the one profile query. That's less than Q10, because the phone writes nothing. For Cloudflare, a busy evening (10 people, 6 hours) is about 3M requests and 80,000 GB-s a month: inside Workers Paid's included amounts, so **about $5/month in total**.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 2).
+
+## Round 2: new questions and answers
+
+Round 2 (3 Dec 2026, evening) asked round 1's open questions again, plus these four. Daniel's answers are quoted.
+
+❓ **Q15** - **What's a "map"?** The World glossary defines a Place and says not to call it a map or a level, but the brief says "The Plains 2" and "Forest 1". Proposed: a **Field** is The Plains or The Forest; a **Map** is one numbered part of a Field, and each Map is its own Place; **Level** is only a person's level.
+
+✅ **Yes**, and: "user should be able to view a maplestory style map for plaints and forest and show where the player is on (garden should just be one spot in the map)". That map is Q23.
+
+---
+
+❓ **Q16** - **People per map room**: 20, like the World's Room (`ROOM_CAP`), then a new copy. People you poke or follow join your copy if there's space.
+
+✅ **Yes**.
+
+---
+
+❓ **Q17** - **Chat and presence in the Plains**: (a) each map room also has a matching Convex Room for chat lines and Here now, or (b) no chat in the Plains.
+
+✅ **(a)**.
+
+---
+
+❓ **Q18** - **Moving between maps**: a portal at the far edge of each map to the next, a portal back at the entrance, and a minimum level per map.
+
+✅ Portals yes, **no minimum level**: "just make it hard for lower levels to kill harder mobs and let them do a lot more damange (show the recommended level on the portal)". The numbers are Q22.
+
+## Round 3: questions and answers
+
+❓ **Q19** - **Cloudflare: Free or Paid?** (Daniel asked if the free tier is generous.) From Cloudflare's Durable Objects pricing page (fetched 3 Dec 2026):
+
+| | Workers Free | Workers Paid ($5/month) |
+| --- | --- | --- |
+| Requests | 100,000 a day | 1M a month, then $0.15 per million |
+| Time a room is awake | 13,000 GB-s a day | 400,000 GB-s a month, then $12.50 per million |
+| SQLite rows written | 100,000 a day | 50M a month |
+| When you go over | that kind of call fails with an error until 00:00 UTC (11am Sydney) | billed |
+
+Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M messages a day. A room is billed at 128 MB, so 13,000 GB-s is about 28 hours of rooms awake a day. A busy evening (10 people, 6 hours, about two rooms awake, the phone sending input only when the stick or attack changes, about 2 a second) is about 430,000 messages, or 22,000 requests, and about 2,700 GB-s. That's about a fifth of the free day. The risk is that going over doesn't bill you, it breaks the Plains until 11am the next day.
+
+➡️ Start on **Free**, with an alert at 50% of the daily requests, and move to Paid if an evening gets close. Nothing in the setup changes between them.
+
+_Status:_ ✅ **Yes** (round 3): Free, with an alert at 50% of the daily requests.
+
+---
+
+❓ **Q20** - **Spoils**: Every monster has one spoil (green snail: Green snail shell; red snail: Red snail shell; and so on). Each sells to Wilfred for 1 coin. Spoils go straight into your **Bag** when the monster dies (nothing to pick up off the ground), and you sell them in the Garden. Drop rate: **1 kill in 25**. A green snail takes about 5 seconds to kill, so that's about 30 coins an hour of fighting. A chicken coop is 50 coins and an egg sells for 7.
+
+➡️ Yes: 1 in 25 for every monster, 1 coin each, straight into the Bag, no daily cap.
+
+_Status:_ ✅ **Changed** (round 3): "the drop should be percentage-based, with around 10 coins for an hour of fighting". Each monster has its own drop chance, set so an hour of fighting at that map's recommended level gives about 10 coins. Straight into the Bag, 1 coin each, no daily cap. Numbers in Q32.
+
+---
+
+❓ **Q21** - **Who gets the kill** when several people hit the same snail? EXP is shared by how much damage each did. The spoil, if one drops, goes to whoever did the most damage.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 3), and: "show the spoil going to that person animated". Q34 has the animation.
+
+---
+
+❓ **Q22** - **Harder monsters for lower levels** (Q18): every monster has a level, shown over it. For each level a monster is above you, you deal 10% less damage (never below 20%) and it hits you 15% harder. Each portal shows its map's recommended levels: **The Plains 1: Lv. 1-3 · The Plains 2: Lv. 3-6 · The Plains 3: Lv. 6-9 · Forest 1: Lv. 9+**.
+
+➡️ Yes, those numbers.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q23** - **The World map** (Q15): a MapleStory-style overview showing the Garden as one spot, the Plains maps and the Forest maps, joined by their portals, each with its recommended levels and a "you are here" marker. It opens from a map button on the Plains HUD and from the Garden. In PR 1 it shows the Garden and The Plains 1; later maps appear as they ship. A **minimap** in the top-left corner of each map shows you, other people, monsters as dots and the portals.
+
+➡️ Yes: World map in PR 1, minimap in PR 1. Name: **World map** (the overview) and **Minimap** (the corner one).
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q24** - **How long to level 10**: this sets the EXP curve and the EXP per snail.
+
+➡️ About **3 hours of fighting** in total, roughly an hour per Plains map. In PR 1, with only green snails, it takes longer (about 5 hours), which is fine until The Plains 2 ships.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q25** - **Healing before potions** (potions come in PR 4): HP comes back slowly when you haven't been hit for 5 seconds (about 1 HP every 2 seconds), and fully on a level up.
+
+➡️ Yes. Removed in PR 4 (Q58).
+
+_Status:_ ✅ **Yes** (round 3), and: "make sure to remove the auto-healing when potions are implemented". The potions PR removes it.
+
+---
+
+❓ **Q26** - **Snails**: "new enemies spawn and run towards the player". Shall every snail chase whoever is nearest from the moment it spawns, or wander and chase once you come within about 4 steps or hit it? How many: 6 per map plus 2 per person in it, at most 20, each replaced 4 seconds after it dies, at a spot away from everyone.
+
+➡️ Wander, then chase when you're close or hit it, so you aren't buried in snails on entering. 6 + 2 per person, at most 20, 4-second respawn.
+
+_Status:_ ✅ **Changed** (round 3): "they wander and only chase when you hit them". Getting close isn't enough. Count and respawn as recommended. What happens when you walk into one is Q30.
+
+---
+
+❓ **Q27** - **Map size**: The Plains 1 is about 3 Garden-widths across and 2 deep, with the camera following you and stopping at the edges.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q28** - **The sword in the Garden**: is the starter sword drawn on your character only in the Plains and Forest, or everywhere in the World?
+
+➡️ Only in the Plains and Forest. The Garden stays as it is.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q29** - **Where you show to others**: the People list and profile say which map you're in ("In The Plains 2"), and you can be poked there. A poke takes the other person to your map room, if it has space.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 3).
+
+## Round 4: questions and answers
+
+❓ **Q30** - **Walking into a snail**: snails only chase once hit (Q26). Does bumping into a wandering one hurt you, and does that make it chase?
+
+➡️ Bumping costs you its touch damage and pushes you back a step, but it doesn't make the snail chase. Only your hits do.
+
+_Status:_ ✅ **Changed** (round 4): "bumping into a snail does damage and pushes you back and your attack cancels". Touch damage, a step of knockback, and the swing in progress is cancelled. Bumping still doesn't make the snail chase.
+
+_Status:_ ✅ **Changed again** (Daniel, 3 Dec, trying PR 1 on web): "your attack still finishes even if you get hit but because it pushes you back, your attack might not land by the time it finishes swinging." The swing is no longer cancelled; the knockback can carry you out of reach. Stunned snails still bump. Also from that session:
+- While swinging you can't move, but the joystick still turns you.
+- Double-tapping a snail locks on: you face it whichever way you walk, until it dies or is more than 8 steps away.
+- Auto-lock (a switch in the field's settings, on by default) locks on to the snail you hit. A locked snail has a pulsing yellow ring.
+- The default sword is a bit slower: 800 ms a swing, landing at 350 ms. Your arm raises it beside your head and chops, and a white arc traces the blade's tip where the swing started, out to its real reach.
+- Snails chase at 0.65 of your walking speed, so you can get away.
+- A snail's touch does 8 to 10 damage. Knockback slides you back over 200 ms instead of jumping.
+- The portal home needs you to stand on it for 1.5 s, with a bar under it; a hit resets the timer.
+- Leaving any other way (the top-right button: back to the Garden or out of the World) asks first and costs 10% of the EXP gained since the last save. Walk through the portal to keep it all.
+- New snails fade in over a second and can't be hit or touch you until they have. A beaten snail stays where it fell with a sad face and fades out, with "+N EXP" above it and in a feed on the right.
+- The minimap shows the whole field (a smaller one is a setting); pressing it opens the World map. The chat log sits at the top middle.
+- Clients draw positions between the 50 ms steps, so movement looks smooth whatever the step rate.
+- The field has life: swaying grass and flowers, butterflies, cloud shadows and a passing flock of birds.
+
+---
+
+❓ **Q31** - **When a snail stops chasing**: it chases whoever hit it last. If that person is more than 8 steps away for 5 seconds, leaves the map or dies, it goes back to wandering with its HP as it was.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q32** - **The numbers for PR 1**, worked from Q20, Q22 and Q24:
+
+| | |
+| --- | --- |
+| Your HP | 50 at level 1, +10 a level |
+| Starter sword | 6-9 damage (+1 a level), one swing every 0.8 s while attack is held, hits the nearest monster in front within 1.5 steps, one monster per swing |
+| Green snail | level 1, 24 HP, touch damage 8-10, 2 EXP, wanders at half your walking speed, chases at 0.65 of your walking speed |
+| Spoil drop | Green snail shell, **1.5%** a kill. About 600 kills an hour, so about 9 coins an hour |
+| EXP to the next level | 50, 130, 240, 380, 550, 750, 980, 1,240, 1,530 (5,850 to reach 10). About 5 hours on green snails alone; later maps' monsters give more |
+
+➡️ Yes. Tuned on staging after you've played it.
+
+_Status:_ ✅ **Yes** (round 4), tuned on staging.
+
+---
+
+❓ **Q33** - **The HUD**:
+- **Bottom left:** the joystick.
+- **Bottom right:** the attack button, with 4 empty skill slots in an arc around it and 2 empty potion slots beside it.
+- **Bottom middle:** "Lv. 3" with the HP bar (red) over the EXP bar (yellow), each with its numbers.
+- **Top left:** the Minimap.
+- **Top right:** the World map button and a Leave button.
+
+Leave asks first (it cost EXP until 4 Dec, when Daniel asked that leaving lose nothing), while the portal needs you to stand on it; Q30's second change has both.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q34** - **The spoil animation** (Q21): the shell pops out of the snail, arcs over to the person who gets it, then shrinks into a small Bag icon by their HP bar, with "+1 Green snail shell" over their head. Everyone in the map room sees it fly to that person.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q35** - **Dying**: you fall over, and a card says "You were defeated. You lost 65 EXP." with one button, Back to the Garden. Others see you fall and fade away. Snails chasing you go back to wandering.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q36** - **MP and blue potions**: blue potions restore MP, but nothing uses MP until skills (PR 8). Should PR 1 already show an MP bar?
+
+➡️ No. The MP bar arrives with skills. PR 4 adds both potion slots, but the blue potion is only sold once skills exist, so nobody buys something useless.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q37** - **Where Wilfred stands** (PR 3): "above the notice board" most likely means just behind the left board, the Notice board (-3.0, -6.0). The Calendar board on the right is the other option.
+
+➡️ Behind the Notice board, facing the Garden, with "Wilfred Teh · Weapons & armour" over him.
+
+_Status:_ ✅ **Yes, simpler** (round 4): "just \"Wilfred Teh\" with a sword icon or something is fine". The label is his name with a sword icon.
+
+## Look and feel (3 Dec 2026)
+
+Gemini 4 Neon (through agy) generated art in three directions: Garden classic (flat shapes, dark teal outlines, the Garden's palette), Storybook (gouache) and Bright arcade (cel-shaded). Daniel picked **Garden classic for the field and the green snail**: "it closely aligns with current assets". Three HUD drafts on that art (Garden cards, Signposts, Clear view) are on the design canvas: https://claude.ai/code/artifact/8e2f7092-3744-4e87-bb20-69ef2bab3975. Daniel picked **HUD draft 3, Clear view**. The art Gemini made is in [`art/`](./art/): `field-plains-1.jpg`, `green-snail.png`, `green-snail-dying.png`, `green-snail-shell.png` and `portal.png` (transparent PNGs). Use them as reference, or ship them if a picture field fits the World's views-only drawing (ADR 0021).
+
+Clear view, as drawn:
+- **Top left:** a round Minimap, 84 pt, with a light rim. It shows you (yellow), others (white), monsters (red) and portals (blue), with the map's name beside it.
+- **Top right:** two 44 pt round buttons, World map and Leave, on see-through dark teal.
+- **The joystick floats** (Daniel, 3 Dec): it isn't drawn until you touch the bottom-left quarter of the screen (left half, lower half, outside the HUD buttons). Where your finger lands becomes the centre of a see-through ring with a light knob. It follows your drag, and it disappears when you lift your finger. A quick tap there with no drag still walks you to that spot (tap to walk, Q1).
+- **Bottom middle:** "Lv. 3" and "55 / 70" over a thin HP bar (red), with a thinner EXP bar (yellow) under it. No panel behind them.
+- **Bottom right:** an 82 pt terracotta attack button. 4 skill rings arc above and left of it, and 2 potion rings stand to its left, all empty in PR 1.
+- **Over monsters:** "Lv. 1" and a 4 pt HP bar. Damage numbers are white with a soft shadow. Labels like "+1 Green snail shell" and names float as shadowed text, with no pill.
+
+## Quests and the signpost (3 Dec 2026, PR 2)
+
+Daniel asked for these while PR 2 was being built: "Show a sign post next to the portal which shows a pop up of instructions on how to play and the first quest which you can accept, killing 12 snails to get 3 gold", and "show the quests as a button on the top right next to the exit button and also show progress on the right side when you kill a mob".
+
+- **The signpost** stands right of The Plains 1's portal in the Garden. Tapping it walks you there and opens a card: how to play (move, swing, lock on, portal versus other exits, skills on Q, E, R and F coming) and the quests.
+- **The Garden's portal to The Plains** is now the same portal art as the one inside The Plains, instead of a Garden pad.
+- **First quest, Snail trouble:** beat 12 green snails, paid **3 SOW coins** once (gold is SOW coins, Q8). Accepting it is a tap on the card (`plains.acceptQuest`). Kills count from the room's saved milestones, so progress moves when a batch saves; the phone adds the kills not saved yet so the count moves on each kill.
+- **In The Plains:** a Quests button sits left of Leave and opens the same quest list. For 6 seconds after each of your kills, a panel on the right shows each accepted quest's count ("7 / 12 snails", then "Done! +3 coins").
+- **Schema (additive):** `plainsProfiles.quests` (optional record of `{ kills, acceptedAt, doneAt? }`) and the `coinLedger` kind `"quest"`.
+- **HUD:** the minimap sits 8 pt from the left edge, and the chat log shows 5 lines, up to 520 pt wide (Daniel: "map can go to the very left (small padding) and make the chat log bigger"). On iOS the attack button keeps half its old gap from the right edge (Daniel: "not the very edge, slight padding (half of what it used to be)"); on web the four skill rings show their keys, Q, E, R and F, and light up when pressed. The keys do nothing else until skills arrive (PR 8).
+
+## Swing direction and prediction (3 Dec 2026, PR 2)
+
+- **The sword swings where you face** (Daniel: "if I am facing north, I want the sword to swing in the north direction"). Facing roughly east or west keeps the side-on chop. Facing north, south or a diagonal, the sword winds back and sweeps a 150 degree arc centred on your facing on screen, and the trail follows it. The aim is fixed when the swing starts, like the trail's anchor.
+- **Your own fighter is predicted on the phone** (Daniel: "optimistically render on the client so it's not janky when the server takes a little longer to respond"). The stick moves and turns you at once with the same `walkStep` the room runs, and the drawn position eases toward where the room has you plus about 150 ms of walking, snapping back only when it is more than 1.5 units off. A swing starts when you press, repeats while you hold, and the room's copy of the same swing isn't played again. Monsters, others, damage and EXP still come only from the room.
+- **The Plains stay landscape on iOS** through reconnects. The lock used to drop whenever the World connection blinked.
+
+## Staging feedback round 1 (3 Dec 2026, PR 2)
+
+- **Sideways like Swoop and Mystic Man** (Daniel: "like swoop/mystic man, force landscape on phone"). Daniel's staging iPhone stayed portrait. The staging build (2.14.90, from the #696 branch) does allow landscape, so this is JS: `PlainsView` now uses `useSideways` and `<Sideways>`, the arcade's own pair. iOS is asked for landscape, and whenever the window is still upright (the phone hasn't turned, iOS refused, or a phone browser) The Plains are drawn a quarter turn round. Gesture Handler on web measures touches against the turned box's on-screen rectangle, so `PlainsView` turns them back (`x = touch.y`, `y = height - touch.x`); on iOS UIKit already gives them in the turned view's own frame.
+- **Smooth snails and players** (Daniel: "the snails are moving jarringly", "smooth the players movement on client as well"). The room broadcasts every 100 ms. The client keeps a second of snapshots stamped with the room's time and draws snails and other players `BEHIND_MS` (100 ms, one broadcast) in the past, blending the two snapshots around that moment; past the newest it carries on along the last movement for at most 100 ms, then holds. The old code blended from the previous snapshot to the latest starting when each arrived, so every early or late packet jumped. The room's clock is the quickest update seen (`serverAhead`), slipping 1 ms per update so it follows drift. Your own fighter isn't delayed: it follows the newest position plus the stick prediction above.
+- **Hits register on the client first** (Daniel: "health can go down based on the server, but the hits should register from the client first then go to the server"). When your local swing reaches `HIT_AT_MS`, the client picks the target with the room's own rule (`pickSwingTarget`, now shared) among the snails it draws, and that snail flashes and is knocked back at once. The room's `hit` event confirms it and its push takes over; HP, the damage number, kills and EXP still come only from the room. A hit with no confirmation within 700 ms fades back over 150 ms.
+- **Portal to The Plains: smaller to look at, bigger to step on** (Daniel: "currently i have to directly stand in the middle of the portal"). The art is 2.2 units wide (was 3) and the pad's own `radius` is 1.4 (pads default to `PORTAL_RADIUS`, 0.75), used by `portalAt` on the server and the Garden.
+
+## Staging feedback round 2 (4 Dec 2026, PR 2)
+
+- **Still laggy and janky** (Daniel: "the sync between client server is still really laggy and janky"). Measured on web with a Playwright probe that walks for 4 s and records each frame's drawn positions, with and without 80 ms latency plus up to 120 ms random jitter on the room's socket. Before: your walking speed swung between 1.3 and 7.1 units/s (it should be 2.2) in a 100 ms sawtooth, you drifted while standing still, and snails hit 7.9 units/s (p99 2.5) when an update was late. Causes: your fighter was pulled toward the newest room position plus a fixed 150 ms lead, which jumps with every update; the room's clock estimate jumped when a quicker update arrived; and 100 ms of delay was less than the jitter. Now: your fighter moves only from your own input (`moveOwn`), and each room update is compared with where you were one measured round trip earlier (`ping`/`pong`, median of the last 5); the difference is worked off at 5/s, and over 1.5 units snaps. The clock and the delay glide at most 8% of elapsed time toward their estimates (`glide`), and the delay is one broadcast plus the 95th percentile of the last 50 updates' lateness plus 20 ms, capped at 400 (`behindFor`). After, with the same jitter: walking 2.06 to 2.66, standing still 0, snails p99 1.22.
+- **Open everywhere** (Daniel, 4 Dec 6:46pm: "open on 2.15.0", "when it merges everything should be available, no need to build extra logic to close it and hide it"). Until 2.15.0 The Plains merged closed in production behind `plainsOpenOn`; that gate and everything it hid are gone, so The Plains is there on every deployment.
+
+## Staging feedback round 3 (4 Dec 2026, PR 2)
+
+- **Corpse over the player** (Daniel: "when the snail fades after dying it show over the player even if the player is in front"). The fading corpse was drawn in the effects layer over the whole scene; it is now a `CorpseView` in the scene's depth-sorted list, by its z.
+- **Lock-on faces the snail, on the client** (Daniel: "lock in should be client-side always facing the mob"). A double tap's lock shows at once (`lockRef`, until the room agrees or 1 s passes), and while locked your drawn heading points at the snail as drawn, whatever the stick says.
+- **Minimap fades over you or a snail** (Daniel: "the map should fade and show the mob behind it"). When your feet, middle or head, or any snail's, project inside the minimap's box (plus 6 px, and its title), it drops to 30% opacity.
+- **Smaller, slower snails** (Daniel: "a little bit smaller and a tiny bit slower"). Art 0.8 units wide (was 0.95); wander 0.42 and chase 0.58 of walking speed (were 0.5 and 0.65).
+
+## Netcode round 4 (4 Dec 2026, PR 2)
+
+Daniel on update fa086477: snails hit him on the room before they reached him on screen, and his hits' knockback was late, short and janky. The fix follows the usual toolkit (Valve's lag compensation; Gambetta's prediction, reconciliation and interpolation).
+
+- **Touches the phone saw.** A client that says `touch: true` in its hello reports bumps itself (`{t:"touch", monster}`) the frame its drawn snail reaches its drawn self, and predicts the push and the damage number. The room accepts a report when that snail came within `TOUCH_RANGE + 0.35` of you anywhere in the last `rewind + 300` ms of its trail, and never hurts such a fighter on its own unless a snail has stayed on them for `TOUCH_TRUST_MS` (1 s), so a client that never reports still gets hurt. Older apps don't send the flag and keep the room's own bumps.
+- **Predicted hits.** At the swing frame the phone picks its target from what it draws, starts the room's own push (`knockFor` with a 70 ms `HIT_STOP_MS`, `slideStep`), flashes it and shows the damage, which is now a hash of fighter, snail and HP (`swordRoll`, `touchRoll`) so both sides work out the same number. The snail ignores the room's position until the room's acknowledging hit has been drawn through interpolation, then blends any gap over 150 ms. A `miss` event, a hit on another snail, or no answer within a round trip plus 300 ms takes the guess back the same way. A predicted killing blow hides the snail and drops its corpse at once.
+- **Lag compensation.** Each fighter sends `rewind` (its round trip plus how far behind it draws, capped at 600 ms) with inputs, pings and touches. The room keeps a 1 s trail of every position and picks swing targets from where that fighter saw the snails.
+- **Snails near you** keep the ordinary interpolation delay: with touches judged on the phone and swings rewound, the delay no longer costs a hit or a bump, and extrapolating a chasing snail overshoots.
+- **Bad network on purpose.** In a dev build `globalThis.plainsLag = true` delays every room message both ways by 150 ms give or take 50, with a 300 ms spike 4% of the time, keeping order. Measured that way on web: every bump was reported at a drawn distance of 0.7 or less, no hurt came from the room alone, and a struck snail held for the hit-stop and slid the full 0.5 by about 300 ms, before the room's answer arrived (320 to 700 ms).
+
+## Netcode round 5 (4 Dec 2026, stacked on #764)
+
+Daniel: "analyse why there may be lag and latency that makes the combat feel janky". Measured first, then fixed in four rounds. The tools: a bot that speaks the room's protocol with added lag, and a headless browser that plays the web build and times what is drawn.
+
+**What was measured, before.** The dev room answers from Cloudflare's Sydney edge in about 25 ms from Sydney, so the wire is not the problem. The delays were built in:
+
+- **The room started a swing when the press arrived and landed it 350 ms after that.** The phone plays the knockback at its own hit frame, but the damage number, the HP drop and a death wait for the room (Daniel, 4 Dec), so they trailed the knockback by a whole round trip plus up to a tick: 50 ms with no lag, about 125 ms at a 100 ms round trip, about 240 ms at 235 ms.
+- **Held swings drifted.** The room swings every 800 ms exactly. The phone started each next swing on the first frame after the last one ended, so it slipped up to a frame per swing and the predicted hit walked away from the room's.
+- **A snail's HP bar dropped after its number.** The number shows when the event arrives; the bar came from the interpolated snapshots, 100 ms or more behind.
+- **Every frame rebuilt the whole field.** About 590 elements, 300 of them grass, flowers and trees, went through React 60 times a second, on screen or not: 3.6 ms of script a frame in a production web build on an M-series Mac, which is most of a phone's 16.7 ms.
+
+**What server-run action games do about it**, and what fits here:
+
+- *Client prediction and reconciliation* (your own movement) and *entity interpolation* (everyone else): already in rounds 2 to 4.
+- *Lag compensation* (rewinding targets to what the attacker saw): already in round 4 (`rewind`).
+- *Hiding the round trip inside the windup*: the animation starts at once on the client, and the server resolves the hit early by the measured latency, so the authoritative result is back by the frame the animation lands. This is how games keep damage server-only without the "hit, beat, number" gap. New in this round.
+- *Presenting results on the animation's frame*: a result that comes back early is held until the hit frame. New in this round.
+- *Delta snapshots and a higher send rate*: not done. See "Left for later".
+
+**As built.**
+
+- **Swing lead.** The phone sends `lead` (its median round trip plus 60 ms, `leadFor`) with attack, skill and ping messages. The room keeps it per fighter, capped at `MAX_LEAD_MS` (300), and lands a swing at `HIT_AT_MS - lead` and a Heavy attack at `HEAVY_HIT_MS - lead`. Nothing else moves: `swingAt`, the 800 ms beat, the movement lock and cooldowns are unchanged, so attack speed is the same and a phone that lies about its lead only gets its numbers sooner. Targets are picked from where the phone drew them at its hit frame, which is `rewind - lead` back (`ledRewind`). Other players see your hit land up to `lead` before your sword reaches, the usual cost of favouring the attacker. Old apps send no lead and old rooms ignore it.
+- **Early answers wait for the hit frame.** `splitEarly` takes your own sword or Heavy hit (or miss), the kill it caused and what the kill gave you out of a message when that swing has not landed on the phone yet; the draw loop shows them on the frame it lands (`holdOver`), or after 150 ms whatever happens. Nothing is held when an older swing is still waiting for its answer.
+- **The beat.** `nextLocalSwing` starts a held swing where the last one ended (within 100 ms), not on the frame that noticed.
+- **HP with the number.** A `hit` event carries `left`, the snail's HP after it; the phone shows that until the snapshots catch up.
+- **Cheaper frames.** The camera object is kept while you stand still. Plants sway 10 times a second, staggered so about ten update each frame, and their art is memoised apart from their position. A tree's art is memoised apart from its fade. Plants, trees and monsters off screen are not rendered (`inView`).
+
+**After.**
+
+| Result against the phone's hit frame | Before | After |
+| --- | --- | --- |
+| Bot, no added lag | +50 ms (13 to 83) | +20 ms (-6 to 45) |
+| Bot, 100 ms round trip | +125 ms | 77 ms early, held to the frame |
+| Bot, 250 to 290 ms round trip | +238 ms | 30 ms early, held to the frame |
+| Web, number on screen, no lag | +46 ms (p95 84) | +28 ms (p95 33), about two frames |
+| Web, number on screen, `plainsLag` (about 300 ms round trip, over the cap) | +377 ms | +127 ms |
+
+Script per frame, dev web build: 7.6 ms to 5.5 ms standing and swinging, 8.0 to 5.5 walking.
+
+**Left for later.**
+
+- The lead lands on the room's 50 ms grid, so within one hold the answer sits at a fixed offset anywhere from 100 ms early to 45 ms late. Starting the swing at the press's arrival time, not the next tick, would remove it.
+- A bump still shows its number a round trip after the push: the phone reports the touch, so there is no windup to hide it in.
+- The field still re-rendered through React every frame. Done next, in "The field out of the per-frame render" below.
+- State is sent whole 10 times a second (about 12 KB/s alone, more with people). A WebSocket is ordered, so sending only what changed is safe and would pay for 20 a second, halving how far behind snails are drawn.
+
+## The field out of the per-frame render (4 Dec 2026, stacked on #765)
+
+After round 5 the draw loop still called `setView` 60 times a second on the hook `PlainsField` used, so every frame React re-rendered the whole screen: the HUD, every button's gesture, the minimap, and about 320 elements of field. What a frame costs is close to how many elements it rebuilds, so the fix is to rebuild fewer.
+
+**As built.**
+
+- **Frames are a store, not state.** `usePlainsRoom` returns `frames` (`frames.ts`): the draw loop sets the latest `FieldView`, and each part of the screen takes what it needs with `useFrame(frames, pick, same)`, re-rendering only when its pick changes. The HP and EXP bars, the bag, the potion slot and the level re-render when their number changes; a skill's cooldown pie 20 times a second while it runs; the minimap and its dots 10 times a second; the quest tracker 4 times a second while it shows. `PlainsField` itself no longer renders per frame, and touches read the camera from the latest frame when they arrive (`camNow`).
+- **One world layer that slides.** Everything standing on the field is drawn inside one `View` (`plains-world`) with a camera that never moves (`originCamera`: the world's origin at the layer's corner), and the layer is translated by where the real camera puts the origin. Walking changes one transform. The field art, portals, the signpost, trees and plants keep the same props frame after frame, so their `memo` holds and they are not rebuilt.
+- **Depth by `zIndex`.** Things used to be sorted by `z` into one list every frame. Each now carries `zIndex: depthOf(z)` (hundredths of a tile), so plants can live in six memoised groups and still be drawn between the snails and people they stand among. Ties keep the old order: portals, signpost, trees, plants, corpses, snails, others, you.
+- **Plants in six groups.** Each group sways 10 times a second, a sixth of a step apart, so a frame rebuilds one group. Which plants exist is decided by a `Sight` box that only changes when the camera crosses a two-tile cell (`sightCell`, `sightAround`, `inSight`), not by a per-frame cull.
+- **Moving things are a wrapper and its art.** A snail or a person is a wrapper translated to their feet each frame, around art drawn at the origin (`MonsterArt`, `FighterArt`). A snail's art re-renders at most 30 times a second, and not at all standing still. A person's art runs on `artClock`: the real time while they walk, swing, cast, charge, flash or fall, and one fixed "settled" time otherwise, so someone standing still is not rebuilt at all. Swings and walking still animate on every frame.
+- **Slower ambient art.** Cloud shadows update 20 times a second, butterflies (now in the world layer), birds, the signpost's bobbing mark and the lock ring 30 times.
+- A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
+- The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
+
+**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain).
+
+| | Before (#765) | After |
+| --- | --- | --- |
+| Standing still | 3.04 ms | 1.58 ms |
+| Standing and swinging | 3.00 ms | 2.13 ms |
+| Walking | 2.98 ms | 1.86 ms |
+
+On the iOS Simulator (iPhone 17, dev client) the field draws the same: walking, attacking, depth order, tree fade and the minimap were checked by eye. Frame times were not measured there.
+
+**Left for later.**
+
+- A swing still rebuilds the whole avatar on every frame, because the arm follows the sword hand through `Avatar`'s `doing`, and the swoosh is 32 views. That is what keeps "swinging" above the other two rows. Making it cheaper means changing `Person.tsx`, which the Garden shares.
+- `FieldStage` still renders once a frame to move the wrappers. Driving those transforms from the draw loop through Reanimated shared values would take React out of a quiet frame altogether.
+
+## A cheaper swing: the body stays put, the arm moves
+
+After #766 the swing was the one thing that still rebuilt a whole person on every frame. This section is what was built for it, and what was measured.
+
+**Why a swing rebuilt everything.** `FighterArt` hands the avatar (`src/world/Person.tsx`) a `doing` of kind `hold` with the sword hand's place and a `lean`, and both change on every frame of a swing. The avatar is one function that pushes about 126 parts into a list, and `at(x, y)` adds `lean * min(1, y)` to every point, so a lean moved every part above the feet. The lunge was added to `figure.foot.x`, which moved the rest. The swoosh was 32 views with new positions each frame.
+
+**What changed.**
+
+- **The avatar comes in layers.** `drawAvatar` in `Person.tsx` is the old `AvatarView` body, returning its parts and where the arm slots fall (`cuts`). `avatarLayers(props)` slices them into `behind`, `backArm`, `torso`, `frontArm`, `head` and `overArm`, in draw order. `Avatar` still renders every part in one go, so the Garden and every other room get the same elements as before. `AvatarLayer` is a memoised view of one layer.
+- **A hold draws the body once.** `HoldAvatar` in `PlainsView.tsx` renders `behind`, `torso` and `head` through `AvatarLayer` with a constant upright `doing` (`STILL_HOLD`, lean 0), so their props do not change during a swing and React skips them. Only the three arm layers are worked out each frame with the real `doing`.
+- **The lean is a transform.** `lean.ts` turns a lean into a shear pivoted at the feet for the body (`bodyLean`, a `matrix` transform: `x' = x + slope * (pivot - y)`) and a `translateX` for the head (`headLean`). That is the same picture as `lean * min(1, y)`: `lean.test.ts` checks the shear against the avatar's own point formula. The arms are drawn at their real leant points, outside the wrappers, so they meet the shoulder.
+- **The lunge is a transform.** `FighterArt` moves the avatar, sword and name with one `translateX` instead of shifting `figure.foot`.
+- **The swoosh only fades.** Its 32 segments are memoised (`SwooshSegment`) with fixed places for the swing; the fade is one opacity on their parent. The sword's art is memoised too (`SwordArt`), under a wrapper that carries its turn.
+- **Android keeps the old path** (`SPLIT_HOLD`). Its quads are drawn through `flatQuad` and a shear there is unchecked, so a swing on Android still rebuilds the avatar as before.
+
+**What is slightly different.** A shear is exact for points, but a round part under it (a shoulder ellipse, a capsule end) is skewed a little rather than slid. It is small enough that the before and after frames match by eye. Hair that hangs below the neck moves with the head rather than tapering with the body.
+
+**Measured** (production web export, script time per frame from Chrome's `Performance.getMetrics`, desktop Chrome, runs alternating between the two builds). The plan hoped for 1.7 ms while swinging. It got part of the way, and the gain is smaller than the probe's run to run spread of about 0.3 ms, so read these as "a little cheaper", not as a precise figure.
+
+| | #766 | this change |
+| --- | --- | --- |
+| swinging, 6 runs | 1.92 ms (1.34 to 2.14) | 1.78 ms (1.56 to 1.97) |
+| standing still, 6 runs | 1.38 ms (1.09 to 1.67) | 1.58 ms (1.33 to 1.70) |
+| swinging, CPU slowed 4x, 3 runs | 4.28 ms (4.00 to 4.63) | 3.81 ms (2.89 to 4.38) |
+| standing still, CPU slowed 4x, 3 runs | 2.60 ms | 2.75 ms |
+
+Standing still runs the same code in both builds, so its 0.2 ms gap is the noise floor. A swing still costs more than standing still after this change. A CPU profile by component shows no avatar work near the top in either build, so what is left of a swing's cost is somewhere else (the snail's reaction, the hit effects, the HUD) and has not been tracked down.
+
+**Checked.** Contact sheets of a swing at ten moments, facing each of the four ways, before and after: lean, arm, sword and swoosh match and the arm stays on the shoulder. Not checked on an Android device, which is why Android keeps the old path.
+
+## PR 3: Wilfred
+
+Grilled 3 Dec 2026, from rounds 5 on, against the code on `feat/plains-pr2` (PR 2, #750). Already settled before this: Wilfred stands behind the Notice board labelled "Wilfred Teh" with a sword icon (Q37), spoils sell for 1 SOW coin each from the same wallet as the farm, furniture and games (Q8), drops pay about 10 coins an hour of fighting (Q20), class-only weapons wait for PR 6 and potions for PR 4 (Q25).
+
+### Facts looked up in the code (3 Dec 2026, `feat/plains-pr2`)
+
+- **No gear exists.** `swordDamage(level)` in `shared/plains.ts` is 6-9 (+1 a level), with `SWING_MS` 800, `HIT_AT_MS` 350 and `SWORD_REACH` 1.5 as constants. There's no defence: a snail's touch is 8-10 against 50 HP (+10 a level).
+- **Spoils aren't in the Bag.** They're `plainsProfiles.spoils` (a record of counts). The Garden's Bag is `worldFarms` (seeds, crops, feed, goods, name tags) and never shows them; the Plains HUD shows only a count.
+- **The room reads progress once, when you join a map**: `/plains/join` (`convex/plainsServer.ts`) runs `plains.joinFor`, which returns name, look, level, EXP, batch and spoils. The client never sends stats.
+- **Coins**: everyone started with 100 (`START_COINS`). Furniture costs 10 to 150, a coop 50, a barn 80. The fields pay about 10 an hour, so about 50 coins by level 10, plus 3 for Snail trouble. Game podiums pay up to 30 a board.
+- **Josh's farm shop** (`convex/farm.ts` `sell`, `src/world/Shop.tsx`) sells one stack or Sell all, has no buyback, and refuses anyone not in the Garden (`atFarmShop`). Shop tabs per keeper are in `src/world/shopTabs.ts`.
+
+### Round 5
+
+"Yes" to a question accepts its ➡️ recommendation.
+
+❓ **Q38** - **The catalogue's shape**: (a) swords only, (b) swords plus two armour pieces, a **Helmet** and **Body armour**, (c) the full MapleStory set (hat, top, bottom, shoes, gloves, shield). Tiers follow the maps' recommended levels (Lv. 1-3, 3-6, 6-9, 9+). Other weapon types wait for classes (PR 6).
+
+➡️ (b): a sword at Lv. 3, 6 and 9 on top of the free Starter sword, and a helmet and body armour at Lv. 1, 3, 6 and 9. 3 swords and 8 armour pieces.
+
+_Status:_ ✅ **(b)** (round 5).
+
+---
+
+❓ **Q39** - **What prices are anchored to**: priced to what fighting at that level earns (about 10 to 40 coins), or like furniture (50 to 150), so game coins matter in the Plains too?
+
+➡️ Like furniture: field coins alone (about 50 by level 10) buy the first tier or two, and the top tier is a goal that game coins help reach. Numbers in round 6.
+
+_Status:_ ✅ **Yes** (round 5), then **changed by Q48** (round 6): swords cost 20 / 40 / 60, so prices sit at the fields' scale.
+
+---
+
+❓ **Q40** - **Where spoils and gear are kept**: the Bag gets a **Fields** tab listing your spoils and the gear you own, with what you wear marked Equipped. Owned gear is kept on the Plains profile beside the spoils, not in the farm's row.
+
+➡️ Yes, and the glossary's Bag covers spoils and gear.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q41** - **Where you can change gear**: (a) only at Wilfred's, (b) from the Bag anywhere except inside a map, (c) anywhere, mid-fight included.
+
+➡️ (b). The room reads your gear when you join a map, so it stays fixed for that visit. In the Plains the HUD shows what you wear, read-only.
+
+_Status:_ ✅ **(b)** (round 5).
+
+---
+
+❓ **Q42** - **What the room trusts**: gear stats live in one table in `shared/`, keyed by item id. When you join, the room gets your equipped item ids from Convex in the `joinFor` call it already makes and works the stats out itself. The phone never sends stats or item ids to the room.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q43** - **Selling to Wilfred**: spoils one stack at a time or Sell all, 1 coin each. Gear sells back for half its price; what you wear can't be sold. No buyback list.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q44** - **Losing gear**: can gear be lost or wear out, for example when you die?
+
+➡️ No. Dying only costs EXP (Q7).
+
+_Status:_ ✅ **No** (round 5): "no". Read as gear is never lost; confirmed in round 6 (Q53).
+
+---
+
+❓ **Q45** - **Quests and the signpost**: (a) leave them, (b) a new quest that sends you to Wilfred, (c) a line in the signpost's How to play about Wilfred.
+
+➡️ (c) only: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest in PR 3.
+
+_Status:_ ✅ **(c)** (round 5).
+
+### Round 6
+
+❓ **Q46** - **Names and slots**:
+
+| Lv. | Sword | Helmet | Body armour |
+| --- | --- | --- | --- |
+| 1 | Starter sword (free) | Leather cap | Padded tunic |
+| 3 | Bronze sword | Bronze helmet | Bronze mail |
+| 6 | Iron sword | Iron helmet | Iron mail |
+| 9 | Steel sword | Steel helmet | Steel plate |
+
+The Starter sword is always yours, can't be sold, and the sword slot is never empty. Helmet and body armour can be left empty.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes, plus** (round 6): "yes, snails can rarely drop a sword". The drop's details are Q55.
+
+---
+
+❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 4 and body armour 1 / 2 / 4 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 6-8. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind.
+
+➡️ Yes, tuned on staging.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q48** - **Prices** (furniture scale, Q39): sword free / 50 / 90 / 150, helmet 15 / 30 / 55 / 90, body armour 25 / 45 / 80 / 130 at Lv. 1 / 3 / 6 / 9.
+
+➡️ Yes.
+
+_Status:_ ✅ **Changed** (round 6): "lvl 3 sword is 20, and lvl 6 is 40, lvl 9 is 60, lvl 3 helmet and body armour can be cheaper as well". Swords are 20 / 40 / 60, so prices sit at the fields' scale rather than furniture's (Q39 moves with it). The armour table is redone in Q56.
+
+---
+
+❓ **Q49** - **Level requirements**: buy any piece any time, equip only at its level ("Lv. 6 to equip", Equip greyed out until then).
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q50** - **How gear looks**: drawn only in the Plains and Forest (Q28). The blade's colour shows the tier (bronze, grey iron, bright steel with a gold guard). The helmet replaces your hat in a map. Body armour is a tinted vest over your shirt. Everyone in the map room sees your gear: the room sends each fighter's item ids when they join, not every tick.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q51** - **Wilfred's shop**: tapping Wilfred opens the same shop panel as Josh's, with tabs **Swords**, **Armour** and **Sell**. An item card shows its picture, name, "Lv. 6", its stat ("Damage 13-17" or "Defence 3") with ▲ or ▼ against what you wear, its price and Buy. Once owned the button becomes **Equip**, or **Equipped**. Sell lists spoil stacks (one at a time, or Sell all) and then gear you own but don't wear, each "Sell for N". He trades only while you're in the Garden.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q52** - **Your gear inside the Plains**: the HUD's bag counter opens a read-only card of the Fields tab: spoils, what you wear and your stats.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q53** - **Older apps**: apps from before PR 3 show no Wilfred, no Fields tab and no gear. The room still applies your equipped gear's stats (it reads them from Convex), while an old app draws everyone with the Starter sword and no armour.
+
+➡️ Yes, acceptable.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q54** - **Confirming Q44**: gear is never lost or worn out; dying costs only EXP.
+
+➡️ Yes.
+
+_Status:_ ✅ **Confirmed** (round 6): "gear is never lost, dying only costs exp".
+
+### Round 7
+
+❓ **Q55** - **Sword drops** (Q46: "snails can rarely drop a sword"): a green snail drops a **Bronze sword** (the tier above its map; PR 5 sets drops for The Plains 2 and 3) on 1 kill in 3,000, about once every 5 hours of fighting. Resold for 10, that adds about 2 coins an hour to Q20's 10. It goes to whoever did the most damage, flies to them like a spoil with a gold "+1 Bronze sword", and everyone in the map room sees it. A second one is just a spare that sells for 10. Convex refuses a save claiming more swords than its kills could give, as it caps spoils.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 7).
+
+---
+
+❓ **Q56** - **Armour prices** (after Q48):
+
+| | Lv. 1 | Lv. 3 | Lv. 6 | Lv. 9 |
+| --- | --- | --- | --- | --- |
+| Sword | free | 20 | 40 | 60 |
+| Helmet | 10 | 15 | 25 | 35 |
+| Body armour | 15 | 20 | 30 | 45 |
+
+A Lv. 1 set is 25 (about 2.5 hours of snails), Lv. 3 is 55, the full Lv. 9 set 140. Everyone's starting 100 coins buys Lv. 3 gear on day one; it equips at level 3 (Q49).
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 7).
+
+### PR 3 in one place (settled 3 Dec 2026)
+
+Build from this; the statuses above say why.
+
+- **Wilfred Teh** stands behind the Notice board (-3.0, -6.0), facing the Garden, labelled "Wilfred Teh" with a sword icon. Tapping him opens the shop panel Josh uses, with tabs **Swords**, **Armour** and **Sell**. He trades only while you're in the Garden.
+- **Catalogue** (stats tuned on staging):
+
+| Lv. | Sword (damage, price) | Helmet (Defence, price) | Body armour (Defence, price) |
+| --- | --- | --- | --- |
+| 1 | Starter sword, 6-9, free | Leather cap, 1, 10 | Padded tunic, 1, 15 |
+| 3 | Bronze sword, 9-12, 20 | Bronze helmet, 2, 15 | Bronze mail, 2, 20 |
+| 6 | Iron sword, 13-17, 40 | Iron helmet, 3, 25 | Iron mail, 4, 30 |
+| 9 | Steel sword, 18-23, 60 | Steel helmet, 4, 35 | Steel plate, 6, 45 |
+
+- **Stats**: sword damage plus 1 a level, as now. Every sword swings in 0.8 s with reach 1.5. Defence comes off each hit taken, never below 1.
+- **Buying and equipping**: buy anything any time; Equip only at the piece's level ("Lv. 6 to equip"). The Starter sword is always owned, can't be sold, and the sword slot is never empty; helmet and body armour may be empty. Gear is changed from the Bag anywhere except inside a map, and is never lost.
+- **Selling**: spoils at 1 coin each, one stack or Sell all. Gear you don't wear sells for half its price. No buyback.
+- **Sword drops**: a green snail drops a Bronze sword on 1 kill in 3,000, to the top damage dealer, with the spoil's flight and a gold "+1 Bronze sword".
+- **The Bag** gets a **Fields** tab: spoils, owned gear, what's Equipped. Owned gear is stored on the Plains profile beside spoils.
+- **In the Plains**: the HUD's bag counter opens the Fields tab read-only, with your stats. Gear is drawn only in maps: the blade's colour shows its tier, the helmet replaces your hat, body armour is a tinted vest. Everyone in the room sees your gear.
+- **The room** gets your equipped item ids from Convex at admission (`joinFor`) and works out the stats from a table in `shared/`. The phone never sends stats or items.
+- **Older apps** show no Wilfred, Fields tab or gear and draw everyone with the Starter sword; the room still applies their real gear.
+- **Signpost**: How to play gains "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest.
+
+## PR 4: Potions and the fountain
+
+### Round 8 (asked 4 Dec 2026)
+
+❓ **Q57** - **Red potion**: Wilfred gets a 4th tab, Potions. Drink by tapping the red slot, 0.5 s between drinks, and you keep walking. The room reads your potion count at `joinFor` and reports potions drunk inside the normal batched milestone saves; drinking never calls Convex.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: a red potion heals 30 HP. Wilfred sells them only in packs of 5, 1 SOW coin a pack, and you carry at most 100. Pack size and the limit are constants (`POTION_PACK`, `POTION_CARRY_MAX`).
+
+---
+
+❓ **Q58** - **No more slow healing**: remove Q25's auto-regen.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: no healing in a map except potions, and none for leaving or entering a map either. The HP you leave a map with is saved on your Plains profile and you come back into the next map with it. Still full HP on a level up and on respawning after death. The HP goes in the normal batched milestone save, never per hit. Replaces Q25.
+
+---
+
+❓ **Q59** - **Blue potion**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: MP is postponed indefinitely. Wilfred doesn't sell blue potions. Q72 below replaces "draw it locked".
+
+---
+
+❓ **Q67** - **Healing outside a map**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: the Garden's centre table becomes a fountain. Standing within about 2.5 units of it heals your Plains HP by 4 every 10 s, up to your most. It is the only healing outside a map. Older apps still see the old prop, so the change is additive. The heal is credited without a Convex write every 10 s: Convex stores when you started resting and settles the HP when you walk off, leave the world or go into a map.
+
+_Built as:_ the birdbath at (0, -2.4), the centre of the courtyard, is drawn as a fountain on updated apps. Its obstacle and id are unchanged, so older apps keep the birdbath and the chair table at (2.4, 4.85) keeps its seats. Building on the birdbath is the orchestrator's reading of "the Garden's centre table"; the picnic table stays a seat. Daniel to confirm on staging.
+
+---
+
+❓ **Q72** - **The blue slot**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: hide it completely. Only the red slot shows until MP exists.
+
+---
+
+❓ **Spoil prices**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: every shell spoil sells for 2 coins, the green snail shell included, from one shared table (`SPOILS` in `shared/plains.ts`, which also names each spoil). Gear still sells back at half its price.
+
+### PR 4 as built
+
+- **Rules** live in `shared/plainsPotions.ts` (catalogue, pack size, carry limit, drink gap) and `shared/plains.ts` (`askDrink`, the `drink` step in each tick, the `drink` field event). A drink at full HP, while dead, with none left, or inside the gap does nothing, so no potion is wasted. Only HP potions can be drunk until MP exists.
+- **The room** takes `{ t: "drink", potion }`, starts each fighter with the potions and HP `joinFor` gives, tells the phone the potions in `welcome`, and adds potions drunk to `Pending.potions`. Potions alone make a batch worth saving, but only at the minute checkpoint or on leaving; they never force an early save. Every claim carries the fighter's HP while alive (`Claim.hp`), and leaving sends one more claim only when the HP moved since the last one.
+- **Convex** (all additive): `plainsProfiles.potions`, `plainsProfiles.hp` (missing means full) and `plainsProfiles.restSince`, plus the `coinLedger` kind `potion-buy`. `buyPotions(potion, packs)` needs you in the Garden like Wilfred's other trades. A milestone's `potions` are taken off what you hold, never below none; its `hp` is kept (whole, at least 1, forgotten when full), and a death forgets it so you respawn full.
+- **The fountain** (`shared/plainsFountain.ts`, `convex/plainsRest.ts`): `world.move` and `world.sit` start a rest when the walk ends within 2.5 of the fountain (1.6 since 4 Dec) and your HP is below your most (`restSince` is when you arrive). Walking off, `travel` out of the Garden and leaving the world settle the HP and clear `restSince`. Walking about inside the circle writes nothing. `joinFor` settles lazily too. Updated apps draw the HP over the fountain while you rest, and the Bag shows `HP 28 / 50` when you aren't full.
+- **The phone** shows the count left on the red slot, takes a potion off it and fills the HP bar as soon as you tap, and lets the room's `drink` event settle both (or puts them back after 1 s with no answer). Everyone in the map sees a green heal number over the drinker. Older apps ignore the new event kind, the `welcome` field and the new profile fields.
+
+## Daniel's answers, rounds 8 to 10 (4 Dec 2026)
+
+Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommendations while Daniel slept (Q57 to Q66 above and in the brief); his answers below replace those recommendations, and a later round wins over an earlier one.
+
+### Round 8 (Q57 to Q66)
+
+- **Q57 Red potion:** ✅ **Changed**: heals **30 HP**, and **1 coin buys 5**.
+- **Q58 No slow healing:** ✅ **Yes, but** no healing on leaving or entering a map. Your HP is saved as you leave. HP is still full on a level up and on respawning in the Garden.
+- **Q59 Blue potion:** ✅ **Yes**, then **hidden** (Q72).
+- **Q60 The Plains 2 and 3:** ✅ **Yes**, and **shell spoils sell for 2 coins**. Plains 2: Blue snail Lv. 3, 45 HP, touch 11-13, 4 EXP; Red snail Lv. 5, 70 HP, touch 15-18, 7 EXP. Plains 3: Red snail and Stump Lv. 7, 110 HP, touch 20-24, 12 EXP, slow. Sword drops 1 in 3,000: Iron from Plains 2, Steel from Plains 3. Edge portals show recommended levels; no minimum level (Q18). The World map gains the new maps.
+- **Q61 Art:** ✅ **Yes**: Garden classic through agy, recolours as the fallback.
+- **Q62 and Q63 Classes:** ⏸ **Postponed**, with MP. Swords only. When classes come, the choice is permanent and at Lv. 10 (Q74).
+- **Q64 Level cap:** first "don't raise it, make Forest 1 really hard", then **raised to Lv. 15** (Q74).
+- **Q65 Forest monsters:** ✅ **Yes**, but slimes **don't split**, they just bounce.
+- **Q66 Skills:** ✅ **Changed**: Beginners get two skills, a Heavy attack (a bigger, slower swing for about 150% damage) and a Dash. Pierce joined them in round 9 (Q70).
+- **PR order:** 4 Potions, 5 The Plains 2 and 3, 6 Forest 1, 7 Skills, 8 Convex batch allocator.
+
+### Round 9
+
+- **Quests:** every map gets a one-time quest, like Snail trouble, with a **signpost near the portal into that map** and a **"!" above it until you accept**. The Garden signpost gets the "!" too. Quests replace the Forest rewards idea.
+- **Q67:** the Garden's centre table becomes a **fountain**; standing near it heals 4 HP per 10 s (PR 4).
+- **Q68:** potions in **packs of 5 only**, carry up to 100.
+- **Q69:** gear still sells back at half.
+- **Q70 Heavy attack:** 3 skill levels, 120/130/140% damage, cooldown 8/7/6 s, knockback 150% of a swing, a bigger slower swing that hits several monsters. **Dash:** 3 units with a fading cool-blue trail, cooldown 10/8/6 s. **Pierce:** a charged single-target lunge with knockback, 140/160/180% damage, cooldown 12/11/10 s.
+- **Q71 Skill points:** 1 a level (a Lv. 1 player has 1). Spent in a Skills screen with a confirmation each time. Every beginner skill is maxed at Lv. 9; Lv. 10 to 15's 6 points wait for jobs.
+- **Q72:** hide the blue potion slot.
+- **Q73:** standing on a portal to a map above your level shows a red line: "Your level is too low for this area".
+- **Q74:** level cap **Lv. 15**; jobs from Lv. 10 later, using the unassigned points.
+- **PR order:** 4 Potions and the fountain; 5 The Plains 2 and 3, their quests and the "!" signposts; 6 Forest 1, the Lv. 15 cap, the low-level warning and its quest; 7 Skills and skill points; 8 Convex batch allocator.
+
+### Round 10 (final)
+
+- **Q75 Follow-up quests:** ✅ every map, The Plains 1 included, gets a follow-up that opens once you finish its first quest: **twice the kills for 3x the coins**. Snail trouble's follow-up is 24 green snails for 9 coins.
+- **Quest EXP:** **10%** of the EXP bar at the map's lowest recommended level for the first quest, **20%** for the follow-up.
+- **Q76:** once you accept, the "!" turns **grey** until the quest is done; the next quest's "!" is then **gold** again.
+- **Q77 Pierce:** hold 0.6 s, release to lunge 4 units the way the stick points (or you face), stopping at the first snail hit. Releasing early cancels with no cooldown. You can be hit during it.
+- **Q78:** the Skills screen is its own window, opened from a Skills button on the HUD, in maps and the Garden. Learned skills fill the slots in the order learned.
+- **Q79 EXP curve:** a smooth exponential from Lv. 1, about `round(100 * 1.44^(L-1))`, keeping the total to Lv. 10 near today's 5,850. HP +10 a level. Forest 1's portal shows "Lv. 10-15". PR 6, with the cap raise.
+- **Level ups:** a **burst of light around the player** and **"Level up!" with the new level**, which **everyone in the room sees**. PR 5.
+- **PR split:** 4 Potions and the fountain; 5 The Plains 2 and 3, quests and follow-ups for every map so far, "!" signposts, quest EXP and the level-up animation; 6 Forest 1, the Lv. 15 cap, the new EXP curve, the low-level warning and Forest quests; 7 the Skills window, skill points, Heavy attack, Dash and Pierce; 8 the Convex batch allocator.
+
+## PR 5: The Plains 2 and 3 as built
+
+- **Maps** (`PLAINS` in `shared/plains.ts`): every map is the same size, with its own field art. The Plains 1's far corner (top right) has a portal to The Plains 2, whose near corner leads back and whose far corner leads to The Plains 3. Map portals show the map's name and recommended level ("Lv. 3-6"). You come out beside the portal you came through (`arrivalSpot`; the phone says where it came from in `hello`, and an old room ignores it and uses the map's start).
+- **Monsters** (Q60): The Plains 2 spawns two blue snails for each red one; The Plains 3 two stumps for each red snail. Stumps wander at 0.3 and chase at 0.42 of walking speed (snails 0.42 and 0.58).
+- **Spoils**: Blue snail shell, Red snail shell and Tree branch (the stump's) sell for **2 coins**, like the Green snail shell (PR 4's answer). Drop chances aim at about 10 coins an hour at each map's level: blue 1.25%, red 1.6%, stump 2%.
+- **Sword drops** belong to the map, not the monster: 1 in 3,000 kills gives a Bronze sword in The Plains 1, Iron in 2 and Steel in 3, so a red snail drops Iron in The Plains 2 and Steel in 3. Convex keeps only the map's own sword.
+- **Quests**: one first quest and one follow-up per map (`QUESTS`):
+
+| Map | First quest | Follow-up |
+| --- | --- | --- |
+| The Plains 1 | Snail trouble: 12 green snails, 3 coins, 8 EXP | More snail trouble: 24 green snails, 9 coins, 16 EXP |
+| The Plains 2 | Feeling blue: 12 blue snails, 4 coins, 17 EXP | Still feeling blue: 24 blue snails, 12 coins, 33 EXP |
+| The Plains 3 | Stumped: 10 stumps, 5 coins, 50 EXP | Still stumped: 20 stumps, 15 coins, 99 EXP |
+
+  EXP is worked out from `expToNext`; the numbers above are with the 4 Dec curve below (`questExp`; with PR 6's they were 10/20, 21/41 and 62/124, and with PR 5's 5/10, 24/48 and 75/150). Quests count kills of their own monster only: the room sends `killsBy` (kills by monster) in each milestone, Convex caps it at the kills it accepted and at monsters that live in that map, and a claim without it (an older room) counts only in a map with one kind of monster. A follow-up can only be accepted once its first quest is done (`acceptQuest` refuses with "Finish Snail trouble first.").
+- **Quest EXP** is added in Convex when the batch that finishes the quest is saved. The room already sets your level and EXP from each save; when that save raises your level, the room fills your HP and sends a `level` event, so a quest's level up bursts like any other.
+- **Signposts** (replaced on 4 Dec, below): The Garden's signpost holds The Plains 1's quests. Inside a map, a signpost stands left of the portal into the next map, for that map's quests: in The Plains 1 for The Plains 2, in The Plains 2 for The Plains 3. Tapping one opens the quest card for its map. Over each: a **gold "!"** while a quest there can be accepted, **grey** while one is accepted and not done, and nothing once both are done (`questMark`). The HUD's Quests button lists every map's open quests by map; a follow-up appears once it opens.
+- **Level up**: a burst of light (a glow, a ring and rays, with a beam up through the player) and "Level up! Lv. N" over the player who levelled, drawn for everyone in the map room from the room's `level` event.
+- **World map**: the Garden, then The Plains 1, 2 and 3 in a zigzag with their recommended levels. **Minimap**: each map's own art and portals.
+- **Schema** (additive): none. `plainsProfiles.quests` is a record, so new quest ids need no change. The milestone gains an optional `killsBy` (validator and HTTP body).
+- **Art**: Gemini 4 Neon through agy made the blue and red snails, the stump, their dying poses and spoils, and the two fields, in Garden classic (`art/`, copied to `assets/images/plains/`).
+
+## PR 6: The Forest 1 and the Lv. 15 cap as built
+
+Built from Daniel's answers, rounds 8 to 10 (4 Dec 2026, above), which replace the round 8 recommendations for this PR:
+
+- **Q64 and Q74, level cap:** ✅ **Daniel's answer (4 Dec 2026)**: first "don't raise the cap, make Forest 1 really hard", then **raise it to Lv. 15** (round 9). Jobs come later, from Lv. 10. `MAX_LEVEL` is 15.
+- **Q79, EXP curve:** ✅ **Daniel's answer (4 Dec 2026)**: a smooth exponential from Lv. 1, `expToNext(L) = round(100 * 1.44^(L-1))`, kept as given: 100, 144, 207, 299, 430, 619, 892, 1,284, 1,849 (5,824 to reach Lv. 10, against the old curve's 5,850), then 2,662, 3,834, 5,521, 7,950 and 11,448 to Lv. 15 (37,239 in all). Pinned in `shared/plains.test.ts`. HP is still 50 plus 10 a level. **Lowered by 20% the same day**: see "Daniel's feedback after PR 8".
+- **Q65, Forest monsters:** ✅ **Daniel's answer (4 Dec 2026)**: slimes **don't split**, they just bounce. Mushroom Lv. 13, 220 HP, touch 28-33, hops at you. Slime Lv. 15, 300 HP, touch 34-40, bounces.
+- **Q73, low-level warning:** ✅ **Daniel's answer (4 Dec 2026)**: standing on a portal to a map whose lowest recommended level is above yours shows a red line above it: "Your level is too low for this area" (`tooLowFor`). Nothing is locked (Q18).
+- **Forest 1's portal** shows "Lv. 10-15" (Q79). No new sword drop: postponed.
+- **Quests** (round 9 and Q75): Into the woods, 10 mushrooms and 5 slimes for 20 coins; Deeper into the woods, 20 and 10 for 60. Quest EXP is 10% and 20% of the Lv. 10 bar: 213 and 426 (266 and 532 before the 4 Dec curve).
+
+What was built:
+
+- **The map** (`forest1`, "The Forest 1", the first map of The Forest): reached through The Plains 3's far corner portal, which shows "Lv. 10-15"; its near corner leads back. Two mushrooms spawn for each slime. On the World map, The Forest is its own field (a darker spot on its own ground) after The Plains 3. `PLAINS_MAPS` and the World's `PLACES` gain `forest1`, so `parseRoomPath` (and so the worker, which checks every room path with it) accepts `/rooms/forest1/<copy>` with no change to `plains-server`. Older apps see it as the Garden, as they do the other maps.
+- **How hard it is:** the level rules do most of it. A Lv. 10 player deals 70% to a mushroom and 50% to a slime, and takes 45% and 75% more: a slime's touch is 60 to 70 before armour, against 140 HP.
+- **EXP per kill**, tuned for about an hour a level from 10 to 15: mushroom **18**, slime **30** (22 a kill on average). The estimate assumes about 200 kills an hour at Lv. 10 with a Steel sword, rising by about 40 an hour a level as the level penalty falls and the sword's damage grows: about 35 minutes for Lv. 10, an hour for Lv. 12, 1.5 hours for Lv. 14, about 5 hours from 10 to 15. Tune on staging. Convex caps a forest claim at 30 EXP a kill and 20 kills a minute.
+- **Spoils**: Mushroom cap (2% a kill) and Slime gel (2.5%), 2 coins each, about 10 coins an hour as on the other maps.
+- **Gaits** (`gaitPace`, `gaitLift`): a mushroom moves only while in the air, in 0.9 s hops (0.55 of each in the air at 1/0.55 of its speed, so it covers the same ground on average); a slime glides and bounces in place with a squash. The room runs the hop, so everyone sees the same; the bounce is drawn on each phone from the same clock.
+- **Quests with two kinds of monster**: a quest's goal is now kills by kind (`goal`), and `plainsProfiles.quests[id]` keeps an optional `killsBy` for a two-kind quest (additive schema). A one-kind quest's saved state is unchanged. The quest card and the HUD tracker show "7 / 10 mushrooms, 2 / 5 slimes".
+- **Signpost**: The Plains 3 gets one beside its far portal, for the forest quests, with the gold or grey "!".
+- **Saved EXP past the new bar** (players who levelled on the old curve: Lv. 3 to 7 can hold more than the new bar): it **carries over**. `settledProgress` levels them up on read (`mine`, `joinFor`, the Bag, equipping) and the next save writes it; a carried-over level joins with full HP, like any level up. Lv. 10 players, who sat at 0 EXP, now carry on to Lv. 15.
+- **Art**: Gemini 4 Neon through agy made the forest field, the mushroom, the slime, their dying poses and the two spoils, in Garden classic (`art/`, copied to `assets/images/plains/`).
+
+## PR 7: Skills as built
+
+Built from Daniel's answers in rounds 9 and 10 (4 Dec 2026, above), which replace round 8's Q66 recommendation:
+
+- **Q66, Beginner skills:** ✅ **Daniel's answer (4 Dec 2026)**: Beginners get skills of their own: a Heavy attack and a Dash, then Pierce (round 9). MP is postponed with classes, so skills cost nothing but their cooldown.
+- **Q70, the three skills:** ✅ **Daniel's answer (4 Dec 2026, round 9)**: three skill levels each. Heavy attack: 120/130/140% damage, cooldown 8/7/6 s, knockback 150% of a swing, a bigger, slower swing that hits several monsters. Dash: 3 units with a fading cool-blue trail, cooldown 10/8/6 s. Pierce: a charged single-target lunge with knockback, 140/160/180% damage, cooldown 12/11/10 s.
+- **Q71, skill points:** ✅ **Daniel's answer (4 Dec 2026, round 9)**: 1 a level, so a Lv. 1 player has 1. Learning a skill makes it skill Lv. 1; raising it adds one. A confirmation dialog each time. Every beginner skill is maxed at Lv. 9 (3 skills x 3); the 6 points from Lv. 10 to 15 stay unassigned for jobs.
+- **Q77, Pierce:** ✅ **Daniel's answer (4 Dec 2026, round 10)**: hold 0.6 s, release to lunge 4 units the way the stick points (or you face), stopping at the first snail hit. Releasing early cancels with no cooldown spent. You can be hit during it.
+- **Q78, the Skills window:** ✅ **Daniel's answer (4 Dec 2026, round 10)**: its own window, not a Bag tab, opened from a Skills button on the HUD, in maps and in the Garden. Learned skills fill the slots in the order learned.
+- **Dash and safety:** a dash doesn't make you invulnerable (asked with PR 7's brief, 4 Dec 2026).
+
+What was built:
+
+- **Skill points** (`shared/plainsSkills.ts`): `skillPoints(level) = level`, spent as a list of `{ id, level }` in the order learned (`plainsProfiles.skills`, additive and optional). `plains.learnSkill` checks a point is free and the skill is below Lv. 3, then writes the list once: a milestone, never per hit. `plains.mine` and `joinFor` return it.
+- **The Skills window** (`SkillsCard.tsx`): the unassigned count (and "N points saved for jobs" once all three are maxed), each skill's level, what it does, its numbers now and at the next level, and Learn or Raise. Every spend opens a confirmation dialog first. A Skills button sits on the Plains HUD (with Settings, Quests and Leave) and on the Garden's top bar while the fields are open, with a badge counting points to spend.
+- **Slots**: the first four skills learned fill the rings by the sword button in that order (`slotsOf`); on the web the rings are Q, E, R and F. Each ring shows its skill and a cooldown sweep with the seconds left.
+- **Heavy attack**: a 1.2 s swing that lands at 0.525 s (the same share of the swing as a basic one), reaching 2.3 units in a wide arc (anything not more than about 105 degrees off where you face), hitting every monster in it. Knockback 0.75, 150% of a swing's 0.5. You stand still while it swings. The swoosh is longer, thicker and amber.
+- **Dash**: 3 units in 0.2 s, as a push, the way the stick points or you face, with a cool-blue trail of fading afterimages.
+- **Pierce**: hold the ring (or key); a ring at your feet fills over 0.6 s and pulses when charged, and you stand still meanwhile. Let go to lunge up to 4 units in 0.26 s, stopping 0.55 short of the first monster within 0.6 of the line, which is hit and knocked back 1.2 when you arrive. Let go early and nothing is spent.
+- **Netcode**: the phone sends `{ t: "skill", skill, phase, aim, rewind }` (`cast` for Heavy attack and Dash, `charge`, `release` and `cancel` for Pierce). The room is authoritative: it reads your skills at join (and again on `{ t: "skills" }` after you learn one in a map, at most every 2 s), and refuses a skill you haven't learned, one still cooling down (with 250 ms of slack for clocks), a release before 0.45 s of charge, or a phase that doesn't fit, with a `fizzle` event. A cast asked while a swing hasn't landed, or another skill is still going, waits up to 0.4 s, then fizzles. Targets are picked from where that phone saw the monsters (`rewind`, as for swings), and damage is the shared hash roll (`skillRoll`), so the phone's guess matches. The phone predicts the whole cast: the motion (as a push on its own fighter), the trail, the hits, the damage numbers, the knockback and a killing blow, and takes them back on a `fizzle` or when no confirmation comes. Others see your cast from the room's `cast` event and your fighter's `cast` and `charging` fields. Old rooms and apps ignore all of it.
+- **Aiming**: a held stick or arrow keys aim every skill. With nothing held, Heavy attack and Pierce aim at your locked monster if it's within lock range (`skillAim`), and Dash goes the way you face.
+- **Combat still never calls Convex**: casting, cooldowns and hits live in the room. Only learning a skill writes to Convex.
+
+## PR 8: the Convex batch allocator as built
+
+The problem, raised by Greptile and CodeRabbit on #750 ("Different rooms lose saved progress"): each room numbered its milestone batches from the `batch` it read at `joinFor`, and Convex kept one high-water `batch` per profile. One account in two rooms at once (two copies of a map, two maps, two devices, a reconnect racing a stale room) made both rooms send batch N+1, and Convex counted the second as a resend: its EXP, kills, spoils and quest progress were dropped while the room reported it saved.
+
+What was built (decision and trade-offs in [ADR 0025](../adr/0025-plains-newest-visit-wins.md)):
+
+- **Convex numbers each admission.** The room's join now calls `/plains/admit` (`plains.admitFor`, a mutation), which runs the same checks as `joinFor` and adds a **visit** to the profile: `plainsProfiles.visits`, the newest 8 as `{ visit, batch, map, at }` (additive schema). One write per admission, none in combat.
+- **Saves are keyed by visit.** A room counts batches from 1 within its visit and sends `visit` with each milestone. Convex keeps a high-water batch per visit, so a resend still counts once and two rooms can never collide. A visit Convex no longer keeps (8 newer admissions) is refused, which the room reads as rejected; nothing else changes.
+- **The newest admission wins, once it has saved.** A visit is overtaken when a newer visit has saved at least one batch, so an admission that never plays (a phone that hung up mid-join, a room that turned out full) can't push anyone out. A save from an overtaken visit is still applied, once, so the kills it carries aren't lost, but its HP isn't kept (the newer room owns your HP), and the reply says `replaced`. The older room then saves anything pending and closes the phone's socket with `replaced`, which every released app already shows as "You're in The Plains 1 on another device or tab." An older room that never saves again keeps the person standing there until they leave; that costs nothing, because its saves can't collide.
+- **Rejoin in the same room**: a parked claim from the last visit is resent under its own visit, before anything from the new one; the HP and potions it carries are applied on rejoin only if Convex hasn't saved it yet (`savedUpTo`, from the `visits` that `admitFor` returns), and HP restored that way is saved again under the new visit when you leave.
+- **Inside one room**: a full room turns you away before asking Convex to admit you, and when two admissions of one person land out of order, the older visit is the one turned away (`replaced`).
+- **Rollout**: `/plains/join` and `joinFor` are unchanged, and a milestone without `visit` is still checked against the profile's `batch`, so a room deployed before this keeps working (with the old collision) until the worker is redeployed, which restarts every room. A new worker on an older Convex gets 404 from `/plains/admit`, falls back to `/plains/join`, and sends no visit. Phones need nothing new.
+- **Tests**: `convex/plainsCopies.test.ts` runs two real `PlainsRoom`s against `convex-test` as one account: both copies' first batch counts (the same rooms on `joinFor` lose one kill), and the older copy is told it was replaced after its save lands.
+
+## Daniel's feedback after PR 8 (4 Dec 2026, on #764)
+
+From playing the staging build, as built in #764:
+
+- **EXP curve, 20% easier**: "a bit easier (maybe overall 20% easier) to level up but still exponential". `expToNext(L) = round(80 * 1.44^(L-1))`:
+
+  | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | EXP to the next | 80 | 115 | 166 | 239 | 344 | 495 | 713 | 1,027 | 1,479 | 2,130 | 3,067 | 4,416 | 6,360 | 9,158 |
+
+  4,658 EXP to reach Lv. 10 (was 5,824) and 29,789 to Lv. 15 (was 37,239). Everyone keeps the EXP they have: `settledProgress` carries saved EXP past the new, lower bar into the next levels, so nobody's level goes down. Forest 1 levels take about three quarters of an hour each at the design's kill rate.
+- **No damage guesses on the phone**: "only show the number and health reduction when the server calculates the dmg, but show the knockback on the client first". A hit's knockback and flash play at once; its number, the HP bar's drop and a death show only when the room's event for it arrives. The phone never shows a snail dead that the room didn't kill.
+- **Swings aim from where the phone showed you**: the room rewound the snails by your lag but aimed from its own copy of you, which trails the phone under lag, so it missed snails the phone saw in reach. An attack now carries the phone's place and heading; the room aims from there when it is within `AIM_SLACK` (1.5) of its own copy, and from its copy otherwise. The dev room logs every swing it doesn't land, and why (`LOG_REFUSED_HITS`, `npx wrangler tail`).
+- **Quests**: each map's signpost stands near where you arrive and holds that map's own quests (not the next map's). The Garden's signpost is How to play only, and `acceptQuest` refuses a quest unless you are in its map.
+- **The Garden**: Wilfred stands higher, top-left (-3.0, -8.6), and the notices board sits below the fountain's paving in the middle (0, 1.3), clear of the portal labels and name tags.
+- **Fountain**: resting heals with a green aura round your feet (no screen flash) and a rising "+N" over you, only inside the basin's area (`FOUNTAIN_REACH` 1.6, the room decides). A faint ring on the ground marks it and brightens while you rest. The heal per 10 s is 12% of your most HP, at least 8 (`healPerTick`): Lv. 1 8 (was a flat 4), Lv. 5 11, Lv. 10 17, Lv. 15 23.
+- **Potions and skills while walking**: the potion slot, like the attack button and skill rings, works while a finger is on the joystick.
+
+Second round (4 Dec, items 9 to 20):
+
+- **Pierce aim**: while you charge Pierce, a flat, see-through arrow on the ground (under you, only on your screen) points where you aim. It grows with the charge to the dash's full 4 tiles, then stops and brightens.
+- **Potions**: drinking shows a red ring and rising sparks on whoever drank, seen by everyone in the map.
+- **Wilfred asks first** for anything from 10 coins (`CONFIRM_FROM_COINS`): all the gear and 50 potions for 10 coins, not a 1-coin 5-pack. The dialog shows the item, its price and your coins after, with Buy and Cancel.
+- **Portal labels** show only while their portal is on screen; nothing is pinned to the edges.
+- **Fading**: the minimap, the chat log and the trees fade gradually as you (or a snail) come near, to 25% right under (trees 35%), from 1.5 tiles away, eased over a quarter of a second.
+- **Trees**: seven trees stand in every field map (`TREES`). Only the trunk is solid (`TREE_TRUNK` 0.45): `inBounds` pushes anything inside a trunk to its edge, for players, knockback, wandering snails and spawns alike, so the room and the phone's prediction agree. A walk into a trunk stops at its edge, and a walk past slides round it (tested at 150 ms of lag). They stand clear of portals, arrivals and signposts.
+- **Landscape**: the field keeps the landscape lock while you're in it. The lock never changes while the app is in the background (the field can unmount there and would turn it upright), and it is applied again on return, then once more 600 ms later, since iOS can ignore a turn asked for as the app comes back. So the keyboard and chat open landscape after a trip to the home screen (tested twice on the Simulator).
+- **Teleport from the World map**: tapping a place (the Garden or a map) asks "Teleport to …?", with the recommended level when you're below it. Yes saves you and goes. Within 6 s of a snail hurting you (`TELEPORT_CALM_MS`), the map says "You're being attacked: you can't teleport right now" instead; the room refuses too, whatever the phone asks. The minimap opens the map rather than teleporting, and a place means a whole map, not a spot within one.
+- **Leaving costs no EXP**: by the portal, the map, the menu or the app going to the background, you keep every EXP, kill and spoil since the last save. (Leaving by the menu used to cost a tenth of the unsaved EXP.) A death still costs its share.
+
+## Next agent: start here
+
+1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
+2. **PRs 1 to 8 are built** (4 Dec 2026), each from its "as built" section; rounds 8 to 10 ("Daniel's answers, rounds 8 to 10") replaced round 1's split and prices, and a later round wins over an earlier one. Still open: classes and MP (Q62, Q63: postponed, a permanent choice at Lv. 10 when they come, with jobs using the points saved from Lv. 10 to 15, Q74). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+3. **The PR split as built** (round 10's, replacing Q1's):
+   1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap (Q23). The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
+   2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).
+   3. Wilfred Teh by the notice board, buying weapons and armour for SOW coins and buying spoils (2 coins each since PR 4's answer; round 6 said 1).
+   4. Red potions in their slot (the blue slot stays hidden until MP exists), HP kept between maps, and the Garden fountain. This PR removes the slow auto-healing from Q25.
+   5. The Plains 2 and 3 (blue and red snails, stumps), edge portals showing recommended levels with no minimum level (Q18), quests and follow-ups for every map so far, "!" signposts, quest EXP and the level-up burst.
+   6. The Forest 1 (mushrooms, slimes that bounce), the Lv. 15 cap, the new EXP curve, the low-level warning and the Forest quests.
+   7. The Skills window, skill points, Heavy attack, Dash and Pierce.
+   8. The Convex batch allocator (ADR 0025).
+4. **Hard rules, whatever is decided:**
+   - Schema changes are additive only (list them in the PR). Nothing an older app calls is removed or renamed; older apps can still reach the Beach.
+   - iOS and web only, no Android work.
+   - No new native dependency, and no `runtimeVersion` change: it must ship over the air. Use `useLandscape`, gesture-handler and reanimated; if something truly needs a native module, stop and say so.
+   - Combat never calls Convex: no call per hit, step, tick or kill. Convex gets milestones only, batched.
+   - Every Plains PR is staging-first: open it as a draft, say `STAGING READY: <what to try>`, and it's reviewed only after Daniel has tested it on staging.
+   - No agent creates a Cloudflare account, API token, secret or worker. Daniel does (Q13). The worker deploys only from CI (`plains-deploy.yml`), never from a Mac.
+   - Seeded test names only in screenshots. `changelog.d/` note per PR, never a version bump.
+   - Read `AGENTS.md`, `CONTEXT-MAP.md`, `docs/context/world.md` and the world ADRs (0021, 0024) before starting.
+
+## Sources (prices looked up 3 Dec 2026)
+
+- Cloudflare Durable Objects: [flarecalc.com](https://flarecalc.com/calculators/durable-objects/), [agentdeals.dev](https://agentdeals.dev/vendor/cloudflare-durable-objects); PartyKit: [blog.cloudflare.com](https://blog.cloudflare.com/cloudflare-acquires-partykit), [PartyServer](https://github.com/threepointone/partyserver)
+- Colyseus: [colyseus.io/pricing](https://colyseus.io/pricing/)
+- Nakama: [crux.supercraft.host](https://crux.supercraft.host/blog/nakama-open-source-vs-managed-backend/)
+- Photon: [photonengine.com/realtime/pricing](https://www.photonengine.com/realtime/pricing), [doc.photonengine.com](https://doc.photonengine.com/photon/current/pricing)

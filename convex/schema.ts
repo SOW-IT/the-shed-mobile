@@ -503,7 +503,7 @@ export default defineSchema({
   coinLedger: defineTable({
     email: v.string(),
     delta: v.number(),
-    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin")),
+    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy")),
     runId: v.optional(v.string()),
     game: v.optional(v.string()),
     item: v.optional(v.string()),
@@ -601,6 +601,27 @@ export default defineSchema({
     losses: v.number(),
     draws: v.number(),
   }).index("by_email_and_kind", ["email", "kind"]),
+
+  plainsProfiles: defineTable({
+    email: v.string(),
+    level: v.number(),
+    exp: v.number(),
+    kills: v.number(),
+    deaths: v.number(),
+    spoils: v.record(v.string(), v.number()),
+    batch: v.number(),
+    credit: v.number(),
+    creditAt: v.number(),
+    savedAt: v.number(),
+    quests: v.optional(v.record(v.string(), v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) }))),
+    gear: v.optional(v.record(v.string(), v.number())),
+    equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
+    potions: v.optional(v.record(v.string(), v.number())),
+    hp: v.optional(v.number()),
+    restSince: v.optional(v.number()),
+    visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
+    skills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+  }).index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind
   // and "mahjong" (hands both sat at the same table). `a` sorts before `b`.

@@ -1,0 +1,946 @@
+import { describe, expect, test } from "vitest";
+import { acceptClaim, advance, arrivalSpot, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, STEP_MS, type Claim, type PlainsMap } from "./plains";
+import { DRINK_GAP_MS } from "./plainsPotions";
+import { randomLook } from "./world";
+import { BROADCAST_EVERY, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Joined, type ServerMessage } from "./plainsRoom";
+
+type Conn = string;
+
+const LOOK = randomLook(() => 0.5);
+
+type Gates = { join?: Promise<void>; save?: Promise<void> };
+
+const opened = () => {
+  let open = () => undefined as void;
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { gate, open };
+};
+
+const setup = (options: { admitted?: (userId: string) => Joined | null; joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; stuckFor?: string; down?: { now: boolean }; gates?: Gates; savedLevel?: number; map?: PlainsMap } = {}) => {
+  let clock = 1_000_000;
+  const timers = new Map<number, () => void>();
+  let nextTimer = 1;
+  const sent: { conn: Conn; message: ServerMessage }[] = [];
+  const closed: { conn: Conn; reason: string }[] = [];
+  const saves: { userId: string; claim: Claim }[] = [];
+  const room = new PlainsRoom<Conn>(options.map ?? "plains1", {
+    now: () => clock,
+    every: (ms, run) => {
+      expect(ms).toBe(STEP_MS);
+      const id = nextTimer++;
+      timers.set(id, run);
+      return id;
+    },
+    stop: (timer) => timers.delete(timer as number),
+    send: (conn, message) => sent.push({ conn, message }),
+    close: (conn, reason) => closed.push({ conn, reason }),
+    verify: async (token) => {
+      if (token === "down") throw new Error("JWKS unavailable");
+      return token.startsWith("ok:") ? token.slice(3) : null;
+    },
+    join: async (userId) => {
+      await options.gates?.join;
+      return options.joined ? options.joined(userId) : { name: `Sweep ${userId}`, look: LOOK, level: 1, exp: 0, batch: 3, spoils: { "green-snail-shell": 2 } };
+    },
+    ...(options.admitted
+      ? {
+          admit: async (userId: string) => {
+            await options.gates?.join;
+            return options.admitted ? options.admitted(userId) : null;
+          },
+        }
+      : {}),
+    save: async (userId, _map, claim) => {
+      saves.push({ userId, claim });
+      await options.gates?.save;
+      if (userId === options.stuckFor) await new Promise(() => undefined);
+      if (options.saved === "throw" || options.down?.now) throw new Error("Convex is down");
+      if (options.saved === "rejected") return "rejected";
+      return options.saved === false ? null : { level: options.savedLevel ?? 1, exp: options.savedLevel ? 0 : claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
+    },
+    seed: () => 7,
+  });
+  const talking = new Set<Conn>();
+  const quiet = new Set<Conn>();
+  const join = async (conn: Conn, userId = conn) => {
+    room.open(conn);
+    talking.add(conn);
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}` }));
+  };
+  // Phones ping every second; these keep everyone joined talking unless a test hushes them.
+  const step = (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      clock += STEP_MS;
+      if (clock % 1000 === 0) for (const conn of talking) if (!quiet.has(conn)) void room.message(conn, JSON.stringify({ t: "still here" }));
+      for (const run of [...timers.values()]) run();
+    }
+  };
+  const field = () => {
+    const current = room.current;
+    if (!current) throw new Error("the room has no field");
+    return current;
+  };
+  return { room, sent, closed, saves, timers, join, step, field, quiet, to: (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message) };
+};
+
+const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
+  room.open(conn);
+  await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}` }));
+};
+
+describe("the map room", () => {
+  test("a bad token or a missing profile is turned away", async () => {
+    const { room, sent, closed, join, timers } = setup({ joined: (id) => (id === "ghost" ? null : { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {} }) });
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "forged" }));
+    await join("b", "ghost");
+    expect(sent.map((s) => s.message.t)).toEqual(["denied", "denied"]);
+    expect(closed.map((c) => c.reason)).toEqual(["denied", "denied"]);
+    expect(room.ticking).toBe(false);
+    expect(timers.size).toBe(0);
+  });
+
+  test("joining starts the tick and the room sends everyone's state", async () => {
+    const { room, join, step, to } = setup();
+    await join("a");
+    expect(to("a")[0]).toEqual({ t: "welcome", you: "a", now: 1_000_000, bag: 2, potions: {}, skills: [] });
+    expect(room.ticking).toBe(true);
+    step(BROADCAST_EVERY);
+    const state = to("a").find((m) => m.t === "state");
+    expect(state?.t === "state" && state.fighters.map((f) => [f.id, f.name])).toEqual([["a", "Sweep a"]]);
+    expect(state?.t === "state" && state.monsters.length).toBeGreaterThan(0);
+  });
+
+  test("an empty room stops ticking and forgets its field, so the Durable Object can sleep", async () => {
+    const { room, join, step, timers, sent } = setup();
+    await join("a");
+    await join("b");
+    step(4);
+    room.closed("a");
+    expect(room.ticking).toBe(true);
+    room.closed("b");
+    expect(room.ticking).toBe(false);
+    expect(timers.size).toBe(0);
+    expect(room.current).toBeNull();
+    const before = sent.length;
+    room.tick();
+    expect(sent.length).toBe(before);
+  });
+
+  test("the stick moves you, and messages from anyone not joined are ignored", async () => {
+    const { room, join, step, field } = setup();
+    await room.message("x", JSON.stringify({ t: "input", stick: { x: 1, z: 0 }, attack: false }));
+    await room.message("x", "not json");
+    await room.message("x", JSON.stringify({ nope: 1 }));
+    await join("a");
+    const start = field().fighters.a.x;
+    await room.message("a", JSON.stringify({ t: "input", stick: { x: 5, z: 0 }, attack: false }));
+    step(10);
+    expect(field().fighters.a.x).toBeGreaterThan(start);
+    expect(field().fighters.a.input.stick).toEqual({ x: 1, z: 0 });
+    await room.message("a", JSON.stringify({ t: "input", stick: { x: "far" }, attack: "yes" }));
+    expect(field().fighters.a.input).toEqual({ stick: null, walkTo: null, attack: false });
+    await room.message("a", JSON.stringify({ t: "walk", to: { x: 3, z: 2 } }));
+    expect(field().fighters.a.input.walkTo).toEqual({ x: 3, z: 2 });
+    await room.message("a", JSON.stringify({ t: "walk", to: null }));
+    expect(field().fighters.a.input.walkTo).toEqual({ x: 3, z: 2 });
+    await room.message("a", JSON.stringify({ t: "auto", on: false }));
+    expect(field().fighters.a.autoLock).toBe(false);
+    const snail = field().monsters[0].id;
+    await room.message("a", JSON.stringify({ t: "lock", monster: snail }));
+    expect(field().fighters.a.lockedOn).toBe(snail);
+    await room.message("a", JSON.stringify({ t: "lock", monster: "x" }));
+    expect(field().fighters.a.lockedOn).toBeNull();
+  });
+
+  test("a phone's lead comes with its attack, skill and ping messages, and anything else is ignored", async () => {
+    const { room, join, field } = setup();
+    await join("a");
+    expect(field().fighters.a.lead).toBe(0);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true, lead: 120 }));
+    expect(field().fighters.a.lead).toBe(120);
+    await room.message("a", JSON.stringify({ t: "ping", at: 1, lead: 90 }));
+    expect(field().fighters.a.lead).toBe(90);
+    await room.message("a", JSON.stringify({ t: "skill", skill: "heavy", phase: "cast", lead: 140 }));
+    expect(field().fighters.a.lead).toBe(140);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true, lead: "soon" }));
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    expect(field().fighters.a.lead).toBe(140);
+  });
+
+  test("a kill is saved with a new batch number once the minute is up, and the phone hears the result", async () => {
+    const { room, join, step, field, saves, to } = setup();
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.settled;
+    expect(saves).toEqual([]);
+    step(60_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => [s.userId, s.claim.batch, s.claim.exp, s.claim.kills, s.claim.died, s.claim.fled])).toEqual([["a", 4, MONSTERS["green-snail"].exp, 1, false, false]]);
+    expect(to("a").some((m) => m.t === "saved")).toBe(true);
+  });
+
+  test("the gear Convex says you wear sets your damage and Defence, and everyone sees it", async () => {
+    const worn = { sword: "steel-sword", helmet: "steel-helmet", body: "steel-plate" } as const;
+    const { join, step, field, to } = setup({ joined: () => ({ name: "A", look: LOOK, level: 9, exp: 0, batch: 0, spoils: {}, equipped: worn }) });
+    await join("a");
+    expect(field().fighters.a.gear).toEqual(worn);
+    step(BROADCAST_EVERY);
+    const state = to("a").find((m) => m.t === "state");
+    expect(state?.t === "state" && state.fighters[0].gear).toEqual(worn);
+  });
+
+  test("a join without gear, or with gear the room doesn't know, fights with the Starter sword", async () => {
+    const { join, field } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, ...(id === "b" ? { equipped: JSON.parse('{"sword":"laser","helmet":null,"body":null}') as Joined["equipped"] } : {}) }) });
+    await join("a");
+    await join("b");
+    expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    expect(field().fighters.b.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+  });
+
+  test("a dropped sword goes in the claim, and the phone hears it was saved", async () => {
+    const { room, join, step, field, saves, to } = setup();
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    let seed = 0;
+    for (let tries = 1; tries < 40_000; tries++) {
+      const copy = structuredClone(f);
+      copy.seed = tries;
+      copy.fighters.a.input.attack = true;
+      if (advance(copy, copy.now + 400).some((e) => e.kind === "gear")) {
+        seed = tries;
+        break;
+      }
+    }
+    f.seed = seed;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(60_000 / STEP_MS + 20);
+    await room.settled;
+    expect(saves[0].claim.gear).toEqual({ "bronze-sword": 1 });
+    expect(to("a").find((m) => m.t === "saved")).toMatchObject({ batchGear: { "bronze-sword": 1 }, batchSpoils: saves[0].claim.spoils });
+  });
+
+  test("the potions Convex says you hold can be drunk, and leaving saves how many", async () => {
+    const { room, join, step, field, saves, to } = setup({ joined: () => ({ name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, potions: { "red-potion": 3, "mystery-potion": 9 } }) });
+    await join("a");
+    expect(to("a")[0]).toMatchObject({ t: "welcome", potions: { "red-potion": 3 } });
+    const me = field().fighters.a;
+    field().monsters = [];
+    me.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    await room.message("a", JSON.stringify({ t: "drink", potion: "laser" }));
+    step(1);
+    expect(me.hp).toBe(31);
+    const state = to("a").find((m) => m.t === "state" && m.events.some((e) => e.kind === "drink"));
+    expect(state?.t === "state" && state.events.find((e) => e.kind === "drink")).toEqual({ kind: "drink", fighter: "a", potion: "red-potion", healed: 30, left: 2 });
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves.map((s) => s.claim.potions)).toEqual([{ "red-potion": 1 }]);
+  });
+
+  test("a map teleport is refused for 6 s after a snail hurts you, then saves you and closes (Daniel, 4 Dec)", async () => {
+    const { room, join, step, field, saves, closed, to } = setup();
+    await join("a");
+    const f = field();
+    f.respawns = Array.from({ length: 20 }, () => Infinity);
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.5, hp: 99, chasing: "a", bornAt: -Infinity, restUntil: Infinity, farSince: null }];
+    for (let i = 0; i < 200 && me.hurtAt === null; i++) step();
+    expect(me.hurtAt).not.toBeNull();
+    f.monsters = [];
+    await room.message("a", JSON.stringify({ t: "teleport", to: "plains2" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "plains2", ok: false }]);
+    expect(closed).toEqual([]);
+    step(TELEPORT_CALM_MS / STEP_MS);
+    await room.message("a", JSON.stringify({ t: "teleport", to: "plains1" }));
+    expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "plains1", ok: false });
+    await room.message("a", JSON.stringify({ t: "teleport", to: "garden" }));
+    await room.settled;
+    expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "garden", ok: true });
+    expect(saves.length).toBeGreaterThan(0);
+    expect(closed).toEqual([{ conn: "a", reason: "left" }]);
+  });
+
+  test("a teleport with nowhere real to go is refused", async () => {
+    const { room, join, to, closed } = setup();
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "teleport", to: "moon" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "moon", ok: false }]);
+    expect(closed).toEqual([]);
+  });
+
+  test("leaving right after a kill, by the portal or the menu, saves that kill's EXP in full (Daniel, 4 Dec)", async () => {
+    for (const fled of [false, true]) {
+      const { room, join, step, field, saves, closed } = setup();
+      await join("a");
+      const f = field();
+      const me = f.fighters.a;
+      f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+      f.respawns = Array.from({ length: 20 }, () => Infinity);
+      me.heading = 0;
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+      step(10);
+      expect(f.monsters).toEqual([]);
+      await room.message("a", JSON.stringify({ t: "leave", fled }));
+      await room.settled;
+      expect(saves.map((s) => [s.claim.exp, s.claim.kills])).toEqual([[MONSTERS["green-snail"].exp, 1]]);
+      expect(acceptClaim("plains1", { level: 1, exp: 0, credit: 60, creditAt: 0, batch: 0 }, saves[0].claim, 60_000)).toMatchObject({ exp: MONSTERS["green-snail"].exp, lost: 0 });
+      expect(closed).toEqual([{ conn: "a", reason: "left" }]);
+    }
+  });
+
+  test("one player's stuck save holds up only their own leave, not anyone else's (agy on #764)", async () => {
+    const { room, join, step, field, saves, closed } = setup({ stuckFor: "a", joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 10 }) });
+    await join("a");
+    await join("b");
+    field().monsters = [];
+    field().fighters.a.hp = 5;
+    field().fighters.b.hp = 5;
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.message("b", JSON.stringify({ t: "leave", fled: false }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(saves.map((s) => s.userId).sort()).toEqual(["a", "b"]);
+    expect(closed).toEqual([{ conn: "b", reason: "left" }]);
+  });
+
+  test("you come in with the HP Convex kept, and leaving saves it only when it moved", async () => {
+    const hps: Record<string, number | undefined> = { a: 12, b: 999, c: undefined };
+    const { room, join, step, field, saves } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, ...(hps[id] === undefined ? {} : { hp: hps[id] }) }) });
+    await join("a");
+    await join("b");
+    await join("c");
+    field().monsters = [];
+    expect([field().fighters.a.hp, field().fighters.b.hp, field().fighters.c.hp]).toEqual([12, 50, 50]);
+    step(1);
+    await room.message("b", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves).toEqual([]);
+    field().fighters.a.hp = 7;
+    step(1);
+    expect(saves).toEqual([]);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    field().fighters.c.hp = 40;
+    room.closed("c");
+    await room.settled;
+    expect(saves.map((s) => [s.userId, s.claim.kills, s.claim.hp])).toEqual([
+      ["a", 0, 7],
+      ["c", 0, 40],
+    ]);
+  });
+
+  test("rejoining before a failed save lands keeps the HP and potions it carries, and a queued death comes back at full HP", async () => {
+    const down = { now: true };
+    const { room, join, step, field } = setup({ down, joined: () => ({ name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 20, potions: { "red-potion": 3 } }) });
+    await join("a");
+    const snail = field().monsters[0];
+    field().monsters = [];
+    field().fighters.a.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    await join("a2", "a");
+    expect([field().fighters.a.hp, field().fighters.a.potions]).toEqual([31, { "red-potion": 2 }]);
+    const me = field().fighters.a;
+    me.hp = 1;
+    field().monsters = [{ ...snail, x: me.x, z: me.z, chasing: "a", restUntil: 0, bornAt: -Infinity }];
+    for (let i = 0; i < 400 && !me.dead; i++) step(1);
+    expect(me.dead).toBe(true);
+    room.closed("a2");
+    await room.settled;
+    await join("a3", "a");
+    expect([field().fighters.a.hp, field().fighters.a.potions]).toEqual([50, { "red-potion": 2 }]);
+  });
+
+  test("an old visit's save landing after a rejoin leaves the new visit's potions and HP alone, and the new visit's save only counts its own drinks", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down, joined: () => ({ name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 20, potions: { "red-potion": 5 } }) });
+    await join("a");
+    field().monsters = [];
+    field().fighters.a.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    const oldBatch = saves[0].claim.batch;
+    await join("a2", "a");
+    field().monsters = [];
+    const me = field().fighters.a;
+    expect([me.hp, me.potions]).toEqual([31, { "red-potion": 4 }]);
+    me.hp = 5;
+    step(DRINK_GAP_MS / STEP_MS + 1);
+    await room.message("a2", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    expect([me.hp, me.potions]).toEqual([35, { "red-potion": 3 }]);
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    const oldSaved = to("a2").find((m) => m.t === "saved");
+    expect(oldSaved).toMatchObject({ batchExp: 0, batchKills: 0, batchSpoils: {}, batchGear: {} });
+    expect(oldSaved && ("potions" in oldSaved || "hp" in oldSaved)).toBe(false);
+    expect([me.hp, me.potions]).toEqual([35, { "red-potion": 3 }]);
+    await room.message("a2", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    const newer = saves.filter((save) => save.claim.batch > oldBatch);
+    expect(newer.map((save) => [save.claim.potions, save.claim.hp])).toEqual([[{ "red-potion": 1 }, 35]]);
+  });
+
+  test("a join read while a parked save lands is read again, so the save's HP and potions are what you come back with", async () => {
+    const down = { now: true };
+    const gates: Gates = {};
+    let reads = 0;
+    const stale = { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 20, potions: { "red-potion": 3 } };
+    const { room, join, step, field, saves } = setup({ down, gates, joined: () => (reads++ === 1 ? stale : { ...stale, batch: saves.at(-1)?.claim.batch ?? 0, hp: 31, potions: { "red-potion": 2 } }) });
+    await join("a");
+    field().monsters = [];
+    field().fighters.a.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    const joining = opened();
+    gates.join = joining.gate;
+    room.open("a2");
+    const hello = room.message("a2", JSON.stringify({ t: "hello", token: "ok:a" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
+    joining.open();
+    await hello;
+    expect(reads).toBe(3);
+    expect([field().fighters.a.hp, field().fighters.a.potions]).toEqual([31, { "red-potion": 2 }]);
+  });
+
+  test("with visits, a join read again because a parked save landed mid-join is a plain read that keeps the visit Convex gave at admission", async () => {
+    const down = { now: true };
+    const gates: Gates = {};
+    let admits = 0;
+    let reads = 0;
+    const base = { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 20, potions: { "red-potion": 3 } };
+    const { room, join, step, field, saves } = setup({
+      down,
+      gates,
+      admitted: () => {
+        admits += 1;
+        return { ...base, visit: admits, visits: [{ visit: 1, batch: 0 }, { visit: 2, batch: 0 }].slice(0, admits) };
+      },
+      joined: () => {
+        reads += 1;
+        return { ...base, hp: 31, potions: { "red-potion": 2 }, visits: [{ visit: 1, batch: 1 }, { visit: 2, batch: 0 }] };
+      },
+    });
+    await join("a");
+    field().monsters = [];
+    field().fighters.a.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    const joining = opened();
+    gates.join = joining.gate;
+    room.open("a2");
+    const hello = room.message("a2", JSON.stringify({ t: "hello", token: "ok:a" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    joining.open();
+    await hello;
+    expect([admits, reads]).toEqual([2, 1]);
+    expect([field().fighters.a.hp, field().fighters.a.potions]).toEqual([31, { "red-potion": 2 }]);
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim).toMatchObject({ visit: 2, batch: 1, fled: true });
+  });
+
+  test("a batch that still fails after its tries is kept and sent again with the same number, and the phone hears what it covered", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false }));
+    step(60_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES).fill(4));
+    expect(to("a").some((m) => m.t === "saved")).toBe(false);
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES + 1).fill(4));
+    expect(to("a").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: MONSTERS["green-snail"].exp, batchKills: 1 })]);
+  });
+
+  test("leaving by the exit saves the flee, a portal or plain disconnect doesn't, and nothing is saved when there's nothing to save", async () => {
+    const { room, join, saves, closed } = setup();
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.map((s) => s.claim.fled)).toEqual([true]);
+    expect(closed).toEqual([{ conn: "a", reason: "left" }]);
+    expect(room.ticking).toBe(false);
+    await join("b");
+    room.closed("b");
+    await room.settled;
+    expect(saves.length).toBe(1);
+  });
+
+  test("a claim Convex refuses is tried again with the same batch, and a rejoin waits for it and reuses the batch Convex has", async () => {
+    const { room, join, saves } = setup({ saved: false });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await join("a2", "a");
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const batch = saves[0].claim.batch;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES * 2).fill(batch));
+  });
+
+  test("a claim Convex refuses outright is dropped after one try, so it never holds up later saves", async () => {
+    const { room, join, step, saves } = setup({ saved: "rejected" });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    await join("a2", "a");
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    step(10_000 / STEP_MS);
+    await room.settled;
+    const first = saves[0].claim.batch;
+    expect(saves.map((s) => s.claim.batch)).toEqual([first, first]);
+  });
+
+  test("a socket that never says hello is closed after the wait, and too many waiting at once are turned away", async () => {
+    const { room, closed, join } = setup();
+    room.open("slow");
+    room.expire("slow");
+    expect(closed).toEqual([{ conn: "slow", reason: "timeout" }]);
+    await join("a");
+    room.expire("a");
+    expect(closed).toHaveLength(1);
+    for (let i = 0; i < 2 * ROOM_CAP; i++) room.open(`w${i}`);
+    room.open("one-too-many");
+    expect(closed.at(-1)).toEqual({ conn: "one-too-many", reason: "busy" });
+    room.closed("w0");
+    room.open("room-again");
+    expect(closed.at(-1)?.conn).toBe("one-too-many");
+  });
+
+  test("a player who leaves while Convex is down still has their last save sent once it's back", async () => {
+    const down = { now: true };
+    const { room, join, step, saves } = setup({ down });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves).toHaveLength(SAVE_TRIES);
+    expect(room.people).toBe(0);
+    expect(room.waitingSaves).toBe(1);
+    expect(room.ticking).toBe(true);
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES + 1).fill(saves[0].claim.batch));
+    expect(room.waitingSaves).toBe(0);
+    step();
+    expect(room.ticking).toBe(false);
+  });
+
+  test("rejoining while a parked save is being retried keeps that save, and sends it before anything newer", async () => {
+    const down = { now: true };
+    const gates: Gates = {};
+    const { room, join, step, saves } = setup({ down, gates });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const parked = saves[0].claim.batch;
+    const joining = opened();
+    const saving = opened();
+    gates.join = joining.gate;
+    gates.save = saving.gate;
+    room.open("a2");
+    const hello = room.message("a2", JSON.stringify({ t: "hello", token: "ok:a" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step(10_000 / STEP_MS);
+    joining.open();
+    saving.open();
+    await hello;
+    await room.settled;
+    expect(room.people).toBe(1);
+    expect(room.waitingSaves).toBe(0);
+    down.now = false;
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const after = saves.slice(SAVE_TRIES * 2).map((s) => s.claim.batch);
+    expect(after).toEqual([parked, parked + 1]);
+  });
+
+  test("a parked save from an earlier visit that lands after a rejoin doesn't clear the new visit's unsaved kills or drops", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim.kills).toBe(1);
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0, batchSpoils: {}, batchGear: {} })]);
+  });
+
+  test("an old visit's save landing after a rejoin takes none of the new visit's quest kills off", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim.killsBy).toEqual({ "green-snail": 1 });
+    // Each kill carries when it happened, so Convex counts towards a quest only the kills after it was accepted.
+    expect(saves.at(-1)?.claim.killedAt).toEqual({ "green-snail": [expect.any(Number)] });
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchKills: 0, batchKillsBy: {} })]);
+  });
+
+  test("in The Forest 1 too, an old visit's save landing after a rejoin reports none of its EXP or mushroom kills to the new visit", async () => {
+    const down = { now: true };
+    const { room, join, step, field, saves, to } = setup({ down, map: "forest1" });
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    const mushroom = f.monsters.find((m) => m.kind === "mushroom");
+    if (!mushroom) throw new Error("The Forest 1 has no mushroom");
+    f.monsters = [{ ...mushroom, x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.at(-1)?.claim).toMatchObject({ killsBy: { mushroom: 1 } });
+    expect(saves.at(-1)?.claim.exp).toBeGreaterThan(0);
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0, batchKillsBy: {} })]);
+  });
+
+  test("with visits from Convex, each admission's claims carry its visit from batch 1, a queued claim from the last visit is resent under its own, and the HP it restored is saved again under the new visit", async () => {
+    const down = { now: true };
+    let visit = 0;
+    const { room, join, step, saves, to } = setup({
+      down,
+      joined: () => {
+        visit += 1;
+        return { name: "A", look: LOOK, level: 1, exp: 0, batch: 3, spoils: {}, visit, visits: [{ visit: 1, batch: 0 }, { visit: 2, batch: 0 }].slice(0, visit) };
+      },
+    });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves[0].claim).toMatchObject({ visit: 1, batch: 1 });
+    await join("a2", "a");
+    down.now = false;
+    step(10_000 / STEP_MS);
+    await room.settled;
+    expect(to("a2").filter((m) => m.t === "saved")).toEqual([expect.objectContaining({ batchExp: 0, batchKills: 0 })]);
+    room.closed("a2");
+    await room.settled;
+    expect(saves.at(-1)?.claim).toMatchObject({ visit: 2, batch: 1, kills: 0 });
+    expect(saves.at(-1)?.claim.hp).toBeGreaterThan(0);
+  });
+
+  test("a save that fails doesn't stop the room", async () => {
+    const { room, join, saves } = setup({ saved: "throw" });
+    await join("a");
+    await join("b");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(saves.map((s) => s.claim.batch)).toEqual(Array(SAVE_TRIES).fill(saves[0].claim.batch));
+    expect(room.ticking).toBe(true);
+  });
+
+  test("a join that can't be checked closes the socket so the phone tries again, and one closed mid-join never joins", async () => {
+    const { room, closed, to, join } = setup();
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "down" }));
+    expect(closed).toEqual([{ conn: "a", reason: "unavailable" }]);
+    expect(to("a")).toEqual([]);
+    room.open("b");
+    const joining = room.message("b", JSON.stringify({ t: "hello", token: "ok:b" }));
+    room.closed("b");
+    await joining;
+    expect(room.people).toBe(0);
+    expect(room.ticking).toBe(false);
+    await join("c");
+    expect(room.people).toBe(1);
+  });
+
+  test("a phone the room stops hearing from is dropped and its kills and HP saved, so nobody fights a ghost", async () => {
+    const { room, join, step, closed, quiet, field, saves } = setup();
+    await join("a");
+    await join("b");
+    field().fighters.b.hp -= 5;
+    const hp = field().fighters.b.hp;
+    quiet.add("b");
+    step(SILENT_MS / STEP_MS - 1);
+    expect(room.people).toBe(2);
+    step(2);
+    expect(closed).toEqual([{ conn: "b", reason: "silent" }]);
+    expect(room.people).toBe(1);
+    expect(field().fighters.b).toBeUndefined();
+    await room.settled;
+    expect(saves.filter((s) => s.userId === "b").map((s) => s.claim.hp)).toEqual([hp]);
+  });
+
+  test("each phone gets a name and look once, then positions only, rounded to a hundredth", async () => {
+    const { join, step, to, field } = setup();
+    await join("a");
+    field().fighters.a.x = 1.23456789;
+    step(BROADCAST_EVERY);
+    await join("b");
+    step(BROADCAST_EVERY);
+    const states = (conn: Conn) => to(conn).flatMap((m) => (m.t === "state" ? [m] : []));
+    const [first, second] = states("a");
+    expect(first.fighters).toEqual([expect.objectContaining({ id: "a", name: "Sweep a", look: LOOK })]);
+    expect(second.fighters.map((f) => [f.id, f.name])).toEqual([["a", undefined], ["b", "Sweep b"]]);
+    expect(states("b")[0].fighters.map((f) => [f.id, f.name])).toEqual([["a", "Sweep a"], ["b", "Sweep b"]]);
+    expect(second.fighters[0].x).toBe(1.23);
+    expect(second.monsters.every((m) => Math.round(m.x * 100) / 100 === m.x)).toBe(true);
+  });
+
+  test("the state tells a phone which moment of its own clock it matches: its last move, moved on by the room's time since", async () => {
+    const { room, join, step, to, field } = setup();
+    await join("a");
+    await join("b");
+    step(BROADCAST_EVERY);
+    const last = (conn: Conn) => to(conn).filter((m) => m.t === "state").at(-1);
+    expect(last("a")).not.toHaveProperty("ack");
+    const heard = field().now;
+    await room.message("a", JSON.stringify({ t: "input", stick: { x: 1, z: 0 }, attack: false, at: 500 }));
+    step(BROADCAST_EVERY * 3);
+    const state = last("a");
+    expect(state?.t === "state" && state.ack).toBe(500 + (field().now - heard));
+    expect(last("b")).not.toHaveProperty("ack");
+  });
+
+  test("a ping from someone in the room is answered with its own time, so the phone can measure the round trip", async () => {
+    const { room, join, to } = setup();
+    room.open("x");
+    await room.message("x", JSON.stringify({ t: "ping", at: 5 }));
+    expect(to("x")).toEqual([]);
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "ping", at: 42 }));
+    await room.message("a", JSON.stringify({ t: "ping", at: "soon" }));
+    expect(to("a").filter((m) => m.t === "pong")).toEqual([{ t: "pong", at: 42 }]);
+  });
+
+  test("a phone that says it reports touches has them checked, and tells the room how far back it sees", async () => {
+    const { room, field, step } = setup();
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", touch: true }));
+    await join2(room, "b");
+    expect(field().fighters.a.reportsTouch).toBe(true);
+    expect(field().fighters.b.reportsTouch).toBe(false);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false, rewind: 250 }));
+    expect(field().fighters.a.rewind).toBe(250);
+    await room.message("a", JSON.stringify({ t: "touch", monster: 7, rewind: 260 }));
+    expect(field().fighters.a).toMatchObject({ reported: 7, rewind: 260 });
+    step();
+    expect(field().fighters.a.reported).toBeNull();
+  });
+
+  test("the same person joining again replaces their old connection", async () => {
+    const { room, join, closed } = setup();
+    await join("phone", "dan");
+    await join("web", "dan");
+    expect(closed).toEqual([{ conn: "phone", reason: "replaced" }]);
+    expect(room.people).toBe(1);
+    expect(room.ticking).toBe(true);
+    await room.message("phone", JSON.stringify({ t: "hello", token: "ok:dan" }));
+    expect(room.people).toBe(1);
+  });
+
+  test(`a room holds ${ROOM_CAP} people, then says it's full without asking Convex to admit anyone`, async () => {
+    let admitted = 0;
+    const { room, join, to } = setup({
+      joined: () => {
+        admitted += 1;
+        return { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {} };
+      },
+    });
+    for (let i = 0; i < ROOM_CAP; i++) await join(`p${i}`);
+    await join("late");
+    expect(to("late")).toEqual([{ t: "full" }]);
+    expect(room.people).toBe(ROOM_CAP);
+    expect(admitted).toBe(ROOM_CAP);
+  });
+
+  test("the last place in a room goes to whichever admission lands first, and the other is told it's full", async () => {
+    const gates: Gates = {};
+    const { room, join, to } = setup({ gates });
+    for (let i = 0; i < ROOM_CAP - 1; i++) await join(`p${i}`);
+    const joining = opened();
+    gates.join = joining.gate;
+    const first = join("x");
+    const second = join("y");
+    joining.open();
+    await Promise.all([first, second]);
+    expect(room.people).toBe(ROOM_CAP);
+    expect(to("y")).toEqual([{ t: "full" }]);
+  });
+
+  test("when two admissions of one person land out of order, the older visit is turned away and the newer one stays", async () => {
+    const gates: Gates = {};
+    const replies: number[] = [];
+    let visit = 0;
+    const { room, closed, to } = setup({
+      gates,
+      joined: () => {
+        visit += 1;
+        return { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, visit: replies.shift() ?? visit, visits: [] };
+      },
+    });
+    replies.push(2, 1);
+    const joining = opened();
+    gates.join = joining.gate;
+    room.open("phone");
+    room.open("tablet");
+    const phone = room.message("phone", JSON.stringify({ t: "hello", token: "ok:a" }));
+    const tablet = room.message("tablet", JSON.stringify({ t: "hello", token: "ok:a" }));
+    joining.open();
+    await Promise.all([phone, tablet]);
+    expect(room.people).toBe(1);
+    expect(to("phone")[0]).toMatchObject({ t: "welcome" });
+    expect(closed).toEqual([{ conn: "tablet", reason: "replaced" }]);
+  });
+
+  test("you arrive beside the portal you came through, or at the start", async () => {
+    const { room, join, field } = setup();
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", from: "plains2" }));
+    await join("b");
+    expect({ x: field().fighters.a.x, z: field().fighters.a.z }).toEqual(arrivalSpot("plains1", "plains2"));
+    expect({ x: field().fighters.b.x, z: field().fighters.b.z }).toEqual(PLAINS.plains1.start);
+  });
+
+  test("a kill's kind goes in the claim, and a save that levels you up (a quest's EXP) fills your HP and bursts for everyone", async () => {
+    const { room, join, step, field, saves, to } = setup({ savedLevel: 2 });
+    await join("a");
+    await join("b");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+    await room.message("a", JSON.stringify({ t: "auto", on: false }));
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false }));
+    step(60_000 / STEP_MS);
+    await room.settled;
+    expect(saves.find((s) => s.userId === "a")?.claim.killsBy).toEqual({ "green-snail": 1 });
+    expect(to("a").find((m) => m.t === "saved")).toMatchObject({ batchKills: 1, batchKillsBy: { "green-snail": 1 } });
+    expect(field().fighters.a).toMatchObject({ level: 2, hp: maxHp(2) });
+    step(BROADCAST_EVERY);
+    const bursts = to("b").flatMap((m) => (m.t === "state" ? m.events.filter((e) => e.kind === "level") : []));
+    expect(bursts).toEqual([{ kind: "level", fighter: "a", level: 2 }]);
+  });
+
+  test("skills come in with the join, a cast goes through the room, and everyone sees it", async () => {
+    let learned: unknown = [{ id: "dash", level: 1 }, { id: "bogus", level: 2 }];
+    const { room, join, step, to, field } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: id === "a" ? learned : undefined }) });
+    await join("a");
+    await join("b");
+    expect(to("a")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 1 }] });
+    expect(to("b")[0]).toMatchObject({ t: "welcome", skills: [] });
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    await room.message("a", JSON.stringify({ t: "skill", skill: "dash", phase: "cast", aim: { x: 1, z: 0 }, rewind: 100 }));
+    await room.message("a", JSON.stringify({ t: "skill", skill: "fly", phase: "cast" }));
+    await room.message("a", JSON.stringify({ t: "skill", skill: "dash", phase: "jump" }));
+    step(BROADCAST_EVERY);
+    const states = to("b").flatMap((m) => (m.t === "state" ? [m] : []));
+    const events = states.flatMap((m) => m.events);
+    const state = states.find((m) => m.events.some((e) => e.kind === "cast"));
+    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ fighter: "a", skill: "dash" }]);
+    expect(events.filter((e) => e.kind === "fizzle")).toHaveLength(0);
+    const seen = state?.t === "state" ? state.fighters.find((f) => f.id === "a") : undefined;
+    expect(seen?.cast).toMatchObject({ skill: "dash" });
+    expect(field().fighters.a.rewind).toBe(100);
+
+    learned = [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }];
+    await room.message("a", JSON.stringify({ t: "skills" }));
+    await room.message("a", JSON.stringify({ t: "skills" }));
+    expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
+    step(SKILLS_GAP_MS / STEP_MS);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step(SKILLS_GAP_MS / STEP_MS);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(to("a").filter((m) => m.t === "skills")).toEqual([{ t: "skills", skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }] }]);
+    expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
+  });
+
+  test("a skills refresh that Convex can't answer, or that lands after you've gone, changes nothing", async () => {
+    let fail = false;
+    const { room, join, step, to } = setup({ joined: (id) => {
+      if (fail) throw new Error("down");
+      return { name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: [{ id: "heavy", level: 1 }] };
+    } });
+    await join("a");
+    step(SKILLS_GAP_MS / STEP_MS);
+    fail = true;
+    await room.message("a", JSON.stringify({ t: "skills" }));
+    expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
+    fail = false;
+    step(SKILLS_GAP_MS / STEP_MS);
+    const asked = room.message("a", JSON.stringify({ t: "skills" }));
+    room.closed("a");
+    await asked;
+    expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
+  });
+
+  test("room paths name a map in the fields and a copy from 1", () => {
+    expect(roomPath("plains1", 2)).toBe("/rooms/plains1/2");
+    expect(parseRoomPath("/rooms/plains1/2")).toEqual({ map: "plains1", copy: 2 });
+    expect(parseRoomPath("/rooms/plains1/0")).toBeNull();
+    expect(parseRoomPath(`/rooms/plains1/${MAX_COPY}`)).toEqual({ map: "plains1", copy: MAX_COPY });
+    expect(parseRoomPath(`/rooms/plains1/${MAX_COPY + 1}`)).toBeNull();
+    expect(parseRoomPath("/rooms/plains1/999")).toBeNull();
+    expect(parseRoomPath("/rooms/beach/1")).toBeNull();
+    expect(roomPath("forest1", 1)).toBe("/rooms/forest1/1");
+    expect(parseRoomPath("/rooms/forest1/1")).toEqual({ map: "forest1", copy: 1 });
+    expect(parseRoomPath("/elsewhere")).toBeNull();
+  });
+});

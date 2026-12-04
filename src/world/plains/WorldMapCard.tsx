@@ -1,0 +1,191 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, type PlainsMap } from "@shared/plains";
+import { garden, hud, plains as colours } from "../palette";
+import { TapBox } from "./TapBox";
+import { CARD_PADDING, mapBoardScale, MAP_BOARD_WIDTH as WIDTH } from "./hudLayout";
+
+type Spot = { id: "garden" | PlainsMap; title: string; level: string | null; x: number; y: number };
+
+const HEIGHT = 190;
+/** Where the Forest's ground starts across the board. */
+const FOREST_FROM = 270;
+const MAP_SPOTS: Record<PlainsMap, { x: number; y: number }> = {
+  plains1: { x: 108, y: 62 },
+  plains2: { x: 172, y: 140 },
+  plains3: { x: 236, y: 62 },
+  forest1: { x: 296, y: 140 },
+};
+
+const FIELD_LABELS = [
+  { title: "The Plains", x: 172, y: 8 },
+  { title: "The Forest", x: 304, y: 8 },
+];
+
+const inForest = (id: Spot["id"]) => id === "forest1";
+
+const spots = (): Spot[] => [
+  { id: "garden", title: "The Garden", level: null, x: 44, y: 140 },
+  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...MAP_SPOTS[map] })),
+];
+
+const ATTACKED_NOTICE = "You're being attacked: you can't teleport right now";
+
+/** What the World map needs to teleport you: your level (for the "too low" line), and the trip itself. */
+export type Teleport = {
+  level: number | null;
+  /** True when a snail hurt you lately: the map shows the notice instead of asking. */
+  attacked: () => boolean;
+  /** "attacked" when the room refused, "failed" when the trip didn't go; on "ok" you're on your way. */
+  go: (to: "garden" | PlainsMap) => Promise<"ok" | "attacked" | "failed">;
+};
+
+/**
+ * The World map (Daniel, 4 Dec: "tapping on a place on the map should ask you teleport dialog"): with
+ * `teleport`, tapping a place asks "Teleport to …?", or says you're being attacked. Only the World map's places,
+ * not spots within a map, and not the minimap, which opens this card.
+ */
+export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport }) => {
+  const scale = mapBoardScale(useWindowDimensions().width);
+  const all = spots().map((spot) => ({ ...spot, x: spot.x * scale, y: spot.y * scale }));
+  const [asking, setAsking] = useState<Spot | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [going, setGoing] = useState(false);
+  const pick = (spot: Spot) => {
+    if (!teleport || spot.id === here || going) return;
+    if (teleport.attacked()) {
+      setAsking(null);
+      setNotice(ATTACKED_NOTICE);
+      return;
+    }
+    setNotice(null);
+    setAsking(spot);
+  };
+  const yes = () => {
+    if (!teleport || !asking || going) return;
+    setGoing(true);
+    void teleport.go(asking.id).then((how) => {
+      setGoing(false);
+      setAsking(null);
+      if (how === "ok") onClose();
+      else setNotice(how === "attacked" ? ATTACKED_NOTICE : "That didn't work. Try again.");
+    });
+  };
+  const low = asking && teleport?.level != null && asking.id !== "garden" && tooLowFor(teleport.level, asking.id);
+  return (
+    <View style={styles.scrim} testID="world-map">
+      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
+      <View style={styles.card} accessibilityViewIsModal>
+        <View style={styles.header}>
+          <Text style={styles.title} accessibilityRole="header">
+            World map
+          </Text>
+          <TapBox box={styles.close} look={styles.closeIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="world-map-close">
+            <Ionicons name="close" size={20} color={garden.ink} />
+          </TapBox>
+        </View>
+        <View style={[styles.board, { width: WIDTH * scale, height: HEIGHT * scale }]}>
+          <View style={[styles.forestGround, { left: FOREST_FROM * scale }]} />
+          {FIELD_LABELS.map((field) => (
+            <Text key={field.title} style={[styles.fieldLabel, { left: field.x * scale - 50, top: field.y * scale }]} numberOfLines={1}>
+              {field.title}
+            </Text>
+          ))}
+          {all.slice(1).map((spot, i) => {
+            const from = all[i];
+            const dx = spot.x - from.x;
+            const dy = spot.y - from.y;
+            const length = Math.hypot(dx, dy);
+            return (
+              <View
+                key={`path-${spot.id}`}
+                style={[styles.path, { left: (from.x + spot.x) / 2 - length / 2, top: (from.y + spot.y) / 2 - 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
+              />
+            );
+          })}
+          {all.map((spot) => {
+            const mine = spot.id === here;
+            return (
+              <Pressable
+                key={spot.id}
+                style={[styles.spotWrap, { left: spot.x - 60, top: spot.y - 14 }]}
+                accessibilityRole={teleport && !mine ? "button" : undefined}
+                accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}`}
+                accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
+                disabled={!teleport || mine}
+                onPress={() => pick(spot)}
+                testID={`world-map-spot-${spot.id}`}
+              >
+                {mine ? (
+                  <View style={styles.here}>
+                    <Ionicons name="location" size={12} color={hud.onAccent} />
+                    <Text style={styles.hereText}>You are here</Text>
+                  </View>
+                ) : null}
+                <View style={[styles.dot, spot.id === "garden" ? styles.gardenDot : inForest(spot.id) ? styles.forestDot : styles.fieldDot, mine ? styles.mineDot : null]} />
+                <Text style={styles.spotTitle} numberOfLines={1}>
+                  {spot.title}
+                </Text>
+                {spot.level ? <Text style={styles.level}>{spot.level}</Text> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+        {notice ? (
+          <Text style={styles.notice} accessibilityRole="alert" testID="world-map-notice">
+            {notice}
+          </Text>
+        ) : null}
+      </View>
+      {asking ? (
+        <View style={styles.askScrim} testID="teleport-dialog">
+          <View style={styles.ask} accessibilityViewIsModal>
+            <Text style={styles.title} accessibilityRole="header">{`Teleport to ${asking.title}?`}</Text>
+            {low ? <Text style={styles.warn} testID="teleport-too-low">{`Recommended ${asking.level}. You're Lv. ${teleport?.level}.`}</Text> : null}
+            <View style={styles.askRow}>
+              <Pressable style={[styles.askButton, styles.askNo]} accessibilityRole="button" onPress={() => setAsking(null)} disabled={going} testID="teleport-no">
+                <Text style={styles.askNoText}>No</Text>
+              </Pressable>
+              <Pressable style={styles.askButton} accessibilityRole="button" onPress={yes} disabled={going} testID="teleport-yes">
+                <Text style={styles.askYesText}>{going ? "Teleporting…" : "Yes"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
+  card: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
+  close: { marginRight: -10, marginTop: -8, marginBottom: -8 },
+  closeIcon: { alignItems: "center", justifyContent: "center" },
+  board: { borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden" },
+  path: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.mapPath, borderWidth: 1, borderColor: colours.mapEdge },
+  spotWrap: { position: "absolute", width: 120, alignItems: "center" },
+  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: garden.ink },
+  gardenDot: { backgroundColor: colours.gardenSpot },
+  fieldDot: { backgroundColor: colours.fieldSpot },
+  forestDot: { backgroundColor: colours.forestSpot },
+  forestGround: { position: "absolute", top: 0, bottom: 0, right: 0, backgroundColor: colours.forestGround },
+  fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
+  mineDot: { borderColor: hud.accent, borderWidth: 3 },
+  spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
+  level: { color: garden.ink, fontSize: 11, opacity: 0.75 },
+  here: { position: "absolute", top: -26, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
+  hereText: { color: hud.onAccent, fontSize: 10, fontWeight: "800" },
+  notice: { color: colours.tooLow, fontSize: 13, fontWeight: "700", textAlign: "center" },
+  askScrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
+  ask: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8, minWidth: 260, alignItems: "center" },
+  warn: { color: colours.tooLow, fontSize: 13, fontWeight: "700" },
+  askRow: { flexDirection: "row", gap: 10, marginTop: 4 },
+  askButton: { minHeight: 44, minWidth: 100, paddingHorizontal: 20, borderRadius: 22, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center" },
+  askNo: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },
+  askYesText: { color: hud.card, fontSize: 15, fontWeight: "700" },
+  askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
+});

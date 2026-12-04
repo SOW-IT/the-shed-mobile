@@ -1,0 +1,615 @@
+import {
+  addFighter,
+  advance,
+  arrivalSpot,
+  askCast,
+  askDrink,
+  CAST_PHASES,
+  gainExp,
+  isPlainsMap,
+  lockOn,
+  maxHp,
+  mayTeleport,
+  newField,
+  newFighter,
+  NOTHING_PENDING,
+  killTimesAfter,
+  pendingAfter,
+  potionsDrunk,
+  removeFighter,
+  reportTouch,
+  saveDue,
+  setAutoLock,
+  setLead,
+  setRewind,
+  setSkills,
+  steer,
+  claimAim,
+  STEP_MS,
+  type Cast,
+  type CastPhase,
+  type Claim,
+  type Field,
+  type FieldEvent,
+  type Kills,
+  type Fighter,
+  type Monster,
+  type MonsterKind,
+  type Pending,
+  type PlainsMap,
+} from "./plains";
+import { gearSeen, type Equipped } from "./plainsGear";
+import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
+import { savedUpTo, type VisitSaved } from "./plainsVisits";
+import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
+import type { Look } from "./world";
+
+export const ROOM_CAP = 20;
+/** The most copies of a map's room a phone looks through when one is full; the worker opens no others. */
+export const MAX_COPY = 50;
+/** A player the room hasn't heard from for this long (no ping, no input) is dropped: a phone in the background, or a lost socket that never closed. Phones ping every second. */
+export const SILENT_MS = 8000;
+const PENDING_CAP = 2 * ROOM_CAP;
+export const BROADCAST_EVERY = 2;
+
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; visit?: number; visits?: VisitSaved[] };
+export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; replaced?: boolean };
+
+type RoomDeps<Conn> = {
+  now: () => number;
+  every: (ms: number, run: () => void) => unknown;
+  stop: (timer: unknown) => void;
+  send: (conn: Conn, message: ServerMessage) => void;
+  close: (conn: Conn, reason: string) => void;
+  verify: (token: string) => Promise<string | null>;
+  join: (userId: string) => Promise<Joined | null>;
+  admit?: (userId: string) => Promise<Joined | null>;
+  save: (userId: string, map: PlainsMap, claim: Claim) => Promise<Saved | "rejected" | null>;
+  seed: () => number;
+  wait?: (ms: number) => Promise<void>;
+  /** Where the dev room writes swings it didn't land, and why. Production leaves it out. */
+  log?: (line: string) => void;
+};
+
+export const SAVE_TRIES = 3;
+const RESEND_MS = 10_000;
+const KEEP_DEPARTED_MS = 30 * 60_000;
+const SAVE_RETRY_MS = 1000;
+export const SKILLS_GAP_MS = 2000;
+
+export type Stick = { x: number; z: number };
+
+export type ClientMessage =
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string }
+  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
+  | { t: "touch"; monster: number; rewind?: number; at?: number }
+  | { t: "walk"; to: Stick; at?: number }
+  | { t: "lock"; monster: number | null; at?: number }
+  | { t: "auto"; on: boolean }
+  | { t: "drink"; potion: string }
+  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; lead?: number; at?: number }
+  | { t: "skills" }
+  | { t: "leave"; fled: boolean }
+  | { t: "teleport"; to: string }
+  | { t: "ping"; at: number; rewind?: number; lead?: number };
+
+export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> &
+  Profile & {
+    cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
+    charging?: number | null;
+  };
+/** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
+export type Profile = { name: string; look: Look; gear?: Equipped };
+/** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
+export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
+
+export type ServerMessage =
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned }
+  | { t: "full" }
+  | { t: "denied" }
+  | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
+  | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
+  | { t: "pong"; at: number }
+  | { t: "skills"; skills: Learned }
+  | { t: "teleport"; to: string; ok: boolean };
+
+const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
+
+const batchOf = (sent: Claim, thisVisit: boolean) =>
+  thisVisit
+    ? { batchExp: sent.exp, batchKills: sent.kills, batchKillsBy: sent.killsBy ?? {}, batchSpoils: sent.spoils, batchGear: sent.gear ?? {} }
+    : { batchExp: 0, batchKills: 0, batchKillsBy: {}, batchSpoils: {}, batchGear: {} };
+
+type Player = {
+  id: string;
+  name: string;
+  look: Look;
+  batch: number;
+  pending: Pending;
+  unsent: Claim[];
+  unsavedExp: number;
+  lastSaveAt: number;
+  bag: number;
+  hpSaved: number | null;
+  visitFrom: number;
+  skillsAt: number;
+  skillsDue?: boolean;
+  /** When each kill in the batch being built happened, by kind: a quest counts only kills after it was accepted. */
+  killedAt: Partial<Record<MonsterKind, number[]>>;
+  visit?: number;
+  /** When the room last heard anything from this phone. */
+  heardAt: number;
+  /** The phone's clock on its last movement message, and the room's clock when it came. */
+  ack: { at: number; heard: number } | null;
+  /** The profile each fighter had when this phone was last sent it. */
+  known: Map<string, string>;
+};
+
+/** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+const hpAfter = (saved: number | undefined, queued: Claim[]) => {
+  let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
+  for (const sent of queued) {
+    if (sent.died) hp = undefined;
+    else if (sent.hp !== undefined) hp = sent.hp;
+  }
+  return hp;
+};
+
+const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
+
+const parse = (data: string): ClientMessage | null => {
+  try {
+    const message = JSON.parse(data) as { t?: unknown };
+    return typeof message === "object" && message !== null && typeof message.t === "string" ? (message as ClientMessage) : null;
+  } catch {
+    return null;
+  }
+};
+
+const finite = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+const stickOf = (stick: unknown): Stick | null => {
+  if (!stick || typeof stick !== "object") return null;
+  const { x, z } = stick as { x?: unknown; z?: unknown };
+  if (!finite(x) || !finite(z)) return null;
+  const length = Math.hypot(x as number, z as number);
+  return length > 1 ? { x: (x as number) / length, z: (z as number) / length } : { x: x as number, z: z as number };
+};
+
+const aimOf = (aim: unknown): { x: number; z: number; heading: number } | null => {
+  const spot = spotOf(aim);
+  const heading = (aim as { heading?: unknown } | null)?.heading;
+  return spot && finite(heading) ? { ...spot, heading: heading as number } : null;
+};
+
+const spotOf = (spot: unknown): Stick | null => {
+  if (!spot || typeof spot !== "object") return null;
+  const { x, z } = spot as { x?: unknown; z?: unknown };
+  return finite(x) && finite(z) ? { x: x as number, z: z as number } : null;
+};
+
+export class PlainsRoom<Conn> {
+  readonly map: PlainsMap;
+  private readonly deps: RoomDeps<Conn>;
+  private field: Field | null = null;
+  private timer: unknown = null;
+  private steps = 0;
+  private events: FieldEvent[] = [];
+  private readonly players = new Map<Conn, Player>();
+  private readonly waiting = new Set<Conn>();
+  private readonly admitting = new Set<Conn>();
+  private readonly departed = new Map<string, { player: Player; leftAt: number }>();
+  // Each player's saves, in order. One chain each, so a slow save (retries and all) holds up only its own
+  // player's join and leave, not everyone else's (agy on #764).
+  private readonly saving = new Map<string, Promise<unknown>>();
+  private saves = new Map<string, { flying: number; landed: number }>();
+
+  constructor(map: PlainsMap, deps: RoomDeps<Conn>) {
+    this.map = map;
+    this.deps = deps;
+  }
+
+  get current(): Field | null {
+    return this.field;
+  }
+
+  get ticking() {
+    return this.timer !== null;
+  }
+
+  get people() {
+    return this.players.size;
+  }
+
+  get settled() {
+    return Promise.all([...this.saving.values()]);
+  }
+
+  private savingOf(userId: string) {
+    return this.saving.get(userId) ?? Promise.resolve();
+  }
+
+  open(conn: Conn) {
+    if (this.waiting.size + this.admitting.size >= PENDING_CAP) {
+      this.deps.close(conn, "busy");
+      return;
+    }
+    this.waiting.add(conn);
+  }
+
+  expire(conn: Conn) {
+    if (!this.waiting.delete(conn) && !this.admitting.delete(conn)) return;
+    this.deps.close(conn, "timeout");
+  }
+
+  async message(conn: Conn, data: string) {
+    const message = parse(data);
+    if (!message) return;
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from);
+    const player = this.players.get(conn);
+    const field = this.field;
+    if (!player || !field) return;
+    player.heardAt = this.deps.now();
+    if ((message.t === "input" || message.t === "walk" || message.t === "lock" || message.t === "touch" || message.t === "skill") && finite(message.at)) player.ack = { at: message.at as number, heard: player.heardAt };
+    if ("rewind" in message && typeof message.rewind === "number") setRewind(field, player.id, message.rewind);
+    if ("lead" in message && typeof message.lead === "number") setLead(field, player.id, message.lead);
+    if (message.t === "ping") {
+      if (typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
+    } else if (message.t === "touch") {
+      if (typeof message.monster === "number") reportTouch(field, player.id, message.monster);
+    } else if (message.t === "input") {
+      const from = message.attack === true ? aimOf(message.from) : null;
+      if (from) claimAim(field, player.id, from);
+      steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null });
+    }
+    else if (message.t === "walk") {
+      const to = spotOf(message.to);
+      if (to) steer(field, player.id, { walkTo: to, stick: null });
+    } else if (message.t === "lock") {
+      lockOn(field, player.id, typeof message.monster === "number" ? message.monster : null);
+      steer(field, player.id, { walkTo: null });
+    } else if (message.t === "auto") setAutoLock(field, player.id, message.on === true);
+    else if (message.t === "drink") {
+      if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
+    } else if (message.t === "skill") {
+      if (isSkillId(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
+    } else if (message.t === "skills") await this.relearn(conn, player);
+    else if (message.t === "teleport") {
+      // The room decides, not the phone: refused while a snail hurt you in the last TELEPORT_CALM_MS.
+      const fighter = field.fighters[player.id];
+      const to = typeof message.to === "string" ? message.to : "";
+      const ok = !!fighter && (to === "garden" || isPlainsMap(to)) && to !== this.map && mayTeleport(fighter, field.now);
+      this.deps.send(conn, { t: "teleport", to, ok });
+      if (ok) await this.message(conn, JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
+    } else if (message.t === "leave") {
+      if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
+      this.flush(player, true);
+      this.drop(conn);
+      // The phone travels once its socket closes, and the next map's room reads the profile:
+      // close only after this last save has landed, so it reads the HP and potions just saved.
+      void this.savingOf(player.id).then(() => this.deps.close(conn, "left"));
+    }
+  }
+
+  closed(conn: Conn) {
+    this.waiting.delete(conn);
+    this.admitting.delete(conn);
+    const player = this.players.get(conn);
+    if (player) this.flush(player, true);
+    this.drop(conn);
+  }
+
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown) {
+    if (!this.waiting.has(conn)) return;
+    this.waiting.delete(conn);
+    this.admitting.add(conn);
+    let userId: string | null;
+    let joined: Joined | null;
+    let full = false;
+    try {
+      userId = typeof token === "string" ? await this.deps.verify(token) : null;
+      if (userId && this.admitting.has(conn)) this.replace(userId);
+      if (userId) await this.savingOf(userId);
+      full = this.players.size >= ROOM_CAP;
+      joined = userId && !full ? await this.joinAfterSaves(conn, userId) : null;
+    } catch {
+      if (this.admitting.delete(conn)) this.deps.close(conn, "unavailable");
+      return;
+    }
+    if (!this.admitting.delete(conn)) return;
+    if (userId && full) return this.turnAway(conn, "full");
+    if (!userId || !joined) return this.turnAway(conn, "denied");
+    if (this.hasNewerVisit(userId, joined.visit)) return this.deps.close(conn, "replaced");
+    this.replace(userId);
+    if (this.players.size >= ROOM_CAP) return this.turnAway(conn, "full");
+    const now = this.deps.now();
+    if (!this.field) this.field = newField(this.map, now, this.deps.seed());
+    const left = this.departed.get(userId)?.player;
+    this.departed.delete(userId);
+    const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
+    const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
+    const skills = learnedOf(joined.skills);
+    const fighter = newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills);
+    const hp = hpAfter(joined.hp, queued);
+    if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
+    addFighter(this.field, fighter);
+    setAutoLock(this.field, userId, autoLock);
+    this.field.fighters[userId].reportsTouch = touch;
+    const bag = bagOf(joined.spoils);
+    const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>() };
+    const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
+    this.players.set(conn, player);
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
+    this.start();
+  }
+
+  private turnAway(conn: Conn, why: "full" | "denied") {
+    this.deps.send(conn, { t: why });
+    this.deps.close(conn, why);
+  }
+
+  private hasNewerVisit(userId: string, visit: number | undefined) {
+    return visit !== undefined && [...this.players.values()].some((p) => p.id === userId && p.visit !== undefined && p.visit > visit);
+  }
+
+  private async relearn(conn: Conn, player: Player) {
+    const now = this.deps.now();
+    if (now - player.skillsAt < SKILLS_GAP_MS) {
+      player.skillsDue = true;
+      return;
+    }
+    player.skillsDue = false;
+    player.skillsAt = now;
+    const joined = await this.deps.join(player.id).catch(() => null);
+    if (!joined || this.players.get(conn) !== player || !this.field) return;
+    const skills = learnedOf(joined.skills);
+    setSkills(this.field, player.id, skills);
+    this.deps.send(conn, { t: "skills", skills });
+  }
+
+  private replace(userId: string) {
+    for (const [other, player] of this.players) {
+      if (player.id !== userId) continue;
+      this.flush(player, true);
+      this.drop(other);
+      this.deps.close(other, "replaced");
+    }
+  }
+
+  private drop(conn: Conn) {
+    const player = this.players.get(conn);
+    this.players.delete(conn);
+    if (player && this.field) removeFighter(this.field, player.id);
+    if (player && player.unsent.length > 0) this.depart(player);
+    this.haltIfIdle();
+  }
+
+  private start() {
+    if (this.timer !== null) return;
+    this.timer = this.deps.every(STEP_MS, () => this.tick());
+  }
+
+  get waitingSaves() {
+    return this.departed.size;
+  }
+
+  private depart(player: Player) {
+    if ([...this.players.values()].includes(player)) return;
+    if (this.departed.get(player.id)?.player !== player) this.departed.set(player.id, { player, leftAt: this.deps.now() });
+    this.start();
+  }
+
+  private haltIfIdle() {
+    if (this.players.size === 0 && this.departed.size === 0) this.halt();
+  }
+
+  private halt() {
+    if (this.timer !== null) this.deps.stop(this.timer);
+    this.timer = null;
+    this.field = null;
+    this.events = [];
+    this.steps = 0;
+  }
+
+  tick() {
+    const now = this.deps.now();
+    for (const { player, leftAt } of this.departed.values()) {
+      if (now - leftAt >= KEEP_DEPARTED_MS) this.departed.delete(player.id);
+      else if (now - player.lastSaveAt >= RESEND_MS) this.flush(player);
+    }
+    for (const [conn, player] of [...this.players]) {
+      if (now - player.heardAt < SILENT_MS) continue;
+      // The same final save as a socket closing, so HP lost before the silence is kept.
+      this.flush(player, true);
+      this.drop(conn);
+      this.deps.close(conn, "silent");
+    }
+    this.haltIfIdle();
+    const field = this.field;
+    if (!field) return;
+    const events = advance(field, now);
+    for (const line of field.refused.splice(0)) this.deps.log?.(line);
+    this.events.push(...events);
+    for (const [conn, player] of this.players) {
+      if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
+      if (events.length > 0) {
+        player.pending = pendingAfter(player.pending, events, player.id);
+        player.killedAt = killTimesAfter(player.killedAt, events, player.id, now);
+      }
+      if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
+    }
+    this.steps += 1;
+    if (this.steps % BROADCAST_EVERY !== 0 && events.length === 0) return;
+    const fighters = this.seenFighters(field);
+    const monsters = field.monsters.map(seenMonster);
+    for (const [conn, to] of this.players) {
+      const sent = fighters.map(({ fighter, profile, key }): SentFighter => {
+        if (to.known.get(fighter.id) === key) return fighter;
+        to.known.set(fighter.id, key);
+        return { ...fighter, ...profile };
+      });
+      // The position sent is at field.now; the phone's own walk at the same
+      // point is its clock on the last move plus the time since the room heard it.
+      const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
+      this.deps.send(conn, { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) });
+    }
+    this.events = [];
+  }
+
+  private seenFighters(field: Field) {
+    const seen: { fighter: SentFighter; profile: Profile; key: string }[] = [];
+    for (const player of this.players.values()) {
+      const f = field.fighters[player.id];
+      if (!f) continue;
+      const fighter: SentFighter = {
+        id: f.id,
+        x: round2(f.x),
+        z: round2(f.z),
+        heading: round2(f.heading),
+        walking: f.walking,
+        level: f.level,
+        exp: f.exp,
+        hp: f.hp,
+        swingAt: f.swingAt,
+        guardUntil: f.guardUntil,
+        lockedOn: f.lockedOn,
+        portalSince: f.portalSince,
+        dead: f.dead,
+        cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
+        charging: f.charging,
+      };
+      const profile: Profile = { name: player.name, look: player.look, gear: f.gear };
+      seen.push({ fighter, profile, key: JSON.stringify(profile) });
+    }
+    return seen;
+  }
+
+  private flush(player: Player, leaving = false) {
+    const claim = player.pending;
+    const fighter = this.field?.fighters[player.id];
+    const hp = fighter && !fighter.dead ? fighter.hp : undefined;
+    const hpMoved = leaving && hp !== undefined && hp !== player.hpSaved;
+    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0 || hpMoved;
+    if (!fresh && player.unsent.length === 0) return;
+    player.lastSaveAt = this.deps.now();
+    const resend = player.unsent;
+    player.unsent = [];
+    for (const sent of resend) this.send(player, sent);
+    if (!fresh) return;
+    const killedAt = player.killedAt;
+    player.pending = NOTHING_PENDING;
+    player.killedAt = {};
+    player.batch += 1;
+    const sent: Claim = {
+      ...(player.visit === undefined ? {} : { visit: player.visit }),
+      batch: player.batch,
+      exp: claim.exp,
+      kills: claim.kills,
+      ...(claim.kills > 0 ? { killsBy: claim.killsBy, killedAt } : {}),
+      spoils: claim.spoils,
+      died: claim.died,
+      fled: claim.fled,
+      ...(Object.keys(claim.gear).length > 0 ? { gear: claim.gear } : {}),
+      ...(potionsDrunk(claim) > 0 ? { potions: claim.potions } : {}),
+      ...(hp === undefined || claim.died ? {} : { hp }),
+    };
+    if (hp !== undefined && !claim.died) player.hpSaved = hp;
+    player.unsavedExp += sent.exp;
+    this.send(player, sent);
+  }
+
+  private saveCount(userId: string) {
+    const count = this.saves.get(userId) ?? { flying: 0, landed: 0 };
+    this.saves.set(userId, count);
+    return count;
+  }
+
+  private async joinAfterSaves(conn: Conn, userId: string) {
+    let visit: number | undefined;
+    for (;;) {
+      await this.savingOf(userId);
+      if (!this.admitting.has(conn)) return null;
+      const landed = this.saveCount(userId).landed;
+      const joined = visit === undefined ? await (this.deps.admit ?? this.deps.join)(userId) : await this.deps.join(userId);
+      const after = this.saveCount(userId);
+      if (!joined || (after.flying === 0 && after.landed === landed)) return joined && visit !== undefined ? { ...joined, visit } : joined;
+      visit = joined.visit;
+    }
+  }
+
+  private send(player: Player, sent: Claim) {
+    const count = this.saveCount(player.id);
+    count.flying += 1;
+    const chain = this.savingOf(player.id)
+      .then(() => (player.unsent.length > 0 ? null : this.persist(player.id, sent)))
+      .then((saved) => {
+        count.flying -= 1;
+        if (saved && saved !== "rejected") count.landed += 1;
+        if (!saved) {
+          player.unsent = [...player.unsent, sent];
+          this.depart(player);
+          return;
+        }
+        player.unsavedExp -= sent.exp;
+        const parked = this.departed.get(player.id);
+        if (parked?.player === player && player.unsent.length === 0) {
+          this.departed.delete(player.id);
+          this.haltIfIdle();
+        }
+        const conn = [...this.players].find(([, p]) => p === player)?.[0];
+        const thisVisit = inVisit(player, sent);
+        if (saved === "rejected") {
+          const f = this.field?.fighters[player.id];
+          if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
+          return;
+        }
+        player.bag = bagOf(saved.spoils);
+        const f = this.field?.fighters[player.id];
+        if (f && !f.dead) {
+          const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
+          if (expected.level > f.level) {
+            f.hp = maxHp(expected.level);
+            this.events.push({ kind: "level", fighter: f.id, level: expected.level });
+          }
+          f.level = expected.level;
+          f.exp = expected.exp;
+        }
+        if (conn === undefined) return;
+        this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
+        if (saved.replaced && thisVisit) this.supersede(conn, player);
+      });
+    this.saving.set(player.id, chain);
+    void chain.then(() => {
+      if (this.saving.get(player.id) === chain) this.saving.delete(player.id);
+    });
+  }
+
+  private supersede(conn: Conn, player: Player) {
+    this.flush(player, true);
+    this.drop(conn);
+    this.deps.close(conn, "replaced");
+  }
+
+  private async persist(userId: string, claim: Claim): Promise<Saved | "rejected" | null> {
+    for (let attempt = 1; attempt <= SAVE_TRIES; attempt += 1) {
+      const saved = await this.deps.save(userId, this.map, claim).catch(() => null);
+      if (saved) return saved;
+      if (attempt < SAVE_TRIES) await this.deps.wait?.(SAVE_RETRY_MS * attempt);
+    }
+    return null;
+  }
+}
+
+const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt });
+
+export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;
+
+export const parseRoomPath = (path: string): { map: PlainsMap; copy: number } | null => {
+  const match = /^\/rooms\/([a-z0-9]+)\/(\d{1,2})$/.exec(path);
+  if (!match || !isPlainsMap(match[1])) return null;
+  const copy = Number(match[2]);
+  return copy >= 1 && copy <= MAX_COPY ? { map: match[1], copy } : null;
+};

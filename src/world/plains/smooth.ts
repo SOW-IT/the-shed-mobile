@@ -1,0 +1,106 @@
+import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, slideStep, STEP_MS, type Push } from "../../../shared/plains";
+import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
+
+export const BEHIND_MS = 100;
+const BEHIND_MAX_MS = 400;
+const BEHIND_MARGIN_MS = 20;
+const LATE_SAMPLES = 50;
+const SLEW = 0.08;
+const CLOCK_SNAP_MS = 500;
+export const AHEAD_MAX_MS = 100;
+export const BLEND_MS = 150;
+const KEEP_MS = 1000;
+const JUMP = 1.5;
+const CLOCK_SLIP_MS = 1;
+
+export type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
+
+type Placed = { id: string | number; x: number; z: number };
+
+export const keepSnapshot = (buffer: readonly Snapshot[], snapshot: Snapshot): Snapshot[] =>
+  [...buffer.filter((s) => s.at < snapshot.at), snapshot].filter((s) => s.at >= snapshot.at - KEEP_MS);
+
+export const serverAhead = (was: number | null, sample: number) => (was === null ? sample : Math.max(sample, was - CLOCK_SLIP_MS));
+
+export const glide = (shown: number | null, target: number, elapsed: number) => {
+  if (shown === null || Math.abs(target - shown) > CLOCK_SNAP_MS) return target;
+  const most = SLEW * Math.max(0, elapsed);
+  return shown + Math.max(-most, Math.min(most, target - shown));
+};
+
+export const keepLate = (late: readonly number[], sample: number) => [...late, Math.max(0, sample)].slice(-LATE_SAMPLES);
+
+export const behindFor = (late: readonly number[]) => {
+  if (late.length === 0) return BEHIND_MS;
+  const sorted = [...late].sort((a, b) => a - b);
+  const worst = sorted[Math.floor((sorted.length - 1) * 0.95)];
+  return Math.min(BEHIND_MAX_MS, BEHIND_MS + worst + BEHIND_MARGIN_MS);
+};
+
+const blend = <T extends Placed>(from: T | undefined, to: T, share: number): T => {
+  if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return to;
+  return { ...to, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+};
+
+export const sampleAt = <T extends Placed>(buffer: readonly Snapshot[], pick: (s: Snapshot) => T[], at: number): T[] => {
+  const last = buffer.at(-1);
+  if (!last) return [];
+  const first = buffer[0];
+  if (buffer.length === 1 || at <= first.at) return pick(at <= first.at ? first : last);
+  const next = buffer.findIndex((s) => s.at >= at);
+  const before = next === -1 ? buffer[buffer.length - 2] : buffer[next - 1];
+  const after = next === -1 ? last : buffer[next];
+  const span = after.at - before.at;
+  const share = next === -1 ? 1 + Math.min(at - last.at, AHEAD_MAX_MS) / span : (at - before.at) / span;
+  const was = new Map(pick(before).map((item) => [item.id, item]));
+  return pick(after).map((item) => blend(was.get(item.id), item, share));
+};
+
+export type Strike = {
+  monster: number;
+  x: number;
+  z: number;
+  push: Push | null;
+  at: number;
+  ackAt: number | null;
+  expires: number;
+  release: { at: number; dx: number; dz: number } | null;
+  settle: number;
+};
+
+export const startStrike = (
+  me: { x: number; z: number; heading: number },
+  target: { id: number; x: number; z: number },
+  now: number,
+  waitFor: number,
+  push: Push = knockFor(me, target, me.heading, HIT_KNOCKBACK, HIT_STOP_MS),
+): Strike => ({
+  monster: target.id,
+  x: target.x,
+  z: target.z,
+  push,
+  at: now,
+  ackAt: null,
+  expires: now + waitFor,
+  release: null,
+  settle: push.wait + KNOCK_MS + STEP_MS,
+});
+
+export const stepStrike = (strike: Strike, seen: { x: number; z: number } | undefined, shownAt: number, now: number, dt: number): Strike | null => {
+  if (!seen) return null;
+  let next = strike;
+  if (next.push) {
+    const slid = slideStep(next, next.push, dt);
+    next = { ...next, x: slid.at.x, z: slid.at.z, push: slid.push };
+  }
+  if (next.release) return now - next.release.at >= BLEND_MS ? null : next;
+  const caughtUp = next.ackAt !== null && shownAt >= next.ackAt + next.settle;
+  if (!caughtUp && now < next.expires) return next;
+  return { ...next, push: null, release: { at: now, dx: next.x - seen.x, dz: next.z - seen.z } };
+};
+
+export const struck = (monster: SeenMonster, strike: Strike, now: number): SeenMonster => {
+  if (!strike.release) return { ...monster, x: strike.x, z: strike.z, moving: false };
+  const left = Math.max(0, 1 - (now - strike.release.at) / BLEND_MS);
+  return { ...monster, x: monster.x + strike.release.dx * left, z: monster.z + strike.release.dz * left };
+};

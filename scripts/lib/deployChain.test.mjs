@@ -138,6 +138,20 @@ describe("the deploy chain's workflows", () => {
     expect(workflow("eas-update-legacy.yml")).toMatch(/contains\(fromJSON\('\["success", "failure", "timed_out"\]'\), github\.event\.workflow_run\.conclusion\)/);
   });
 
+  test("a push deploys the shared dev room only from the Plains stack's top branch", () => {
+    const text = workflow("plains-deploy.yml");
+    expect(text).toMatch(/^ {2}push:\n {4}branches: \["feat\/plains-\*\*"\]\n/m);
+    expect(text).toContain("if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/plains-') || github.ref_name == (vars.PLAINS_DEV_BRANCH || 'feat/plains-pr8')");
+  });
+
+  test("the production room never deploys a commit main has moved past", () => {
+    const text = workflow("plains-deploy.yml");
+    expect(text).toMatch(/^ {6}- name: Skip a commit main has moved past\n {8}id: current\n/m);
+    expect(text).toMatch(/^ {8}id: deploy\n {8}if: steps\.current\.outputs\.deploy == 'true'\n/m);
+    expect(text).toContain("steps.current.outputs.deploy == 'false' && 'superseded'");
+    expect(workflow("eas-update.yml")).toMatch(/if \[ "\$PLAINS" = "superseded" \]; then\n.*\n\s+echo "publish=false" >> "\$GITHUB_OUTPUT"\n\s+exit 0/);
+  });
+
   test("EAS Update publishes each commit once", () => {
     expect(workflow("eas-update.yml")).toContain(`node scripts/deploy-once.mjs eas-update.yml "Publish to the production channel"; [ $? -eq 10 ]; }`);
     expect(workflow("eas-update.yml")).toMatch(/^ {6}- name: Publish to the production channel$/m);
@@ -147,7 +161,9 @@ describe("the deploy chain's workflows", () => {
     const text = workflow("eas-update.yml");
     expect(text).toMatch(/^ {2}convex:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/convex-deploy\.yml\n/m);
     expect(text).toMatch(/^ {2}bundle:\n {4}needs: check\n/m);
-    expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, convex, bundle\]\n/m);
+    expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, convex, bundle, plains\]\n/m);
+    expect(text).toMatch(/^ {2}plains:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/plains-deploy\.yml\n {4}with:\n.*\n {6}environment: production\n/m);
+    expect(text).toMatch(/if \[ "\$PLAINS" != "deployed" \]; then/);
     // Only "deployed" lets the publish through.
     expect(text).toMatch(/case "\$CONVEX" in\n\s+deployed\) ;;/);
     expect(text).toContain("--skip-bundler --input-dir update-production");
