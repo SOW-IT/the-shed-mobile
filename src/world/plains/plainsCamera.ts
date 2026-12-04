@@ -34,3 +34,9 @@ export const plainsCamera = (width: number, height: number, follow: { x: number;
   const ground = (sx: number, sy: number) => ({ x: focus.x + (sx - width / 2) / k, z: focus.z + (sy - height / 2) / (k * TILT) });
   return { width, height, eye: [focus.x, 10, focus.z], project, ground, k, focus };
 };
+
+export const inView = (cam: PlainsCamera, at: { x: number; z: number }, reach: number, tall: number) => {
+  const foot = cam.project([at.x, 0, at.z]);
+  const side = reach * cam.k;
+  return foot.x > -side && foot.x < cam.width + side && foot.y > -side && foot.y < cam.height + tall * cam.k;
+};

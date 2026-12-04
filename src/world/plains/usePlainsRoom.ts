@@ -28,12 +28,14 @@ import {
   SWING_MS,
   TOUCH_RANGE,
   type Cast,
+  type FieldEvent,
   type MonsterKind,
   type Push,
   type PlainsMap,
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
+import { holdOver, leadFor, splitEarly, type Unlanded } from "./earlyHits";
 import { laggedLine } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
@@ -191,6 +193,71 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const outbound = laggedLine();
     const inbound = laggedLine();
     const rewind = () => Math.round(roundTrip() + (shownBehind ?? 0));
+    const timing = () => ({ rewind: rewind(), lead: leadFor(roundTrip()) });
+    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number }[] = [];
+    let hpKnown = new Map<number, { hp: number; at: number }>();
+    const unlanded = (): Unlanded => ({
+      sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
+      heavy: localCast !== null && localCast.skill === "heavy" && !localCast.landed,
+    });
+    const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number) => {
+      const me = you;
+      if (!me || events.length === 0) return;
+      const local = Date.now();
+      const confirm = (monster: number) => {
+        const strike = strikes.get(monster);
+        if (strike) strikes.set(monster, { ...strike, ackAt: Date.now() });
+        flashes.set(monster, { server: stamp, local: strike?.at ?? local + (ahead ?? 0), at: local });
+      };
+      const unpush = (monster: number) => {
+        const strike = strikes.get(monster);
+        if (strike && strike.ackAt === null) strikes.set(monster, { ...strike, expires: 0 });
+      };
+      for (const event of events) {
+        if (event.kind === "hit" && event.left !== undefined) hpKnown.set(event.monster, { hp: event.left, at: stamp });
+        if (event.kind === "hit" && event.by === me && event.skill) {
+          const guess = skillGuesses.find((g) => g.skill === event.skill && g.monster === event.monster);
+          if (guess) {
+            skillGuesses = skillGuesses.filter((g) => g !== guess);
+            confirm(event.monster);
+          }
+        } else if (event.kind === "fizzle" && event.fighter === me) {
+          for (const guess of skillGuesses.filter((g) => g.skill === event.skill)) unpush(guess.monster);
+          skillGuesses = skillGuesses.filter((g) => g.skill !== event.skill);
+          readyAt = { ...readyAt, [event.skill]: 0 };
+          if (localCast?.skill === event.skill) localCast = null;
+          if (event.skill === "pierce") localCharge = null;
+        } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
+          const guess = awaiting.shift();
+          if (guess !== undefined && event.kind === "hit" && guess.monster === event.monster) confirm(event.monster);
+          else if (guess && guess.monster !== null) unpush(guess.monster);
+        }
+        if (event.kind === "kill") {
+          gone.set(event.monster, local + GONE_MS);
+          strikes.delete(event.monster);
+          hpKnown.delete(event.monster);
+        }
+      }
+      const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
+      effects = [...effects, ...effectsOf(events, me, where, id, effectAt)];
+      if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
+      const mine = events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
+      for (const event of events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
+      if (mine) setKills((was) => killsAfterEvents(was, events, me, stamp));
+      if (events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) setLoot((was) => lootAfter(was, events, me));
+      for (const event of events) {
+        if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
+        if (event.kind === "drink" && event.fighter === me) {
+          heldRef.current = { ...heldRef.current, [event.potion]: event.left };
+          if (drinkRef.current?.potion === event.potion) drinkRef.current = null;
+        }
+        // Only when the room has you on a portal in this same message: a
+        // stale event from an older connection's fighter (Plains QA on
+        // #750, finding 9) never sends a fresh arrival home.
+        const here = event.kind === "portal" && event.fighter === me ? where(me) : null;
+        if (event.kind === "portal" && here && portalAt(map, here)) portalRef.current(event.to);
+      }
+    };
     const put = (ws: WebSocket, message: ClientMessage) => {
       const text = JSON.stringify(message);
       outbound(() => {
@@ -202,7 +269,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const moving = message.t === "input" || message.t === "walk" || message.t === "lock" ? { ...message, at: Date.now() } : message;
       const aimed = moving.t === "input" && moving.attack && aimFrom ? { ...moving, from: aimFrom } : moving;
-      put(ws, "attack" in aimed ? { ...aimed, rewind: rewind() } : aimed);
+      put(ws, "attack" in aimed ? { ...aimed, ...timing() } : aimed);
     };
 
     const draw = () => {
@@ -236,6 +303,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
+      for (const [monster, known] of hpKnown) if (shownAt >= known.at) hpKnown.delete(monster);
       awaiting = awaiting.filter((a) => local - a.at < AWAIT_MS);
       skillGuesses = skillGuesses.filter((g) => local - g.at < AWAIT_MS);
       const behind = now - shownAt;
@@ -251,7 +319,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const hitAt = flash && flash.server === m.hitAt ? flash.local : m.hitAt + behind;
         const strike = strikes.get(m.id);
         const placed = strike ? struck(m, strike, now) : m;
-        return { ...placed, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind };
+        const known = hpKnown.get(m.id);
+        const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind };
       });
       const asked = lockRef.current;
       if (asked && (asked.monster === seenMe.lockedOn || local - asked.at > LOCK_WAIT_MS)) lockRef.current = null;
@@ -294,7 +364,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const held = now - localCharge;
           localCharge = null;
           if (held < PIERCE_CHARGE_MS || ask.phase === "drop") {
-            put(ws0, { t: "skill", skill: "pierce", phase: "cancel", rewind: rewind(), at: Date.now() });
+            put(ws0, { t: "skill", skill: "pierce", phase: "cancel", ...timing(), at: Date.now() });
             continue;
           }
           readyAt = { ...readyAt, pierce: now + cooldownOf("pierce", level) };
@@ -304,7 +374,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           if (lunge) own = pushOwn(own, lunge);
           effects = [...effects, { id: id(), kind: "trail", skill: "pierce", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge), at: now }];
           if (target) predictSkillHit("pierce", target, knockFor(me, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)));
-          put(ws0, { t: "skill", skill: "pierce", phase: "release", aim, rewind: rewind(), at: Date.now() });
+          put(ws0, { t: "skill", skill: "pierce", phase: "release", aim, ...timing(), at: Date.now() });
           continue;
         }
         const swingBusy = localSwing.at !== null && now < localSwing.at + HIT_AT_MS;
@@ -316,7 +386,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (now < (readyAt[ask.skill] ?? 0)) continue;
         if (ask.skill === "pierce") {
           localCharge = now;
-          put(ws0, { t: "skill", skill: "pierce", phase: "charge", rewind: rewind(), at: Date.now() });
+          put(ws0, { t: "skill", skill: "pierce", phase: "charge", ...timing(), at: Date.now() });
           continue;
         }
         localSwing = { at: null, lastEnd: now };
@@ -327,7 +397,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           own = pushOwn(own, push);
           effects = [...effects, { id: id(), kind: "trail", skill: "dash", from: { x: me.x, z: me.z }, to: pushEnd(me, push), at: now }];
         }
-        put(ws0, { t: "skill", skill: ask.skill, phase: "cast", aim, rewind: rewind(), at: Date.now() });
+        put(ws0, { t: "skill", skill: ask.skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
       asksRef.current = [...kept, ...asksRef.current];
       if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) {
@@ -345,6 +415,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           stopFrom = { swing: swingStart, at: now };
           strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS));
         }
+      }
+      const waiting = unlanded();
+      const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at));
+      if (due.length > 0) {
+        heldBack = heldBack.filter((batch) => !due.includes(batch));
+        for (const batch of due) applyEvents(batch.events, batch.stamp, batch.fighters, now);
       }
       const ws = socket.current;
       if (!seenMe.dead && now >= guardUntil && ws) {
@@ -404,8 +480,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           setDefeated(null);
           ahead = message.now - local;
           setStatus("in");
-          put(ws, { t: "ping", at: local, rewind: rewind() });
-          put(ws, { t: "input", stick: sentStick.current, attack: sentAttack.current, rewind: rewind(), at: local, ...(sentAttack.current && aimFrom ? { from: aimFrom } : {}) });
+          put(ws, { t: "ping", at: local, ...timing() });
+          put(ws, { t: "input", stick: sentStick.current, attack: sentAttack.current, ...timing(), at: local, ...(sentAttack.current && aimFrom ? { from: aimFrom } : {}) });
         } else if (message.t === "full") {
           copy = copy >= MAX_COPY ? 1 : copy + 1;
           tries = 0;
@@ -431,58 +507,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const fighters = withProfiles(message.fighters, profiles);
           latestAck = message.ack ?? null;
           snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
-          const me = you;
-          const confirm = (monster: number) => {
-            const strike = strikes.get(monster);
-            if (strike) strikes.set(monster, { ...strike, ackAt: Date.now() });
-            flashes.set(monster, { server: message.now, local: strike?.at ?? local + (ahead ?? 0), at: local });
-          };
-          const unpush = (monster: number) => {
-            const strike = strikes.get(monster);
-            if (strike && strike.ackAt === null) strikes.set(monster, { ...strike, expires: 0 });
-          };
-          for (const event of message.events) {
-            if (event.kind === "hit" && event.by === me && event.skill) {
-              const guess = skillGuesses.find((g) => g.skill === event.skill && g.monster === event.monster);
-              if (guess) {
-                skillGuesses = skillGuesses.filter((g) => g !== guess);
-                confirm(event.monster);
-              }
-            } else if (event.kind === "fizzle" && event.fighter === me) {
-              for (const guess of skillGuesses.filter((g) => g.skill === event.skill)) unpush(guess.monster);
-              skillGuesses = skillGuesses.filter((g) => g.skill !== event.skill);
-              readyAt = { ...readyAt, [event.skill]: 0 };
-              if (localCast?.skill === event.skill) localCast = null;
-              if (event.skill === "pierce") localCharge = null;
-            } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
-              const guess = awaiting.shift();
-              if (guess !== undefined && event.kind === "hit" && guess.monster === event.monster) confirm(event.monster);
-              else if (guess && guess.monster !== null) unpush(guess.monster);
-            }
-            if (event.kind === "kill") {
-              gone.set(event.monster, local + GONE_MS);
-              strikes.delete(event.monster);
-            }
-          }
-          const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
-          effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
-          if (message.events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
-          const mine = message.events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
-          for (const event of message.events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
-          if (mine) setKills((was) => killsAfterEvents(was, message.events, me, message.now));
-          if (message.events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) setLoot((was) => lootAfter(was, message.events, me));
-          for (const event of message.events) {
-            if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
-            if (event.kind === "drink" && event.fighter === me) {
-              heldRef.current = { ...heldRef.current, [event.potion]: event.left };
-              if (drinkRef.current?.potion === event.potion) drinkRef.current = null;
-            }
-            // Only when the room has you on a portal in this same message: a
-            // stale event from an older connection's fighter (Plains QA on
-            // #750, finding 9) never sends a fresh arrival home.
-            const here = event.kind === "portal" && event.fighter === me ? where(me) : null;
-            if (event.kind === "portal" && here && portalAt(map, here)) portalRef.current(event.to);
-          }
+          const early = splitEarly(message.events, you, unlanded());
+          if (early.held.length > 0) heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local }];
+          applyEvents(early.shown, message.now, fighters, message.now);
         }
       };
       ws.onclose = (event) => {
@@ -510,6 +537,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         awaiting = [];
         gone = new Map();
         flashes = new Map();
+        heldBack = [];
+        hpKnown = new Map();
         stopFrom = null;
         localGuard = 0;
         landedSwing = null;
@@ -552,7 +581,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     });
     ping = setInterval(() => {
       const ws = socket.current;
-      if (you && ws && ws.readyState === WebSocket.OPEN) put(ws, { t: "ping", at: Date.now(), rewind: rewind() });
+      if (you && ws && ws.readyState === WebSocket.OPEN) put(ws, { t: "ping", at: Date.now(), ...timing() });
     }, PING_MS);
     return () => {
       closed = true;

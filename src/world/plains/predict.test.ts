@@ -91,6 +91,26 @@ describe("your own fighter on the phone", () => {
   });
 });
 
+describe("holding attack", () => {
+  test("each swing starts where the last one ended, however late the frame, so the phone keeps the room's 0.8 s beat", () => {
+    let swing = nextLocalSwing({ at: null, lastEnd: 0 }, true, false, 1000);
+    const starts = [swing.at];
+    for (let frame = 1000; frame < 1000 + 5 * SWING_MS; frame += 33) {
+      const next = nextLocalSwing(swing, true, false, frame);
+      if (next.at !== swing.at) starts.push(next.at);
+      swing = next;
+    }
+    expect(starts).toEqual([1000, 1000 + SWING_MS, 1000 + 2 * SWING_MS, 1000 + 3 * SWING_MS, 1000 + 4 * SWING_MS]);
+  });
+
+  test("a press after a pause starts on the press, not on the old beat", () => {
+    const first = nextLocalSwing({ at: null, lastEnd: 0 }, true, false, 1000);
+    const released = nextLocalSwing(first, false, false, 1000 + SWING_MS + 10);
+    expect(nextLocalSwing(released, true, false, 1000 + SWING_MS + 40).at).toBe(1000 + SWING_MS + 40);
+    expect(nextLocalSwing(first, true, false, 1000 + SWING_MS + 400).at).toBe(1000 + SWING_MS + 400);
+  });
+});
+
 describe("being bumped", () => {
   test("a bump you saw pushes you back the full step at once, and the stick waits until it's done", () => {
     let own = pushOwn(startOwn(fighter(), 0), knockFor({ x: 0, z: 1 }, { x: 0, z: 0 }, 0, KNOCKBACK));

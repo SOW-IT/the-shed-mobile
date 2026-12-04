@@ -10,7 +10,7 @@ import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
 import { garden, hud, plains as colours } from "../palette";
-import { plainsCamera, TILT, type PlainsCamera } from "./plainsCamera";
+import { inView, plainsCamera, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
 import { useWorldSetting, WORLD_SETTINGS } from "../settings";
 import { usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
@@ -26,7 +26,7 @@ import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
 import { LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
 import { fadeFor } from "./fade";
-import { Tree } from "./Tree";
+import { Tree, TREE_REACH, TREE_TALL } from "./Tree";
 import { useEased } from "./useEased";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -61,6 +61,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 /** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
 const BARS_CLEAR = 60;
 const CORPSE_MS = 700;
+const MONSTER_REACH = 1;
+const MONSTER_TALL = 2.2;
 const EXP_FEED_MS = 1500;
 const DOUBLE_TAP_MS = 350;
 const DOUBLE_TAP_SLOP = 30;
@@ -211,7 +213,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   const me = view?.me;
-  const cam: PlainsCamera | null = size.width > 0 && me ? plainsCamera(size.width, size.height, me, BARS_CLEAR + insets.bottom) : null;
+  const followX = me?.x;
+  const followZ = me?.z;
+  const bottomClear = BARS_CLEAR + insets.bottom;
+  const cam: PlainsCamera | null = useMemo(
+    () => (size.width > 0 && followX !== undefined && followZ !== undefined ? plainsCamera(size.width, size.height, { x: followX, z: followZ }, bottomClear) : null),
+    [size.width, size.height, followX, followZ, bottomClear]
+  );
   const camRef = useRef(cam);
   const monstersRef = useRef<SeenMonster[]>([]);
   useEffect(() => {
@@ -850,10 +858,10 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
   if (sign) things.push({ z: sign.z, node: <SignpostView key="signpost" cam={cam} sign={sign} mark={mark} now={now} /> });
   // Trees fade, gradually, as you or a snail come near one or go behind its canopy.
   const near = fieldPoints(cam, view);
-  for (const tree of TREES) things.push({ z: tree.z, node: <Tree key={`tree-${tree.id}`} cam={cam} at={tree} near={near} /> });
+  for (const tree of TREES) if (inView(cam, tree, TREE_REACH, TREE_TALL)) things.push({ z: tree.z, node: <Tree key={`tree-${tree.id}`} cam={cam} at={tree} near={near} /> });
   things.push(...plantsAt(cam, now));
   for (const e of view.effects) if (e.kind === "corpse" && now - e.at <= CORPSE_MS) things.push({ z: e.z, node: <CorpseView key={`c${e.id}`} cam={cam} corpse={e} now={now} /> });
-  for (const m of view.monsters) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} /> });
+  for (const m of view.monsters) if (inView(cam, m, MONSTER_REACH, MONSTER_TALL)) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} /> });
   for (const other of view.others) things.push({ z: other.z, node: <FighterView key={other.id} cam={cam} fighter={other} look={other.look} now={now} name={other.name} /> });
   things.push({ z: view.me.z, node: <FighterView key={view.me.id} cam={cam} fighter={view.me} look={look} now={now} name={null} /> });
   things.sort((a, b) => a.z - b.z);

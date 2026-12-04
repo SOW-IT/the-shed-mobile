@@ -480,6 +480,52 @@ Daniel on update fa086477: snails hit him on the room before they reached him on
 - **Snails near you** keep the ordinary interpolation delay: with touches judged on the phone and swings rewound, the delay no longer costs a hit or a bump, and extrapolating a chasing snail overshoots.
 - **Bad network on purpose.** In a dev build `globalThis.plainsLag = true` delays every room message both ways by 150 ms give or take 50, with a 300 ms spike 4% of the time, keeping order. Measured that way on web: every bump was reported at a drawn distance of 0.7 or less, no hurt came from the room alone, and a struck snail held for the hit-stop and slid the full 0.5 by about 300 ms, before the room's answer arrived (320 to 700 ms).
 
+## Netcode round 5 (4 Dec 2026, stacked on #764)
+
+Daniel: "analyse why there may be lag and latency that makes the combat feel janky". Measured first, then fixed in four rounds. The tools: a bot that speaks the room's protocol with added lag, and a headless browser that plays the web build and times what is drawn.
+
+**What was measured, before.** The dev room answers from Cloudflare's Sydney edge in about 25 ms from Sydney, so the wire is not the problem. The delays were built in:
+
+- **The room started a swing when the press arrived and landed it 350 ms after that.** The phone plays the knockback at its own hit frame, but the damage number, the HP drop and a death wait for the room (Daniel, 4 Dec), so they trailed the knockback by a whole round trip plus up to a tick: 50 ms with no lag, about 125 ms at a 100 ms round trip, about 240 ms at 235 ms.
+- **Held swings drifted.** The room swings every 800 ms exactly. The phone started each next swing on the first frame after the last one ended, so it slipped up to a frame per swing and the predicted hit walked away from the room's.
+- **A snail's HP bar dropped after its number.** The number shows when the event arrives; the bar came from the interpolated snapshots, 100 ms or more behind.
+- **Every frame rebuilt the whole field.** About 590 elements, 300 of them grass, flowers and trees, went through React 60 times a second, on screen or not: 3.6 ms of script a frame in a production web build on an M-series Mac, which is most of a phone's 16.7 ms.
+
+**What server-run action games do about it**, and what fits here:
+
+- *Client prediction and reconciliation* (your own movement) and *entity interpolation* (everyone else): already in rounds 2 to 4.
+- *Lag compensation* (rewinding targets to what the attacker saw): already in round 4 (`rewind`).
+- *Hiding the round trip inside the windup*: the animation starts at once on the client, and the server resolves the hit early by the measured latency, so the authoritative result is back by the frame the animation lands. This is how games keep damage server-only without the "hit, beat, number" gap. New in this round.
+- *Presenting results on the animation's frame*: a result that comes back early is held until the hit frame. New in this round.
+- *Delta snapshots and a higher send rate*: not done. See "Left for later".
+
+**As built.**
+
+- **Swing lead.** The phone sends `lead` (its median round trip plus 60 ms, `leadFor`) with attack, skill and ping messages. The room keeps it per fighter, capped at `MAX_LEAD_MS` (300), and lands a swing at `HIT_AT_MS - lead` and a Heavy attack at `HEAVY_HIT_MS - lead`. Nothing else moves: `swingAt`, the 800 ms beat, the movement lock and cooldowns are unchanged, so attack speed is the same and a phone that lies about its lead only gets its numbers sooner. Targets are picked from where the phone drew them at its hit frame, which is `rewind - lead` back (`ledRewind`). Other players see your hit land up to `lead` before your sword reaches, the usual cost of favouring the attacker. Old apps send no lead and old rooms ignore it.
+- **Early answers wait for the hit frame.** `splitEarly` takes your own sword or Heavy hit (or miss), the kill it caused and what the kill gave you out of a message when that swing has not landed on the phone yet; the draw loop shows them on the frame it lands (`holdOver`), or after 150 ms whatever happens. Nothing is held when an older swing is still waiting for its answer.
+- **The beat.** `nextLocalSwing` starts a held swing where the last one ended (within 100 ms), not on the frame that noticed.
+- **HP with the number.** A `hit` event carries `left`, the snail's HP after it; the phone shows that until the snapshots catch up.
+- **Cheaper frames.** The camera object is kept while you stand still. Plants sway 10 times a second, staggered so about ten update each frame, and their art is memoised apart from their position. A tree's art is memoised apart from its fade. Plants, trees and monsters off screen are not rendered (`inView`).
+
+**After.**
+
+| Result against the phone's hit frame | Before | After |
+| --- | --- | --- |
+| Bot, no added lag | +50 ms (13 to 83) | +20 ms (-6 to 45) |
+| Bot, 100 ms round trip | +125 ms | 77 ms early, held to the frame |
+| Bot, 250 to 290 ms round trip | +238 ms | 30 ms early, held to the frame |
+| Web, number on screen, no lag | +46 ms (p95 84) | +28 ms (p95 33), about two frames |
+| Web, number on screen, `plainsLag` (about 300 ms round trip, over the cap) | +377 ms | +127 ms |
+
+Script per frame, dev web build: 7.6 ms to 5.5 ms standing and swinging, 8.0 to 5.5 walking.
+
+**Left for later.**
+
+- The lead lands on the room's 50 ms grid, so within one hold the answer sits at a fixed offset anywhere from 100 ms early to 45 ms late. Starting the swing at the press's arrival time, not the next tick, would remove it.
+- A bump still shows its number a round trip after the push: the phone reports the touch, so there is no windup to hide it in.
+- The field still re-renders through React every frame. Moving positions to refs or one canvas, and keeping the HUD out of the per-frame render, is the next big win for phones, and too wide a change to `PlainsView.tsx` to stack on #764 while it is still moving.
+- State is sent whole 10 times a second (about 12 KB/s alone, more with people). A WebSocket is ordered, so sending only what changed is safe and would pay for 20 a second, halving how far behind snails are drawn.
+
 ## PR 3: Wilfred
 
 Grilled 3 Dec 2026, from rounds 5 on, against the code on `feat/plains-pr2` (PR 2, #750). Already settled before this: Wilfred stands behind the Notice board labelled "Wilfred Teh" with a sword icon (Q37), spoils sell for 1 SOW coin each from the same wallet as the farm, furniture and games (Q8), drops pay about 10 coins an hour of fighting (Q20), class-only weapons wait for PR 6 and potions for PR 4 (Q25).

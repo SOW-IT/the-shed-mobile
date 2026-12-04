@@ -155,6 +155,21 @@ describe("the map room", () => {
     expect(field().fighters.a.lockedOn).toBeNull();
   });
 
+  test("a phone's lead comes with its attack, skill and ping messages, and anything else is ignored", async () => {
+    const { room, join, field } = setup();
+    await join("a");
+    expect(field().fighters.a.lead).toBe(0);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true, lead: 120 }));
+    expect(field().fighters.a.lead).toBe(120);
+    await room.message("a", JSON.stringify({ t: "ping", at: 1, lead: 90 }));
+    expect(field().fighters.a.lead).toBe(90);
+    await room.message("a", JSON.stringify({ t: "skill", skill: "heavy", phase: "cast", lead: 140 }));
+    expect(field().fighters.a.lead).toBe(140);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true, lead: "soon" }));
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    expect(field().fighters.a.lead).toBe(140);
+  });
+
   test("a kill is saved with a new batch number once the minute is up, and the phone hears the result", async () => {
     const { room, join, step, field, saves, to } = setup();
     await join("a");

@@ -20,6 +20,7 @@ import {
   reportTouch,
   saveDue,
   setAutoLock,
+  setLead,
   setRewind,
   setSkills,
   steer,
@@ -80,17 +81,17 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string }
-  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; at?: number; from?: { x: number; z: number; heading: number } }
+  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
   | { t: "lock"; monster: number | null; at?: number }
   | { t: "auto"; on: boolean }
   | { t: "drink"; potion: string }
-  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; at?: number }
+  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; lead?: number; at?: number }
   | { t: "skills" }
   | { t: "leave"; fled: boolean }
   | { t: "teleport"; to: string }
-  | { t: "ping"; at: number; rewind?: number };
+  | { t: "ping"; at: number; rewind?: number; lead?: number };
 
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> &
   Profile & {
@@ -253,6 +254,7 @@ export class PlainsRoom<Conn> {
     player.heardAt = this.deps.now();
     if ((message.t === "input" || message.t === "walk" || message.t === "lock" || message.t === "touch" || message.t === "skill") && finite(message.at)) player.ack = { at: message.at as number, heard: player.heardAt };
     if ("rewind" in message && typeof message.rewind === "number") setRewind(field, player.id, message.rewind);
+    if ("lead" in message && typeof message.lead === "number") setLead(field, player.id, message.lead);
     if (message.t === "ping") {
       if (typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
     } else if (message.t === "touch") {

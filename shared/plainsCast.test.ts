@@ -26,6 +26,7 @@ import {
   PIERCE_MS,
   pierceTarget,
   pushEnd,
+  setLead,
   setRewind,
   setSkills,
   skillBusy,
@@ -80,6 +81,18 @@ describe("Heavy attack", () => {
     expect(behind.hp).toBe(MONSTERS["green-snail"].hp);
     run(field, HEAVY_MS);
     expect(me.cast).toBeNull();
+  });
+
+  test("a led heavy attack lands sooner by the lead", () => {
+    const lead = 175;
+    const field = fieldWith();
+    snails(field, [{ x: 0, z: 1.8 }]);
+    setLead(field, "me", lead);
+    askCast(field, "me", "heavy", "cast", { x: 0, z: 1 });
+    run(field, STEP_MS);
+    expect(ofKind(run(field, HEAVY_HIT_MS - lead - STEP_MS), "hit")).toHaveLength(0);
+    expect(ofKind(run(field, STEP_MS), "hit")).toHaveLength(1);
+    expect(field.fighters.me.cast?.skill).toBe("heavy");
   });
 
   test("you stand still while it swings, and the basic swing waits for it", () => {

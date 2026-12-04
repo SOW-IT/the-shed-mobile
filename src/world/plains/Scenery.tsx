@@ -1,7 +1,8 @@
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { MAP_ART } from "@shared/plains";
 import { garden, plains as colours } from "../palette";
-import type { PlainsCamera } from "./plainsCamera";
+import { inView, type PlainsCamera } from "./plainsCamera";
 
 const ART = { width: 1376, height: 768 };
 const toWorld = (px: number, py: number) => ({
@@ -58,21 +59,24 @@ const CLOUDS = [
 const CLOUD_SPAN = 40;
 const FLOCK = [0, 1, 2];
 
-const Tuft = ({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: number }) => {
-  const foot = cam.project([plant.x, 0, plant.z]);
-  const height = 0.32 * cam.k * plant.size;
+const SWAY_STEP_MS = 100;
+const SWAY_STAGGER_MS = 17;
+const BLADES = [-1, 0, 1] as const;
+
+const TuftArt = memo(function TuftArt({ k, plant, t }: { k: number; plant: Plant; t: number }) {
+  const height = 0.32 * k * plant.size;
   const sway = Math.sin(t * 1.6 + plant.phase) * 7;
   return (
-    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y }]}>
-      {[-1, 0, 1].map((side) => (
+    <>
+      {BLADES.map((side) => (
         <View
           key={side}
           style={[
             styles.blade,
             {
-              left: side * 0.06 * cam.k - 0.025 * cam.k,
+              left: side * 0.06 * k - 0.025 * k,
               top: -height * (side === 0 ? 1 : 0.8),
-              width: 0.05 * cam.k,
+              width: 0.05 * k,
               height: height * (side === 0 ? 1 : 0.8),
               backgroundColor: side === 0 ? colours.tuftLight : colours.tuft,
               transformOrigin: "50% 100%",
@@ -81,23 +85,33 @@ const Tuft = ({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: number })
           ]}
         />
       ))}
-    </View>
+    </>
   );
-};
+});
 
-const Flower = ({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: number }) => {
-  const foot = cam.project([plant.x, 0, plant.z]);
-  const stem = 0.36 * cam.k * plant.size;
-  const head = 0.16 * cam.k * plant.size;
+const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: Plant; t: number }) {
+  const stem = 0.36 * k * plant.size;
+  const head = 0.16 * k * plant.size;
   const sway = Math.sin(t * 1.3 + plant.phase) * 9;
   return (
-    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, transformOrigin: "0px 0px", transform: [{ rotate: `${sway}deg` }] }]}>
-      <View style={[styles.abs, { left: -0.015 * cam.k, top: -stem, width: 0.03 * cam.k, height: stem, backgroundColor: colours.stem }]} />
+    <View style={[styles.abs, { transformOrigin: "0px 0px", transform: [{ rotate: `${sway}deg` }] }]}>
+      <View style={[styles.abs, { left: -0.015 * k, top: -stem, width: 0.03 * k, height: stem, backgroundColor: colours.stem }]} />
       <View style={[styles.abs, styles.petals, { left: -head / 2, top: -stem - head / 2, width: head, height: head, borderRadius: head, backgroundColor: colours.petals[plant.tint] }]} />
       <View style={[styles.abs, { left: -head / 5, top: -stem - head / 5, width: head / 2.5, height: head / 2.5, borderRadius: head, backgroundColor: colours.flowerHeart }]} />
     </View>
   );
-};
+});
+
+const PlantAt = memo(function PlantAt({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: number }) {
+  const foot = cam.project([plant.x, 0, plant.z]);
+  return (
+    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y }]}>
+      {plant.kind === "tuft" ? <TuftArt k={cam.k} plant={plant} t={t} /> : <FlowerArt k={cam.k} plant={plant} t={t} />}
+    </View>
+  );
+});
+
+const swayTime = (now: number, index: number) => (Math.floor((now + index * SWAY_STAGGER_MS) / SWAY_STEP_MS) * SWAY_STEP_MS) / 1000;
 
 export const Ground = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
   const t = now / 1000;
@@ -113,13 +127,12 @@ export const Ground = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
   );
 };
 
-export const plantsAt = (cam: PlainsCamera, now: number) => {
-  const t = now / 1000;
-  return PLANTS.map((plant) => ({
-    z: plant.z,
-    node: plant.kind === "tuft" ? <Tuft key={`plant${plant.id}`} cam={cam} plant={plant} t={t} /> : <Flower key={`plant${plant.id}`} cam={cam} plant={plant} t={t} />,
-  }));
-};
+const PLANT_REACH = 0.6;
+
+export const plantsAt = (cam: PlainsCamera, now: number) =>
+  PLANTS.flatMap((plant, index) =>
+    inView(cam, plant, PLANT_REACH, PLANT_REACH) ? [{ z: plant.z, node: <PlantAt key={`plant${plant.id}`} cam={cam} plant={plant} t={swayTime(now, index)} /> }] : [],
+  );
 
 export const Air = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
   const t = now / 1000;

@@ -37,6 +37,7 @@ const TOUCH_SLACK = 0.35;
 const TOUCH_WINDOW_MS = 300;
 export const TOUCH_TRUST_MS = 1000;
 export const MAX_REWIND_MS = 600;
+export const MAX_LEAD_MS = 300;
 const TRAIL_MS = MAX_REWIND_MS + TOUCH_WINDOW_MS + 100;
 export const RESPAWN_MS = 4000;
 const SPAWN_CLEAR = 5;
@@ -357,6 +358,7 @@ export type Fighter = {
   /** When a snail last hurt you: a teleport waits TELEPORT_CALM_MS after it. */
   hurtAt: number | null;
   rewind: number;
+  lead: number;
   skills: Learned;
   readyAt: Partial<Record<SkillId, number>>;
   cast: Cast | null;
@@ -391,7 +393,7 @@ export type Monster = {
 };
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: SkillId }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: SkillId; left?: number }
   | { kind: "cast"; fighter: string; skill: SkillId; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null }
   | { kind: "fizzle"; fighter: string; skill: SkillId }
   | { kind: "miss"; fighter: string }
@@ -581,6 +583,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   contactSince: null,
   hurtAt: null,
   rewind: 0,
+  lead: 0,
   skills,
   readyAt: {},
   cast: null,
@@ -686,6 +689,11 @@ export const setAutoLock = (field: Field, id: string, on: boolean) => {
 export const setRewind = (field: Field, id: string, rewind: number) => {
   const f = field.fighters[id];
   if (f && Number.isFinite(rewind)) f.rewind = clamp(rewind, 0, MAX_REWIND_MS);
+};
+
+export const setLead = (field: Field, id: string, lead: number) => {
+  const f = field.fighters[id];
+  if (f && Number.isFinite(lead)) f.lead = clamp(lead, 0, MAX_LEAD_MS);
 };
 
 export const reportTouch = (field: Field, id: string, monster: number) => {
@@ -863,7 +871,9 @@ const trailAt = <K>(field: Field, at: number, pick: (t: Trail) => Map<K, Spot>, 
 const monsterAt = (field: Field, m: Monster, at: number) => trailAt(field, at, (t) => t.monsters, m.id, m);
 const fighterAt = (field: Field, f: Fighter, at: number) => trailAt(field, at, (t) => t.fighters, f.id, f);
 
-const seenBy = (field: Field, f: Fighter) => field.monsters.map((m) => ({ ...m, ...(f.rewind > 0 ? monsterAt(field, m, field.now - f.rewind) : { x: m.x, z: m.z }), real: m }));
+const ledRewind = (f: Fighter) => Math.max(0, f.rewind - f.lead);
+
+const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
 
 const keepTrail = (field: Field) => {
   field.trail = field.trail.filter((t) => t.at >= field.now - TRAIL_MS);
@@ -895,7 +905,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   target.chasing = f.id;
   target.farSince = null;
   target.wanderTo = null;
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}) });
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp) });
   if (target.hp > 0) return;
   const living = (id: string) => field.fighters[id]?.dead === false;
   const exp = shareExp(target, living);
@@ -923,18 +933,19 @@ const swingFromAim = (field: Field, f: Fighter): Fighter["swingFrom"] => {
 const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const from = f.swingFrom;
   const aimer = from ? { x: f.x + from.dx, z: f.z + from.dz, heading: from.heading, lockedOn: f.lockedOn } : f;
-  const target = pickSwingTarget(field.now, aimer, seenBy(field, f))?.real ?? null;
+  const rewind = ledRewind(f);
+  const target = pickSwingTarget(field.now, aimer, seenBy(field, f, rewind))?.real ?? null;
   if (!target) {
     field.refused.push(`${f.id} swung at nothing in reach from (${aimer.x.toFixed(2)}, ${aimer.z.toFixed(2)})`);
     events.push({ kind: "miss", fighter: f.id });
     return;
   }
-  const seenAt = f.rewind > 0 ? monsterAt(field, target, field.now - f.rewind) : target;
+  const seenAt = rewind > 0 ? monsterAt(field, target, field.now - rewind) : target;
   strike(field, f, target, swordRoll(f, target), knockFor(aimer, seenAt, aimer.heading, HIT_KNOCKBACK, HIT_STOP_MS), events);
 };
 
 const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) => {
-  const seen = seenBy(field, f);
+  const seen = seenBy(field, f, ledRewind(f));
   for (const hit of heavyTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen)) {
     if (!field.monsters.includes(hit.real)) continue;
     strike(field, f, hit.real, skillRoll(f, hit.real, "heavy", cast.level), knockFor(f, hit, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS), events, "heavy");
@@ -979,7 +990,7 @@ const castOk = (f: Fighter, ask: CastAsk, now: number) => {
 };
 
 const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
-  if (f.cast?.skill === "heavy" && !f.cast.landed && field.now - f.cast.at >= HEAVY_HIT_MS) {
+  if (f.cast?.skill === "heavy" && !f.cast.landed && field.now - f.cast.at >= HEAVY_HIT_MS - f.lead) {
     f.cast.landed = true;
     landHeavy(field, f, f.cast, events);
   }
@@ -1018,7 +1029,7 @@ const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
     f.nextSwingAt = field.now + SWING_MS;
   }
   if (f.swingAt === null) return;
-  if (!f.swingLanded && field.now - f.swingAt >= HIT_AT_MS) {
+  if (!f.swingLanded && field.now - f.swingAt >= HIT_AT_MS - f.lead) {
     f.swingLanded = true;
     landSwing(field, f, events);
   }

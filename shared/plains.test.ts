@@ -74,8 +74,10 @@ import {
   HIT_STOP_MS,
   HIT_KNOCKBACK,
   knockFor,
+  MAX_LEAD_MS,
   MAX_REWIND_MS,
   reportTouch,
+  setLead,
   setRewind,
   slideStep,
   swordRoll,
@@ -676,6 +678,82 @@ describe("lag", () => {
     expect(field.fighters.me.rewind).toBe(MAX_REWIND_MS);
     setRewind(field, "me", Number.NaN);
     expect(field.fighters.me.rewind).toBe(MAX_REWIND_MS);
+  });
+
+  test("a swing led by the phone's round trip lands that much sooner, so the answer is back by the hit frame", () => {
+    const plain = fieldWith();
+    only(plain, { x: 0, z: 1 });
+    plain.fighters.me.input.attack = true;
+    expect(ofKind(run(plain, HIT_AT_MS), "hit")).toHaveLength(0);
+    expect(ofKind(run(plain, STEP_MS), "hit")).toHaveLength(1);
+
+    const led = fieldWith();
+    const me = led.fighters.me;
+    only(led, { x: 0, z: 1 });
+    setLead(led, "me", 200);
+    me.input.attack = true;
+    run(led, STEP_MS);
+    const started = me.swingAt;
+    expect(ofKind(run(led, HIT_AT_MS - 200 - STEP_MS), "hit")).toHaveLength(0);
+    expect(ofKind(run(led, STEP_MS), "hit")).toHaveLength(1);
+    expect(me.swingAt).toBe(started);
+    me.input.attack = false;
+    run(led, SWING_MS - HIT_AT_MS + 200 - STEP_MS);
+    expect(me.swingAt).toBe(started);
+    run(led, STEP_MS);
+    expect(me.swingAt).toBeNull();
+  });
+
+  test("holding attack with a lead keeps one swing every 0.8 s", () => {
+    const field = fieldWith();
+    only(field, { x: 0, z: 1 }, { hp: 10_000 });
+    setLead(field, "me", 250);
+    field.fighters.me.input.attack = true;
+    const landed: number[] = [];
+    for (let step = 0; step < (4 * SWING_MS) / STEP_MS; step++) {
+      const events = run(field, STEP_MS);
+      if (ofKind(events, "hit").length + ofKind(events, "miss").length > 0) landed.push(field.now - T0);
+    }
+    expect(landed).toEqual([150, 150 + SWING_MS, 150 + 2 * SWING_MS, 150 + 3 * SWING_MS]);
+  });
+
+  test("a led swing looks back only as far as the phone draws behind, not the round trip it already made up", () => {
+    const lead = 250;
+    const swingWith = (movedBeforeSwing: number) => {
+      const field = fieldWith();
+      const me = field.fighters.me;
+      me.heading = 0;
+      const snail = only(field, { x: 0, z: 1 });
+      run(field, 600 - movedBeforeSwing);
+      snail.z = 2.5;
+      run(field, movedBeforeSwing);
+      setRewind(field, "me", 400);
+      setLead(field, "me", lead);
+      me.input.attack = true;
+      return run(field, STEP_MS + HIT_AT_MS - lead);
+    };
+    expect(ofKind(swingWith(0), "hit")).toHaveLength(1);
+    expect(ofKind(swingWith(200), "miss")).toHaveLength(1);
+  });
+
+  test("the lead is capped so a swing always keeps some windup in the room", () => {
+    const field = fieldWith();
+    setLead(field, "me", 5000);
+    expect(field.fighters.me.lead).toBe(MAX_LEAD_MS);
+    expect(MAX_LEAD_MS).toBeLessThan(HIT_AT_MS);
+    setLead(field, "me", Number.NaN);
+    expect(field.fighters.me.lead).toBe(MAX_LEAD_MS);
+    setLead(field, "me", -40);
+    expect(field.fighters.me.lead).toBe(0);
+  });
+
+  test("a hit says how much HP the snail has left, so its bar can drop with the number", () => {
+    const field = fieldWith();
+    const snail = only(field, { x: 0, z: 1 });
+    field.fighters.me.input.attack = true;
+    const [hit] = ofKind(run(field, HIT_AT_MS + STEP_MS), "hit");
+    expect(hit.left).toBe(snail.hp);
+    expect(hit.left).toBe(MONSTERS["green-snail"].hp - hit.damage);
   });
 
   test("the damage a swing does is the one the phone works out for itself", () => {

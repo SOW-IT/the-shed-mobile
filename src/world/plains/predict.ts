@@ -9,6 +9,7 @@ const SNAP = 1.5;
 const STILL = 0.03;
 const MAX_DT = 0.1;
 const HISTORY_MS = 1500;
+const CHAIN_MS = 100;
 
 type Spot = { x: number; z: number };
 type Moving = { stick: Stick | null; walkTo: Spot | null; swinging: boolean };
@@ -88,7 +89,9 @@ export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean
   const active = swing.at !== null && now < swing.at + SWING_MS;
   if (active) return swing;
   const ended = swing.at === null ? swing.lastEnd : swing.at + SWING_MS;
-  return attack ? { at: now, lastEnd: ended } : { at: null, lastEnd: ended };
+  if (!attack) return { at: null, lastEnd: ended };
+  const chained = swing.at !== null && now - ended <= CHAIN_MS;
+  return { at: chained ? ended : now, lastEnd: ended };
 };
 
 export const shownSwingAt = (swing: LocalSwing, server: number | null, now: number) => {
