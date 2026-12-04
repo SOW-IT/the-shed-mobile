@@ -287,11 +287,14 @@ const AbsencesSheetBody = ({
           }
           header={
             forHr && review ? (
-              <Segmented
-                segments={review.years.map((y) => ({ key: String(y), label: `Decided ${y}` }))}
-                active={String(review.year)}
-                onChange={(key) => setStaffYear(Number(key))}
-              />
+              <View style={{ gap: spacing.xs }}>
+                <Muted>Decided, by staff year</Muted>
+                <Segmented
+                  segments={review.years.map((y) => ({ key: String(y), label: String(y) }))}
+                  active={String(review.year)}
+                  onChange={(key) => setStaffYear(Number(key))}
+                />
+              </View>
             ) : null
           }
           renderRow={(row) => <AbsenceListRow row={row} forHr={forHr} onPress={() => setOpen(row)} />}
