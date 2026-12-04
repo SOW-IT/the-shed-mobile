@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.15.3] - 2026-12-05
+
+### Fixed
+- The Plains: if the room has welcomed you but no field shows for 8 seconds, the phone rejoins by itself instead of staying on "Joining the field…".
+
 ## [2.15.2] - 2026-12-05
 
 ### Changed
