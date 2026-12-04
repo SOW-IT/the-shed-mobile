@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { gateStatus, loadCoverage, overrideFromLabels } from "./lib/coderabbitCoverage.mjs";
-
-const CONTEXT = "CodeRabbit review (big PRs)";
+import { GATE_CONTEXT, gateStatus, loadCoverage, overrideFromLabels } from "./lib/coderabbitCoverage.mjs";
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 1 << 28 });
 const number = process.argv[2] ?? process.env.PR_NUMBER;
@@ -28,7 +26,7 @@ gh([
   "-f",
   `state=${state}`,
   "-f",
-  `context=${CONTEXT}`,
+  `context=${GATE_CONTEXT}`,
   "-f",
   `description=${description}`,
   "-f",

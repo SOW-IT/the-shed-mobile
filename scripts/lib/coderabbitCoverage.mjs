@@ -1,4 +1,7 @@
-import { assessSize, coveringReview, reviewedCommits } from "./coderabbitGate.mjs";
+import { FIX_TAIL_LINES, assessSize, coveringReview, nearestReview, reviewedCommits } from "./coderabbitGate.mjs";
+
+/** The commit status the Review gate workflow posts on every PR head. */
+export const GATE_CONTEXT = "CodeRabbit review (big PRs)";
 
 const CODERABBIT_LOGINS = new Set(["coderabbitai", "coderabbitai[bot]"]);
 
@@ -46,10 +49,16 @@ export const plain = (body) => body.replace(/<[^>]+>/g, " ").replace(/[>#*]/g, "
 
 const FILE_FIELDS = "{filename, status, sha, changes, patch, previous_filename}";
 
-export const loadCoverage = ({ gh, owner, repo, number, head, base, override = null }) => {
+/**
+ * `until` (an ISO time) leaves out reviews submitted and comments made after
+ * it: the retro passes a PR's merge time, so a review that came later doesn't
+ * cover the head that merged.
+ */
+export const loadCoverage = ({ gh, owner, repo, number, head, base, override = null, until = null }) => {
+  const by = (at) => !until || !at || at <= until;
   const paged = (path, jq) => JSON.parse(gh(["api", "--paginate", path, "--jq", jq]).replace(/\]\s*\[/g, ","));
-  const comments = paged(`repos/${owner}/${repo}/issues/${number}/comments?per_page=100`, "[.[] | {login: .user.login, at: .updated_at, body}]");
-  const reviews = paged(`repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`, "[.[] | {id, login: .user.login, at: .submitted_at, commit: .commit_id, body}]");
+  const comments = paged(`repos/${owner}/${repo}/issues/${number}/comments?per_page=100`, "[.[] | {login: .user.login, at: .updated_at, created: .created_at, body}]").filter((c) => by(c.created));
+  const reviews = paged(`repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`, "[.[] | {id, login: .user.login, at: .submitted_at, commit: .commit_id, body}]").filter((r) => by(r.at));
   const rabbitComments = comments.filter((c) => isRabbit(c.login)).map((c) => ({ at: c.at, text: plain(c.body), body: c.body }));
   const reviewedShas = reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments });
   const greptileShas = greptileCommits({ reviews, comments });
@@ -63,18 +72,25 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
       return null;
     }
   };
-  const found = size.big
-    ? coveringReview({
-        head,
-        headFiles,
-        // A review of the head always counts; only older commits are capped at ten compares.
-        reviewed: newestFirst({ shas: [...reviewedShas, ...greptileShas], reviews, comments })
-          .filter((sha, i) => sha === head || i < 10)
-          .map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) })),
-      })
-    : null;
+  // A review of the head always counts; only older commits are capped at ten compares.
+  const reviewed = size.big
+    ? newestFirst({ shas: [...reviewedShas, ...greptileShas], reviews, comments })
+        .filter((sha, i) => sha === head || i < 10)
+        .map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) }))
+    : [];
+  const found = size.big ? coveringReview({ head, headFiles, reviewed }) : null;
   const covered = found && { ...found, by: reviewer(found.commit) };
-  return { comments, reviews, rabbitComments, reviewedShas, greptileShas, headFiles, size, covered, reviewOwed: size.big && !covered };
+  // What an uncovered head has changed since its nearest review, for the status and the retro.
+  const near = size.big && !covered ? nearestReview({ headFiles, reviewed }) : null;
+  const nearest = near && { ...near, by: reviewer(near.commit) };
+  return { comments, reviews, rabbitComments, reviewedShas, greptileShas, headFiles, size, covered, nearest, reviewOwed: size.big && !covered };
+};
+
+/** Why a head that has had a review still needs one: "628 lines changed since CodeRabbit's review of 63fa900 (over 100)". */
+export const tailReason = ({ commit, by, tail }) => {
+  const since = `${tail.lines} line${tail.lines === 1 ? "" : "s"} changed since ${by}'s review of ${commit.slice(0, 7)}`;
+  if (tail.sensitive.length > 0) return `${since}, in ${tail.sensitive[0]}`;
+  return `${since} (over ${FIX_TAIL_LINES})`;
 };
 
 export const overrideFromLabels = (labels) => {
@@ -84,12 +100,16 @@ export const overrideFromLabels = (labels) => {
   return null;
 };
 
-export const gateStatus = ({ size, covered }) => {
+export const gateStatus = ({ size, covered, nearest = null }) => {
   const why = size.reasons.length > 0 ? size.reasons.join("; ") : `${size.lines} changed lines of app or Convex code`;
   const clip = (text) => (text.length > 140 ? `${text.slice(0, 137)}...` : text);
   if (!size.big) return { state: "success", description: clip(`Not a big PR, no review needed (${why})`) };
   const by = covered?.by ?? "CodeRabbit";
   if (covered?.how === "reviewed head") return { state: "success", description: clip(`Big PR, ${by} reviewed this head (${why})`) };
+  if (covered?.how === "small change since") {
+    return { state: "success", description: clip(`Big PR, covered by ${by}'s review of ${covered.commit.slice(0, 7)} (${covered.lines} lines changed since, nothing sensitive)`) };
+  }
   if (covered) return { state: "success", description: clip(`Big PR, covered by ${by}'s review of ${covered.commit.slice(0, 7)} (same app and Convex changes)`) };
+  if (nearest) return { state: "pending", description: clip(`Big PR, needs a new review: ${tailReason(nearest)}`) };
   return { state: "pending", description: clip(`Big PR, waiting for a CodeRabbit or Greptile review of this head (${why})`) };
 };

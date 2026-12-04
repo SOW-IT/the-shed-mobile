@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessSize, codeFingerprint, coveringReview, isAppCode, isDeployChain, reviewedCommits, sensitiveReasons, skipReason } from "./coderabbitGate.mjs";
+import { FIX_TAIL_LINES, assessSize, codeFingerprint, coveringReview, isAppCode, isDeployChain, nearestReview, reviewedCommits, sensitiveReasons, skipReason, tailSince } from "./coderabbitGate.mjs";
 
 const file = (filename, changes = 10, extra = {}) => ({ filename, status: "modified", sha: `blob-${filename}`, changes, ...extra });
 
@@ -136,8 +136,29 @@ describe("coveringReview", () => {
     expect(coveringReview({ head: "merge", headFiles, reviewed: [{ sha: "r", files: reviewed }] })).toBeNull();
   });
 
-  it("a new app file needs a new review", () => {
-    expect(coveringReview({ head: "h", headFiles: [...reviewed, file("src/app/new.tsx", 5)], reviewed: [{ sha: "r", files: reviewed }] })).toBeNull();
+  it("a big new app file needs a new review", () => {
+    expect(coveringReview({ head: "h", headFiles: [...reviewed, file("src/app/new.tsx", FIX_TAIL_LINES + 1)], reviewed: [{ sha: "r", files: reviewed }] })).toBeNull();
+  });
+
+  it("a small push of review fixes keeps the review", () => {
+    const then = [{ ...reviewed[0], sha: "then", patch: "@@ -1,2 +1,2 @@\n-old\n+new\n context" }, reviewed[1]];
+    const headFiles = [{ ...reviewed[0], sha: "now", patch: "@@ -1,3 +1,3 @@\n-old\n+new\n context\n-slow\n+fast" }, file("src/app/new.tsx", 5)];
+    expect(coveringReview({ head: "h", headFiles, reviewed: [{ sha: "r", files: then }] })).toEqual({ commit: "r", how: "small change since", lines: 7 });
+  });
+
+  it("review fixes over the limit need a new review", () => {
+    const lines = (sign, n) => Array.from({ length: n }, (_, i) => `${sign}line ${i}`).join("\n");
+    const then = [{ ...reviewed[0], sha: "then", patch: lines("+", 10) }];
+    const at = (n) => [{ ...reviewed[0], sha: "now", patch: `${lines("+", 10)}\n${lines("+fix ", n)}` }];
+    expect(coveringReview({ head: "h", headFiles: at(FIX_TAIL_LINES), reviewed: [{ sha: "r", files: then }] })?.how).toBe("small change since");
+    expect(coveringReview({ head: "h", headFiles: at(FIX_TAIL_LINES + 1), reviewed: [{ sha: "r", files: then }] })).toBeNull();
+  });
+
+  it("any change after the review to a sensitive file needs a new review", () => {
+    const workflow = (sha, patch) => ({ filename: ".github/workflows/eas-update-legacy.yml", status: "modified", sha, changes: 80, patch });
+    expect(coveringReview({ head: "h", headFiles: [workflow("now", "+a\n+b")], reviewed: [{ sha: "r", files: [workflow("then", "+a")] }] })).toBeNull();
+    const schema = (sha, patch) => ({ filename: "convex/schema.ts", status: "modified", sha, changes: 4, patch });
+    expect(coveringReview({ head: "h", headFiles: [schema("now", "+a\n+b")], reviewed: [{ sha: "r", files: [schema("then", "+a")] }] })).toBeNull();
   });
 
   it("an older review can cover the head when a later one doesn't", () => {
@@ -156,6 +177,97 @@ describe("coveringReview", () => {
 
   it("no reviews means not covered", () => {
     expect(coveringReview({ head: "h", headFiles: reviewed, reviewed: [] })).toBeNull();
+  });
+});
+
+describe("tailSince", () => {
+  const app = (name, sha, patch, changes = 10) => ({ filename: name, status: "modified", sha, changes, patch });
+
+  it("counts the diff lines that differ, in app, Convex and deploy-chain files only", () => {
+    const reviewedFiles = [app("src/a.ts", "1", "@@ -1 +1 @@\n-x\n+y"), app("src/same.ts", "s", "+same"), app("scripts/x.mjs", "1", "+a"), app("src/gone.ts", "g", "+one\n+two")];
+    const headFiles = [app("src/a.ts", "2", "@@ -5 +5 @@\n-x\n+z"), app("src/same.ts", "s", "+same"), app("scripts/x.mjs", "2", "+b"), app("convex/new.ts", "n", "+n")];
+    expect(tailSince({ headFiles, reviewedFiles })).toEqual({ lines: 5, files: ["convex/new.ts", "src/a.ts", "src/gone.ts"], sensitive: [] });
+  });
+
+  it("a repeated line counts each time", () => {
+    expect(tailSince({ headFiles: [app("src/a.ts", "2", "+}\n+}\n+}")], reviewedFiles: [app("src/a.ts", "1", "+}")] }).lines).toBe(2);
+  });
+
+  it("counts the whole file when GitHub leaves its patch out", () => {
+    expect(tailSince({ headFiles: [app("src/a.ts", "2", undefined, 900)], reviewedFiles: [app("src/a.ts", "1", "+x", 880)] }).lines).toBe(900);
+    expect(tailSince({ headFiles: [], reviewedFiles: [app("src/a.ts", "1", undefined, 0)] }).lines).toBe(1);
+  });
+
+  it("names the sensitive areas of the files that changed", () => {
+    const headFiles = [app("convex/schema.ts", "2", "+a\n+b"), app("convex/world.ts", "w", "+ctx.db.delete(id)")];
+    const reviewedFiles = [app("convex/schema.ts", "1", "+a"), app("convex/world.ts", "w", "+ctx.db.delete(id)")];
+    expect(tailSince({ headFiles, reviewedFiles })).toEqual({ lines: 1, files: ["convex/schema.ts"], sensitive: ["the Convex schema (convex/schema.ts)"] });
+  });
+});
+
+describe("tailSince, after review", () => {
+  const at = (name, sha, patch, more = {}) => ({ filename: name, status: "modified", sha, changes: 10, patch, ...more });
+
+  it("counts two swapped lines, which the same lines in another order are", () => {
+    const tail = tailSince({ headFiles: [at("convex/auth.ts", "2", "+mutate()\n+check()")], reviewedFiles: [at("convex/auth.ts", "1", "+check()\n+mutate()")] });
+    expect(tail).toEqual({ lines: 2, files: ["convex/auth.ts"], sensitive: ["auth or permissions (convex/auth.ts)"] });
+  });
+
+  it("counts a changed blob at least once, so a sensitive file never slips through on the same diff lines", () => {
+    const tail = tailSince({ headFiles: [at("convex/schema.ts", "merged", "@@ -9 +9 @@\n+a")], reviewedFiles: [at("convex/schema.ts", "1", "@@ -1 +1 @@\n+a")] });
+    expect(tail).toEqual({ lines: 1, files: ["convex/schema.ts"], sensitive: ["the Convex schema (convex/schema.ts)"] });
+    expect(tailSince({ headFiles: [at("convex/schema.ts", "1", "+a")], reviewedFiles: [at("convex/schema.ts", "1", "+a")] }).lines).toBe(0);
+  });
+
+  it("counts lines without order when the patches are too long to line up", () => {
+    const lines = (prefix, n) => Array.from({ length: n }, (_, i) => `+${prefix}${i}`).join("\n");
+    const tail = tailSince({ headFiles: [at("src/a.ts", "2", `${lines("x", 2100)}\n+new`)], reviewedFiles: [at("src/a.ts", "1", lines("x", 2100))] });
+    expect(tail.lines).toBe(1);
+  });
+
+  it("follows a file renamed out of the code under review", () => {
+    const moved = at("tools/auth.ts", "same", undefined, { status: "renamed", previous_filename: "src/auth.ts", changes: 0 });
+    expect(tailSince({ headFiles: [moved], reviewedFiles: [] })).toEqual({ lines: 1, files: ["tools/auth.ts"], sensitive: ["auth or permissions (src/auth.ts)"] });
+    const outside = at("tools/b.mjs", "same", undefined, { status: "renamed", previous_filename: "scripts/b.mjs", changes: 0 });
+    expect(tailSince({ headFiles: [outside], reviewedFiles: [] }).lines).toBe(0);
+  });
+
+  it("keeps a file sensitive when the fix takes out what made it so", () => {
+    const tail = tailSince({ headFiles: [at("convex/world.ts", "2", "+await archive(id)")], reviewedFiles: [at("convex/world.ts", "1", "+await ctx.db.delete(id)")] });
+    expect(tail.sensitive).toEqual(["data deletion or migration (convex/world.ts)"]);
+    expect(coveringReview({ head: "h", headFiles: [at("convex/world.ts", "2", "+await archive(id)")], reviewed: [{ sha: "r", files: [at("convex/world.ts", "1", "+await ctx.db.delete(id)")] }] })).toBeNull();
+  });
+});
+
+describe("coveringReview, over several reviews", () => {
+  const app = (sha, patch) => ({ filename: "src/a.ts", status: "modified", sha, changes: 10, patch });
+  const schema = (sha, patch) => ({ filename: "convex/schema.ts", status: "modified", sha, changes: 4, patch });
+
+  it("takes an older review that qualifies when the nearest one differs in a sensitive file", () => {
+    const headFiles = [app("a2", "+a\n+b\n+c\n+d\n+e"), schema("s2", "+x\n+y")];
+    const reviewed = [
+      { sha: "newer", files: [app("a2", "+a\n+b\n+c\n+d\n+e"), schema("s1", "+x")] },
+      { sha: "older", files: [app("a1", "+a"), schema("s2", "+x\n+y")] },
+    ];
+    expect(nearestReview({ headFiles, reviewed })?.commit).toBe("newer");
+    expect(coveringReview({ head: "h", headFiles, reviewed })).toEqual({ commit: "older", how: "small change since", lines: 4 });
+  });
+});
+
+describe("nearestReview", () => {
+  const at = (sha, patch) => ({ sha, files: [{ filename: "src/a.ts", status: "modified", sha, changes: 10, patch }] });
+
+  it("picks the reviewed commit the head has moved least from", () => {
+    const headFiles = at("h", "+a\n+b\n+c").files;
+    expect(nearestReview({ headFiles, reviewed: [at("far", "+z"), { sha: "gone", files: null }, at("near", "+a\n+b")] })).toEqual({
+      commit: "near",
+      tail: { lines: 1, files: ["src/a.ts"], sensitive: [] },
+    });
+  });
+
+  it("is null when nothing reviewed can be compared", () => {
+    expect(nearestReview({ headFiles: [], reviewed: [{ sha: "gone", files: null }] })).toBeNull();
+    expect(nearestReview({ headFiles: [], reviewed: [] })).toBeNull();
   });
 });
 
