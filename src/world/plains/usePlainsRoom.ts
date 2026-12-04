@@ -48,7 +48,7 @@ import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./ki
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { effectsOf } from "./fieldEffects";
-import { firstCopy, retryWait, withProfiles } from "./roomWire";
+import { firstCopy, retryWait, roomStalled, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
 const LEAVE_WAIT_MS = 2000;
@@ -183,6 +183,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let roundTrips: number[] = [];
     let lastFrame: number | null = null;
     let ping: ReturnType<typeof setInterval> | null = null;
+    // When this connection was welcomed, last heard a state, and last drew the field: a stall rejoins (roomStalled).
+    let seen: { welcomedAt: number | null; stateAt: number | null; drawnAt: number | null } = { welcomedAt: null, stateAt: null, drawnAt: null };
     const roundTrip = () => (roundTrips.length === 0 ? ROUND_TRIP_MS : [...roundTrips].sort((a, b) => a - b)[Math.floor(roundTrips.length / 2)]);
     let localSwing: LocalSwing = { at: null, lastEnd: 0 };
     let learned: Learned = [];
@@ -460,6 +462,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         drinkReady: local >= readyRef.current && drinkRef.current === null,
         skills: { learned, readyAt, charging: localCharge },
       });
+      seen.drawnAt = local;
     };
 
     const connect = () => {
@@ -494,6 +497,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           setLoot(NO_LOOT);
           setDefeated(null);
           ahead = message.now - local;
+          seen = { welcomedAt: local, stateAt: null, drawnAt: null };
           setStatus("in");
           put(ws, { t: "ping", at: local, ...timing() });
           put(ws, { t: "input", stick: sentStick.current, attack: sentAttack.current, ...timing(), at: local, ...(sentAttack.current && aimFrom ? { from: aimFrom } : {}) });
@@ -517,6 +521,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           setKills((was) => killsAfterSave(was, message.batchKills, message.batchKillsBy));
           setLoot((was) => lootSaved(was, message));
         } else if (you) {
+          seen.stateAt = local;
           ahead = serverAhead(ahead, message.now - local);
           late = keepLate(late, ahead - (message.now - local));
           const fighters = withProfiles(message.fighters, profiles);
@@ -546,6 +551,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           return;
         }
         you = null;
+        seen = { welcomedAt: null, stateAt: null, drawnAt: null };
         own = null;
         heardAt = null;
         shownAhead = null;
@@ -584,6 +590,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     // In the background (or a hidden tab) you leave the room, so snails stop
     // hitting you and nobody sees you standing there; coming back rejoins.
     const appState = AppState.addEventListener("change", (state) => {
+      // Back in front from a pause that drew nothing (iOS's inactive): the quiet spell starts now, not before it.
+      if (state === "active" && seen.welcomedAt !== null) {
+        const now = Date.now();
+        seen = { welcomedAt: seen.welcomedAt, stateAt: now, drawnAt: now };
+      }
       if (state === "background" && !away) {
         away = true;
         if (retry) clearTimeout(retry);
@@ -602,7 +613,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     });
     ping = setInterval(() => {
       const ws = socket.current;
-      if (you && ws && ws.readyState === WebSocket.OPEN) put(ws, { t: "ping", at: Date.now(), ...timing() });
+      if (!you || !ws || ws.readyState !== WebSocket.OPEN) return;
+      // Welcomed, but no field for a while (the room went quiet, or nothing drew): drop this socket and rejoin as after any drop.
+      // Only while the app is in front, where the field draws every frame.
+      if (AppState.currentState === "active" && roomStalled(seen, Date.now())) {
+        ws.close();
+        return;
+      }
+      put(ws, { t: "ping", at: Date.now(), ...timing() });
     }, PING_MS);
     return () => {
       closed = true;

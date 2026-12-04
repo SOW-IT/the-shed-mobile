@@ -24,3 +24,19 @@ export const withProfiles = (fighters: readonly SentFighter[], profiles: Map<str
     const profile = profiles.get(f.id);
     return profile ? [{ ...f, ...profile }] : [];
   });
+
+/** How long the field can go without a state from the room, or without a frame drawn, before the phone rejoins: the room's own SILENT_MS for a quiet phone. */
+export const ROOM_QUIET_MS = 8000;
+
+/**
+ * Whether a welcomed connection has stalled: no state from the room, or no
+ * field drawn from them, for ROOM_QUIET_MS. A rejoin stayed on "Joining the
+ * field…" for over 30 s after its welcome (#767's smoke, 2 of 30 rejoins)
+ * until a reload; this lets the phone rejoin by itself instead.
+ */
+export const roomStalled = (seen: { welcomedAt: number | null; stateAt: number | null; drawnAt: number | null }, now: number) => {
+  if (seen.welcomedAt === null) return false;
+  const heard = Math.max(seen.welcomedAt, seen.stateAt ?? seen.welcomedAt);
+  const drawn = Math.max(seen.welcomedAt, seen.drawnAt ?? seen.welcomedAt);
+  return now - heard > ROOM_QUIET_MS || now - drawn > ROOM_QUIET_MS;
+};
