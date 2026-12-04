@@ -79,7 +79,7 @@ export const codeFingerprint = (files) => {
 /**
  * The most diff lines a PR may change after its last review and stay covered.
  * The usual round of review fixes fits: of the 11 big PRs merged from 30 Nov
- * to 4 Dec 2026 on a push of fixes nobody re-reviewed, the largest was 90
+ * to 4 Dec 2026 on a push of fixes nobody re-reviewed, the largest was 94
  * lines (#670). The two unreviewed tails that needed a follow-up don't:
  * #696 took on 628 lines after its last review (#721), and #716's 67 were
  * in the deploy chain (#742).
