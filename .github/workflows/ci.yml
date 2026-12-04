@@ -77,7 +77,7 @@ jobs:
   # and Expo versions; four test shards; and this one waiting on them), each
   # paying for its own runner, checkout and `npm ci`: about 1.7 min of tests a
   # shard, against the org's 20 jobs at once that six open PRs queued behind
-  # (30 Nov). Every step runs even when one before it failed, so one run
+  # (30 Nov). Every check runs even when one before it failed, so one run
   # reports them all; the job fails if any did.
   ci:
     needs: [main-gate]
@@ -95,28 +95,28 @@ jobs:
       - id: install
         run: npm ci
         timeout-minutes: 6
-      - name: Lint (whole repo, warnings fail)
+      # Lint (whole repo, warnings fail), the Expo versions against the SDK,
+      # knip (no unused files, exports or dependencies) and the typecheck run
+      # in the background while the unit tests run (scripts/ci-alongside.mjs):
+      # the runner has four cores, and one after another they made `ci` the
+      # slowest check on small PRs. Their output is printed by the step after
+      # the tests, one group each.
+      - name: Start lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx eslint . --max-warnings 0 --concurrency auto
-        timeout-minutes: 8
-      - name: Expo dependency versions match the SDK
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        env:
-          EXPO_OFFLINE: "1"
-        run: npx expo install --check
-        timeout-minutes: 3
-      - name: No unused files, exports or dependencies
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx knip
-        timeout-minutes: 5
-      - name: Typecheck
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx tsc --noEmit
-        timeout-minutes: 6
+        run: >-
+          node scripts/ci-alongside.mjs start
+          "npx eslint . --max-warnings 0 --concurrency auto"
+          "EXPO_OFFLINE=1 npx expo install --check"
+          "npx knip"
+          "npx tsc --noEmit"
       - name: Unit tests, with the coverage thresholds
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx vitest run --coverage
         timeout-minutes: 12
+      - name: Lint, Expo versions, knip and typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/ci-alongside.mjs wait
+        timeout-minutes: 10
 
   # What the web jobs below run for this commit, in one job (it was two):
   # the Web sweep's routes and shards (scripts/sweep-plan.mjs) and, on a pull

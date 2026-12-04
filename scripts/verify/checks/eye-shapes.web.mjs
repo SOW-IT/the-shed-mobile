@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -86,14 +87,14 @@ try {
   await page.screenshot({ path: `${OUT}/eyes-saved-reopened.png` });
   console.log(`${count} eye shapes shot.`);
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/eyes-failed.png` }).catch(() => {});
 } finally {
   // Put the account's own eyes back, once, even when a step after the save failed.
   if (savedAt !== null) {
     await restore().then(
       () => console.log(`Tile ${original} saved back.`),
-      (error) => failures.push(`couldn't put the account's own eyes (tile ${original}) back: ${String(error).split("\n")[0]}`)
+      (error) => failures.push(`couldn't put the account's own eyes (tile ${original}) back: ${failureLine(error)}`)
     );
   }
   await browser.close();

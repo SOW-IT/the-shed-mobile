@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { monthsBefore, sydneyDay } from "../../lib/sweepSeedData.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -138,7 +139,7 @@ try {
   expect("cancelling Dara's invite didn't take her off the list", await cancelInvite("Dara Sweep"));
   expect("the group isn't back to the seed's invites", await shown(page.getByText(`${WAITING} waiting to join`)));
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await shot("failed").catch(() => {});
 } finally {
   await browser.close();

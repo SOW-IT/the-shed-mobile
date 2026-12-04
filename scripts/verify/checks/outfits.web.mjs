@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -67,7 +68,7 @@ try {
   await pick("world-editor-shirt-4");
   if (await picker.isVisible()) failures.push("picker: still open after picking a palette colour");
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/outfits-failed.png` }).catch(() => {});
 } finally {
   await browser.close();

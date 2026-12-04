@@ -16,6 +16,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { CHAT_COMINGS_PEOPLE } from "../../lib/sweepSeedData.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -290,7 +291,7 @@ try {
   expect("garden: the cue stayed after going to the newest", !(await neighbour.page.getByTestId("world-chat-new").isVisible()));
   await shot(neighbour, "back-to-newest");
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   if (owner) await shot(owner, "failed").catch(() => {});
   if (neighbour) await shot(neighbour, "failed").catch(() => {});
 } finally {
