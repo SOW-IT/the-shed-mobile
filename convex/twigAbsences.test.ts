@@ -139,6 +139,33 @@ describe("TWIG absence requests", () => {
     expect(review.years).toEqual([2028, 2027, 2026]);
   });
 
+  test("HR sees requests to decide from every staff year it can pick", async () => {
+    const { t } = await setup();
+    // Staff year 2028 starts on 1 Oct 2027.
+    await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-10-11", reason: "Conference" });
+    const decided = await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-10-18", reason: "Trip" });
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: decided, approve: true });
+    const now = got(await asUser(t, HANA).query(api.twigAbsences.toReview, {}));
+    expect(now.year).toBe(2027);
+    expect(now.rows.map((r) => [r.day, r.status])).toEqual([["2027-10-11", "PENDING"]]);
+    const next = got(await asUser(t, HANA).query(api.twigAbsences.toReview, { staffYear: 2028 }));
+    expect(next.rows.map((r) => [r.day, r.status])).toEqual([
+      ["2027-10-11", "PENDING"],
+      ["2027-10-18", "APPROVED"],
+    ]);
+  });
+
+  test("a request the leader replaced can't be decided", async () => {
+    const { t } = await setup();
+    const first = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: first, approve: false });
+    const second = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam, truly" });
+    await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id: first, approve: true })).rejects.toThrow(
+      /newer request/
+    );
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: second, approve: true });
+  });
+
   test("a leader can withdraw a pending request; only their own", async () => {
     const { t } = await setup();
     const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
@@ -195,6 +222,22 @@ describe("TWIG absence requests for an event", () => {
     ).rejects.toThrow(/under 500/);
     await asUser(t, LEE).mutation(api.twigAbsences.withdraw, { id });
     await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(/withdrawn/);
+  });
+});
+
+describe("TWIG absence form choices", () => {
+  test("a TWIG behind hundreds of other events is still offered", async () => {
+    const { t, twig } = await setup();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 520; i++) {
+        const at = Date.UTC(2027, 0, 21, 0, i);
+        await ctx.db.insert("events", { name: `Weekly ${i}`, dateStart: at, dateEnd: at + 60_000, subgroups: [UNSW] });
+      }
+    });
+    await addTwig(t, twig, "TWIG 25 Jan", at7pm(2027, 1, 25), []);
+    const options = got(await asUser(t, LEE).query(api.twigAbsences.options, {}));
+    expect(options.upcoming.map((e) => e.name)).toEqual(["TWIG 25 Jan"]);
+    expect(options.mondays).not.toContain("2027-01-25");
   });
 });
 

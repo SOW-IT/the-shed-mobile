@@ -192,7 +192,11 @@ export const TwigAbsencesPanel = ({ initialView }: { initialView?: string }) => 
   const [picked, setPicked] = useState<string | null>(initialView ?? null);
   const view = isHr && (picked === "review" || !canRequest) ? "review" : "mine";
   const mine = useQuery(api.twigAbsences.mine, viewer && view === "mine" ? {} : "skip");
-  const review = useQuery(api.twigAbsences.toReview, isHr && view === "review" ? {} : "skip");
+  const [staffYear, setStaffYear] = useState<number | null>(null);
+  const review = useQuery(
+    api.twigAbsences.toReview,
+    isHr && view === "review" ? (staffYear === null ? {} : { staffYear }) : "skip"
+  );
   const [open, setOpen] = useState<AbsenceRow | null>(null);
   const forHr = view === "review";
   const rows = forHr ? review?.rows : mine;
@@ -205,7 +209,7 @@ export const TwigAbsencesPanel = ({ initialView }: { initialView?: string }) => 
         icon="calendar-clear-outline"
         empty={
           forHr
-            ? { title: "No requests", message: `Nothing for staff year ${review?.year ?? ""} yet.` }
+            ? { title: "No requests", message: `Nothing to decide, and nothing decided in staff year ${review?.year ?? ""}.` }
             : { title: "No requests", message: "When you can't make a TWIG, ask below." }
         }
         header={
@@ -221,6 +225,13 @@ export const TwigAbsencesPanel = ({ initialView }: { initialView?: string }) => 
               />
             ) : null}
             <About forHr={forHr} />
+            {forHr && review ? (
+              <Segmented
+                segments={review.years.map((y) => ({ key: String(y), label: `Decided ${y}` }))}
+                active={String(review.year)}
+                onChange={(key) => setStaffYear(Number(key))}
+              />
+            ) : null}
           </View>
         }
         renderRow={(row) => <AbsenceListRow row={row} forHr={forHr} onPress={() => setOpen(row)} />}

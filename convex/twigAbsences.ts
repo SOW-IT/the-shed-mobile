@@ -23,6 +23,7 @@ import {
   getDivision,
   getProfile,
   leadsACampus,
+  memoAsync,
   nameOf,
   optionalProfile,
   requireProfile,
@@ -30,7 +31,6 @@ import {
 import { notify } from "./requests";
 
 const MAX_TAGS = 500;
-const MAX_EVENTS_IN_RANGE = 500;
 const MAX_MINE = 200;
 const MAX_REVIEW = 500;
 const MAX_DEPARTMENTS = 200;
@@ -59,21 +59,36 @@ async function twigTagIds(ctx: Ctx) {
   return new Map((await ctx.db.query("attendanceTags").take(MAX_TAGS)).map((t) => [t._id, t]));
 }
 
-const isTwig = (event: Doc<"events">, tags: Awaited<ReturnType<typeof twigTagIds>>) =>
+const isTwig = (event: Doc<"events">, tags: Map<Id<"attendanceTags">, Doc<"attendanceTags">>) =>
   sowModeOf((event.tagIds ?? []).flatMap((id) => tags.get(id) ?? [])) === "twig";
 
-async function twigEventsBetween(ctx: Ctx, from: number, to: number): Promise<Doc<"events">[]> {
-  const tags = await twigTagIds(ctx);
-  const events = await ctx.db
+type Tags = Awaited<ReturnType<typeof twigTagIds>>;
+
+// Every TWIG in a time range. The whole range is read (no cap before the tag
+// filter, which would drop later TWIGs behind other events): the form's range
+// is the widest, 60 days back to a year ahead.
+async function twigEventsBetween(ctx: Ctx, from: number, to: number, tags?: Tags): Promise<Doc<"events">[]> {
+  const known = tags ?? (await twigTagIds(ctx));
+  const twigs: Doc<"events">[] = [];
+  for await (const event of ctx.db
     .query("events")
-    .withIndex("by_dateStart", (q) => q.gte("dateStart", from).lt("dateStart", to))
-    .take(MAX_EVENTS_IN_RANGE);
-  return events.filter((e) => isTwig(e, tags));
+    .withIndex("by_dateStart", (q) => q.gte("dateStart", from).lt("dateStart", to))) {
+    if (isTwig(event, known)) twigs.push(event);
+  }
+  return twigs;
 }
 
-async function twigsOnDay(ctx: Ctx, day: string): Promise<Doc<"events">[]> {
-  const { from, to } = dayWindow(day);
-  return (await twigEventsBetween(ctx, from, to)).filter((e) => sydneyDayKey(e.dateStart) === day);
+// For a list: tags once, each day's TWIGs and each name once, however many
+// rows share them.
+function rowContext(ctx: Ctx, tags: Tags) {
+  return {
+    twigsOnDay: memoAsync(async (day: string) => {
+      const { from, to } = dayWindow(day);
+      return (await twigEventsBetween(ctx, from, to, tags)).filter((e) => sydneyDayKey(e.dateStart) === day);
+    }),
+    event: memoAsync((id: Id<"events">) => ctx.db.get("events", id)),
+    name: memoAsync(async (email: string, year: number) => (await nameOf(ctx, email, year)) ?? email),
+  };
 }
 
 // Every member of the HR division: anyone with an assignment in it (its Head
@@ -212,9 +227,9 @@ const absenceRow = v.object({
   flagged: v.boolean(),
 });
 
-async function toRow(ctx: Ctx, r: Doc<"twigAbsences">) {
-  const event = r.eventId ? await ctx.db.get("events", r.eventId) : null;
-  const twig = event ?? (await twigsOnDay(ctx, r.day))[0] ?? null;
+async function toRow(rc: ReturnType<typeof rowContext>, r: Doc<"twigAbsences">) {
+  const event = r.eventId ? await rc.event(r.eventId) : null;
+  const twig = event ?? (await rc.twigsOnDay(r.day))[0] ?? null;
   return {
     _id: r._id,
     _creationTime: r._creationTime,
@@ -224,9 +239,9 @@ async function toRow(ctx: Ctx, r: Doc<"twigAbsences">) {
     reason: r.reason,
     status: r.status,
     note: r.note ?? null,
-    decidedByName: r.decidedBy ? ((await nameOf(ctx, r.decidedBy, r.staffYear)) ?? r.decidedBy) : null,
+    decidedByName: r.decidedBy ? await rc.name(r.decidedBy, r.staffYear) : null,
     decidedAt: r.decidedAt ?? null,
-    requesterName: (await nameOf(ctx, r.requesterEmail, r.staffYear)) ?? r.requesterEmail,
+    requesterName: await rc.name(r.requesterEmail, r.staffYear),
     requesterEmail: r.requesterEmail,
     flagged: isFlaggedTwigDay(r.day),
   };
@@ -244,11 +259,13 @@ export const mine = query({
       .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", caller.email))
       .order("desc")
       .take(MAX_MINE);
-    return await Promise.all(rows.map((r) => toRow(ctx, r)));
+    const rc = rowContext(ctx, await twigTagIds(ctx));
+    return await Promise.all(rows.map((r) => toRow(rc, r)));
   },
 });
 
-// HR's list for a staff year: pending first (oldest first), then decided.
+// HR's list: every request still to decide, whatever its staff year (soonest
+// TWIG first), then the decided ones of the chosen staff year, latest first.
 export const toReview = query({
   args: { staffYear: v.optional(v.number()) },
   returns: v.union(
@@ -260,19 +277,21 @@ export const toReview = query({
     if (!caller || !(await isHrProfile(ctx, caller.profile))) return null;
     const years = [caller.year + 1, caller.year, caller.year - 1];
     const year = staffYear !== undefined && years.includes(staffYear) ? staffYear : caller.year;
-    const byStatus = (status: Doc<"twigAbsences">["status"]) =>
+    const byStatus = (y: number, status: Doc<"twigAbsences">["status"]) =>
       ctx.db
         .query("twigAbsences")
-        .withIndex("by_staffYear_and_status", (q) => q.eq("staffYear", year).eq("status", status))
+        .withIndex("by_staffYear_and_status", (q) => q.eq("staffYear", y).eq("status", status))
         .take(MAX_REVIEW);
-    const [pending, approved, declined] = await Promise.all([
-      byStatus("PENDING"),
-      byStatus("APPROVED"),
-      byStatus("DECLINED"),
+    const [approved, declined, ...pendingByYear] = await Promise.all([
+      byStatus(year, "APPROVED"),
+      byStatus(year, "DECLINED"),
+      ...years.map((y) => byStatus(y, "PENDING")),
     ]);
+    const pending = pendingByYear.flat();
     const decided = [...approved, ...declined].sort((a, b) => b.day.localeCompare(a.day));
     const rows = [...pending.sort((a, b) => a.day.localeCompare(b.day)), ...decided];
-    return { year, years, rows: await Promise.all(rows.map((r) => toRow(ctx, r))) };
+    const rc = rowContext(ctx, await twigTagIds(ctx));
+    return { year, years, rows: await Promise.all(rows.map((r) => toRow(rc, r))) };
   },
 });
 
@@ -352,6 +371,15 @@ export const decide = mutation({
     const caller = await requireHr(ctx);
     const row = await ctx.db.get("twigAbsences", id);
     if (!row) throw new ConvexError("That request was withdrawn.");
+    // Insights goes by the newest request for a day, so an older one it
+    // replaced can't be decided: the decision would show nowhere.
+    const sameDay = await ctx.db
+      .query("twigAbsences")
+      .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", row.requesterEmail).eq("day", row.day))
+      .take(20);
+    if (sameDay.some((r) => r._creationTime > row._creationTime)) {
+      throw new ConvexError("They asked again for this day. Decide the newer request instead.");
+    }
     const trimmed = note?.trim() ?? "";
     if (trimmed.length > MAX_DECISION_NOTE) {
       throw new ConvexError(`Keep the note under ${MAX_DECISION_NOTE} characters.`);
