@@ -1,4 +1,4 @@
-import { Redirect, useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "convex/react";
 import { staffYearForDate, sydneyCalendarYear } from "../../../shared/flow";
@@ -17,6 +17,7 @@ import { EventsTab } from "@/components/attendance/EventsTab";
 import { MembersTab } from "@/components/attendance/MembersTab";
 import { MetadataTab, type SaveControls } from "@/components/attendance/MetadataTab";
 import { SettingsTab } from "@/components/attendance/SettingsTab";
+import { TwigAbsencesPanel } from "@/components/attendance/TwigAbsences";
 import { ConfirmDialog, FooterAction, FooterIconActions, LoadingState } from "@/components/ui";
 import { PagerScreen, type PagerTab } from "@/components/PagerScreen";
 import { useMergeSuggestions } from "@/components/attendance/MergesTab";
@@ -25,7 +26,10 @@ import { HOME_LINKS } from "@shared/homeContent";
 
 export default function AttendanceScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const router = useRouter();
   const me = useQuery(api.directory.me);
+  const absences = useQuery(api.twigAbsences.viewer);
+  const showAbsences = !!(absences?.canRequest || absences?.isHr);
   const year = me?.year ?? staffYearForDate(new Date());
   const calendarYear = sydneyCalendarYear(new Date());
   const subgroups = useQuery(api.events.subgroups);
@@ -77,6 +81,7 @@ export default function AttendanceScreen() {
       tab === "settings" ||
       tab === "metadata" ||
       tab === "audit" ||
+      tab === "absences" ||
       tab === "events"
     ) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- deep-link tab param
@@ -132,6 +137,17 @@ export default function AttendanceScreen() {
         />
       ),
     });
+    if (absences?.canRequest) {
+      items.push({
+        tabKey: "absences",
+        node: (
+          <FooterAction
+            title="+ Ask to miss a TWIG"
+            onPress={() => router.push("/attendance/twig-absence/new")}
+          />
+        ),
+      });
+    }
     if (!canManage) return items;
     items.push({
       tabKey: "settings",
@@ -180,7 +196,7 @@ export default function AttendanceScreen() {
       ),
     });
     return items;
-  }, [active, subgroup, subgroups, tagsSave, metaSave, canManage, eventFilterCount]);
+  }, [active, subgroup, subgroups, tagsSave, metaSave, canManage, eventFilterCount, absences?.canRequest, router]);
 
   if (me === undefined || subgroups === undefined || metadata === undefined) {
     return <LoadingState />;
@@ -242,6 +258,16 @@ export default function AttendanceScreen() {
         />
       ),
     },
+    ...(showAbsences
+      ? [
+          {
+            key: "absences",
+            label: "Absences",
+            badge: absences?.isHr && absences.waiting > 0 ? absences.waiting : undefined,
+            render: () => <TwigAbsencesPanel />,
+          },
+        ]
+      : []),
     {
       key: "audit",
       label: "Audit",

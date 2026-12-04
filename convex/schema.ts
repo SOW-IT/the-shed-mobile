@@ -1416,6 +1416,27 @@ export default defineSchema({
     detail: v.optional(v.string()),
   }).index("by_grievance", ["grievanceId"]),
 
+  // A campus leader asking to miss a TWIG; the HR division decides.
+  // docs/sow-insights.md, "Absences".
+  twigAbsences: defineTable({
+    requesterEmail: v.string(),
+    // The staff year of `day`, for HR's list.
+    staffYear: v.number(),
+    // The Sydney day of the TWIG, "2027-02-01". A request made before the
+    // TWIG event exists attaches to any TWIG on that day.
+    day: v.string(),
+    eventId: v.optional(v.id("events")),
+    reason: v.string(),
+    status: v.union(v.literal("PENDING"), v.literal("APPROVED"), v.literal("DECLINED")),
+    decidedBy: v.optional(v.string()),
+    decidedAt: v.optional(v.number()),
+    note: v.optional(v.string()),
+  })
+    .index("by_requesterEmail_and_day", ["requesterEmail", "day"])
+    .index("by_day", ["day"])
+    .index("by_eventId", ["eventId"])
+    .index("by_staffYear_and_status", ["staffYear", "status"]),
+
   grievanceRateLimit: defineTable({
     fromEmail: v.string(),
     signedIn: v.boolean(),
