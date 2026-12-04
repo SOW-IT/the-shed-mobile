@@ -166,6 +166,40 @@ describe("TWIG absence requests", () => {
     await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: second, approve: true });
   });
 
+  test("a leader whose profile has no linked member can't ask; Insights couldn't show it", async () => {
+    const { t } = await setup();
+    await t.run((ctx) =>
+      ctx.db.insert("staffProfiles", {
+        email: "nomember@sow.org.au",
+        year: 2027,
+        name: "Nomi Member",
+        assignments: [{ role: "Student Leader", university: UNSW }],
+      })
+    );
+    await expect(
+      asUser(t, "nomember@sow.org.au").mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" })
+    ).rejects.toThrow(/isn't linked to an attendance member/);
+  });
+
+  test("HR's badge counts what its list has to decide, last staff year's included", async () => {
+    const { t } = await setup();
+    await t.run((ctx) =>
+      ctx.db.insert("twigAbsences", {
+        requesterEmail: LEE,
+        staffYear: 2026,
+        day: "2026-09-28",
+        reason: "Late ask",
+        status: "PENDING",
+      })
+    );
+    await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-10-11", reason: "Conference" });
+    expect(got(await asUser(t, HANA).query(api.twigAbsences.viewer, {})).waiting).toBe(2);
+    expect(got(await asUser(t, HANA).query(api.twigAbsences.toReview, {})).rows.map((r) => r.day)).toEqual([
+      "2026-09-28",
+      "2027-10-11",
+    ]);
+  });
+
   test("a leader can withdraw a pending request; only their own", async () => {
     const { t } = await setup();
     const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
@@ -178,6 +212,11 @@ describe("TWIG absence requests", () => {
     const { t, twig, uma } = await setup();
     const options = got(await asUser(t, LEE).query(api.twigAbsences.options, {}));
     expect(options.mondays[0]).toBe("2027-01-25");
+    // The app sends its Sydney day, so the choices move on at midnight.
+    const monday = got(await asUser(t, LEE).query(api.twigAbsences.options, { today: "2027-01-25" }));
+    expect([monday.today, monday.mondays[0]]).toEqual(["2027-01-25", "2027-01-25"]);
+    const junk = got(await asUser(t, LEE).query(api.twigAbsences.options, { today: "soon" }));
+    expect(junk.today).toBe("2027-01-20");
     const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-01-25", reason: "Camp" });
     expect(got(await asUser(t, LEE).query(api.twigAbsences.mine, {}))[0].twigName).toBeNull();
 

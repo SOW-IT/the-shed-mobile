@@ -28,6 +28,8 @@ import {
 } from "@/components/ui";
 import { spacing, typography } from "@/theme";
 import { backOr } from "@/lib/goBack";
+import { useMinuteTick } from "@/hooks/useMinuteTick";
+import { sydneyToday } from "@shared/forms";
 
 type Choice = { day: string; eventId?: Id<"events"> } | null;
 
@@ -36,7 +38,9 @@ const OTHER = "other";
 export default function NewTwigAbsenceScreen() {
   const router = useRouter();
   const viewer = useQuery(api.twigAbsences.viewer);
-  const options = useQuery(api.twigAbsences.options);
+  // Re-read each minute, so the choices move on at Sydney midnight.
+  useMinuteTick();
+  const options = useQuery(api.twigAbsences.options, { today: sydneyToday() });
   const submit = useMutation(api.twigAbsences.submit);
   const [choice, setChoice] = useState<Choice>(null);
   const [otherPicked, setOtherPicked] = useState(false);

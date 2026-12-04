@@ -270,7 +270,7 @@ function buildTwigAbsenceBlocks(twigs: TwigAttendance[], people: SowPeople, year
       groups: groupsOf(["flagged"]),
       preview: FOLLOW_UP_PREVIEW,
       emptyText: anyFlagYear
-        ? "Every campus leader came, or had approved leave."
+        ? "No absences without leave are flagged."
         : "Flagging starts with the first TWIG of 2027.",
     },
     {

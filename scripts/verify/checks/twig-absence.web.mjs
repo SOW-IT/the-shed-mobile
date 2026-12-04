@@ -4,10 +4,12 @@
 // week with a roll that the campus leader missed. Then, as the leader: the
 // Absences list, the form (next Monday, a reason), and the request waiting
 // for HR. As HR: the request to review, its sheet, and Approve. As the admin:
-// Insights → TWIG's Absences section. Pending requests the leader left from an
-// earlier run are withdrawn first, so the check runs again on the same seed.
+// Insights → TWIG's Absences section. Cleanup puts the seed back, even after
+// a failed step: the requests, the TWIG and its member go, and the tag, HR
+// profile, department and division go when the check made them.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -56,33 +58,68 @@ const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
 
-// --- Setup -----------------------------------------------------------------
-run("admin:upsertDivision", { year, name: "Human Resources" }, admin);
-run("admin:upsertDepartment", { year, name: "People and Culture", division: "Human Resources" }, admin);
-run("admin:setStaffProfile", { year, email: HR, roles: ["Staff"], department: "People and Culture" }, admin);
+// --- Setup (undone in cleanup) ----------------------------------------------
+const structure = run("directory:yearStructure", { year }, admin);
+const hadDivision = structure.divisions.some((d) => d.name === "Human Resources");
+const hadDepartment = structure.departments.some((d) => d.name === "People and Culture");
 const tagsOf = () => run("attendanceTags:list", {}, admin);
-if (!tagsOf().some((t) => t.name === "TWIG" && (t.list ?? "events") === "events")) {
-  run("attendanceTags:saveAll", { tags: [{ name: "TWIG", list: "events" }], deleteIds: [] }, admin);
-}
-const twig = tagsOf().find((t) => t.name === "TWIG" && (t.list ?? "events") === "events");
-// Once per seed: a repeat run finds last week's TWIG in the form's options.
-if (!(run("twigAbsences:options", {}, leader)?.recent ?? []).some((e) => e.name === "Sweep TWIG")) {
+const isTwigTag = (t) => t.name === "TWIG" && (t.list ?? "events") === "events";
+const hadTag = tagsOf().some(isTwigTag);
+const created = { eventId: null, memberId: null };
+let monday;
+
+const cleanUp = () => {
+  const undo = (what, step) => {
+    try {
+      step();
+    } catch (error) {
+      failures.push(`cleanup: ${what}: ${String(error).split("\n")[0]}`);
+    }
+  };
+  // Only this check writes TWIG absences on the seed: empty the table.
+  undo("absence requests", () => {
+    const dir = mkdtempSync(join(tmpdir(), "twig-absence-"));
+    const file = join(dir, "twigAbsences.jsonl");
+    writeFileSync(file, "");
+    try {
+      execFileSync("npx", ["convex", "import", "--table", "twigAbsences", "--replace", "--yes", file, "--env-file", ENV_FILE], {
+        cwd: ROOT,
+        stdio: ["ignore", "ignore", "inherit"],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  if (created.eventId) undo("the TWIG", () => run("events:remove", { eventId: created.eventId }, admin));
+  if (created.memberId) undo("its member", () => run("attendanceMembers:remove", { memberId: created.memberId }, admin));
+  if (!hadTag) {
+    undo("the TWIG tag", () => {
+      const tag = tagsOf().find(isTwigTag);
+      if (tag) run("attendanceTags:saveAll", { tags: [], deleteIds: [tag._id] }, admin);
+    });
+  }
+  undo("the HR profile", () => run("admin:removeStaffProfile", { email: HR, year }, admin));
+  if (!hadDepartment) undo("People and Culture", () => run("admin:removeDepartment", { year, name: "People and Culture" }, admin));
+  if (!hadDivision) undo("Human Resources", () => run("admin:removeDivision", { year, name: "Human Resources" }, admin));
+};
+
+const setUp = () => {
+  run("admin:upsertDivision", { year, name: "Human Resources" }, admin);
+  run("admin:upsertDepartment", { year, name: "People and Culture", division: "Human Resources" }, admin);
+  run("admin:setStaffProfile", { year, email: HR, roles: ["Staff"], department: "People and Culture" }, admin);
+  if (!hadTag) run("attendanceTags:saveAll", { tags: [{ name: "TWIG", list: "events" }], deleteIds: [] }, admin);
+  const twig = tagsOf().find(isTwigTag);
   const lastWeek = Date.now() - 7 * DAY;
-  const eventId = run(
+  created.eventId = run(
     "events:create",
     { name: "Sweep TWIG", dateStart: lastWeek, dateEnd: lastWeek + 2 * HOUR, subgroups: ["SOW"], tagIds: [twig._id] },
     admin
   );
-  const memberId = run("attendanceMembers:create", { name: "Twig Sweep" }, admin);
-  run("attendance:signIn", { eventId, memberId }, admin);
-}
-const mine = run("twigAbsences:mine", {}, leader) ?? [];
-for (const row of mine) {
-  if (row.status === "PENDING") run("twigAbsences:withdraw", { id: row._id }, leader);
-}
-// The first offered Monday the leader hasn't had approved on an earlier run.
-const asked = new Set(mine.filter((r) => r.status === "APPROVED").map((r) => r.day));
-const monday = (run("twigAbsences:options", {}, leader)?.mondays ?? []).find((day) => !asked.has(day));
+  created.memberId = run("attendanceMembers:create", { name: "Twig Sweep" }, admin);
+  run("attendance:signIn", { eventId: created.eventId, memberId: created.memberId }, admin);
+  monday = (run("twigAbsences:options", {}, leader)?.mondays ?? [])[0];
+};
+
 // "Mon 14 Dec 2026", as the form labels it.
 const dayLabel = (day) => {
   const date = new Date(`${day}T00:00:00Z`);
@@ -116,6 +153,7 @@ const signIn = async (email) => {
 };
 
 try {
+  setUp();
   // The leader: Attendance → Absences, then the form.
   await signIn(leader);
   await page.goto(`${BASE}/attendance?tab=absences`);
@@ -164,6 +202,7 @@ try {
   await page?.screenshot().then((png) => writeFileSync(`${OUT}/twig-absence-failed.png`, png)).catch(() => {});
 } finally {
   await browser.close();
+  cleanUp();
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);

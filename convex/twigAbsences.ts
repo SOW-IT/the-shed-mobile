@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { departmentsOf, divisionsOf } from "../shared/flow";
-import { sydneyDayKey } from "../shared/calendar";
+import { parseDayKey, sydneyDayKey } from "../shared/calendar";
 import { sydneyToday } from "../shared/forms";
 import { sowModeOf } from "../shared/sowInsights";
 import {
@@ -131,6 +131,17 @@ async function hrEmails(ctx: Ctx, year: number): Promise<string[]> {
   return [...emails].sort();
 }
 
+// The staff years HR can pick in its list; requests to decide come from all of them.
+const reviewYears = (year: number) => [year + 1, year, year - 1];
+
+// The newest request a leader made for a day: the one Insights goes by.
+const newestFor = (ctx: Ctx, email: string, day: string) =>
+  ctx.db
+    .query("twigAbsences")
+    .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", email).eq("day", day))
+    .order("desc")
+    .first();
+
 async function requireHr(ctx: Ctx) {
   const caller = await requireProfile(ctx);
   if (!(await isHrProfile(ctx, caller.profile))) {
@@ -157,7 +168,7 @@ export const viewer = query({
     const isHr = await isHrProfile(ctx, caller.profile);
     let waiting = 0;
     if (isHr) {
-      for (const year of [caller.year, caller.year + 1]) {
+      for (const year of reviewYears(caller.year)) {
         waiting += (
           await ctx.db
             .query("twigAbsences")
@@ -175,7 +186,9 @@ const twigOption = v.object({ eventId: v.id("events"), name: v.string(), day: v.
 // What the form offers: TWIG events from the last few weeks (sick on the day)
 // and coming up, and the next Mondays with no TWIG event yet.
 export const options = query({
-  args: {},
+  // The client's Sydney day, so the choices move on at midnight without a
+  // clock read in the query. Older apps send none: the server's day.
+  args: { today: v.optional(v.string()) },
   returns: v.union(
     v.null(),
     v.object({
@@ -187,11 +200,10 @@ export const options = query({
       mondays: v.array(v.string()),
     })
   ),
-  handler: async (ctx) => {
+  handler: async (ctx, args) => {
     const caller = await optionalProfile(ctx);
     if (!caller) return null;
-    const now = Date.now();
-    const today = sydneyToday(new Date(now));
+    const today = (args.today && parseDayKey(args.today)) || sydneyToday(new Date());
     const earliest = addDays(today, -ABSENCE_PAST_DAYS);
     const latest = addDays(today, ABSENCE_FUTURE_DAYS);
     const events = await twigEventsBetween(ctx, dayWindow(earliest).from, dayWindow(latest).to);
@@ -275,7 +287,7 @@ export const toReview = query({
   handler: async (ctx, { staffYear }) => {
     const caller = await optionalProfile(ctx);
     if (!caller || !(await isHrProfile(ctx, caller.profile))) return null;
-    const years = [caller.year + 1, caller.year, caller.year - 1];
+    const years = reviewYears(caller.year);
     const year = staffYear !== undefined && years.includes(staffYear) ? staffYear : caller.year;
     const byStatus = (y: number, status: Doc<"twigAbsences">["status"]) =>
       ctx.db
@@ -315,13 +327,13 @@ export const submit = mutation({
     if (!leadsACampus(profile)) {
       throw new ConvexError("Only campus leaders ask for TWIG absences.");
     }
-    const existing = await ctx.db
-      .query("twigAbsences")
-      .withIndex("by_requesterEmail_and_day", (q) =>
-        q.eq("requesterEmail", caller.email).eq("day", day)
-      )
-      .take(20);
-    if (existing.some((r) => r.status !== "DECLINED")) {
+    if (!profile.memberId) {
+      // Insights counts leaders by their member: a request from a profile
+      // without one would show nowhere.
+      throw new ConvexError("Your staff profile isn't linked to an attendance member yet. Ask an admin to link it, then ask again.");
+    }
+    const newest = await newestFor(ctx, caller.email, day);
+    if (newest && newest.status !== "DECLINED") {
       throw new ConvexError(`You've already asked to miss the TWIG on ${absenceDayLabel(day)}.`);
     }
     const staffYear = staffYearOfDay(day);
@@ -373,11 +385,7 @@ export const decide = mutation({
     if (!row) throw new ConvexError("That request was withdrawn.");
     // Insights goes by the newest request for a day, so an older one it
     // replaced can't be decided: the decision would show nowhere.
-    const sameDay = await ctx.db
-      .query("twigAbsences")
-      .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", row.requesterEmail).eq("day", row.day))
-      .take(20);
-    if (sameDay.some((r) => r._creationTime > row._creationTime)) {
+    if ((await newestFor(ctx, row.requesterEmail, row.day))?._id !== row._id) {
       throw new ConvexError("They asked again for this day. Decide the newer request instead.");
     }
     const trimmed = note?.trim() ?? "";

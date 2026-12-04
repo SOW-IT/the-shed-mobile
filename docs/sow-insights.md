@@ -81,13 +81,18 @@ the **Human Resources** division approves or declines it. Code:
   year). They pick a TWIG event from the last 60 days or the next year, one of
   the next six Mondays that has no TWIG event yet, or another day, and give a
   reason. One request per day, unless HR declined the last one. A pending
-  request can be withdrawn.
+  request can be withdrawn. A leader whose staff profile isn't linked to an
+  attendance member can't ask (Insights couldn't show it). HR's list holds
+  every request still to decide from last, this and next staff year, and the
+  decided ones of the staff year picked.
 - **A day without an event**: the request keeps the Sydney day. Any TWIG
   event later created on that day picks it up (matched on read, so nothing
   needs to run when the event is made).
 - **Deciding**: every member of the HR division: an assignment in it (its
   Head of Division), in one of its departments (People and Culture, Training
-  and Development), or its named head. A decision can be changed later. Only
+  and Development), or its named head. A decision can be changed later,
+  except on a request the leader has since replaced with a newer one for the
+  same day: Insights goes by the newest, so only that one can be decided. Only
   HR and the requester see the reason. The division's name is locked against
   renaming in Admin, as Chaplaincy is.
 - **Notifications**: each HR member gets an in-app and push notification for

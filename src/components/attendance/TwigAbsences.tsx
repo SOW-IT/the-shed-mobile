@@ -74,7 +74,19 @@ const AbsenceListRow = ({ row, forHr, onPress }: { row: AbsenceRow; forHr: boole
   );
 };
 
-const AbsenceSheet = ({ row, forHr, onClose }: { row: AbsenceRow | null; forHr: boolean; onClose: () => void }) => {
+// Keyed by its request in the list below, so a sheet's note, error and busy
+// state belong to that request alone. onClose names the request, so a
+// decision that finishes after HR moved on to another request leaves that
+// one's sheet open.
+const AbsenceSheet = ({
+  row,
+  forHr,
+  onClose,
+}: {
+  row: AbsenceRow | null;
+  forHr: boolean;
+  onClose: (id: AbsenceRow["_id"] | undefined) => void;
+}) => {
   const decide = useMutation(api.twigAbsences.decide);
   const withdraw = useMutation(api.twigAbsences.withdraw);
   const [note, setNote] = useState("");
@@ -84,7 +96,7 @@ const AbsenceSheet = ({ row, forHr, onClose }: { row: AbsenceRow | null; forHr: 
   const close = () => {
     setNote("");
     setError(null);
-    onClose();
+    onClose(row?._id);
   };
   const run = async (action: () => Promise<unknown>) => {
     if (busy) return;
@@ -236,7 +248,12 @@ export const TwigAbsencesPanel = ({ initialView }: { initialView?: string }) => 
         }
         renderRow={(row) => <AbsenceListRow row={row} forHr={forHr} onPress={() => setOpen(row)} />}
       />
-      <AbsenceSheet row={live} forHr={forHr} onClose={() => setOpen(null)} />
+      <AbsenceSheet
+        key={live?._id ?? "none"}
+        row={live}
+        forHr={forHr}
+        onClose={(id) => setOpen((shown) => (shown?._id === id ? null : shown))}
+      />
     </>
   );
 };
