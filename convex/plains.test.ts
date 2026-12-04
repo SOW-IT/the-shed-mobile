@@ -38,7 +38,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean };
+type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -612,6 +612,20 @@ describe("quests", () => {
     const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
     expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([[3, "snail-trouble"]]);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
+  });
+
+  test("kills waiting in the room's batch when you accept a quest don't count towards it; the ones after do", async () => {
+    const { anna, save } = await inThePlains();
+    const before = Date.now() - 30_000;
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    const after = Date.now() + 1_000;
+    later(60_000);
+    const times = [...Array<number>(12).fill(before), after, after];
+    await save({ ...claim(1, { exp: 28, kills: 14 }), killsBy: { "green-snail": 14 }, killedAt: { "green-snail": times } });
+    expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]).toEqual(expect.objectContaining({ kills: 2 }));
+    expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]?.doneAt).toBeUndefined();
+    later(60_000);
+    await expect(save({ ...claim(2, { exp: 2, kills: 1 }), killedAt: { "green-snail": [after, after] } })).rejects.toThrow(/doesn't add up/);
   });
 
   test("a finished quest pays its EXP, and its follow-up opens only then and pays three times the coins", async () => {

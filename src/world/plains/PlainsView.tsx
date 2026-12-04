@@ -229,7 +229,15 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const typing = (event: KeyboardEvent) => event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName));
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
-      if (SKILL_KEYS.includes(key) && !typing(event)) {
+      // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
+      if (typing(event)) {
+        if (held.size > 0) {
+          held.clear();
+          apply();
+        }
+        return;
+      }
+      if (SKILL_KEYS.includes(key)) {
         if (event.repeat) return;
         heldSkills.add(key);
         setSkillHeld(key);
@@ -250,7 +258,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
         if (skill) releaseSkill(skill);
       }
-      if (key in KEYS || key === " ") event.preventDefault();
+      if (held.has(key)) event.preventDefault();
       held.delete(key);
       apply();
     };
@@ -1241,6 +1249,10 @@ const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap;
           const at = dot(m.x, m.z);
           return <View key={m.id} style={[styles.dotMonster, { left: at.left - 3, top: at.top - 3 }]} />;
         })}
+        {view.others.map((f) => {
+          const at = dot(f.x, f.z);
+          return <View key={f.id} style={[styles.dotOther, { left: at.left - 4, top: at.top - 4 }]} />;
+        })}
         {(() => {
           const at = dot(me.x, me.z);
           return <View style={[styles.dotMe, { left: at.left - 5, top: at.top - 5 }]} />;
@@ -1335,6 +1347,7 @@ const styles = StyleSheet.create({
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },
   dotMonster: { position: "absolute", width: 6, height: 6, borderRadius: 3, backgroundColor: colours.hp },
+  dotOther: { position: "absolute", width: 8, height: 8, borderRadius: 4, backgroundColor: hud.card, borderWidth: 1.5, borderColor: garden.ink },
   dotMe: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colours.exp, borderWidth: 1.5, borderColor: garden.ink },
 });
 

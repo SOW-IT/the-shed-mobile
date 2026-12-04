@@ -19,6 +19,17 @@ const signedBody = async (req: Request): Promise<Record<string, unknown> | null>
 
 const isCount = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
 
+/** Each kind's kill times, or null when the body's are malformed. */
+const killTimesOf = (times: unknown) => {
+  if (typeof times !== "object" || times === null) return null;
+  const counted: Record<string, number[]> = {};
+  for (const [kind, list] of Object.entries(times)) {
+    if (!Array.isArray(list) || !list.every(isCount)) return null;
+    counted[kind] = list;
+  }
+  return counted;
+};
+
 const spoilsOf = (spoils: unknown) => {
   if (typeof spoils !== "object" || spoils === null) return null;
   const counts: Record<string, number> = {};
@@ -55,10 +66,11 @@ export const milestone = httpAction(async (ctx, req) => {
   const gear = body.gear === undefined ? {} : spoilsOf(body.gear);
   const potions = body.potions === undefined ? {} : spoilsOf(body.potions);
   const killsBy = body.killsBy === undefined ? undefined : spoilsOf(body.killsBy);
-  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear || !potions || killsBy === null || (hp !== undefined && !isCount(hp)) || (visit !== undefined && !isCount(visit))) {
+  const killedAt = body.killedAt === undefined ? undefined : killTimesOf(body.killedAt);
+  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear || !potions || killsBy === null || killedAt === null || (hp !== undefined && !isCount(hp)) || (visit !== undefined && !isCount(visit))) {
     return json({ error: "bad request" }, 400);
   }
-  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, ...(visit === undefined ? {} : { visit }), batch, exp, kills, ...(killsBy ? { killsBy } : {}), spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}),
+  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, ...(visit === undefined ? {} : { visit }), batch, exp, kills, ...(killsBy ? { killsBy } : {}), ...(killedAt ? { killedAt } : {}), spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}),
       ...(Object.keys(potions).length > 0 ? { potions } : {}),
       ...(hp === undefined ? {} : { hp }),
       died, fled: fled === true }));

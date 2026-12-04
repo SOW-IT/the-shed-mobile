@@ -51,6 +51,9 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/milestone", milestone)).body).toMatchObject({ batch: 1, exp: 2 });
     expect((await post(t, "/plains/milestone", { ...milestone, visit: 4 })).body).toBeNull();
     expect((await post(t, "/plains/milestone", { ...milestone, visit: "one" })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, killedAt: { "green-snail": ["soon"] } })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, killedAt: "soon" })).status).toBe(400);
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, killsBy: { "green-snail": 1 }, killedAt: { "green-snail": [Date.now()] } })).body).toMatchObject({ batch: 2 });
   });
 
   test("production keeps The Plains closed: no one gets there, and the room can't let anyone in", async () => {

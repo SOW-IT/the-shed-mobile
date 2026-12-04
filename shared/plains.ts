@@ -1116,7 +1116,8 @@ export const advance = (field: Field, until: number): FieldEvent[] => {
 export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((p) => Math.hypot(p.x - at.x, p.z - at.z) < PORTAL_REACH) ?? null;
 
 export type Kills = Partial<Record<MonsterKind, number>>;
-export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean };
+export type KillTimes = Partial<Record<MonsterKind, number[]>>;
+export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;
@@ -1187,6 +1188,13 @@ export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me
     else if (event.kind === "level" && event.fighter === me) next = { ...next, levelled: true };
     else if (event.kind === "died" && event.fighter === me) next = { ...next, died: true };
   }
+  return next;
+};
+
+/** Adds the time of each of `me`'s kills in these events, by kind. */
+export const killTimesAfter = (times: KillTimes, events: readonly FieldEvent[], me: string, now: number): KillTimes => {
+  let next = times;
+  for (const event of events) if (event.kind === "kill" && event.exp[me] !== undefined) next = { ...next, [event.monsterKind]: [...(next[event.monsterKind] ?? []), now] };
   return next;
 };
 
@@ -1267,16 +1275,28 @@ export const questProgressText = (id: QuestId, progress: Kills) =>
     .map(([kind, count]) => `${progress[kind] ?? 0} / ${count} ${MONSTERS[kind].plural}`)
     .join(", ");
 
-export const questsAfterKills = (quests: Quests, killsBy: Kills, now: number) => {
+/**
+ * Counts a save's kills towards each quest taken. With the kills' times
+ * (rooms since #764), only those after the quest was accepted count, so kills
+ * waiting in the room's batch when you accept don't finish it (Greptile on #764).
+ */
+export const questsAfterKills = (quests: Quests, killsBy: Kills, now: number, killedAt?: KillTimes) => {
   const next: Quests = { ...quests };
   const finished: QuestId[] = [];
   for (const id of QUEST_IDS) {
     const quest = next[id];
     const targets = questTargets(id);
-    if (!quest || quest.doneAt !== undefined || !targets.some(([kind]) => (killsBy[kind] ?? 0) > 0)) continue;
+    if (!quest || quest.doneAt !== undefined) continue;
+    const since = quest.acceptedAt;
+    const counts = (kind: MonsterKind) => {
+      const all = Math.max(0, killsBy[kind] ?? 0);
+      const times = killedAt?.[kind];
+      return times === undefined ? all : Math.min(all, times.filter((at) => at >= since).length);
+    };
+    if (!targets.some(([kind]) => counts(kind) > 0)) continue;
     const had = questKillsOf(id, quest);
     const progress: Kills = {};
-    for (const [kind, count] of targets) progress[kind] = Math.min(count, (had[kind] ?? 0) + Math.max(0, killsBy[kind] ?? 0));
+    for (const [kind, count] of targets) progress[kind] = Math.min(count, (had[kind] ?? 0) + counts(kind));
     const total = progressTotal(progress);
     const done = targets.every(([kind, count]) => (progress[kind] ?? 0) >= count);
     const counted: QuestState = { ...quest, kills: total, ...(targets.length > 1 ? { killsBy: progress } : {}) };

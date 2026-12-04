@@ -37,7 +37,10 @@ const shown = v.object({
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 
 const claimIsValid = (claim: Claim) =>
-  Number.isSafeInteger(claim.batch) && claim.batch > 0 && [claim.exp, claim.kills, claim.hp, ...Object.values(claim.spoils)].every((n) => n === undefined || Number.isFinite(n));
+  Number.isSafeInteger(claim.batch) &&
+  claim.batch > 0 &&
+  [claim.exp, claim.kills, claim.hp, ...Object.values(claim.spoils)].every((n) => n === undefined || Number.isFinite(n)) &&
+  Object.values(claim.killedAt ?? {}).every((times) => times === undefined || (times.length <= claim.kills && times.every(Number.isFinite)));
 
 export const mine = query({
   args: {},
@@ -86,7 +89,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
-  const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, now);
+  const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, now, claim.killedAt);
   let progress = { level: after.level, exp: after.exp };
   for (const id of progressed.finished) {
     await awardQuest(ctx, email, id, QUESTS[id].coins, now);
@@ -123,6 +126,7 @@ const claimArgs = {
   exp: v.number(),
   kills: v.number(),
   killsBy: v.optional(v.record(v.string(), v.number())),
+  killedAt: v.optional(v.record(v.string(), v.array(v.number()))),
   spoils: v.record(v.string(), v.number()),
   gear: v.optional(v.record(v.string(), v.number())),
   potions: v.optional(v.record(v.string(), v.number())),

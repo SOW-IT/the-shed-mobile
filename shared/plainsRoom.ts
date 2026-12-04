@@ -12,6 +12,7 @@ import {
   newField,
   newFighter,
   NOTHING_PENDING,
+  killTimesAfter,
   pendingAfter,
   potionsDrunk,
   removeFighter,
@@ -30,6 +31,7 @@ import {
   type Kills,
   type Fighter,
   type Monster,
+  type MonsterKind,
   type Pending,
   type PlainsMap,
 } from "./plains";
@@ -126,6 +128,8 @@ type Player = {
   visitFrom: number;
   skillsAt: number;
   skillsDue?: boolean;
+  /** When each kill in the batch being built happened, by kind: a quest counts only kills after it was accepted. */
+  killedAt: Partial<Record<MonsterKind, number[]>>;
   visit?: number;
   /** When the room last heard anything from this phone. */
   heardAt: number;
@@ -252,7 +256,9 @@ export class PlainsRoom<Conn> {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
       this.flush(player, true);
       this.drop(conn);
-      this.deps.close(conn, "left");
+      // The phone travels once its socket closes, and the next map's room reads the profile:
+      // close only after this last save has landed, so it reads the HP and potions just saved.
+      void this.saving.then(() => this.deps.close(conn, "left"));
     }
   }
 
@@ -302,7 +308,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, heardAt: now, ack: null, known: new Map<string, string>() };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>() };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
@@ -385,7 +391,8 @@ export class PlainsRoom<Conn> {
     }
     for (const [conn, player] of [...this.players]) {
       if (now - player.heardAt < SILENT_MS) continue;
-      this.flush(player);
+      // The same final save as a socket closing, so HP lost before the silence is kept.
+      this.flush(player, true);
       this.drop(conn);
       this.deps.close(conn, "silent");
     }
@@ -396,7 +403,10 @@ export class PlainsRoom<Conn> {
     this.events.push(...events);
     for (const [conn, player] of this.players) {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
-      if (events.length > 0) player.pending = pendingAfter(player.pending, events, player.id);
+      if (events.length > 0) {
+        player.pending = pendingAfter(player.pending, events, player.id);
+        player.killedAt = killTimesAfter(player.killedAt, events, player.id, now);
+      }
       if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }
     this.steps += 1;
@@ -457,14 +467,16 @@ export class PlainsRoom<Conn> {
     player.unsent = [];
     for (const sent of resend) this.send(player, sent);
     if (!fresh) return;
+    const killedAt = player.killedAt;
     player.pending = NOTHING_PENDING;
+    player.killedAt = {};
     player.batch += 1;
     const sent: Claim = {
       ...(player.visit === undefined ? {} : { visit: player.visit }),
       batch: player.batch,
       exp: claim.exp,
       kills: claim.kills,
-      ...(claim.kills > 0 ? { killsBy: claim.killsBy } : {}),
+      ...(claim.kills > 0 ? { killsBy: claim.killsBy, killedAt } : {}),
       spoils: claim.spoils,
       died: claim.died,
       fled: claim.fled,

@@ -107,7 +107,8 @@ const crossMapsWhileTheOldSaveIsInFlight = async (admit: Admit) => {
   await plains1.enter("phone", userId);
   await plains1.killOne("phone", userId);
   await plains1.room.message("phone", JSON.stringify({ t: "leave", fled: false }));
-  expect(plains1.closed).toEqual([{ conn: "phone", reason: "left" }]);
+  // The room keeps the socket open until that last save lands (Greptile on #764); this phone gave up waiting and went on anyway.
+  expect(plains1.closed).toEqual([]);
   await asUser(t, ANNA).mutation(api.world.travel, { to: "plains2" });
   const plains2 = copyOf(t, "plains2", admit);
   await plains2.enter("phone", userId);
@@ -116,6 +117,7 @@ const crossMapsWhileTheOldSaveIsInFlight = async (admit: Admit) => {
   await plains2.room.settled;
   land();
   await plains1.room.settled;
+  expect(plains1.closed).toEqual([{ conn: "phone", reason: "left" }]);
   return t;
 };
 

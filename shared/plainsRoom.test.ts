@@ -543,6 +543,8 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "leave", fled: true }));
     await room.settled;
     expect(saves.at(-1)?.claim.killsBy).toEqual({ "green-snail": 1 });
+    // Each kill carries when it happened, so Convex counts towards a quest only the kills after it was accepted.
+    expect(saves.at(-1)?.claim.killedAt).toEqual({ "green-snail": [expect.any(Number)] });
     await join("a2", "a");
     down.now = false;
     step(10_000 / STEP_MS);
@@ -624,10 +626,12 @@ describe("the map room", () => {
     expect(room.people).toBe(1);
   });
 
-  test("a phone the room stops hearing from is dropped and its kills saved, so nobody fights a ghost", async () => {
-    const { room, join, step, closed, quiet, field } = setup();
+  test("a phone the room stops hearing from is dropped and its kills and HP saved, so nobody fights a ghost", async () => {
+    const { room, join, step, closed, quiet, field, saves } = setup();
     await join("a");
     await join("b");
+    field().fighters.b.hp -= 5;
+    const hp = field().fighters.b.hp;
     quiet.add("b");
     step(SILENT_MS / STEP_MS - 1);
     expect(room.people).toBe(2);
@@ -635,6 +639,8 @@ describe("the map room", () => {
     expect(closed).toEqual([{ conn: "b", reason: "silent" }]);
     expect(room.people).toBe(1);
     expect(field().fighters.b).toBeUndefined();
+    await room.settled;
+    expect(saves.filter((s) => s.userId === "b").map((s) => s.claim.hp)).toEqual([hp]);
   });
 
   test("each phone gets a name and look once, then positions only, rounded to a hundredth", async () => {
