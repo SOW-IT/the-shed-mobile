@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
 import { SPOIL_ART } from "./plainsArt";
-import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId } from "@shared/plainsGear";
+import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId } from "@shared/plainsGear";
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
@@ -56,6 +56,20 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     }
   };
   const working = busy || equip.busy;
+  const [asking, setAsking] = useState<Asking | null>(null);
+  // From CONFIRM_FROM_COINS a purchase asks first, in the shop itself.
+  const buy = (item: Asking) => (needsConfirm(item.price) ? setAsking(item) : void run(item.buy));
+  const confirm = asking ? (
+    <BuyConfirm
+      asking={asking}
+      balance={balance}
+      onBuy={() => {
+        setAsking(null);
+        void run(asking.buy);
+      }}
+      onCancel={() => setAsking(null)}
+    />
+  ) : null;
   const shownError = error ?? equip.error;
 
   if (tab === "potions") {
@@ -67,7 +81,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
       return (
         <TapBox
           key={packs}
-          onPress={() => void run(async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs })).held}.`)}
+          onPress={() => buy({ name: `${count} ${POTIONS[id].name.toLowerCase()}s`, price: cost, art: <PotionIcon potion={id} size={44} />, buy: async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs })).held}.` })}
           disabled={blocked}
           accessibilityRole="button"
           accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}s for ${cost} coin${cost === 1 ? "" : "s"}`}
@@ -112,6 +126,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
             </Text>
           </View>
         ) : null}
+        {confirm}
       </>
     );
   }
@@ -243,7 +258,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     const short = balance < GEAR[id].price;
     return (
       <TapBox
-        onPress={() => void run(async () => (await buyGear({ item: id }), `${GEAR[id].name} bought.`))}
+        onPress={() => buy({ name: GEAR[id].name, price: GEAR[id].price, art: <GearThumb item={id} size={44} />, buy: async () => (await buyGear({ item: id }), `${GEAR[id].name} bought.`) })}
         disabled={working || short}
         accessibilityRole="button"
         accessibilityLabel={`Buy the ${GEAR[id].name} for ${GEAR[id].price} coins`}
@@ -296,11 +311,50 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
           </Text>
         </View>
       ) : null}
+      {confirm}
     </>
   );
 };
 
+type Asking = { name: string; price: number; art: ReactNode; buy: () => Promise<string> };
+
+const BuyConfirm = ({ asking, balance, onBuy, onCancel }: { asking: Asking; balance: number; onBuy: () => void; onCancel: () => void }) => (
+  <View style={styles.confirmScrim} testID="wilfred-confirm">
+    <View style={styles.confirmCard} accessibilityViewIsModal>
+      {asking.art}
+      <Text style={styles.confirmTitle} accessibilityRole="header">{`Buy the ${asking.name}?`}</Text>
+      <View style={styles.confirmLine}>
+        <Text style={styles.detail}>Price</Text>
+        <View style={styles.price}>
+          <GoldCoin size={14} />
+          <Text style={styles.priceText} testID="wilfred-confirm-price">{asking.price}</Text>
+        </View>
+      </View>
+      <View style={styles.confirmLine}>
+        <Text style={styles.detail}>Your coins after</Text>
+        <View style={styles.price}>
+          <GoldCoin size={14} />
+          <Text style={styles.priceText} testID="wilfred-confirm-after">{balance - asking.price}</Text>
+        </View>
+      </View>
+      <View style={styles.confirmButtons}>
+        <TapBox onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel" testID="wilfred-confirm-cancel" look={styles.soft}>
+          <Text style={styles.softText}>Cancel</Text>
+        </TapBox>
+        <TapBox onPress={onBuy} accessibilityRole="button" accessibilityLabel={`Buy for ${asking.price} coins`} testID="wilfred-confirm-buy" look={styles.buySmall}>
+          <Text style={styles.buyText}>Buy</Text>
+        </TapBox>
+      </View>
+    </View>
+  </View>
+);
+
 const styles = StyleSheet.create({
+  confirmScrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: colours.confirmScrim, borderRadius: 24 },
+  confirmCard: { width: 260, alignItems: "center", gap: 10, padding: 16, borderRadius: 20, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
+  confirmTitle: { color: glass.text, fontWeight: "800", fontSize: 16, textAlign: "center" },
+  confirmLine: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-between", alignItems: "center" },
+  confirmButtons: { flexDirection: "row", gap: 10, marginTop: 4 },
   scroll: { flexGrow: 0 },
   list: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
   empty: { color: glass.muted, fontSize: 14, fontWeight: "600", textAlign: "center", paddingVertical: 18 },

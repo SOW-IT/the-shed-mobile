@@ -40,7 +40,7 @@ import { PLAINS_OPEN } from "@/env";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
-import { farm as farmPalette, garden, hud, places } from "./palette";
+import { farm as farmPalette, garden, hud, places, plains as plainsColours } from "./palette";
 import { popShadow } from "./popShadow";
 import { buildScene, type HomeLook } from "./placeScenes";
 import { fitInRoom, footprint, FURNITURE, isFurniture, isTurn, seatsHere } from "@shared/home";
@@ -72,7 +72,7 @@ import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
 import { myPoseLabel } from "./myPose";
 import { FountainHeal, FountainHp, type FountainRest } from "./plains/FountainHp";
-import { FOUNTAIN } from "@shared/plainsFountain";
+import { FOUNTAIN, FOUNTAIN_REACH } from "@shared/plainsFountain";
 import { bubbleAge, mouthAt, nextFlapAt, talkAge } from "./talk";
 import { BALL_PLACE, BALL_RADIUS, ballAt, KICK_GAP_MS, KICK_TAP_REACH, KICK_TOUCH, kickDirection, restingBall, type Ball, type RollingBall } from "@shared/ball";
 import { webStyle } from "@/lib/webOnly";
@@ -777,6 +777,20 @@ export const Garden = ({
     actors.push({ depth: figure.foot.depth, key: WILFRED.id, node: <Avatar figure={figure} pose={WILFRED_POSE} look={WILFRED.look} t={0} seed={7} /> });
     const head = cam.project([WILFRED.x, headTop(WILFRED.look), WILFRED.z]);
     actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={WILFRED_TAG} me={false} npc emoteRise={0} /> });
+  }
+  if (PLAINS_OPEN && place === WORLD_PLACE) {
+    // The fountain's healing area: a faint ring, brighter while you rest in it.
+    const at = cam.project([FOUNTAIN.x, 0.02, FOUNTAIN.z]);
+    const rx = FOUNTAIN_REACH * at.scale;
+    actors.push({
+      depth: at.depth + 0.5,
+      key: "fountain-ring",
+      node: (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none" testID={fountain ? "fountain-ring-on" : "fountain-ring"}>
+          <Ellipse cx={at.x} cy={at.y} rx={rx} ry={rx * 0.58} fill="transparent" ink={fountain ? 3 : 2} inkColour={fountain ? plainsColours.fountainRingOn : plainsColours.fountainRing} opacity={1} />
+        </View>
+      ),
+    });
   }
   if (fountain && place === WORLD_PLACE) {
     const top = cam.project([FOUNTAIN.x, 1.7, FOUNTAIN.z]);

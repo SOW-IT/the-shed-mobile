@@ -30,6 +30,15 @@ export type Equipped = { sword: GearId; helmet: GearId | null; body: GearId | nu
 export const BARE: Equipped = { sword: STARTER_SWORD, helmet: null, body: null };
 
 export const sellPrice = (id: GearId) => Math.floor(GEAR[id].price / 2);
+
+/**
+ * Buying anything from 10 coins asks first (Daniel, 4 Dec: "for buying sword,
+ * and any bigger item, confirmation dialog before buying"): every sword, helmet
+ * and piece of armour (the cheapest is 10), and the 10-pack of potions, but not
+ * a single 5-pack for 1 coin.
+ */
+const CONFIRM_FROM_COINS = 10;
+export const needsConfirm = (price: number) => price >= CONFIRM_FROM_COINS;
 export const canEquip = (id: GearId, level: number) => level >= GEAR[id].level;
 
 export const ownedCount = (owned: Partial<Record<string, number>>, id: GearId) => (id === STARTER_SWORD ? Math.max(1, owned[id] ?? 0) : (owned[id] ?? 0));

@@ -1972,7 +1972,14 @@ export const WorldScreen = ({
       />
       {questsOpen ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(false)} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} /> : null}
-      {worldMapOpen ? <WorldMapCard here={world.place === WORLD_PLACE ? WORLD_PLACE : null} onClose={() => setWorldMapOpen(false)} /> : null}
+      {worldMapOpen ? (
+        <WorldMapCard
+          here={world.place === WORLD_PLACE ? WORLD_PLACE : null}
+          onClose={() => setWorldMapOpen(false)}
+          // Nothing hurts you outside the Plains, so from here the map only asks (Daniel, 4 Dec).
+          teleport={PLAINS_OPEN ? { level: fieldsProgress ? settledProgress(fieldsProgress).level : null, attacked: () => false, go: async (to) => (to === world.place ? "failed" : (go(to), "ok")) } : undefined}
+        />
+      ) : null}
       <LeaveDialog
         open={leaving || (leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave")}
         onStay={() => {

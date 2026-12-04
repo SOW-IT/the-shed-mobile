@@ -285,6 +285,14 @@ const PORTAL_REACH = 0.8;
 export const dealtMultiplier = (level: number, monsterLevel: number) => Math.max(0.2, 1 - 0.1 * Math.max(0, monsterLevel - level));
 export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.15 * Math.max(0, monsterLevel - level);
 
+/**
+ * How long after a snail last hurt you a map teleport is refused (Daniel, 4 Dec: "can't click on a place to tp
+ * to if you have been attacked recently"). Six seconds: longer than a snail's chase reaches, short enough to
+ * walk off and try again. Leaving through a portal or the menu is never refused.
+ */
+export const TELEPORT_CALM_MS = 6000;
+export const mayTeleport = (f: Pick<Fighter, "dead" | "hurtAt">, now: number) => !f.dead && (f.hurtAt === null || now - f.hurtAt >= TELEPORT_CALM_MS);
+
 export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && PLAINS[to].recommended[0] > level;
 
 type Progress = { level: number; exp: number };
@@ -307,8 +315,6 @@ export const settledProgress = (progress: Progress): Progress => {
   return { level: settled.level, exp: settled.exp };
 };
 
-const FLEE_SHARE = 0.1;
-export const fleeCost = (exp: number) => Math.floor(exp * FLEE_SHARE);
 
 export const deathPenalty = (progress: Progress): Progress & { lost: number } => {
   const lost = Math.floor(progress.exp / 2);
@@ -348,6 +354,8 @@ export type Fighter = {
   reportsTouch: boolean;
   reported: number | null;
   contactSince: number | null;
+  /** When a snail last hurt you: a teleport waits TELEPORT_CALM_MS after it. */
+  hurtAt: number | null;
   rewind: number;
   skills: Learned;
   readyAt: Partial<Record<SkillId, number>>;
@@ -413,7 +421,37 @@ type Trail = { at: number; monsters: Map<number, Spot>; fighters: Map<string, Sp
 
 export const STEP_MS = 50;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-export const inBounds = (at: Spot): Spot => ({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
+/**
+ * Trees standing in every field map (Daniel, 4 Dec: "make them an actual thing
+ * that you have to go around and collision"). Only the trunk is solid, so you
+ * can walk behind a canopy; the field fades a tree you're near or behind.
+ * Clear of the portals, where you arrive and the signpost.
+ */
+export const TREE_TRUNK = 0.45;
+export const TREES: readonly (Spot & { id: string })[] = [
+  { id: "north-west", x: -5.5, z: -5.5 },
+  { id: "north", x: 2.5, z: -6.8 },
+  { id: "east", x: 7.5, z: -1.5 },
+  { id: "middle", x: -2.0, z: 2.6 },
+  { id: "south-east", x: 4.5, z: 5.5 },
+  { id: "west", x: -7.5, z: -1.0 },
+  { id: "south", x: 9.0, z: 6.5 },
+];
+
+/** Out of any trunk you'd be inside, to its edge: walking into a tree stops you, and walking past it slides you round. */
+const outOfTrees = (at: Spot): Spot => {
+  for (const tree of TREES) {
+    const dx = at.x - tree.x;
+    const dz = at.z - tree.z;
+    const gap = Math.hypot(dx, dz);
+    if (gap >= TREE_TRUNK) continue;
+    return gap < 1e-6 ? { x: tree.x + TREE_TRUNK, z: tree.z } : { x: tree.x + (dx / gap) * TREE_TRUNK, z: tree.z + (dz / gap) * TREE_TRUNK };
+  }
+  return at;
+};
+
+/** Inside the field and out of the trees: every move, push and spawn goes through here, in the room and on the phone alike. */
+export const inBounds = (at: Spot): Spot => outOfTrees({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;
@@ -541,6 +579,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   reportsTouch: false,
   reported: null,
   contactSince: null,
+  hurtAt: null,
   rewind: 0,
   skills,
   readyAt: {},
@@ -555,7 +594,7 @@ const spawnSpot = (field: Field): Spot => {
   let best: Spot = { x: 0, z: 0 };
   let bestGap = -1;
   for (let i = 0; i < 24; i++) {
-    const spot = { x: between(field, MAP_BOUNDS.minX + 1, MAP_BOUNDS.maxX - 1), z: between(field, MAP_BOUNDS.minZ + 1, MAP_BOUNDS.maxZ - 1) };
+    const spot = inBounds({ x: between(field, MAP_BOUNDS.minX + 1, MAP_BOUNDS.maxX - 1), z: between(field, MAP_BOUNDS.minZ + 1, MAP_BOUNDS.maxZ - 1) });
     const gap = Math.min(...[...people, ...entrances].map((p) => Math.hypot(p.x - spot.x, p.z - spot.z)), Infinity);
     if (gap >= SPAWN_CLEAR) return spot;
     if (gap > bestGap) {
@@ -1023,6 +1062,7 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
   const damage = touchRoll(f, m);
   f.hp = Math.max(0, f.hp - damage);
   f.guardUntil = field.now + BUMP_GUARD_MS;
+  f.hurtAt = field.now;
   f.contactSince = null;
   f.input.walkTo = null;
   f.push = knockFor(m, f, m.heading, KNOCKBACK);
@@ -1209,9 +1249,10 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
     if (taken > 0) gear[id] = taken;
     gearRoom -= taken;
   }
-  const fled = claim.fled === true && !claim.died ? fleeCost(exp) : 0;
-  const gained = gainExp(saved, exp - fled);
-  const after = claim.died ? deathPenalty(gained) : { level: gained.level, exp: gained.exp, lost: fled };
+  // Leaving early costs nothing any more, by any way out (Daniel, 4 Dec: "leaving back to the garden shouldn't
+  // lose any exp"): `fled` still comes from older apps and rooms, and is only a reason to save at once.
+  const gained = gainExp(saved, exp);
+  const after = claim.died ? deathPenalty(gained) : { level: gained.level, exp: gained.exp, lost: 0 };
   return { level: after.level, exp: after.exp, lost: after.lost, kills, killsBy: killsByOf(map, claim, kills), gained: exp, spoils, gear, potions: potionsOf(claim.potions), credit: credit - kills, creditAt: now };
 };
 

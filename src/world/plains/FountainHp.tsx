@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
-import type { Rest } from "@shared/plainsFountain";
+import { healPerTick, type Rest } from "@shared/plainsFountain";
 import { hud, plains as colours } from "../palette";
 import { useHealingHp } from "./useHealingHp";
 
@@ -14,7 +14,7 @@ export const FountainHp = ({ x, y, rest }: { x: number; y: number; rest: Fountai
       <Text style={styles.text}>
         {hp} / {rest.most}
       </Text>
-      {hp < rest.most ? <Text style={styles.plus}>+4</Text> : null}
+      {hp < rest.most ? <Text style={styles.plus}>{`+${healPerTick(rest.most)}`}</Text> : null}
     </View>
   );
 };
@@ -55,14 +55,15 @@ export const FountainHeal = ({ foot, head, scale, rest }: { foot: { x: number; y
     loop.start();
     return () => loop.stop();
   }, [glow, healing]);
-  const width = 70 * scale;
+  // `scale` is pixels per world unit: the glow is about a body wide (it was 70 units, so it filled the screen).
+  const width = 0.95 * scale;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="fountain-heal">
       {healing ? (
         <Animated.View
           style={[
             styles.aura,
-            { left: foot.x - width / 2, top: foot.y - width * 0.3, width, height: width * 0.6, borderRadius: width / 2 },
+            { left: foot.x - width / 2, top: foot.y - width * 0.25, width, height: width * 0.5, borderRadius: width / 2 },
             { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.55] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.1] }) }] },
           ]}
         />

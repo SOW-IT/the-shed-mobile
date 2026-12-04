@@ -32,5 +32,17 @@ const SCREEN_MARGIN = 12;
 /** The World map's board at full size, or shrunk with its spots on a screen too narrow for it (with the card's padding and a margin each side). */
 export const mapBoardScale = (screenWidth: number) => Math.min(1, Math.max(0, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)) / MAP_BOARD_WIDTH);
 
+/**
+ * Whether any of a portal's art is on screen: its label shows only then, not
+ * pinned to the edge while the portal is off screen (Daniel, 4 Dec: "only show
+ * the different portals and the recommended levels when they appear on the
+ * screen not all the time"). `at` is the portal's foot; the art is `width`
+ * wide and stands 80% above it.
+ */
+export const portalInView = (at: { x: number; y: number }, width: number, screen: { width: number; height: number }) => {
+  const height = width * (223 / 320);
+  return at.x + width / 2 > 0 && at.x - width / 2 < screen.width && at.y + height * 0.2 > 0 && at.y - height * 0.8 < screen.height;
+};
+
 /** A portal label's two lines (name, level) and the gap below them. */
 export const LABEL_HEIGHT = 44;

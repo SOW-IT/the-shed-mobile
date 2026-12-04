@@ -1,11 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsOf, type SkillId } from "@shared/plainsSkills";
-import { expToNext, fleeCost, gaitLift, HEAVY_MS, HIT_AT_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, type PlainsMap, type QuestMark, type Signpost } from "@shared/plains";
+import { expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestMark, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, bodyPoint, figureFor, type Doing } from "../Person";
@@ -15,7 +15,7 @@ import { Toggle } from "../SettingsPanel";
 import { useWorldSetting, WORLD_SETTINGS } from "../settings";
 import { usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Air, Ground, plantsAt } from "./Scenery";
-import { WorldMapCard } from "./WorldMapCard";
+import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard } from "./QuestCard";
 import { bladeOf, gearedLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
@@ -24,14 +24,17 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
-import { LABEL_HEIGHT, LABEL_WIDTH, labelSpot, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
+import { LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
+import { fadeFor } from "./fade";
+import { Tree } from "./Tree";
+import { useEased } from "./useEased";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { SignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
-import { ChargeGlow, CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
+import { ChargeGlow, CooldownPie, PierceAim, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
 import { SKILL_ICONS } from "./skillIcons";
 
@@ -51,9 +54,10 @@ const CHAT_GAP = 12;
 const CHAT_MIN_WIDTH = 200;
 const TOP_BUTTONS = 5;
 const MINIMAP_SMALL = 120;
-const MINIMAP_CLEAR = 6;
 const MINIMAP_LABEL = 20;
-const MINIMAP_FADED = 0.3;
+/** How many tiles off an overlay starts to fade as you (or a snail) come near it. */
+const OVERLAY_NEAR = 1.5;
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 /** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
 const BARS_CLEAR = 60;
 const CORPSE_MS = 700;
@@ -143,7 +147,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, through, autoLockSetting === "on", from, instance);
-  const { view, setStick, setAttack, walkTo, lockOnto, drink, flush, leaveEarly, pressSkill, releaseSkill, relearn } = game;
+  const { view, setStick, setAttack, walkTo, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
   const [skillsOpen, setSkillsOpen] = useState(false);
   const learned = learnedOf(progress?.skills);
   const slots = slotsOf(learned);
@@ -160,7 +164,27 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     leavingRef.current = true;
     setLeaving(true);
     setAskLeave(false);
-    void leaveEarly().then(then);
+    // Saved in full, like walking out through the portal: leaving loses no EXP (Daniel, 4 Dec).
+    void flush().then(then);
+  };
+  // The World map's teleport (Daniel, 4 Dec): the room saves you and says yes, or no while a snail hurt you lately.
+  const teleport: Teleport = {
+    level: view?.me.level ?? null,
+    attacked: game.attacked,
+    go: async (to) => {
+      if (leavingRef.current) return "failed";
+      onBackSeen?.();
+      leavingRef.current = true;
+      setLeaving(true);
+      const answer = await game.teleport(to);
+      if (answer === false) {
+        stayed();
+        return "attacked";
+      }
+      if (!isPlainsMap(to)) onLeave(stayed);
+      else onTravel(to, stayed);
+      return "ok";
+    },
   };
   const minimap = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
   const sign = PLAINS[map].signpost;
@@ -488,6 +512,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
   const chatLeft = besideMinimap ? chatFrom + (chatTo - chatFrom - chatWidth) / 2 : minimapLeft;
   const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
+  const chatOpacity = useEased(cam && view && chatHeight > 0 ? overlayFade(cam, view, { left: chatLeft, top: chatTop, width: chatWidth, height: chatHeight }) : 1);
   const level = me?.level ?? 1;
   const hp = me?.hp ?? 0;
   const redPotions = view?.potions[RED_POTION] ?? 0;
@@ -509,14 +534,14 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       </GestureDetector>
 
       {cam && view ? <Minimap map={map} cam={cam} view={view} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} /> : null}
-      <View
+      <Animated.View
         pointerEvents="box-none"
-        style={[styles.chat, { top: chatTop, left: chatLeft, width: chatWidth, opacity: cam && view && chatHeight > 0 && covers(cam, view, { left: chatLeft, top: chatTop, width: chatWidth, height: chatHeight }) ? MINIMAP_FADED : 1 }]}
+        style={[styles.chat, { top: chatTop, left: chatLeft, width: chatWidth, opacity: chatOpacity }]}
         onLayout={(e) => setChatHeight(e.nativeEvent.layout.height)}
         testID="plains-chat"
       >
         {chatLog}
-      </View>
+      </Animated.View>
 
       <View style={[styles.topRight, { top: 14 + insets.top, right: 14 + insets.right }]}>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Chat" onPress={onChat} disabled={!onChat} testID="plains-chat-open">
@@ -671,7 +696,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <Text style={styles.cardBody}>{game.status === "offline" ? "Reconnecting…" : "Joining the field…"}</Text>
         </View>
       ) : null}
-      {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
+      {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
       {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={view?.potions} hpNow={me ? me.hp : undefined} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
       {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} acceptIn={map} onClose={() => setQuestsOpen(null)} /> : null}
@@ -680,7 +705,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
-            <Text style={styles.cardBody}>{`You'll lose ${fleeCost(view?.unsavedExp ?? 0)} EXP. Walk back through the portal to keep it.`}</Text>
+            <Text style={styles.cardBody}>Your EXP, kills and spoils are saved.</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed))} disabled={leaving} testID="plains-leave-garden">
               <Text style={styles.cardButtonText}>Back to the Garden</Text>
             </Pressable>
@@ -745,6 +770,32 @@ const signpostAt = (cam: PlainsCamera | null, map: PlainsMap, x: number, y: numb
   return Math.hypot(at.x - x, at.y - y) < Math.max(SIGN_TAP_MIN, SIGN_TAP * cam.k) ? sign : null;
 };
 
+const DRINK_AURA_MS = 900;
+const DRINK_SPARKS = [-0.32, -0.12, 0.1, 0.3];
+
+/**
+ * A red potion's aura, seen by everyone in the room (Daniel, 4 Dec: "a red
+ * aura thing around you", like MapleStory's and Diablo's potion glow): a red
+ * ring at your feet that swells and fades, and a few red sparks rising round you.
+ */
+const DrinkAura = ({ cam, at, age }: { cam: PlainsCamera; at: { x: number; z: number }; age: number }) => {
+  if (age > DRINK_AURA_MS) return null;
+  const share = age / DRINK_AURA_MS;
+  const foot = cam.project([at.x, 0, at.z]);
+  const k = cam.k;
+  const width = (0.7 + 0.5 * share) * k;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-drink-aura">
+      <View style={[styles.drinkRing, { left: foot.x - width / 2, top: foot.y - width * 0.25, width, height: width * 0.5, borderRadius: width / 2, opacity: 0.75 * (1 - share) }]} />
+      {DRINK_SPARKS.map((dx, i) => {
+        const spark = cam.project([at.x + dx, 0.3 + share * (1.2 + 0.15 * i), at.z]);
+        const size = Math.max(4, 0.09 * k);
+        return <View key={dx} style={[styles.drinkSpark, { left: spark.x - size / 2, top: spark.y - size / 2, width: size, height: size, borderRadius: size / 2, opacity: share < 0.2 ? share * 5 : 1 - share }]} />;
+      })}
+    </View>
+  );
+};
+
 const SignpostView = ({ cam, sign, mark, now }: { cam: PlainsCamera; sign: Signpost; mark: QuestMark; now: number }) => {
   const foot = cam.project([sign.x, 0, sign.z]);
   const k = cam.k;
@@ -779,22 +830,27 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
       node: (
         <View key={`portal-${portal.to}`} pointerEvents="none">
           <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
-          <View style={[styles.portalLabel, portalLabelAt(cam, portal, buttons)]} testID={`plains-portal-${portal.to}`}>
-            <Text style={styles.portalText} numberOfLines={1}>
-              {portal.title}
-            </Text>
-            {portal.to === "garden" ? null : (
-              <Text style={[styles.portalText, styles.portalLevel]} numberOfLines={1}>
-                {recommendedLabel(portal.to)}
+          {portalInView(at, width, cam) ? (
+            <View style={[styles.portalLabel, portalLabelAt(cam, portal, buttons)]} testID={`plains-portal-${portal.to}`}>
+              <Text style={styles.portalText} numberOfLines={1}>
+                {portal.title}
               </Text>
-            )}
-          </View>
+              {portal.to === "garden" ? null : (
+                <Text style={[styles.portalText, styles.portalLevel]} numberOfLines={1}>
+                  {recommendedLabel(portal.to)}
+                </Text>
+              )}
+            </View>
+          ) : null}
         </View>
       ),
     });
   }
   const sign = PLAINS[map].signpost;
   if (sign) things.push({ z: sign.z, node: <SignpostView key="signpost" cam={cam} sign={sign} mark={mark} now={now} /> });
+  // Trees fade, gradually, as you or a snail come near one or go behind its canopy.
+  const near = fieldPoints(cam, view);
+  for (const tree of TREES) things.push({ z: tree.z, node: <Tree key={`tree-${tree.id}`} cam={cam} at={tree} near={near} /> });
   things.push(...plantsAt(cam, now));
   for (const e of view.effects) if (e.kind === "corpse" && now - e.at <= CORPSE_MS) things.push({ z: e.z, node: <CorpseView key={`c${e.id}`} cam={cam} corpse={e} now={now} /> });
   for (const m of view.monsters) things.push({ z: m.z, node: <MonsterView key={`m${m.id}`} cam={cam} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} /> });
@@ -955,6 +1011,7 @@ const FighterView = ({ cam, fighter, look: plainLook, now, name }: { cam: Plains
       testID={name ? "plains-other" : "plains-me"}
     >
       {fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? <ChargeGlow cam={cam} at={fighter} since={fighter.charging} now={now} /> : null}
+      {!name && fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? <PierceAim cam={cam} at={fighter} heading={fighter.heading} since={fighter.charging} now={now} /> : null}
       {towardCamera ? null : sword}
       <Avatar figure={lunged} pose={pose} look={look} t={now / 1000} seed={1} stride={stride} doing={doing} capColour={capColour} />
       {towardCamera ? sword : null}
@@ -1158,9 +1215,12 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           if (!who || age > DAMAGE_MS) return null;
           const at = cam.project([who.x, 1.7, who.z]);
           return (
-            <Text key={e.id} style={[styles.heal, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]} testID="plains-heal">
-              {`+${e.amount}`}
-            </Text>
+            <View key={e.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <DrinkAura cam={cam} at={who} age={age} />
+              <Text style={[styles.heal, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]} testID="plains-heal">
+                {`+${e.amount}`}
+              </Text>
+            </View>
           );
         }
         if (e.kind === "damage") {
@@ -1231,13 +1291,11 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
 type Box = { left: number; top: number; width: number; height: number };
 
 /** Whether you or a monster (feet, middle or head) is under a box of the HUD, which then fades so they show through. */
-const covers = (cam: PlainsCamera, view: FieldView, box: Box) =>
-  [view.me, ...view.monsters].some((thing) =>
-    [0, 0.8, 1.5].some((y) => {
-      const at = cam.project([thing.x, y, thing.z]);
-      return at.x >= box.left - MINIMAP_CLEAR && at.x <= box.left + box.width + MINIMAP_CLEAR && at.y >= box.top - MINIMAP_CLEAR && at.y <= box.top + box.height + MINIMAP_CLEAR;
-    }),
-  );
+/** You and the snails, as points on screen (feet, middle, head), for fading what's over them. */
+const fieldPoints = (cam: PlainsCamera, view: FieldView) => [view.me, ...view.monsters].flatMap((thing) => [0, 0.8, 1.5].map((y) => cam.project([thing.x, y, thing.z])));
+
+/** An overlay's opacity: faded over you or a snail, clear from a tile and a half away, gradual between (Daniel, 4 Dec). */
+const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => fadeFor(fieldPoints(cam, view), box, OVERLAY_NEAR * cam.k);
 
 const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap; cam: PlainsCamera; view: FieldView; size: number; top: number; left: number; onPress: () => void }) => {
   const widthUnits = MAP_ART.maxX - MAP_ART.minX;
@@ -1249,9 +1307,9 @@ const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap;
   const dot = (x: number, z: number) => ({ left: (x - MAP_ART.minX) * k, top: (z - MAP_ART.minZ) * k * TILT });
   const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
   const sightAt = dot(cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
-  const behind = covers(cam, view, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL });
+  const opacity = useEased(overlayFade(cam, view, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL }));
   return (
-    <Pressable style={[styles.minimapRow, { top, left, opacity: behind ? MINIMAP_FADED : 1 }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
+    <AnimatedPressable style={[styles.minimapRow, { top, left, opacity }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
       <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>
         <Image source={FIELD_ART[map]} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
         <View style={[styles.minimapView, { left: sightAt.left, top: sightAt.top, width: sight.width * k, height: sight.depth * k * TILT }]} />
@@ -1273,7 +1331,7 @@ const Minimap = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap;
         })()}
       </View>
       <Text style={styles.small}>{PLAINS[map].title}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 };
 
@@ -1306,6 +1364,8 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.45 },
   potionWait: { borderColor: colours.well },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
+  drinkRing: { position: "absolute", borderWidth: 3, borderColor: colours.potions["red-potion"], backgroundColor: colours.drinkGlow },
+  drinkSpark: { position: "absolute", backgroundColor: colours.potions["red-potion"] },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   skillBox: { position: "absolute", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   // A filled ring's key sits in a pill outside its top-left edge, readable at 1x (Plains QA on #762).

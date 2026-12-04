@@ -9,6 +9,7 @@ import {
   isPlainsMap,
   lockOn,
   maxHp,
+  mayTeleport,
   newField,
   newFighter,
   NOTHING_PENDING,
@@ -88,6 +89,7 @@ export type ClientMessage =
   | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; at?: number }
   | { t: "skills" }
   | { t: "leave"; fled: boolean }
+  | { t: "teleport"; to: string }
   | { t: "ping"; at: number; rewind?: number };
 
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> &
@@ -108,7 +110,8 @@ export type ServerMessage =
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned };
+  | { t: "skills"; skills: Learned }
+  | { t: "teleport"; to: string; ok: boolean };
 
 const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
 
@@ -271,7 +274,14 @@ export class PlainsRoom<Conn> {
     } else if (message.t === "skill") {
       if (isSkillId(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
     } else if (message.t === "skills") await this.relearn(conn, player);
-    else if (message.t === "leave") {
+    else if (message.t === "teleport") {
+      // The room decides, not the phone: refused while a snail hurt you in the last TELEPORT_CALM_MS.
+      const fighter = field.fighters[player.id];
+      const to = typeof message.to === "string" ? message.to : "";
+      const ok = !!fighter && (to === "garden" || isPlainsMap(to)) && to !== this.map && mayTeleport(fighter, field.now);
+      this.deps.send(conn, { t: "teleport", to, ok });
+      if (ok) await this.message(conn, JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
+    } else if (message.t === "leave") {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
       this.flush(player, true);
       this.drop(conn);

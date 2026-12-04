@@ -32,6 +32,7 @@ import {
   type Push,
   type PlainsMap,
   type SpoilId,
+  TELEPORT_CALM_MS,
 } from "../../../shared/plains";
 import { laggedLine } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
@@ -90,8 +91,9 @@ type PlainsRoomState = {
   pressSkill: (skill: SkillId) => void;
   releaseSkill: (skill: SkillId, drop?: boolean) => void;
   relearn: () => void;
-  leaveEarly: () => Promise<void>;
   flush: () => Promise<void>;
+  attacked: () => boolean;
+  teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline">;
 };
 
 const quantizeStick = (stick: Stick | null): Stick | null => {
@@ -123,6 +125,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const fromRef = useRef(from);
   const autoLockRef = useRef(autoLock);
   const leaving = useRef<(() => void) | null>(null);
+  /** Local time a snail last hurt you, for the map's "you're being attacked" notice before asking the room. */
+  const hurtAt = useRef<number | null>(null);
+  const teleportAnswer = useRef<((ok: boolean) => void) | null>(null);
   const walkToRef = useRef<Stick | null>(null);
   const stopWalkRef = useRef(false);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
@@ -411,6 +416,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           learned = message.skills;
         } else if (message.t === "pong") {
           roundTrips = [...roundTrips, local - message.at].slice(-ROUND_TRIPS);
+        } else if (message.t === "teleport") {
+          const answer = teleportAnswer.current;
+          teleportAnswer.current = null;
+          answer?.(message.ok);
         } else if (message.t === "saved") {
           bag = message.bag;
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
@@ -457,6 +466,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           }
           const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
           effects = [...effects, ...effectsOf(message.events, me, where, id, message.now)];
+          if (message.events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
           const mine = message.events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
           for (const event of message.events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
           if (mine) setKills((was) => killsAfterEvents(was, message.events, me, message.now));
@@ -633,8 +643,38 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }),
     [send],
   );
-  const leaveEarly = useCallback(() => goodbye(true), [goodbye]);
   const flush = useCallback(() => goodbye(false), [goodbye]);
+  /** True when a snail hurt you in the last TELEPORT_CALM_MS, as this phone saw it. The room checks again. */
+  const attacked = useCallback(() => hurtAt.current !== null && Date.now() - hurtAt.current < TELEPORT_CALM_MS, []);
+  /**
+   * Asks the room to let you teleport to `to` from the World map. Resolves true once the room has saved you and
+   * closed (then travel), false when it refused because a snail hurt you lately, or "offline" without a room.
+   */
+  const teleport = useCallback(
+    (to: "garden" | PlainsMap) =>
+      new Promise<boolean | "offline">((resolve) => {
+        const ws = socket.current;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return resolve("offline");
+        const timer = setTimeout(() => {
+          teleportAnswer.current = null;
+          resolve(false);
+        }, LEAVE_WAIT_MS);
+        teleportAnswer.current = (ok) => {
+          clearTimeout(timer);
+          if (!ok) return resolve(false);
+          // Saved and closing: wait for the close, as leaving does.
+          const done = setTimeout(() => finish(), LEAVE_WAIT_MS);
+          const finish = () => {
+            clearTimeout(done);
+            if (leaving.current === finish) leaving.current = null;
+            resolve(true);
+          };
+          leaving.current = finish;
+        };
+        send({ t: "teleport", to });
+      }),
+    [send],
+  );
 
-  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, pressSkill, releaseSkill, relearn, leaveEarly, flush };
+  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
 };

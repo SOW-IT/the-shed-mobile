@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from "expo";
 import { useEffect } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 type OrientationModule = { lockAsync: (lock: number) => Promise<void>; getOrientationAsync?: () => Promise<number> };
 type EdgesModule = { setDeferred: (deferred: boolean) => void };
@@ -32,8 +32,25 @@ const apply = () => {
   edges?.setDeferred(landscape);
 };
 
+// Coming back from the background, iOS can bring the app up the way the phone
+// is held, not the way it was locked: lock it again, so the Plains and the
+// sideways games stay landscape and their keyboards come up landscape too
+// (Daniel, 4 Dec: "the app stays portrait while it shows landscape so when i
+// chat it shows as portrait chat sometimes").
+let relocks: { remove: () => void } | null = null;
+const relockOnReturn = () => {
+  if (relocks || !orientation) return;
+  relocks = AppState.addEventListener("change", (state) => {
+    if (state === "active") apply();
+  });
+};
+
 /** Locks the app to its usual orientation once it starts (an iPad is locked upright until then). */
-export const useHomeOrientation = () => useEffect(apply, []);
+export const useHomeOrientation = () =>
+  useEffect(() => {
+    relockOnReturn();
+    apply();
+  }, []);
 
 /**
  * While `on`, the phone turns to landscape (either way round, following the

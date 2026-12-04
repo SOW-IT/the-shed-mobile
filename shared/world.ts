@@ -387,11 +387,11 @@ export const OBSTACLES = [
   { id: "birdbath", x: 0, z: -2.4, rx: 0.8, rz: 0.8 },
   { id: "arcade", x: -3.1, z: 5.7, rx: 0.6, rz: 0.5 },
   { id: "noticeboard", x: 3.0, z: -6.0, rx: 0.65, rz: 0.4 },
-  // The notice board on the left: your notifications and the admins' notices.
-  { id: "notices", x: -3.0, z: -4.4, rx: 0.65, rz: 0.4 },
+  // The notice board below the fountain, in the middle: your notifications and the admins' notices.
+  { id: "notices", x: 0, z: -0.2, rx: 0.65, rz: 0.4 },
   { id: "josh", x: 2.75, z: -2.75, rx: 0.4, rz: 0.3 },
   // Wilfred's spot (WILFRED below): in front of the portal's label, not on it.
-  { id: "wilfred", x: -3.0, z: -6.6, rx: 0.4, rz: 0.3 },
+  { id: "wilfred", x: -3.0, z: -8.6, rx: 0.4, rz: 0.3 },
   SIGNPOST,
   // The garden table, on the lawn in front of the picnic blanket, and its
   // three chairs: behind it, on its right and on its left (see SEATS).
@@ -1299,12 +1299,12 @@ export const WILFRED = {
   id: "npc:wilfred",
   name: "Wilfred Teh",
   place: "garden",
-  // In the top-left corner, with the notices board moved down out of his way
-  // (Daniel, 4 Dec: "put garden notice board lower and wilfred more at the
-  // top left"), well clear of the portal's "The Plains 1" label (Plains QA
-  // on #751). Keep the "wilfred" obstacle above on the same spot.
+  // High in the top-left corner (Daniel, 4 Dec: "put wilfred teh higher and
+  // the notice board lower below the fountain in the middle"), left of the
+  // Plains portal and clear of its "The Plains 1" label (Plains QA on #751).
+  // Keep the "wilfred" obstacle above on the same spot.
   x: -3.0,
-  z: -6.6,
+  z: -8.6,
   heading: 0.2,
   // Side-swept black hair, square glasses and a royal blue flannel shirt,
   // khaki trousers and orange shoes.

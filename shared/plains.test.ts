@@ -42,6 +42,8 @@ import {
   KNOCKBACK,
   MAX_LEVEL,
   maxHp,
+  mayTeleport,
+  TELEPORT_CALM_MS,
   monsterCount,
   MONSTERS,
   newField,
@@ -64,7 +66,6 @@ import {
   type SpoilId,
   LOCK_RANGE,
   KNOCK_MS,
-  fleeCost,
   PORTAL_STAND_MS,
   SPAWN_MS,
   spawning,
@@ -102,12 +103,6 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("leaving early costs a tenth of your EXP, rounded down", () => {
-    expect(fleeCost(0)).toBe(0);
-    expect(fleeCost(9)).toBe(0);
-    expect(fleeCost(47)).toBe(4);
-  });
-
   test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, then on to 15, where it stops", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
     expect(MAX_LEVEL).toBe(15);
@@ -746,11 +741,11 @@ describe("what Convex accepts", () => {
     expect(after).toMatchObject({ level: 1, exp: 15, lost: 15 });
   });
 
-  test("leaving early costs a tenth of the EXP in the batch, taken before it levels you up", () => {
+  test("leaving early costs no EXP any more: an older app's fled claim is saved in full (Daniel, 4 Dec)", () => {
     const fled = { batch: 1, kills: 5, spoils: {}, died: false, fled: true };
     expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 0, kills: 0 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 40, lost: 0 });
-    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 10 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 49, lost: 1 });
-    expect(acceptClaim("plains1", { ...saved, exp: 70 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 8, lost: 2 });
+    expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 10 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 50, lost: 0 });
+    expect(acceptClaim("plains1", { ...saved, exp: 70 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10, lost: 0 });
   });
 
   test("unknown spoils are dropped", () => {
@@ -1151,5 +1146,14 @@ describe("The Forest 1", () => {
     expect(questMark({}, "forest1")).toBe("gold");
     expect(questMark({ "into-the-woods": { kills: 1, acceptedAt: 1 } }, "forest1")).toBe("grey");
     expect(questOpen("deeper-into-the-woods", {})).toBe(false);
+  });
+});
+
+describe("teleporting from the World map (Daniel, 4 Dec)", () => {
+  test("is refused for 6 s after a snail last hurt you, and to the defeated", () => {
+    expect(mayTeleport({ dead: false, hurtAt: null }, 0)).toBe(true);
+    expect(mayTeleport({ dead: false, hurtAt: 10_000 }, 10_000 + TELEPORT_CALM_MS - 1)).toBe(false);
+    expect(mayTeleport({ dead: false, hurtAt: 10_000 }, 10_000 + TELEPORT_CALM_MS)).toBe(true);
+    expect(mayTeleport({ dead: true, hurtAt: null }, 0)).toBe(false);
   });
 });

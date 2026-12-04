@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, ownedCount, sellPrice, statOf, swordDamage } from "./plainsGear";
+import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, needsConfirm, ownedCount, sellPrice, statOf, swordDamage } from "./plainsGear";
 
 describe("Wilfred's catalogue", () => {
   test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
@@ -68,4 +68,11 @@ describe("what you can wear", () => {
     expect(gearSeen({ sword: "steel-sword", helmet: "crown" })).toEqual({ sword: "steel-sword", helmet: null, body: null });
     expect(gearSeen(undefined)).toEqual(BARE);
   });
+});
+
+test("buying from 10 coins asks first: all the gear and the 10-pack of potions, not a 5-pack for 1 coin (Daniel, 4 Dec)", () => {
+  expect(needsConfirm(1)).toBe(false);
+  expect(needsConfirm(9)).toBe(false);
+  expect(needsConfirm(10)).toBe(true);
+  expect(Object.values(GEAR).filter((g) => g.price > 0).every((g) => needsConfirm(g.price))).toBe(true);
 });

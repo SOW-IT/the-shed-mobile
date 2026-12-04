@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
-import { PIERCE_CHARGE_MS } from "@shared/plains";
+import { PIERCE_CHARGE_MS, PIERCE_DISTANCE } from "@shared/plains";
+import { flatQuad } from "../Shapes";
 import { hud, plains as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
 
@@ -58,6 +59,36 @@ export const ChargeGlow = ({ cam, at, since, now }: { cam: PlainsCamera; at: Spo
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={full ? "plains-charge-full" : "plains-charge"}>
       <View style={[styles.charge, { left: foot.x - width / 2, top: foot.y - width * 0.2, width, height: width * 0.4, borderRadius: width, opacity: full ? 0.95 : 0.4 + 0.5 * share, borderWidth: full ? 3 : 2 }]} />
+    </View>
+  );
+};
+
+const AIM_SHAFT = 0.42;
+const AIM_HEAD = 0.95;
+const AIM_HEAD_LENGTH = 0.7;
+
+/**
+ * Pierce's aim while you charge, on the ground from under you, like a League
+ * of Legends skillshot (Daniel, 4 Dec): it grows with the charge to the full
+ * lunge, then stops and brightens. Only your own phone draws it.
+ */
+export const PierceAim = ({ cam, at, heading, since, now }: { cam: PlainsCamera; at: Spot; heading: number; since: number; now: number }) => {
+  const share = Math.min(1, Math.max(0, (now - since) / PIERCE_CHARGE_MS));
+  const full = share >= 1;
+  const length = 0.4 + (PIERCE_DISTANCE - 0.4) * share;
+  const dir = { x: Math.sin(heading), z: Math.cos(heading) };
+  const side = { x: dir.z, z: -dir.x };
+  const ground = (along: number, across: number) => cam.project([at.x + dir.x * along + side.x * across, 0.02, at.z + dir.z * along + side.z * across]);
+  const start = 0.25;
+  const head = Math.min(AIM_HEAD_LENGTH, length * 0.5);
+  const neck = start + length - head;
+  const tip = start + length;
+  const shaft = [ground(start, -AIM_SHAFT / 2), ground(neck, -AIM_SHAFT / 2), ground(neck, AIM_SHAFT / 2), ground(start, AIM_SHAFT / 2)];
+  const arrow = [ground(neck, -AIM_HEAD / 2), ground(tip, 0), ground(tip, 0), ground(neck, AIM_HEAD / 2)];
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: full ? 0.7 : 0.28 + 0.22 * share }]} testID={full ? "plains-pierce-aim-full" : "plains-pierce-aim"}>
+      {flatQuad(shaft, full ? colours.pierceCore : colours.pierce, "shaft")}
+      {flatQuad(arrow, full ? colours.pierceCore : colours.pierce, "head")}
     </View>
   );
 };

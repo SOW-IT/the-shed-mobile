@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { advance, arrivalSpot, maxHp, MONSTERS, PLAINS, STEP_MS, type Claim, type PlainsMap } from "./plains";
+import { acceptClaim, advance, arrivalSpot, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, STEP_MS, type Claim, type PlainsMap } from "./plains";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Joined, type ServerMessage } from "./plainsRoom";
@@ -231,6 +231,57 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "leave", fled: false }));
     await room.settled;
     expect(saves.map((s) => s.claim.potions)).toEqual([{ "red-potion": 1 }]);
+  });
+
+  test("a map teleport is refused for 6 s after a snail hurts you, then saves you and closes (Daniel, 4 Dec)", async () => {
+    const { room, join, step, field, saves, closed, to } = setup();
+    await join("a");
+    const f = field();
+    f.respawns = Array.from({ length: 20 }, () => Infinity);
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.5, hp: 99, chasing: "a", bornAt: -Infinity, restUntil: Infinity, farSince: null }];
+    for (let i = 0; i < 200 && me.hurtAt === null; i++) step();
+    expect(me.hurtAt).not.toBeNull();
+    f.monsters = [];
+    await room.message("a", JSON.stringify({ t: "teleport", to: "plains2" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "plains2", ok: false }]);
+    expect(closed).toEqual([]);
+    step(TELEPORT_CALM_MS / STEP_MS);
+    await room.message("a", JSON.stringify({ t: "teleport", to: "plains1" }));
+    expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "plains1", ok: false });
+    await room.message("a", JSON.stringify({ t: "teleport", to: "garden" }));
+    await room.settled;
+    expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "garden", ok: true });
+    expect(saves.length).toBeGreaterThan(0);
+    expect(closed).toEqual([{ conn: "a", reason: "left" }]);
+  });
+
+  test("a teleport with nowhere real to go is refused", async () => {
+    const { room, join, to, closed } = setup();
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "teleport", to: "moon" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "moon", ok: false }]);
+    expect(closed).toEqual([]);
+  });
+
+  test("leaving right after a kill, by the portal or the menu, saves that kill's EXP in full (Daniel, 4 Dec)", async () => {
+    for (const fled of [false, true]) {
+      const { room, join, step, field, saves, closed } = setup();
+      await join("a");
+      const f = field();
+      const me = f.fighters.a;
+      f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+      f.respawns = Array.from({ length: 20 }, () => Infinity);
+      me.heading = 0;
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+      step(10);
+      expect(f.monsters).toEqual([]);
+      await room.message("a", JSON.stringify({ t: "leave", fled }));
+      await room.settled;
+      expect(saves.map((s) => [s.claim.exp, s.claim.kills])).toEqual([[MONSTERS["green-snail"].exp, 1]]);
+      expect(acceptClaim("plains1", { level: 1, exp: 0, credit: 60, creditAt: 0, batch: 0 }, saves[0].claim, 60_000)).toMatchObject({ exp: MONSTERS["green-snail"].exp, lost: 0 });
+      expect(closed).toEqual([{ conn: "a", reason: "left" }]);
+    }
   });
 
   test("one player's stuck save holds up only their own leave, not anyone else's (agy on #764)", async () => {

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { LABEL_WIDTH, labelSpot, mapBoardScale, potionsLifted } from "./hudLayout";
+import { LABEL_WIDTH, labelSpot, mapBoardScale, potionsLifted, portalInView } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -25,4 +25,15 @@ test("the World map's board shrinks to fit a narrow screen, and never grows", ()
   expect(mapBoardScale(396)).toBe(1);
   expect(mapBoardScale(360)).toBeCloseTo(304 / 340);
   expect(mapBoardScale(320) * 340 + 2 * 28).toBeCloseTo(320);
+});
+
+test("a portal's label shows only while some of the portal is on screen", () => {
+  const screen = { width: 800, height: 400 };
+  expect(portalInView({ x: 400, y: 200 }, 100, screen)).toBe(true);
+  expect(portalInView({ x: -40, y: 200 }, 100, screen)).toBe(true);
+  expect(portalInView({ x: -60, y: 200 }, 100, screen)).toBe(false);
+  expect(portalInView({ x: 860, y: 200 }, 100, screen)).toBe(false);
+  expect(portalInView({ x: 400, y: -20 }, 100, screen)).toBe(false);
+  expect(portalInView({ x: 400, y: 450 }, 100, screen)).toBe(true);
+  expect(portalInView({ x: 400, y: 460 }, 100, screen)).toBe(false);
 });

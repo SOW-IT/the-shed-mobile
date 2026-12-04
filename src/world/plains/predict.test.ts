@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { KNOCK_MS, KNOCKBACK, knockFor, SWING_MS } from "../../../shared/plains";
+import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, steer, SWING_MS, TREE_TRUNK, TREES } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
 import { heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
@@ -124,5 +124,59 @@ describe("HP shown while a drink is on its way", () => {
     expect(hpWhileDrinking({ hp: 12, level: 1, dead: false }, "red-potion")).toBe(42);
     expect(hpWhileDrinking({ hp: 12, level: 1, dead: false }, null)).toBe(12);
     expect(hpWhileDrinking({ hp: 0, level: 1, dead: true }, "red-potion")).toBe(0);
+  });
+});
+
+describe("trees (Daniel, 4 Dec: solid, go round them)", () => {
+  const tree = TREES.find((t) => t.id === "middle") ?? TREES[0];
+  const start = { x: tree.x, z: tree.z - 2 };
+  const inside = (at: { x: number; z: number }) => TREES.some((t) => Math.hypot(at.x - t.x, at.z - t.z) < TREE_TRUNK - 1e-6);
+
+  test("walking into a trunk stops you at its edge, in the room and on the phone alike, with 150 ms of lag each way", () => {
+    const lag = 150;
+    const stick = { x: 0, z: 1 };
+    // The room hears the stick 150 ms after the phone moves.
+    const field = newField("plains1", 0, 7);
+    field.monsters = [];
+    field.respawns = Array.from({ length: 20 }, () => Infinity);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, start, 0));
+    advance(field, lag);
+    steer(field, "me", { stick, walkTo: null, attack: false });
+    advance(field, 3000);
+    let own = startOwn(fighter(start), 0);
+    for (let t = 0; t <= 3000; t += 16) {
+      own = moveOwn(own, { stick, walkTo: null, swinging: false }, t);
+      expect(inside(own)).toBe(false);
+    }
+    const room = field.fighters.me;
+    expect(inside(room)).toBe(false);
+    expect(Math.hypot(room.x - tree.x, room.z - tree.z)).toBeCloseTo(TREE_TRUNK, 2);
+    expect(Math.hypot(own.x - room.x, own.z - room.z)).toBeLessThan(0.01);
+    // So the room's answer moves the phone nowhere: no rubber band.
+    const heard = heardOwn(own, fighter({ x: room.x, z: room.z }), 3000 - lag, 3000);
+    expect(Math.hypot(heard.fix.x, heard.fix.z)).toBeLessThan(0.01);
+  });
+
+  test("walking past a trunk at an angle slides round it, and the room and phone agree", () => {
+    const stick = { x: 0.25, z: 0.97 };
+    const from = { x: tree.x - 0.3, z: tree.z - 2 };
+    const field = newField("plains1", 0, 7);
+    field.monsters = [];
+    field.respawns = Array.from({ length: 20 }, () => Infinity);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, from, 0));
+    steer(field, "me", { stick, walkTo: null, attack: false });
+    advance(field, 3000);
+    let own = startOwn(fighter(from), 0);
+    for (let t = 0; t <= 3000; t += 50) own = moveOwn(own, { stick, walkTo: null, swinging: false }, t);
+    expect(field.fighters.me.z).toBeGreaterThan(tree.z + TREE_TRUNK);
+    expect(Math.hypot(own.x - field.fighters.me.x, own.z - field.fighters.me.z)).toBeLessThan(0.05);
+  });
+
+  test("every tree stands clear of the portals, where you arrive and the signpost, and nothing can be put inside one", () => {
+    for (const map of PLAINS_MAPS) {
+      const spots = [PLAINS[map].start, ...PLAINS[map].portals, ...(PLAINS[map].signpost ? [PLAINS[map].signpost] : [])];
+      for (const t of TREES) for (const spot of spots) expect(Math.hypot(t.x - spot.x, t.z - spot.z), `${map} ${t.id}`).toBeGreaterThan(2);
+    }
+    for (const t of TREES) expect(inside(inBounds(t))).toBe(false);
   });
 });

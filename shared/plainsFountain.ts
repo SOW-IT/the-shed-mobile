@@ -1,8 +1,18 @@
 import { walkPoints, WORLD_PLACE, type Walk } from "./world";
 
 export const FOUNTAIN = { x: 0, z: -2.4 } as const;
-const FOUNTAIN_REACH = 2.5;
-const FOUNTAIN_HEAL = 4;
+/**
+ * How close to the fountain's middle you heal: its basin (0.8) and a step more
+ * (Daniel, 4 Dec: "only start healing when you are in the area of the
+ * fountain"). Was 2.5. Convex decides who rests with it; the Garden draws it.
+ */
+export const FOUNTAIN_REACH = 1.6;
+/**
+ * HP the fountain gives back every 10 s: 12% of your most HP, and at least 8
+ * (Daniel, 4 Dec: "the health should be increased (from 4 at lvl 1) and more
+ * depending on your total health per tick"). Was a flat 4 at every level.
+ */
+export const healPerTick = (most: number) => Math.max(8, Math.round(most * 0.12));
 export const FOUNTAIN_EVERY_MS = 10_000;
 
 export const byFountain = (place: string, at: { x: number; z: number }) => place === WORLD_PLACE && Math.hypot(at.x - FOUNTAIN.x, at.z - FOUNTAIN.z) <= FOUNTAIN_REACH;
@@ -15,7 +25,7 @@ const ticksSince = (restSince: number, now: number) => Math.floor(Math.max(0, no
 
 export const hpNow = (rest: Rest, most: number, now: number) => {
   const hp = Math.max(1, Math.min(most, Math.floor(rest.hp ?? most)));
-  return rest.restSince === undefined ? hp : Math.min(most, hp + FOUNTAIN_HEAL * ticksSince(rest.restSince, now));
+  return rest.restSince === undefined ? hp : Math.min(most, hp + healPerTick(most) * ticksSince(rest.restSince, now));
 };
 
 export const nextHealAt = (rest: Rest, most: number, now: number) =>

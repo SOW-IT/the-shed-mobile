@@ -142,16 +142,16 @@ describe("your progress", () => {
     expect(await profileRow(t)).toMatchObject({ deaths: 1, kills: 21 });
   });
 
-  test("leaving by the exit costs a tenth of the EXP gained since the last save, before it levels you up, but not on top of a death", async () => {
+  test("leaving by the exit keeps every EXP (Daniel, 4 Dec), and a death still costs its share", async () => {
     const { t, save } = await inThePlains();
     await save(claim(1, { exp: 70, kills: 35 }));
     later(30_000);
     expect(await save({ ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 70, lost: 0 });
     later(30_000);
-    expect(await save({ ...claim(3, { exp: 30, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 17, lost: 3 });
+    expect(await save({ ...claim(3, { exp: 30, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
     later(30_000);
-    expect(await save({ ...claim(4, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 10, lost: 9 });
-    expect(await profileRow(t)).toMatchObject({ exp: 10, deaths: 1 });
+    expect(await save({ ...claim(4, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 11, lost: 11 });
+    expect(await profileRow(t)).toMatchObject({ exp: 11, deaths: 1 });
   });
 
   test("more than the map could give in the time is cut back", async () => {
@@ -312,7 +312,7 @@ describe("HP between maps and the fountain", () => {
     expect((await profileRow(t))?.hp).toBe(9);
   });
 
-  test("resting by the fountain heals 4 HP every 10 s up to your most, settled when you walk off or go into a map", async () => {
+  test("resting by the fountain heals 8 HP (12% of your most, at least 8) every 10 s up to your most, settled when you walk off or go into a map", async () => {
     const { t, anna, save, userId } = await inThePlains();
     await save({ ...claim(1), hp: 20 });
     await anna.mutation(api.world.travel, { to: "garden" });
@@ -325,16 +325,16 @@ describe("HP between maps and the fountain", () => {
     await anna.mutation(api.world.move, { toX: 1, toZ: -1.5 });
     expect(await profileRow(t)).toMatchObject({ hp: 20, restSince });
     await anna.mutation(api.world.move, { toX: 0, toZ: 5 });
-    expect(await profileRow(t)).toMatchObject({ hp: 28 });
+    expect(await profileRow(t)).toMatchObject({ hp: 36 });
     expect((await profileRow(t))?.restSince).toBeUndefined();
     later(60_000);
-    expect((await profileRow(t))?.hp).toBe(28);
+    expect((await profileRow(t))?.hp).toBe(36);
     await anna.mutation(api.world.move, { toX: 0, toZ: -0.9 });
     const back = (await profileRow(t))?.restSince ?? Number.NaN;
     vi.setSystemTime(back + 15_000);
     await anna.mutation(api.world.travel, { to: "plains1" });
-    expect(await profileRow(t)).toMatchObject({ hp: 32 });
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: 32 });
+    expect(await profileRow(t)).toMatchObject({ hp: 44 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: 44 });
     later(60_000);
     await anna.mutation(api.world.travel, { to: "garden" });
     later(1000);
@@ -383,7 +383,7 @@ describe("HP between maps and the fountain", () => {
     const now = Date.now();
     await anna.mutation(api.world.move, { toX: 1, toZ: -1.5, path: [{ x: 0, z: 3 }] });
     const row = await profileRow(t);
-    expect(row?.hp).toBe(28);
+    expect(row?.hp).toBe(36);
     expect(row?.restSince).toBeGreaterThan(now);
   });
 
@@ -419,7 +419,7 @@ describe("HP between maps and the fountain", () => {
     expect((await profileRow(t))?.restSince).toBe(backAt);
     vi.setSystemTime(backAt + 10_000);
     await anna.mutation(api.world.travel, { to: "plains1" });
-    expect(await profileRow(t)).toMatchObject({ hp: 24 });
+    expect(await profileRow(t)).toMatchObject({ hp: 28 });
   });
 
   test("a poke that moves you out of the Garden settles the rest", async () => {
@@ -435,7 +435,7 @@ describe("HP between maps and the fountain", () => {
     });
     const poke = await t.run(async (ctx) => (await ctx.db.query("worldPokes").first())?._id);
     expect(await anna.mutation(api.world.join, { poke })).toMatchObject({ place: "cafe" });
-    expect(await profileRow(t)).toMatchObject({ hp: 28 });
+    expect(await profileRow(t)).toMatchObject({ hp: 36 });
     expect((await profileRow(t))?.restSince).toBeUndefined();
   });
 

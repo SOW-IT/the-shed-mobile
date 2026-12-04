@@ -1,27 +1,34 @@
 import { describe, expect, test } from "vitest";
+import { maxHp } from "./plains";
 import { OBSTACLES } from "./world";
-import { byFountain, FOUNTAIN, FOUNTAIN_EVERY_MS, hpNow, hpToKeep, nextHealAt, restAfter, walkStaysByFountain } from "./plainsFountain";
+import { byFountain, FOUNTAIN, FOUNTAIN_EVERY_MS, healPerTick, hpNow, hpToKeep, nextHealAt, restAfter, walkStaysByFountain } from "./plainsFountain";
 
 describe("the Garden fountain", () => {
   test("stands where the birdbath was, and only the Garden's counts", () => {
     expect(OBSTACLES.find((o) => o.id === "birdbath")).toMatchObject(FOUNTAIN);
     expect(byFountain("garden", { x: 0, z: -0.9 })).toBe(true);
-    expect(byFountain("garden", { x: 2.5, z: -2.4 })).toBe(true);
-    expect(byFountain("garden", { x: 2.6, z: -2.4 })).toBe(false);
+    // Only by the basin (Daniel, 4 Dec: "only start healing when you are in the area of the fountain"), not across the Garden.
+    expect(byFountain("garden", { x: 1.6, z: -2.4 })).toBe(true);
+    expect(byFountain("garden", { x: 1.7, z: -2.4 })).toBe(false);
+    expect(byFountain("garden", { x: 2.5, z: -2.4 })).toBe(false);
     expect(byFountain("cafe", { x: 0, z: -2.4 })).toBe(false);
   });
 
-  test("4 HP for every whole 10 s rested, never past your most", () => {
+  test("8 HP (12% of your most, at least 8) for every whole 10 s rested, never past your most", () => {
     expect(hpNow({}, 50, 0)).toBe(50);
     expect(hpNow({ hp: 20 }, 50, 999_999)).toBe(20);
     expect(hpNow({ hp: 20, restSince: 1000 }, 50, 1000 + FOUNTAIN_EVERY_MS - 1)).toBe(20);
-    expect(hpNow({ hp: 20, restSince: 1000 }, 50, 1000 + 2 * FOUNTAIN_EVERY_MS)).toBe(28);
+    expect(hpNow({ hp: 20, restSince: 1000 }, 50, 1000 + 2 * FOUNTAIN_EVERY_MS)).toBe(36);
     expect(hpNow({ hp: 20, restSince: 1000 }, 50, 500)).toBe(20);
     expect(hpNow({ hp: 20, restSince: 0 }, 50, 3_600_000)).toBe(50);
     expect(hpNow({ hp: 70 }, 50, 0)).toBe(50);
   });
 
-  test("when the next 4 HP lands, and none once full", () => {
+  test("the heal grows with your most HP: 8 at Lv. 1 and Lv. 5, 17 at Lv. 10, 23 at Lv. 15 (a flat 4 before 4 Dec)", () => {
+    expect([1, 5, 10, 15].map((level) => healPerTick(maxHp(level)))).toEqual([8, 11, 17, 23]);
+  });
+
+  test("when the next heal lands, and none once full", () => {
     expect(nextHealAt({ hp: 20, restSince: 1000 }, 50, 4000)).toBe(11_000);
     expect(nextHealAt({ hp: 20, restSince: 1000 }, 50, 0)).toBe(11_000);
     expect(nextHealAt({ hp: 20 }, 50, 4000)).toBeNull();
@@ -34,12 +41,12 @@ describe("the Garden fountain", () => {
     expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 50_000, 50_000, true)).toBeNull();
     expect(restAfter({ hp: 20, restSince: 3000 }, 50, true, 3000, 3000)).toBeNull();
     expect(restAfter({ hp: 20 }, 50, false, 50_000)).toBeNull();
-    expect(restAfter({ hp: 20, restSince: 0 }, 50, false, 25_000)).toEqual({ hp: 28, restSince: undefined });
+    expect(restAfter({ hp: 20, restSince: 0 }, 50, false, 25_000)).toEqual({ hp: 36, restSince: undefined });
     expect(restAfter({ hp: 20, restSince: 0 }, 50, false, 600_000)).toEqual({ hp: undefined, restSince: undefined });
   });
 
   test("a walk that leaves the circle settles the rest and starts it again on arrival", () => {
-    expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 25_000, 31_000)).toEqual({ hp: 28, restSince: 31_000 });
+    expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 25_000, 31_000)).toEqual({ hp: 36, restSince: 31_000 });
     expect(restAfter({ hp: 20, restSince: 0 }, 50, true, 600_000, 601_000)).toEqual({ hp: undefined, restSince: undefined });
   });
 
