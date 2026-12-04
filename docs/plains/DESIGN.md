@@ -523,8 +523,38 @@ Script per frame, dev web build: 7.6 ms to 5.5 ms standing and swinging, 8.0 to 
 
 - The lead lands on the room's 50 ms grid, so within one hold the answer sits at a fixed offset anywhere from 100 ms early to 45 ms late. Starting the swing at the press's arrival time, not the next tick, would remove it.
 - A bump still shows its number a round trip after the push: the phone reports the touch, so there is no windup to hide it in.
-- The field still re-renders through React every frame. Moving positions to refs or one canvas, and keeping the HUD out of the per-frame render, is the next big win for phones, and too wide a change to `PlainsView.tsx` to stack on #764 while it is still moving.
+- The field still re-rendered through React every frame. Done next, in "The field out of the per-frame render" below.
 - State is sent whole 10 times a second (about 12 KB/s alone, more with people). A WebSocket is ordered, so sending only what changed is safe and would pay for 20 a second, halving how far behind snails are drawn.
+
+## The field out of the per-frame render (4 Dec 2026, stacked on #765)
+
+After round 5 the draw loop still called `setView` 60 times a second on the hook `PlainsField` used, so every frame React re-rendered the whole screen: the HUD, every button's gesture, the minimap, and about 320 elements of field. What a frame costs is close to how many elements it rebuilds, so the fix is to rebuild fewer.
+
+**As built.**
+
+- **Frames are a store, not state.** `usePlainsRoom` returns `frames` (`frames.ts`): the draw loop sets the latest `FieldView`, and each part of the screen takes what it needs with `useFrame(frames, pick, same)`, re-rendering only when its pick changes. The HP and EXP bars, the bag, the potion slot and the level re-render when their number changes; a skill's cooldown pie 20 times a second while it runs; the minimap and its dots 10 times a second; the quest tracker 4 times a second while it shows. `PlainsField` itself no longer renders per frame, and touches read the camera from the latest frame when they arrive (`camNow`).
+- **One world layer that slides.** Everything standing on the field is drawn inside one `View` (`plains-world`) with a camera that never moves (`originCamera`: the world's origin at the layer's corner), and the layer is translated by where the real camera puts the origin. Walking changes one transform. The field art, portals, the signpost, trees and plants keep the same props frame after frame, so their `memo` holds and they are not rebuilt.
+- **Depth by `zIndex`.** Things used to be sorted by `z` into one list every frame. Each now carries `zIndex: depthOf(z)` (hundredths of a tile), so plants can live in six memoised groups and still be drawn between the snails and people they stand among. Ties keep the old order: portals, signpost, trees, plants, corpses, snails, others, you.
+- **Plants in six groups.** Each group sways 10 times a second, a sixth of a step apart, so a frame rebuilds one group. Which plants exist is decided by a `Sight` box that only changes when the camera crosses a two-tile cell (`sightCell`, `sightAround`, `inSight`), not by a per-frame cull.
+- **Moving things are a wrapper and its art.** A snail or a person is a wrapper translated to their feet each frame, around art drawn at the origin (`MonsterArt`, `FighterArt`). A snail's art re-renders at most 30 times a second, and not at all standing still. A person's art runs on `artClock`: the real time while they walk, swing, cast, charge, flash or fall, and one fixed "settled" time otherwise, so someone standing still is not rebuilt at all. Swings and walking still animate on every frame.
+- **Slower ambient art.** Cloud shadows update 20 times a second, butterflies (now in the world layer), birds, the signpost's bobbing mark and the lock ring 30 times.
+- A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
+- The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
+
+**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain).
+
+| | Before (#765) | After |
+| --- | --- | --- |
+| Standing still | 3.04 ms | 1.58 ms |
+| Standing and swinging | 3.00 ms | 2.13 ms |
+| Walking | 2.98 ms | 1.86 ms |
+
+On the iOS Simulator (iPhone 17, dev client) the field draws the same: walking, attacking, depth order, tree fade and the minimap were checked by eye. Frame times were not measured there.
+
+**Left for later.**
+
+- A swing still rebuilds the whole avatar on every frame, because the arm follows the sword hand through `Avatar`'s `doing`, and the swoosh is 32 views. That is what keeps "swinging" above the other two rows. Making it cheaper means changing `Person.tsx`, which the Garden shares.
+- `FieldStage` still renders once a frame to move the wrappers. Driving those transforms from the draw loop through Reanimated shared values would take React out of a quiet frame altogether.
 
 ## PR 3: Wilfred
 

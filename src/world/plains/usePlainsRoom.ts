@@ -2,6 +2,7 @@ import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { PLAINS_ROOM_URL } from "@/env";
+import { newFrames, type Frames } from "./frames";
 import {
   BUMP_GUARD_MS,
   castLasts,
@@ -80,7 +81,7 @@ export type SkillsView = { learned: Learned; readyAt: Partial<Record<SkillId, nu
 export type FieldView = { now: number; shownAt: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
 
 type PlainsRoomState = {
-  view: FieldView | null;
+  frames: Frames<FieldView>;
   status: "connecting" | "in" | "denied" | "offline" | "unavailable" | "replaced";
   defeated: { lost: number } | null;
   kills: KillCount;
@@ -114,7 +115,7 @@ const sameStick = (a: Stick | null, b: Stick | null) => (a === null || b === nul
 
 export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, autoLock: boolean, from: string | null = null, instance?: number): PlainsRoomState => {
   const token = useAuthToken();
-  const [view, setView] = useState<FieldView | null>(null);
+  const [frames] = useState(() => newFrames<FieldView>());
   const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
   const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
   const [kills, setKills] = useState<KillCount>(NO_KILLS);
@@ -432,7 +433,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
       }
       effects = effects.filter((e) => now - e.at < EFFECT_MS);
-      setView({
+      frames.set({
         now,
         shownAt,
         me,
@@ -592,7 +593,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       socket.current?.close();
       socket.current = null;
     };
-  }, [hasToken, map, instance]);
+  }, [hasToken, map, instance, frames]);
 
   const setStick = useCallback(
     (stick: Stick | null) => {
@@ -705,5 +706,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
 
-  return { view, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
 };

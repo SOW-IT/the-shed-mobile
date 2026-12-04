@@ -2,7 +2,7 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { MAP_ART } from "@shared/plains";
 import { garden, plains as colours } from "../palette";
-import { inView, type PlainsCamera } from "./plainsCamera";
+import { depthOf, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
 
 const ART = { width: 1376, height: 768 };
 const toWorld = (px: number, py: number) => ({
@@ -60,7 +60,8 @@ const CLOUD_SPAN = 40;
 const FLOCK = [0, 1, 2];
 
 const SWAY_STEP_MS = 100;
-const SWAY_STAGGER_MS = 17;
+const PLANT_GROUPS = 6;
+const GROUPED = Array.from({ length: PLANT_GROUPS }, (_, group) => PLANTS.filter((_, index) => index % PLANT_GROUPS === group));
 const BLADES = [-1, 0, 1] as const;
 
 const TuftArt = memo(function TuftArt({ k, plant, t }: { k: number; plant: Plant; t: number }) {
@@ -105,15 +106,19 @@ const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: P
 const PlantAt = memo(function PlantAt({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: number }) {
   const foot = cam.project([plant.x, 0, plant.z]);
   return (
-    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y }]}>
+    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }]}>
       {plant.kind === "tuft" ? <TuftArt k={cam.k} plant={plant} t={t} /> : <FlowerArt k={cam.k} plant={plant} t={t} />}
     </View>
   );
 });
 
-const swayTime = (now: number, index: number) => (Math.floor((now + index * SWAY_STAGGER_MS) / SWAY_STEP_MS) * SWAY_STEP_MS) / 1000;
+const swayTime = (now: number, group: number) => (Math.floor((now + (group * SWAY_STEP_MS) / PLANT_GROUPS) / SWAY_STEP_MS) * SWAY_STEP_MS) / 1000;
 
-export const Ground = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
+const PlantGroup = memo(function PlantGroup({ cam, plants, sight, t }: { cam: PlainsCamera; plants: readonly Plant[]; sight: Sight; t: number }) {
+  return <>{plants.map((plant) => (inSight(sight, plant, PLANT_REACH, PLANT_REACH) ? <PlantAt key={plant.id} cam={cam} plant={plant} t={t} /> : null))}</>;
+});
+
+export const Ground = memo(function Ground({ cam, now }: { cam: PlainsCamera; now: number }) {
   const t = now / 1000;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -125,22 +130,23 @@ export const Ground = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
       })}
     </View>
   );
-};
+});
 
 const PLANT_REACH = 0.6;
 
-export const plantsAt = (cam: PlainsCamera, now: number) =>
-  PLANTS.flatMap((plant, index) =>
-    inView(cam, plant, PLANT_REACH, PLANT_REACH) ? [{ z: plant.z, node: <PlantAt key={`plant${plant.id}`} cam={cam} plant={plant} t={swayTime(now, index)} /> }] : [],
-  );
+export const Plants = ({ cam, sight, now }: { cam: PlainsCamera; sight: Sight; now: number }) => (
+  <>
+    {GROUPED.map((plants, group) => (
+      <PlantGroup key={plants[0].id} cam={cam} plants={plants} sight={sight} t={swayTime(now, group)} />
+    ))}
+  </>
+);
 
-export const Air = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
+export const Butterflies = memo(function Butterflies({ cam, now }: { cam: PlainsCamera; now: number }) {
   const t = now / 1000;
   const k = cam.k;
-  const birdLap = 26;
-  const lap = t % birdLap;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <>
       {BUTTERFLIES.map((b, i) => {
         const x = b.x + Math.sin(t * 0.5 + i * 1.7) * 1.4 + Math.sin(t * 1.3 + i) * 0.3;
         const z = b.z + Math.sin(t * 0.7 + i * 2.3) * 0.9;
@@ -156,22 +162,34 @@ export const Air = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
           </View>
         );
       })}
-      {lap < 9
-        ? FLOCK.map((n) => {
-            const x = -cam.width * 0.1 + (lap / 9) * cam.width * 1.2 - n * 26;
-            const y = cam.height * 0.12 + n * 14 + Math.sin(t * 3 + n) * 4;
-            const flap = Math.sin(t * 9 + n) * 18;
-            return (
-              <View key={n} style={[styles.abs, { left: x, top: y }]}>
-                <View style={[styles.birdWing, { left: -10, transformOrigin: "100% 50%", transform: [{ rotate: `${18 + flap}deg` }] }]} />
-                <View style={[styles.birdWing, { left: 0, transformOrigin: "0% 50%", transform: [{ rotate: `${-18 - flap}deg` }] }]} />
-              </View>
-            );
-          })
-        : null}
+    </>
+  );
+});
+
+const BIRD_LAP = 26;
+const BIRD_CROSSING = 9;
+
+const Flock = memo(function Flock({ width, height, now }: { width: number; height: number; now: number }) {
+  const t = now / 1000;
+  const lap = t % BIRD_LAP;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {FLOCK.map((n) => {
+        const x = -width * 0.1 + (lap / BIRD_CROSSING) * width * 1.2 - n * 26;
+        const y = height * 0.12 + n * 14 + Math.sin(t * 3 + n) * 4;
+        const flap = Math.sin(t * 9 + n) * 18;
+        return (
+          <View key={n} style={[styles.abs, { left: x, top: y }]}>
+            <View style={[styles.birdWing, { left: -10, transformOrigin: "100% 50%", transform: [{ rotate: `${18 + flap}deg` }] }]} />
+            <View style={[styles.birdWing, { left: 0, transformOrigin: "0% 50%", transform: [{ rotate: `${-18 - flap}deg` }] }]} />
+          </View>
+        );
+      })}
     </View>
   );
-};
+});
+
+export const Birds = ({ width, height, now }: { width: number; height: number; now: number }) => ((now / 1000) % BIRD_LAP < BIRD_CROSSING ? <Flock width={width} height={height} now={now} /> : null);
 
 const styles = StyleSheet.create({
   abs: { position: "absolute" },

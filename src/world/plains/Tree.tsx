@@ -3,7 +3,7 @@ import { Animated, StyleSheet, View } from "react-native";
 import { TREE_TRUNK } from "@shared/plains";
 import { garden, plains as colours } from "../palette";
 import { fadeFor } from "./fade";
-import type { PlainsCamera } from "./plainsCamera";
+import { depthOf, type PlainsCamera } from "./plainsCamera";
 import { useEased } from "./useEased";
 
 type Spot = { x: number; z: number };
@@ -47,22 +47,28 @@ const TreeArt = memo(function TreeArt({ k, rise }: { k: number; rise: number }) 
   );
 });
 
-export const Tree = ({ cam, at, near }: { cam: PlainsCamera; at: Spot; near: readonly { x: number; y: number }[] }) => {
+export const treeFade = (cam: PlainsCamera, at: Spot, near: readonly { x: number; y: number }[]) => {
   const foot = cam.project([at.x, 0, at.z]);
   const top = cam.project([at.x, HEIGHT, at.z]);
   const k = cam.k;
-  const rise = foot.y - top.y;
-  const canopy = { left: foot.x - CANOPY * k, top: top.y - 0.2 * k, width: 2 * CANOPY * k, height: rise * 0.75 };
-  const opacity = useEased(fadeFor(near, canopy, TREE_NEAR * k, TREE_FADED));
+  const canopy = { left: foot.x - CANOPY * k, top: top.y - 0.2 * k, width: 2 * CANOPY * k, height: (foot.y - top.y) * 0.75 };
+  return fadeFor(near, canopy, TREE_NEAR * k, TREE_FADED);
+};
+
+export const Tree = memo(function Tree({ cam, at, fade }: { cam: PlainsCamera; at: Spot; fade: number }) {
+  const foot = cam.project([at.x, 0, at.z]);
+  const top = cam.project([at.x, HEIGHT, at.z]);
+  const k = cam.k;
+  const opacity = useEased(fade);
   return (
-    <View pointerEvents="none" style={[styles.at, { left: foot.x, top: foot.y }]} testID="plains-tree">
+    <View pointerEvents="none" style={[styles.at, { left: foot.x, top: foot.y, zIndex: depthOf(at.z) }]} testID="plains-tree">
       <TreeShadow k={k} />
       <Animated.View style={[styles.at, { opacity }]}>
-        <TreeArt k={k} rise={rise} />
+        <TreeArt k={k} rise={foot.y - top.y} />
       </Animated.View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   at: { position: "absolute" },
