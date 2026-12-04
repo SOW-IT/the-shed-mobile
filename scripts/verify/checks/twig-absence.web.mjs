@@ -65,22 +65,34 @@ if (!tagsOf().some((t) => t.name === "TWIG" && (t.list ?? "events") === "events"
   run("attendanceTags:saveAll", { tags: [{ name: "TWIG", list: "events" }], deleteIds: [] }, admin);
 }
 const twig = tagsOf().find((t) => t.name === "TWIG" && (t.list ?? "events") === "events");
-const lastWeek = Date.now() - 7 * DAY;
-const eventId = run(
-  "events:create",
-  { name: "Sweep TWIG", dateStart: lastWeek, dateEnd: lastWeek + 2 * HOUR, subgroups: ["SOW"], tagIds: [twig._id] },
-  admin
-);
-const memberId = run("attendanceMembers:create", { name: "Twig Sweep" }, admin);
-run("attendance:signIn", { eventId, memberId }, admin);
-for (const row of run("twigAbsences:mine", {}, leader) ?? []) {
+// Once per seed: a repeat run finds last week's TWIG in the form's options.
+if (!(run("twigAbsences:options", {}, leader)?.recent ?? []).some((e) => e.name === "Sweep TWIG")) {
+  const lastWeek = Date.now() - 7 * DAY;
+  const eventId = run(
+    "events:create",
+    { name: "Sweep TWIG", dateStart: lastWeek, dateEnd: lastWeek + 2 * HOUR, subgroups: ["SOW"], tagIds: [twig._id] },
+    admin
+  );
+  const memberId = run("attendanceMembers:create", { name: "Twig Sweep" }, admin);
+  run("attendance:signIn", { eventId, memberId }, admin);
+}
+const mine = run("twigAbsences:mine", {}, leader) ?? [];
+for (const row of mine) {
   if (row.status === "PENDING") run("twigAbsences:withdraw", { id: row._id }, leader);
 }
+// The first offered Monday the leader hasn't had approved on an earlier run.
+const asked = new Set(mine.filter((r) => r.status === "APPROVED").map((r) => r.day));
+const monday = (run("twigAbsences:options", {}, leader)?.mondays ?? []).find((day) => !asked.has(day));
+// "Mon 14 Dec 2026", as the form labels it.
+const dayLabel = (day) => {
+  const date = new Date(`${day}T00:00:00Z`);
+  const part = (options) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", ...options }).format(date);
+  return `${part({ weekday: "short" })} ${date.getUTCDate()} ${part({ month: "short" })} ${date.getUTCFullYear()}`;
+};
 
 // --- In the browser --------------------------------------------------------
 const browser = await chromium.launch();
-const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
-page.setDefaultTimeout(TIMEOUT_MS);
+let page;
 const shown = (locator, ms = 15_000) => locator.first().waitFor({ timeout: ms }).then(() => true, () => false);
 const text = (words) => page.getByText(words, { exact: true });
 const shot = async (what, options = {}) => {
@@ -93,8 +105,12 @@ const shot = async (what, options = {}) => {
   }
   writeFileSync(`${OUT}/twig-absence-${what}.png`, frame);
 };
+// Each person in a browser context of their own: switching accounts in one
+// page left the last person's session in place (the token was already there).
 const signIn = async (email) => {
-  await page.goto(`${BASE}/e2e-auth?signout=1`);
+  await page?.context().close();
+  page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 };
@@ -111,7 +127,8 @@ try {
   expect("no Monday is offered", await shown(page.getByRole("radio", { name: /^Mon .*No TWIG event yet/ })));
   await page.getByRole("button", { name: "Send to HR", exact: true }).click();
   expect("sending with nothing picked isn't refused", await shown(text("Pick the TWIG or the day you can't come.")));
-  await page.getByRole("radio", { name: /^Mon .*No TWIG event yet/ }).first().click();
+  expect("no Monday is left to ask about", monday !== undefined);
+  await page.getByRole("radio", { name: `${dayLabel(monday)}, No TWIG event yet` }).click();
   await page.getByLabel("Why can't you come?").fill("Mid-semester exam that evening.");
   await shot("form", { fullPage: true });
   await page.getByRole("button", { name: "Send to HR", exact: true }).click();
@@ -127,7 +144,8 @@ try {
   expect("the sheet doesn't show the reason", await shown(text("Mid-semester exam that evening.")));
   await shot("hr-sheet");
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  expect("the request didn't move to Approved", await shown(text("Approved")));
+  expect("the request is still to decide", await text("To decide").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
+  expect("nothing is Approved", await shown(text("Approved")));
   await shot("hr-approved", { fullPage: true });
 
   // The admin: Insights → SOW → TWIG → Absences.
@@ -143,7 +161,7 @@ try {
   await shot("insights");
 } catch (error) {
   failures.push(String(error).split("\n")[0]);
-  await shot("failed").catch(() => {});
+  await page?.screenshot().then((png) => writeFileSync(`${OUT}/twig-absence-failed.png`, png)).catch(() => {});
 } finally {
   await browser.close();
 }
