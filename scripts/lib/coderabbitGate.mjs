@@ -4,7 +4,8 @@
 // docs, config or pure moves), or it touches the schema, data deletion or
 // migration, auth or permissions, or push or email notifications. A review
 // of an earlier commit still covers the head when the head's app and Convex
-// changes are the same, as after a clean merge of main.
+// changes are the same, as after a clean merge of main, or differ from it
+// by a small push of review fixes outside the sensitive areas.
 
 /**
  * A changed file as GitHub's compare API lists it.
@@ -76,17 +77,88 @@ export const codeFingerprint = (files) => {
 };
 
 /**
+ * The most diff lines a PR may change after its last review and stay covered.
+ * The usual round of review fixes fits: of the 11 big PRs merged from 30 Nov
+ * to 4 Dec 2026 on a push of fixes nobody re-reviewed, the largest was 90
+ * lines (#670). The two unreviewed tails that needed a follow-up don't:
+ * #696 took on 628 lines after its last review (#721), and #716's 67 were
+ * in the deploy chain (#742).
+ */
+export const FIX_TAIL_LINES = 100;
+
+const underReview = (path) => isAppCode(path) || isDeployChain(path);
+
+const diffLines = (file) => (file?.patch ?? "").split("\n").filter((line) => /^[+-]/.test(line));
+
+/**
+ * How many diff lines of one file differ between the PR as reviewed and the
+ * PR now. GitHub leaves `patch` out of a large diff: then the whole file
+ * counts.
+ */
+const fileTail = (now, then) => {
+  if (now && then && now.sha === then.sha && now.status === then.status) return 0;
+  if ((now && !now.patch) || (then && !then.patch)) return Math.max(lineCount(now ?? {}), lineCount(then ?? {}), 1);
+  const left = new Map();
+  for (const line of diffLines(then)) left.set(line, (left.get(line) ?? 0) + 1);
+  let added = 0;
+  for (const line of diffLines(now)) {
+    const count = left.get(line) ?? 0;
+    if (count > 0) left.set(line, count - 1);
+    else added += 1;
+  }
+  return added + [...left.values()].reduce((sum, count) => sum + count, 0);
+};
+
+/**
+ * What changed in app, Convex and deploy-chain code since a reviewed commit:
+ * the diff lines that differ, the files they are in, and the sensitive areas
+ * those files touch.
+ * @param {{ headFiles: ChangedFile[], reviewedFiles: ChangedFile[] }} input
+ * @returns {{ lines: number, files: string[], sensitive: string[] }}
+ */
+export const tailSince = ({ headFiles, reviewedFiles }) => {
+  const now = new Map(headFiles.map((f) => [f.filename, f]));
+  const then = new Map(reviewedFiles.map((f) => [f.filename, f]));
+  const tail = { lines: 0, files: [], sensitive: [] };
+  for (const path of [...new Set([...now.keys(), ...then.keys()])].filter(underReview).sort()) {
+    const lines = fileTail(now.get(path), then.get(path));
+    if (lines === 0) continue;
+    tail.lines += lines;
+    tail.files.push(path);
+    tail.sensitive.push(...sensitiveReasons(now.get(path) ?? then.get(path)));
+  }
+  return tail;
+};
+
+/**
+ * The reviewed commit the head has moved least from, with what changed
+ * since. Null when no reviewed commit could be compared.
+ * @param {{ headFiles: ChangedFile[], reviewed: { sha: string, files: ChangedFile[] | null }[] }} input
+ * @returns {{ commit: string, tail: { lines: number, files: string[], sensitive: string[] } } | null}
+ */
+export const nearestReview = ({ headFiles, reviewed }) =>
+  reviewed
+    .filter((r) => r.files)
+    .map((r) => ({ commit: r.sha, tail: tailSince({ headFiles, reviewedFiles: /** @type {ChangedFile[]} */ (r.files) }) }))
+    .reduce((best, next) => (!best || next.tail.lines < best.tail.lines ? next : best), null);
+
+/**
  * Which reviewed commit covers the head, if any.
  * @param {{ head: string, headFiles: ChangedFile[], reviewed: { sha: string, files: ChangedFile[] | null }[] }} input
  *   `reviewed` lists commits CodeRabbit reviewed, newest first; `files` is
  *   null when GitHub couldn't compare that commit.
- * @returns {{ commit: string, how: "reviewed head" | "same app and Convex changes" } | null}
+ * @returns {{ commit: string, how: "reviewed head" | "same app and Convex changes" } | { commit: string, how: "small change since", lines: number } | null}
  */
 export const coveringReview = ({ head, headFiles, reviewed }) => {
   if (reviewed.some((r) => r.sha === head)) return { commit: head, how: "reviewed head" };
   const fingerprint = codeFingerprint(headFiles);
   const match = reviewed.find((r) => r.files && codeFingerprint(r.files) === fingerprint);
-  return match ? { commit: match.sha, how: "same app and Convex changes" } : null;
+  if (match) return { commit: match.sha, how: "same app and Convex changes" };
+  // A push of review fixes: small, and outside the areas a review is asked for by name.
+  const nearest = nearestReview({ headFiles, reviewed });
+  return nearest && nearest.tail.lines <= FIX_TAIL_LINES && nearest.tail.sensitive.length === 0
+    ? { commit: nearest.commit, how: "small change since", lines: nearest.tail.lines }
+    : null;
 };
 
 export const skipReason = (text) => text.match(/Review skipped:?\s*(.{0,100})/i)?.[1]?.trim() || "review skipped";

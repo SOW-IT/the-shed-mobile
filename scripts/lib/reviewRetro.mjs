@@ -1,3 +1,5 @@
+import { tailReason } from "./coderabbitCoverage.mjs";
+
 export const prNumberOf = (subject) => {
   const match = subject.match(/\(#(\d+)\)\s*$/);
   return match ? Number(match[1]) : null;
@@ -52,12 +54,16 @@ export const renderReport = ({ since, prs }) => {
   const reviewed = prs.filter((pr) => pr.review.reviewed);
   const unreviewedBig = prs.filter((pr) => pr.size.big && !pr.review.reviewed);
   const unanswered = prs.flatMap((pr) => pr.review.unanswered.map((thread) => ({ pr: pr.number, ...thread })));
+  // Big PRs whose merged head no review covers: never reviewed, or changed too much since.
+  const uncovered = prs.filter((pr) => pr.size.big && pr.gate && !pr.gate.covered);
+  const pendingAtMerge = prs.filter((pr) => pr.gate?.atMerge === "pending");
   const candidates = escapeCandidates(prs);
   const findings = prs.reduce((sum, pr) => sum + pr.review.findings, 0);
   const out = [];
   out.push(`# Review retro: ${prs.length} PRs merged since ${since}`, "");
   out.push(`- Reviewed by CodeRabbit or Greptile: ${reviewed.length} of ${prs.length}; ${findings} inline findings from CodeRabbit and Greptile, ${unanswered.length} with no reply.`);
   out.push(`- Big under AGENTS.md's rule but never reviewed: ${unreviewedBig.length}.`);
+  out.push(`- Big PRs whose merged head no review covers: ${uncovered.length}. Merged while the review gate was pending: ${pendingAtMerge.length}.`);
   out.push(`- Fix PRs that changed lines another PR in the window wrote: ${candidates.length}.`, "");
 
   out.push("## Big PRs with no CodeRabbit or Greptile review", "");
@@ -67,6 +73,17 @@ export const renderReport = ({ since, prs }) => {
     for (const pr of unreviewedBig) out.push(row([`#${pr.number}`, clip(pr.size.reasons.join("; "), 60), clip(pr.title)]));
     out.push("");
   }
+
+  out.push("## Big PRs merged with changes no review covers", "");
+  out.push("The gate passes a push of review fixes that is small and outside the sensitive areas; these went further. Check each against the fixes below.", "");
+  if (uncovered.length === 0) out.push("None.", "");
+  else {
+    out.push(row(["PR", "Gate at merge", "Since the nearest review", "Title"]), row(["---", "---", "---", "---"]));
+    for (const pr of uncovered) out.push(row([`#${pr.number}`, pr.gate.atMerge ?? "none", pr.gate.nearest ? tailReason(pr.gate.nearest) : "no review of any commit", clip(pr.title, 60)]));
+    out.push("");
+  }
+  const waved = pendingAtMerge.filter((pr) => !uncovered.includes(pr));
+  if (waved.length > 0) out.push(`Pending at merge, but covered under today's rule: ${waved.map((pr) => `#${pr.number}`).join(", ")}.`, "");
 
   out.push("## Escape candidates: a fix PR changed another PR's lines", "");
   out.push("Read each fix PR's description before calling it an escape: many are follow-ups that were planned, or a rule (like the 44pt sweep) catching old code.", "");
