@@ -83,6 +83,7 @@ import {
   swordRoll,
   touchRoll,
   TOUCH_TRUST_MS,
+  PIERCE_MS,
 } from "./plains";
 import { DRINK_GAP_MS, type Potions } from "./plainsPotions";
 import { WALK_SPEED } from "./world";
@@ -889,10 +890,10 @@ describe("quests", () => {
     expect(isQuestId(5)).toBe(false);
   });
 
-  test("every map has a first quest and a follow-up for twice the kills and three times the coins", () => {
+  test("every map has a first quest, then a follow-up for twice the kills and three times the coins", () => {
     for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
       const [first, next] = questsOn(map);
-      expect(questsOn(map)).toHaveLength(2);
+      expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
       expect(questTargets(next)).toEqual(questTargets(first).map(([kind, count]) => [kind, 2 * count]));
       expect(questCount(next)).toBe(2 * questCount(first));
@@ -929,7 +930,9 @@ describe("quests", () => {
     expect(questMark({ "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } }, "plains1")).toBe("gold");
     const both = { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 }, "more-snail-trouble": { kills: 5, acceptedAt: 3 } };
     expect(questMark(both, "plains1")).toBe("grey");
-    expect(questMark({ ...both, "more-snail-trouble": { kills: 24, acceptedAt: 3, doneAt: 4 } }, "plains1")).toBeNull();
+    const two = { ...both, "more-snail-trouble": { kills: 24, acceptedAt: 3, doneAt: 4 } };
+    expect(questMark(two, "plains1")).toBe("gold");
+    expect(questMark({ ...two, "snail-season": { kills: 40, acceptedAt: 5, doneAt: 6 } }, "plains1")).toBeNull();
     expect(questMark(both, "plains2")).toBe("gold");
   });
 });
@@ -1234,4 +1237,66 @@ describe("teleporting from the World map (Daniel, 4 Dec)", () => {
     expect(mayTeleport({ dead: false, hurtAt: 10_000 }, 10_000 + TELEPORT_CALM_MS)).toBe(true);
     expect(mayTeleport({ dead: true, hurtAt: null }, 0)).toBe(false);
   });
+});
+
+describe("Pierce shields you from bumps", () => {
+  const bumped = (setup: (me: ReturnType<typeof newFighter>, now: number) => void) => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+    const me = field.fighters.me;
+    Object.assign(me, { hp: 50, guardUntil: field.now, push: null });
+    setup(me, field.now);
+    only(field, { x: 0, z: 0.3 }, { hp: 999 });
+    return ofKind(run(field, STEP_MS), "hurt");
+  };
+
+  test("lunging, a snail's touch does nothing; charging, after the lunge and dashing, it hurts as usual", () => {
+    expect(bumped(() => undefined).length).toBeGreaterThan(0);
+    expect(bumped((me, now) => { me.charging = now; }).length).toBeGreaterThan(0);
+    expect(bumped((me, now) => { me.cast = { skill: "pierce", at: now, heading: 0, level: 1, landed: true }; })).toEqual([]);
+    expect(bumped((me, now) => { me.cast = { skill: "pierce", at: now - PIERCE_MS - STEP_MS, heading: 0, level: 1, landed: true }; }).length).toBeGreaterThan(0);
+    expect(bumped((me, now) => { me.cast = { skill: "dash", at: now, heading: 0, level: 1, landed: true }; }).length).toBeGreaterThan(0);
+  });
+});
+
+test("every signpost offers three quests, each after the one before, bigger and better paid", () => {
+  for (const map of PLAINS_MAPS) {
+    const here = QUEST_IDS.filter((id) => QUESTS[id].map === map);
+    expect(here).toHaveLength(3);
+    const [first, second, third] = here;
+    expect(questBefore(first)).toBeNull();
+    expect(questBefore(second)).toBe(first);
+    expect(questBefore(third)).toBe(second);
+    expect(questCount(third)).toBeGreaterThan(questCount(second));
+    expect(QUESTS[third].coins).toBeGreaterThan(QUESTS[second].coins);
+    expect(questExp(third)).toBeGreaterThan(questExp(second));
+  }
+});
+
+test("the room's kill says where the lethal hit's knockback ends, and the snail is gone at once", () => {
+  const field = newField("plains1", T0, 7);
+  addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+  only(field, { x: 0, z: 1 }, { hp: 1 });
+  field.fighters.me.input.attack = true;
+  const [kill] = ofKind(run(field, 2 * SWING_MS), "kill");
+  expect(kill.to).toBeDefined();
+  expect(Math.hypot((kill.to?.x ?? 0) - kill.x, (kill.to?.z ?? 0) - kill.z)).toBeGreaterThan(0.1);
+  expect(kill.wait).toBeGreaterThanOrEqual(0);
+  expect(field.monsters.some((m) => m.id === kill.monster)).toBe(false);
+});
+
+test("a late report of a bump during Pierce's lunge does no damage either, though the same report outside one does", () => {
+  const lateReport = (lunged: boolean) => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+    const me = field.fighters.me;
+    me.reportsTouch = true;
+    const snail = only(field, { x: 0, z: 0.3 }, { hp: 999 });
+    Object.assign(me, { hp: 50, guardUntil: field.now + 10_000, push: null, lungedAt: lunged ? field.now : null });
+    run(field, PIERCE_MS - 60);
+    Object.assign(me, { x: 5, z: 5, guardUntil: field.now, reported: snail.id, rewind: 0 });
+    return ofKind(run(field, STEP_MS), "hurt");
+  };
+  expect(lateReport(false).length).toBeGreaterThan(0);
+  expect(lateReport(true)).toEqual([]);
 });

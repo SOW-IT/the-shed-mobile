@@ -4,7 +4,11 @@ import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 import { WALK_SPEED } from "../../../shared/world";
 
 export const LEAD_MS = 150;
-const CORRECT_PER_S = 5;
+// A correction moves you at most this fast, plus a share of the error past CORRECT_FREE: small errors melt away
+// under your feet instead of dragging you back (Daniel, 5 Dec: the player "rubber bands").
+const CORRECT_SPEED = 0.5;
+const CORRECT_FREE = 0.5;
+const CORRECT_PER_S = 3;
 const SNAP = 1.5;
 const STILL = 0.03;
 const MAX_DT = 0.1;
@@ -47,7 +51,9 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
     walking = !arrived;
     if (arrived) walkTo = null;
   }
-  const k = settle(CORRECT_PER_S, dt);
+  const size = Math.hypot(own.fix.x, own.fix.z);
+  const most = CORRECT_SPEED * dt + Math.max(0, size - CORRECT_FREE) * settle(CORRECT_PER_S, dt);
+  const k = size > 0 ? Math.min(1, most / size) : 0;
   const corrected = inBounds({ x: x + own.fix.x * k, z: z + own.fix.z * k });
   const shift = { x: corrected.x - x, z: corrected.z - z };
   const history = [...own.history.filter((h) => h.at >= now - HISTORY_MS).map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z })), { at: now, x: x + shift.x, z: z + shift.z }];

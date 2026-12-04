@@ -2130,6 +2130,11 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
+          onProfile={(memberId, name) => {
+            setPerson(null);
+            // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).
+            setSheet({ memberId, safetyOnly: true, name });
+          }}
         />
         {plainsChat ? (
           <>

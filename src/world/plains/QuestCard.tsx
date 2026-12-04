@@ -13,7 +13,8 @@ const WIDE = 640;
 const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "move", text: Platform.OS === "web" ? "Move with WASD or the arrow keys, or drag anywhere." : "Drag anywhere on the left to move." },
   { icon: "flash", text: Platform.OS === "web" ? "Hold Space or the sword button to swing." : "Hold the sword button to swing." },
-  { icon: "locate", text: "Double-tap a monster to lock on and walk to it." },
+  { icon: "locate", text: "Tap a monster to lock on: you face it, and your swings and skills go its way. Tap the grass to let go." },
+  { icon: "person", text: "Tap another player to see their level, gear and skills." },
   { icon: "trending-up", text: "Beat monsters for EXP, level up, and pick up what they drop." },
   { icon: "storefront", text: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." },
   { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the red potion to drink one (Wilfred sells 5 for 1 coin), or rest by the Garden fountain." },

@@ -23,6 +23,7 @@ import {
   PIERCE_KNOCKBACK,
   pierceTarget,
   pushEnd,
+  PIERCE_MS,
   skillAim,
   portalAt,
   spawning,
@@ -40,7 +41,7 @@ import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./e
 import { laggedLine } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
-import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { behindFor, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import { cooldownOf, skillLevel, type Learned, type SkillId } from "../../../shared/plainsSkills";
@@ -70,7 +71,7 @@ export type Effect =
   | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
-  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number }
+  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
@@ -88,7 +89,6 @@ type PlainsRoomState = {
   loot: Loot;
   setStick: (stick: Stick | null) => void;
   setAttack: (on: boolean) => void;
-  walkTo: (to: Stick) => void;
   lockOnto: (monster: number | null) => void;
   drink: (potion: PotionId) => void;
   pressSkill: (skill: SkillId) => void;
@@ -131,7 +131,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   /** Local time a snail last hurt you, for the map's "you're being attacked" notice before asking the room. */
   const hurtAt = useRef<number | null>(null);
   const teleportAnswer = useRef<((ok: boolean) => void) | null>(null);
-  const walkToRef = useRef<Stick | null>(null);
   const stopWalkRef = useRef(false);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
   const drinkRef = useRef<{ potion: PotionId; at: number } | null>(null);
@@ -159,6 +158,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let awaiting: { at: number; monster: number | null }[] = [];
     // Snails the room said it killed, hidden until their spot in the snapshots catches up.
     let gone = new Map<number, number>();
+    const midKnock = new Map<number, { x: number; z: number; to: { x: number; z: number }; wait: number }>();
     // Where you stand and face on this phone, sent with attack so the room swings from where you saw yourself.
     let aimFrom: { x: number; z: number; heading: number } | null = null;
     let flashes = new Map<number, { server: number; local: number; at: number }>();
@@ -240,12 +240,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         if (event.kind === "kill") {
           gone.set(event.monster, local + GONE_MS);
+          // Already knocking it back here: the corpse carries on from where it's drawn, not from the room's spot.
+          const strike = strikes.get(event.monster);
+          if (strike) midKnock.set(event.monster, { x: strike.x, z: strike.z, to: pushEnd(strike, strike.push), wait: strike.push?.wait ?? 0 });
           strikes.delete(event.monster);
           hpKnown.delete(event.monster);
         }
       }
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
-      effects = [...effects, ...effectsOf(events, me, where, id, effectAt)];
+      effects = [...effects, ...effectsOf(events, me, where, id, effectAt).map((e) => (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of) ? { ...e, ...midKnock.get(e.of) } : e))];
+      midKnock.clear();
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
@@ -295,7 +299,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const elapsed = lastFrame === null ? 0 : local - lastFrame;
       lastFrame = local;
       shownAhead = glide(shownAhead, ahead, elapsed);
-      shownBehind = glide(shownBehind, behindFor(late), elapsed);
+      shownBehind = playout(shownBehind, behindFor(late), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
       const serverNow = local + shownAhead;
       const shownAt = serverNow - shownBehind;
       const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
@@ -313,8 +317,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
-      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
-      walkToRef.current = null;
+      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -354,7 +357,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const sipping = drinkRef.current;
       const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
       hpRef.current = { hp, top: maxHp(shown.level), dead: shown.dead };
-      const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: heavyNow ? { skill: heavyNow.skill, at: heavyNow.at, heading: heavyNow.heading } : null, charging: localCharge };
+      // Your own heavy blow and Pierce draw from the phone's cast, so the thrust shows for you at once too (Greptile on #771).
+      const pierceNow = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS ? localCast : null;
+      const castNow = heavyNow ?? pierceNow;
+      const shownCast = castNow ? { skill: castNow.skill, at: castNow.at, heading: castNow.heading } : null;
+      const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       // A hit plays its knockback and flash at once; its number, the HP drop and any death wait for the room.
@@ -440,7 +447,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         for (const batch of due) applyEvents(batch.events, batch.stamp, batch.fighters, now);
       }
       const ws = socket.current;
-      if (!seenMe.dead && now >= guardUntil && ws) {
+      // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
+      const lunging = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS;
+      if (!seenMe.dead && now >= guardUntil && ws && !lunging) {
         const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
@@ -535,7 +544,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const kept = before ? before.monsters.filter((m) => struck.has(m.id)) : [];
             heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, kept }];
           }
-          applyEvents(early.shown, message.now, fighters, message.now);
+          // Effects start when they arrive, so a late kill still plays its knockback (CodeRabbit on #771).
+          applyEvents(early.shown, message.now, fighters, local + (ahead ?? 0));
         }
       };
       ws.onclose = (event) => {
@@ -650,17 +660,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     },
     [send],
   );
-  const walkTo = useCallback(
-    (to: Stick) => {
-      walkToRef.current = to;
-      send({ t: "walk", to });
-    },
-    [send],
-  );
   const lockOnto = useCallback(
     (monster: number | null) => {
       lockRef.current = { monster, at: Date.now() };
-      walkToRef.current = null;
       stopWalkRef.current = true;
       send({ t: "lock", monster });
     },
@@ -744,5 +746,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
 };

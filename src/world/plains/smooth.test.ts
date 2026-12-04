@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -114,5 +114,19 @@ describe("hits shown before the room confirms them", () => {
     const strike = startStrike({ x: 0, z: 1, heading: Math.PI / 2 }, target, 1000, 300);
     expect(strike.push).toMatchObject({ z: expect.closeTo(0, 5) as number });
     expect(pushed(strike).x).toBeCloseTo(1, 5);
+  });
+});
+
+describe("the field slows down instead of freezing when snapshots run late", () => {
+  test("with snapshots to spare it eases toward the target like glide", () => {
+    expect(playout(null, 200, 16, 100)).toBe(200);
+    expect(playout(100, 130, 100, 200)).toBeCloseTo(glide(100, 130, 100));
+  });
+
+  test("starved, it draws further behind at up to half speed, so motion slows but never stops", () => {
+    expect(playout(150, 150, 16, 10)).toBeCloseTo(158);
+    expect(playout(150, 150, 16, -100)).toBeCloseTo(158);
+    expect(playout(150, 150, 16, 25)).toBeCloseTo(155);
+    expect(playout(398, 150, 16, -100)).toBe(400);
   });
 });

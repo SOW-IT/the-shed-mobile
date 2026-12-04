@@ -35,6 +35,32 @@ const shown = v.object({
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 
+/**
+ * Another fighter's card in the Plains (Daniel, 5 Dec: tapping a player "should show their profile card with their
+ * level and their gear"). Only someone standing in the same Plains map sees it: that's the only place they can be
+ * tapped. `fighter` is the room's id for them, their users id.
+ */
+export const fighterCard = query({
+  args: { fighter: v.string() },
+  returns: v.union(
+    v.object({ memberId: v.id("worldMembers"), level: v.number(), kills: v.number(), questsDone: v.number(), skills: skillsShown }),
+    v.null(),
+  ),
+  handler: async (ctx, { fighter }) => {
+    const email = await optionalEmail(ctx);
+    if (!email) return null;
+    const me = await memberByEmail(ctx, email);
+    const theirEmail = await emailOfUser(ctx, fighter);
+    if (!me || !theirEmail || !isPlainsMap(me.place)) return null;
+    const them = await memberByEmail(ctx, theirEmail);
+    if (!them || them.place !== me.place) return null;
+    const row = await profileOf(ctx, theirEmail);
+    const level = row ? settledProgress(row).level : FRESH.level;
+    const questsDone = Object.values(row?.quests ?? {}).filter((quest) => quest.doneAt !== undefined).length;
+    return { memberId: them._id, level, kills: row?.kills ?? 0, questsDone, skills: learnedOf(row?.skills) };
+  },
+});
+
 const claimIsValid = (claim: Claim) =>
   Number.isSafeInteger(claim.batch) &&
   claim.batch > 0 &&

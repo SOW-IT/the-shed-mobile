@@ -1118,7 +1118,7 @@ export const Garden = ({
     });
   }
   const layered = layerOrder(actors);
-  const targets: { key: string; label: string; x: number; y: number; onActivate: () => void }[] = [];
+  const targets: { key: string; label: string; hint?: string; x: number; y: number; onActivate: () => void }[] = [];
   people.forEach((p, i) => {
     const pose = poses[i];
     if (!pose || p.me) return;
@@ -1127,7 +1127,9 @@ export const Garden = ({
   });
   for (const pad of padSpots) {
     const at = cam.project([pad.x, 0, pad.z]);
-    targets.push({ key: `a11y-pad-${pad.to}`, label: `Go to ${PLACE_TITLES[pad.to]}`, x: at.x, y: at.y, onActivate: () => {
+    const here = placeCounts?.[pad.to] ?? 0;
+    // The name stays "Go to …" (checks find the pad by it); who's there is the hint, read after it.
+    targets.push({ key: `a11y-pad-${pad.to}`, label: `Go to ${PLACE_TITLES[pad.to]}`, hint: here > 0 ? `${here} here` : undefined, x: at.x, y: at.y, onActivate: () => {
       onHoldStart(pad.x, pad.z);
       onHoldEnd(pad.x, pad.z);
     } });
@@ -1278,17 +1280,20 @@ export const Garden = ({
               style={[styles.padLabel, stoodOn ? pad.beside : { left: pad.left, top: pad.top }]}
               testID={stoodOn ? `world-pad-label-beside-${pad.to}` : undefined}
             >
-              <Text style={styles.padLabelText} numberOfLines={1} accessibilityLabel={here > 0 ? `${PLACE_TITLES[pad.to]}, ${here} here` : undefined}>
-                {PLACE_TITLES[pad.to]}
-                {/* How many are there: a person, then the number, after the place's name. */}
+              {/* Seen, not read: the portal's screen-reader target above says its name and who's there (CodeRabbit on #771). */}
+              <View style={styles.padLabelRow} aria-hidden>
+                <Text style={styles.padLabelText} numberOfLines={1}>
+                  {PLACE_TITLES[pad.to]}
+                </Text>
+                {/* How many are there, in a badge on the corner: run into the name, "The Plains 1 👤2" read as
+                    The Plains 2 while you stepped through (Daniel, 5 Dec). */}
                 {here > 0 ? (
-                  <>
-                    {"  "}
-                    <Ionicons name="person" size={10} color={places.padLabelText} />
-                    {here}
-                  </>
+                  <View style={styles.padCount} testID={`world-pad-count-${pad.to}`}>
+                    <Ionicons name="person" size={10} color={places.padLabel} />
+                    <Text style={styles.padCountText}>{here}</Text>
+                  </View>
                 ) : null}
-              </Text>
+              </View>
             </View>
           );
         })}
@@ -1306,6 +1311,7 @@ export const Garden = ({
             accessible
             accessibilityRole="button"
             accessibilityLabel={target.label}
+            accessibilityHint={target.hint}
             accessibilityActions={ACTIVATE}
             onAccessibilityAction={target.onActivate}
             style={[styles.target, { left: target.x - TARGET / 2, top: target.y - TARGET / 2 }]}
@@ -1634,6 +1640,9 @@ const styles = StyleSheet.create({
   away: { opacity: 0.45 },
   padLabel: { position: "absolute", width: PAD_LABEL_WIDTH, alignItems: "center" },
   target: { position: "absolute", width: TARGET, height: TARGET },
+  padLabelRow: { alignItems: "center" },
+  padCount: { position: "absolute", right: -12, top: -11, flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: places.padLabelText, borderColor: places.padLabel, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 5, paddingVertical: 1 },
+  padCountText: { fontSize: 11, fontWeight: "800", color: places.padLabel },
   padLabelText: {
     fontSize: 11.5,
     fontWeight: "700",
