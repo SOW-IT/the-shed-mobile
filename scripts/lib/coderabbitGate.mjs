@@ -88,20 +88,34 @@ export const FIX_TAIL_LINES = 100;
 
 const underReview = (path) => isAppCode(path) || isDeployChain(path);
 
+/** A file counts when either of its names is under review: a rename out of `src/` is still a change to it. */
+const fileUnderReview = (file) => underReview(file.filename) || Boolean(file.previous_filename && underReview(file.previous_filename));
+
+/** The sensitive areas of a file under either of its names. */
+const reasonsOf = (file) => [...sensitiveReasons(file), ...(file.previous_filename ? sensitiveReasons({ ...file, filename: file.previous_filename }) : [])];
+
 const diffLines = (file) => (file?.patch ?? "").split("\n").filter((line) => /^[+-]/.test(line));
 
-/**
- * How many diff lines of one file differ between the PR as reviewed and the
- * PR now. GitHub leaves `patch` out of a large diff: then the whole file
- * counts.
- */
-const fileTail = (now, then) => {
-  if (now && then && now.sha === then.sha && now.status === then.status) return 0;
-  if ((now && !now.patch) || (then && !then.patch)) return Math.max(lineCount(now ?? {}), lineCount(then ?? {}), 1);
+// Past this many cell comparisons the ordered diff gives way to counting lines, which is linear.
+const ORDERED_DIFF_CELLS = 4_000_000;
+
+/** Diff lines in one list and not the other, keeping order: both lists' lengths less twice their longest common subsequence. */
+const orderedDifference = (a, b) => {
+  let row = new Array(b.length + 1).fill(0);
+  for (const line of a) {
+    const next = [0];
+    for (let j = 1; j <= b.length; j++) next.push(line === b[j - 1] ? row[j - 1] + 1 : Math.max(row[j], next[j - 1]));
+    row = next;
+  }
+  return a.length + b.length - 2 * row[b.length];
+};
+
+/** The same count without order, for patches too long to line up. */
+const unorderedDifference = (a, b) => {
   const left = new Map();
-  for (const line of diffLines(then)) left.set(line, (left.get(line) ?? 0) + 1);
+  for (const line of a) left.set(line, (left.get(line) ?? 0) + 1);
   let added = 0;
-  for (const line of diffLines(now)) {
+  for (const line of b) {
     const count = left.get(line) ?? 0;
     if (count > 0) left.set(line, count - 1);
     else added += 1;
@@ -110,37 +124,54 @@ const fileTail = (now, then) => {
 };
 
 /**
+ * How many diff lines of one file differ between the PR as reviewed and the
+ * PR now, in order, so two swapped lines count. Only the same blob with the
+ * same status is no change: any other file counts at least one line, and so
+ * reaches the sensitive-file check. GitHub leaves `patch` out of a large
+ * diff: then the whole file counts.
+ */
+const fileTail = (now, then) => {
+  if (now && then && now.sha === then.sha && now.status === then.status) return 0;
+  if ((now && !now.patch) || (then && !then.patch)) return Math.max(lineCount(now ?? {}), lineCount(then ?? {}), 1);
+  const [a, b] = [diffLines(then), diffLines(now)];
+  return Math.max(1, a.length * b.length <= ORDERED_DIFF_CELLS ? orderedDifference(a, b) : unorderedDifference(a, b));
+};
+
+/**
  * What changed in app, Convex and deploy-chain code since a reviewed commit:
  * the diff lines that differ, the files they are in, and the sensitive areas
- * those files touch.
+ * those files touch, as reviewed or as they are now.
  * @param {{ headFiles: ChangedFile[], reviewedFiles: ChangedFile[] }} input
  * @returns {{ lines: number, files: string[], sensitive: string[] }}
  */
 export const tailSince = ({ headFiles, reviewedFiles }) => {
-  const now = new Map(headFiles.map((f) => [f.filename, f]));
-  const then = new Map(reviewedFiles.map((f) => [f.filename, f]));
+  const now = new Map(headFiles.filter(fileUnderReview).map((f) => [f.filename, f]));
+  const then = new Map(reviewedFiles.filter(fileUnderReview).map((f) => [f.filename, f]));
   const tail = { lines: 0, files: [], sensitive: [] };
-  for (const path of [...new Set([...now.keys(), ...then.keys()])].filter(underReview).sort()) {
+  for (const path of [...new Set([...now.keys(), ...then.keys()])].sort()) {
     const lines = fileTail(now.get(path), then.get(path));
     if (lines === 0) continue;
     tail.lines += lines;
     tail.files.push(path);
-    tail.sensitive.push(...sensitiveReasons(now.get(path) ?? then.get(path)));
+    // A file that was sensitive when reviewed stays so: a fix can take out the very `db.delete` that made it one.
+    tail.sensitive.push(...new Set([now.get(path), then.get(path)].filter(Boolean).flatMap(reasonsOf)));
   }
   return tail;
 };
 
+const tailsOf = ({ headFiles, reviewed }) =>
+  reviewed.filter((r) => r.files).map((r) => ({ commit: r.sha, tail: tailSince({ headFiles, reviewedFiles: /** @type {ChangedFile[]} */ (r.files) }) }));
+
+const fewestLines = (tails) => tails.reduce((best, next) => (!best || next.tail.lines < best.tail.lines ? next : best), null);
+
 /**
  * The reviewed commit the head has moved least from, with what changed
- * since. Null when no reviewed commit could be compared.
+ * since: what a status says about a head no review covers. Null when no
+ * reviewed commit could be compared.
  * @param {{ headFiles: ChangedFile[], reviewed: { sha: string, files: ChangedFile[] | null }[] }} input
  * @returns {{ commit: string, tail: { lines: number, files: string[], sensitive: string[] } } | null}
  */
-export const nearestReview = ({ headFiles, reviewed }) =>
-  reviewed
-    .filter((r) => r.files)
-    .map((r) => ({ commit: r.sha, tail: tailSince({ headFiles, reviewedFiles: /** @type {ChangedFile[]} */ (r.files) }) }))
-    .reduce((best, next) => (!best || next.tail.lines < best.tail.lines ? next : best), null);
+export const nearestReview = (input) => fewestLines(tailsOf(input));
 
 /**
  * Which reviewed commit covers the head, if any.
@@ -155,10 +186,9 @@ export const coveringReview = ({ head, headFiles, reviewed }) => {
   const match = reviewed.find((r) => r.files && codeFingerprint(r.files) === fingerprint);
   if (match) return { commit: match.sha, how: "same app and Convex changes" };
   // A push of review fixes: small, and outside the areas a review is asked for by name.
-  const nearest = nearestReview({ headFiles, reviewed });
-  return nearest && nearest.tail.lines <= FIX_TAIL_LINES && nearest.tail.sensitive.length === 0
-    ? { commit: nearest.commit, how: "small change since", lines: nearest.tail.lines }
-    : null;
+  // Any reviewed commit may qualify, not only the nearest: an older one can differ by more lines and none of them sensitive.
+  const fixes = fewestLines(tailsOf({ headFiles, reviewed }).filter(({ tail }) => tail.lines <= FIX_TAIL_LINES && tail.sensitive.length === 0));
+  return fixes ? { commit: fixes.commit, how: "small change since", lines: fixes.tail.lines } : null;
 };
 
 export const skipReason = (text) => text.match(/Review skipped:?\s*(.{0,100})/i)?.[1]?.trim() || "review skipped";

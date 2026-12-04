@@ -40,7 +40,9 @@ minutes). It needs `gh` signed in as an account that can read the repo, and
   and no "No actionable comments".
 - **Big PRs merged with changes no review covers**: the gate's own rule
   (`scripts/lib/coderabbitCoverage.mjs`) run on each merged head, with the
-  `CodeRabbit review (big PRs)` status that head had when it merged. A row
+  `CodeRabbit review (big PRs)` status that head had when it merged. Only
+  reviews made by the merge count, so one that came later doesn't hide a
+  row. A row
   is a PR that changed more than a small push of review fixes after its
   last review, or changed a sensitive file, or was never reviewed. PRs that
   merged on a pending status but pass today's rule are listed under the

@@ -55,7 +55,7 @@ already left threads, still fix or reply and resolve them.
   each with the same resulting content. A clean merge of `main` keeps that.
   So does a small push of review fixes: at most 100 changed diff lines of
   app, Convex or deploy-chain code since the reviewed commit, none in a file
-  of a sensitive area. A bigger push, or any change to a sensitive file
+  of a sensitive area (as it was reviewed or as it is now). A bigger push, or any change to a sensitive file
   (the schema, a deploy workflow, a file with a `db.delete`), needs a new
   review, and `pr-status` says what changed. A later change only to tests,
   scripts or docs doesn't need a new review.

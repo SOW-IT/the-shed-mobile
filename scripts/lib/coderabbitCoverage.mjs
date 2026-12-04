@@ -49,10 +49,16 @@ export const plain = (body) => body.replace(/<[^>]+>/g, " ").replace(/[>#*]/g, "
 
 const FILE_FIELDS = "{filename, status, sha, changes, patch, previous_filename}";
 
-export const loadCoverage = ({ gh, owner, repo, number, head, base, override = null }) => {
+/**
+ * `until` (an ISO time) leaves out reviews submitted and comments made after
+ * it: the retro passes a PR's merge time, so a review that came later doesn't
+ * cover the head that merged.
+ */
+export const loadCoverage = ({ gh, owner, repo, number, head, base, override = null, until = null }) => {
+  const by = (at) => !until || !at || at <= until;
   const paged = (path, jq) => JSON.parse(gh(["api", "--paginate", path, "--jq", jq]).replace(/\]\s*\[/g, ","));
-  const comments = paged(`repos/${owner}/${repo}/issues/${number}/comments?per_page=100`, "[.[] | {login: .user.login, at: .updated_at, body}]");
-  const reviews = paged(`repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`, "[.[] | {id, login: .user.login, at: .submitted_at, commit: .commit_id, body}]");
+  const comments = paged(`repos/${owner}/${repo}/issues/${number}/comments?per_page=100`, "[.[] | {login: .user.login, at: .updated_at, created: .created_at, body}]").filter((c) => by(c.created));
+  const reviews = paged(`repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`, "[.[] | {id, login: .user.login, at: .submitted_at, commit: .commit_id, body}]").filter((r) => by(r.at));
   const rabbitComments = comments.filter((c) => isRabbit(c.login)).map((c) => ({ at: c.at, text: plain(c.body), body: c.body }));
   const reviewedShas = reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments });
   const greptileShas = greptileCommits({ reviews, comments });

@@ -128,6 +128,17 @@ describe("loadCoverage", () => {
     expect(more.reviewOwed).toBe(true);
   });
 
+  it("leaves out reviews and comments made after `until`", () => {
+    const review = { id: 1, login: "coderabbitai[bot]", at: "2026-12-02T00:00:00Z", commit: HEAD, body: "" };
+    const summary = { login: "greptile-apps[bot]", at: "2026-12-02T00:00:00Z", created: "2026-12-02T00:00:00Z", body: `Last reviewed commit: ["x"](https://github.com/o/r/commit/${HEAD})` };
+    const gh = fakeGh({ files: bigFiles, reviews: [review], comments: [summary] });
+    const at = (until) => loadCoverage({ gh, owner: "o", repo: "r", number: "1", head: HEAD, base: "main", until });
+    expect(at("2026-12-01T00:00:00Z").covered).toBeNull();
+    expect(at("2026-12-01T00:00:00Z").greptileShas).toEqual([]);
+    expect(at("2026-12-02T00:00:00Z").covered?.how).toBe("reviewed head");
+    expect(at(null).covered?.how).toBe("reviewed head");
+  });
+
   it("has no nearest review when nothing was reviewed, or the PR isn't big", () => {
     expect(load(fakeGh({ files: bigFiles })).nearest).toBeNull();
     expect(load(fakeGh({ files: [{ filename: "src/a.ts", status: "modified", sha: "x", changes: 20 }] })).nearest).toBeNull();

@@ -26,7 +26,7 @@ const [owner, repo] = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nam
 git("fetch", "-q", "origin", "main");
 const LIMIT = 1000;
 const listed = JSON.parse(
-  gh(["pr", "list", "--state", "merged", "--base", "main", "--limit", String(LIMIT), "--search", `merged:>=${since}`, "--json", "number,title,mergeCommit,headRefOid,labels"]),
+  gh(["pr", "list", "--state", "merged", "--base", "main", "--limit", String(LIMIT), "--search", `merged:>=${since}`, "--json", "number,title,mergeCommit,mergedAt,headRefOid,labels"]),
 ).sort((a, b) => a.number - b.number);
 if (listed.length >= LIMIT) {
   console.error(`${LIMIT} or more PRs merged since ${since}; the report would leave some out. Use a later --since.`);
@@ -61,11 +61,11 @@ const originsOf = (number, merge) => {
 };
 
 const prs = [];
-for (const { number, title, mergeCommit, headRefOid: head, labels } of listed) {
+for (const { number, title, mergeCommit, mergedAt, headRefOid: head, labels } of listed) {
   process.stderr.write(`#${number} `);
   const merge = mergeCommit.oid;
-  // The gate's own reading of the merged head: its size, and whether a review covered it.
-  const { comments, reviews, reviewedShas, greptileShas, size, covered, nearest } = loadCoverage({ gh, owner, repo, number: String(number), head, base: "main", override: overrideFromLabels(labels) });
+  // The gate's own reading of the head as it merged: its size, and whether a review made by then covered it.
+  const { comments, reviews, reviewedShas, greptileShas, size, covered, nearest } = loadCoverage({ gh, owner, repo, number: String(number), head, base: "main", override: overrideFromLabels(labels), until: mergedAt });
   const inline = paged(
     `repos/${owner}/${repo}/pulls/${number}/comments?per_page=100`,
     "[.[] | {id, replyTo: .in_reply_to_id, login: .user.login, path, url: .html_url, body}]",
@@ -76,9 +76,11 @@ for (const { number, title, mergeCommit, headRefOid: head, labels } of listed) {
     url: t.url,
     summary: plain(t.body).split(/(?<=[.!?])\s/).find((s) => s.trim().length > 20)?.trim() ?? "",
   }));
-  // The status the Review gate left on the head that merged (newest first; none before #668).
-  const atMerge = size.big ? gh(["api", `repos/${owner}/${repo}/commits/${head}/statuses?per_page=100`, "--jq", `[.[] | select(.context == "${GATE_CONTEXT}") | .state][0] // ""`]).trim() || null : null;
-  const gate = { atMerge, covered: covered && { commit: covered.commit, how: covered.how, by: covered.by }, nearest };
+  // The status the Review gate had left on the head when it merged (newest first; none before #668).
+  const atMerge = size.big
+    ? gh(["api", "--paginate", `repos/${owner}/${repo}/commits/${head}/statuses?per_page=100`, "--jq", `.[] | select(.context == "${GATE_CONTEXT}" and .created_at <= "${mergedAt}") | .state`]).split("\n")[0].trim() || null
+    : null;
+  const gate = { atMerge, covered: covered && { commit: covered.commit, how: covered.how, by: covered.by }, nearest, reviewedCommits: reviewedShas.length + greptileShas.length };
   prs.push({ number, title, merge, head, review, size: { big: size.big, lines: size.lines, reasons: size.reasons }, gate, origins: originsOf(number, merge) });
 }
 process.stderr.write("\n");

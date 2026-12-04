@@ -121,17 +121,19 @@ describe("renderReport", () => {
     const prs = [
       gated(696, "feat(native): next native release", { atMerge: "pending", covered: null, nearest: { commit: "63fa900aaaa", by: "CodeRabbit", tail } }),
       gated(740, "chore(lint): src/ gets the retro rules", { atMerge: "pending", covered: null, nearest: null }),
+      gated(741, "ci: faster", { atMerge: "pending", covered: null, nearest: null, reviewedCommits: 2 }),
       gated(670, "feat(games): Snakes", { atMerge: "pending", covered: { commit: "096538d", how: "small change since", by: "CodeRabbit" }, nearest: null }),
       gated(679, "feat(cafe): Bot offline", { atMerge: "success", covered: { commit: "abc", how: "reviewed head", by: "CodeRabbit" }, nearest: null }),
       pr(590, "feat: outfits", {}, false, true),
     ];
     const report = renderReport({ since: "2026-11-30", prs });
-    expect(report).toContain("- Big PRs whose merged head no review covers: 2. Merged while the review gate was pending: 3.");
+    expect(report).toContain("- Big PRs whose merged head no review covers: 3. Merged while the review gate was pending: 4.");
     expect(report).toContain("| #696 | pending | 628 lines changed since CodeRabbit's review of 63fa900 (over 100) | feat(native): next native release |");
     expect(report).toContain("| #740 | pending | no review of any commit | chore(lint): src/ gets the retro rules |");
+    expect(report).toContain("| #741 | pending | reviewed, but no reviewed commit could be compared with the head | ci: faster |");
     expect(report).toContain("Pending at merge, but covered under today's rule: #670.");
     expect(report).not.toContain("| #590 | none");
-    expect(renderReport({ since: "2026-11-30", prs: [prs[3]] })).toContain("## Big PRs merged with changes no review covers\n\nThe gate passes");
-    expect(renderReport({ since: "2026-11-30", prs: [prs[3]] })).toContain("sensitive areas; these went further. Check each against the fixes below.\n\nNone.");
+    expect(renderReport({ since: "2026-11-30", prs: [prs[4]] })).toContain("## Big PRs merged with changes no review covers\n\nCounting the reviews made by the time each PR merged. The gate passes");
+    expect(renderReport({ since: "2026-11-30", prs: [prs[4]] })).toContain("sensitive areas; these went further. Check each against the fixes below.\n\nNone.");
   });
 });

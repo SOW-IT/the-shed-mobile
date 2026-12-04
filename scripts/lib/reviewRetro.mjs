@@ -47,6 +47,12 @@ export const escapeCandidates = (prs) => {
   return candidates.sort((a, b) => b.lines - a.lines);
 };
 
+/** What a merged head had changed since its nearest review. A reviewed commit can be gone (a force-push), and then nothing compares. */
+const sinceReview = ({ nearest, reviewedCommits = 0 }) => {
+  if (nearest) return tailReason(nearest);
+  return reviewedCommits > 0 ? "reviewed, but no reviewed commit could be compared with the head" : "no review of any commit";
+};
+
 const row = (cells) => `| ${cells.join(" | ")} |`;
 const clip = (text, length = 70) => (text.length > length ? `${text.slice(0, length - 3)}...` : text);
 
@@ -75,11 +81,11 @@ export const renderReport = ({ since, prs }) => {
   }
 
   out.push("## Big PRs merged with changes no review covers", "");
-  out.push("The gate passes a push of review fixes that is small and outside the sensitive areas; these went further. Check each against the fixes below.", "");
+  out.push("Counting the reviews made by the time each PR merged. The gate passes a push of review fixes that is small and outside the sensitive areas; these went further. Check each against the fixes below.", "");
   if (uncovered.length === 0) out.push("None.", "");
   else {
     out.push(row(["PR", "Gate at merge", "Since the nearest review", "Title"]), row(["---", "---", "---", "---"]));
-    for (const pr of uncovered) out.push(row([`#${pr.number}`, pr.gate.atMerge ?? "none", pr.gate.nearest ? tailReason(pr.gate.nearest) : "no review of any commit", clip(pr.title, 60)]));
+    for (const pr of uncovered) out.push(row([`#${pr.number}`, pr.gate.atMerge ?? "none", sinceReview(pr.gate), clip(pr.title, 60)]));
     out.push("");
   }
   const waved = pendingAtMerge.filter((pr) => !uncovered.includes(pr));

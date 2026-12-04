@@ -205,6 +205,55 @@ describe("tailSince", () => {
   });
 });
 
+describe("tailSince, after review", () => {
+  const at = (name, sha, patch, more = {}) => ({ filename: name, status: "modified", sha, changes: 10, patch, ...more });
+
+  it("counts two swapped lines, which the same lines in another order are", () => {
+    const tail = tailSince({ headFiles: [at("convex/auth.ts", "2", "+mutate()\n+check()")], reviewedFiles: [at("convex/auth.ts", "1", "+check()\n+mutate()")] });
+    expect(tail).toEqual({ lines: 2, files: ["convex/auth.ts"], sensitive: ["auth or permissions (convex/auth.ts)"] });
+  });
+
+  it("counts a changed blob at least once, so a sensitive file never slips through on the same diff lines", () => {
+    const tail = tailSince({ headFiles: [at("convex/schema.ts", "merged", "@@ -9 +9 @@\n+a")], reviewedFiles: [at("convex/schema.ts", "1", "@@ -1 +1 @@\n+a")] });
+    expect(tail).toEqual({ lines: 1, files: ["convex/schema.ts"], sensitive: ["the Convex schema (convex/schema.ts)"] });
+    expect(tailSince({ headFiles: [at("convex/schema.ts", "1", "+a")], reviewedFiles: [at("convex/schema.ts", "1", "+a")] }).lines).toBe(0);
+  });
+
+  it("counts lines without order when the patches are too long to line up", () => {
+    const lines = (prefix, n) => Array.from({ length: n }, (_, i) => `+${prefix}${i}`).join("\n");
+    const tail = tailSince({ headFiles: [at("src/a.ts", "2", `${lines("x", 2100)}\n+new`)], reviewedFiles: [at("src/a.ts", "1", lines("x", 2100))] });
+    expect(tail.lines).toBe(1);
+  });
+
+  it("follows a file renamed out of the code under review", () => {
+    const moved = at("tools/auth.ts", "same", undefined, { status: "renamed", previous_filename: "src/auth.ts", changes: 0 });
+    expect(tailSince({ headFiles: [moved], reviewedFiles: [] })).toEqual({ lines: 1, files: ["tools/auth.ts"], sensitive: ["auth or permissions (src/auth.ts)"] });
+    const outside = at("tools/b.mjs", "same", undefined, { status: "renamed", previous_filename: "scripts/b.mjs", changes: 0 });
+    expect(tailSince({ headFiles: [outside], reviewedFiles: [] }).lines).toBe(0);
+  });
+
+  it("keeps a file sensitive when the fix takes out what made it so", () => {
+    const tail = tailSince({ headFiles: [at("convex/world.ts", "2", "+await archive(id)")], reviewedFiles: [at("convex/world.ts", "1", "+await ctx.db.delete(id)")] });
+    expect(tail.sensitive).toEqual(["data deletion or migration (convex/world.ts)"]);
+    expect(coveringReview({ head: "h", headFiles: [at("convex/world.ts", "2", "+await archive(id)")], reviewed: [{ sha: "r", files: [at("convex/world.ts", "1", "+await ctx.db.delete(id)")] }] })).toBeNull();
+  });
+});
+
+describe("coveringReview, over several reviews", () => {
+  const app = (sha, patch) => ({ filename: "src/a.ts", status: "modified", sha, changes: 10, patch });
+  const schema = (sha, patch) => ({ filename: "convex/schema.ts", status: "modified", sha, changes: 4, patch });
+
+  it("takes an older review that qualifies when the nearest one differs in a sensitive file", () => {
+    const headFiles = [app("a2", "+a\n+b\n+c\n+d\n+e"), schema("s2", "+x\n+y")];
+    const reviewed = [
+      { sha: "newer", files: [app("a2", "+a\n+b\n+c\n+d\n+e"), schema("s1", "+x")] },
+      { sha: "older", files: [app("a1", "+a"), schema("s2", "+x\n+y")] },
+    ];
+    expect(nearestReview({ headFiles, reviewed })?.commit).toBe("newer");
+    expect(coveringReview({ head: "h", headFiles, reviewed })).toEqual({ commit: "older", how: "small change since", lines: 4 });
+  });
+});
+
 describe("nearestReview", () => {
   const at = (sha, patch) => ({ sha, files: [{ filename: "src/a.ts", status: "modified", sha, changes: 10, patch }] });
 
