@@ -361,6 +361,8 @@ export type Fighter = {
   readyAt: Partial<Record<SkillId, number>>;
   cast: Cast | null;
   charging: number | null;
+  /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
+  lungedAt: number | null;
   asks: CastAsk[];
 };
 
@@ -587,6 +589,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   readyAt: {},
   cast: null,
   charging: null,
+  lungedAt: null,
   asks: [],
 });
 
@@ -978,6 +981,7 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk, level: number, events
   const seen = seenBy(field, f);
   const { target, distance } = pierceTarget(at, from, heading, seen);
   f.push = lungePush(heading, distance);
+  f.lungedAt = at;
   events.push({ kind: "cast", fighter: f.id, skill: "pierce", at, ...from, heading, to: pushEnd(from, f.push), target: target?.id ?? null });
   if (target) strike(field, f, target.real, skillRoll(f, target.real, "pierce", level), knockFor(from, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)), events, "pierce");
 };
@@ -1087,13 +1091,17 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
  * for the lunge: the charge can be held as long as you like, so it would make you untouchable.
  */
 const piercing = (field: Field, f: Fighter) => f.cast !== null && f.cast.skill === "pierce" && field.now < f.cast.at + castLasts("pierce");
+const lungingAt = (f: Fighter, at: number) => f.lungedAt !== null && at >= f.lungedAt && at < f.lungedAt + PIERCE_MS;
 
 const touchedLately = (field: Field, f: Fighter, m: Monster) => {
   const from = field.now - f.rewind - TOUCH_WINDOW_MS;
   const times = [...field.trail.map((t) => t.at).filter((at) => at >= from), field.now];
   return times.some((at) => {
     const seen = monsterAt(field, m, at);
-    const me = fighterAt(field, f, Math.min(field.now, at + f.rewind));
+    const when = Math.min(field.now, at + f.rewind);
+    // A late report of a bump during Pierce's lunge doesn't count either (Greptile on #771).
+    if (lungingAt(f, when)) return false;
+    const me = fighterAt(field, f, when);
     return Math.hypot(me.x - seen.x, me.z - seen.z) < TOUCH_RANGE + TOUCH_SLACK;
   });
 };

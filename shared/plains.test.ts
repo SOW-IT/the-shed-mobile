@@ -1284,3 +1284,19 @@ test("the room's kill says where the lethal hit's knockback ends, and the snail 
   expect(kill.wait).toBeGreaterThanOrEqual(0);
   expect(field.monsters.some((m) => m.id === kill.monster)).toBe(false);
 });
+
+test("a late report of a bump during Pierce's lunge does no damage either, though the same report outside one does", () => {
+  const lateReport = (lunged: boolean) => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+    const me = field.fighters.me;
+    me.reportsTouch = true;
+    const snail = only(field, { x: 0, z: 0.3 }, { hp: 999 });
+    Object.assign(me, { hp: 50, guardUntil: field.now + 10_000, push: null, lungedAt: lunged ? field.now : null });
+    run(field, PIERCE_MS - 60);
+    Object.assign(me, { x: 5, z: 5, guardUntil: field.now, reported: snail.id, rewind: 0 });
+    return ofKind(run(field, STEP_MS), "hurt");
+  };
+  expect(lateReport(false).length).toBeGreaterThan(0);
+  expect(lateReport(true)).toEqual([]);
+});

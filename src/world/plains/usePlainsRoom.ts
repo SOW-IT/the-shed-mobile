@@ -23,6 +23,7 @@ import {
   PIERCE_KNOCKBACK,
   pierceTarget,
   pushEnd,
+  PIERCE_MS,
   skillAim,
   portalAt,
   spawning,
@@ -354,7 +355,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const sipping = drinkRef.current;
       const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
       hpRef.current = { hp, top: maxHp(shown.level), dead: shown.dead };
-      const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: heavyNow ? { skill: heavyNow.skill, at: heavyNow.at, heading: heavyNow.heading } : null, charging: localCharge };
+      // Your own heavy blow and Pierce draw from the phone's cast, so the thrust shows for you at once too (Greptile on #771).
+      const pierceNow = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS ? localCast : null;
+      const castNow = heavyNow ?? pierceNow;
+      const shownCast = castNow ? { skill: castNow.skill, at: castNow.at, heading: castNow.heading } : null;
+      const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       // A hit plays its knockback and flash at once; its number, the HP drop and any death wait for the room.
@@ -440,7 +445,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         for (const batch of due) applyEvents(batch.events, batch.stamp, batch.fighters, now);
       }
       const ws = socket.current;
-      if (!seenMe.dead && now >= guardUntil && ws) {
+      // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
+      const lunging = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS;
+      if (!seenMe.dead && now >= guardUntil && ws && !lunging) {
         const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;

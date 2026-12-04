@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { maxHp } from "@shared/plains";
@@ -32,6 +32,54 @@ export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
   const top = maxHp(fighter.level);
   const hp = fighter.dead ? 0 : Math.max(0, Math.min(top, fighter.hp));
   const skills = learnedOf(card?.skills);
+  // A phone on its side is about 390 tall: gear on the left, the rest on the right, so nothing is cut off.
+  const short = useWindowDimensions().height < 520;
+  const gearPart = (
+    <View style={[styles.column, short && styles.half]}>
+      <View style={styles.hpRow} accessible accessibilityLabel={`${hp} of ${top} HP`}>
+        <Ionicons name="heart" size={14} color={plainsColours.hp} />
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${(100 * hp) / top}%` }]} />
+        </View>
+        <Text style={styles.count}>{`${hp} / ${top}`}</Text>
+      </View>
+      <Text style={styles.heading}>Gear</Text>
+      {GEAR_SLOTS.map((slot) => {
+        const item = gear[slot];
+        return (
+          <View key={slot} style={styles.gearRow} testID={`fighter-card-${slot}`}>
+            <View style={styles.thumb}>{item ? <GearThumb item={item} size={34} /> : null}</View>
+            <View style={styles.gearText}>
+              <Text style={styles.gearName}>{item ? GEAR[item].name : `No ${SLOT_NAMES[slot].toLowerCase()}`}</Text>
+              <Text style={styles.small}>{item ? statOf(item) : SLOT_NAMES[slot]}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+  const restPart = (
+    <View style={[styles.column, short && styles.half]}>
+      <View style={styles.stats}>
+        <Stat label="Monsters beaten" value={card ? `${card.kills}` : "…"} testID="fighter-card-kills" />
+        <Stat label="Quests done" value={card ? `${card.questsDone}` : "…"} testID="fighter-card-quests" />
+      </View>
+      <Text style={styles.heading}>Skills</Text>
+      {card && skills.length === 0 ? <Text style={styles.small}>No skills learned yet.</Text> : null}
+      {skills.map((skill) => (
+        <View key={skill.id} style={styles.skillRow} testID={`fighter-card-skill-${skill.id}`}>
+          <Ionicons name={SKILL_ICONS[skill.id]} size={16} color={hud.accent} />
+          <Text style={styles.gearName}>{SKILLS[skill.id].name}</Text>
+          <Text style={styles.small}>{`Lv. ${skill.level}`}</Text>
+        </View>
+      ))}
+      {card ? (
+        <TapBox box={styles.profileBox} look={styles.profile} accessibilityRole="button" accessibilityLabel={`${fighter.name}'s profile`} onPress={() => onProfile(card.memberId, fighter.name)} testID="fighter-card-profile">
+          <Text style={styles.profileText}>Profile</Text>
+        </TapBox>
+      ) : null}
+    </View>
+  );
   return (
     <View style={styles.scrim} testID="fighter-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
@@ -45,46 +93,10 @@ export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
         </View>
-        <ScrollView contentContainerStyle={styles.body}>
-          <View style={styles.hpRow} accessible accessibilityLabel={`${hp} of ${top} HP`}>
-            <Ionicons name="heart" size={14} color={plainsColours.hp} />
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${(100 * hp) / top}%` }]} />
-            </View>
-            <Text style={styles.count}>{`${hp} / ${top}`}</Text>
-          </View>
-          <Text style={styles.heading}>Gear</Text>
-          {GEAR_SLOTS.map((slot) => {
-            const item = gear[slot];
-            return (
-              <View key={slot} style={styles.gearRow} testID={`fighter-card-${slot}`}>
-                <View style={styles.thumb}>{item ? <GearThumb item={item} size={34} /> : null}</View>
-                <View style={styles.gearText}>
-                  <Text style={styles.gearName}>{item ? GEAR[item].name : `No ${SLOT_NAMES[slot].toLowerCase()}`}</Text>
-                  <Text style={styles.small}>{item ? statOf(item) : SLOT_NAMES[slot]}</Text>
-                </View>
-              </View>
-            );
-          })}
-          <View style={styles.stats}>
-            <Stat label="Monsters beaten" value={card ? `${card.kills}` : "…"} testID="fighter-card-kills" />
-            <Stat label="Quests done" value={card ? `${card.questsDone}` : "…"} testID="fighter-card-quests" />
-          </View>
-          <Text style={styles.heading}>Skills</Text>
-          {card && skills.length === 0 ? <Text style={styles.small}>No skills learned yet.</Text> : null}
-          {skills.map((skill) => (
-            <View key={skill.id} style={styles.skillRow} testID={`fighter-card-skill-${skill.id}`}>
-              <Ionicons name={SKILL_ICONS[skill.id]} size={16} color={hud.accent} />
-              <Text style={styles.gearName}>{SKILLS[skill.id].name}</Text>
-              <Text style={styles.small}>{`Lv. ${skill.level}`}</Text>
-            </View>
-          ))}
+        <ScrollView contentContainerStyle={[styles.body, short && styles.sideBySide]}>
+          {gearPart}
+          {restPart}
         </ScrollView>
-        {card ? (
-          <TapBox box={styles.profileBox} look={styles.profile} accessibilityRole="button" accessibilityLabel={`${fighter.name}'s profile`} onPress={() => onProfile(card.memberId, fighter.name)} testID="fighter-card-profile">
-            <Text style={styles.profileText}>Profile</Text>
-          </TapBox>
-        ) : null}
       </View>
     </View>
   );
@@ -101,13 +113,16 @@ const Stat = ({ label, value, testID }: { label: string; value: string; testID: 
 
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center", padding: 16 },
-  card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8, width: "100%", maxWidth: 360, maxHeight: "92%" },
+  card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8, width: "100%", maxWidth: 560, maxHeight: "92%" },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800", flexShrink: 1 },
   level: { color: hud.onAccent, backgroundColor: hud.accent, fontSize: 12, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   close: { marginLeft: "auto", marginRight: -10, marginTop: -8, marginBottom: -8 },
   closeIcon: { alignItems: "center", justifyContent: "center" },
   body: { gap: 8 },
+  sideBySide: { flexDirection: "row", gap: 16 },
+  column: { gap: 8 },
+  half: { flex: 1 },
   hpRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: hud.primarySoft, overflow: "hidden" },
   fill: { height: 8, borderRadius: 4, backgroundColor: plainsColours.hp },
@@ -122,7 +137,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1, padding: 8, borderRadius: 12, borderWidth: 1, borderColor: hud.primarySoft, alignItems: "center" },
   statValue: { color: garden.ink, fontSize: 17, fontWeight: "800" },
   skillRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  profileBox: { alignSelf: "stretch" },
-  profile: { alignItems: "center", justifyContent: "center", paddingVertical: 10, borderRadius: 999, backgroundColor: hud.accent },
+  profileBox: { alignSelf: "stretch", alignItems: "stretch", marginTop: 4 },
+  profile: { alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingVertical: 10, borderRadius: 999, backgroundColor: hud.accent },
   profileText: { color: hud.onAccent, fontWeight: "800" },
 });
