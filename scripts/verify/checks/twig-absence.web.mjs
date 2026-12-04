@@ -5,8 +5,10 @@
 // Attendance's absences button, its pop-up (no requests yet), the process
 // behind the info icon, the form pop-up (next Monday, a reason), the request
 // waiting for HR, and the old form link. As HR, through the notification's
-// old link: the request to review, its sheet, and Approve. As the admin:
-// Insights → TWIG's Absences section. Cleanup puts the seed back, even after
+// old link: the request to review, its sheet, and Approve. Then the seed's two
+// other campus leaders ask about last week's TWIG (one approved, one
+// declined), and as the admin: Insights → TWIG's absences at each TWIG, with
+// one leader in each group. Cleanup puts the seed back, even after
 // a failed step: the requests, the TWIG and its member go, and the tag, HR
 // profile, department and division go when the check made them.
 import { execFileSync } from "node:child_process";
@@ -16,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
-import { staffYearAt } from "../../lib/sweepSeedData.mjs";
+import { DUPLICATE_STAFF, staffYearAt } from "../../lib/sweepSeedData.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
@@ -35,6 +37,9 @@ const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
 const HR = "sweep.hr@sow.org.au";
+// The seed's other two campus leaders: one approved and one declined for last
+// week's TWIG, while the leader has no request for it.
+const [ABEL, BREE] = DUPLICATE_STAFF.map((p) => p.email);
 const { admin, leader } = seed.people;
 const year = staffYearAt(Date.now());
 
@@ -206,15 +211,35 @@ try {
   expect("nothing is Approved", await shown(text("Approved")));
   await shot("hr-approved");
 
-  // The admin: Insights → SOW → TWIG → Absences.
+  // Last week's TWIG: Abel approved, Bree declined, the leader no request.
+  const past = run("twigAbsences:options", {}, ABEL)?.recent?.find((e) => e.eventId === created.eventId);
+  expect("last week's TWIG isn't offered to Abel", past !== undefined);
+  if (past) {
+    const ask = (who, reason) => run("twigAbsences:submit", { day: past.day, eventId: past.eventId, reason }, who);
+    run("twigAbsences:decide", { id: ask(ABEL, "Family wedding"), approve: true }, HR);
+    run("twigAbsences:decide", { id: ask(BREE, "Assignment due"), approve: false }, HR);
+  }
+
+  // The admin: Insights → SOW → TWIG, last week's TWIG open to its groups.
   await signIn(admin);
   await page.goto(`${BASE}/insights?tab=attendance`);
   const sow = page.getByRole("button", { name: /^SOW/ });
   if (await shown(sow, 10_000)) await sow.first().click();
   const twigTab = page.getByText("TWIG", { exact: true });
   if (await shown(twigTab, 10_000)) await twigTab.first().click();
-  const heading = text("Absences");
-  expect("Insights → TWIG has no Absences section", await shown(heading, 30_000));
+  const heading = text("Absences at each TWIG");
+  expect("Insights → TWIG has no list of absences at each TWIG", await shown(heading, 30_000));
+  expect("last week's TWIG doesn't count one in each group", await shown(text("Approved 1, not approved 1, no request 1")));
+  for (const [group, who] of [
+    ["Approved absence", "Abel Sweep"],
+    ["Not approved", "Bree Sweep"],
+    ["No request", "Sweep Leader"],
+  ]) {
+    expect(`${group} is missing`, await shown(text(group)));
+    expect(`${who} isn't listed`, await shown(text(who)));
+  }
+  expect("Bree isn't marked declined", await shown(text("Declined")));
+  expect("Insights shows a leader's reason", !(await shown(text("Family wedding"), 1_000)));
   await heading.first().scrollIntoViewIfNeeded();
   await shot("insights");
 } catch (error) {
@@ -228,7 +253,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, and Insights → TWIG shows the Absences section."
+    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, and Insights → TWIG lists last week's TWIG with one leader approved, one declined and one with no request."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

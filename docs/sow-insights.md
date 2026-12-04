@@ -113,9 +113,15 @@ the staff year at each TWIG with a roll and sorts them:
 | Absent without leave | **Flagged.** A TWIG on or after 1 Jan 2027 (Sydney), with no request, a declined one, or one still undecided when the TWIG ended. |
 | Absent (before 2027) | A TWIG before 2027: the absence is only noted, never flagged, as there was no form then. |
 
-It shows cards, a stacked bar per TWIG, **Absent without leave** and **Other
-absences** grouped by TWIG, and in **Everyone** a warning and an "Absent
-without leave" filter on flagged leaders.
+It shows cards, a stacked bar per TWIG, **Absences at each TWIG**, and in
+**Everyone** a warning and an "Absent without leave" filter on flagged
+leaders. **Absences at each TWIG** has a row per held TWIG, newest first (the
+newest open), with its counts; it opens to the names of the campus leaders
+who were away, in three groups: **Approved absence**, **Not approved** (each
+marked Declined, Waiting for HR, or Not decided before the TWIG) and **No
+request**. Whoever sees the TWIG tab sees the names; the reason a leader
+wrote stays with them and HR. (It replaced two lists, Absent without leave
+and Other absences, in the release after 2.15.5.)
 
 ## PPN
 
