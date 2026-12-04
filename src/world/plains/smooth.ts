@@ -12,6 +12,8 @@ export const BLEND_MS = 150;
 const KEEP_MS = 1000;
 const JUMP = 1.5;
 const CLOCK_SLIP_MS = 1;
+const STARVED_MS = 30;
+const STARVE_SLEW = 0.5;
 
 export type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
 
@@ -26,6 +28,19 @@ export const glide = (shown: number | null, target: number, elapsed: number) => 
   if (shown === null || Math.abs(target - shown) > CLOCK_SNAP_MS) return target;
   const most = SLEW * Math.max(0, elapsed);
   return shown + Math.max(-most, Math.min(most, target - shown));
+};
+
+/**
+ * Moves how far behind the room the field is drawn. Starved (the newest snapshot is already in the past, or about
+ * to be), it backs off at up to half speed, so snails slow down for a moment instead of freezing and then jumping
+ * when the late snapshot lands (Daniel, 5 Dec: "they sort of jitter and rubber band"). Otherwise it eases toward
+ * `target` as `glide` does.
+ */
+export const playout = (shown: number | null, target: number, elapsed: number, headroom: number) => {
+  if (shown === null) return target;
+  const step = Math.max(0, elapsed);
+  if (headroom < STARVED_MS) return Math.min(BEHIND_MAX_MS, shown + Math.min(STARVE_SLEW * step, STARVED_MS - headroom));
+  return glide(shown, target, elapsed);
 };
 
 export const keepLate = (late: readonly number[], sample: number) => [...late, Math.max(0, sample)].slice(-LATE_SAMPLES);

@@ -5,7 +5,7 @@ import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-g
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsOf, type SkillId } from "@shared/plainsSkills";
-import { expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, KNOCK_MS, PIERCE_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
@@ -18,6 +18,7 @@ import { usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Birds, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard } from "./QuestCard";
+import { thrustPose } from "./thrust";
 import { FighterCard } from "./FighterCard";
 import { bladeOf, gearedLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
@@ -928,7 +929,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" ? stepped(now, ART_STEP_MS) : 0} /> : null}
         {TREES.map((tree) => (inView(cam, tree, TREE_REACH, TREE_TALL) ? <Tree key={`tree-${tree.id}`} cam={flat} at={tree} fade={treeFade(flat, tree, near)} /> : null))}
         <Plants cam={flat} sight={sight} now={now} />
-        {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= CORPSE_MS ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
+        {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
         {view.monsters.map((m) => (inView(cam, m, MONSTER_REACH, MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} /> : null))}
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
@@ -974,15 +975,39 @@ const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; b
   );
 };
 
+/** How long a corpse is on screen: its knockback (when the room sent it), then the fade. */
+const corpseLasts = (corpse: Extract<Effect, { kind: "corpse" }>) => (corpse.to ? (corpse.wait ?? 0) + KNOCK_MS : 0) + CORPSE_MS;
+
+/**
+ * A killed snail is knocked back like any hit, its bar at 0, and only then fades (Daniel, 5 Dec: "they'll get hit
+ * and you'll see that their health is on 0 as they get knocked back, and after that finishes they fade and die").
+ * The kill, EXP and drops are still the room's, at the hit.
+ */
 const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<Effect, { kind: "corpse" }>; now: number }) => {
   const art = ART[corpse.monster];
-  const foot = cam.project([corpse.x, 0, corpse.z]);
+  const age = now - corpse.at;
+  const wait = corpse.wait ?? 0;
+  const knocked = corpse.to ? wait + KNOCK_MS : 0;
+  if (corpse.to && age < knocked) {
+    const share = Math.max(0, Math.min(1, (age - wait) / KNOCK_MS));
+    const eased = 1 - (1 - share) * (1 - share);
+    const x = corpse.x + (corpse.to.x - corpse.x) * eased;
+    const z = corpse.z + (corpse.to.z - corpse.z) * eased;
+    const foot = cam.project([x, 0, z]);
+    return (
+      <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
+        <MonsterArt k={cam.k} kind={corpse.monster} right={corpse.to.x < corpse.x} hit lift={0} glide={0} hp={0} ring={null} />
+      </View>
+    );
+  }
+  const end = corpse.to ?? corpse;
+  const foot = cam.project([end.x, 0, end.z]);
   const width = art.width * cam.k;
   const height = width * art.aspect;
   return (
     <Image
       source={art.dying}
-      style={{ position: "absolute", zIndex: depthOf(corpse.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity: 1 - (now - corpse.at) / CORPSE_MS }}
+      style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity: 1 - (age - knocked) / CORPSE_MS }}
       testID="plains-corpse"
     />
   );
@@ -1103,8 +1128,9 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const figure = figureFor(cam, { ...pose, ...stride });
   const fall = deadAt === null ? 0 : Math.min(1, (now - deadAt) / FALL_MS);
   const heavy = fighter.cast && fighter.cast.skill === "heavy" && now < fighter.cast.at + HEAVY_MS ? fighter.cast : null;
-  const swingAt = heavy ? heavy.at : fighter.swingAt;
-  const side = Math.sin(fighter.heading) < -0.2 ? -1 : 1;
+  const pierce = fighter.cast && fighter.cast.skill === "pierce" && now < fighter.cast.at + PIERCE_MS ? fighter.cast : null;
+  const swingAt = heavy ? heavy.at : pierce ? null : fighter.swingAt;
+  const side = Math.sin(pierce ? pierce.heading : fighter.heading) < -0.2 ? -1 : 1;
   const swing = swingAt === null ? null : Math.min(1, (now - swingAt) / (heavy ? HEAVY_MS : SWING_MS));
   const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
   const aimNow = sweepAim(cam, { ...HERE, heading: fighter.heading });
@@ -1112,7 +1138,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const swingAim = anchored ? anchored.aim : aimNow;
   const swingSide = anchored ? anchored.side : side;
   const sweeping = swing !== null && swingAim !== null;
-  const posed = swordPose(swing);
+  const posed = pierce ? thrustPose(now - pierce.at, AT_REST) : swordPose(swing);
   const held = sweeping ? { ...posed, lunge: 0 } : posed;
   const bladeAngle = sweeping ? sweepAngle(swing, swingAim, swingSide) : side * held.angle;
   const towardCamera = Math.cos(fighter.heading) >= 0;

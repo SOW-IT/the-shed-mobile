@@ -396,7 +396,8 @@ export type FieldEvent =
   | { kind: "fizzle"; fighter: string; skill: SkillId }
   | { kind: "miss"; fighter: string }
   | { kind: "hurt"; fighter: string; damage: number }
-  | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number> }
+  /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
+  | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
   | { kind: "gear"; item: GearId; to: string; x: number; z: number }
   | { kind: "drink"; fighter: string; potion: PotionId; healed: number; left: number }
@@ -907,7 +908,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   if (target.hp > 0) return;
   const living = (id: string) => field.fighters[id]?.dead === false;
   const exp = shareExp(target, living);
-  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp });
+  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, push), wait: push.wait });
   const top = topDamage(target, living);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
   const drop = PLAINS[field.map].gearDrop;
@@ -1080,6 +1081,13 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
   if (f.hp <= 0) die(field, f, events);
 };
 
+/**
+ * Lunging with Pierce, bumping a monster doesn't hurt you (Daniel, 5 Dec: "while you're using Pierce, you shouldn't
+ * take any damage if your player collides with a mob during that Pierce"). Only contact damage is skipped, and only
+ * for the lunge: the charge can be held as long as you like, so it would make you untouchable.
+ */
+const piercing = (field: Field, f: Fighter) => f.cast !== null && f.cast.skill === "pierce" && field.now < f.cast.at + castLasts("pierce");
+
 const touchedLately = (field: Field, f: Fighter, m: Monster) => {
   const from = field.now - f.rewind - TOUCH_WINDOW_MS;
   const times = [...field.trail.map((t) => t.at).filter((at) => at >= from), field.now];
@@ -1094,7 +1102,7 @@ const touches = (field: Field, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) {
     const reported = f.reported === null ? undefined : field.monsters.find((m) => m.id === f.reported);
     f.reported = null;
-    if (f.dead || field.now < f.guardUntil) {
+    if (f.dead || field.now < f.guardUntil || piercing(field, f)) {
       f.contactSince = null;
       continue;
     }
@@ -1307,6 +1315,11 @@ export const QUESTS = {
   "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20 }, coins: 15, after: "stumped" },
   "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 20 },
   "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 60, after: "into-the-woods" },
+  // A third on every signpost (Daniel, 5 Dec: "have 3 quests per sign post"), after the second, about twice its size.
+  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 18, after: "more-snail-trouble" },
+  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 40 }, coins: 24, after: "still-feeling-blue" },
+  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 32 }, coins: 30, after: "still-stumped" },
+  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 120, after: "deeper-into-the-woods" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
@@ -1325,7 +1338,13 @@ export const questCount = (id: QuestId) => questTargets(id).reduce((sum, [, coun
 
 const FIRST_QUEST_SHARE = 0.1;
 const FOLLOW_UP_SHARE = 0.2;
-export const questExp = (id: QuestId) => Math.round(expToNext(PLAINS[QUESTS[id].map].recommended[0]) * (questBefore(id) ? FOLLOW_UP_SHARE : FIRST_QUEST_SHARE));
+const THIRD_SHARE = 0.3;
+const questShare = (id: QuestId) => {
+  const before = questBefore(id);
+  if (!before) return FIRST_QUEST_SHARE;
+  return questBefore(before) ? THIRD_SHARE : FOLLOW_UP_SHARE;
+};
+export const questExp = (id: QuestId) => Math.round(expToNext(PLAINS[QUESTS[id].map].recommended[0]) * questShare(id));
 
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 

@@ -1278,17 +1278,19 @@ export const Garden = ({
               style={[styles.padLabel, stoodOn ? pad.beside : { left: pad.left, top: pad.top }]}
               testID={stoodOn ? `world-pad-label-beside-${pad.to}` : undefined}
             >
-              <Text style={styles.padLabelText} numberOfLines={1} accessibilityLabel={here > 0 ? `${PLACE_TITLES[pad.to]}, ${here} here` : undefined}>
-                {PLACE_TITLES[pad.to]}
-                {/* How many are there: a person, then the number, after the place's name. */}
+              <View style={styles.padLabelRow} accessible accessibilityLabel={here > 0 ? `${PLACE_TITLES[pad.to]}, ${here} here` : PLACE_TITLES[pad.to]}>
+                <Text style={styles.padLabelText} numberOfLines={1}>
+                  {PLACE_TITLES[pad.to]}
+                </Text>
+                {/* How many are there, in a chip of its own: run into the name, "The Plains 1 👤2" read as
+                    The Plains 2 while you stepped through (Daniel, 5 Dec). */}
                 {here > 0 ? (
-                  <>
-                    {"  "}
-                    <Ionicons name="person" size={10} color={places.padLabelText} />
-                    {here}
-                  </>
+                  <View style={styles.padCount} testID={`world-pad-count-${pad.to}`}>
+                    <Ionicons name="person" size={10} color={places.padLabel} />
+                    <Text style={styles.padCountText}>{here}</Text>
+                  </View>
                 ) : null}
-              </Text>
+              </View>
             </View>
           );
         })}
@@ -1634,6 +1636,9 @@ const styles = StyleSheet.create({
   away: { opacity: 0.45 },
   padLabel: { position: "absolute", width: PAD_LABEL_WIDTH, alignItems: "center" },
   target: { position: "absolute", width: TARGET, height: TARGET },
+  padLabelRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  padCount: { flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: places.padLabelText, borderColor: places.padLabel, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1.5 },
+  padCountText: { fontSize: 11, fontWeight: "800", color: places.padLabel },
   padLabelText: {
     fontSize: 11.5,
     fontWeight: "700",

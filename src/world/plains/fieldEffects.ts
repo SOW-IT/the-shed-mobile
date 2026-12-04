@@ -11,7 +11,7 @@ import type { Effect } from "./usePlainsRoom";
 export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number } | null, id: () => number, at: number): Effect[] =>
   events.flatMap((event): Effect[] => {
     if (event.kind === "kill") {
-      const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster }];
+      const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }];
       const mine = event.exp[me] ?? 0;
       return mine > 0 ? [...corpse, { id: id(), kind: "exp", amount: mine, x: event.x, z: event.z, at }] : corpse;
     }

@@ -40,7 +40,7 @@ import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./e
 import { laggedLine } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
-import { behindFor, glide, keepLate, keepSnapshot, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { behindFor, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import { cooldownOf, skillLevel, type Learned, type SkillId } from "../../../shared/plainsSkills";
@@ -70,7 +70,7 @@ export type Effect =
   | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
-  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number }
+  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
@@ -157,6 +157,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let awaiting: { at: number; monster: number | null }[] = [];
     // Snails the room said it killed, hidden until their spot in the snapshots catches up.
     let gone = new Map<number, number>();
+    const midKnock = new Map<number, { x: number; z: number; to: { x: number; z: number }; wait: number }>();
     // Where you stand and face on this phone, sent with attack so the room swings from where you saw yourself.
     let aimFrom: { x: number; z: number; heading: number } | null = null;
     let flashes = new Map<number, { server: number; local: number; at: number }>();
@@ -236,12 +237,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         if (event.kind === "kill") {
           gone.set(event.monster, local + GONE_MS);
+          // Already knocking it back here: the corpse carries on from where it's drawn, not from the room's spot.
+          const strike = strikes.get(event.monster);
+          if (strike) midKnock.set(event.monster, { x: strike.x, z: strike.z, to: pushEnd(strike, strike.push), wait: strike.push?.wait ?? 0 });
           strikes.delete(event.monster);
           hpKnown.delete(event.monster);
         }
       }
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
-      effects = [...effects, ...effectsOf(events, me, where, id, effectAt)];
+      effects = [...effects, ...effectsOf(events, me, where, id, effectAt).map((e) => (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of) ? { ...e, ...midKnock.get(e.of) } : e))];
+      midKnock.clear();
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
@@ -291,7 +296,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const elapsed = lastFrame === null ? 0 : local - lastFrame;
       lastFrame = local;
       shownAhead = glide(shownAhead, ahead, elapsed);
-      shownBehind = glide(shownBehind, behindFor(late), elapsed);
+      shownBehind = playout(shownBehind, behindFor(late), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
       const serverNow = local + shownAhead;
       const shownAt = serverNow - shownBehind;
       const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);

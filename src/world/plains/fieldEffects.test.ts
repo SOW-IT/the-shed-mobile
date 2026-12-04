@@ -19,3 +19,10 @@ test("every damage number shown is the room's own, and a snail is shown dead onl
 test("the damage you take is the room's number too", () => {
   expect(shown([{ kind: "hurt", fighter: "me", damage: 6 }])).toEqual([expect.objectContaining({ kind: "damage", text: "6", mine: true })]);
 });
+
+test("a kill from a newer room carries its knockback, so the snail is knocked back before it fades", () => {
+  const [corpse] = shown([{ kind: "kill", monster: 7, monsterKind: "green-snail", x: 1, z: 2, exp: {}, to: { x: 1.8, z: 2 }, wait: 70 }]);
+  expect(corpse).toMatchObject({ kind: "corpse", x: 1, z: 2, to: { x: 1.8, z: 2 }, wait: 70 });
+  const [old] = shown([{ kind: "kill", monster: 7, monsterKind: "green-snail", x: 1, z: 2, exp: {} }]);
+  expect(old).not.toHaveProperty("to");
+});

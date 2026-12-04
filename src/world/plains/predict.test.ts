@@ -209,3 +209,32 @@ describe("trees (Daniel, 4 Dec: solid, go round them)", () => {
     for (const t of TREES) expect(inside(inBounds(t))).toBe(false);
   });
 });
+
+describe("a small correction melts away under your feet", () => {
+  test("standing still, 0.3 off is put right at a gentle pace, not in one tug", () => {
+    let own: Own = { ...startOwn(fighter({}), 0), fix: { x: 0.3, z: 0 } };
+    const steps: number[] = [];
+    for (let at = 16; at <= 1000; at += 16) {
+      const was = own.x;
+      own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, at);
+      steps.push((own.x - was) / 0.016);
+    }
+    expect(Math.max(...steps)).toBeLessThanOrEqual(0.5 + 1e-9);
+    expect(own.fix.x).toBeLessThan(0.01);
+  });
+
+  test("walking, a correction against you never slows you below three quarters of walking speed", () => {
+    let own: Own = { ...startOwn(fighter({}), 0), fix: { x: -0.4, z: 0 } };
+    for (let at = 16; at <= 600; at += 16) {
+      const was = own.x;
+      own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, at);
+      expect((own.x - was) / 0.016).toBeGreaterThan(2.2 * 0.75);
+    }
+  });
+
+  test("a big error (just under a snap) is put right within 2 s", () => {
+    let own: Own = { ...startOwn(fighter({}), 0), fix: { x: 1.4, z: 0 } };
+    for (let at = 16; at <= 2000; at += 16) own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, at);
+    expect(own.fix.x).toBeLessThan(0.05);
+  });
+});
