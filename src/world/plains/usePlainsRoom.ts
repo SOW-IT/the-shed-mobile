@@ -35,7 +35,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { holdOver, leadFor, splitEarly, type Unlanded } from "./earlyHits";
+import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./earlyHits";
 import { laggedLine } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
@@ -194,7 +194,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const inbound = laggedLine();
     const rewind = () => Math.round(roundTrip() + (shownBehind ?? 0));
     const timing = () => ({ rewind: rewind(), lead: leadFor(roundTrip()) });
-    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number }[] = [];
+    /** `kept`: each struck snail as it was before the held hits, shown until they're released, so its bar doesn't drop and a killed one doesn't vanish before its number (Greptile and CodeRabbit on #765). */
+    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; kept: SeenMonster[] }[] = [];
     let hpKnown = new Map<number, { hp: number; at: number }>();
     const unlanded = (): Unlanded => ({
       sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
@@ -214,7 +215,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (strike && strike.ackAt === null) strikes.set(monster, { ...strike, expires: 0 });
       };
       for (const event of events) {
-        if (event.kind === "hit" && event.left !== undefined) hpKnown.set(event.monster, { hp: event.left, at: stamp });
+        // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
+        const known = event.kind === "hit" ? hpKnown.get(event.monster) : undefined;
+        if (event.kind === "hit" && event.left !== undefined && (!known || stamp >= known.at)) hpKnown.set(event.monster, { hp: event.left, at: stamp });
         if (event.kind === "hit" && event.by === me && event.skill) {
           const guess = skillGuesses.find((g) => g.skill === event.skill && g.monster === event.monster);
           if (guess) {
@@ -241,10 +244,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
       effects = [...effects, ...effectsOf(events, me, where, id, effectAt)];
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
-      const mine = events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
-      for (const event of events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
-      if (mine) setKills((was) => killsAfterEvents(was, events, me, stamp));
-      if (events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) setLoot((was) => lootAfter(was, events, me));
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
         if (event.kind === "drink" && event.fighter === me) {
@@ -257,6 +256,19 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const here = event.kind === "portal" && event.fighter === me ? where(me) : null;
         if (event.kind === "portal" && here && portalAt(map, here)) portalRef.current(event.to);
       }
+    };
+    /**
+     * EXP, kills and spoils count the moment the room's message arrives, held
+     * hits included: a save that comes back while a kill is held then takes
+     * off what was really added (Greptile on #765). Only the look waits.
+     */
+    const countEvents = (events: readonly FieldEvent[], stamp: number) => {
+      const me = you;
+      if (!me || events.length === 0) return;
+      const mine = events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
+      for (const event of events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
+      if (mine) setKills((was) => killsAfterEvents(was, events, me, stamp));
+      if (events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) setLoot((was) => lootAfter(was, events, me));
     };
     const put = (ws: WebSocket, message: ClientMessage) => {
       const text = JSON.stringify(message);
@@ -307,7 +319,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       awaiting = awaiting.filter((a) => local - a.at < AWAIT_MS);
       skillGuesses = skillGuesses.filter((g) => local - g.at < AWAIT_MS);
       const behind = now - shownAt;
-      const seenMonsters = sampleAt(snapshots, (s) => s.monsters, shownAt).filter((m) => !gone.has(m.id));
+      const keep = new Map<number, SeenMonster>();
+      for (const batch of heldBack) for (const m of batch.kept) if (!keep.has(m.id)) keep.set(m.id, m);
+      const seenMonsters = keptWhileHeld(sampleAt(snapshots, (s) => s.monsters, shownAt), keep).filter((m) => !gone.has(m.id));
       const seenById = new Map(seenMonsters.map((m) => [m.id, m]));
       for (const [monster, strike] of strikes) {
         const next = stepStrike(strike, seenById.get(monster), shownAt, now, dt);
@@ -506,9 +520,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           late = keepLate(late, ahead - (message.now - local));
           const fighters = withProfiles(message.fighters, profiles);
           latestAck = message.ack ?? null;
+          const before = snapshots.at(-1);
           snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
           const early = splitEarly(message.events, you, unlanded());
-          if (early.held.length > 0) heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local }];
+          countEvents(message.events, message.now);
+          if (early.held.length > 0) {
+            const struck = new Set(early.held.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
+            const kept = before ? before.monsters.filter((m) => struck.has(m.id)) : [];
+            heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, kept }];
+          }
           applyEvents(early.shown, message.now, fighters, message.now);
         }
       };

@@ -1,4 +1,5 @@
 import type { FieldEvent } from "../../../shared/plains";
+import type { SeenMonster } from "../../../shared/plainsRoom";
 
 export const LEAD_MARGIN_MS = 60;
 const HOLD_MAX_MS = 150;
@@ -33,3 +34,18 @@ export const splitEarly = (events: readonly FieldEvent[], me: string, unlanded: 
 };
 
 export const holdOver = (waits: Unlanded, unlanded: Unlanded, heldFor: number) => heldFor >= HOLD_MAX_MS || !((waits.sword && unlanded.sword) || (waits.heavy && unlanded.heavy));
+
+/**
+ * The snails as drawn while some hits are held back: each struck one keeps at
+ * least the HP it had before them, and one they killed stays where it was,
+ * until they're released.
+ */
+export const keptWhileHeld = (sampled: readonly SeenMonster[], kept: ReadonlyMap<number, SeenMonster>): SeenMonster[] => {
+  if (kept.size === 0) return [...sampled];
+  const here = new Set(sampled.map((m) => m.id));
+  const shown = sampled.map((m) => {
+    const was = kept.get(m.id);
+    return was ? { ...m, hp: Math.max(m.hp, was.hp) } : m;
+  });
+  return [...shown, ...[...kept.values()].filter((m) => !here.has(m.id))];
+};
