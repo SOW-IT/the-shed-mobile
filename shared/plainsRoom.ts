@@ -22,6 +22,7 @@ import {
   setRewind,
   setSkills,
   steer,
+  claimAim,
   STEP_MS,
   type Cast,
   type CastPhase,
@@ -64,6 +65,8 @@ type RoomDeps<Conn> = {
   save: (userId: string, map: PlainsMap, claim: Claim) => Promise<Saved | "rejected" | null>;
   seed: () => number;
   wait?: (ms: number) => Promise<void>;
+  /** Where the dev room writes swings it didn't land, and why. Production leaves it out. */
+  log?: (line: string) => void;
 };
 
 export const SAVE_TRIES = 3;
@@ -76,7 +79,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string }
-  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; at?: number }
+  | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
   | { t: "lock"; monster: number | null; at?: number }
@@ -171,6 +174,12 @@ const stickOf = (stick: unknown): Stick | null => {
   return length > 1 ? { x: (x as number) / length, z: (z as number) / length } : { x: x as number, z: z as number };
 };
 
+const aimOf = (aim: unknown): { x: number; z: number; heading: number } | null => {
+  const spot = spotOf(aim);
+  const heading = (aim as { heading?: unknown } | null)?.heading;
+  return spot && finite(heading) ? { ...spot, heading: heading as number } : null;
+};
+
 const spotOf = (spot: unknown): Stick | null => {
   if (!spot || typeof spot !== "object") return null;
   const { x, z } = spot as { x?: unknown; z?: unknown };
@@ -188,7 +197,9 @@ export class PlainsRoom<Conn> {
   private readonly waiting = new Set<Conn>();
   private readonly admitting = new Set<Conn>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
-  private saving: Promise<unknown> = Promise.resolve();
+  // Each player's saves, in order. One chain each, so a slow save (retries and all) holds up only its own
+  // player's join and leave, not everyone else's (agy on #764).
+  private readonly saving = new Map<string, Promise<unknown>>();
   private saves = new Map<string, { flying: number; landed: number }>();
 
   constructor(map: PlainsMap, deps: RoomDeps<Conn>) {
@@ -209,7 +220,11 @@ export class PlainsRoom<Conn> {
   }
 
   get settled() {
-    return this.saving;
+    return Promise.all([...this.saving.values()]);
+  }
+
+  private savingOf(userId: string) {
+    return this.saving.get(userId) ?? Promise.resolve();
   }
 
   open(conn: Conn) {
@@ -239,7 +254,11 @@ export class PlainsRoom<Conn> {
       if (typeof message.at === "number") this.deps.send(conn, { t: "pong", at: message.at });
     } else if (message.t === "touch") {
       if (typeof message.monster === "number") reportTouch(field, player.id, message.monster);
-    } else if (message.t === "input") steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null });
+    } else if (message.t === "input") {
+      const from = message.attack === true ? aimOf(message.from) : null;
+      if (from) claimAim(field, player.id, from);
+      steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null });
+    }
     else if (message.t === "walk") {
       const to = spotOf(message.to);
       if (to) steer(field, player.id, { walkTo: to, stick: null });
@@ -258,7 +277,7 @@ export class PlainsRoom<Conn> {
       this.drop(conn);
       // The phone travels once its socket closes, and the next map's room reads the profile:
       // close only after this last save has landed, so it reads the HP and potions just saved.
-      void this.saving.then(() => this.deps.close(conn, "left"));
+      void this.savingOf(player.id).then(() => this.deps.close(conn, "left"));
     }
   }
 
@@ -280,7 +299,7 @@ export class PlainsRoom<Conn> {
     try {
       userId = typeof token === "string" ? await this.deps.verify(token) : null;
       if (userId && this.admitting.has(conn)) this.replace(userId);
-      if (userId) await this.saving;
+      if (userId) await this.savingOf(userId);
       full = this.players.size >= ROOM_CAP;
       joined = userId && !full ? await this.joinAfterSaves(conn, userId) : null;
     } catch {
@@ -400,6 +419,7 @@ export class PlainsRoom<Conn> {
     const field = this.field;
     if (!field) return;
     const events = advance(field, now);
+    for (const line of field.refused.splice(0)) this.deps.log?.(line);
     this.events.push(...events);
     for (const [conn, player] of this.players) {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
@@ -498,7 +518,7 @@ export class PlainsRoom<Conn> {
   private async joinAfterSaves(conn: Conn, userId: string) {
     let visit: number | undefined;
     for (;;) {
-      await this.saving;
+      await this.savingOf(userId);
       if (!this.admitting.has(conn)) return null;
       const landed = this.saveCount(userId).landed;
       const joined = visit === undefined ? await (this.deps.admit ?? this.deps.join)(userId) : await this.deps.join(userId);
@@ -511,7 +531,7 @@ export class PlainsRoom<Conn> {
   private send(player: Player, sent: Claim) {
     const count = this.saveCount(player.id);
     count.flying += 1;
-    this.saving = this.saving
+    const chain = this.savingOf(player.id)
       .then(() => (player.unsent.length > 0 ? null : this.persist(player.id, sent)))
       .then((saved) => {
         count.flying -= 1;
@@ -549,6 +569,10 @@ export class PlainsRoom<Conn> {
         this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
         if (saved.replaced && thisVisit) this.supersede(conn, player);
       });
+    this.saving.set(player.id, chain);
+    void chain.then(() => {
+      if (this.saving.get(player.id) === chain) this.saving.delete(player.id);
+    });
   }
 
   private supersede(conn: Conn, player: Player) {

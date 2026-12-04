@@ -99,7 +99,7 @@ import { QuestCard } from "./plains/QuestCard";
 import { SkillsCard } from "./plains/SkillsCard";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { isPlainsMap, maxHp, questMark, settledProgress } from "@shared/plains";
+import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
 import { PLAINS_OPEN } from "@/env";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
@@ -378,7 +378,6 @@ export const WorldScreen = ({
   );
   const fieldsLearned = learnedOf(fieldsProgress?.skills);
   const skillsWaiting = fieldsProgress && !allMaxed(fieldsLearned) ? pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned) : 0;
-  const signpostMark = PLAINS_OPEN && fieldsProgress ? questMark(fieldsProgress.quests ?? {}, "plains1") : null;
   const [placeTrail, setPlaceTrail] = useState<{ now: string; before: string | null }>({ now: world.place, before: null });
   if (placeTrail.now !== world.place) setPlaceTrail({ now: world.place, before: placeTrail.now });
   const [watchedAsks, setWatchedAsks] = useState<readonly Watched[]>([]);
@@ -1971,7 +1970,7 @@ export const WorldScreen = ({
           onDevotional();
         }}
       />
-      {questsOpen ? <QuestCard intro maps={["plains1"]} onClose={() => setQuestsOpen(false)} /> : null}
+      {questsOpen ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(false)} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} /> : null}
       {worldMapOpen ? <WorldMapCard here={world.place === WORLD_PLACE ? WORLD_PLACE : null} onClose={() => setWorldMapOpen(false)} /> : null}
       <LeaveDialog
@@ -2262,7 +2261,6 @@ export const WorldScreen = ({
         onTapPiano={goToPiano}
         onTapLectern={goToLectern}
         onTapSignpost={PLAINS_OPEN ? goToSignpost : undefined}
-        signpostMark={signpostMark}
         onTapSeat={sitNear}
         highlighted={highlighted}
         onAccept={accept}

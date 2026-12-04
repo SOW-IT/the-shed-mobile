@@ -18,13 +18,13 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "storefront", text: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." },
   { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the red potion to drink one (Wilfred sells 5 for 1 coin), or rest by the Garden fountain." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
-  { icon: "alert-circle", text: "A signpost stands by the portal into each map. A gold ! means a quest is waiting; it turns grey once you accept it." },
+  { icon: "alert-circle", text: "Each map has a signpost near where you arrive, with that map's quests. A gold ! means a quest is waiting; it turns grey once you accept it." },
   { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills from the Skills button, then use them with Q, E and R." : "You get a skill point each level. Learn skills from the Skills button, then use them from the rings by the sword button." },
 ];
 
-type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; onClose: () => void };
+type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; acceptIn?: PlainsMap | null; onClose: () => void };
 
-export const QuestCard = ({ intro, maps = null, unsavedKills = {}, onClose }: Props) => {
+export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = null, onClose }: Props) => {
   const mine = useQuery(api.plains.mine, {});
   const accept = useMutation(api.plains.acceptQuest);
   const [problem, setProblem] = useState<string | null>(null);
@@ -58,27 +58,27 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, onClose }: Pr
               ))}
             </View>
           ) : null}
-          <View style={[styles.section, wide ? styles.column : null]}>
+          {maps?.length === 0 ? null : <View style={[styles.section, wide ? styles.column : null]}>
             {intro ? <Text style={styles.heading}>Quests</Text> : null}
             {(maps ?? PLAINS_MAPS).flatMap((map) => {
               const shown = questsOn(map).filter((id) => mine?.quests?.[id] !== undefined || questOpen(id, mine?.quests ?? {}));
               if (shown.length === 0) return [];
               return [
                 ...(maps?.length === 1 ? [] : [<Text key={`map-${map}`} style={styles.mapHeading}>{PLAINS[map].title}</Text>]),
-                ...shown.map((id) => <QuestRow key={id} id={id} saved={mine?.quests?.[id]} unsaved={unsavedKills} ready={mine !== undefined} onAccept={take} />),
+                ...shown.map((id) => <QuestRow key={id} id={id} saved={mine?.quests?.[id]} unsaved={unsavedKills} ready={mine !== undefined} here={map === acceptIn} onAccept={take} />),
               ];
             })}
             {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-          </View>
+          </View>}
         </ScrollView>
       </View>
     </View>
   );
 };
 
-type RowProps = { id: QuestId; saved: QuestState | undefined; unsaved: Kills; ready: boolean; onAccept: (id: QuestId) => void };
+type RowProps = { id: QuestId; saved: QuestState | undefined; unsaved: Kills; ready: boolean; here: boolean; onAccept: (id: QuestId) => void };
 
-const QuestRow = ({ id, saved, unsaved, ready, onAccept }: RowProps) => {
+const QuestRow = ({ id, saved, unsaved, ready, here, onAccept }: RowProps) => {
   const quest = QUESTS[id];
   const progress = questProgress(id, saved, unsaved);
   const count = questCount(id);
@@ -98,7 +98,10 @@ const QuestRow = ({ id, saved, unsaved, ready, onAccept }: RowProps) => {
         </View>
       </View>
       <Text style={styles.text}>{questGoal(id)}.</Text>
-      {progress === null ? (
+      {progress === null && !here ? (
+        // Taken only from its own map's signpost (Daniel, 4 Dec); Convex refuses it anywhere else too.
+        <Text style={styles.text} testID={`quest-where-${id}`}>{`Take it from the signpost in ${PLAINS[quest.map].title}.`}</Text>
+      ) : progress === null ? (
         <TapBox box={styles.acceptBox} look={styles.accept} dim={!ready} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
           <Text style={styles.acceptText}>Accept</Text>
         </TapBox>

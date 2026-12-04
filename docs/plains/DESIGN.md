@@ -786,13 +786,13 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 
 | Map | First quest | Follow-up |
 | --- | --- | --- |
-| The Plains 1 | Snail trouble: 12 green snails, 3 coins, 10 EXP | More snail trouble: 24 green snails, 9 coins, 20 EXP |
-| The Plains 2 | Feeling blue: 12 blue snails, 4 coins, 21 EXP | Still feeling blue: 24 blue snails, 12 coins, 41 EXP |
-| The Plains 3 | Stumped: 10 stumps, 5 coins, 62 EXP | Still stumped: 20 stumps, 15 coins, 124 EXP |
+| The Plains 1 | Snail trouble: 12 green snails, 3 coins, 8 EXP | More snail trouble: 24 green snails, 9 coins, 16 EXP |
+| The Plains 2 | Feeling blue: 12 blue snails, 4 coins, 17 EXP | Still feeling blue: 24 blue snails, 12 coins, 33 EXP |
+| The Plains 3 | Stumped: 10 stumps, 5 coins, 50 EXP | Still stumped: 20 stumps, 15 coins, 99 EXP |
 
-  EXP is worked out from `expToNext`; the numbers above are with PR 6's curve (`questExp`; with PR 5's they were 5/10, 24/48 and 75/150). Quests count kills of their own monster only: the room sends `killsBy` (kills by monster) in each milestone, Convex caps it at the kills it accepted and at monsters that live in that map, and a claim without it (an older room) counts only in a map with one kind of monster. A follow-up can only be accepted once its first quest is done (`acceptQuest` refuses with "Finish Snail trouble first.").
+  EXP is worked out from `expToNext`; the numbers above are with the 4 Dec curve below (`questExp`; with PR 6's they were 10/20, 21/41 and 62/124, and with PR 5's 5/10, 24/48 and 75/150). Quests count kills of their own monster only: the room sends `killsBy` (kills by monster) in each milestone, Convex caps it at the kills it accepted and at monsters that live in that map, and a claim without it (an older room) counts only in a map with one kind of monster. A follow-up can only be accepted once its first quest is done (`acceptQuest` refuses with "Finish Snail trouble first.").
 - **Quest EXP** is added in Convex when the batch that finishes the quest is saved. The room already sets your level and EXP from each save; when that save raises your level, the room fills your HP and sends a `level` event, so a quest's level up bursts like any other.
-- **Signposts**: The Garden's signpost holds The Plains 1's quests. Inside a map, a signpost stands left of the portal into the next map, for that map's quests: in The Plains 1 for The Plains 2, in The Plains 2 for The Plains 3. Tapping one opens the quest card for its map. Over each: a **gold "!"** while a quest there can be accepted, **grey** while one is accepted and not done, and nothing once both are done (`questMark`). The HUD's Quests button lists every map's open quests by map; a follow-up appears once it opens.
+- **Signposts** (replaced on 4 Dec, below): The Garden's signpost holds The Plains 1's quests. Inside a map, a signpost stands left of the portal into the next map, for that map's quests: in The Plains 1 for The Plains 2, in The Plains 2 for The Plains 3. Tapping one opens the quest card for its map. Over each: a **gold "!"** while a quest there can be accepted, **grey** while one is accepted and not done, and nothing once both are done (`questMark`). The HUD's Quests button lists every map's open quests by map; a follow-up appears once it opens.
 - **Level up**: a burst of light (a glow, a ring and rays, with a beam up through the player) and "Level up! Lv. N" over the player who levelled, drawn for everyone in the map room from the room's `level` event.
 - **World map**: the Garden, then The Plains 1, 2 and 3 in a zigzag with their recommended levels. **Minimap**: each map's own art and portals.
 - **Schema** (additive): none. `plainsProfiles.quests` is a record, so new quest ids need no change. The milestone gains an optional `killsBy` (validator and HTTP body).
@@ -803,11 +803,11 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 Built from Daniel's answers, rounds 8 to 10 (4 Dec 2026, above), which replace the round 8 recommendations for this PR:
 
 - **Q64 and Q74, level cap:** ✅ **Daniel's answer (4 Dec 2026)**: first "don't raise the cap, make Forest 1 really hard", then **raise it to Lv. 15** (round 9). Jobs come later, from Lv. 10. `MAX_LEVEL` is 15.
-- **Q79, EXP curve:** ✅ **Daniel's answer (4 Dec 2026)**: a smooth exponential from Lv. 1, `expToNext(L) = round(100 * 1.44^(L-1))`, kept as given: 100, 144, 207, 299, 430, 619, 892, 1,284, 1,849 (5,824 to reach Lv. 10, against the old curve's 5,850), then 2,662, 3,834, 5,521, 7,950 and 11,448 to Lv. 15 (37,239 in all). Pinned in `shared/plains.test.ts`. HP is still 50 plus 10 a level.
+- **Q79, EXP curve:** ✅ **Daniel's answer (4 Dec 2026)**: a smooth exponential from Lv. 1, `expToNext(L) = round(100 * 1.44^(L-1))`, kept as given: 100, 144, 207, 299, 430, 619, 892, 1,284, 1,849 (5,824 to reach Lv. 10, against the old curve's 5,850), then 2,662, 3,834, 5,521, 7,950 and 11,448 to Lv. 15 (37,239 in all). Pinned in `shared/plains.test.ts`. HP is still 50 plus 10 a level. **Lowered by 20% the same day**: see "Daniel's feedback after PR 8".
 - **Q65, Forest monsters:** ✅ **Daniel's answer (4 Dec 2026)**: slimes **don't split**, they just bounce. Mushroom Lv. 13, 220 HP, touch 28-33, hops at you. Slime Lv. 15, 300 HP, touch 34-40, bounces.
 - **Q73, low-level warning:** ✅ **Daniel's answer (4 Dec 2026)**: standing on a portal to a map whose lowest recommended level is above yours shows a red line above it: "Your level is too low for this area" (`tooLowFor`). Nothing is locked (Q18).
 - **Forest 1's portal** shows "Lv. 10-15" (Q79). No new sword drop: postponed.
-- **Quests** (round 9 and Q75): Into the woods, 10 mushrooms and 5 slimes for 20 coins; Deeper into the woods, 20 and 10 for 60. Quest EXP is 10% and 20% of the Lv. 10 bar: 266 and 532.
+- **Quests** (round 9 and Q75): Into the woods, 10 mushrooms and 5 slimes for 20 coins; Deeper into the woods, 20 and 10 for 60. Quest EXP is 10% and 20% of the Lv. 10 bar: 213 and 426 (266 and 532 before the 4 Dec curve).
 
 What was built:
 
@@ -857,6 +857,24 @@ What was built (decision and trade-offs in [ADR 0025](../adr/0025-plains-newest-
 - **Inside one room**: a full room turns you away before asking Convex to admit you, and when two admissions of one person land out of order, the older visit is the one turned away (`replaced`).
 - **Rollout**: `/plains/join` and `joinFor` are unchanged, and a milestone without `visit` is still checked against the profile's `batch`, so a room deployed before this keeps working (with the old collision) until the worker is redeployed, which restarts every room. A new worker on an older Convex gets 404 from `/plains/admit`, falls back to `/plains/join`, and sends no visit. Phones need nothing new.
 - **Tests**: `convex/plainsCopies.test.ts` runs two real `PlainsRoom`s against `convex-test` as one account: both copies' first batch counts (the same rooms on `joinFor` lose one kill), and the older copy is told it was replaced after its save lands.
+
+## Daniel's feedback after PR 8 (4 Dec 2026, on #764)
+
+From playing the staging build, as built in #764:
+
+- **EXP curve, 20% easier**: "a bit easier (maybe overall 20% easier) to level up but still exponential". `expToNext(L) = round(80 * 1.44^(L-1))`:
+
+  | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | EXP to the next | 80 | 115 | 166 | 239 | 344 | 495 | 713 | 1,027 | 1,479 | 2,130 | 3,067 | 4,416 | 6,360 | 9,158 |
+
+  4,658 EXP to reach Lv. 10 (was 5,824) and 29,789 to Lv. 15 (was 37,239). Everyone keeps the EXP they have: `settledProgress` carries saved EXP past the new, lower bar into the next levels, so nobody's level goes down. Forest 1 levels take about three quarters of an hour each at the design's kill rate.
+- **No damage guesses on the phone**: "only show the number and health reduction when the server calculates the dmg, but show the knockback on the client first". A hit's knockback and flash play at once; its number, the HP bar's drop and a death show only when the room's event for it arrives. The phone never shows a snail dead that the room didn't kill.
+- **Swings aim from where the phone showed you**: the room rewound the snails by your lag but aimed from its own copy of you, which trails the phone under lag, so it missed snails the phone saw in reach. An attack now carries the phone's place and heading; the room aims from there when it is within `AIM_SLACK` (1.5) of its own copy, and from its copy otherwise. The dev room logs every swing it doesn't land, and why (`LOG_REFUSED_HITS`, `npx wrangler tail`).
+- **Quests**: each map's signpost stands near where you arrive and holds that map's own quests (not the next map's). The Garden's signpost is How to play only, and `acceptQuest` refuses a quest unless you are in its map.
+- **The Garden**: the notices board moved down (to -3.0, -4.4) and Wilfred to the top-left corner (-3.0, -6.6).
+- **Fountain**: resting heals with a green aura and a rising "+N" over you.
+- **Potions and skills while walking**: the potion slot, like the attack button and skill rings, works while a finger is on the joystick.
 
 ## Next agent: start here
 

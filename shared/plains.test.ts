@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
   arrivalSpot,
+  claimAim,
+  SWORD_REACH,
+  PLAINS_MAPS,
   gaitLift,
   gaitPace,
   progressTotal,
@@ -105,26 +108,28 @@ describe("levels and EXP", () => {
     expect(fleeCost(47)).toBe(4);
   });
 
-  test("the EXP bar grows 1.44 times a level from 100, 5,824 EXP to level 10, then on to 15, where it stops", () => {
+  test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, then on to 15, where it stops", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
     expect(MAX_LEVEL).toBe(15);
-    expect(bars).toEqual([100, 144, 207, 299, 430, 619, 892, 1284, 1849, 2662, 3834, 5521, 7950, 11448]);
-    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(5824);
-    expect(bars.reduce((a, b) => a + b, 0)).toBe(37239);
+    expect(bars).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130, 3067, 4416, 6360, 9158]);
+    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(4658);
+    expect(bars.reduce((a, b) => a + b, 0)).toBe(29789);
     expect(expToNext(15)).toBe(0);
-    expect(gainExp({ level: 1, exp: 0 }, 5824)).toEqual({ level: 10, exp: 0, levels: 9 });
-    expect(gainExp({ level: 1, exp: 0 }, 37239)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 14 });
+    expect(gainExp({ level: 1, exp: 0 }, 4658)).toEqual({ level: 10, exp: 0, levels: 9 });
+    expect(gainExp({ level: 1, exp: 0 }, 29789)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 14 });
     expect(gainExp({ level: 15, exp: 0 }, 500)).toEqual({ level: 15, exp: 0, levels: 0 });
   });
 
   test("one batch can carry you over a level with the rest left over", () => {
-    expect(gainExp({ level: 1, exp: 90 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
+    expect(gainExp({ level: 1, exp: 70 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
   });
 
   test("saved EXP past the new bar for your level carries over into the next levels", () => {
-    expect(settledProgress({ level: 3, exp: 230 })).toEqual({ level: 4, exp: 23 });
-    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 87 });
-    expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 9, exp: 1500 });
+    expect(settledProgress({ level: 3, exp: 230 })).toEqual({ level: 4, exp: 64 });
+    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 266 });
+    expect(settledProgress({ level: 9, exp: 1400 })).toEqual({ level: 9, exp: 1400 });
+    // The 4 Dec curve (Daniel: about 20% easier) moves someone up a level on what they already had, never down.
+    expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 10, exp: 21 });
     expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
     expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 15, exp: 0 });
     expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 15, exp: 0 });
@@ -436,7 +441,7 @@ describe("fighting", () => {
   test("a level up fills your HP", () => {
     const field = fieldWith();
     const me = field.fighters.me;
-    me.exp = 99;
+    me.exp = 79;
     me.hp = 10;
     only(field, { x: 0, z: 1 }, { hp: 1 });
     me.input.attack = true;
@@ -639,6 +644,37 @@ describe("lag", () => {
     expect(ofKind(run(field, SWING_MS), "miss")).toEqual([{ kind: "miss", fighter: "me" }]);
   });
 
+  test("with 150 ms of lag each way, a swing at a snail in reach on the phone lands in the room, from where the phone showed you", () => {
+    // The room's copy of you trails the phone by the lag; the snails it rewinds, you it didn't (Daniel, 4 Dec).
+    const lag = 150;
+    const trailing = WALK_SPEED * (lag / 1000) * 2;
+    for (const edge of [0.2, 0.5, 0.9]) {
+      const field = fieldWith();
+      const me = field.fighters.me;
+      me.heading = 0;
+      me.z = -trailing;
+      const snail = only(field, { x: 0, z: SWORD_REACH * edge });
+      run(field, 400);
+      setRewind(field, "me", 2 * lag);
+      claimAim(field, "me", { x: 0, z: 0, heading: 0 });
+      me.input.attack = true;
+      const events = run(field, HIT_AT_MS + STEP_MS);
+      expect(ofKind(events, "hit").map((h) => h.monster)).toEqual([snail.id]);
+      expect(field.refused).toEqual([]);
+    }
+  });
+
+  test("an aim further from the room's copy than the slack is ignored and logged: the swing comes from the room's copy", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    me.heading = 0;
+    only(field, { x: 0, z: 6 });
+    claimAim(field, "me", { x: 0, z: 6 - 0.5, heading: 0 });
+    me.input.attack = true;
+    expect(ofKind(run(field, HIT_AT_MS + STEP_MS), "miss")).toHaveLength(1);
+    expect(field.refused.join("\n")).toMatch(/over 1\.5[\s\S]*nothing in reach/);
+  });
+
   test("how far back the room looks is capped", () => {
     const field = fieldWith();
     setRewind(field, "me", 5000);
@@ -690,7 +726,7 @@ describe("what Convex accepts", () => {
   test("a fair minute of kills is taken as sent", () => {
     const after = acceptClaim("plains1", saved, { batch: 1, exp: 60, kills: 30, spoils: { "green-snail-shell": 1 }, died: false }, T0 + 60_000);
     expect(after).toMatchObject({ level: 1, exp: 60, kills: 30, gained: 60, spoils: { "green-snail-shell": 1 } });
-    expect(acceptClaim("plains1", { ...saved, exp: 50 }, { batch: 1, exp: 60, kills: 30, spoils: {}, died: false }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10 });
+    expect(acceptClaim("plains1", { ...saved, exp: 30 }, { batch: 1, exp: 60, kills: 30, spoils: {}, died: false }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10 });
   });
 
   test("more kills than the map could give in the time are cut to what it could", () => {
@@ -714,7 +750,7 @@ describe("what Convex accepts", () => {
     const fled = { batch: 1, kills: 5, spoils: {}, died: false, fled: true };
     expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 0, kills: 0 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 40, lost: 0 });
     expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 10 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 49, lost: 1 });
-    expect(acceptClaim("plains1", { ...saved, exp: 90 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 8, lost: 2 });
+    expect(acceptClaim("plains1", { ...saved, exp: 70 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 8, lost: 2 });
   });
 
   test("unknown spoils are dropped", () => {
@@ -796,14 +832,14 @@ describe("quests", () => {
   });
 
   test("quest EXP is a tenth (first) or a fifth (follow-up) of the bar at the map's lowest recommended level", () => {
-    expect(questExp("snail-trouble")).toBe(10);
-    expect(questExp("more-snail-trouble")).toBe(20);
+    expect(questExp("snail-trouble")).toBe(8);
+    expect(questExp("more-snail-trouble")).toBe(16);
     expect(questExp("feeling-blue")).toBe(Math.round(expToNext(3) / 10));
     expect(questExp("still-feeling-blue")).toBe(Math.round(expToNext(3) / 5));
-    expect(questExp("stumped")).toBe(62);
-    expect(questExp("still-stumped")).toBe(124);
-    expect(questExp("into-the-woods")).toBe(266);
-    expect(questExp("deeper-into-the-woods")).toBe(532);
+    expect(questExp("stumped")).toBe(50);
+    expect(questExp("still-stumped")).toBe(99);
+    expect(questExp("into-the-woods")).toBe(213);
+    expect(questExp("deeper-into-the-woods")).toBe(426);
     for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
   });
 
@@ -844,13 +880,13 @@ describe("The Plains 2 and 3", () => {
     expect(isPlainsMap("plains3")).toBe(true);
   });
 
-  test("edge portals join the maps both ways, with a signpost by each portal into the next map", () => {
+  test("edge portals join the maps both ways, and each map's signpost, near where you arrive, has that map's own quests", () => {
     expect(PLAINS.plains1.portals.map((p) => p.to)).toEqual(["garden", "plains2"]);
     expect(PLAINS.plains2.portals.map((p) => p.to)).toEqual(["plains1", "plains3"]);
-    for (const map of ["plains1", "plains2"] as const) {
+    for (const map of PLAINS_MAPS) {
       const sign = PLAINS[map].signpost;
-      const portal = PLAINS[map].portals.find((p) => p.to === sign?.quests);
-      expect(sign && portal && Math.hypot(sign.x - portal.x, sign.z - portal.z)).toBeLessThan(3.5);
+      expect(sign?.quests).toBe(map);
+      expect(sign && Math.hypot(sign.x - PLAINS[map].start.x, sign.z - PLAINS[map].start.z)).toBeLessThan(3.5);
     }
   });
 
@@ -998,10 +1034,7 @@ describe("The Forest 1", () => {
     expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3"]);
     expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [10, 15], gearDrop: null });
     expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
-    const sign = PLAINS.plains3.signpost;
-    const portal = PLAINS.plains3.portals.find((p) => p.to === "forest1");
-    expect(sign?.quests).toBe("forest1");
-    expect(sign && portal && Math.hypot(sign.x - portal.x, sign.z - portal.z)).toBeLessThan(3.5);
+    expect(PLAINS.forest1.signpost?.quests).toBe("forest1");
     expect(isPlainsMap("forest1")).toBe(true);
   });
 
@@ -1014,15 +1047,15 @@ describe("The Forest 1", () => {
     expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(34 * 1.75));
   });
 
-  test("about an hour a level from 10 to 15, from the kill rate the design assumes", () => {
+  test("about three quarters of an hour a level from 10 to 15, from the kill rate the design assumes", () => {
     const perKill = (2 * MONSTERS.mushroom.exp + MONSTERS.slime.exp) / 3;
     const killsPerHour = (level: number) => 200 + 40 * (level - 10);
     const hours = [10, 11, 12, 13, 14].map((level) => expToNext(level) / (perKill * killsPerHour(level)));
     for (const h of hours) {
-      expect(h).toBeGreaterThan(0.5);
-      expect(h).toBeLessThan(1.7);
+      expect(h).toBeGreaterThan(0.4);
+      expect(h).toBeLessThan(1.4);
     }
-    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeGreaterThan(0.8);
+    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeGreaterThan(0.65);
     expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeLessThan(1.2);
   });
 

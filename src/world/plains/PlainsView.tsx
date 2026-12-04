@@ -431,6 +431,22 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     [stage, setAttack]
   );
 
+  const potionTap = useMemo(
+    () =>
+      Gesture.Manual()
+        .runOnJS(true)
+        .onTouchesDown((_event, manager) => {
+          manager.activate();
+          drink(RED_POTION);
+        })
+        .onTouchesUp((event, manager) => {
+          if (event.numberOfTouches === 0) manager.end();
+        })
+        .onTouchesCancelled((_event, manager) => manager.fail())
+        .simultaneousWithExternalGesture(stage),
+    [stage, drink]
+  );
+
   /* eslint-disable react-hooks/refs -- the ring handlers read the slots only when a touch arrives, never while rendering */
   const skillGestures = useMemo(
     () =>
@@ -565,24 +581,23 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       </TapBox>
 
       <View pointerEvents="box-none" style={[styles.potions, { right: POTIONS_RIGHT + rightEdge, bottom: (potionsLifted(size.width, rightEdge) ? POTIONS_LIFT : 0) + 22 + insets.bottom }]} testID="plains-potions">
-        <TapBox
-          onPress={(event) => {
-            if (Platform.OS === "web" && typeof document !== "undefined" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
-            if (byAttackKey(event) || byAttackKey(event.nativeEvent)) return;
-            drink(RED_POTION);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`Red potion, ${redPotions} left`}
-          accessibilityState={{ disabled: redPotions === 0 }}
-          testID="plains-potion-red"
-          look={[styles.potionRing, !view?.drinkReady && styles.potionWait]}
-          dim={redPotions === 0}
-        >
-          <PotionIcon potion="red-potion" size={28} />
-          <Text style={styles.potionCount} testID="plains-potion-red-count">
-            {redPotions}
-          </Text>
-        </TapBox>
+        {/* A gesture beside the joystick's, like the attack button, so you can drink while walking (Daniel, 4 Dec). */}
+        <GestureDetector gesture={potionTap}>
+          <View
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={`Red potion, ${redPotions} left`}
+            accessibilityState={{ disabled: redPotions === 0 }}
+            onAccessibilityTap={() => drink(RED_POTION)}
+            testID="plains-potion-red"
+            style={[styles.potionRing, !view?.drinkReady && styles.potionWait, redPotions === 0 && styles.dimmed]}
+          >
+            <PotionIcon potion="red-potion" size={28} />
+            <Text style={styles.potionCount} testID="plains-potion-red-count">
+              {redPotions}
+            </Text>
+          </View>
+        </GestureDetector>
       </View>
       {SKILL_RINGS.map((spot, slot) => {
         const skill = slots[slot] ?? null;
@@ -659,7 +674,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} /> : null}
       {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={view?.potions} hpNow={me ? me.hp : undefined} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
-      {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClose={() => setQuestsOpen(null)} /> : null}
+      {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} acceptIn={map} onClose={() => setQuestsOpen(null)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
@@ -715,7 +730,6 @@ const SkillCooldown = ({ skill, view }: { skill: SkillId; view: FieldView }) => 
   if (level < 1 || left <= 0) return null;
   return <CooldownPie size={40} share={left / cooldownOf(skill, level)} seconds={Math.ceil(left / 1000)} />;
 };
-const byAttackKey = (event: unknown) => typeof event === "object" && event !== null && "key" in event && event.key === " ";
 const TRACKER_MS = 6000;
 const ATTACK_EDGE = 24;
 
@@ -1289,6 +1303,7 @@ const styles = StyleSheet.create({
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
   potions: { position: "absolute", gap: 8 },
   potionRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  dimmed: { opacity: 0.45 },
   potionWait: { borderColor: colours.well },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },

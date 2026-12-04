@@ -18,7 +18,7 @@ const opened = () => {
   return { gate, open };
 };
 
-const setup = (options: { admitted?: (userId: string) => Joined | null; joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; down?: { now: boolean }; gates?: Gates; savedLevel?: number; map?: PlainsMap } = {}) => {
+const setup = (options: { admitted?: (userId: string) => Joined | null; joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; stuckFor?: string; down?: { now: boolean }; gates?: Gates; savedLevel?: number; map?: PlainsMap } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
@@ -55,6 +55,7 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
     save: async (userId, _map, claim) => {
       saves.push({ userId, claim });
       await options.gates?.save;
+      if (userId === options.stuckFor) await new Promise(() => undefined);
       if (options.saved === "throw" || options.down?.now) throw new Error("Convex is down");
       if (options.saved === "rejected") return "rejected";
       return options.saved === false ? null : { level: options.savedLevel ?? 1, exp: options.savedLevel ? 0 : claim.exp, batch: claim.batch, lost: 0, spoils: { "green-snail-shell": 2 + (claim.spoils["green-snail-shell"] ?? 0) } };
@@ -230,6 +231,21 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "leave", fled: false }));
     await room.settled;
     expect(saves.map((s) => s.claim.potions)).toEqual([{ "red-potion": 1 }]);
+  });
+
+  test("one player's stuck save holds up only their own leave, not anyone else's (agy on #764)", async () => {
+    const { room, join, step, field, saves, closed } = setup({ stuckFor: "a", joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 10 }) });
+    await join("a");
+    await join("b");
+    field().monsters = [];
+    field().fighters.a.hp = 5;
+    field().fighters.b.hp = 5;
+    step(1);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.message("b", JSON.stringify({ t: "leave", fled: false }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(saves.map((s) => s.userId).sort()).toEqual(["a", "b"]);
+    expect(closed).toEqual([{ conn: "b", reason: "left" }]);
   });
 
   test("you come in with the HP Convex kept, and leaving saves it only when it moved", async () => {

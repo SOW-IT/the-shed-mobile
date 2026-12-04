@@ -14,14 +14,15 @@ const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
 export const MAX_LEVEL = 15;
-const EXP_BASE = 100;
+// 80 since Daniel, 4 Dec ("a bit easier (maybe overall 20% easier) to level up but still exponential"): every level needs 20% less EXP than at 100.
+const EXP_BASE = 80;
 const EXP_GROWTH = 1.44;
 export const expToNext = (level: number) => (level >= MAX_LEVEL ? 0 : Math.round(EXP_BASE * EXP_GROWTH ** (Math.max(1, level) - 1)));
 export const maxHp = (level: number) => 50 + 10 * (level - 1);
 
 export const SWING_MS = 800;
 export const HIT_AT_MS = 350;
-const SWORD_REACH = 1.5;
+export const SWORD_REACH = 1.5;
 
 export const BUMP_GUARD_MS = 1000;
 export const KNOCKBACK = 1;
@@ -206,6 +207,12 @@ type MapSpec = {
 const SWORD_DROP = 1 / 3000;
 const NEAR_GATE = { x: -10.6, z: 7.6 };
 const FAR_GATE = { x: 10.6, z: -8.0 };
+/**
+ * Each map's quest signpost, a few steps from where you arrive, with that
+ * map's own quests (Daniel, 4 Dec: "put the noticeboard for quests on that
+ * map's, not on the previous map's portal to the area").
+ */
+const SIGNPOST_SPOT = { x: -7.6, z: 5.0 };
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
@@ -217,7 +224,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "garden", ...NEAR_GATE, title: "The Garden" },
       { to: "plains2", ...FAR_GATE, title: "The Plains 2" },
     ],
-    signpost: { x: 8.0, z: -6.4, quests: "plains2" },
+    signpost: { ...SIGNPOST_SPOT, quests: "plains1" },
     maxKillsPerMinute: 60,
     gearDrop: { id: "bronze-sword", chance: SWORD_DROP },
   },
@@ -230,7 +237,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "plains1", ...NEAR_GATE, title: "The Plains 1" },
       { to: "plains3", ...FAR_GATE, title: "The Plains 3" },
     ],
-    signpost: { x: 8.0, z: -6.4, quests: "plains3" },
+    signpost: { ...SIGNPOST_SPOT, quests: "plains2" },
     maxKillsPerMinute: 40,
     gearDrop: { id: "iron-sword", chance: SWORD_DROP },
   },
@@ -243,7 +250,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "plains2", ...NEAR_GATE, title: "The Plains 2" },
       { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
     ],
-    signpost: { x: 8.0, z: -6.4, quests: "forest1" },
+    signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
     maxKillsPerMinute: 30,
     gearDrop: { id: "steel-sword", chance: SWORD_DROP },
   },
@@ -253,6 +260,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     monsters: ["mushroom", "mushroom", "slime"],
     start: { x: -9.4, z: 6.4 },
     portals: [{ to: "plains3", ...NEAR_GATE, title: "The Plains 3" }],
+    signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -322,6 +330,10 @@ export type Fighter = {
   input: Input;
   swingAt: number | null;
   swingLanded: boolean;
+  /** Where the phone showed you when you pressed attack, and when the room heard it. */
+  aim: (Spot & { heading: number; at: number }) | null;
+  /** The phone's aim for this swing, as an offset from the room's own copy of you: the swing lands from there. */
+  swingFrom: { dx: number; dz: number; heading: number } | null;
   nextSwingAt: number;
   potions: Potions;
   nextDrinkAt: number;
@@ -393,6 +405,8 @@ export type Field = {
   nextId: number;
   seed: number;
   trail: Trail[];
+  /** Swings the room didn't land, and why, for the dev room's log. */
+  refused: string[];
 };
 
 type Trail = { at: number; monsters: Map<number, Spot>; fighters: Map<string, Spot> };
@@ -511,6 +525,8 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   input: { stick: null, walkTo: null, attack: false },
   swingAt: null,
   swingLanded: false,
+  aim: null,
+  swingFrom: null,
   nextSwingAt: now,
   potions: potionsOf(potions),
   nextDrinkAt: now,
@@ -574,7 +590,7 @@ const spawn = (field: Field) => {
   });
 };
 
-export const newField = (map: PlainsMap, now: number, seed: number): Field => ({ map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [] });
+export const newField = (map: PlainsMap, now: number, seed: number): Field => ({ map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [], refused: [] });
 
 export const addFighter = (field: Field, fighter: Fighter) => {
   field.fighters[fighter.id] = fighter;
@@ -584,6 +600,22 @@ export const addFighter = (field: Field, fighter: Fighter) => {
 export const steer = (field: Field, id: string, input: Partial<Input>) => {
   const f = field.fighters[id];
   if (f && !f.dead) Object.assign(f.input, input);
+};
+
+/**
+ * How far the phone's own place can be from the room's copy of you and still
+ * be trusted to aim a swing. Under lag the room's copy trails what the phone
+ * shows, so it used to miss snails the phone saw in reach (Daniel, 4 Dec).
+ * Further than this is a phone out of step (or lying), and the room aims from
+ * its own copy as before.
+ */
+const AIM_SLACK = 1.5;
+const AIM_FRESH_MS = 1000;
+
+/** The phone's place and heading when it pressed attack. */
+export const claimAim = (field: Field, id: string, aim: Spot & { heading: number }) => {
+  const f = field.fighters[id];
+  if (f && !f.dead && Number.isFinite(aim.x) && Number.isFinite(aim.z) && Number.isFinite(aim.heading)) f.aim = { x: aim.x, z: aim.z, heading: aim.heading, at: field.now };
 };
 
 export const lockOn = (field: Field, id: string, monster: number | null) => {
@@ -794,8 +826,6 @@ const fighterAt = (field: Field, f: Fighter, at: number) => trailAt(field, at, (
 
 const seenBy = (field: Field, f: Fighter) => field.monsters.map((m) => ({ ...m, ...(f.rewind > 0 ? monsterAt(field, m, field.now - f.rewind) : { x: m.x, z: m.z }), real: m }));
 
-const swingTarget = (field: Field, f: Fighter) => pickSwingTarget(field.now, f, seenBy(field, f))?.real ?? null;
-
 const keepTrail = (field: Field) => {
   field.trail = field.trail.filter((t) => t.at >= field.now - TRAIL_MS);
   field.trail.push({
@@ -840,14 +870,28 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
+const swingFromAim = (field: Field, f: Fighter): Fighter["swingFrom"] => {
+  const aim = f.aim;
+  f.aim = null;
+  if (!aim || field.now - aim.at > AIM_FRESH_MS) return null;
+  const dx = aim.x - f.x;
+  const dz = aim.z - f.z;
+  if (Math.hypot(dx, dz) <= AIM_SLACK) return { dx, dz, heading: aim.heading };
+  field.refused.push(`${f.id} aimed ${Math.hypot(dx, dz).toFixed(2)} from the room's copy (over ${AIM_SLACK}): swung from the room's copy`);
+  return null;
+};
+
 const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
-  const target = swingTarget(field, f);
+  const from = f.swingFrom;
+  const aimer = from ? { x: f.x + from.dx, z: f.z + from.dz, heading: from.heading, lockedOn: f.lockedOn } : f;
+  const target = pickSwingTarget(field.now, aimer, seenBy(field, f))?.real ?? null;
   if (!target) {
+    field.refused.push(`${f.id} swung at nothing in reach from (${aimer.x.toFixed(2)}, ${aimer.z.toFixed(2)})`);
     events.push({ kind: "miss", fighter: f.id });
     return;
   }
   const seenAt = f.rewind > 0 ? monsterAt(field, target, field.now - f.rewind) : target;
-  strike(field, f, target, swordRoll(f, target), knockFor(f, seenAt, f.heading, HIT_KNOCKBACK, HIT_STOP_MS), events);
+  strike(field, f, target, swordRoll(f, target), knockFor(aimer, seenAt, aimer.heading, HIT_KNOCKBACK, HIT_STOP_MS), events);
 };
 
 const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) => {
@@ -931,6 +975,7 @@ const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.swingAt === null && f.cast === null && f.charging === null && f.input.attack && field.now >= f.nextSwingAt) {
     f.swingAt = field.now;
     f.swingLanded = false;
+    f.swingFrom = swingFromAim(field, f);
     f.nextSwingAt = field.now + SWING_MS;
   }
   if (f.swingAt === null) return;

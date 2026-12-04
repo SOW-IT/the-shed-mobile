@@ -71,7 +71,7 @@ import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
 import { myPoseLabel } from "./myPose";
-import { FountainHp, type FountainRest } from "./plains/FountainHp";
+import { FountainHeal, FountainHp, type FountainRest } from "./plains/FountainHp";
 import { FOUNTAIN } from "@shared/plainsFountain";
 import { bubbleAge, mouthAt, nextFlapAt, talkAge } from "./talk";
 import { BALL_PLACE, BALL_RADIUS, ballAt, KICK_GAP_MS, KICK_TAP_REACH, KICK_TOUCH, kickDirection, restingBall, type Ball, type RollingBall } from "@shared/ball";
@@ -326,7 +326,8 @@ export const Garden = ({
   const propActors = useMemo(
     () =>
       scene
-        ? scene.props.map((prop) => ({
+        ? // The Plains' signpost stays out of a deployment where The Plains is closed (agy on #764).
+          scene.props.filter((prop) => PLAINS_OPEN || prop.id !== "signpost").map((prop) => ({
             depth: prop.depth,
             key: prop.id,
             node: <PropView prop={prop} />,
@@ -367,7 +368,8 @@ export const Garden = ({
   );
   const npcHere = place === NPC.place;
   const farmerHere = place === FARMER.place;
-  const wilfredHere = place === WILFRED.place;
+  // Wilfred keeps The Plains' shop, so he is away while The Plains is closed (agy on #764).
+  const wilfredHere = PLAINS_OPEN && place === WILFRED.place;
 
   const saver = useBatterySaver();
   const [tagMode] = useWorldSetting("nameTags");
@@ -1055,6 +1057,7 @@ export const Garden = ({
     const typing = line || waiting ? undefined : typingSince[i];
     // Everyone at the arcade shows their name, so who's there can be told apart.
     const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing || p.napping) || arcadeSpots[i] !== null || typing !== undefined;
+    if (p.me && fountain && place === WORLD_PLACE) actors.push({ depth: figure.foot.depth, key: "fountain-heal", tag: true, node: <FountainHeal foot={figure.foot} head={head} scale={figure.foot.scale} rest={fountain} /> });
     if (!tagShown({ mode: tagMode, me: p.me, distance: mine ? Math.hypot(pose.x - mine.x, pose.z - mine.z) : null, speaking })) return;
     actors.push({
       depth: figure.foot.depth,
