@@ -88,7 +88,6 @@ type PlainsRoomState = {
   loot: Loot;
   setStick: (stick: Stick | null) => void;
   setAttack: (on: boolean) => void;
-  walkTo: (to: Stick) => void;
   lockOnto: (monster: number | null) => void;
   drink: (potion: PotionId) => void;
   pressSkill: (skill: SkillId) => void;
@@ -131,7 +130,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   /** Local time a snail last hurt you, for the map's "you're being attacked" notice before asking the room. */
   const hurtAt = useRef<number | null>(null);
   const teleportAnswer = useRef<((ok: boolean) => void) | null>(null);
-  const walkToRef = useRef<Stick | null>(null);
   const stopWalkRef = useRef(false);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
   const drinkRef = useRef<{ potion: PotionId; at: number } | null>(null);
@@ -311,8 +309,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
-      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: walkToRef.current, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
-      walkToRef.current = null;
+      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -632,17 +629,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     },
     [send],
   );
-  const walkTo = useCallback(
-    (to: Stick) => {
-      walkToRef.current = to;
-      send({ t: "walk", to });
-    },
-    [send],
-  );
   const lockOnto = useCallback(
     (monster: number | null) => {
       lockRef.current = { monster, at: Date.now() };
-      walkToRef.current = null;
       stopWalkRef.current = true;
       send({ t: "lock", monster });
     },
@@ -726,5 +715,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, walkTo, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
 };

@@ -18,6 +18,7 @@ import { usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Birds, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard } from "./QuestCard";
+import { FighterCard } from "./FighterCard";
 import { bladeOf, gearedLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { GearThumb } from "./GearThumb";
@@ -29,6 +30,7 @@ import { LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTIONS_LIFT, POTIO
 import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
 import { everyMs, sameEntries, useFrame, type Frames } from "./frames";
+import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, TREE_REACH, TREE_TALL } from "./Tree";
 import { useEased } from "./useEased";
 import { useQuery } from "convex/react";
@@ -67,8 +69,6 @@ const CORPSE_MS = 700;
 const MONSTER_REACH = 1;
 const MONSTER_TALL = 2.2;
 const EXP_FEED_MS = 1500;
-const DOUBLE_TAP_MS = 350;
-const DOUBLE_TAP_SLOP = 30;
 
 type Props = {
   map: PlainsMap;
@@ -84,6 +84,8 @@ type Props = {
   onChat?: () => void;
   backAsked?: boolean;
   onBackSeen?: () => void;
+  /** Opens the World's person card for someone tapped in the field (their card's Profile button). */
+  onProfile?: (memberId: Id<"worldMembers">, name: string) => void;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -114,7 +116,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -148,10 +150,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
   const [questsOpen, setQuestsOpen] = useState<PlainsMap | "all" | null>(null);
+  const [fighterOpen, setFighterOpen] = useState<string | null>(null);
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, through, autoLockSetting === "on", from, instance);
-  const { frames, setStick, setAttack, walkTo, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
+  const { frames, setStick, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
   const myLevel = useFrame(frames, (view) => view?.me.level ?? null);
   const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
@@ -209,7 +212,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [bagOpen, setBagOpen] = useState(false);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
-  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   const bottomClear = BARS_CLEAR + insets.bottom;
   const stageRef = useRef({ width: 0, height: 0, bottomClear });
   useEffect(() => {
@@ -308,13 +310,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     joystick.current = next;
     setStickShown(next ? { ...next } : null);
   }, []);
-  const walkToward = useCallback(
-    (x: number, y: number) => {
-      const to = camNow()?.ground(x, y);
-      if (to) walkTo(to);
-    },
-    [walkTo, camNow]
-  );
   const monsterAt = useCallback((x: number, y: number) => {
     const view = camNow();
     if (!view) return null;
@@ -330,23 +325,44 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     }
     return best;
   }, [camNow, frames]);
+  const fighterAt = useCallback((x: number, y: number) => {
+    const view = camNow();
+    if (!view) return null;
+    let best: SeenFighter | null = null;
+    let bestGap = 0.7 * view.k;
+    for (const f of frames.get()?.others ?? []) {
+      const foot = view.project([f.x, 0, f.z]);
+      const gap = Math.hypot(foot.x - x, foot.y - 0.75 * view.k - y);
+      if (gap < bestGap) {
+        best = f;
+        bestGap = gap;
+      }
+    }
+    return best;
+  }, [camNow, frames]);
+  // Daniel, 5 Dec: a tap never walks you in the Plains. A signpost opens its quests, a monster is locked on to with
+  // one tap, another player opens their card, and the ground only lets go of a lock.
   const tapAt = useCallback(
     (x: number, y: number) => {
-      const at = Date.now();
-      const before = lastTap.current;
-      const twice = before !== null && at - before.at < DOUBLE_TAP_MS && Math.hypot(before.x - x, before.y - y) < DOUBLE_TAP_SLOP;
-      lastTap.current = twice ? null : { x, y, at };
       const sign = signpostAt(camNow(), map, x, y);
       if (sign) {
-        lastTap.current = null;
         setQuestsOpen(sign.quests);
         return;
       }
-      const target = twice ? monsterAt(x, y) : null;
-      if (target) lockOnto(target.id);
-      else walkToward(x, y);
+      const target = monsterAt(x, y);
+      if (target) {
+        lockOnto(target.id);
+        return;
+      }
+      const fighter = fighterAt(x, y);
+      if (fighter) {
+        setFighterOpen(fighter.id);
+        return;
+      }
+      const locked = frames.get()?.me.lockedOn;
+      if (locked !== null && locked !== undefined) lockOnto(null);
     },
-    [lockOnto, map, monsterAt, walkToward, camNow, setQuestsOpen]
+    [lockOnto, map, monsterAt, fighterAt, camNow, setQuestsOpen, setFighterOpen, frames]
   );
   const touchesDown = useCallback(
     (event: GestureTouchEvent) => {
@@ -677,6 +693,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
       {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={potions} hpNow={joined ? hp : undefined} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
+      {fighterOpen ? <TappedFighter frames={frames} id={fighterOpen} onProfile={(memberId, name) => { setFighterOpen(null); onProfile?.(memberId, name); }} onClose={() => setFighterOpen(null)} /> : null}
       {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} acceptIn={map} onClose={() => setQuestsOpen(null)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -976,6 +993,15 @@ const stepped = (now: number, ms: number) => Math.floor(now / ms) * ms;
 const SETTLED = Number.MAX_SAFE_INTEGER;
 const HERE = { x: 0, z: 0 };
 
+const sameCardFighter = (a: SeenFighter | null, b: SeenFighter | null) =>
+  a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.level === b.level && a.hp === b.hp && a.dead === b.dead && a.gear === b.gear);
+
+/** The tapped player's card, kept to what the room shows of them now; it closes when they leave the map. */
+const TappedFighter = ({ frames, id, onProfile, onClose }: { frames: Frames<FieldView>; id: string; onProfile: (memberId: Id<"worldMembers">, name: string) => void; onClose: () => void }) => {
+  const fighter = useFrame(frames, (view) => view?.others.find((f) => f.id === id) ?? null, sameCardFighter);
+  return fighter ? <FighterCard fighter={fighter} onProfile={onProfile} onClose={onClose} /> : null;
+};
+
 const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, hp, ring }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; hp: number; ring: number | null }) {
   const spec = MONSTERS[kind];
   const art = ART[kind];
@@ -986,7 +1012,11 @@ const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, 
   return (
     <>
       {ring !== null ? (
-        <View style={[styles.lockRing, { left: -width * 0.75, top: -height * 0.5 - width * 0.55, width: width * 1.5, height: width * 1.1, borderRadius: width, transform: [{ scale: ring }] }]} testID="plains-lock-ring" />
+        <>
+          <View style={[styles.lockRing, { left: -width * 0.75, top: -height * 0.5 - width * 0.55, width: width * 1.5, height: width * 1.1, borderRadius: width, transform: [{ scale: ring }] }]} testID="plains-lock-ring" />
+          {/* A target arrow over the level tag, bobbing with the ring, so the lock reads at a glance. */}
+          <View style={[styles.lockArrow, { left: -9, top: -height - 52 - (ring - 1) * 60 }]} testID="plains-lock-arrow" />
+        </>
       ) : null}
       <View style={[styles.shadow, { left: -width * 0.4, top: -width * 0.08, width: width * 0.8, height: width * 0.16, borderRadius: width, transform: [{ scale: 1 - 0.3 * lift }] }]} />
       <Image
@@ -1485,6 +1515,7 @@ const styles = StyleSheet.create({
   cardButtonQuietText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   lockRing: { position: "absolute", borderWidth: 3.5, borderColor: colours.lock },
+  lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, alignItems: "center", justifyContent: "center" },
   bars: { position: "absolute", left: "50%", marginLeft: -140, width: 280, gap: 4 },
   barText: { flexDirection: "row", justifyContent: "space-between" },

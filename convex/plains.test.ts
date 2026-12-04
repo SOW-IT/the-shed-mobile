@@ -771,3 +771,31 @@ describe("Convex budget in the Plains", () => {
     expect(CHECKPOINT_MS).toBe(60_000);
   }, 120_000);
 });
+
+describe("another fighter's card", () => {
+  const BEN = "ben@sow.org.au";
+
+  test("someone in the same map sees their level, kills, quests and skills, and who they are in the World", async () => {
+    const { t, anna, save } = await inThePlains();
+    await saveOrThrow(save, claim(1, { exp: 30, kills: 4 }));
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    const annaId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())!._id);
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    await ben.mutation(api.world.travel, { to: "plains1" });
+    const card = await ben.query(api.plains.fighterCard, { fighter: annaId });
+    const annaMember = await t.run(async (ctx) => (await ctx.db.query("worldMembers").withIndex("by_email", (q) => q.eq("email", ANNA)).first())!._id);
+    expect(card).toEqual({ memberId: annaMember, level: (await anna.query(api.plains.mine, {}))!.level, kills: 4, questsDone: 0, skills: [] });
+  });
+
+  test("nobody outside that map sees it, and a made-up id shows nothing", async () => {
+    const { t } = await inThePlains();
+    const annaId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())!._id);
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    expect(await ben.query(api.plains.fighterCard, { fighter: annaId })).toBeNull();
+    await ben.mutation(api.world.travel, { to: "plains1" });
+    expect(await ben.query(api.plains.fighterCard, { fighter: "not-a-user" })).toBeNull();
+    expect(await t.query(api.plains.fighterCard, { fighter: annaId })).toBeNull();
+  });
+});

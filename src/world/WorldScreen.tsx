@@ -2130,6 +2130,10 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
+          onProfile={(memberId, name) => {
+            setPerson(null);
+            setSheet({ memberId, safetyOnly: !world.people.some((p) => p.memberId === memberId), name });
+          }}
         />
         {plainsChat ? (
           <>
