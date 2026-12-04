@@ -14,7 +14,6 @@ const HEIGHT = 2.9;
 const TREE_FADED = 0.35;
 const TREE_NEAR = 1.5;
 export const TREE_REACH = CANOPY + 0.2;
-export const TREE_TALL = HEIGHT + 0.4;
 
 /**
  * A tree on the field (Daniel, 4 Dec): its trunk is solid (`TREES` in
@@ -31,6 +30,8 @@ const BALLS = [
   { key: "top", dx: 0, dy: 0.35, r: 0.95, light: false },
   { key: "shine", dx: -0.2, dy: 0.2, r: 0.45, light: true },
 ] as const;
+/** How far the art rises above the trunk's foot: its full height plus the top ball's overhang above it (CodeRabbit on #765). */
+export const TREE_TALL = HEIGHT + Math.max(...BALLS.map((ball) => ball.r - ball.dy));
 
 const TreeArt = memo(function TreeArt({ k, rise }: { k: number; rise: number }) {
   const trunk = { width: 2 * TREE_TRUNK * k * 0.8, height: rise * 0.45 };

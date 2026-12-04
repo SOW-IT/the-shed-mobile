@@ -82,15 +82,16 @@ export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: 
 
 export const shownOwn = (own: Own, server: SeenFighter): SeenFighter => ({ ...server, x: own.x, z: own.z, heading: server.dead ? server.heading : own.heading, walking: own.walking });
 
-export type LocalSwing = { at: number | null; lastEnd: number };
+/** `letGo`: attack was released during this swing, so a press after it starts on the press, not on the old beat (CodeRabbit on #765). */
+export type LocalSwing = { at: number | null; lastEnd: number; letGo?: boolean };
 
 export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean, now: number): LocalSwing => {
   if (dead) return { at: null, lastEnd: swing.lastEnd };
   const active = swing.at !== null && now < swing.at + SWING_MS;
-  if (active) return swing;
+  if (active) return attack || swing.letGo ? swing : { ...swing, letGo: true };
   const ended = swing.at === null ? swing.lastEnd : swing.at + SWING_MS;
   if (!attack) return { at: null, lastEnd: ended };
-  const chained = swing.at !== null && now - ended <= CHAIN_MS;
+  const chained = swing.at !== null && !swing.letGo && now - ended <= CHAIN_MS;
   return { at: chained ? ended : now, lastEnd: ended };
 };
 

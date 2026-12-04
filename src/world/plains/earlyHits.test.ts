@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
-import { holdOver, LEAD_MARGIN_MS, leadFor, splitEarly } from "./earlyHits";
+import type { SeenMonster } from "../../../shared/plainsRoom";
+import { holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly } from "./earlyHits";
 
 const hit = (monster: number, by = "me", skill?: "heavy" | "pierce"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
@@ -59,5 +60,24 @@ describe("answers that arrive before the hit frame", () => {
     expect(holdOver(sword, { sword: false, heavy: true }, 40)).toBe(true);
     expect(holdOver(heavy, { sword: false, heavy: true }, 149)).toBe(false);
     expect(holdOver(heavy, { sword: false, heavy: true }, 150)).toBe(true);
+  });
+});
+
+describe("a snail while its hits are held back", () => {
+  const snail = (id: number, hp: number, x = 0): SeenMonster => ({ id, kind: "green-snail", x, z: 0, heading: 0, moving: false, hp, hitAt: 0, bornAt: 0 });
+
+  test("keeps its bar where it was until the number shows", () => {
+    const shown = keptWhileHeld([snail(1, 12, 0.5), snail(2, 30)], new Map([[1, snail(1, 30)]]));
+    expect(shown).toEqual([snail(1, 30, 0.5), snail(2, 30)]);
+  });
+
+  test("a killed one stays where it was until its number and corpse show", () => {
+    const shown = keptWhileHeld([snail(2, 30)], new Map([[1, snail(1, 9, 1.5)]]));
+    expect(shown).toEqual([snail(2, 30), snail(1, 9, 1.5)]);
+  });
+
+  test("with nothing held, the room's snails as they are", () => {
+    const sampled = [snail(1, 12)];
+    expect(keptWhileHeld(sampled, new Map())).toEqual(sampled);
   });
 });
