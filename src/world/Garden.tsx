@@ -1127,7 +1127,8 @@ export const Garden = ({
   });
   for (const pad of padSpots) {
     const at = cam.project([pad.x, 0, pad.z]);
-    targets.push({ key: `a11y-pad-${pad.to}`, label: `Go to ${PLACE_TITLES[pad.to]}`, x: at.x, y: at.y, onActivate: () => {
+    const here = placeCounts?.[pad.to] ?? 0;
+    targets.push({ key: `a11y-pad-${pad.to}`, label: here > 0 ? `Go to ${PLACE_TITLES[pad.to]}, ${here} here` : `Go to ${PLACE_TITLES[pad.to]}`, x: at.x, y: at.y, onActivate: () => {
       onHoldStart(pad.x, pad.z);
       onHoldEnd(pad.x, pad.z);
     } });
@@ -1278,7 +1279,8 @@ export const Garden = ({
               style={[styles.padLabel, stoodOn ? pad.beside : { left: pad.left, top: pad.top }]}
               testID={stoodOn ? `world-pad-label-beside-${pad.to}` : undefined}
             >
-              <View style={styles.padLabelRow} accessible accessibilityLabel={here > 0 ? `${PLACE_TITLES[pad.to]}, ${here} here` : PLACE_TITLES[pad.to]}>
+              {/* Seen, not read: the portal's screen-reader target above says its name and who's there (CodeRabbit on #771). */}
+              <View style={styles.padLabelRow} aria-hidden>
                 <Text style={styles.padLabelText} numberOfLines={1}>
                   {PLACE_TITLES[pad.to]}
                 </Text>

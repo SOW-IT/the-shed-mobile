@@ -2132,7 +2132,8 @@ export const WorldScreen = ({
           onChat={() => setPlainsChat(true)}
           onProfile={(memberId, name) => {
             setPerson(null);
-            setSheet({ memberId, safetyOnly: !world.people.some((p) => p.memberId === memberId), name });
+            // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).
+            setSheet({ memberId, safetyOnly: true, name });
           }}
         />
         {plainsChat ? (

@@ -539,7 +539,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const kept = before ? before.monsters.filter((m) => struck.has(m.id)) : [];
             heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, kept }];
           }
-          applyEvents(early.shown, message.now, fighters, message.now);
+          // Effects start when they arrive, so a late kill still plays its knockback (CodeRabbit on #771).
+          applyEvents(early.shown, message.now, fighters, local + (ahead ?? 0));
         }
       };
       ws.onclose = (event) => {
