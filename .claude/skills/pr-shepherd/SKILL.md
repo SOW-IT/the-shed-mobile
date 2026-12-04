@@ -50,11 +50,15 @@ already left threads, still fix or reply and resolve them.
   sensitive area: the schema, deletion or migration (by name, or a
   `db.delete`/`storage.delete` line in the diff), auth or permissions, or
   push or email notifications. Scripts, docs, config and tests never count.
-- **Covered** means CodeRabbit reviewed the head, or reviewed an earlier
-  commit whose app and Convex changes are the same: the same files, each
-  with the same resulting content. A clean merge of `main` keeps that. A new
-  commit to those files, or a conflict resolved in one, doesn't. A later
-  change only to tests, scripts or docs doesn't need a new review.
+- **Covered** means CodeRabbit or Greptile reviewed the head, or reviewed an
+  earlier commit whose app and Convex changes are the same: the same files,
+  each with the same resulting content. A clean merge of `main` keeps that.
+  So does a small push of review fixes: at most 100 changed diff lines of
+  app, Convex or deploy-chain code since the reviewed commit, none in a file
+  of a sensitive area (as it was reviewed or as it is now). A bigger push, or any change to a sensitive file
+  (the schema, a deploy workflow, a file with a `db.delete`), needs a new
+  review, and `pr-status` says what changed. A later change only to tests,
+  scripts or docs doesn't need a new review.
 - The rules go by path, so they can be wrong. If your reading of AGENTS.md
   differs, pass `--big` or `--not-big`, and say why in the PR.
 

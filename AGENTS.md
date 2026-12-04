@@ -122,7 +122,13 @@ CI and `verify` are green and no CodeRabbit threads are left open.
 
 The **Review gate** workflow posts the status `CodeRabbit review (big PRs)`
 on every head: `pending` while a big PR has no CodeRabbit or Greptile review
-covering it, `success` otherwise. When CodeRabbit's slot is taken, a Greptile
+covering it, `success` otherwise. A review covers a later head when the PR
+has changed at most 100 diff lines of app, Convex or deploy-chain code since,
+none of them in a file of the sensitive areas above: the usual push of review
+fixes. More than that, or any change to a sensitive file, needs a new review,
+and the status says what changed (#696 took on 628 lines after its last
+review and #721 had to turn its Dash renderer off; #716 pushed 67 lines of
+`eas-update-legacy.yml` after its review and #742 went back over them). When CodeRabbit's slot is taken, a Greptile
 review alone covers a big PR (Daniel, 30 Nov 2026: "if coderabbit is too busy,
 just use greptile"); before the gate counted it, #679 was reported BLOCKED
 with a clean Greptile review on its head. Don't merge past a pending one:

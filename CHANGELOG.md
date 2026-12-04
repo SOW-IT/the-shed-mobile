@@ -8,6 +8,26 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.15.3] - 2026-12-05
+
+### Fixed
+- The Plains: if the room has welcomed you but no field shows for 8 seconds, the phone rejoins by itself instead of staying on "Joining the field…".
+
+## [2.15.2] - 2026-12-05
+
+### Changed
+- The `CodeRabbit review (big PRs)` status stays green after a small push of review fixes: up to 100 changed lines since the reviewed commit, none in the schema, a deploy workflow or another sensitive file. Anything more stays pending and says what changed since which review (15 of 34 big PRs merged on a pending status between 30 Nov and 4 Dec; 6 were fixes this small).
+- `node scripts/review-retro.mjs` lists big PRs that merged with changes no review covers, and the PRs that merged while the status was pending.
+
+## [2.15.1] - 2026-12-05
+
+### Added
+- TWIG absence requests: a campus leader can ask to miss a TWIG (Attendance → Absences), picking a TWIG event or, if it isn't on the calendar yet, a day (the next Mondays are offered), with a reason. The Human Resources division approves or declines it, and the leader is told. A request for a day attaches to the TWIG created on it later.
+- Insights → TWIG has an Absences section: every campus leader at each TWIG, as came, approved leave, pending, or absent. From 2027, missing a TWIG without approved leave is flagged; 2026 TWIGs only note the absence.
+
+### Changed
+- The Human Resources division can't be renamed in Admin, since TWIG absence requests go to it.
+
 ## [2.15.0] - 2026-12-04
 
 ### Added
