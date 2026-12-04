@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.15.2] - 2026-12-05
+
+### Changed
+- The `CodeRabbit review (big PRs)` status stays green after a small push of review fixes: up to 100 changed lines since the reviewed commit, none in the schema, a deploy workflow or another sensitive file. Anything more stays pending and says what changed since which review (15 of 34 big PRs merged on a pending status between 30 Nov and 4 Dec; 6 were fixes this small).
+- `node scripts/review-retro.mjs` lists big PRs that merged with changes no review covers, and the PRs that merged while the status was pending.
+
 ## [2.15.1] - 2026-12-05
 
 ### Added
