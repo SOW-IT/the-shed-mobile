@@ -737,7 +737,7 @@ const lineTarget = <M extends Targetable>(now: number, from: Spot, heading: numb
   return target;
 };
 
-export const shotEnd = (from: Spot, heading: number, reach: number): Spot => ({ x: from.x + Math.sin(heading) * reach, z: from.z + Math.cos(heading) * reach });
+const shotEnd = (from: Spot, heading: number, reach: number): Spot => ({ x: from.x + Math.sin(heading) * reach, z: from.z + Math.cos(heading) * reach });
 
 export const rainSpot = (from: Spot, heading: number, locked: Spot | undefined, reach: number): Spot =>
   locked && Math.hypot(locked.x - from.x, locked.z - from.z) <= reach ? { x: locked.x, z: locked.z } : inBounds(shotEnd(from, heading, reach));

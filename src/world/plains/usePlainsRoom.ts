@@ -94,7 +94,7 @@ export type Effect =
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
 export type ZoneSkill = "groupheal" | "arrowrain" | "fanofknives" | "cleave";
 
-export type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
+type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
 export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null };
 
