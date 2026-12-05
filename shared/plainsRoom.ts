@@ -427,7 +427,7 @@ export class PlainsRoom<Conn> {
     player.skillsDue = false;
     player.skillsAt = now;
     const joined = await this.deps.join(player.id).catch(() => null);
-    if (!joined || this.players.get(conn) !== player || !this.field) return;
+    if (!joined || this.players.get(conn) !== player || player.skillsAt !== now || !this.field) return;
     const skills = learnedOf(joined.skills);
     const job = jobOf(joined.job);
     const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);

@@ -1590,6 +1590,29 @@ describe("the map room", () => {
       expect(refreshedA?.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
     });
 
+    test("a slow refresh that read the profile before a class reset doesn't undo it", async () => {
+      const warrior: Joined = { name: "Warrior A", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {}, equipped: { sword: "steel-sword", helmet: null, body: null }, job: "warrior", jobSkills: [], jobSince: 900_000 };
+      const reset: Joined = { name: "Warrior A", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {}, equipped: { sword: "starter-sword", helmet: null, body: null } };
+      let current = warrior;
+      const gates: Gates = {};
+      const { room, join, step, field } = setup({ gates, joined: () => current });
+      await join("a");
+      let letSlowOneThrough = () => {};
+      gates.join = new Promise<void>((resolve) => (letSlowOneThrough = resolve));
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      const slow = room.message("a", JSON.stringify({ t: "skills" }));
+      gates.join = undefined;
+      current = reset;
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await room.message("a", JSON.stringify({ t: "skills" }));
+      expect(field().fighters.a.job).toBeUndefined();
+      current = warrior;
+      letSlowOneThrough();
+      await slow;
+      expect(field().fighters.a.job).toBeUndefined();
+      expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    });
+
     test("relearn with the same job keeps the fighter's in-map gear", async () => {
       let current: Joined = {
         name: "Warrior A",
