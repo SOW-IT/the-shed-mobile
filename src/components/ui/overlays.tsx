@@ -121,6 +121,7 @@ export const Sheet = ({
   footer,
   stickToBottom = false,
   keyboardAnchor = "center",
+  onShow,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -131,6 +132,8 @@ export const Sheet = ({
   footer?: ReactNode;
   stickToBottom?: boolean;
   keyboardAnchor?: "center" | "bottom";
+  // See FastModal's onShow.
+  onShow?: () => void;
 }) => {
   const t = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -218,19 +221,20 @@ export const Sheet = ({
           {retainedTitle}
         </Text>
         {headerRight}
+        {/* react-native-web ignores hitSlop, so on the web the Pressable is
+            a clear 44pt box around the 32pt circle, with negative margins
+            that keep the header where it was (as IconButton does). */}
         <Pressable
           hitSlop={8}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Close"
           testID="sheet-close"
-          style={({ pressed }) => [
-            styles.optionSheetClose,
-            { backgroundColor: t.ghost },
-            pressed && { opacity: 0.6 },
-          ]}
+          style={({ pressed }) => [CLOSE_WEB_REACH, pressed && { opacity: 0.6 }]}
         >
-          <Ionicons name="close" size={20} color={t.ghostText} />
+          <View style={[styles.optionSheetClose, { backgroundColor: t.ghost }]}>
+            <Ionicons name="close" size={20} color={t.ghostText} />
+          </View>
         </Pressable>
       </View>
     ) : null;
@@ -238,7 +242,7 @@ export const Sheet = ({
   const bodyStyle = [styles.sheetContent, !hasFooter && { paddingBottom: spacing.lg }];
 
   return (
-    <FastModal visible={visible} onRequestClose={onClose}>
+    <FastModal visible={visible} onRequestClose={onClose} onShow={onShow}>
       <View style={{ flex: 1 }}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]} onPress={onClose} />
         <KeyboardFrame
@@ -301,3 +305,6 @@ export const Sheet = ({
   );
   /* eslint-enable react-hooks/refs */
 };
+
+// 32pt close circle, reaching 44pt on the web (see the header above).
+const CLOSE_WEB_REACH = Platform.OS === "web" ? { padding: 6, margin: -6 } : null;

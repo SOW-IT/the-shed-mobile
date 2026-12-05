@@ -160,7 +160,7 @@ export const viewer = query({
   args: {},
   returns: v.union(
     v.null(),
-    v.object({ canRequest: v.boolean(), isHr: v.boolean(), waiting: v.number() })
+    v.object({ canRequest: v.boolean(), isHr: v.boolean(), waiting: v.number(), hasRequests: v.boolean() })
   ),
   handler: async (ctx) => {
     const caller = await optionalProfile(ctx);
@@ -177,7 +177,13 @@ export const viewer = query({
         ).length;
       }
     }
-    return { canRequest: leadsACampus(caller.profile), isHr, waiting };
+    // Requests of their own, so someone who no longer leads a campus can
+    // still open them (the app shows its absences button for them).
+    const own = await ctx.db
+      .query("twigAbsences")
+      .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", caller.email))
+      .first();
+    return { canRequest: leadsACampus(caller.profile), isHr, waiting, hasRequests: own !== null };
   },
 });
 

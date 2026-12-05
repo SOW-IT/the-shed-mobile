@@ -101,6 +101,9 @@ export type TwigAbsence = {
   kind: AbsenceKind;
   // Why, in a few words: "No leave request", "Leave declined", ...
   reason: string;
+  // The newest request's status, null with none: Insights' per-TWIG list
+  // sorts by it (approved, not approved, no request).
+  request: TwigAbsenceStatus | null;
 };
 
 export type TwigAttendance = {
@@ -150,7 +153,12 @@ export function twigAttendance(input: {
           : flagged
             ? "flagged"
             : "noted";
-    absences.push({ key: leader.key, kind, reason: kind === "noted" && !request ? "Absent" : reason });
+    absences.push({
+      key: leader.key,
+      kind,
+      reason: kind === "noted" && !request ? "Absent" : reason,
+      request: request?.status ?? null,
+    });
   }
   return {
     id: event.id,
