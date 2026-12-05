@@ -4,6 +4,7 @@ import type { WeaponKind } from "@shared/plainsJobs";
 import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
 import { ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
+import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
 
@@ -170,42 +171,65 @@ const WEAPONS: Record<WeaponKind, WeaponShape> = {
   bow: { length: 1.05, grip: 0.1, width: 0.3 },
 };
 
-const WeaponArt = memo(function WeaponArt({ k, kind, blade, guard, orb }: { k: number; kind: WeaponKind; blade: string; guard: string; orb: string }) {
+/** A soft halo behind a top-tier weapon's blade, head or orb. */
+const Glow = ({ colour, width, height, top }: { colour: string; width: number; height: number; top: number }) => (
+  <View style={{ position: "absolute", top, alignSelf: "center", width, height, borderRadius: Math.min(width, height) / 2, backgroundColor: colour, opacity: 0.45 }} />
+);
+
+/** A small diamond on a guard or grip. */
+const Gem = ({ colour, size }: { colour: string; size: number }) => (
+  <View style={{ position: "absolute", alignSelf: "center", width: size, height: size, backgroundColor: colour, borderColor: garden.ink, borderWidth: 1, transform: [{ rotate: "45deg" }] }} />
+);
+
+const WeaponArt = memo(function WeaponArt({ k, kind, look }: { k: number; kind: WeaponKind; look: WeaponLook }) {
   const shape = WEAPONS[kind];
+  const s = look.size;
   if (kind === "staff") {
-    const ball = 0.2 * k;
+    const ball = 0.2 * k * s;
+    const long = (shape.length + shape.grip) * k * s - ball;
     return (
       <>
-        <View style={{ width: ball, height: ball, borderRadius: ball / 2, backgroundColor: orb, borderColor: garden.ink, borderWidth: 1 }} />
-        <View style={{ width: 0.06 * k, height: (shape.length + shape.grip) * k - ball, backgroundColor: colours.staffWood, borderRadius: 0.03 * k }} />
+        {look.glow ? <Glow colour={look.glow} width={ball * 2} height={ball * 2} top={-ball / 2} /> : null}
+        <View style={{ width: ball, height: ball, borderRadius: ball / 2, backgroundColor: look.gem ?? look.guard, borderColor: garden.ink, borderWidth: 1 }} />
+        <View style={{ width: 0.12 * k * s, height: 0.05 * k, marginTop: -0.02 * k, backgroundColor: look.guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
+        <View style={{ width: 0.06 * k * s, height: long - 0.03 * k, backgroundColor: look.main, borderRadius: 0.03 * k }} />
       </>
     );
   }
   if (kind === "bow") {
-    const tall = shape.length * k;
+    const tall = shape.length * k * s;
+    const wide = shape.width * k * s;
     return (
-      <View style={{ width: shape.width * k, height: tall + shape.grip * k }}>
-        <View style={{ position: "absolute", left: 0, top: 0, width: shape.width * k, height: tall, borderTopLeftRadius: shape.width * k, borderBottomLeftRadius: shape.width * k, borderLeftWidth: 0.06 * k, borderTopWidth: 0.02 * k, borderBottomWidth: 0.02 * k, borderColor: colours.bowWood }} />
+      <View style={{ width: wide, height: tall + shape.grip * k }}>
+        {look.glow ? <Glow colour={look.glow} width={wide * 1.6} height={tall * 1.05} top={-tall * 0.025} /> : null}
+        <View style={{ position: "absolute", left: 0, top: 0, width: wide, height: tall, borderTopLeftRadius: wide, borderBottomLeftRadius: wide, borderLeftWidth: 0.06 * k * s, borderTopWidth: 0.02 * k, borderBottomWidth: 0.02 * k, borderColor: look.main }} />
         <View style={{ position: "absolute", right: 0.02 * k, top: 0, width: 1, height: tall, backgroundColor: colours.bowString }} />
-        <View style={{ position: "absolute", left: 0, top: tall / 2 - 0.06 * k, width: 0.08 * k, height: 0.12 * k, backgroundColor: guard }} />
+        <View style={{ position: "absolute", left: 0, top: tall / 2 - 0.06 * k, width: 0.08 * k * s, height: 0.12 * k, backgroundColor: look.guard, alignItems: "center", justifyContent: "center" }}>
+          {look.gem ? <Gem colour={look.gem} size={0.06 * k} /> : null}
+        </View>
       </View>
     );
   }
+  const blade = shape.length * k * s - 0.05 * k;
+  const width = shape.width * k * s;
   return (
     <>
-      <View style={{ width: shape.width * k, height: shape.length * k - 0.05 * k, backgroundColor: blade, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: shape.width * k * 0.5, borderTopRightRadius: shape.width * k * 0.5 }} />
-      <View style={{ width: shape.width * k * 2.6, height: 0.05 * k, backgroundColor: guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
+      {look.glow ? <Glow colour={look.glow} width={width * 2.4} height={blade * 1.1} top={-blade * 0.05} /> : null}
+      <View style={{ width, height: blade, backgroundColor: look.main, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: width * 0.5, borderTopRightRadius: width * 0.5 }} />
+      <View style={{ width: width * 2.6, height: 0.05 * k * s, backgroundColor: look.guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2, alignItems: "center", justifyContent: "center" }}>
+        {look.gem ? <Gem colour={look.gem} size={0.07 * k} /> : null}
+      </View>
       <View style={{ width: 0.05 * k, height: shape.grip * k, backgroundColor: colours.grip }} />
     </>
   );
 });
 
-export const Weapon = ({ cam, hand, angle, kind, metal, tier }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; kind: WeaponKind; metal: { blade: string; guard: string }; tier: number }) => {
+export const Weapon = ({ cam, hand, angle, kind, look }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; kind: WeaponKind; look: WeaponLook }) => {
   const k = cam.k;
   const shape = WEAPONS[kind];
-  const long = shape.length * k;
+  const long = shape.length * k * look.size;
   const grip = shape.grip * k;
-  const wide = Math.max(shape.width * 2.6, 0.3) * k;
+  const wide = Math.max(shape.width * 2.6, 0.3) * k * look.size;
   return (
     <View
       testID={`plains-weapon-${kind}`}
@@ -220,7 +244,7 @@ export const Weapon = ({ cam, hand, angle, kind, metal, tier }: { cam: PlainsCam
         alignItems: "center",
       }}
     >
-      <WeaponArt k={k} kind={kind} blade={metal.blade} guard={metal.guard} orb={colours.orbs[Math.min(colours.orbs.length - 1, Math.max(0, tier))]} />
+      <WeaponArt k={k} kind={kind} look={look} />
     </View>
   );
 };

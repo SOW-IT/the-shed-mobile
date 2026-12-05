@@ -947,8 +947,32 @@ export const plains = {
   blinkCore: "#F1E4FF",
   dodge: "#9FE8B8",
   dodgeCore: "#E9FFF0",
-  bowWood: "#9A6A3E",
   bowString: "#F4EBDD",
-  staffWood: "#7A5232",
-  orbs: ["#9FD3F2", "#B57CFF", "#7DD8C8", "#FFD36B"],
+  /**
+   * Each class weapon's look, Lv. 10, 20 and 30 (Daniel, 5 Dec: "why do all the weapons look the same?"): `main` is
+   * the blade, the bow's or staff's wood; `guard` the guard, grip band or staff collar; `gem` a stone on the guard
+   * (the staff's orb); `glow` a halo, only at Lv. 30.
+   */
+  classWeapons: {
+    bow: [
+      { main: "#B07A43", guard: "#6B4A2B", gem: null, glow: null },
+      { main: "#55703A", guard: "#A3ADB5", gem: "#7DD87F", glow: null },
+      { main: "#3F2A1C", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
+    ],
+    dagger: [
+      { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
+      { main: "#4B3F6B", guard: "#22202E", gem: "#B57CFF", glow: null },
+      { main: "#DCD0FF", guard: "#F4F9FC", gem: "#8EF0FF", glow: "#C6A8FF" },
+    ],
+    greatsword: [
+      { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
+      { main: "#E4ECF2", guard: "#3F6FB5", gem: "#9FD3F2", glow: null },
+      { main: "#FFF6D6", guard: "#E8B83A", gem: "#FF6B6B", glow: "#FFD36B" },
+    ],
+    staff: [
+      { main: "#8A5A3A", guard: "#6B4A2B", gem: "#9FD3F2", glow: null },
+      { main: "#55703A", guard: "#D6DEE4", gem: "#7DD8C8", glow: null },
+      { main: "#3B2A5C", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
+    ],
+  },
 } as const;
