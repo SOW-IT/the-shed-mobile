@@ -7,7 +7,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { atSignpost, castLasts, levelToEnter, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
-import { castCooldownOf, castLevelOf, castName, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
+import { castCooldownOf, castLevelOf, castName, chargeGrowth, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -26,7 +26,8 @@ import { thrustPose } from "./thrust";
 import { FighterCard } from "./FighterCard";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
-import { CleaveCharge, CritSpark, HealCharge, IronWallGlow, SHOT_MS, ShotFx, Weapon, ZoneFx } from "./ClassFx";
+import { Bow, CleaveCharge, CritSpark, HealCharge, IronWallGlow, RainCharge, RushAura, SHOT_MS, ShotFx, Weapon, ZoneFx } from "./ClassFx";
+import { AT_REST, bowPose, mixPose, motionOf, stompDrop, type BowDraw, type Pose } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
@@ -95,6 +96,7 @@ type Props = {
   onBackSeen?: () => void;
   /** Opens the World's person card for someone tapped in the field (their card's Profile button). */
   onProfile?: (memberId: Id<"worldMembers">, name: string) => void;
+  hudPreview?: boolean;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -116,7 +118,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, hudPreview = false, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -172,6 +174,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const hudSlots = slotsFor(learned, savedHud);
   const slots: (CastSkill | null)[] = classed ? jobSlotsOf(jobLearned) : hudSlots;
   const [editingHud, setEditingHud] = useState(false);
+  const [previewedHud, setPreviewedHud] = useState(false);
+  if (hudPreview && !previewedHud && progress !== undefined) {
+    setPreviewedHud(true);
+    setEditingHud(true);
+  }
   const editingRef = useRef(false);
   const slotsRef = useRef(slots);
   const skillsWaiting = !progress ? 0 : classed ? jobPointsLeft(settledProgress(progress).level, jobLearned) : allMaxed(learned) ? 0 : pointsLeft(settledProgress(progress).level, learned);
@@ -969,6 +976,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
   const onPortal = portalAt(map, view.me);
   const sign = PLAINS[map].signpost;
   const near = fieldPoints(flat, view);
+  const rainAim = view.me.charged === "arrowrain" ? (view.skills.aim?.spot ?? null) : null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: shift.x }, { translateY: shift.y }] }]} testID="plains-world">
@@ -988,7 +996,12 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
         ))}
-        <FighterView key={view.me.id} cam={flat} fighter={view.me} look={look} now={now} name={null} rank={view.me.charged && isJobSkillId(view.me.charged) ? Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)) : 1} />
+        {rainAim && view.me.charging !== null && view.me.charging !== undefined ? (
+          <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+            <RainCharge cam={flat} at={rainAim} radius={jobRadius("arrowrain", Math.max(1, jobSkillLevel(view.skills.jobLearned, "arrowrain")))} share={chargeGrowth("arrowrain", now - view.me.charging)} now={now} />
+          </View>
+        ) : null}
+        <FighterView key={view.me.id} cam={flat} fighter={view.me} look={look} now={now} name={null} rank={view.me.charged && isJobSkillId(view.me.charged) ? Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)) : 1} aim={view.skills.aim?.heading} />
         <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
           <Butterflies cam={flat} now={stepped(now, ART_STEP_MS)} />
         </View>
@@ -1190,7 +1203,7 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
   );
 };
 
-type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number };
+type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number };
 
 const artClock = (fighter: SeenFighter, now: number) => {
   const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
@@ -1216,6 +1229,7 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.chargedRank === b.fighter.chargedRank &&
   a.fighter.wallUntil === b.fighter.wallUntil &&
   a.rank === b.rank &&
+  a.aim === b.aim &&
   a.fighter.portalSince === b.fighter.portalSince &&
   a.fighter.gear === b.fighter.gear &&
   a.fighter.job === b.fighter.job &&
@@ -1223,16 +1237,16 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.skill === b.fighter.cast?.skill &&
   a.fighter.cast?.heading === b.fighter.cast?.heading;
 
-const FighterView = ({ cam, fighter, look, now, name, rank }: FighterArtProps) => {
+const FighterView = ({ cam, fighter, look, now, name, rank, aim }: FighterArtProps) => {
   const foot = cam.project([fighter.x, 0, fighter.z]);
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(fighter.z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID={name ? "plains-other" : "plains-me"}>
-      <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} rank={rank} />
+      <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} rank={rank} aim={aim} />
     </View>
   );
 };
 
-const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank }: FighterArtProps) {
+const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim }: FighterArtProps) {
   const rank = myRank ?? fighter.chargedRank ?? 1;
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = gearedLook(plainLook, gear);
@@ -1244,45 +1258,52 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const pose = { ...HERE, walking: fighter.walking, heading: fighter.heading, arrivesAt: 0 };
   const figure = figureFor(cam, { ...pose, ...stride });
   const fall = deadAt === null ? 0 : Math.min(1, (now - deadAt) / FALL_MS);
-  const heavy = fighter.cast && fighter.cast.skill === "heavy" && now < fighter.cast.at + HEAVY_MS ? fighter.cast : null;
   const pierce = fighter.cast && fighter.cast.skill === "pierce" && now < fighter.cast.at + PIERCE_MS ? fighter.cast : null;
-  const swingAt = heavy ? heavy.at : pierce ? null : fighter.swingAt;
+  const motion = fighter.dead || pierce ? null : motionOf(fighter, now);
+  const swinging = motion?.kind === "swing" ? motion : null;
+  const bow = motion?.kind === "bow" ? motion.bow : null;
+  const swingAt = swinging ? swinging.at : null;
+  const hitShare = swinging ? swinging.hitShare : HIT_SHARE;
   const side = Math.sin(pierce ? pierce.heading : fighter.heading) < -0.2 ? -1 : 1;
-  const swing = swingAt === null ? null : Math.min(1, (now - swingAt) / (heavy ? HEAVY_MS : swingMs(fighter.job)));
+  const swing = swinging ? Math.min(1, (now - swinging.at) / swinging.ms) : null;
   const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
   const aimNow = sweepAim(cam, { ...HERE, heading: fighter.heading });
   const anchored = anchor !== null && anchor.swingAt === swingAt ? anchor : null;
   const swingAim = anchored ? anchored.aim : aimNow;
   const swingSide = anchored ? anchored.side : side;
   const sweeping = swing !== null && swingAim !== null;
-  const posed = pierce ? thrustPose(now - pierce.at, AT_REST) : swordPose(swing);
+  const posed = pierce ? thrustPose(now - pierce.at, AT_REST) : motion?.kind === "pose" ? motion.pose : bow ? bowPose(bow) : swordPose(swing, hitShare);
   const held = sweeping ? { ...posed, lunge: 0 } : posed;
-  const bladeAngle = sweeping ? sweepAngle(swing, swingAim, swingSide) : side * held.angle;
+  const bladeAngle = sweeping ? sweepAngle(swing, swingAim, swingSide, hitShare) : side * held.angle;
   const towardCamera = Math.cos(fighter.heading) >= 0;
   const doing: Doing = fighter.dead ? null : { kind: "hold", hand: side > 0 ? 1 : -1, at: [side * held.hand[0], held.hand[1]], front: towardCamera, lean: side * held.lean };
   const lunge = side * held.lunge * cam.k;
   const hand = bodyPoint(figure, look, side * held.hand[0], held.hand[1], side * held.lean);
   if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, side, aim: aimNow });
-  const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
+  const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side, hitShare) : sweepSwooshOf(swing, anchor.aim, anchor.side, hitShare);
   const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
   const weapon = weaponLook(gear.sword);
-  const sword = fighter.dead ? null : weapon.kind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} look={weapon} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weapon.kind} look={weapon} />;
+  const sword = fighter.dead ? null : weapon.kind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} look={weapon} /> : weapon.kind === "bow" ? <Bow cam={cam} hand={hand} angle={bowAngle(cam, fighter.heading, side, bow)} look={weapon} draw={bow?.draw ?? 0} nocked={bow?.nocked ?? false} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weapon.kind} look={weapon} />;
   const charging = fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? fighter.charging : null;
   const charged: CastSkill = fighter.charged ?? "pierce";
   const chargeFull = isJobSkillId(charged) ? (jobSkillRow(charged).fullMs ?? PIERCE_CHARGE_MS) : PIERCE_CHARGE_MS;
   const heldFor = charging === null ? 0 : now - charging;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
   const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
+  const previewHeading = aim ?? fighter.heading;
+  const drop = swinging?.stomp ? stompDrop(now - swinging.at, swinging.hitShare * swinging.ms, swinging.ms) * cam.k : 0;
+  const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
       {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
       {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
-      {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={fighter.heading} reach={cleaveArea(rank, heldFor).reach} /> : null}
+      {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={cleaveArea(rank, heldFor).reach} /> : null}
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
-      {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={fighter.heading} since={charging} now={now} /> : null}
-      {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={fighter.heading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
+      {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} /> : null}
+      {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
-      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }] }]}>
+      {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
+      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
         {towardCamera ? null : sword}
         {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
         {towardCamera ? sword : null}
@@ -1296,14 +1317,27 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
         ) : null}
       </View>
       {portal !== null ? <PortalRing cam={cam} since={portal} now={now} /> : null}
-      {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={heavy !== null} /> : null}
+      {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={swinging?.big ?? false} /> : null}
     </View>
   );
 }, sameFighterArt);
 
-type SwordPose = { hand: [number, number]; angle: number; lean: number; lunge: number };
+type SwordPose = Pose;
 
-const AT_REST: SwordPose = { hand: [0.42, 0.42], angle: 18, lean: 0, lunge: 0 };
+const HIT_SHARE = HIT_AT_MS / SWING_MS;
+
+const screenAim = (cam: PlainsCamera, heading: number) => {
+  const from = cam.project([0, 0, 0]);
+  const to = cam.project([Math.sin(heading), 0, Math.cos(heading)]);
+  return (Math.atan2(to.x - from.x, -(to.y - from.y)) * 180) / Math.PI;
+};
+
+const bowAngle = (cam: PlainsCamera, heading: number, side: number, bow: BowDraw | null) => {
+  const rest = side > 0 ? -12 : 192;
+  if (!bow) return rest;
+  const target = (bow.sky ? side * 45 : screenAim(cam, heading)) - 90;
+  return rest + (nearest(target, rest) - rest) * bow.raise;
+};
 
 const SPLIT_HOLD = Platform.OS !== "android";
 const STILL_HOLD: Extract<Doing, { kind: "hold" }> = { kind: "hold", hand: 1, at: [AT_REST.hand[0], AT_REST.hand[1]], front: true, lean: 0 };
@@ -1337,18 +1371,12 @@ const RAISED: SwordPose = { hand: [0.62, 1.08], angle: -70, lean: -0.14, lunge: 
 const CHOPPED: SwordPose = { hand: [0.56, 0.3], angle: 150, lean: 0.2, lunge: 0.2 };
 
 
-const blend = (a: SwordPose, b: SwordPose, k: number): SwordPose => ({
-  hand: [a.hand[0] + (b.hand[0] - a.hand[0]) * k, a.hand[1] + (b.hand[1] - a.hand[1]) * k],
-  angle: a.angle + (b.angle - a.angle) * k,
-  lean: a.lean + (b.lean - a.lean) * k,
-  lunge: a.lunge + (b.lunge - a.lunge) * k,
-});
+const blend = mixPose;
 
 const easeInOut = (k: number) => k * k * (3 - 2 * k);
 
-const swordPose = (swing: number | null): SwordPose => {
+const swordPose = (swing: number | null, hitShare: number): SwordPose => {
   if (swing === null) return AT_REST;
-  const hitShare = HIT_AT_MS / SWING_MS;
   const raiseShare = hitShare * 0.7;
   if (swing < raiseShare) return blend(AT_REST, RAISED, easeInOut(swing / raiseShare));
   if (swing < hitShare) {
@@ -1365,12 +1393,11 @@ const SWOOSH_FADE = 0.3;
 const BLADE = 0.74;
 const GRIP = 0.16;
 
-const swooshOf = (swing: number | null, side: number) => {
+const swooshOf = (swing: number | null, side: number, hitShare: number) => {
   if (swing === null) return null;
-  const hitShare = HIT_AT_MS / SWING_MS;
   const startShare = hitShare * 0.7;
   if (swing < startShare || swing > hitShare + SWOOSH_FADE) return null;
-  const to = swing < hitShare ? swordPose(swing).angle : CHOPPED.angle;
+  const to = swing < hitShare ? swordPose(swing, hitShare).angle : CHOPPED.angle;
   const fade = swing <= hitShare ? 1 : 1 - (swing - hitShare) / SWOOSH_FADE;
   return { from: side * RAISED.angle, to: side * to, fade };
 };
@@ -1397,9 +1424,8 @@ const sweepEnds = (aim: number, side: number) => {
   return { rest, start, end, back: nearest(rest, end) };
 };
 
-const sweepAngle = (swing: number, aim: number, side: number) => {
+const sweepAngle = (swing: number, aim: number, side: number, hitShare: number) => {
   const { rest, start, end, back } = sweepEnds(aim, side);
-  const hitShare = HIT_AT_MS / SWING_MS;
   const raiseShare = hitShare * 0.7;
   if (swing < raiseShare) return rest + (start - rest) * easeInOut(swing / raiseShare);
   if (swing < hitShare) {
@@ -1409,14 +1435,13 @@ const sweepAngle = (swing: number, aim: number, side: number) => {
   return end + (back - end) * easeInOut(Math.min(1, (swing - hitShare) / ((1 - hitShare) * 0.75)));
 };
 
-const sweepSwooshOf = (swing: number | null, aim: number, side: number) => {
+const sweepSwooshOf = (swing: number | null, aim: number, side: number, hitShare: number) => {
   if (swing === null) return null;
-  const hitShare = HIT_AT_MS / SWING_MS;
   const startShare = hitShare * 0.7;
   if (swing < startShare || swing > hitShare + SWOOSH_FADE) return null;
   const { start, end } = sweepEnds(aim, side);
   const fade = swing <= hitShare ? 1 : 1 - (swing - hitShare) / SWOOSH_FADE;
-  return { from: start, to: swing < hitShare ? sweepAngle(swing, aim, side) : end, fade };
+  return { from: start, to: swing < hitShare ? sweepAngle(swing, aim, side, hitShare) : end, fade };
 };
 
 const swooshPivot = (cam: PlainsCamera, look: Look, at: { x: number; z: number; side: number }, heading: number) => {

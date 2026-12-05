@@ -3,60 +3,82 @@ import { useReducedMotion } from "react-native-reanimated";
 import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plains";
 import { flatQuad } from "../Shapes";
 import { hud, plains as colours } from "../palette";
-import type { PlainsCamera } from "./plainsCamera";
+import { TILT, type PlainsCamera } from "./plainsCamera";
+import { wakeOf } from "./trailWake";
 import type { TrailSkill } from "./usePlainsRoom";
 
 const TRAIL_COLOURS: Record<TrailSkill, { glow: string; core: string }> = {
   dash: { glow: colours.dash, core: colours.dashCore },
   pierce: { glow: colours.pierce, core: colours.pierceCore },
   twinstab: { glow: colours.pierce, core: colours.pierceCore },
-  rush: { glow: colours.heavyTrail, core: colours.pierceCore },
+  rush: { glow: colours.stompRing, core: colours.heavyTrail },
   blink: { glow: colours.blink, core: colours.blinkCore },
   dodge: { glow: colours.dodge, core: colours.dodgeCore },
   rollshot: { glow: colours.dodge, core: colours.dodgeCore },
 };
 
-export const TRAIL_MS = 520;
+export const TRAIL_MS = 800;
 const GHOSTS = 7;
+const BLINK_MS = 380;
 
 type Spot = { x: number; z: number };
 
+const lerp = (from: Spot, to: Spot, share: number) => ({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share });
+
+const BlinkRings = ({ cam, from, to, age }: { cam: PlainsCamera; from: Spot; to: Spot; age: number }) => {
+  if (age > BLINK_MS) return null;
+  const out = Math.min(1, age / 260);
+  const inn = Math.min(1, age / BLINK_MS);
+  const ring = (at: Spot, radius: number, width: number, colour: string, opacity: number, key: string) => {
+    const centre = cam.project([at.x, 0.02, at.z]);
+    const w = 2 * radius * cam.k;
+    const h = w * TILT;
+    return <View key={key} style={[styles.blinkRing, { left: centre.x - w / 2, top: centre.y - h / 2, width: w, height: h, borderRadius: w / 2, borderWidth: width, borderColor: colour, opacity }]} />;
+  };
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-trail-blink">
+      {ring(from, 0.72 - 0.54 * (1 - (1 - out) * (1 - out)), 3 - 1.2 * out, colours.blink, 0.9 * (1 - out), "from")}
+      {ring(to, 0.22 + 0.78 * (1 - Math.pow(1 - inn, 3)), Math.max(1.5, 3.5 - 1.75 * inn), colours.blink, 0.95 * (1 - inn), "to")}
+      {ring(to, 0.15 + 0.55 * Math.min(1, age / 240), 2, colours.blinkCore, 0.9 * Math.max(0, 1 - age / 240), "core")}
+    </View>
+  );
+};
+
 export const SkillTrail = ({ cam, from, to, age, skill }: { cam: PlainsCamera; from: Spot; to: Spot; age: number; skill: TrailSkill }) => {
-  const t = Math.min(1, age / TRAIL_MS);
+  if (skill === "blink") return <BlinkRings cam={cam} from={from} to={to} age={age} />;
+  const wake = wakeOf(skill, Math.hypot(to.x - from.x, to.z - from.z), age, GHOSTS);
+  if (!wake) return null;
   const { glow, core } = TRAIL_COLOURS[skill];
-  const a = cam.project([from.x, 0.75, from.z]);
-  const b = cam.project([to.x, 0.75, to.z]);
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  const thick = Math.max(3, 0.34 * cam.k * (1 - 0.5 * t));
-  const size = 0.62 * cam.k;
+  const point = (share: number) => {
+    const at = lerp(from, to, share);
+    return cam.project([at.x, 0.75, at.z]);
+  };
+  const a = point(wake.tail);
+  const b = point(wake.head);
+  const span = Math.hypot(b.x - a.x, b.y - a.y);
+  const thick = Math.max(3, 0.3 * cam.k);
+  const size = 0.56 * cam.k;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`plains-trail-${skill}`}>
-      {length > 1 ? (
+      {span > 1 ? (
         <View
           style={{
             position: "absolute",
-            left: (a.x + b.x) / 2 - length / 2,
+            left: (a.x + b.x) / 2 - span / 2,
             top: (a.y + b.y) / 2 - thick / 2,
-            width: length,
+            width: span,
             height: thick,
             borderRadius: thick / 2,
             backgroundColor: glow,
-            opacity: 0.55 * (1 - t),
+            opacity: 0.5,
             transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }],
           }}
         />
       ) : null}
-      {Array.from({ length: GHOSTS }, (_, n) => {
-        const share = n / (GHOSTS - 1);
-        const fade = Math.max(0, 1 - t * 1.4 - (1 - share) * 0.5);
-        const at = { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share };
-        const ghost = size * (0.55 + 0.45 * share);
-        return (
-          <View
-            key={n}
-            style={[styles.ghost, { left: at.x - ghost / 2, top: at.y - ghost / 2, width: ghost, height: ghost, borderRadius: ghost / 2, backgroundColor: n === GHOSTS - 1 ? core : glow, opacity: fade * 0.7 }]}
-          />
-        );
+      {wake.ghosts.map(({ share, fade }, n) => {
+        const at = point(share);
+        const ghost = size * (0.7 + 0.3 * fade);
+        return <View key={share} style={[styles.ghost, { left: at.x - ghost / 2, top: at.y - ghost / 2, width: ghost, height: ghost, borderRadius: ghost / 2, backgroundColor: n === wake.ghosts.length - 1 ? core : glow, opacity: fade * 0.7 }]} />;
       })}
     </View>
   );
@@ -178,6 +200,7 @@ export const CooldownPie = ({ size, share, seconds }: { size: number; share: num
 
 const styles = StyleSheet.create({
   ghost: { position: "absolute" },
+  blinkRing: { position: "absolute" },
   portalGround: { position: "absolute", backgroundColor: colours.portalGlow, borderWidth: 2, borderColor: colours.portal },
   portalColumn: { position: "absolute", backgroundColor: colours.portalGlow },
   portalRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.portalCore },
