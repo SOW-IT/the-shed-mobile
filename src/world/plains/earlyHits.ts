@@ -10,42 +10,86 @@ type Split = { shown: FieldEvent[]; held: FieldEvent[]; waits: Unlanded };
 
 export const leadFor = (roundTrip: number) => Math.round(roundTrip + LEAD_MARGIN_MS);
 
-export const splitEarly = (events: readonly FieldEvent[], me: string, unlanded: Unlanded): Split => {
+const holdWith = (events: readonly FieldEvent[], me: string, picked: (event: FieldEvent) => boolean) => {
   const shown: FieldEvent[] = [];
   const held: FieldEvent[] = [];
-  const waits: Unlanded = { sword: false, heavy: false };
   const struck = new Set<number>();
-  let killed = false;
+  let rewardsHeld = false;
   for (const event of events) {
+    const reward = event.kind === "spoil" || event.kind === "gear" || event.kind === "level";
+    if (picked(event)) {
+      if (event.kind === "hit") struck.add(event.monster);
+      held.push(event);
+    } else if (event.kind === "kill" && struck.has(event.monster)) held.push(event);
+    else if (rewardsHeld && (((event.kind === "spoil" || event.kind === "gear") && event.to === me) || (event.kind === "level" && event.fighter === me))) held.push(event);
+    else shown.push(event);
+    if (event.kind === "kill") rewardsHeld = held.at(-1) === event;
+    else if (!reward) rewardsHeld = false;
+  }
+  return { shown, held };
+};
+
+export const splitEarly = (events: readonly FieldEvent[], me: string, unlanded: Unlanded): Split => {
+  const waits: Unlanded = { sword: false, heavy: false };
+  const { shown, held } = holdWith(events, me, (event) => {
     const sword = unlanded.sword && ((event.kind === "hit" && event.by === me && !event.skill) || (event.kind === "miss" && event.fighter === me));
     const heavy = unlanded.heavy && event.kind === "hit" && event.by === me && event.skill === "heavy";
-    if (sword || heavy) {
-      if (event.kind === "hit") struck.add(event.monster);
-      waits.sword ||= sword;
-      waits.heavy ||= heavy;
-      held.push(event);
-    } else if (event.kind === "kill" && struck.has(event.monster)) {
-      killed = true;
-      held.push(event);
-    } else if (killed && (((event.kind === "spoil" || event.kind === "gear") && event.to === me) || (event.kind === "level" && event.fighter === me))) held.push(event);
-    else shown.push(event);
-  }
+    waits.sword ||= sword;
+    waits.heavy ||= heavy;
+    return sword || heavy;
+  });
   return { shown, held, waits };
 };
 
+export const splitLandings = (events: readonly FieldEvent[], me: string, landsIn: (event: Extract<FieldEvent, { kind: "hit" }>) => number) => {
+  const waits = [...new Set(events.flatMap((event) => (event.kind === "hit" ? [landsIn(event)] : [])))].filter((wait) => wait > 0).sort((a, b) => b - a);
+  let shown: readonly FieldEvent[] = events;
+  const landing: { wait: number; events: FieldEvent[] }[] = [];
+  for (const wait of waits) {
+    const split = holdWith(shown, me, (event) => event.kind === "hit" && landsIn(event) === wait);
+    landing.push({ wait, events: split.held });
+    shown = split.shown;
+  }
+  return { shown: [...shown], landing };
+};
+
 export const holdOver = (waits: Unlanded, unlanded: Unlanded, heldFor: number) => heldFor >= HOLD_MAX_MS || !((waits.sword && unlanded.sword) || (waits.heavy && unlanded.heavy));
+
+type HeldCopies = { stamp: number; kept: readonly SeenMonster[] };
+
+const keptBefore = (held: readonly HeldCopies[], shownHits: ReadonlyMap<number, number>) => {
+  const picked = new Map<number, { stamp: number; was: SeenMonster }>();
+  for (const batch of held)
+    for (const was of batch.kept) {
+      const after = shownHits.get(was.id);
+      const older = picked.get(was.id);
+      if ((after === undefined || batch.stamp >= after) && (!older || batch.stamp < older.stamp)) picked.set(was.id, { stamp: batch.stamp, was });
+    }
+  return new Map([...picked].map(([id, { was }]) => [id, was]));
+};
 
 /**
  * The snails as drawn while some hits are held back: each struck one keeps at
  * least the HP it had before them, and one they killed stays where it was,
  * until they're released.
  */
-export const keptWhileHeld = (sampled: readonly SeenMonster[], kept: ReadonlyMap<number, SeenMonster>): SeenMonster[] => {
+export const keptWhileHeld = (sampled: readonly SeenMonster[], held: readonly HeldCopies[], shownHits: ReadonlyMap<number, number>): SeenMonster[] => {
+  const kept = keptBefore(held, shownHits);
   if (kept.size === 0) return [...sampled];
   const here = new Set(sampled.map((m) => m.id));
   const shown = sampled.map((m) => {
     const was = kept.get(m.id);
-    return was ? { ...m, hp: Math.max(m.hp, was.hp) } : m;
+    if (!was) return m;
+    const hp = Math.max(m.hp, was.hp);
+    return m.hitAt === was.hitAt ? { ...m, hp } : { ...m, x: was.x, z: was.z, heading: was.heading, moving: was.moving, hitAt: was.hitAt, hp };
   });
   return [...shown, ...[...kept.values()].filter((m) => !here.has(m.id))];
 };
+
+export const keptAfterShown = (kept: readonly SeenMonster[], shown: readonly FieldEvent[], stamp: number): SeenMonster[] =>
+  kept.map((m) => {
+    const left = shown.flatMap((event) => (event.kind === "hit" && event.monster === m.id && event.left !== undefined ? [event.left] : [])).at(-1);
+    return left === undefined ? m : { ...m, hp: left, hitAt: stamp };
+  });
+
+export const flashedBy = (events: readonly FieldEvent[], me: string, flown: boolean) => events.flatMap((event) => (event.kind === "hit" && (event.by === me || flown) ? [event.monster] : []));

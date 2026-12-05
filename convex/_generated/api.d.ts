@@ -97,6 +97,7 @@ import type * as orgSearch from "../orgSearch.js";
 import type * as pagination from "../pagination.js";
 import type * as photo from "../photo.js";
 import type * as plains from "../plains.js";
+import type * as plainsHudData from "../plainsHudData.js";
 import type * as plainsRest from "../plainsRest.js";
 import type * as plainsServer from "../plainsServer.js";
 import type * as presence from "../presence.js";
@@ -226,6 +227,7 @@ declare const fullApi: ApiFromModules<{
   pagination: typeof pagination;
   photo: typeof photo;
   plains: typeof plains;
+  plainsHudData: typeof plainsHudData;
   plainsRest: typeof plainsRest;
   plainsServer: typeof plainsServer;
   presence: typeof presence;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
-import type { SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -128,5 +128,28 @@ describe("the field slows down instead of freezing when snapshots run late", () 
     expect(playout(150, 150, 16, -100)).toBeCloseTo(158);
     expect(playout(150, 150, 16, 25)).toBeCloseTo(155);
     expect(playout(398, 150, 16, -100)).toBe(400);
+  });
+});
+
+describe("another player is drawn behind the room, their swing and casts included", () => {
+  const archer: SeenFighter = { id: "you", x: 0, z: 0, heading: 0, walking: false, level: 12, exp: 0, hp: 50, swingAt: 1000, guardUntil: 900, lockedOn: null, portalSince: null, dead: false, name: "You", look: {} as SeenFighter["look"], job: "archer" };
+
+  test("every moment they carry moves by the playout delay, so the bow draws from its start in step with where they stand", () => {
+    expect(drawnLater({ ...archer, cast: { skill: "doubleshot", at: 2000, heading: 1 }, charging: 3000, wallUntil: 4000, portalSince: 5000 }, 150)).toMatchObject({
+      swingAt: 1150,
+      guardUntil: 1050,
+      cast: { skill: "doubleshot", at: 2150, heading: 1 },
+      charging: 3150,
+      wallUntil: 4150,
+      portalSince: 5150,
+    });
+    const still = drawnLater({ ...archer, swingAt: null, cast: null, charging: null }, 150);
+    expect(still).toMatchObject({ swingAt: null, cast: null, charging: null, portalSince: null });
+    expect(still).not.toHaveProperty("wallUntil");
+  });
+
+  test("the delay moves in steps, so a gliding playout doesn't redraw everyone each frame", () => {
+    expect(drawnBehind(143)).toBe(140);
+    expect(drawnBehind(146)).toBe(150);
   });
 });

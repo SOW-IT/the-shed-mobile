@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { assignSlot, slotsFor, type HudSpots, type Slots } from "@shared/plainsHud";
 import { SKILLS, SLOT_KEYS, type Learned, type SkillId } from "@shared/plainsSkills";
-import type { CastSkill } from "@shared/plainsJobs";
+import { castName, type CastSkill } from "@shared/plainsJobs";
 import { RED_POTION } from "@shared/plainsPotions";
 import { api } from "../../../convex/_generated/api";
 import { garden, hud, plains as colours } from "../palette";
@@ -208,6 +208,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
             key={String(piece)}
             pointerEvents="none"
             style={[styles.ring, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
+            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece)}: ${skill ? castName(skill) : "empty"}` : undefined}
             testID={piece === "potion" ? "plains-hud-potion" : `plains-hud-slot-${piece}`}
           >
             {piece === "potion" ? <PotionIcon potion={RED_POTION} size={24} /> : skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
@@ -220,7 +221,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
           Edit HUD
         </Text>
         {/* Room for the skill chips, drawn over it (chipAt); a classed player has none, so no gap. */}
-        {classSlots ? null : <View pointerEvents="none" style={styles.chipRow} />}
+        {classSlots ? null : <View pointerEvents="none" style={styles.chipRow} testID="plains-hud-chip-row" />}
         <Text style={styles.hint}>
           {classSlots ? "Your class skills fill the rings in the order you learned them. " : learned.length === 0 ? "Learn skills in the Skills window to place them. " : "Drag a skill onto a ring, or tap a skill then a ring. "}
           Drag the rings to move them.

@@ -356,8 +356,9 @@ Pierce no longer work.
 
 **Basic attack**:
 What the attack button does: the sword swing for beginners, or your job's own
-attack: Arcane Claw (Mage), an arrow (Archer), a quick stab (Rogue) or a wide
-greatsword arc (Warrior).
+attack: Arcane Claw (Mage), an arrow (Archer), a quick forward stab (Rogue) or
+a wide greatsword arc (Warrior). With nothing in reach an Archer's arrow still
+flies the way they face, to full reach.
 
 **Class weapon**:
 A weapon only one job can equip, drawn in the hand by its kind: bow, dagger,
