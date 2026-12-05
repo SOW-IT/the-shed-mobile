@@ -1227,6 +1227,81 @@ describe("the map room", () => {
       expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "snail-trouble", ok: false });
     });
 
+    test("refuses when Convex refuses or fails the claim", async () => {
+      let reply: "refuse" | "throw" = "refuse";
+      const { room, join, field, claims, to } = setup({
+        joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } } }),
+        claimed: () => {
+          if (reply === "throw") throw new Error("down");
+          return null;
+        },
+      });
+      await join("a");
+      Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
+      await room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "snail-trouble", ok: false });
+      reply = "throw";
+      await room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      expect(claims).toHaveLength(2);
+      expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "snail-trouble", ok: false });
+    });
+
+    test("refuses when the fighter walks off the signpost before the claim goes out", async () => {
+      const { room, join, field, claims, to } = setup({
+        joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } } }),
+        claimed: () => ({ level: 1, exp: 8, coins: 3, expGained: 8, levelled: false }),
+      });
+      await join("a");
+      const me = field().fighters.a;
+      Object.assign(me, { x: sign.x, z: sign.z });
+      const claiming = room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      Object.assign(me, { x: sign.x + SIGNPOST_REACH + 1 });
+      await claiming;
+      expect(claims).toHaveLength(0);
+      expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "snail-trouble", ok: false });
+    });
+
+    test("sends nothing when the player leaves while the claim is out", async () => {
+      let leave = (): void => undefined;
+      const { room, join, field, claims, to } = setup({
+        joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } } }),
+        claimed: () => {
+          leave();
+          return { level: 1, exp: 8, coins: 3, expGained: 8, levelled: false };
+        },
+      });
+      await join("a");
+      Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
+      leave = () => room.closed("a");
+      const sent = to("a").length;
+      await room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      expect(claims).toHaveLength(1);
+      expect(to("a")).toHaveLength(sent);
+
+      await join("b");
+      Object.assign(field().fighters.b, { x: sign.x, z: sign.z });
+      const claiming = room.message("b", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      const sentB = to("b").length;
+      room.closed("b");
+      await claiming;
+      expect(claims).toHaveLength(1);
+      expect(to("b")).toHaveLength(sentB);
+    });
+
+    test("a reply without quests still marks the quest claimed in the room", async () => {
+      const { room, join, field, claims, to } = setup({
+        joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } } }),
+        claimed: () => ({ level: 1, exp: 8, coins: 3, expGained: 8, levelled: false }),
+      });
+      await join("a");
+      Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
+      await room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "snail-trouble", ok: true, coins: 3, exp: 8, level: 1 });
+      await room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      expect(claims).toHaveLength(1);
+      expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "snail-trouble", ok: false });
+    });
+
     test("flushes pending kills before claiming so a freshly finished quest claims immediately", async () => {
       const { room, join, step, field, saves, claims, to } = setup({
         joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } } }),
