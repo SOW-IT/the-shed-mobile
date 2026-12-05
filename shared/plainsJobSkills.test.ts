@@ -372,6 +372,19 @@ describe("Rogue skills", () => {
     expect(field.fighters.me.z).toBeGreaterThan(1.5);
   });
 
+  test("Twin Stab's second stab still lands when the phone leads the room by 300 ms", () => {
+    for (const lead of [250, 300]) {
+      const field = classed("rogue", [{ id: "twinstab", level: 1 }]);
+      field.fighters.me.lead = lead;
+      const [target] = slimes(field, [{ x: 0, z: 2.5 }]);
+      askCast(field, "me", "twinstab", "charge", null);
+      run(field, 400);
+      askCast(field, "me", "twinstab", "release", { x: 0, z: 1 });
+      const hits = ofKind(run(field, 600), "hit");
+      expect(hits.map((h) => [h.monster, h.skill])).toEqual([[target.id, "twinstab"], [target.id, "twinstab"]]);
+    }
+  });
+
   test("Dodge sidesteps and no bump hurts you in its window, then they do again", () => {
     const field = classed("rogue", [{ id: "dodge", level: 1 }]);
     const me = field.fighters.me;

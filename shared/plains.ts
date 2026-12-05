@@ -1428,7 +1428,8 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   if (skill === "twinclaw" || skill === "doubleshot" || skill === "rollshot" || skill === "twinstab") {
     const target = field.monsters.find((m) => m.id === cast.target);
     const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
-    if (!target || spawning(field, target) || Math.hypot(target.x - f.x, target.z - f.z) > reach) return;
+    const from = skill === "twinstab" ? pushEnd(f, f.push) : f;
+    if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f);
     return;
