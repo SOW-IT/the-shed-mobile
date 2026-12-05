@@ -5,7 +5,8 @@ import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-g
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsOf, type SkillId } from "@shared/plainsSkills";
+import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, type SkillId } from "@shared/plainsSkills";
+import { slotsFor } from "@shared/plainsHud";
 import { atSignpost, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, KNOCK_MS, PIERCE_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -28,7 +29,8 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
-import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, SKILL_BOX_SIZE, SKILL_EDGE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
+import { HudEditor } from "./HudEditor";
 import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
 import { everyMs, sameEntries, useFrame, type Frames } from "./frames";
@@ -44,6 +46,7 @@ import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { ChargeGlow, CooldownPie, PierceAim, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
 import { SKILL_ICONS } from "./skillIcons";
+import { touchOf, unturnedTouches } from "./touches";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -92,15 +95,6 @@ type Props = {
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
-
-type Touch = { id: number; x: number; y: number };
-
-const touchOf = (touches: Touch[][], id: number) => touches.flat().find((t) => t.id === id) ?? null;
-
-const unturnedTouches = (event: GestureTouchEvent, turned: boolean, height: number) => {
-  const unturn = (touch: Touch): Touch => (turned && Platform.OS === "web" ? { id: touch.id, x: touch.y, y: height - touch.x } : touch);
-  return { all: event.allTouches.map(unturn), changed: event.changedTouches.map(unturn) };
-};
 
 type SidewaysView = ReturnType<typeof useSideways>;
 
@@ -168,7 +162,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const learned = learnedOf(progress?.skills);
-  const slots = slotsOf(learned);
+  const savedHud = progress && "hud" in progress ? progress.hud : undefined;
+  const slots = slotsFor(learned, savedHud);
+  const [editingHud, setEditingHud] = useState(false);
+  const editingRef = useRef(false);
   const slotsRef = useRef(slots);
   const skillsWaiting = progress ? pointsLeft(settledProgress(progress).level, learned) : 0;
   const leaveOpen = askLeave || (backAsked && !game.defeated);
@@ -208,6 +205,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const sign = PLAINS[map].signpost;
   const signMark: QuestMark = sign && progress ? questMark(progress.quests ?? {}, sign.quests, game.kills.unsavedBy) : null;
   const rightEdge = Platform.OS === "ios" ? (insets.right + ATTACK_EDGE) / 2 : insets.right + ATTACK_EDGE;
+  const hudScreen: HudScreen = useMemo(() => ({ width: size.width, height: size.height, rightEdge, insets: { top: insets.top, bottom: insets.bottom } }), [size.width, size.height, rightEdge, insets.top, insets.bottom]);
+  const savedSpots = savedHud?.spots;
+  const spots = useMemo(() => fitSpots(savedSpots, hudScreen), [savedSpots, hudScreen]);
   useEffect(() => {
     flushRef.current = flush;
   });
@@ -222,6 +222,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     stageRef.current = { ...size, bottomClear };
     turnedRef.current = sideways.turned;
     slotsRef.current = slots;
+    editingRef.current = editingHud;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
 
@@ -258,7 +259,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
       // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
-      if (typing(event)) {
+      if (typing(event) || editingRef.current) {
         if (held.size > 0) {
           held.clear();
           apply();
@@ -531,6 +532,14 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const chatLeft = besideMinimap ? chatFrom + (chatTo - chatFrom - chatWidth) / 2 : minimapLeft;
   const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
   const level = myLevel ?? 1;
+  const editHud = () => {
+    setSettingsOpen(false);
+    setStick(null);
+    setAttack(false);
+    showStick(null);
+    taps.current.clear();
+    setEditingHud(true);
+  };
   const redPotions = potions?.[RED_POTION] ?? 0;
   const topHp = maxHp(level);
   const need = expToNext(level);
@@ -602,7 +611,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         <Text style={styles.bagCount}>{bag}</Text>
       </TapBox>
 
-      <View pointerEvents="box-none" style={[styles.potions, { right: POTIONS_RIGHT + rightEdge, bottom: (potionsLifted(size.width, rightEdge) ? POTIONS_LIFT : 0) + POTION_BOTTOM + insets.bottom }]} testID="plains-potions">
+      <View pointerEvents="box-none" style={[styles.potions, { right: spots.potion.right, bottom: spots.potion.bottom }]} testID="plains-potions">
         {/* A gesture beside the joystick's, like the attack button, so you can drink while walking (Daniel, 4 Dec). */}
         <GestureDetector gesture={potionTap}>
           <View
@@ -626,7 +635,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         return (
           <GestureDetector key={spot.key} gesture={skillGestures[slot]}>
             <View
-              style={[styles.skillBox, { right: Math.max(SKILL_EDGE, spot.right + rightEdge) - 2, bottom: spot.bottom + insets.bottom - 2 }]}
+              style={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }]}
               accessible
               accessibilityRole="button"
               accessibilityLabel={skill ? SKILLS[skill].name : "Empty skill slot"}
@@ -699,6 +708,21 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <Text style={styles.stalledText}>Reconnecting…</Text>
         </View>
       ) : null}
+      {editingHud ? (
+        <HudEditor
+          screen={hudScreen}
+          left={minimapLeft}
+          turned={sideways.turned}
+          learned={learned}
+          slots={slots}
+          spots={spots}
+          onCancel={() => setEditingHud(false)}
+          onSaved={() => {
+            setEditingHud(false);
+            relearn();
+          }}
+        />
+      ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
       {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={potions} hpNow={joined ? hp : undefined} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
@@ -735,6 +759,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
               <Text style={styles.cardBody}>Auto-lock onto what you hit</Text>
               <Toggle on={autoLockSetting === "on"} label="Auto-lock onto what you hit" onChange={(on) => setAutoLockSetting(on ? "on" : "off")} testID="plains-setting-auto-lock" />
             </View>
+            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={editHud} testID="plains-setting-edit-hud">
+              <Text style={styles.cardButtonQuietText}>Edit HUD</Text>
+            </Pressable>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => setSettingsOpen(false)} testID="plains-settings-done">
               <Text style={styles.cardButtonText}>Done</Text>
             </Pressable>

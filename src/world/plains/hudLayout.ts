@@ -1,3 +1,5 @@
+import type { HudSpot, HudSpots } from "@shared/plainsHud";
+
 export const POTIONS_RIGHT = 148;
 export const POTION_RING_SIZE = 36;
 export const POTION_BOTTOM = 22;
@@ -61,3 +63,97 @@ export const portalInView = (at: { x: number; y: number }, width: number, screen
 
 /** A portal label's two lines (name, level) and the gap below them. */
 export const LABEL_HEIGHT = 44;
+
+export const HUD_GRID = 16;
+const HUD_GAP = 4;
+const HUD_TOP_CLEAR = 72;
+export const HUD_PIECES = [0, 1, 2, 3, "potion"] as const;
+
+export type HudPiece = (typeof HUD_PIECES)[number];
+export type HudScreen = { width: number; height: number; rightEdge: number; insets: { top: number; bottom: number } };
+
+export const pieceSize = (piece: HudPiece) => (piece === "potion" ? POTION_RING_SIZE : SKILL_RING_SIZE);
+export const spotOf = (spots: HudSpots, piece: HudPiece) => (piece === "potion" ? spots.potion : spots.skills[piece]);
+const withSpot = (spots: HudSpots, piece: HudPiece, spot: HudSpot): HudSpots =>
+  piece === "potion" ? { ...spots, potion: spot } : { ...spots, skills: spots.skills.map((was, i) => (i === piece ? spot : was)) };
+
+export const defaultSpots = (screen: HudScreen): HudSpots => ({
+  skills: SKILL_RINGS.map((ring) => ({ right: Math.max(SKILL_EDGE, ring.right + screen.rightEdge), bottom: ring.bottom + screen.insets.bottom })),
+  potion: { right: POTIONS_RIGHT + screen.rightEdge, bottom: (potionsLifted(screen.width, screen.rightEdge) ? POTIONS_LIFT : 0) + POTION_BOTTOM + screen.insets.bottom },
+});
+
+export const sameSpots = (a: HudSpots, b: HudSpots) => HUD_PIECES.every((piece) => spotOf(a, piece).right === spotOf(b, piece).right && spotOf(a, piece).bottom === spotOf(b, piece).bottom);
+
+const onGrid = (low: number, high: number) => {
+  const from = Math.ceil(low / HUD_GRID) * HUD_GRID;
+  const to = Math.floor(high / HUD_GRID) * HUD_GRID;
+  return from <= to ? { from, to } : { from: low, to: Math.max(low, high) };
+};
+
+export const spotBounds = (piece: HudPiece, screen: HudScreen) => {
+  const size = pieceSize(piece);
+  return {
+    right: onGrid(Math.max(SKILL_EDGE, screen.rightEdge - ATTACK_EDGE), screen.width / 2 - size),
+    bottom: onGrid(screen.insets.bottom + SKILL_EDGE, screen.height - screen.insets.top - HUD_TOP_CLEAR - size),
+  };
+};
+
+const within = (n: number, range: { from: number; to: number }) => Math.min(range.to, Math.max(range.from, n));
+
+export const snapSpot = (piece: HudPiece, want: HudSpot, screen: HudScreen): HudSpot => {
+  const bounds = spotBounds(piece, screen);
+  return { right: within(Math.round(want.right / HUD_GRID) * HUD_GRID, bounds.right), bottom: within(Math.round(want.bottom / HUD_GRID) * HUD_GRID, bounds.bottom) };
+};
+
+type Ring = { x: number; y: number; r: number };
+const ringAt = (piece: HudPiece, spot: HudSpot): Ring => {
+  const r = pieceSize(piece) / 2;
+  return { x: spot.right + r, y: spot.bottom + r, r };
+};
+const attackRing = (screen: HudScreen): Ring => ({ x: screen.rightEdge + ATTACK_SIZE / 2, y: ATTACK_BOTTOM + screen.insets.bottom + ATTACK_SIZE / 2, r: ATTACK_SIZE / 2 });
+const touching = (a: Ring, b: Ring) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + HUD_GAP;
+
+type Placed = { piece: HudPiece; spot: HudSpot }[];
+
+export const clashes = (piece: HudPiece, spot: HudSpot, others: Placed, screen: HudScreen) => {
+  const ring = ringAt(piece, spot);
+  return touching(ring, attackRing(screen)) || others.some((other) => other.piece !== piece && touching(ring, ringAt(other.piece, other.spot)));
+};
+
+const nearestFree = (piece: HudPiece, want: HudSpot, others: Placed, screen: HudScreen): HudSpot | null => {
+  const target = snapSpot(piece, want, screen);
+  if (!clashes(piece, target, others, screen)) return target;
+  const bounds = spotBounds(piece, screen);
+  let best: HudSpot | null = null;
+  let bestAway = Infinity;
+  for (let right = bounds.right.from; right <= bounds.right.to; right += HUD_GRID) {
+    for (let bottom = bounds.bottom.from; bottom <= bounds.bottom.to; bottom += HUD_GRID) {
+      const away = Math.hypot(right - target.right, bottom - target.bottom);
+      if (away >= bestAway || clashes(piece, { right, bottom }, others, screen)) continue;
+      best = { right, bottom };
+      bestAway = away;
+    }
+  }
+  return best;
+};
+
+const placedOf = (spots: HudSpots): Placed => HUD_PIECES.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
+
+export const placeSpot = (spots: HudSpots, piece: HudPiece, want: HudSpot, screen: HudScreen): HudSpots => {
+  const spot = nearestFree(piece, want, placedOf(spots), screen);
+  return spot ? withSpot(spots, piece, spot) : spots;
+};
+
+export const fitSpots = (saved: HudSpots | undefined, screen: HudScreen): HudSpots => {
+  const fallback = defaultSpots(screen);
+  if (!saved) return fallback;
+  let fitted = fallback;
+  const placed: Placed = [];
+  for (const piece of HUD_PIECES) {
+    const spot = nearestFree(piece, spotOf(saved, piece), placed, screen);
+    if (!spot) return fallback;
+    placed.push({ piece, spot });
+    fitted = withSpot(fitted, piece, spot);
+  }
+  return fitted;
+};

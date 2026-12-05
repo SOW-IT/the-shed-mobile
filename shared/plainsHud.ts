@@ -3,8 +3,8 @@ import { isSkillId, SKILL_SLOTS, slotsOf, type Learned, type SkillId } from "./p
 export type Slots = (SkillId | null)[];
 export type HudSpot = { right: number; bottom: number };
 export type HudSpots = { skills: HudSpot[]; potion: HudSpot };
-export type Hud = { slots: Slots; spots?: HudSpots };
-export type SentHud = { slots: (string | null)[]; spots?: { skills: HudSpot[]; potion: HudSpot } };
+type Hud = { slots: Slots; spots?: HudSpots };
+type SentHud = { slots: (string | null)[]; spots?: { skills: HudSpot[]; potion: HudSpot } };
 
 export const HUD_SPOT_MAX = 4096;
 

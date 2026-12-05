@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
-import { ATTACK_BOTTOM, ATTACK_SIZE, LABEL_WIDTH, labelSpot, mapBoardScale, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS } from "./hudLayout";
+import { describe, expect, test } from "vitest";
+import type { HudSpots } from "@shared/plainsHud";
+import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapBoardScale, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -74,4 +75,89 @@ test("the four 50 pt skill rings clear each other, the attack button, the potion
       }
     }
   }
+});
+
+describe("the HUD editor's layout", () => {
+  const narrow: HudScreen = { width: 667, height: 375, rightEdge: 24, insets: { top: 0, bottom: 0 } };
+  const wide: HudScreen = { width: 932, height: 430, rightEdge: 41.5, insets: { top: 0, bottom: 21 } };
+  const placedOf = (spots: HudSpots) => HUD_PIECES.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
+  const valid = (spots: HudSpots, screen: HudScreen) => {
+    for (const piece of HUD_PIECES) {
+      const spot = spotOf(spots, piece);
+      const bounds = spotBounds(piece, screen);
+      expect(spot.right).toBeGreaterThanOrEqual(bounds.right.from);
+      expect(spot.right).toBeLessThanOrEqual(bounds.right.to);
+      expect(spot.bottom).toBeGreaterThanOrEqual(bounds.bottom.from);
+      expect(spot.bottom).toBeLessThanOrEqual(bounds.bottom.to);
+      expect(clashes(piece, spot, placedOf(spots), screen)).toBe(false);
+    }
+  };
+
+  test("the default layout is today's, on narrow and wide phones, and nothing in it overlaps", () => {
+    expect(defaultSpots(narrow)).toEqual({
+      skills: [{ right: 116, bottom: 34 }, { right: 112, bottom: 94 }, { right: 76, bottom: 142 }, { right: 18, bottom: 152 }],
+      potion: { right: 172, bottom: 86 },
+    });
+    expect(defaultSpots(wide)).toEqual({
+      skills: [{ right: 133.5, bottom: 55 }, { right: 129.5, bottom: 115 }, { right: 93.5, bottom: 163 }, { right: 35.5, bottom: 173 }],
+      potion: { right: 189.5, bottom: 43 },
+    });
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      for (const piece of HUD_PIECES) expect(clashes(piece, spotOf(spots, piece), placedOf(spots), screen)).toBe(false);
+      expect(fitSpots(undefined, screen)).toEqual(spots);
+    }
+  });
+
+  test("a dropped slot snaps to the 16 pt grid", () => {
+    expect(snapSpot("potion", { right: 203, bottom: 150 }, wide)).toEqual({ right: 208, bottom: 144 });
+    const moved = placeSpot(defaultSpots(wide), "potion", { right: 203, bottom: 150 }, wide);
+    expect(moved.potion).toEqual({ right: 208, bottom: 144 });
+    expect(moved.skills).toEqual(defaultSpots(wide).skills);
+  });
+
+  test("slots stay in the right half, below the top buttons and inside the safe area", () => {
+    expect(snapSpot("potion", { right: 600, bottom: 1000 }, narrow)).toEqual({ right: 288, bottom: 256 });
+    expect(snapSpot(0, { right: 600, bottom: 1000 }, narrow)).toEqual({ right: 272, bottom: 240 });
+    expect(snapSpot(0, { right: -50, bottom: -50 }, wide)).toEqual({ right: 32, bottom: 32 });
+    expect(snapSpot(0, { right: -50, bottom: -50 }, narrow)).toEqual({ right: 16, bottom: 16 });
+    for (const screen of [narrow, wide]) {
+      const far = placeSpot(defaultSpots(screen), 2, { right: screen.width, bottom: screen.height }, screen);
+      expect(far.skills[2].right + 50).toBeLessThanOrEqual(screen.width / 2);
+      valid(far, screen);
+    }
+  });
+
+  test("a slot dropped on another slot or the attack button moves to the nearest free grid cell", () => {
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      const onSlot = placeSpot(spots, 3, spots.skills[0], screen);
+      valid(onSlot, screen);
+      expect(onSlot.skills[3]).not.toEqual(spots.skills[3]);
+      expect(Math.abs(onSlot.skills[3].right - spots.skills[0].right) + Math.abs(onSlot.skills[3].bottom - spots.skills[0].bottom)).toBeLessThanOrEqual(8 * HUD_GRID);
+      const onAttack = placeSpot(spots, "potion", { right: screen.rightEdge + 20, bottom: ATTACK_BOTTOM + screen.insets.bottom + 20 }, screen);
+      valid(onAttack, screen);
+    }
+  });
+
+  test("with no free cell left, the drop is refused and the slot stays put", () => {
+    const tiny: HudScreen = { width: 240, height: 200, rightEdge: 24, insets: { top: 0, bottom: 0 } };
+    const spots = defaultSpots(tiny);
+    expect(placeSpot(spots, 1, { right: 30, bottom: 30 }, tiny)).toBe(spots);
+    expect(fitSpots(spots, tiny)).toEqual(defaultSpots(tiny));
+  });
+
+  test("a layout saved on a big screen comes back valid on a smaller one, and unchanged on the same one", () => {
+    let spots = defaultSpots(wide);
+    spots = placeSpot(spots, "potion", { right: 400, bottom: 240 }, wide);
+    spots = placeSpot(spots, 0, { right: 368, bottom: 32 }, wide);
+    spots = placeSpot(spots, 1, { right: 400, bottom: 160 }, wide);
+    spots = placeSpot(spots, 2, { right: 240, bottom: 96 }, wide);
+    spots = placeSpot(spots, 3, { right: 160, bottom: 192 }, wide);
+    valid(spots, wide);
+    expect(fitSpots(spots, wide)).toEqual(spots);
+    const onNarrow = fitSpots(spots, narrow);
+    valid(onNarrow, narrow);
+    expect(onNarrow.potion.right).toBeLessThan(spots.potion.right);
+  });
 });

@@ -4,7 +4,8 @@ import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
-import { allMaxed, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, skillPoints, SKILLS, slotsOf, SLOT_KEYS, type SkillId } from "@shared/plainsSkills";
+import { allMaxed, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, skillPoints, SKILLS, SLOT_KEYS, type SkillId } from "@shared/plainsSkills";
+import { slotsFor } from "@shared/plainsHud";
 import { settledProgress } from "@shared/plains";
 import { garden, hud } from "../palette";
 import { TapBox } from "./TapBox";
@@ -23,7 +24,7 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
   const learned = learnedOf(mine?.skills);
   const level = mine ? settledProgress(mine).level : 1;
   const left = pointsLeft(level, learned);
-  const slots = slotsOf(learned);
+  const slots = slotsFor(learned, mine && "hud" in mine ? mine.hud : undefined);
   const confirm = () => {
     if (!asking) return;
     setBusy(true);
