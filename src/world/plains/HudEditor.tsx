@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { assignSlot, slotsFor, type HudSpots, type Slots } from "@shared/plainsHud";
 import { SKILLS, SLOT_KEYS, type Learned, type SkillId } from "@shared/plainsSkills";
+import type { CastSkill } from "@shared/plainsJobs";
 import { RED_POTION } from "@shared/plainsPotions";
 import { api } from "../../../convex/_generated/api";
 import { garden, hud, plains as colours } from "../palette";
@@ -26,6 +27,8 @@ type Props = {
   turned: boolean;
   learned: Learned;
   slots: Slots;
+  /** A classed player's rings: their class skills in the order learned, shown as they are (only beginner skills are assigned here). */
+  classSlots?: readonly (CastSkill | null)[];
   spots: HudSpots;
   onCancel: () => void;
   onSaved: () => void;
@@ -41,7 +44,7 @@ const PANEL_MAX = 320;
 
 const slotName = (slot: number) => (Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `${slot + 1}`);
 
-export const HudEditor = ({ screen, left, turned, learned, slots, spots, onCancel, onSaved }: Props) => {
+export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, spots, onCancel, onSaved }: Props) => {
   const save = useMutation(api.plains.saveHud);
   const [draft, setDraft] = useState({ slots, spots });
   const [picked, setPicked] = useState<Chip | null>(null);
@@ -53,7 +56,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, spots, onCance
   };
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const chips: Chip[] = [...learned.map((s) => s.id), "clear"];
+  const chips: Chip[] = classSlots ? [] : [...learned.map((s) => s.id), "clear"];
   const panelLeft = left;
   const panelTop = 14 + screen.insets.top;
   const panelWidth = Math.max(0, Math.min(PANEL_MAX, screen.width / 2 - panelLeft - 16));
@@ -199,7 +202,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, spots, onCance
       {HUD_PIECES.map((piece) => {
         const dragged = drag?.kind === "piece" && drag.piece === piece ? drag : null;
         const box = boxOf(piece, draft.spots);
-        const skill = typeof piece === "number" ? draft.slots[piece] ?? null : null;
+        const skill: CastSkill | null = typeof piece === "number" ? ((classSlots ?? draft.slots)[piece] ?? null) : null;
         return (
           <View
             key={String(piece)}
@@ -218,7 +221,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, spots, onCance
         </Text>
         <View pointerEvents="none" style={styles.chipRow} />
         <Text style={styles.hint}>
-          {learned.length === 0 ? "Learn skills in the Skills window to place them. " : "Drag a skill onto a ring, or tap a skill then a ring. "}
+          {classSlots ? "Your class skills fill the rings in the order you learned them. " : learned.length === 0 ? "Learn skills in the Skills window to place them. " : "Drag a skill onto a ring, or tap a skill then a ring. "}
           Drag the rings to move them.
         </Text>
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   castKnockback,
   addFighter,
+  setJob,
   advance,
   askCast,
   hitAtMs,
@@ -542,5 +543,17 @@ describe("cast names, charging and knockback", () => {
     expect(castKnockback("twinclaw")).toBe(0.3);
     expect(castKnockback("pierce")).toBe(1.2);
     expect(castKnockback("heavy")).toBe(0.75);
+  });
+});
+
+describe("a class change mid-charge", () => {
+  test("drops a charge the new class doesn't grant, and keeps one it still does", () => {
+    const field = classed("warrior", [{ id: "cleave", level: 1 }]);
+    const me = field.fighters.me;
+    Object.assign(me, { charging: T0, charged: "cleave" });
+    setJob(field, "me", "warrior", [{ id: "cleave", level: 2 }]);
+    expect(me).toMatchObject({ charging: T0, charged: "cleave" });
+    setJob(field, "me", undefined);
+    expect(me).toMatchObject({ charging: null, charged: null });
   });
 });

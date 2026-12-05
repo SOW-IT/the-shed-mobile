@@ -31,6 +31,7 @@ import {
   setRewind,
   setSkills,
   steer,
+  questsOn,
   supports,
   unseenBy,
   claimAim,
@@ -387,7 +388,7 @@ export class PlainsRoom<Conn> {
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
-    const job = jobOf(joined.job);
+    const job = classFor(appVersion, joined.job);
     const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
@@ -395,7 +396,7 @@ export class PlainsRoom<Conn> {
     const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
     fighter.unseen = unseenBy(appVersion);
-    const hp = hpAfter(joined.hp, queued);
+    const hp = hpAfter(joined.hp, queued.filter((sent) => this.hpAsOf.get(sent) === (left?.refills ?? 0)));
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
     setAutoLock(this.field, userId, autoLock);
@@ -405,8 +406,18 @@ export class PlainsRoom<Conn> {
     const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job && supports(appVersion, "class-skills") ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
     this.start();
+    this.claimForOldApp(conn, player);
+  }
+
+  /**
+   * Apps before signpost claims (2.15.x) were paid when the save finished a quest and can't send a claim, so the
+   * room claims a ready quest on this map for them. The same doneAt marker stops a second payment.
+   */
+  private claimForOldApp(conn: Conn, player: Player) {
+    if (supports(player.appVersion, "quest-claim") || !player.quests) return;
+    for (const id of questsOn(this.map)) if (questReady(id, player.quests[id])) void this.claimQuest(conn, player, id, true);
   }
 
   private turnAway(conn: Conn, why: "full" | "denied") {
@@ -429,63 +440,79 @@ export class PlainsRoom<Conn> {
     const joined = await this.deps.join(player.id).catch(() => null);
     if (!joined || this.players.get(conn) !== player || !this.field) return;
     const skills = learnedOf(joined.skills);
-    const job = jobOf(joined.job);
+    const job = classFor(player.appVersion, joined.job);
     const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
     const fighter = this.field.fighters[player.id];
     const jobChanged = fighter !== undefined && fighter.job !== job;
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, jobChanged && joined.equipped !== undefined ? gearSeen(joined.equipped) : undefined);
-    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(job && supports(player.appVersion, "class-skills") ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
   }
 
-  private async claimQuest(conn: Conn, player: Player, raw: unknown) {
+  /** `forOldApp`: the room claims for an app that can't (claimForOldApp), wherever the fighter stands. */
+  private async claimQuest(conn: Conn, player: Player, raw: unknown, forOldApp = false) {
     const quest = typeof raw === "string" ? raw : "";
     const field = this.field;
     const fighter = field?.fighters[player.id];
     const claimFn = this.deps.claim;
-    if (!isQuestId(quest) || !field || !fighter || fighter.dead || QUESTS[quest].map !== this.map || !atSignpost(this.map, fighter) || !claimFn) {
+    const reaches = (f: Fighter | undefined): f is Fighter => f !== undefined && (forOldApp || (!f.dead && atSignpost(this.map, f)));
+    if (!isQuestId(quest) || !field || !reaches(fighter) || QUESTS[quest].map !== this.map || !claimFn) {
       this.deps.send(conn, { t: "claimed", quest, ok: false });
       return;
     }
     if (player.pending.kills > 0 || player.unsent.length > 0) this.flush(player);
+    // Counted like a save, so a newer visit's admission waits for it (joinAfterSaves) instead of reading the profile mid-claim.
+    const count = this.saveCount(player.id);
+    count.flying += 1;
     const chain = this.savingOf(player.id).then(async () => {
-      if (this.players.get(conn) !== player || !this.field) return;
-      const live = this.field.fighters[player.id];
-      if (!live || live.dead || !atSignpost(this.map, live)) {
-        this.deps.send(conn, { t: "claimed", quest, ok: false });
-        return;
+      try {
+        await this.payQuest(conn, player, quest, claimFn, reaches);
+      } finally {
+        count.flying -= 1;
       }
-      if (player.quests !== undefined && !questReady(quest, player.quests[quest])) {
-        this.deps.send(conn, { t: "claimed", quest, ok: false });
-        return;
-      }
-      const claimed = await claimFn(player.id, this.map, quest).catch(() => null);
-      if (claimed?.levelled) player.refills = (player.refills ?? 0) + 1;
-      if (this.players.get(conn) !== player || !this.field) return;
-      if (!claimed) {
-        this.deps.send(conn, { t: "claimed", quest, ok: false });
-        return;
-      }
-      if (claimed.quests) player.quests = claimed.quests;
-      else if (player.quests?.[quest]) player.quests = { ...player.quests, [quest]: { ...player.quests[quest], doneAt: this.deps.now() } };
-      const f = this.field.fighters[player.id];
-      if (f && !f.dead) {
-        const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
-        if (expected.level > f.level) {
-          f.hp = maxHp(expected.level, f.job);
-          player.hpSaved = f.hp;
-          this.events.push({ kind: "level", fighter: f.id, level: expected.level });
-        }
-        f.level = expected.level;
-        f.exp = expected.exp;
-      }
-      this.deps.send(conn, { t: "claimed", quest, ok: true, coins: claimed.coins, exp: claimed.expGained, level: claimed.level });
     });
     this.saving.set(player.id, chain);
     void chain.then(() => {
       if (this.saving.get(player.id) === chain) this.saving.delete(player.id);
     });
     await chain;
+  }
+
+  private async payQuest(conn: Conn, player: Player, quest: QuestId, claimFn: NonNullable<RoomDeps<Conn>["claim"]>, reaches: (f: Fighter | undefined) => f is Fighter) {
+    if (this.players.get(conn) !== player || !this.field) return;
+    const live = this.field.fighters[player.id];
+    if (!reaches(live)) {
+      this.deps.send(conn, { t: "claimed", quest, ok: false });
+      return;
+    }
+    if (player.quests !== undefined && !questReady(quest, player.quests[quest])) {
+      this.deps.send(conn, { t: "claimed", quest, ok: false });
+      return;
+    }
+    const claimed = await claimFn(player.id, this.map, quest).catch(() => null);
+    if (claimed) this.saveCount(player.id).landed += 1;
+    if (claimed?.levelled) player.refills = (player.refills ?? 0) + 1;
+    if (this.players.get(conn) !== player || !this.field) return;
+    if (!claimed) {
+      this.deps.send(conn, { t: "claimed", quest, ok: false });
+      return;
+    }
+    if (claimed.quests) player.quests = claimed.quests;
+    else if (player.quests?.[quest]) player.quests = { ...player.quests, [quest]: { ...player.quests[quest], doneAt: this.deps.now() } };
+    const f = this.field.fighters[player.id];
+    if (f && !f.dead) {
+      const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
+      if (expected.level > f.level) {
+        // Unsaved EXP can level the fighter when Convex didn't: HP queued before this refill is stale too.
+        if (!claimed.levelled) player.refills = (player.refills ?? 0) + 1;
+        f.hp = maxHp(expected.level, f.job);
+        player.hpSaved = f.hp;
+        this.events.push({ kind: "level", fighter: f.id, level: expected.level });
+      }
+      f.level = expected.level;
+      f.exp = expected.exp;
+    }
+    this.deps.send(conn, { t: "claimed", quest, ok: true, coins: claimed.coins, exp: claimed.expGained, level: claimed.level });
   }
 
   private replace(userId: string) {
@@ -726,6 +753,7 @@ export class PlainsRoom<Conn> {
         if (conn === undefined) return;
         this.deps.send(conn, { t: "saved", level: saved.level, exp: saved.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
         if (saved.replaced && thisVisit) this.supersede(conn, player);
+        else if (saved.quests) this.claimForOldApp(conn, player);
       });
     this.saving.set(player.id, chain);
     void chain.then(() => {
@@ -831,3 +859,6 @@ export const parseRoomPath = (path: string): { map: PlainsMap; copy: number } | 
   const copy = Number(match[2]);
   return copy >= 1 && copy <= MAX_COPY ? { map: match[1], copy } : null;
 };
+
+/** An app before classes can't predict a class's speed or cast its skills, so its fighter plays as a beginner. */
+const classFor = (appVersion: string | undefined, job: unknown): Job | undefined => (supports(appVersion, "class-skills") ? jobOf(job) : undefined);

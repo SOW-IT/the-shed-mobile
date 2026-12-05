@@ -295,7 +295,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
-      held.delete(key);
+      // Keys still down when the HUD editor opened mustn't steer or attack under it once one comes up.
+      if (editingRef.current) held.clear();
+      else held.delete(key);
       apply();
     };
     const clear = () => {
@@ -727,6 +729,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           turned={sideways.turned}
           learned={learned}
           slots={hudSlots}
+          {...(classed ? { classSlots: slots } : {})}
           spots={spots}
           onCancel={() => setEditingHud(false)}
           onSaved={() => {

@@ -192,8 +192,8 @@ export const JOB_INITIALS: Record<Job, string> = {
 };
 
 export const JOB_DESCRIPTIONS: Record<Job, string> = {
-  mage: "A spellcaster wielding a staff. Lower max HP (80%) with magic skills on the way.",
-  archer: "A sharpshooter wielding a bow. Agile fighter with 85% max HP and ranged skills on the way.",
+  mage: "A spellcaster wielding a staff. Lower max HP (80%), with magic skills.",
+  archer: "A sharpshooter wielding a bow. Agile fighter with 85% max HP and ranged skills.",
   rogue: "A swift fighter wielding a dagger. Swings 30% faster, moves 15% faster, and lands 15% critical hits (85% max HP).",
   warrior: "A stalwart fighter wielding a greatsword. High max HP (125%) built to stand firm in battle.",
 };

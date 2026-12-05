@@ -227,12 +227,14 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   },
 };
 
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim";
 
 const KNOWN_SINCE: Partial<Record<PlainsCapability, string>> = {
   "giant-snail": CLASS_MIN_APP_VERSION,
   "class-weapons": CLASS_MIN_APP_VERSION,
   "class-skills": CLASS_MIN_APP_VERSION,
+  /** Signpost claims: older apps were paid by the save that finished a quest, so the room claims for them. */
+  "quest-claim": CLASS_MIN_APP_VERSION,
 };
 
 export const supports = (version: string | undefined, capability: PlainsCapability): boolean => {
@@ -958,6 +960,12 @@ export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills
     delete f.jobSkills;
   }
   if (gear) f.gear = { ...gear };
+  // A charge the new class doesn't grant could never be released: drop it (the phone cancels its own, usePlainsRoom).
+  const held = chargedSkill(f);
+  if (held !== null && castLevelOf(f, held) < 1) {
+    f.charging = null;
+    f.charged = null;
+  }
   const cap = maxHp(f.level, f.job);
   if (!f.dead && f.hp > cap) f.hp = cap;
 };

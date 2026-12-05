@@ -6,7 +6,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { maxHp } from "@shared/plains";
 import { BARE, type Equipped } from "@shared/plainsGear";
 import { learnedOf, SKILLS } from "@shared/plainsSkills";
-import { JOBS } from "@shared/plainsJobs";
+import { isJobSkillId, jobOf, JOBS, jobSkillRow, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import type { SeenFighter } from "@shared/plainsRoom";
 import { garden, hud, plains as plainsColours } from "../palette";
 import { FighterGearRows } from "./FighterGear";
@@ -31,7 +31,11 @@ export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
   const gear: Equipped = fighter.gear ?? BARE;
   const top = maxHp(fighter.level, fighter.job);
   const hp = fighter.dead ? 0 : Math.max(0, Math.min(top, fighter.hp));
-  const skills = learnedOf(card?.skills);
+  // A classed fighter fights with class skills, so those are the ones listed (CodeRabbit on #776).
+  const job = jobOf(card?.job);
+  const skills: { id: CastSkill; name: string; level: number }[] = job
+    ? learnedJobSkillsOf(card?.jobSkills, job).flatMap((s) => (isJobSkillId(s.id) ? [{ id: s.id, name: jobSkillRow(s.id).name, level: s.level }] : []))
+    : learnedOf(card?.skills).map((s) => ({ id: s.id, name: SKILLS[s.id].name, level: s.level }));
   // A phone on its side is about 390 tall: gear on the left, the rest on the right, so nothing is cut off.
   const short = useWindowDimensions().height < 520;
   const gearPart = (
@@ -58,7 +62,7 @@ export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
       {skills.map((skill) => (
         <View key={skill.id} style={styles.skillRow} testID={`fighter-card-skill-${skill.id}`}>
           <Ionicons name={SKILL_ICONS[skill.id]} size={16} color={hud.accent} />
-          <Text style={styles.gearName}>{SKILLS[skill.id].name}</Text>
+          <Text style={styles.gearName}>{skill.name}</Text>
           <Text style={styles.small}>{`Lv. ${skill.level}`}</Text>
         </View>
       ))}

@@ -75,10 +75,11 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
   });
   const talking = new Set<Conn>();
   const quiet = new Set<Conn>();
-  const join = async (conn: Conn, userId = conn, appVersion?: string) => {
+  // Phones join as the current app unless a test names an older one.
+  const join = async (conn: Conn, userId = conn, appVersion: string = CLASS_MIN_APP_VERSION) => {
     room.open(conn);
     talking.add(conn);
-    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, ...(appVersion ? { appVersion } : {}) }));
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, appVersion }));
   };
   // Phones ping every second; these keep everyone joined talking unless a test hushes them.
   const step = (n = 1) => {
@@ -103,12 +104,12 @@ const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
 
 describe("the map room", () => {
   test("a phone older than 2.16.0 sees a class weapon as the starter sword, and a 2.16.0 phone sees the weapon", async () => {
-    const { join, step, to } = setup({
+    const { room, join, step, to } = setup({
       joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, ...(id === "archer" ? { job: "archer" as const, equipped: { sword: "apprentice-bow" as const, helmet: "iron-helmet" as const, body: null } } : {}) }),
     });
     await join("archer", "archer", "2.16.0");
     await join("old", "old", "2.15.6");
-    await join("missing");
+    await join2(room, "missing");
     await join("fresh", "fresh", "2.16.0");
     step(BROADCAST_EVERY);
     const gearSeenBy = (conn: Conn) => to(conn).flatMap((m) => (m.t === "state" ? m.fighters : [])).find((f) => f.id === "archer" && f.gear !== undefined)?.gear;
@@ -1517,6 +1518,63 @@ describe("the map room", () => {
       const seenAfter = afterSwing?.fighters.find((f) => f.id === "a");
       expect(seenAfter?.swingAt).toBeNull();
       expect(seenAfter?.heading).toBeCloseTo(-Math.PI / 2, 1);
+    });
+  });
+
+  describe("apps before classes and signpost claims", () => {
+    const settle = async () => {
+      for (let i = 0; i < 10; i++) await new Promise((done) => setTimeout(done, 0));
+    };
+    const ready = { "snail-trouble": { kills: 12, acceptedAt: 1 } };
+
+    test("the room claims a ready quest for an app that can't, once, and leaves a current app to claim at the signpost", async () => {
+      const { join, claims } = setup({
+        joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: ready }),
+        claimed: () => ({ level: 1, exp: 8, coins: 3, expGained: 8, levelled: false, quests: { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } } }),
+      });
+      await join("old", "old", "2.15.6");
+      await join("fresh", "fresh", CLASS_MIN_APP_VERSION);
+      await settle();
+      expect(claims).toEqual([{ userId: "old", map: "plains1", quest: "snail-trouble" }]);
+    });
+
+    test("the room claims for an app that can't when a save finishes the quest, and only once", async () => {
+      const { room, join, step, field, claims } = setup({
+        joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } } }),
+        savedQuests: (claim) => (claims.length > 0 ? { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } } : { "snail-trouble": { kills: Math.min(12, 11 + claim.kills), acceptedAt: 1 } }),
+        claimed: () => ({ level: 1, exp: 8, coins: 3, expGained: 8, levelled: false, quests: { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } } }),
+      });
+      await join("a", "a", "2.15.6");
+      step(25);
+      const me = field().fighters.a;
+      Object.assign(me, { x: 0, z: 0, heading: Math.PI / 2 });
+      field().monsters = field().monsters.slice(0, 1);
+      field().respawns = Array.from({ length: 20 }, () => Infinity);
+      Object.assign(field().monsters[0], { x: 0.8, z: 0, hp: 1, bornAt: 0, restUntil: Infinity });
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+      step(Math.ceil((HIT_AT_MS + STEP_MS) / STEP_MS));
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false }));
+      expect(claims).toHaveLength(0);
+      step(Math.ceil(60_000 / STEP_MS) + 1);
+      await settle();
+      expect(claims).toEqual([{ userId: "a", map: "plains1", quest: "snail-trouble" }]);
+      step(Math.ceil(60_000 / STEP_MS) + 1);
+      await settle();
+      expect(claims).toHaveLength(1);
+    });
+
+    test("an app before classes plays a classed account as a beginner, without class speed or skills", async () => {
+      const { join, field, to } = setup({
+        joined: () => ({ name: "Rogue A", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "rogue", jobSkills: [{ id: "twin-claw", level: 1 }] }),
+      });
+      await join("old", "old", "2.15.6");
+      await join("fresh", "fresh", CLASS_MIN_APP_VERSION);
+      expect(field().fighters.old.job).toBeUndefined();
+      expect(field().fighters.old.hp).toBe(maxHp(12));
+      expect(field().fighters.fresh.job).toBe("rogue");
+      const welcomeOf = (conn: Conn) => to(conn).find((m): m is Extract<ServerMessage, { t: "welcome" }> => m.t === "welcome");
+      expect(welcomeOf("old")?.jobSkills).toBeUndefined();
+      expect(welcomeOf("fresh")?.jobSkills).toBeDefined();
     });
   });
 

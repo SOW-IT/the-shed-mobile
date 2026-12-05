@@ -159,6 +159,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const hurtAt = useRef<number | null>(null);
   const teleportAnswer = useRef<((ok: boolean) => void) | null>(null);
   const claimAnswers = useRef<Map<string, (ok: boolean) => void>>(new Map());
+  const claimsOut = useRef<Map<QuestId, Promise<boolean>>>(new Map());
   const stopWalkRef = useRef(false);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
   const drinkRef = useRef<{ potion: PotionId; at: number } | null>(null);
@@ -439,10 +440,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const castNow = heavyNow ?? pierceNow;
       const lockHeading = lockTarget && Math.hypot(lockTarget.x - shown.x, lockTarget.z - shown.z) > 1e-3 ? Math.atan2(lockTarget.x - shown.x, lockTarget.z - shown.z) : null;
       if (lockHeading !== null && !sentStick.current && !seenMe.dead) own = { ...own, heading: lockHeading };
+      // A class cast (Cleave and the rest) holds the heading it was released at, as the room does, until it ends.
+      const classNow = localCast !== null && isJobSkillId(localCast.skill) && now < localCast.at + castLasts(localCast.skill) ? localCast : null;
+      const facingCast = castNow ?? classNow;
       const activeAttack = seenMe.dead
         ? null
-        : castNow
-          ? { key: `${castNow.skill}:${castNow.at}`, heading: castNow.heading }
+        : facingCast
+          ? { key: `${facingCast.skill}:${facingCast.at}`, heading: facingCast.heading }
           : swingAt !== null && now < swingAt + swingDuration
             ? { key: `swing:${swingAt}` }
             : null;
@@ -468,6 +472,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       let kept: typeof asks = [];
       for (const ask of asks) {
         const level = castLevelOf({ job: myJob, skills: learned, jobSkills: jobLearned }, ask.skill);
+        if (level < 1 && ask.phase !== "press" && localCharge !== null && (localCharged ?? "pierce") === ask.skill) {
+          // A class change took this charged skill away: let go of the charge here and in the room, or nothing can cast again.
+          charge(null, null);
+          if (ws0) put(ws0, { t: "skill", skill: ask.skill, phase: "cancel", ...timing(), at: Date.now() });
+          continue;
+        }
         if (level < 1 || seenMe.dead || !ws0) continue;
         const stick = sentStick.current;
         const aim = skillAim(ask.skill, stick, me, lockTarget);
@@ -844,20 +854,27 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   }, []);
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
   const claimQuest = useCallback(
-    (quest: QuestId) =>
-      new Promise<boolean>((resolve) => {
+    (quest: QuestId) => {
+      // One claim per quest at a time: a card reopened during a slow claim waits on the same answer.
+      const pending = claimsOut.current.get(quest);
+      if (pending) return pending;
+      const asked = new Promise<boolean>((resolve) => {
         const ws = socket.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) return resolve(false);
-        const timer = setTimeout(() => {
-          claimAnswers.current.delete(quest);
-          resolve(false);
-        }, CLAIM_WAIT_MS);
-        claimAnswers.current.set(quest, (ok) => {
+        const answer = (ok: boolean) => {
           clearTimeout(timer);
           resolve(ok);
-        });
+        };
+        const timer = setTimeout(() => {
+          if (claimAnswers.current.get(quest) === answer) claimAnswers.current.delete(quest);
+          resolve(false);
+        }, CLAIM_WAIT_MS);
+        claimAnswers.current.set(quest, answer);
         send({ t: "claim", quest });
-      }),
+      }).finally(() => claimsOut.current.delete(quest));
+      claimsOut.current.set(quest, asked);
+      return asked;
+    },
     [send],
   );
   useEffect(() => {

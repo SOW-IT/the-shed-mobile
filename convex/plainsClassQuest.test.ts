@@ -83,6 +83,19 @@ describe("class quest mutations", () => {
     await expect(anna.mutation(api.plains.acceptClassQuest, { job: "archer" })).rejects.toThrow(/Josh Kim in The Garden/);
   });
 
+  test("a signed-out caller can't accept the class quest or choose a class", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await seedLevel(t, ANNA, 10);
+    await anna.mutation(api.world.join, {});
+
+    await expect(t.mutation(api.plains.acceptClassQuest, { job: "archer" })).rejects.toThrow(/sign in/);
+    await expect(t.mutation(api.plains.chooseClass, { job: "archer", appVersion: CLASS_MIN_APP_VERSION })).rejects.toThrow(/sign in/);
+    const row = await t.run((ctx) => ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", ANNA)).unique());
+    expect(row?.job).toBeUndefined();
+    expect(row?.classQuest).toBeUndefined();
+  });
+
   test("accept below level 10 is refused", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
