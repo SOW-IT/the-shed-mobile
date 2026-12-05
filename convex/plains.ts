@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
+import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep } from "../shared/plainsFountain";
@@ -106,7 +106,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const stale = visit !== undefined && overtaken(visits, visit.visit);
   const replaced = stale ? { replaced: true } : {};
   const done = visit ? visit.batch : saved.batch;
-  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, ...replaced };
+  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, ...(Object.keys(saved.quests ?? {}).length > 0 ? { quests: saved.quests } : {}), ...replaced };
   const after = acceptClaim(map, saved, claim, now);
   const spoils = { ...saved.spoils };
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
@@ -114,19 +114,13 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
-  const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, now, claim.killedAt);
-  let progress = { level: after.level, exp: after.exp };
-  for (const id of progressed.finished) {
-    await awardQuest(ctx, email, id, QUESTS[id].coins, now);
-    progress = gainExp(progress, questExp(id));
-  }
-  const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(progress.level));
+  const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt);
+  const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(after.level));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
-  const questLevelled = progress.level > after.level;
-  const kept = stale ? {} : claim.died || questLevelled ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
+  const kept = stale ? {} : claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
   const next = {
-    level: progress.level,
-    exp: progress.exp,
+    level: after.level,
+    exp: after.exp,
     kills: saved.kills + after.kills,
     deaths: saved.deaths + (claim.died ? 1 : 0),
     spoils,
@@ -142,7 +136,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   };
   if (row) await ctx.db.patch("plainsProfiles", row._id, next);
   else await ctx.db.insert("plainsProfiles", { email, ...next });
-  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, ...replaced };
+  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...replaced };
 };
 
 const claimArgs = {
@@ -160,7 +154,16 @@ const claimArgs = {
   fled: v.optional(v.boolean()),
 };
 
-const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), replaced: v.optional(v.boolean()) });
+const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()) });
+
+const claimedResult = v.object({
+  level: v.number(),
+  exp: v.number(),
+  coins: v.number(),
+  expGained: v.number(),
+  levelled: v.boolean(),
+  quests: v.record(v.string(), questShown),
+});
 
 const emailOfUser = async (ctx: Ctx, userId: string) => {
   const id = ctx.db.normalizeId("users", userId);
@@ -178,6 +181,37 @@ export const saveFor = internalMutation({
   },
 });
 
+export const claimQuestFor = internalMutation({
+  args: { userId: v.string(), map: v.string(), quest: v.string() },
+  returns: v.union(claimedResult, v.null()),
+  handler: async (ctx, { userId, map, quest }) => {
+    if (!isPlainsMap(map) || !isQuestId(quest) || QUESTS[quest].map !== map) return null;
+    const email = await emailOfUser(ctx, userId);
+    if (!email) return null;
+    const member = await memberByEmail(ctx, email);
+    if (!member || member.place !== map) return null;
+    const row = await profileOf(ctx, email);
+    const had = row?.quests?.[quest];
+    if (!row || !had || !questReady(quest, had)) return null;
+    const now = Date.now();
+    const coins = QUESTS[quest].coins;
+    const expGained = questExp(quest);
+    const before = settledProgress(row);
+    const after = gainExp(before, expGained);
+    const levelled = after.level > before.level;
+    await awardQuest(ctx, email, quest, coins, now);
+    const quests: Record<string, QuestState> = { ...(row.quests ?? {}), [quest]: { ...had, doneAt: now } };
+    await ctx.db.patch("plainsProfiles", row._id, {
+      level: after.level,
+      exp: after.exp,
+      quests,
+      ...(after.level > row.level ? { hp: undefined, restSince: undefined } : {}),
+      savedAt: now,
+    });
+    return { level: after.level, exp: after.exp, coins, expGained, levelled, quests };
+  },
+});
+
 const joinedFields = {
   name: v.string(),
   look: worldLookValidator,
@@ -189,6 +223,7 @@ const joinedFields = {
   potions: v.record(v.string(), v.number()),
   hp: v.number(),
   skills: skillsShown,
+  quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
 };
 
@@ -202,7 +237,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), now) : maxHp(progress.level);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
 };
 
 export const joinFor = internalQuery({

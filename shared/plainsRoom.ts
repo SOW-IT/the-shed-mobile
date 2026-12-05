@@ -4,10 +4,12 @@ import {
   arrivalSpot,
   askCast,
   askDrink,
+  atSignpost,
   AWAY_MS,
   CAST_PHASES,
   gainExp,
   isPlainsMap,
+  isQuestId,
   lockOn,
   maxHp,
   mayTeleport,
@@ -17,6 +19,8 @@ import {
   killTimesAfter,
   pendingAfter,
   potionsDrunk,
+  questReady,
+  QUESTS,
   removeFighter,
   reportTouch,
   saveDue,
@@ -39,6 +43,8 @@ import {
   type MonsterKind,
   type Pending,
   type PlainsMap,
+  type QuestId,
+  type QuestState,
 } from "./plains";
 import { gearSeen, type Equipped } from "./plainsGear";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
@@ -70,8 +76,9 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; visit?: number; visits?: VisitSaved[] };
-export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; replaced?: boolean };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
+export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
+export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
 
 type RoomDeps<Conn> = {
   now: () => number;
@@ -83,6 +90,7 @@ type RoomDeps<Conn> = {
   join: (userId: string) => Promise<Joined | null>;
   admit?: (userId: string) => Promise<Joined | null>;
   save: (userId: string, map: PlainsMap, claim: Claim) => Promise<Saved | "rejected" | null>;
+  claim?: (userId: string, map: PlainsMap, quest: QuestId) => Promise<Claimed | null>;
   seed: () => number;
   wait?: (ms: number) => Promise<void>;
   /** Where the dev room writes swings it didn't land, and why. Production leaves it out. */
@@ -108,6 +116,7 @@ export type ClientMessage =
   | { t: "drink"; potion: string }
   | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; lead?: number; at?: number }
   | { t: "skills" }
+  | { t: "claim"; quest: string }
   | { t: "leave"; fled: boolean }
   | { t: "teleport"; to: string }
   | { t: "ping"; at: number; rewind?: number; lead?: number };
@@ -131,6 +140,7 @@ export type ServerMessage =
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
   | { t: "skills"; skills: Learned }
+  | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   | { t: "teleport"; to: string; ok: boolean };
 
 const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
@@ -154,6 +164,7 @@ type Player = {
   visitFrom: number;
   skillsAt: number;
   skillsDue?: boolean;
+  quests?: Record<string, QuestState>;
   /** When each kill in the batch being built happened, by kind: a quest counts only kills after it was accepted. */
   killedAt: Partial<Record<MonsterKind, number[]>>;
   visit?: number;
@@ -300,6 +311,7 @@ export class PlainsRoom<Conn> {
     } else if (message.t === "skill") {
       if (isSkillId(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
     } else if (message.t === "skills") await this.relearn(conn, player);
+    else if (message.t === "claim") await this.claimQuest(conn, player, message.quest);
     else if (message.t === "teleport") {
       // The room decides, not the phone: refused while a snail hurt you in the last TELEPORT_CALM_MS.
       const fighter = field.fighters[player.id];
@@ -375,7 +387,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
@@ -404,6 +416,55 @@ export class PlainsRoom<Conn> {
     const skills = learnedOf(joined.skills);
     setSkills(this.field, player.id, skills);
     this.deps.send(conn, { t: "skills", skills });
+  }
+
+  private async claimQuest(conn: Conn, player: Player, raw: unknown) {
+    const quest = typeof raw === "string" ? raw : "";
+    const field = this.field;
+    const fighter = field?.fighters[player.id];
+    const claimFn = this.deps.claim;
+    if (!isQuestId(quest) || !field || !fighter || fighter.dead || QUESTS[quest].map !== this.map || !atSignpost(this.map, fighter) || !claimFn) {
+      this.deps.send(conn, { t: "claimed", quest, ok: false });
+      return;
+    }
+    if (player.pending.kills > 0 || player.unsent.length > 0) this.flush(player);
+    const chain = this.savingOf(player.id).then(async () => {
+      if (this.players.get(conn) !== player || !this.field) return;
+      const live = this.field.fighters[player.id];
+      if (!live || live.dead || !atSignpost(this.map, live)) {
+        this.deps.send(conn, { t: "claimed", quest, ok: false });
+        return;
+      }
+      if (player.quests !== undefined && !questReady(quest, player.quests[quest])) {
+        this.deps.send(conn, { t: "claimed", quest, ok: false });
+        return;
+      }
+      const claimed = await claimFn(player.id, this.map, quest).catch(() => null);
+      if (this.players.get(conn) !== player || !this.field) return;
+      if (!claimed) {
+        this.deps.send(conn, { t: "claimed", quest, ok: false });
+        return;
+      }
+      if (claimed.quests) player.quests = claimed.quests;
+      else if (player.quests?.[quest]) player.quests = { ...player.quests, [quest]: { ...player.quests[quest], doneAt: this.deps.now() } };
+      const f = this.field.fighters[player.id];
+      if (f && !f.dead) {
+        const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
+        if (expected.level > f.level) {
+          f.hp = maxHp(expected.level);
+          player.hpSaved = f.hp;
+          this.events.push({ kind: "level", fighter: f.id, level: expected.level });
+        }
+        f.level = expected.level;
+        f.exp = expected.exp;
+      }
+      this.deps.send(conn, { t: "claimed", quest, ok: true, coins: claimed.coins, exp: claimed.expGained, level: claimed.level });
+    });
+    this.saving.set(player.id, chain);
+    void chain.then(() => {
+      if (this.saving.get(player.id) === chain) this.saving.delete(player.id);
+    });
+    await chain;
   }
 
   private replace(userId: string) {
@@ -484,7 +545,7 @@ export class PlainsRoom<Conn> {
       if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }
     this.steps += 1;
-    if (this.steps % BROADCAST_EVERY !== 0 && events.length === 0) return;
+    if (this.steps % BROADCAST_EVERY !== 0 && this.events.length === 0) return;
     const fighters = this.seenFighters(field);
     const monsters = field.monsters.map(seenMonster);
     for (const [conn, to] of this.players) {
@@ -609,6 +670,7 @@ export class PlainsRoom<Conn> {
           return;
         }
         player.bag = bagOf(saved.spoils);
+        if (saved.quests) player.quests = saved.quests;
         const f = this.field?.fighters[player.id];
         if (f && !f.dead) {
           const expected = gainExp(saved, player.unsavedExp + player.pending.exp);

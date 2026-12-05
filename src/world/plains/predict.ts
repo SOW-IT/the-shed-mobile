@@ -125,3 +125,18 @@ export const shownSwingAt = (swing: LocalSwing, server: number | null, now: numb
 
 export const hpWhileDrinking = (shown: Pick<SeenFighter, "hp" | "level" | "dead">, sipping: PotionId | null) =>
   sipping === null || shown.dead ? shown.hp : Math.min(maxHp(shown.level), shown.hp + POTIONS[sipping].amount);
+
+export type AttackFacing = { key: string; heading: number } | null;
+
+export const nextAttackFacing = (
+  held: AttackFacing,
+  attack: { key: string; heading?: number } | null,
+  lockHeading: number | null,
+  fallback: number,
+): { held: AttackFacing; heading: number } => {
+  if (!attack) return { held: null, heading: lockHeading ?? fallback };
+  if (attack.heading !== undefined) return { held: { key: attack.key, heading: attack.heading }, heading: attack.heading };
+  if (lockHeading !== null) return { held: { key: attack.key, heading: lockHeading }, heading: lockHeading };
+  if (held && held.key === attack.key) return { held, heading: held.heading };
+  return { held: null, heading: fallback };
+};

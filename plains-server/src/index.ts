@@ -1,7 +1,7 @@
-import { parseRoomPath, PlainsRoom, type Joined, type Saved, type ServerMessage } from "../../shared/plainsRoom";
+import { parseRoomPath, PlainsRoom, type Claimed, type Joined, type Saved, type ServerMessage } from "../../shared/plainsRoom";
 import { verifyConvexToken, type Jwk } from "../../shared/plainsToken";
 import { signedHeaders } from "../../shared/plainsSignature";
-import type { Claim, PlainsMap } from "../../shared/plains";
+import type { Claim, PlainsMap, QuestId } from "../../shared/plains";
 
 type Socket = {
   accept: () => void;
@@ -72,6 +72,13 @@ const saveFor = async (env: Env, userId: string, map: PlainsMap, claim: Claim): 
   return ((await res.json()) as Saved | null) ?? "rejected";
 };
 
+const claimFor = async (env: Env, userId: string, map: PlainsMap, quest: QuestId): Promise<Claimed | null> => {
+  const res = await signedPost(env, "/plains/claim", { userId, map, quest });
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`claim failed (${res.status})`);
+  return (await res.json()) as Claimed | null;
+};
+
 export class MapRoom {
   private readonly env: Env;
   private room: PlainsRoom<Socket> | null = null;
@@ -107,6 +114,7 @@ export class MapRoom {
       join: (userId) => joinFor(env, userId, map),
       admit: (userId) => admitFor(env, userId, map),
       save: (userId, savedMap, claim: Claim) => saveFor(env, userId, savedMap, claim),
+      claim: (userId, claimedMap, quest: QuestId) => claimFor(env, userId, claimedMap, quest),
       seed: () => Math.floor(Math.random() * 2 ** 31),
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });

@@ -1,4 +1,19 @@
 export const POTIONS_RIGHT = 148;
+export const POTION_RING_SIZE = 36;
+export const POTION_BOTTOM = 22;
+export const ATTACK_SIZE = 82;
+export const ATTACK_EDGE = 24;
+export const ATTACK_BOTTOM = 26;
+export const SKILL_RING_SIZE = 50;
+export const SKILL_BOX_SIZE = SKILL_RING_SIZE + 4;
+export const SKILL_ICON_SIZE = 22;
+export const SKILL_EDGE = 6;
+export const SKILL_RINGS = [
+  { key: "q", right: 92, bottom: 34 },
+  { key: "e", right: 88, bottom: 94 },
+  { key: "r", right: 52, bottom: 142 },
+  { key: "f", right: -6, bottom: 152 },
+] as const;
 /** The potion slot's box, and the Bag's room right of the bars' middle (its left edge is 148 past it). */
 const POTION_ROOM = 44;
 const BAG_ROOM = 148 + 56;

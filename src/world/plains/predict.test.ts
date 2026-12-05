@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, TREE_TRUNK, TREES } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
+import { heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -268,5 +268,42 @@ describe("a small correction melts away under your feet", () => {
     let own: Own = { ...startOwn(fighter({}), 0), fix: { x: 1.4, z: 0 } };
     for (let at = 16; at <= 2000; at += 16) own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, at);
     expect(own.fix.x).toBeLessThan(0.05);
+  });
+});
+
+describe("auto-lock facing after a kill", () => {
+  test("a sword swing started facing a locked monster holds that heading when the monster dies mid swing, then turns to the stick after", () => {
+    let held: AttackFacing = null;
+    const start = nextAttackFacing(held, { key: "swing:1000" }, Math.PI / 2, -Math.PI / 2);
+    held = start.held;
+    expect(start.heading).toBeCloseTo(Math.PI / 2);
+    const midKill = nextAttackFacing(held, { key: "swing:1000" }, null, -Math.PI / 2);
+    held = midKill.held;
+    expect(midKill.heading).toBeCloseTo(Math.PI / 2);
+    const ended = nextAttackFacing(held, null, null, -Math.PI / 2);
+    expect(ended.held).toBeNull();
+    expect(ended.heading).toBeCloseTo(-Math.PI / 2);
+  });
+
+  test("chaining into the next swing after the kill turns to the stick heading immediately", () => {
+    const start = nextAttackFacing(null, { key: "swing:1000" }, Math.PI / 2, -Math.PI / 2);
+    const nextSwing = nextAttackFacing(start.held, { key: "swing:1800" }, null, -Math.PI / 2);
+    expect(nextSwing.held).toBeNull();
+    expect(nextSwing.heading).toBeCloseTo(-Math.PI / 2);
+  });
+
+  test("an unlocked sword swing follows the stick immediately", () => {
+    const start = nextAttackFacing(null, { key: "swing:1000" }, null, 0);
+    const turned = nextAttackFacing(start.held, { key: "swing:1000" }, null, -Math.PI / 2);
+    expect(turned.heading).toBeCloseTo(-Math.PI / 2);
+  });
+
+  test("heavy and pierce hold their cast heading through the animation even after the target dies", () => {
+    const heavy = nextAttackFacing(null, { key: "heavy:1000", heading: 1.2 }, null, -1.5);
+    expect(heavy.heading).toBeCloseTo(1.2);
+    const pierce = nextAttackFacing(null, { key: "pierce:2000", heading: 0.8 }, null, -1.5);
+    expect(pierce.heading).toBeCloseTo(0.8);
+    const after = nextAttackFacing(pierce.held, null, null, -1.5);
+    expect(after.heading).toBeCloseTo(-1.5);
   });
 });

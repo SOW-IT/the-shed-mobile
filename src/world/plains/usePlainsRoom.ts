@@ -33,13 +33,14 @@ import {
   type MonsterKind,
   type Push,
   type PlainsMap,
+  type QuestId,
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
 import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own, type Press } from "./predict";
+import { heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { behindFor, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -52,6 +53,8 @@ import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, w
 
 const EFFECT_MS = 1600;
 const LEAVE_WAIT_MS = 2000;
+const CLAIM_WAIT_MS = 5000;
+const CLAIM_LEVEL_DELAY_MS = 600;
 const STICK_ANGLES = 32;
 const STICK_LEVELS = 4;
 const PING_MS = 1000;
@@ -76,6 +79,7 @@ export type Effect =
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
+  | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: "dash" | "pierce"; from: { x: number; z: number }; to: { x: number; z: number }; at: number };
 
 export type SkillsView = { learned: Learned; readyAt: Partial<Record<SkillId, number>>; charging: number | null };
@@ -100,6 +104,7 @@ type PlainsRoomState = {
   pressSkill: (skill: SkillId) => void;
   releaseSkill: (skill: SkillId, drop?: boolean) => void;
   relearn: () => void;
+  claimQuest: (quest: QuestId) => Promise<boolean>;
   flush: () => Promise<void>;
   attacked: () => boolean;
   teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline">;
@@ -142,6 +147,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   /** Local time a snail last hurt you, for the map's "you're being attacked" notice before asking the room. */
   const hurtAt = useRef<number | null>(null);
   const teleportAnswer = useRef<((ok: boolean) => void) | null>(null);
+  const claimAnswers = useRef<Map<string, (ok: boolean) => void>>(new Map());
   const stopWalkRef = useRef(false);
   const lockRef = useRef<{ monster: number | null; at: number } | null>(null);
   const drinkRef = useRef<{ potion: PotionId; at: number } | null>(null);
@@ -215,6 +221,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let readyAt: Partial<Record<SkillId, number>> = {};
     let localCast: Cast | null = null;
     let localCharge: number | null = null;
+    let attackFacing: AttackFacing = null;
+    let claimLevelAfter = 0;
     const id = () => nextId++;
     const outbound = laggedLine();
     const inbound = laggedLine();
@@ -277,7 +285,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
       }
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
-      effects = [...effects, ...effectsOf(events, me, where, id, effectAt).map((e) => (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of) ? { ...e, ...midKnock.get(e.of) } : e))];
+      effects = [
+        ...effects,
+        ...effectsOf(events, me, where, id, effectAt).map((e) => {
+          if (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of)) return { ...e, ...midKnock.get(e.of) };
+          if (e.kind === "levelup" && e.fighter === me && claimLevelAfter > effectAt) return { ...e, at: claimLevelAfter };
+          return e;
+        }),
+      ];
       midKnock.clear();
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
@@ -394,7 +409,21 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const lockedOn = lockRef.current ? lockRef.current.monster : seenMe.lockedOn;
       const lockTarget = lockedOn === null || seenMe.dead ? undefined : shownMonsters.find((m) => m.id === lockedOn);
       const shown = shownOwn(own, seenMe);
-      const facing = heavyNow ? heavyNow.heading : lockTarget && Math.hypot(lockTarget.x - shown.x, lockTarget.z - shown.z) > 1e-3 ? Math.atan2(lockTarget.x - shown.x, lockTarget.z - shown.z) : shown.heading;
+      // Your own heavy blow and Pierce draw from the phone's cast, so the thrust shows for you at once too (Greptile on #771).
+      const pierceNow = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS ? localCast : null;
+      const castNow = heavyNow ?? pierceNow;
+      const lockHeading = lockTarget && Math.hypot(lockTarget.x - shown.x, lockTarget.z - shown.z) > 1e-3 ? Math.atan2(lockTarget.x - shown.x, lockTarget.z - shown.z) : null;
+      if (lockHeading !== null && !sentStick.current && !seenMe.dead) own = { ...own, heading: lockHeading };
+      const activeAttack = seenMe.dead
+        ? null
+        : castNow
+          ? { key: `${castNow.skill}:${castNow.at}`, heading: castNow.heading }
+          : swingAt !== null && now < swingAt + SWING_MS
+            ? { key: `swing:${swingAt}` }
+            : null;
+      const faced = nextAttackFacing(attackFacing, activeAttack, lockHeading, seenMe.dead ? shown.heading : own.heading);
+      attackFacing = faced.held;
+      const facing = faced.heading;
       aimFrom = { x: shown.x, z: shown.z, heading: facing };
       const guardUntil = Math.max(localGuard, newest.guardUntil);
       const stopped = stopFrom && stopFrom.swing === swingAt ? Math.min(HIT_STOP_MS, Math.max(0, now - stopFrom.at)) : 0;
@@ -403,9 +432,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const sipping = drinkRef.current;
       const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
       hpRef.current = { hp, top: maxHp(shown.level), dead: shown.dead };
-      // Your own heavy blow and Pierce draw from the phone's cast, so the thrust shows for you at once too (Greptile on #771).
-      const pierceNow = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS ? localCast : null;
-      const castNow = heavyNow ?? pierceNow;
       const shownCast = castNow ? { skill: castNow.skill, at: castNow.at, heading: castNow.heading } : null;
       const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge };
       const held = heldRef.current;
@@ -558,6 +584,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           setStatus("denied");
         } else if (message.t === "skills") {
           learned = message.skills;
+        } else if (message.t === "claimed") {
+          const answer = claimAnswers.current.get(message.quest);
+          claimAnswers.current.delete(message.quest);
+          if (message.ok) {
+            const now = local + (shownAhead ?? ahead ?? 0);
+            effects = [...effects, { id: id(), kind: "claimReward", coins: message.coins ?? 0, exp: message.exp ?? 0, at: now }];
+            claimLevelAfter = now + CLAIM_LEVEL_DELAY_MS;
+          }
+          answer?.(message.ok);
         } else if (message.t === "pong") {
           if (message.at >= pingsFrom) roundTrips = [...roundTrips, local - message.at].slice(-ROUND_TRIPS);
         } else if (message.t === "teleport") {
@@ -616,6 +651,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const done = leaving.current;
         leaving.current = null;
         done?.();
+        for (const answer of claimAnswers.current.values()) answer(false);
+        claimAnswers.current.clear();
         if (closed) return;
         if (reason === "replaced") {
           closed = true;
@@ -645,6 +682,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         readyAt = {};
         localCast = null;
         localCharge = null;
+        attackFacing = null;
+        claimLevelAfter = 0;
         lastShown = new Map();
         lungeUntil = 0;
         freshAt = null;
@@ -766,6 +805,23 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     if (skill === "pierce") asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];
   }, []);
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
+  const claimQuest = useCallback(
+    (quest: QuestId) =>
+      new Promise<boolean>((resolve) => {
+        const ws = socket.current;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return resolve(false);
+        const timer = setTimeout(() => {
+          claimAnswers.current.delete(quest);
+          resolve(false);
+        }, CLAIM_WAIT_MS);
+        claimAnswers.current.set(quest, (ok) => {
+          clearTimeout(timer);
+          resolve(ok);
+        });
+        send({ t: "claim", quest });
+      }),
+    [send],
+  );
   useEffect(() => {
     const watch = AppState.addEventListener("change", (state) => {
       if (state !== "active") asksRef.current = pausedAsks(asksRef.current, Date.now());
@@ -826,5 +882,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, flush, attacked, teleport };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, claimQuest, flush, attacked, teleport };
 };

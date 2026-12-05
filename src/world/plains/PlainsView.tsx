@@ -4,8 +4,9 @@ import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type Imag
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
+import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsOf, type SkillId } from "@shared/plainsSkills";
-import { expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, KNOCK_MS, PIERCE_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questExp, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, KNOCK_MS, PIERCE_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
@@ -27,7 +28,7 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
-import { LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, type ButtonRow } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, POTIONS_RIGHT, potionsLifted, SKILL_BOX_SIZE, SKILL_EDGE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow } from "./hudLayout";
 import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
 import { everyMs, sameEntries, useFrame, type Frames } from "./frames";
@@ -70,6 +71,7 @@ const CORPSE_MS = 700;
 const MONSTER_REACH = 1;
 const MONSTER_TALL = 2.2;
 const EXP_FEED_MS = 1500;
+const CLAIM_REWARD_MS = 1400;
 
 type Props = {
   map: PlainsMap;
@@ -204,7 +206,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   };
   const minimap = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
   const sign = PLAINS[map].signpost;
-  const signMark: QuestMark = sign && progress ? questMark(progress.quests ?? {}, sign.quests) : null;
+  const signMark: QuestMark = sign && progress ? questMark(progress.quests ?? {}, sign.quests, game.kills.unsavedBy) : null;
   const rightEdge = Platform.OS === "ios" ? (insets.right + ATTACK_EDGE) / 2 : insets.right + ATTACK_EDGE;
   useEffect(() => {
     flushRef.current = flush;
@@ -600,7 +602,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         <Text style={styles.bagCount}>{bag}</Text>
       </TapBox>
 
-      <View pointerEvents="box-none" style={[styles.potions, { right: POTIONS_RIGHT + rightEdge, bottom: (potionsLifted(size.width, rightEdge) ? POTIONS_LIFT : 0) + 22 + insets.bottom }]} testID="plains-potions">
+      <View pointerEvents="box-none" style={[styles.potions, { right: POTIONS_RIGHT + rightEdge, bottom: (potionsLifted(size.width, rightEdge) ? POTIONS_LIFT : 0) + POTION_BOTTOM + insets.bottom }]} testID="plains-potions">
         {/* A gesture beside the joystick's, like the attack button, so you can drink while walking (Daniel, 4 Dec). */}
         <GestureDetector gesture={potionTap}>
           <View
@@ -643,7 +645,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
               testID={`plains-skill-${spot.key}`}
             >
               <View style={[styles.skillRing, skillHeld === spot.key ? styles.skillRingHeld : null]}>
-                {skill ? <Ionicons name={SKILL_ICONS[skill]} size={18} color={hud.card} /> : null}
+                {skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
                 {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
                 {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spot.key.toUpperCase()}</Text> : null}
               </View>
@@ -653,7 +655,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       })}
       <GestureDetector gesture={attack}>
         <View
-          style={[styles.attack, { right: rightEdge, bottom: 26 + insets.bottom }]}
+          style={[styles.attack, { right: rightEdge, bottom: ATTACK_BOTTOM + insets.bottom }]}
           accessible
           accessibilityRole="button"
           accessibilityLabel="Attack"
@@ -701,7 +703,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={potions} hpNow={joined ? hp : undefined} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
       {fighterOpen ? <TappedFighter frames={frames} id={fighterOpen} onProfile={(memberId, name) => { setFighterOpen(null); onProfile?.(memberId, name); }} onClose={() => setFighterOpen(null)} /> : null}
-      {questsOpen ? <QuestCard intro={false} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} acceptIn={map} onClose={() => setQuestsOpen(null)} /> : null}
+      {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
@@ -743,13 +745,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   );
 };
 
-const SKILL_RINGS = [
-  { key: "q", right: 92, bottom: 30 },
-  { key: "e", right: 86, bottom: 82 },
-  { key: "r", right: 46, bottom: 120 },
-  { key: "f", right: -4, bottom: 130 },
-];
-const SKILL_KEYS = SKILL_RINGS.map((spot) => spot.key);
+const SKILL_KEYS: readonly string[] = SKILL_RINGS.map((spot) => spot.key);
 
 const COOLDOWN_STEP_MS = 50;
 
@@ -757,7 +753,7 @@ const SkillCooldown = ({ skill, frames }: { skill: SkillId; frames: Frames<Field
   const level = useFrame(frames, (view) => (view ? skillLevel(view.skills.learned, skill) : 0));
   const left = useFrame(frames, (view) => (view ? Math.max(0, Math.ceil(((view.skills.readyAt[skill] ?? 0) - view.now) / COOLDOWN_STEP_MS) * COOLDOWN_STEP_MS) : 0));
   if (level < 1 || left <= 0) return null;
-  return <CooldownPie size={40} share={left / cooldownOf(skill, level)} seconds={Math.ceil(left / 1000)} />;
+  return <CooldownPie size={SKILL_RING_SIZE} share={left / cooldownOf(skill, level)} seconds={Math.ceil(left / 1000)} />;
 };
 const TRACKER_MS = 6000;
 const TRACKER_STEP_MS = 250;
@@ -774,7 +770,7 @@ const QuestTracker = ({ frames, kills, quests, top, right }: { frames: Frames<Fi
     const saved = quests?.[id];
     const done = questProgress(id, saved, kills.unsavedBy);
     if (done === null || (saved?.doneAt !== undefined && shownAt - saved.doneAt > TRACKER_MS)) return [];
-    return [{ id, kills: done }];
+    return [{ id, kills: done, claimed: saved?.doneAt !== undefined }];
   });
   if (tracked.length === 0) return null;
   return (
@@ -785,7 +781,7 @@ const QuestTracker = ({ frames, kills, quests, top, right }: { frames: Frames<Fi
             {QUESTS[quest.id].title}
           </Text>
           <Text style={styles.trackerCount} testID={`plains-quest-tracker-${quest.id}`}>
-            {progressTotal(quest.kills) >= questCount(quest.id) ? `Done! +${QUESTS[quest.id].coins} coins, +${questExp(quest.id)} EXP` : questProgressText(quest.id, quest.kills)}
+            {quest.claimed ? "Claimed" : progressTotal(quest.kills) >= questCount(quest.id) ? "Ready, return to the signpost" : questProgressText(quest.id, quest.kills)}
           </Text>
         </View>
       ))}
@@ -818,10 +814,6 @@ const FieldStage = ({ frames, size, bottomClear, map, look, mark, buttons }: { f
     </>
   );
 };
-const ATTACK_EDGE = 24;
-
-const SKILL_EDGE = 6;
-
 const SIGN_TAP = 0.9;
 const SIGN_TAP_MIN = 22;
 
@@ -932,7 +924,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
           const label = portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam) ? portalLabelAt(cam, portal, buttons) : null;
           return <PortalView key={`portal-${portal.to}`} cam={flat} portal={portal} labelLeft={label ? grained(label.left - shift.x) : null} labelTop={label ? grained(label.top - shift.y) : null} />;
         })}
-        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" ? stepped(now, ART_STEP_MS) : 0} /> : null}
+        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(now, ART_STEP_MS) : 0} /> : null}
         {TREES.map((tree) => (inView(cam, tree, TREE_REACH, TREE_TALL) ? <Tree key={`tree-${tree.id}`} cam={flat} at={tree} fade={treeFade(flat, tree, near)} /> : null))}
         <Plants cam={flat} sight={sight} now={now} />
         {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
@@ -1031,6 +1023,25 @@ const sameCardFighter = (a: SeenFighter | null, b: SeenFighter | null) =>
 const TappedFighter = ({ frames, id, onProfile, onClose }: { frames: Frames<FieldView>; id: string; onProfile: (memberId: Id<"worldMembers">, name: string) => void; onClose: () => void }) => {
   const fighter = useFrame(frames, (view) => view?.others.find((f) => f.id === id) ?? null, sameCardFighter);
   return fighter ? <FighterCard fighter={fighter} onProfile={onProfile} onClose={onClose} /> : null;
+};
+
+const PlainsQuestCard = ({
+  frames,
+  map,
+  maps,
+  unsavedKills,
+  onClaim,
+  onClose,
+}: {
+  frames: Frames<FieldView>;
+  map: PlainsMap;
+  maps: readonly PlainsMap[] | null;
+  unsavedKills: KillCount["unsavedBy"];
+  onClaim: (quest: QuestId) => Promise<boolean>;
+  onClose: () => void;
+}) => {
+  const nearSign = useFrame(frames, (view) => view !== null && !view.me.dead && atSignpost(map, view.me));
+  return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
 };
 
 const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, hp, ring }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; hp: number; ring: number | null }) {
@@ -1386,8 +1397,22 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         if (e.kind === "trail") return age > TRAIL_MS ? null : <SkillTrail key={e.id} cam={cam} from={e.from} to={e.to} age={age} skill={e.skill} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
-          if (!who || age > LEVEL_UP_MS) return null;
+          if (!who || age < 0 || age > LEVEL_UP_MS) return null;
           return <LevelUpBurst key={e.id} cam={cam} at={who} level={e.level} age={age} />;
+        }
+        if (e.kind === "claimReward") {
+          if (age < 0 || age > CLAIM_REWARD_MS) return null;
+          const rise = (age / CLAIM_REWARD_MS) * 38;
+          const fade = Math.min(1, 2.5 * (1 - age / CLAIM_REWARD_MS));
+          return (
+            <View key={e.id} pointerEvents="none" style={[styles.claimReward, { left: head.x - 100, top: head.y - 46 - rise, opacity: fade }]} testID="plains-claim-reward">
+              <View style={styles.claimCoinsRow}>
+                <GoldCoin size={18} />
+                <Text style={styles.claimCoins}>{`+${e.coins} coins`}</Text>
+              </View>
+              <Text style={styles.claimExp}>{`+${e.exp} EXP`}</Text>
+            </View>
+          );
         }
         if (e.kind === "exp") {
           if (age > EXP_FEED_MS) return null;
@@ -1563,29 +1588,29 @@ const styles = StyleSheet.create({
   bag: { height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
   potions: { position: "absolute", gap: 8 },
-  potionRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  potionRing: { width: POTION_RING_SIZE, height: POTION_RING_SIZE, borderRadius: POTION_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   dimmed: { opacity: 0.45 },
   potionWait: { borderColor: colours.well },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   drinkRing: { position: "absolute", borderWidth: 3, borderColor: colours.potions["red-potion"], backgroundColor: colours.drinkGlow },
   drinkSpark: { position: "absolute", backgroundColor: colours.potions["red-potion"] },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
-  skillBox: { position: "absolute", width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  skillBox: { position: "absolute", width: SKILL_BOX_SIZE, height: SKILL_BOX_SIZE, alignItems: "center", justifyContent: "center" },
   // A filled ring's key sits in a pill outside its top-left edge, readable at 1x (Plains QA on #762).
   skillKeyCorner: { position: "absolute", left: -7, top: -7, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, fontSize: 11, textAlign: "center", opacity: 1 },
   badge: { position: "absolute", top: -4, right: -4, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, overflow: "hidden", backgroundColor: colours.hp, color: hud.card, fontSize: 11, fontWeight: "900", textAlign: "center" },
-  skillRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  skillRing: { width: SKILL_RING_SIZE, height: SKILL_RING_SIZE, borderRadius: SKILL_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
-  skillKey: { color: hud.card, fontSize: 13, fontWeight: "800", opacity: 0.85 },
+  skillKey: { color: hud.card, fontSize: 15, fontWeight: "800", opacity: 0.85 },
   tracker: { position: "absolute", gap: 6, padding: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, minWidth: 160 },
   trackerRow: { gap: 2 },
   trackerTitle: { color: hud.card, fontSize: 12, fontWeight: "800" },
   trackerCount: { color: hud.card, fontSize: 13 },
   attack: {
     position: "absolute",
-    width: 82,
-    height: 82,
-    borderRadius: 41,
+    width: ATTACK_SIZE,
+    height: ATTACK_SIZE,
+    borderRadius: ATTACK_SIZE / 2,
     backgroundColor: colours.attack,
     borderWidth: 2,
     borderColor: colours.rim,
@@ -1618,6 +1643,10 @@ const styles = StyleSheet.create({
   monsterFill: { height: "100%", backgroundColor: colours.hp },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   damageMine: { color: colours.hurt },
+  claimReward: { position: "absolute", width: 200, alignItems: "center", gap: 2 },
+  claimCoinsRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
+  claimCoins: { color: colours.markGold, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
+  claimExp: { color: colours.exp, fontSize: 19, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   floatLabel: { position: "absolute", width: 200, textAlign: "center", color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
   expOver: { position: "absolute", width: 100, textAlign: "center", color: colours.exp, fontSize: 15, fontWeight: "900", ...textShadow },
   chat: { position: "absolute" },

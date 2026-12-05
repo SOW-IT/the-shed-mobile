@@ -270,16 +270,16 @@ and portals.
 
 **Quest**:
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
-has a first quest and a **follow-up** that opens once the first is done,
-asking for twice the kills for three times the coins. A quest pays SOW coins
-and some EXP once, when the save that finishes it reaches Convex.
+has a first quest and a **follow-up** that opens once the earlier one is
+claimed, asking for more kills for better coins and EXP. Reaching the kill goal
+makes the quest ready; stand at that map's signpost and claim it to receive its
+SOW coins and EXP once.
 _Avoid_: mission, task (in copy)
 
 **Signpost**:
-The post by the portal into a map that holds that map's quests: the
-Garden's for The Plains 1, and one inside each map for the next. A gold "!"
-over it means a quest there can be accepted; a grey one, that you have one
-going.
+The post near where you arrive in a map that holds that map's quests. A gold
+"!" over it means a quest there can be accepted; a grey one, that you have one
+going; a bouncing gold "!", that a quest there is ready to claim.
 _Avoid_: notice, quest board
 
 **Level up**:

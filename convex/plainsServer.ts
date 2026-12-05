@@ -75,3 +75,11 @@ export const milestone = httpAction(async (ctx, req) => {
       ...(hp === undefined ? {} : { hp }),
       died, fled: fled === true }));
 });
+
+export const claim = httpAction(async (ctx, req) => {
+  const body = await signedBody(req);
+  if (!body) return json({ error: "unsigned" }, 401);
+  const { userId, map, quest } = body;
+  if (typeof userId !== "string" || typeof map !== "string" || typeof quest !== "string") return json({ error: "bad request" }, 400);
+  return json(await ctx.runMutation(internal.plains.claimQuestFor, { userId, map, quest }));
+});

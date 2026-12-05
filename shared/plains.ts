@@ -294,6 +294,7 @@ export const arrivalSpot = (map: PlainsMap, from: unknown): Spot => {
 };
 
 const PORTAL_REACH = 0.8;
+export const SIGNPOST_REACH = 2;
 
 export const dealtMultiplier = (level: number, monsterLevel: number) => Math.max(0.2, 1 - 0.1 * Math.max(0, monsterLevel - level));
 export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.15 * Math.max(0, monsterLevel - level);
@@ -363,6 +364,7 @@ export type Fighter = {
   drinking: PotionId | null;
   guardUntil: number;
   lockedOn: number | null;
+  facingHold: number | null;
   autoLock: boolean;
   push: Push | null;
   portalSince: number | null;
@@ -594,6 +596,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   drinking: null,
   guardUntil: now,
   lockedOn: null,
+  facingHold: null,
   autoLock: true,
   push: null,
   portalSince: null,
@@ -684,7 +687,10 @@ export const setAway = (field: Field, id: string, away: boolean) => {
   f.input.walkTo = null;
   f.pressedAt = null;
   f.walking = false;
-  if (f.swingAt !== null && !f.swingLanded) f.swingAt = null;
+  if (f.swingAt !== null && !f.swingLanded) {
+    f.swingAt = null;
+    if (f.cast === null) f.facingHold = null;
+  }
 };
 
 /**
@@ -813,18 +819,19 @@ const moveFighter = (f: Fighter, dt: number) => {
     f.walking = false;
     return;
   }
+  const held = f.facingHold;
   const { stick, walkTo } = f.input;
   const tilt = stick ? Math.hypot(stick.x, stick.z) : 0;
   const push = Math.min(1, tilt);
   if (f.swingAt !== null || f.charging !== null || f.cast?.skill === "heavy") {
     f.walking = false;
-    if (stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
+    if (held === null && stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
   }
   const walked = stick ? walkStep(f, stick, dt) : null;
   if (stick && walked) {
     f.input.walkTo = null;
-    f.heading = Math.atan2(stick.x, stick.z);
+    if (held === null) f.heading = Math.atan2(stick.x, stick.z);
     f.x = walked.x;
     f.z = walked.z;
     f.walking = true;
@@ -832,6 +839,7 @@ const moveFighter = (f: Fighter, dt: number) => {
   }
   if (walkTo) {
     const arrived = moveToward(f, inBounds(walkTo), WALK_SPEED * dt);
+    if (held !== null) f.heading = held;
     f.walking = !arrived;
     if (arrived) f.input.walkTo = null;
     return;
@@ -871,7 +879,18 @@ const faceLock = (field: Field, f: Fighter) => {
     f.lockedOn = null;
     return;
   }
-  if (Math.hypot(target.x - f.x, target.z - f.z) > 1e-6) f.heading = Math.atan2(target.x - f.x, target.z - f.z);
+  if (f.cast && (f.cast.skill === "heavy" || f.cast.skill === "pierce")) return;
+  if (Math.hypot(target.x - f.x, target.z - f.z) > 1e-6) {
+    f.heading = Math.atan2(target.x - f.x, target.z - f.z);
+    if (f.swingAt !== null) f.facingHold = f.heading;
+  }
+};
+
+const releaseFacingHold = (f: Fighter) => {
+  if (f.facingHold === null) return;
+  f.facingHold = null;
+  const stick = f.input.stick;
+  if (stick && Math.hypot(stick.x, stick.z) > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
 };
 
 type SwingTargetable = Pick<Monster, "id" | "x" | "z" | "bornAt">;
@@ -1004,6 +1023,7 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk, level: number, events
   }
   const heading = aimHeading(ask.aim, f.heading);
   f.heading = heading;
+  f.facingHold = ask.skill === "dash" ? null : heading;
   f.swingAt = null;
   f.input.walkTo = null;
   f.readyAt[ask.skill] = at + cooldownOf(ask.skill, level);
@@ -1038,7 +1058,10 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     f.cast.landed = true;
     landHeavy(field, f, f.cast, events);
   }
-  if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) f.cast = null;
+  if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
+    f.cast = null;
+    if (f.swingAt === null) releaseFacingHold(f);
+  }
   let waiting: CastAsk[] = [];
   for (const ask of f.asks) {
     if (ask.phase === "cancel") {
@@ -1065,7 +1088,10 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
 
 const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.dead) return;
-  if (f.swingAt !== null && field.now - f.swingAt >= SWING_MS) f.swingAt = null;
+  if (f.swingAt !== null && field.now - f.swingAt >= SWING_MS) {
+    f.swingAt = null;
+    if (f.cast === null) releaseFacingHold(f);
+  }
   const pressed = f.pressedAt !== null && field.now - f.pressedAt <= PRESS_KEEP_MS + PRESS_SLACK_MS;
   if (!pressed) f.pressedAt = null;
   if (f.swingAt === null && f.cast === null && f.charging === null && (f.input.attack || pressed) && field.now >= f.nextSwingAt) {
@@ -1073,6 +1099,7 @@ const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
     f.swingAt = field.now;
     f.swingLanded = false;
     f.swingFrom = swingFromAim(field, f);
+    f.facingHold = f.lockedOn !== null ? f.heading : null;
     f.nextSwingAt = field.now + SWING_MS;
   }
   if (f.swingAt === null) return;
@@ -1103,6 +1130,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.walking = false;
   f.swingAt = null;
   f.lockedOn = null;
+  f.facingHold = null;
   f.portalSince = null;
   f.push = null;
   f.input = { stick: null, walkTo: null, attack: false };
@@ -1276,6 +1304,11 @@ export const advance = (field: Field, until: number): FieldEvent[] => {
 
 export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((p) => Math.hypot(p.x - at.x, p.z - at.z) < PORTAL_REACH) ?? null;
 
+export const atSignpost = (map: PlainsMap, at: Spot) => {
+  const sign = PLAINS[map].signpost;
+  return sign !== undefined && Math.hypot(sign.x - at.x, sign.z - at.z) <= SIGNPOST_REACH;
+};
+
 export type Kills = Partial<Record<MonsterKind, number>>;
 export type KillTimes = Partial<Record<MonsterKind, number[]>>;
 export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean };
@@ -1416,9 +1449,16 @@ export const questOpen = (id: QuestId, quests: Quests) => {
   return before === null || quests[before]?.doneAt !== undefined;
 };
 
-export type QuestMark = "gold" | "grey" | null;
+export type QuestMark = "gold" | "ready" | "grey" | null;
 
-export const questMark = (quests: Quests, map: PlainsMap): QuestMark => {
+export const questReady = (id: QuestId, saved: QuestState | undefined, unsaved: Kills = {}) => {
+  if (!saved || saved.doneAt !== undefined) return false;
+  const progress = questProgress(id, saved, unsaved);
+  return progress !== null && questTargets(id).every(([kind, count]) => (progress[kind] ?? 0) >= count);
+};
+
+export const questMark = (quests: Quests, map: PlainsMap, unsaved: Kills = {}): QuestMark => {
+  for (const id of questsOn(map)) if (questReady(id, quests[id], unsaved)) return "ready";
   for (const id of questsOn(map)) {
     const quest = quests[id];
     if (!quest) return questOpen(id, quests) ? "gold" : null;
@@ -1453,13 +1493,13 @@ export const questProgressText = (id: QuestId, progress: Kills) =>
  * (rooms since #764), only those after the quest was accepted count, so kills
  * waiting in the room's batch when you accept don't finish it (Greptile on #764).
  */
-export const questsAfterKills = (quests: Quests, killsBy: Kills, now: number, killedAt?: KillTimes) => {
+export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: KillTimes) => {
   const next: Quests = { ...quests };
-  const finished: QuestId[] = [];
+  const ready: QuestId[] = [];
   for (const id of QUEST_IDS) {
     const quest = next[id];
     const targets = questTargets(id);
-    if (!quest || quest.doneAt !== undefined) continue;
+    if (!quest || quest.doneAt !== undefined || questReady(id, quest)) continue;
     const since = quest.acceptedAt;
     const counts = (kind: MonsterKind) => {
       const all = Math.max(0, killsBy[kind] ?? 0);
@@ -1472,9 +1512,8 @@ export const questsAfterKills = (quests: Quests, killsBy: Kills, now: number, ki
     for (const [kind, count] of targets) progress[kind] = Math.min(count, (had[kind] ?? 0) + counts(kind));
     const total = progressTotal(progress);
     const done = targets.every(([kind, count]) => (progress[kind] ?? 0) >= count);
-    const counted: QuestState = { ...quest, kills: total, ...(targets.length > 1 ? { killsBy: progress } : {}) };
-    next[id] = done ? { ...counted, doneAt: now } : counted;
-    if (done) finished.push(id);
+    next[id] = { ...quest, kills: total, ...(targets.length > 1 ? { killsBy: progress } : {}) };
+    if (done) ready.push(id);
   }
-  return { quests: next, finished };
+  return { quests: next, ready };
 };
