@@ -38,7 +38,14 @@ mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.fountain-aura-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
-const email = person(FOUNTAIN_PEOPLE[run % FOUNTAIN_PEOPLE.length]).email;
+// The fountain leaves a player full, and nothing outside the Plains lowers HP again, so this check can't put
+// its player back as it found them. The seed has one short player a run: a run past them says so plainly,
+// rather than timing out on a full player (CodeRabbit on #775).
+if (run >= FOUNTAIN_PEOPLE.length) {
+  console.log(`✘ run ${run + 1}: the seed has ${FOUNTAIN_PEOPLE.length} players short of full HP, one a run, and they're all full now. Seed again for more runs.`);
+  process.exit(1);
+}
+const email = person(FOUNTAIN_PEOPLE[run]).email;
 console.log(`run ${run + 1}: ${email}`);
 
 const browser = await chromium.launch();

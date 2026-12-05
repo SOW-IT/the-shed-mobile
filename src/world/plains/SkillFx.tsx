@@ -75,7 +75,7 @@ const portalShare = (since: number, now: number) => Math.min(1, Math.max(0, (now
  * and a column of light behind the body that climbs as the bar fills, with a bright ring at its top and a few
  * sparks rising inside it. Drawn from the room's portalSince, so everyone sees anyone about to travel, and it goes
  * the moment they step off. Behind the body: the ring in front is an outline, so nothing hides the HP bars or
- * numbers. With Reduce Motion the sparks stay still.
+ * numbers. With Reduce Motion there are no sparks; the column still rises with the bar, as the bar fills.
  */
 export const PortalAura = ({ cam, since, now }: { cam: PlainsCamera; since: number; now: number }) => {
   const still = useReducedMotion();
@@ -89,8 +89,8 @@ export const PortalAura = ({ cam, since, now }: { cam: PlainsCamera; since: numb
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-portal-aura">
       <View style={[styles.portalGround, { left: -ground / 2, top: -ground * 0.2, width: ground, height: ground * 0.4, borderRadius: ground, opacity: 0.35 + 0.45 * share }]} />
       <View style={[styles.portalColumn, { left: -wide / 2, top: -tall, width: wide, height: tall + 0.12 * k, borderTopLeftRadius: wide / 2, borderTopRightRadius: wide / 2, opacity: 0.35 + 0.4 * share }]} />
-      {Array.from({ length: SPARKS }, (_, n) => {
-        const phase = still ? (n + 0.5) / SPARKS : (now / 700 + n / SPARKS) % 1;
+      {(still ? [] : Array.from({ length: SPARKS }, (_, n) => n)).map((n) => {
+        const phase = (now / 700 + n / SPARKS) % 1;
         const size = 0.09 * k;
         return (
           <View
