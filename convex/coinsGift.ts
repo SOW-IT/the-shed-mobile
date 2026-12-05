@@ -19,16 +19,18 @@ const GIFT_BATCH = 100;
 
 /**
  * Whether a wallet already started with today's START_COINS: one made after
- * the deploy that raised it to 150, which is the gift already. A wallet's
- * first ledger row is its "start" row (`ensureWallet` writes the two
- * together), and wallets from before the raise started with 50 or 100.
+ * the deploy that raised it to 150, which is the gift already. Wallets from
+ * before the raise started with 50 or 100. The "start" row is found by its
+ * kind, not taken as the wallet's first row: `plains.sellSpoils` writes its
+ * rows before `ensureWallet` writes the start row, at the same time. A start
+ * row has no board, so the board-and-kind index finds it.
  */
 const startedAtCurrent = async (ctx: MutationCtx, wallet: Doc<"worldWallets">) => {
-  const first = await ctx.db
+  const start = await ctx.db
     .query("coinLedger")
-    .withIndex("by_email_and_at", (q) => q.eq("email", wallet.email))
+    .withIndex("by_email_and_board_and_kind", (q) => q.eq("email", wallet.email).eq("board", undefined).eq("kind", "start"))
     .first();
-  return first?.kind === "start" && first.delta >= START_COINS;
+  return start !== null && start.delta >= START_COINS;
 };
 
 /**

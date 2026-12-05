@@ -138,6 +138,20 @@ describe("giving every wallet 50 once", () => {
     expect(await ledgerSum(t, BEN)).toBe(150);
   });
 
+  test("a wallet made after the deploy by selling spoils, whose start row isn't its first, gets no gift", async () => {
+    const t = newConvex();
+    // plains.sellSpoils writes its rows, then ensureWallet writes the start row, at the same time.
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("coinLedger", { email: BEN, delta: 4, kind: "spoil-sell", item: "slime", at: now });
+      const wallet = await ensureWallet(ctx, BEN, now);
+      await ctx.db.patch("worldWallets", wallet._id, { balance: wallet.balance + 4 });
+    });
+    await runCron(t);
+    expect((await wallet(t, BEN))?.balance).toBe(154);
+    expect(await giftRows(t, BEN)).toEqual([]);
+  });
+
   test("someone with no wallet yet gets theirs at 150 after the run, with no gift", async () => {
     const t = newConvex();
     await runCron(t);
