@@ -595,7 +595,7 @@ Grilled 3 Dec 2026, from rounds 5 on, against the code on `feat/plains-pr2` (PR 
 - **No gear exists.** `swordDamage(level)` in `shared/plains.ts` is 6-9 (+1 a level), with `SWING_MS` 800, `HIT_AT_MS` 350 and `SWORD_REACH` 1.5 as constants. There's no defence: a snail's touch is 8-10 against 50 HP (+10 a level).
 - **Spoils aren't in the Bag.** They're `plainsProfiles.spoils` (a record of counts). The Garden's Bag is `worldFarms` (seeds, crops, feed, goods, name tags) and never shows them; the Plains HUD shows only a count.
 - **The room reads progress once, when you join a map**: `/plains/join` (`convex/plainsServer.ts`) runs `plains.joinFor`, which returns name, look, level, EXP, batch and spoils. The client never sends stats.
-- **Coins**: everyone started with 100 (`START_COINS`). Furniture costs 10 to 150, a coop 50, a barn 80. The fields pay about 10 an hour, so about 50 coins by level 10, plus 3 for Snail trouble. Game podiums pay up to 30 a board.
+- **Coins**: everyone started with 100 (`START_COINS`); since Dec 2026 a new wallet starts with 150, and every older wallet was given 50 more. Furniture costs 10 to 150, a coop 50, a barn 80. The fields pay about 10 an hour, so about 50 coins by level 10, plus 3 for Snail trouble. Game podiums pay up to 30 a board.
 - **Josh's farm shop** (`convex/farm.ts` `sell`, `src/world/Shop.tsx`) sells one stack or Sell all, has no buyback, and refuses anyone not in the Garden (`atFarmShop`). Shop tabs per keeper are in `src/world/shopTabs.ts`.
 
 ### Round 5
@@ -763,7 +763,7 @@ _Status:_ ✅ **Yes** (round 7).
 | Helmet | 10 | 15 | 25 | 35 |
 | Body armour | 15 | 20 | 30 | 45 |
 
-A Lv. 1 set is 25 (about 2.5 hours of snails), Lv. 3 is 55, the full Lv. 9 set 140. Everyone's starting 100 coins buys Lv. 3 gear on day one; it equips at level 3 (Q49).
+A Lv. 1 set is 25 (about 2.5 hours of snails), Lv. 3 is 55, the full Lv. 9 set 140. Everyone's starting 150 coins buys Lv. 3 gear on day one; it equips at level 3 (Q49).
 
 ➡️ Yes.
 

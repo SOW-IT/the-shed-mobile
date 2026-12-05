@@ -503,7 +503,7 @@ export default defineSchema({
   coinLedger: defineTable({
     email: v.string(),
     delta: v.number(),
-    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy")),
+    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy"), v.literal("gift")),
     runId: v.optional(v.string()),
     game: v.optional(v.string()),
     item: v.optional(v.string()),

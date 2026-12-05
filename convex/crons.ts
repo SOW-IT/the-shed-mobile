@@ -51,4 +51,10 @@ crons.cron("devotional group reminders", "1 9,10 * * *", internal.devotionalGrou
 // coinsBackfill.ts, once production's ledger shows the backfill ran.
 crons.cron("pay the standing top 3 once", "19 * * * *", internal.coinsBackfill.payStandingTop3, {});
 
+// Dec 2026: gives every wallet made before the deploy 50 more coins, once,
+// within an hour of the deploy (coinsGift.ts). Every later run reads one row
+// and stops. Remove it, and coinsGift.ts, once production's ledger shows the
+// gift ran.
+crons.cron("give every wallet 50 coins once", "29 * * * *", internal.coinsGift.giveEveryone50, {});
+
 export default crons;
