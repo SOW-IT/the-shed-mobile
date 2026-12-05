@@ -213,6 +213,10 @@ export const supports = (version: string | undefined, capability: PlainsCapabili
   return typeof version === "string" && isAppVersion(version) && compareVersions(version, since) >= 0;
 };
 
+export const unseenBy = (version: string | undefined): MonsterKind[] => (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !supports(version, kind));
+
+const fightsWith = (f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind">) => !f.unseen?.includes(m.kind);
+
 const HOP_MS = 900;
 const HOP_AIR = 0.55;
 const BOUNCE_MS = 640;
@@ -414,6 +418,7 @@ export type Fighter = {
   nextSwingAt: number;
   potions: Potions;
   nextDrinkAt: number;
+  unseen?: readonly MonsterKind[];
   drinking: PotionId | null;
   guardUntil: number;
   lockedOn: number | null;
@@ -831,7 +836,7 @@ export const claimAim = (field: Field, id: string, aim: Spot & { heading: number
 export const lockOn = (field: Field, id: string, monster: number | null) => {
   const f = field.fighters[id];
   if (!f || f.dead) return;
-  f.lockedOn = monster !== null && field.monsters.some((m) => m.id === monster) ? monster : null;
+  f.lockedOn = monster !== null && field.monsters.some((m) => m.id === monster && fightsWith(f, m)) ? monster : null;
 };
 
 export const askDrink = (field: Field, id: string, potion: PotionId) => {
@@ -1071,7 +1076,7 @@ const fighterAt = (field: Field, f: Fighter, at: number) => trailAt(field, at, (
 
 const ledRewind = (f: Fighter) => Math.max(0, f.rewind - f.lead);
 
-const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
+const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => fightsWith(f, m)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
 
 const keepTrail = (field: Field) => {
   field.trail = field.trail.filter((t) => t.at >= field.now - TRAIL_MS);
@@ -1336,7 +1341,7 @@ const touchedLately = (field: Field, f: Fighter, m: Monster) => {
 
 const touches = (field: Field, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) {
-    const reported = f.reported === null ? undefined : field.monsters.find((m) => m.id === f.reported);
+    const reported = f.reported === null ? undefined : field.monsters.find((m) => m.id === f.reported && fightsWith(f, m));
     f.reported = null;
     // A bump doesn't hurt someone whose phone has stalled (AWAY_MS) either: they can't see it or step away.
     if (f.dead || field.now < f.guardUntil || piercing(field, f) || f.away) {
@@ -1347,7 +1352,7 @@ const touches = (field: Field, events: FieldEvent[]) => {
       hurt(field, f, reported, events);
       continue;
     }
-    const near = field.monsters.find((m) => !spawning(field, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
+    const near = field.monsters.find((m) => !spawning(field, m) && fightsWith(f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
     if (!near) {
       f.contactSince = null;
       continue;
@@ -1372,7 +1377,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.nextStompAt = field.now + STOMP_COOLDOWN_MS;
       events.push({ kind: "stomp", monster: m.id, x: m.x, z: m.z, radius: STOMP_RADIUS });
       for (const f of Object.values(field.fighters)) {
-        if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f)) continue;
+        if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || !fightsWith(f, m)) continue;
         if (Math.hypot(f.x - m.x, f.z - m.z) <= STOMP_RADIUS) {
           hurtWith(field, f, m, stompRoll(f, m), STOMP_KNOCKBACK, events);
         }

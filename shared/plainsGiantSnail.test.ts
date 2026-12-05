@@ -228,7 +228,7 @@ describe("Giant Snail in The Plains 3", () => {
 
     for (const id of ["a", "b"]) {
       room.open(id);
-      await room.message(id, JSON.stringify({ t: "hello", token: `ok:${id}` }));
+      await room.message(id, JSON.stringify({ t: "hello", token: `ok:${id}`, appVersion: "2.16.0" }));
     }
     const field = room.current;
     if (!field) throw new Error("expected field");
@@ -434,6 +434,62 @@ describe("Giant Snail in The Plains 3", () => {
       expect(s.monsters.some((m) => m.kind === GIANT_SNAIL_KIND)).toBe(false);
       expect(s.events.some((e) => e.kind === "boss" && e.monsterKind === GIANT_SNAIL_KIND)).toBe(false);
     }
+  });
+
+  test("the boss never touches, stomps or chases a fighter on an old phone, and that fighter's swings don't hurt it", async () => {
+    let clock = 1_000_000;
+    const timers = new Map<number, () => void>();
+    let nextTimer = 1;
+    const look = randomLook(() => 0.4);
+    const room = new PlainsRoom<string>("plains3", {
+      now: () => clock,
+      every: (_ms, run) => {
+        const id = nextTimer++;
+        timers.set(id, run);
+        return id;
+      },
+      stop: (timer) => timers.delete(timer as number),
+      send: () => undefined,
+      close: () => undefined,
+      verify: async (token) => token.slice(3),
+      join: async (userId) => ({ name: userId, look, level: 10, exp: 0, batch: 0, spoils: {}, equipped: BARE }),
+      save: async (_userId, _map, claim) => ({ level: 10, exp: claim.exp, batch: claim.batch, lost: 0, spoils: {} }),
+      seed: () => 17,
+    });
+    const step = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        clock += STEP_MS;
+        if (clock % 1000 === 0) for (const id of ["old", "fresh"]) void room.message(id, JSON.stringify({ t: "ping", at: clock }));
+        for (const run of [...timers.values()]) run();
+      }
+    };
+    room.open("old");
+    await room.message("old", JSON.stringify({ t: "hello", token: "ok:old", appVersion: "2.15.6" }));
+    room.open("fresh");
+    await room.message("fresh", JSON.stringify({ t: "hello", token: "ok:fresh", appVersion: "2.16.0" }));
+    const field = room.current;
+    if (!field) throw new Error("expected field");
+    field.monsters = [];
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    field.bossAt = clock + STEP_MS;
+    step(2);
+    const boss = field.monsters.find((m) => m.kind === GIANT_SNAIL_KIND);
+    if (!boss) throw new Error("expected boss to spawn");
+    field.monsters = [boss];
+    expect(field.fighters.old.unseen).toEqual([GIANT_SNAIL_KIND]);
+    expect(field.fighters.fresh.unseen).toEqual([]);
+    Object.assign(boss, { bornAt: clock - 5000, x: 0, z: 1, hp: 840, chasing: "fresh", nextStompAt: clock + STEP_MS, restUntil: Infinity });
+    Object.assign(field.fighters.fresh, { x: 0, z: 0, heading: 0, hp: 140 });
+    Object.assign(field.fighters.old, { x: 0, z: 1.3, heading: Math.PI, hp: 140 });
+    await room.message("old", JSON.stringify({ t: "lock", monster: boss.id }));
+    await room.message("old", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(Math.ceil((STOMP_WINDUP_MS + 600) / STEP_MS));
+    expect(field.fighters.fresh.hp).toBeLessThan(140);
+    expect(field.fighters.old.hp).toBe(140);
+    expect(field.fighters.old.lockedOn).toBeNull();
+    expect(boss.damage.old).toBeUndefined();
+    expect(boss.hp).toBe(840);
+    expect(boss.chasing).not.toBe("old");
   });
 
   test("an old connection sees a cast aimed at the boss as a cast with no target", () => {

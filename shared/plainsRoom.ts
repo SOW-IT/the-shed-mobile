@@ -32,6 +32,7 @@ import {
   setSkills,
   steer,
   supports,
+  unseenBy,
   claimAim,
   STEP_MS,
   type Cast,
@@ -387,6 +388,7 @@ export class PlainsRoom<Conn> {
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
     const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
+    fighter.unseen = unseenBy(appVersion);
     const hp = hpAfter(joined.hp, queued);
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
