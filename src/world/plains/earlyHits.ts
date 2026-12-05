@@ -55,12 +55,26 @@ export const splitLandings = (events: readonly FieldEvent[], me: string, landsIn
 
 export const holdOver = (waits: Unlanded, unlanded: Unlanded, heldFor: number) => heldFor >= HOLD_MAX_MS || !((waits.sword && unlanded.sword) || (waits.heavy && unlanded.heavy));
 
+type HeldCopies = { stamp: number; kept: readonly SeenMonster[] };
+
+const keptBefore = (held: readonly HeldCopies[], shownHits: ReadonlyMap<number, number>) => {
+  const picked = new Map<number, { stamp: number; was: SeenMonster }>();
+  for (const batch of held)
+    for (const was of batch.kept) {
+      const after = shownHits.get(was.id);
+      const older = picked.get(was.id);
+      if ((after === undefined || batch.stamp > after) && (!older || batch.stamp < older.stamp)) picked.set(was.id, { stamp: batch.stamp, was });
+    }
+  return new Map([...picked].map(([id, { was }]) => [id, was]));
+};
+
 /**
  * The snails as drawn while some hits are held back: each struck one keeps at
  * least the HP it had before them, and one they killed stays where it was,
  * until they're released.
  */
-export const keptWhileHeld = (sampled: readonly SeenMonster[], kept: ReadonlyMap<number, SeenMonster>): SeenMonster[] => {
+export const keptWhileHeld = (sampled: readonly SeenMonster[], held: readonly HeldCopies[], shownHits: ReadonlyMap<number, number>): SeenMonster[] => {
+  const kept = keptBefore(held, shownHits);
   if (kept.size === 0) return [...sampled];
   const here = new Set(sampled.map((m) => m.id));
   const shown = sampled.map((m) => {

@@ -266,6 +266,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     /** `stale`: from a state skipped after a stall (`afterStall`), so its hits play no knockback (Greptile on #774). */
     let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; landsAt: number | null; kept: SeenMonster[]; stale: boolean }[] = [];
     let hpKnown = new Map<number, { hp: number; at: number }>();
+    let hitShown = new Map<number, number>();
     const volleys: Volleys = new Map();
     const shotTimes = new WeakMap<FieldEvent, ShotTime>();
     const unlanded = (): Unlanded => ({
@@ -294,6 +295,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
         const known = event.kind === "hit" ? hpKnown.get(event.monster) : undefined;
         if (event.kind === "hit" && event.left !== undefined && (!known || stamp >= known.at)) hpKnown.set(event.monster, { hp: event.left, at: stamp });
+        if (event.kind === "hit") hitShown.set(event.monster, Math.max(stamp, hitShown.get(event.monster) ?? stamp));
         if (event.kind === "hit" && event.by === me && event.skill) {
           const target = lastShown.get(event.monster);
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
@@ -319,6 +321,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           if (strike) midKnock.set(event.monster, { x: strike.x, z: strike.z, to: pushEnd(strike, strike.push), wait: strike.push?.wait ?? 0 });
           strikes.delete(event.monster);
           hpKnown.delete(event.monster);
+          hitShown.delete(event.monster);
         }
       }
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
@@ -446,9 +449,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       for (const [monster, known] of hpKnown) if (shownAt >= known.at) hpKnown.delete(monster);
       awaiting = awaiting.filter((at) => local - at < AWAIT_MS);
       const behind = now - shownAt;
-      const keep = new Map<number, SeenMonster>();
-      for (const batch of heldBack) for (const m of batch.kept) if (!keep.has(m.id)) keep.set(m.id, m);
-      const seenMonsters = keptWhileHeld(sampleAt(snapshots, (s) => s.monsters, shownAt), keep).filter((m) => !gone.has(m.id));
+      if (heldBack.length === 0) hitShown.clear();
+      const seenMonsters = keptWhileHeld(sampleAt(snapshots, (s) => s.monsters, shownAt), heldBack, hitShown).filter((m) => !gone.has(m.id));
       const seenById = new Map(seenMonsters.map((m) => [m.id, m]));
       for (const [monster, strike] of strikes) {
         const next = stepStrike(strike, seenById.get(monster), shownAt, now, dt);
@@ -767,6 +769,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         flashes = new Map();
         heldBack = [];
         hpKnown = new Map();
+        hitShown = new Map();
         stopFrom = null;
         localGuard = 0;
         landedSwing = null;

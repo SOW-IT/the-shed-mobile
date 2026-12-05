@@ -108,25 +108,58 @@ describe("arrows in flight (Daniel, 6 Dec: the number and the death show when th
 
 describe("a snail while its hits are held back", () => {
   const snail = (id: number, hp: number, x = 0): SeenMonster => ({ id, kind: "green-snail", x, z: 0, heading: 0, moving: false, hp, hitAt: 0, bornAt: 0 });
+  const held = (...kept: SeenMonster[]) => [{ stamp: 1000, kept }];
 
   test("keeps its bar where it was until the number shows", () => {
-    const shown = keptWhileHeld([snail(1, 12, 0.5), snail(2, 30)], new Map([[1, snail(1, 30)]]));
+    const shown = keptWhileHeld([snail(1, 12, 0.5), snail(2, 30)], held(snail(1, 30)), new Map());
     expect(shown).toEqual([snail(1, 30, 0.5), snail(2, 30)]);
   });
 
   test("one the room has already knocked back and flashed stays where it was, unflashed, until the hit lands", () => {
     const knocked = { ...snail(1, 12, 2), hitAt: 900, moving: false };
     const before = { ...snail(1, 30, 1), heading: 1, moving: true };
-    expect(keptWhileHeld([knocked], new Map([[1, before]]))).toEqual([{ ...knocked, x: 1, heading: 1, moving: true, hitAt: 0, hp: 30 }]);
+    expect(keptWhileHeld([knocked], held(before), new Map())).toEqual([{ ...knocked, x: 1, heading: 1, moving: true, hitAt: 0, hp: 30 }]);
   });
 
   test("a killed one stays where it was until its number and corpse show", () => {
-    const shown = keptWhileHeld([snail(2, 30)], new Map([[1, snail(1, 9, 1.5)]]));
+    const shown = keptWhileHeld([snail(2, 30)], held(snail(1, 9, 1.5)), new Map());
     expect(shown).toEqual([snail(2, 30), snail(1, 9, 1.5)]);
   });
 
   test("with nothing held, the room's snails as they are", () => {
     const sampled = [snail(1, 12)];
-    expect(keptWhileHeld(sampled, new Map())).toEqual(sampled);
+    expect(keptWhileHeld(sampled, [], new Map())).toEqual(sampled);
+  });
+
+  test("an older arrow still held doesn't bring back HP a later hit has already taken off", () => {
+    const melee = { ...snail(1, 80, 3), hitAt: 1200 };
+    expect(keptWhileHeld([melee], [{ stamp: 1000, kept: [snail(1, 100)] }], new Map([[1, 1200]]))).toEqual([melee]);
+  });
+
+  test("a later hit already shown keeps its place and flash over an older held snail", () => {
+    const melee = { ...snail(1, 80, 3), heading: 2, moving: true, hitAt: 1200 };
+    expect(keptWhileHeld([melee], [{ stamp: 1000, kept: [{ ...snail(1, 100, 1), hitAt: 500 }] }], new Map([[1, 1200]]))).toEqual([melee]);
+  });
+
+  test("a hit shown in the same message as a held arrow is not older than it", () => {
+    const melee = { ...snail(1, 80, 3), hitAt: 1000 };
+    expect(keptWhileHeld([melee], [{ stamp: 1000, kept: [snail(1, 100)] }], new Map([[1, 1000]]))).toEqual([melee]);
+  });
+
+  test("a held arrow newer than the shown hit still holds the bar, from its own copy", () => {
+    const sampled = { ...snail(1, 60, 3), hitAt: 1400 };
+    const held = [
+      { stamp: 1000, kept: [snail(1, 100)] },
+      { stamp: 1400, kept: [{ ...snail(1, 80, 2), hitAt: 1200 }] },
+    ];
+    expect(keptWhileHeld([sampled], held, new Map([[1, 1200]]))).toEqual([{ ...sampled, x: 2, hitAt: 1200, hp: 80 }]);
+  });
+
+  test("with no later hit shown, the oldest held copy holds the bar", () => {
+    const held = [
+      { stamp: 1400, kept: [snail(1, 80)] },
+      { stamp: 1000, kept: [snail(1, 100)] },
+    ];
+    expect(keptWhileHeld([snail(1, 60)], held, new Map([[1, 900]]))).toEqual([snail(1, 100)]);
   });
 });
