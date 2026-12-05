@@ -552,9 +552,10 @@ export class PlainsRoom<Conn> {
     this.events.push(...events);
     for (const [conn, player] of this.players) {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
-      if (events.length > 0) {
-        player.pending = pendingAfter(player.pending, events, player.id);
-        player.killedAt = killTimesAfter(player.killedAt, events, player.id, now);
+      for (const [n, part] of splitAfterDeath(events, player.id).entries()) {
+        if (n > 0) this.flush(player);
+        player.pending = pendingAfter(player.pending, part, player.id);
+        player.killedAt = killTimesAfter(player.killedAt, part, player.id, now);
       }
       if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }
@@ -730,6 +731,11 @@ export class PlainsRoom<Conn> {
 }
 
 const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}) });
+
+const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
+  const after = events.findIndex((e) => e.kind === "died" && e.fighter === me) + 1;
+  return after > 0 && after < events.length ? [events.slice(0, after), events.slice(after)] : [events];
+};
 
 type StateMessage = Extract<ServerMessage, { t: "state" }>;
 

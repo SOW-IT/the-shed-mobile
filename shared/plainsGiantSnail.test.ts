@@ -492,6 +492,63 @@ describe("Giant Snail in The Plains 3", () => {
     expect(boss.chasing).not.toBe("old");
   });
 
+  test("a death and a later boss award in one room tick save in the sim's order: the penalty first, then the award", async () => {
+    let clock = 1_000_000;
+    const timers = new Map<number, () => void>();
+    let nextTimer = 1;
+    const saves: { userId: string; claim: Claim }[] = [];
+    const look = randomLook(() => 0.4);
+    const start = expToNext(10) - 1;
+    const room = new PlainsRoom<string>("plains3", {
+      now: () => clock,
+      every: (_ms, run) => {
+        const id = nextTimer++;
+        timers.set(id, run);
+        return id;
+      },
+      stop: (timer) => timers.delete(timer as number),
+      send: () => undefined,
+      close: () => undefined,
+      verify: async (token) => token.slice(3),
+      join: async (userId) => ({ name: userId, look, level: 10, exp: userId === "a" ? start : 0, batch: 0, spoils: {}, equipped: BARE }),
+      save: async (userId, _map, claim) => {
+        saves.push({ userId, claim });
+        return { level: 10, exp: 0, batch: claim.batch, lost: 0, spoils: {} };
+      },
+      seed: () => 11,
+    });
+    for (const id of ["a", "b"]) {
+      room.open(id);
+      await room.message(id, JSON.stringify({ t: "hello", token: `ok:${id}`, appVersion: "2.16.0" }));
+    }
+    const field = room.current;
+    if (!field) throw new Error("expected field");
+    field.bossAt = null;
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    Object.assign(field.fighters.a, { x: -6, z: -6, hp: 1 });
+    Object.assign(field.fighters.b, { x: 0, z: 0, heading: 0 });
+    const monster = { heading: 0, moving: false, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, hitAt: 0, stunUntil: 0, push: null, bornAt: clock - 5000 };
+    field.monsters = [
+      { ...monster, id: 400, kind: "red-snail", x: -6, z: -6, hp: 500, damage: {} },
+      { ...monster, id: 500, kind: GIANT_SNAIL_KIND, x: 0, z: 1, hp: 1, damage: { a: 800, b: 35 }, chasing: "b" },
+    ];
+    await room.message("b", JSON.stringify({ t: "input", stick: null, attack: true }));
+    clock += 30 * STEP_MS;
+    for (const run of [...timers.values()]) run();
+    await room.settled;
+    const sim = field.fighters.a;
+    expect(sim.dead).toBe(true);
+    const claims = saves.filter((s) => s.userId === "a").map((s) => s.claim);
+    expect(claims.map((c) => [c.died, c.killsBy?.[GIANT_SNAIL_KIND] ?? 0])).toEqual([[true, 0], [false, 1]]);
+    let saved = { level: 10, exp: start, credit: 100, creditAt: 0, batch: 0 };
+    for (const claim of claims) {
+      const after = acceptClaim("plains3", saved, claim, clock);
+      saved = { ...saved, level: after.level, exp: after.exp, batch: claim.batch };
+    }
+    expect({ level: saved.level, exp: saved.exp }).toEqual({ level: sim.level, exp: sim.exp });
+    expect(saved.level).toBe(10);
+  });
+
   test("an old connection sees a cast aimed at the boss as a cast with no target", () => {
     const cast = { kind: "cast" as const, fighter: "a", skill: "pierce" as const, at: 1, x: 0, z: 0, heading: 0, target: 9 };
     const other = { ...cast, target: 4 };
