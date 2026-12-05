@@ -59,7 +59,7 @@ const DustPuff = ({ cam, at, away, age, size }: { cam: PlainsCamera; at: Spot; a
         const spot = { x: at.x + (back.x * 0.18 + back.z * n * 0.28) * spread, z: at.z + (back.z * 0.18 - back.x * n * 0.28) * spread };
         const centre = cam.project([spot.x, 0.08 + 0.18 * spread, spot.z]);
         const w = (0.24 + 0.34 * spread) * size * cam.k * (n === 0 ? 1.2 : 1);
-        return <View key={n} style={[styles.dust, { left: centre.x - w / 2, top: centre.y - (w * 0.7) / 2, width: w, height: w * 0.7, borderRadius: w / 2, opacity: 0.85 * (1 - u) }]} />;
+        return <View key={n} style={[styles.dust, { left: centre.x - w / 2, top: centre.y - (w * 0.7) / 2, width: w, height: w * 0.7, borderRadius: w / 2, opacity: 0.95 * (1 - u * u) }]} />;
       })}
     </>
   );

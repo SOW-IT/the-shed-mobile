@@ -121,12 +121,14 @@ describe("which motion a fighter is in", () => {
     expect(outAt(0)).toBeLessThan(100);
   });
 
-  test("Roll Shot tucks into a backward roll, comes up on a knee for the arrow, then stands", () => {
+  test("Roll Shot tucks into a backward roll, comes up on a knee for the arrow and stays there a beat, then stands", () => {
     const { lastsMs, hitsAtMs } = JOB_SKILL_TABLE.rollshot;
     expect(rollOf(0, lastsMs, hitsAtMs[0])).toEqual({ spin: 0, tuck: 0 });
     expect(rollOf(100, lastsMs, hitsAtMs[0]).tuck).toBe(1);
     expect(rollOf(hitsAtMs[0], lastsMs, hitsAtMs[0])).toMatchObject({ spin: 1 });
-    expect(rollOf(hitsAtMs[0], lastsMs, hitsAtMs[0]).tuck).toBeCloseTo(0.45, 5);
+    expect(rollOf(hitsAtMs[0], lastsMs, hitsAtMs[0]).tuck).toBeCloseTo(0.55, 5);
+    expect(rollOf(hitsAtMs[0] + 100, lastsMs, hitsAtMs[0]).tuck).toBeCloseTo(0.55, 5);
+    expect(rollOf(hitsAtMs[0] + 200, lastsMs, hitsAtMs[0]).tuck).toBeLessThan(0.55);
     expect(rollOf(170, lastsMs, hitsAtMs[0]).tuck).toBeLessThan(1);
     expect(rollOf(lastsMs, lastsMs, hitsAtMs[0])).toEqual({ spin: 1, tuck: 0 });
     expect(motionOf({ swingAt: null, cast: { skill: "rollshot", at } }, at + 100)).toMatchObject({ kind: "bow", roll: { tuck: 1 } });

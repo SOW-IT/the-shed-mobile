@@ -344,15 +344,22 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     };
     const loose = (events: readonly FieldEvent[], stamp: number, fighters: SeenFighter[], kept: readonly SeenMonster[], effectAt: number, local: number, stale: boolean) => {
       const me = you;
+      if (!me) return;
+      const hold = (held: FieldEvent[], landsAt: number) => {
+        const struck = new Set(held.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
+        heldBack = [...heldBack, { events: held, stamp, fighters, waits: NOTHING_UNLANDED, at: local, landsAt, kept: kept.filter((m) => struck.has(m.id)), stale }];
+      };
       const jobOf = (fighter: string) => fighters.find((f) => f.id === fighter)?.job;
-      const { shown, flying } = me ? splitFlights(events, me, (hit) => fliesAsArrow(hit, jobOf(hit.by))) : { shown: events, flying: [] };
-      if (me && flying.length > 0) {
-        const struck = new Set(flying.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
-        heldBack = [...heldBack, { events: flying, stamp, fighters, waits: NOTHING_UNLANDED, at: local, landsAt: local + ARROW_FLIGHT_MS, kept: kept.filter((m) => struck.has(m.id)), stale }];
+      const arrows = splitFlights(events, me, (hit) => fliesAsArrow(hit, jobOf(hit.by)));
+      if (arrows.flying.length > 0) {
+        hold(arrows.flying, local + ARROW_FLIGHT_MS);
         const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
-        effects = [...effects, ...effectsOf(flying.filter((event) => event.kind === "hit"), me, where, id, effectAt).filter((e) => e.kind === "shot")];
+        effects = [...effects, ...effectsOf(arrows.flying.filter((event) => event.kind === "hit"), me, where, id, effectAt).filter((e) => e.kind === "shot")];
       }
-      applyEvents(shown, stamp, fighters, effectAt, stale);
+      const lungeLeft = lungeUntil - effectAt;
+      const lunges = lungeLeft > 0 ? splitFlights(arrows.shown, me, (hit) => hit.by === me && (hit.skill === "pierce" || hit.skill === "twinstab" || hit.skill === "rush")) : { shown: arrows.shown, flying: [] };
+      if (lunges.flying.length > 0) hold(lunges.flying, local + lungeLeft);
+      applyEvents(lunges.shown, stamp, fighters, effectAt, stale);
     };
     /**
      * EXP, kills and spoils count the moment the room's message arrives, held

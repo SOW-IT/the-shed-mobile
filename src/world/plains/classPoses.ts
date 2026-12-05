@@ -29,7 +29,8 @@ const STAB_LEAST_MS = 70;
 const ROLL_TUCK_MS = 60;
 const ROLL_SPIN_MS = 190;
 const ROLL_OPEN_MS = 140;
-const ROLL_KNEEL = 0.45;
+const ROLL_KNEEL = 0.55;
+const ROLL_KNEEL_MS = 120;
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 const ease = (k: number) => k * k * (3 - 2 * k);
@@ -121,7 +122,8 @@ export const rollOf = (age: number, ms: number, release: number): Roll => {
   if (age < ROLL_TUCK_MS) return { spin, tuck: ease(clamp01(age / ROLL_TUCK_MS)) };
   if (age < ROLL_OPEN_MS) return { spin, tuck: 1 };
   if (age < release) return { spin, tuck: 1 - (1 - ROLL_KNEEL) * ease((age - ROLL_OPEN_MS) / (release - ROLL_OPEN_MS)) };
-  return { spin, tuck: ROLL_KNEEL * (1 - ease(clamp01((age - release) / (ms - release)))) };
+  if (age < release + ROLL_KNEEL_MS) return { spin, tuck: ROLL_KNEEL };
+  return { spin, tuck: ROLL_KNEEL * (1 - ease(clamp01((age - release - ROLL_KNEEL_MS) / (ms - release - ROLL_KNEEL_MS)))) };
 };
 
 const KEPT_KEYS = 32;
