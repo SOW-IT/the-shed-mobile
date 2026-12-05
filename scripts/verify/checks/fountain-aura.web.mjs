@@ -23,6 +23,16 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 // Two ticks of FOUNTAIN_EVERY_MS from arriving, and room for the walk.
 const FULL_MS = 35_000;
+// Where a run may tap in the fountain's ring, as shares of its width and height: beside the basin, clear of the
+// notices board in front of it (which takes a tap there): left, right, behind, and in front by the ring's edge.
+const SPOTS = [
+  [0.17, 0.55],
+  [0.83, 0.6],
+  [0.3, 0.22],
+  [0.7, 0.22],
+  [0.1, 0.72],
+  [0.9, 0.72],
+];
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.fountain-aura-runs`;
@@ -56,11 +66,33 @@ try {
   if (!(await inGarden(page))) throw new Error(`a new player should start in the Garden, not "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
   await expect(page, "nothing heals away from the fountain", (await page.getByTestId("fountain-heal").count()) === 0);
 
-  // Into the ring, left of the basin: the notices board stands in front of it and takes a tap there.
+  // Into the ring, at the spot farthest from anyone there: the runs before's players are still resting where
+  // they stopped (a closed page doesn't leave the World at once), and a tap on one opens their menu instead.
   const ring = page.locator('[data-testid="fountain-ring"] > div').first();
   await ring.waitFor({ state: "attached" });
   const box = await ring.boundingBox();
-  await page.mouse.click(box.x + box.width * 0.17, box.y + box.height * 0.55);
+  const people = await page.evaluate(() =>
+    [...document.querySelectorAll('[role="button"][aria-label]')]
+      .filter((el) => /^[A-Z][a-z]+ [A-Z]\.( |,|$)/.test(el.getAttribute("aria-label") ?? ""))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })
+  );
+  const spots = SPOTS.map(([across, down]) => ({ x: box.x + box.width * across, y: box.y + box.height * down }));
+  const room = (spot) => Math.min(Infinity, ...people.map((p) => Math.hypot(p.x - spot.x, p.y - spot.y)));
+  const ranked = [...spots].sort((a, b) => room(b) - room(a));
+  console.log(`${people.length} other people in sight; tapping ${Math.round(room(ranked[0]))} px from the nearest`);
+  await page.mouse.click(ranked[0].x, ranked[0].y);
+  // A tap that still lands on someone opens their menu: the next tap closes it, and the one after walks.
+  for (const next of ranked.slice(1)) {
+    if (!(await page.getByTestId("world-person-hud").isVisible())) break;
+    console.log("that tap opened someone's menu; trying the next spot");
+    await page.mouse.click(next.x, next.y);
+    await page.getByTestId("world-person-hud").waitFor({ state: "hidden", timeout: 5000 });
+    await page.mouse.click(next.x, next.y);
+  }
+  if (await page.getByTestId("world-person-hud").isVisible()) throw new Error("every tap into the ring landed on someone, not the ground");
 
   const aura = page.getByTestId("fountain-heal-aura");
   await aura.waitFor({ state: "attached", timeout: 30_000 });
