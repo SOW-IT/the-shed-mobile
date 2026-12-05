@@ -4,7 +4,7 @@ export type GearSlot = "sword" | "helmet" | "body";
 export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
 
 type Range = { min: number; max: number };
-export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3; damage?: Range; defence?: number; job?: Job };
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6; damage?: Range; defence?: number; job?: Job };
 export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
@@ -28,10 +28,16 @@ export const GEAR = {
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
   "steel-helmet": { slot: "helmet", name: "Steel helmet", level: 9, price: 35, tier: 3, defence: 4 },
+  "mithril-helmet": { slot: "helmet", name: "Mithril helmet", level: 15, price: 50, tier: 4, defence: 5 },
+  "gilded-helmet": { slot: "helmet", name: "Gilded helmet", level: 20, price: 70, tier: 5, defence: 6 },
+  "runed-helmet": { slot: "helmet", name: "Runed helmet", level: 30, price: 100, tier: 6, defence: 7 },
   "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 1 },
   "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 2 },
   "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 4 },
   "steel-plate": { slot: "body", name: "Steel plate", level: 9, price: 45, tier: 3, defence: 6 },
+  "mithril-plate": { slot: "body", name: "Mithril plate", level: 15, price: 65, tier: 4, defence: 8 },
+  "gilded-plate": { slot: "body", name: "Gilded plate", level: 20, price: 90, tier: 5, defence: 10 },
+  "runed-plate": { slot: "body", name: "Runed plate", level: 30, price: 130, tier: 6, defence: 12 },
 } as const satisfies Record<string, GearSpec>;
 
 export type GearId = keyof typeof GEAR;

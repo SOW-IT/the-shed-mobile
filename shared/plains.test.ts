@@ -18,6 +18,7 @@ import {
   questTargets,
   settledProgress,
   tooLowFor,
+  tooLowNotice,
   isPlainsMap,
   questExp,
   questBefore,
@@ -111,16 +112,20 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, then on to 15, where it stops", () => {
+  test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, 29,789 to 15, then on to 30, where it stops (Daniel, 5 Dec)", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
-    expect(MAX_LEVEL).toBe(15);
-    expect(bars).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130, 3067, 4416, 6360, 9158]);
+    expect(MAX_LEVEL).toBe(30);
+    expect(bars.slice(0, 14)).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130, 3067, 4416, 6360, 9158]);
+    expect(bars.slice(14)).toEqual([13188, 18990, 27346, 39378, 56704, 81654, 117582, 169318, 243817, 351097, 505580, 728035, 1048370, 1509653, 2173901]);
+    for (let i = 1; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(1.44, 2);
     expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(4658);
-    expect(bars.reduce((a, b) => a + b, 0)).toBe(29789);
-    expect(expToNext(15)).toBe(0);
+    expect(bars.slice(0, 14).reduce((a, b) => a + b, 0)).toBe(29789);
+    expect(expToNext(30)).toBe(0);
     expect(gainExp({ level: 1, exp: 0 }, 4658)).toEqual({ level: 10, exp: 0, levels: 9 });
-    expect(gainExp({ level: 1, exp: 0 }, 29789)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 14 });
-    expect(gainExp({ level: 15, exp: 0 }, 500)).toEqual({ level: 15, exp: 0, levels: 0 });
+    expect(gainExp({ level: 1, exp: 0 }, 29789)).toEqual({ level: 15, exp: 0, levels: 14 });
+    expect(gainExp({ level: 15, exp: 0 }, 13188 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
+    expect(gainExp({ level: 29, exp: 0 }, 2173901)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
+    expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 0, levels: 0 });
   });
 
   test("one batch can carry you over a level with the rest left over", () => {
@@ -134,8 +139,11 @@ describe("levels and EXP", () => {
     // The 4 Dec curve (Daniel: about 20% easier) moves someone up a level on what they already had, never down.
     expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 10, exp: 21 });
     expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
-    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 15, exp: 0 });
-    expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 18, exp: 31317 });
+    // Lv. 15 under the old cap saved no EXP, so the cap going up leaves them at 15 with an empty bar.
+    expect(settledProgress({ level: 15, exp: 0 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 20, exp: 5 });
+    expect(settledProgress({ level: 31, exp: 5 })).toEqual({ level: 30, exp: 0 });
     expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
   });
 
@@ -430,6 +438,29 @@ describe("fighting", () => {
     me.x = 0;
     run(field, STEP_MS);
     expect(me.portalSince).toBeNull();
+  });
+
+  test("a portal into a map above your level never counts down, and does once you reach its level (Daniel, 5 Dec)", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const pad = PLAINS.plains1.portals.find((p) => p.to === "plains2");
+    if (!pad) throw new Error("no portal to The Plains 2");
+    only(field, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z, level: 2 });
+    expect(ofKind(run(field, 3 * PORTAL_STAND_MS), "portal")).toHaveLength(0);
+    expect(me.portalSince).toBeNull();
+    me.level = 3;
+    expect(ofKind(run(field, PORTAL_STAND_MS + STEP_MS), "portal")).toEqual([{ kind: "portal", fighter: "me", to: "plains2" }]);
+  });
+
+  test("tooLowFor shuts each map to anyone under its lowest recommended level, never the Garden", () => {
+    for (const map of PLAINS_MAPS) {
+      const need = PLAINS[map].recommended[0];
+      if (need > 1) expect(tooLowFor(need - 1, map), map).toBe(true);
+      expect(tooLowFor(need, map), map).toBe(false);
+      expect(tooLowNotice(map)).toBe(`Reach Lv. ${need} to go to ${PLAINS[map].title}.`);
+    }
+    expect(tooLowFor(1, "garden")).toBe(false);
   });
 
   test("HP never comes back by itself in a map", () => {
@@ -1134,8 +1165,8 @@ describe("potions", () => {
 
 describe("The Forest 1", () => {
   test("the mushroom and the slime have the agreed numbers, and their spoils sell for 2 coins", () => {
-    expect(MONSTERS.mushroom).toMatchObject({ level: 13, hp: 220, touch: { min: 28, max: 33 }, gait: "hop" });
-    expect(MONSTERS.slime).toMatchObject({ level: 15, hp: 300, touch: { min: 34, max: 40 }, gait: "bounce" });
+    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 160, touch: { min: 24, max: 28 }, exp: 15, gait: "hop" });
+    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 22, gait: "bounce" });
     expect(spoilPrice("mushroom-cap")).toBe(2);
     expect(spoilPrice("slime-gel")).toBe(2);
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
@@ -1150,25 +1181,38 @@ describe("The Forest 1", () => {
     expect(isPlainsMap("forest1")).toBe(true);
   });
 
-  test("it is really hard at Lv. 10: a slime takes half your hits and hits 75% harder", () => {
-    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.5);
-    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.75);
-    expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(0.7);
-    expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1.45);
-    const me = { id: "me", level: 10, hp: maxHp(10) };
-    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(34 * 1.75));
+  test("each monster is two levels above the last, green snail to slime (Daniel, 5 Dec: the stump-to-mushroom gap was too much)", () => {
+    const line = (["green-snail", "blue-snail", "red-snail", "stump", "mushroom", "slime"] as const).map((kind) => MONSTERS[kind]);
+    expect(line.map((m) => m.level)).toEqual([1, 3, 5, 7, 9, 11]);
+    for (let i = 1; i < line.length; i++) {
+      expect(line[i].hp).toBeGreaterThan(line[i - 1].hp);
+      expect(line[i].touch.min).toBeGreaterThan(line[i - 1].touch.max - 5);
+      expect(line[i].exp).toBeGreaterThan(line[i - 1].exp);
+      expect(line[i].hp / line[i - 1].hp).toBeLessThan(2);
+    }
   });
 
-  test("about three quarters of an hour a level from 10 to 15, from the kill rate the design assumes", () => {
+  test("a fair next step at Lv. 10: a mushroom takes full hits, a slime 90% and hits 15% harder", () => {
+    expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
+    expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
+    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.9);
+    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.15);
+    const me = { id: "me", level: 10, hp: maxHp(10) };
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * 1.15));
+  });
+
+  test("a quarter of an hour to an hour a level from 10 to 15, at the damage an hour the design assumed", () => {
     const perKill = (2 * MONSTERS.mushroom.exp + MONSTERS.slime.exp) / 3;
-    const killsPerHour = (level: number) => 200 + 40 * (level - 10);
-    const hours = [10, 11, 12, 13, 14].map((level) => expToNext(level) / (perKill * killsPerHour(level)));
+    // HP a kill once your level is counted, two mushrooms to a slime.
+    const toughness = (level: number) => (2 * MONSTERS.mushroom.hp) / 3 / dealtMultiplier(level, MONSTERS.mushroom.level) + MONSTERS.slime.hp / 3 / dealtMultiplier(level, MONSTERS.slime.level);
+    // The 4 Dec design: 200 kills an hour at Lv. 10, 40 more a level, against the Lv. 13 mushroom and Lv. 15 slime.
+    const OLD_TOUGHNESS = [410, 350, 306, 272, 258];
+    const hpPerHour = (level: number) => (200 + 40 * (level - 10)) * OLD_TOUGHNESS[level - 10];
+    const hours = [10, 11, 12, 13, 14].map((level) => expToNext(level) / ((perKill * hpPerHour(level)) / toughness(level)));
     for (const h of hours) {
-      expect(h).toBeGreaterThan(0.4);
-      expect(h).toBeLessThan(1.4);
+      expect(h).toBeGreaterThan(0.25);
+      expect(h).toBeLessThan(1.1);
     }
-    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeGreaterThan(0.65);
-    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeLessThan(1.2);
   });
 
   test("a mushroom hops: it moves only in the air, as far on average as gliding, and lands", () => {
@@ -1222,10 +1266,12 @@ describe("The Forest 1", () => {
     expect(gear).toBe(0);
   });
 
-  test("the forest's claim caps EXP at a slime's 30 a kill and refuses swords", () => {
+  test("the forest's claim caps EXP at an old room's slime, 30 a kill, and refuses swords", () => {
     const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
     const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "steel-sword": 1 }, died: false }, T0);
+    // A room still on the old numbers (slimes 30) can claim after Convex has the new ones (CodeRabbit on #785).
     expect(after.gained).toBe(90);
+    expect(acceptClaim("forest1", saved, { batch: 1, exp: 90, kills: 3, killsBy: { slime: 3 }, spoils: {}, died: false }, T0).gained).toBe(90);
     expect(after.gear).toEqual({});
     expect(after.killsBy).toEqual({ mushroom: 2, slime: 1 });
     expect(after.spoils).toEqual({ "mushroom-cap": 1 });

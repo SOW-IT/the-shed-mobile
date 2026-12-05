@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { BARE } from "../../../shared/plainsGear";
+import { BARE, GEAR_IDS, gearOfSlot, weaponKindOf } from "../../../shared/plainsGear";
 import { customRgb, randomLook } from "../../../shared/world";
-import { bladeOf, gearColour, gearedLook } from "./gearLook";
+import { gearColour, gearedLook, weaponLook } from "./gearLook";
 
 const LOOK = { ...randomLook(() => 0.5), hat: 4 };
 
@@ -23,7 +23,25 @@ describe("gear as drawn in a map", () => {
   });
 
   test("each sword tier has its own blade, and steel a gold guard", () => {
-    expect(new Set(["starter-sword", "bronze-sword", "iron-sword", "steel-sword"].map((id) => bladeOf(id as "starter-sword").blade)).size).toBe(4);
-    expect(bladeOf("steel-sword").guard).not.toBe(bladeOf("starter-sword").guard);
+    expect(new Set(["starter-sword", "bronze-sword", "iron-sword", "steel-sword"].map((id) => weaponLook(id as "starter-sword").main)).size).toBe(4);
+    expect(weaponLook("steel-sword").guard).not.toBe(weaponLook("starter-sword").guard);
+  });
+
+  test("no two weapons look the same: each is its kind's shape, in colours, a gem and a size of its own (Daniel, 5 Dec)", () => {
+    const weapons = gearOfSlot("sword");
+    const looks = weapons.map((id) => JSON.stringify(weaponLook(id)));
+    expect(new Set(looks).size).toBe(weapons.length);
+    for (const id of weapons) expect(weaponLook(id).kind).toBe(weaponKindOf(id));
+  });
+
+  test("a class's weapons grow and gain trim by level, and only its last one glows", () => {
+    for (const kind of ["apprentice-bow", "apprentice-dagger", "apprentice-greatsword", "apprentice-staff"] as const) {
+      const job = weaponKindOf(kind);
+      const line = GEAR_IDS.filter((id) => weaponKindOf(id) === job).map(weaponLook);
+      expect(line.map((l) => l.size)).toEqual([1, 1.1, 1.2]);
+      expect(line.map((l) => l.glow !== null)).toEqual([false, false, true]);
+      expect(line[1].gem).not.toBeNull();
+    }
+    expect(gearOfSlot("sword").filter((id) => weaponLook(id).glow !== null)).toHaveLength(4);
   });
 });

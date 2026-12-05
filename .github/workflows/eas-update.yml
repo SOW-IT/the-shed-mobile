@@ -90,8 +90,10 @@ jobs:
       sha: ${{ needs.check.outputs.sha }}
     secrets: inherit
 
+  # After Convex: a room running ahead of Convex could earn what the old Convex can't save (a level past its cap),
+  # and the room drops a batch once Convex acknowledges it (CodeRabbit on #785). Convex accepts the old room's claims.
   plains:
-    needs: check
+    needs: [check, convex]
     if: needs.check.outputs.publish == 'true'
     uses: ./.github/workflows/plains-deploy.yml
     with:

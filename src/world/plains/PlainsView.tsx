@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, castLasts, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, castLasts, levelToEnter, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -24,8 +24,8 @@ import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard } from "./QuestCard";
 import { thrustPose } from "./thrust";
 import { FighterCard } from "./FighterCard";
-import { bladeOf, gearedLook } from "./gearLook";
-import { GEAR, gearSeen, weaponKindOf } from "@shared/plainsGear";
+import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
+import { GEAR, gearSeen } from "@shared/plainsGear";
 import { CleaveCharge, CritSpark, HealCharge, IronWallGlow, SHOT_MS, ShotFx, Weapon, ZoneFx } from "./ClassFx";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
@@ -199,9 +199,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       leavingRef.current = true;
       setLeaving(true);
       const answer = await game.teleport(to);
-      if (answer === false) {
+      if (answer === false || answer === "level" || answer === "failed") {
         stayed();
-        return "attacked";
+        return answer === false ? "attacked" : answer;
       }
       if (!isPlainsMap(to)) onLeave(stayed);
       else onTravel(to, stayed);
@@ -1024,7 +1024,7 @@ const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; b
   const { left, top } = labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
   return (
     <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
-      Your level is too low for this area
+      {isPlainsMap(portal.to) ? `Reach Lv. ${levelToEnter(portal.to)} to go through` : "Your level is too low for this area"}
     </Text>
   );
 };
@@ -1265,8 +1265,8 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, side, aim: aimNow });
   const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
   const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
-  const weaponKind = weaponKindOf(gear.sword);
-  const sword = fighter.dead ? null : weaponKind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} colours={bladeOf(gear.sword)} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weaponKind} metal={bladeOf(gear.sword)} tier={GEAR[gear.sword].tier} />;
+  const weapon = weaponLook(gear.sword);
+  const sword = fighter.dead ? null : weapon.kind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} look={weapon} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weapon.kind} look={weapon} />;
   const charging = fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? fighter.charging : null;
   const charged: CastSkill = fighter.charged ?? "pierce";
   const chargeFull = isJobSkillId(charged) ? (jobSkillRow(charged).fullMs ?? PIERCE_CHARGE_MS) : PIERCE_CHARGE_MS;
@@ -1467,20 +1467,21 @@ const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: {
   );
 };
 
-const SwordArt = memo(function SwordArt({ k, blade, guard }: { k: number; blade: string; guard: string }) {
-  const long = BLADE * k;
+const SwordArt = memo(function SwordArt({ k, look }: { k: number; look: WeaponLook }) {
+  const long = BLADE * k * look.size;
+  const width = 0.07 * k * look.size;
   return (
     <>
-      <View style={{ width: 0.07 * k, height: long - 0.05 * k, backgroundColor: blade, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: 0.04 * k, borderTopRightRadius: 0.04 * k }} />
-      <View style={{ width: 0.24 * k, height: 0.05 * k, backgroundColor: guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
+      <View style={{ width, height: long - 0.05 * k, backgroundColor: look.main, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: 0.04 * k, borderTopRightRadius: 0.04 * k }} />
+      <View style={{ width: 0.24 * k * look.size, height: 0.05 * k, backgroundColor: look.guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
       <View style={{ width: 0.05 * k, height: GRIP * k, backgroundColor: colours.grip }} />
     </>
   );
 });
 
-const Sword = ({ cam, hand, angle, colours: metal }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; colours: { blade: string; guard: string } }) => {
+const Sword = ({ cam, hand, angle, look }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; look: WeaponLook }) => {
   const k = cam.k;
-  const blade = BLADE * k;
+  const blade = BLADE * k * look.size;
   const grip = GRIP * k;
   return (
     <View
@@ -1495,7 +1496,7 @@ const Sword = ({ cam, hand, angle, colours: metal }: { cam: PlainsCamera; hand: 
         alignItems: "center",
       }}
     >
-      <SwordArt k={k} blade={metal.blade} guard={metal.guard} />
+      <SwordArt k={k} look={look} />
     </View>
   );
 };

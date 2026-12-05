@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -156,6 +156,22 @@ describe("the map room", () => {
     expect(sent.length).toBe(before);
   });
 
+  test("in The Plains 3, an emptied room forgets its Giant Snail timer: the next arrival waits 1 to 2 minutes again", async () => {
+    const { room, join, step, field } = setup({ map: "plains3" });
+    await join("a");
+    const first = field();
+    expect((first.bossAt ?? 0) - first.now).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
+    step(90_000 / STEP_MS);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(room.current).toBeNull();
+    await join("b");
+    const next = field();
+    expect(next).not.toBe(first);
+    expect((next.bossAt ?? 0) - next.now).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
+    expect((next.bossAt ?? 0) - next.now).toBeLessThanOrEqual(BOSS_FIRST_MAX_MS);
+  });
+
   test("the stick moves you, and messages from anyone not joined are ignored", async () => {
     const { room, join, step, field } = setup();
     await room.message("x", JSON.stringify({ t: "input", stick: { x: 1, z: 0 }, attack: false }));
@@ -285,6 +301,7 @@ describe("the map room", () => {
     for (let i = 0; i < 200 && me.hurtAt === null; i++) step();
     expect(me.hurtAt).not.toBeNull();
     f.monsters = [];
+    me.level = 3;
     await room.message("a", JSON.stringify({ t: "teleport", to: "plains2" }));
     expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "plains2", ok: false }]);
     expect(closed).toEqual([]);
@@ -296,6 +313,29 @@ describe("the map room", () => {
     expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "garden", ok: true });
     expect(saves.length).toBeGreaterThan(0);
     expect(closed).toEqual([{ conn: "a", reason: "left" }]);
+  });
+
+  test("a teleport to a map above your level is refused, saying why, and leaves you where you are (Daniel, 5 Dec)", async () => {
+    const { room, join, field, to, closed } = setup();
+    await join("a");
+    field().fighters.a.level = 5;
+    await room.message("a", JSON.stringify({ t: "teleport", to: "plains3" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "plains3", ok: false, why: "level" }]);
+    expect(closed).toEqual([]);
+    expect(field().fighters.a).toBeDefined();
+    field().fighters.a.level = 6;
+    await room.message("a", JSON.stringify({ t: "teleport", to: "plains3" }));
+    await room.settled;
+    expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "plains3", ok: true });
+  });
+
+  test("someone already in a map above their level stays in it and can fight there", async () => {
+    const { join, step, field, closed } = setup({ map: "forest1" });
+    await join("a");
+    expect(field().fighters.a.level).toBeLessThan(10);
+    step((10 * PORTAL_STAND_MS) / STEP_MS);
+    expect(closed).toEqual([]);
+    expect(field().fighters.a).toBeDefined();
   });
 
   test("a teleport with nowhere real to go is refused", async () => {

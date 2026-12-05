@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { isPlainsMap } from "../shared/plains";
+import { isPlainsMap, settledProgress, tooLowFor, tooLowNotice } from "../shared/plains";
 import { jobOf } from "../shared/plainsJobs";
 import {
   ASK_MS,
@@ -889,6 +889,11 @@ export const travel = mutation({
         ...(heading === undefined ? {} : { heading }),
         serverNow: now,
       };
+    }
+    // A map above your level is shut to you, from anywhere (world map, portal, any trip); being in one already is fine.
+    if (isPlainsMap(to)) {
+      const profile = await profileOf(ctx, email);
+      if (tooLowFor(profile ? settledProgress(profile).level : 1, to)) throw new ConvexError(tooLowNotice(to));
     }
     const token = spend("act", state, now);
     if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };

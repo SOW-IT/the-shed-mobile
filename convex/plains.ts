@@ -161,7 +161,7 @@ export const mine = query({
   },
 });
 
-const freshRow = (email: string, now: number): Omit<Doc<"plainsProfiles">, "_id" | "_creationTime"> => ({
+export const freshRow = (email: string, now: number): Omit<Doc<"plainsProfiles">, "_id" | "_creationTime"> => ({
   email,
   ...FRESH,
   kills: 0,

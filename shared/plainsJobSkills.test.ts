@@ -526,7 +526,7 @@ describe("cast motion matches on the phone and in the room", () => {
     expect(cast.to?.x).toBeCloseTo(pushEnd({ x: 0, z: 0 }, { x: 0, z: -1, speed: 1, left: 1.8, wait: 0 }).x, 5);
     expect(cast.to?.z).toBeCloseTo(-1.8, 5);
     expect(me.z).toBeCloseTo(-1.8, 5);
-    expect(MONSTERS.slime.level).toBe(15);
+    expect(MONSTERS.slime.level).toBe(11);
   });
 });
 

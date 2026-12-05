@@ -3,6 +3,8 @@ import {
   acceptClaim,
   addFighter,
   advance,
+  BOSS_FIRST_MAX_MS,
+  BOSS_FIRST_MIN_MS,
   BOSS_RESPAWN_MAX_MS,
   BOSS_RESPAWN_MIN_MS,
   bossDropFor,
@@ -42,15 +44,15 @@ describe("Giant Snail in The Plains 3", () => {
     expect(PLAINS.forest1.boss).toBeUndefined();
   });
 
-  test("first spawn happens between 3 and 5 minutes after room opens, away from portals, at most one alive, with banner", () => {
+  test("first spawn happens between 1 and 2 minutes after room opens (Daniel, 5 Dec), away from portals, at most one alive, with banner", () => {
     const start = 100_000;
-    for (const seed of [1, 7, 42, 99]) {
-      const field = newField("plains3", start, seed);
-      expect(field.bossAt).toBeDefined();
-      const wait = (field.bossAt ?? 0) - start;
-      expect(wait).toBeGreaterThanOrEqual(BOSS_RESPAWN_MIN_MS);
-      expect(wait).toBeLessThanOrEqual(BOSS_RESPAWN_MAX_MS);
+    expect([BOSS_FIRST_MIN_MS, BOSS_FIRST_MAX_MS]).toEqual([60_000, 120_000]);
+    const waits = [1, 7, 42, 99, 123, 2024, 31337].map((seed) => (newField("plains3", start, seed).bossAt ?? 0) - start);
+    for (const wait of waits) {
+      expect(wait).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
+      expect(wait).toBeLessThanOrEqual(BOSS_FIRST_MAX_MS);
     }
+    expect(new Set(waits).size).toBeGreaterThan(1);
 
     const field = newField("plains3", start, 7);
     addFighter(field, newFighter("a", { level: 10, exp: 0 }, { x: -9.4, z: 6.4 }, start));
@@ -74,7 +76,8 @@ describe("Giant Snail in The Plains 3", () => {
     expect(field.monsters.filter((m) => m.kind === GIANT_SNAIL_KIND)).toHaveLength(1);
   });
 
-  test("respawns 3 to 5 minutes after dying", () => {
+  test("respawns 3 to 5 minutes after dying, not the first spawn's 1 to 2", () => {
+    expect([BOSS_RESPAWN_MIN_MS, BOSS_RESPAWN_MAX_MS]).toEqual([180_000, 300_000]);
     const start = 10_000;
     const field = newField("plains3", start, 13);
     const hero = newFighter("a", { level: 10, exp: 0 }, { x: 0, z: 0 }, start, { sword: "steel-sword", helmet: null, body: null });

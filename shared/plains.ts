@@ -40,7 +40,8 @@ export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS 
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
-export const MAX_LEVEL = 15;
+/** Lv. 30 since Daniel, 5 Dec ("lvl cap is now 30"); the EXP curve carries on unchanged past 15. */
+export const MAX_LEVEL = 30;
 // 80 since Daniel, 4 Dec ("a bit easier (maybe overall 20% easier) to level up but still exponential"): every level needs 20% less EXP than at 100.
 const EXP_BASE = 80;
 const EXP_GROWTH = 1.44;
@@ -112,6 +113,10 @@ export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * M
 export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const isBossKind = (kind: MonsterKind) => kind === GIANT_SNAIL_KIND;
+/** The first boss of a room comes 1 to 2 minutes after it opens (Daniel, 5 Dec: "make it spawn 1-2 minutes after instead after room opens"). */
+export const BOSS_FIRST_MIN_MS = 60_000;
+export const BOSS_FIRST_MAX_MS = 2 * 60_000;
+/** After each kill, the next comes 3 to 5 minutes later. */
 export const BOSS_RESPAWN_MIN_MS = 3 * 60_000;
 export const BOSS_RESPAWN_MAX_MS = 5 * 60_000;
 export const GIANT_SNAIL_BANNER = "Something big stirs in The Plains 3...";
@@ -192,10 +197,12 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   mushroom: {
     name: "Mushroom",
     plural: "mushrooms",
-    level: 13,
-    hp: 220,
-    touch: { min: 28, max: 33 },
-    exp: 18,
+    // Lv. 9 since Daniel, 5 Dec ("the gap between lv 7 stump and lv 11 mushroom is too much"): two levels a step, as
+    // green 1, blue 3, red 5, stump 7 (was Lv. 13, 220 HP, touch 28-33, 18 EXP).
+    level: 9,
+    hp: 160,
+    touch: { min: 24, max: 28 },
+    exp: 15,
     wanderSpeed: WALK_SPEED * 0.4,
     chaseSpeed: WALK_SPEED * 0.62,
     spoil: { id: "mushroom-cap", chance: 0.02 },
@@ -204,10 +211,11 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   slime: {
     name: "Slime",
     plural: "slimes",
-    level: 15,
-    hp: 300,
-    touch: { min: 34, max: 40 },
-    exp: 30,
+    // Lv. 11 with the mushroom's retune (was Lv. 15, 300 HP, touch 34-40, 30 EXP).
+    level: 11,
+    hp: 230,
+    touch: { min: 29, max: 34 },
+    exp: 22,
     wanderSpeed: WALK_SPEED * 0.36,
     chaseSpeed: WALK_SPEED * 0.55,
     spoil: { id: "slime-gel", chance: 0.025 },
@@ -394,7 +402,11 @@ export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.15
 export const TELEPORT_CALM_MS = 6000;
 export const mayTeleport = (f: Pick<Fighter, "dead" | "hurtAt">, now: number) => !f.dead && (f.hurtAt === null || now - f.hurtAt >= TELEPORT_CALM_MS);
 
-export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && PLAINS[to].recommended[0] > level;
+/** The lowest level that may enter a map: its recommended range's low end (Daniel, 5 Dec: "only being able to tp to places your level or under"). */
+export const levelToEnter = (map: PlainsMap) => PLAINS[map].recommended[0];
+/** Whether `level` is below the map's entry level: Convex's travel, the room's portals and teleports all refuse it. */
+export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && levelToEnter(to) > level;
+export const tooLowNotice = (to: PlainsMap) => `Reach Lv. ${levelToEnter(to)} to go to ${PLAINS[to].title}.`;
 
 type Progress = { level: number; exp: number };
 
@@ -843,6 +855,7 @@ const spawn = (field: Field) => {
 };
 
 const nextBossAt = (field: Field) => field.now + Math.round(between(field, BOSS_RESPAWN_MIN_MS, BOSS_RESPAWN_MAX_MS));
+const firstBossAt = (field: Field) => field.now + Math.round(between(field, BOSS_FIRST_MIN_MS, BOSS_FIRST_MAX_MS));
 
 const spawnBoss = (field: Field, events: FieldEvent[]) => {
   const boss = PLAINS[field.map].boss;
@@ -874,7 +887,7 @@ const spawnBoss = (field: Field, events: FieldEvent[]) => {
 
 export const newField = (map: PlainsMap, now: number, seed: number): Field => {
   const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [], refused: [] };
-  if (PLAINS[map].boss) field.bossAt = nextBossAt(field);
+  if (PLAINS[map].boss) field.bossAt = firstBossAt(field);
   return field;
 };
 
@@ -1723,7 +1736,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
 
 const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const portal = portalAt(field.map, f);
-  if (!portal) {
+  // A portal into a map above your level doesn't take you (the phone says why): nothing counts down on it.
+  if (!portal || tooLowFor(f.level, portal.to)) {
     f.portalSince = null;
     return;
   }
@@ -1792,7 +1806,13 @@ const mapMonsterKinds = (map: PlainsMap) => {
   const boss = PLAINS[map].boss;
   return boss ? [...PLAINS[map].monsters, boss.kind] : PLAINS[map].monsters;
 };
-const maxExpPerKill = (map: PlainsMap) => Math.max(...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
+/**
+ * The most EXP a kill on each map earned before the Forest 1 retune (#785): slimes gave 30, now 22. A room still
+ * running the old numbers can send its claim after Convex has the new ones, so the ceiling stays at the old value
+ * until every room has the new one; drop this with the next change to these monsters.
+ */
+const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = { forest1: 30 };
+const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
