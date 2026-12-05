@@ -43,6 +43,7 @@ try {
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-skills").click();
   await page.getByTestId("plains-skills-close").waitFor();
+  await page.getByTestId(`plains-skill-row-${CLASS_SKILLS[0]}`).waitFor();
   for (const skill of CLASS_SKILLS) await expect(page, `the Skills card lists ${skill}`, (await page.getByTestId(`plains-skill-row-${skill}`).count()) === 1);
   await expect(page, "an Archer's Skills card has no Beginner skills", (await page.getByTestId("plains-skill-row-heavy").count()) === 0);
   await page.screenshot({ path: `${OUT}/plains-class-skills.png` });
