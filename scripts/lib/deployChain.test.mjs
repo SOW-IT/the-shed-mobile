@@ -162,7 +162,8 @@ describe("the deploy chain's workflows", () => {
     expect(text).toMatch(/^ {2}convex:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/convex-deploy\.yml\n/m);
     expect(text).toMatch(/^ {2}bundle:\n {4}needs: check\n/m);
     expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, convex, bundle, plains\]\n/m);
-    expect(text).toMatch(/^ {2}plains:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/plains-deploy\.yml\n {4}with:\n.*\n {6}environment: production\n/m);
+    // The room deploys after prod Convex, so it can't earn what the old Convex can't save (CodeRabbit on #785).
+    expect(text).toMatch(/^ {2}plains:\n {4}needs: \[check, convex\]\n.*\n {4}uses: \.\/\.github\/workflows\/plains-deploy\.yml\n {4}with:\n.*\n {6}environment: production\n/m);
     expect(text).toMatch(/if \[ "\$PLAINS" != "deployed" \]; then/);
     // Only "deployed" lets the publish through.
     expect(text).toMatch(/case "\$CONVEX" in\n\s+deployed\) ;;/);
