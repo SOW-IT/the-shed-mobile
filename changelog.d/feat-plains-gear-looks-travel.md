@@ -6,4 +6,5 @@
 ### Changed
 
 - **The Plains: travel by level.** You can only go to a map at or under your level: by portal, by the World map or any other way. The World map shows a lock and the level a map needs, and says why it won't take you. Anyone already in a higher map stays there.
+- **The Plains: an easier step into The Forest 1.** Mushrooms are now Lv. 9 and slimes Lv. 11 (were 13 and 15), with HP, damage and EXP to match, so each monster is two levels above the last.
 - **The Plains: every weapon looks different.** Each weapon has its kind's shape (sword, dagger, greatsword, staff or bow) and its own colours, size and trim, in your hand and in the shop and Bag. A class's Lv. 30 weapon glows.

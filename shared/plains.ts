@@ -193,10 +193,12 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   mushroom: {
     name: "Mushroom",
     plural: "mushrooms",
-    level: 13,
-    hp: 220,
-    touch: { min: 28, max: 33 },
-    exp: 18,
+    // Lv. 9 since Daniel, 5 Dec ("the gap between lv 7 stump and lv 11 mushroom is too much"): two levels a step, as
+    // green 1, blue 3, red 5, stump 7 (was Lv. 13, 220 HP, touch 28-33, 18 EXP).
+    level: 9,
+    hp: 160,
+    touch: { min: 24, max: 28 },
+    exp: 15,
     wanderSpeed: WALK_SPEED * 0.4,
     chaseSpeed: WALK_SPEED * 0.62,
     spoil: { id: "mushroom-cap", chance: 0.02 },
@@ -205,10 +207,11 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   slime: {
     name: "Slime",
     plural: "slimes",
-    level: 15,
-    hp: 300,
-    touch: { min: 34, max: 40 },
-    exp: 30,
+    // Lv. 11 with the mushroom's retune (was Lv. 15, 300 HP, touch 34-40, 30 EXP).
+    level: 11,
+    hp: 230,
+    touch: { min: 29, max: 34 },
+    exp: 22,
     wanderSpeed: WALK_SPEED * 0.36,
     chaseSpeed: WALK_SPEED * 0.55,
     spoil: { id: "slime-gel", chance: 0.025 },

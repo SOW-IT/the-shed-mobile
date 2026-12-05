@@ -1165,8 +1165,8 @@ describe("potions", () => {
 
 describe("The Forest 1", () => {
   test("the mushroom and the slime have the agreed numbers, and their spoils sell for 2 coins", () => {
-    expect(MONSTERS.mushroom).toMatchObject({ level: 13, hp: 220, touch: { min: 28, max: 33 }, gait: "hop" });
-    expect(MONSTERS.slime).toMatchObject({ level: 15, hp: 300, touch: { min: 34, max: 40 }, gait: "bounce" });
+    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 160, touch: { min: 24, max: 28 }, exp: 15, gait: "hop" });
+    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 22, gait: "bounce" });
     expect(spoilPrice("mushroom-cap")).toBe(2);
     expect(spoilPrice("slime-gel")).toBe(2);
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
@@ -1181,25 +1181,38 @@ describe("The Forest 1", () => {
     expect(isPlainsMap("forest1")).toBe(true);
   });
 
-  test("it is really hard at Lv. 10: a slime takes half your hits and hits 75% harder", () => {
-    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.5);
-    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.75);
-    expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(0.7);
-    expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1.45);
-    const me = { id: "me", level: 10, hp: maxHp(10) };
-    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(34 * 1.75));
+  test("each monster is two levels above the last, green snail to slime (Daniel, 5 Dec: the stump-to-mushroom gap was too much)", () => {
+    const line = (["green-snail", "blue-snail", "red-snail", "stump", "mushroom", "slime"] as const).map((kind) => MONSTERS[kind]);
+    expect(line.map((m) => m.level)).toEqual([1, 3, 5, 7, 9, 11]);
+    for (let i = 1; i < line.length; i++) {
+      expect(line[i].hp).toBeGreaterThan(line[i - 1].hp);
+      expect(line[i].touch.min).toBeGreaterThan(line[i - 1].touch.max - 5);
+      expect(line[i].exp).toBeGreaterThan(line[i - 1].exp);
+      expect(line[i].hp / line[i - 1].hp).toBeLessThan(2);
+    }
   });
 
-  test("about three quarters of an hour a level from 10 to 15, from the kill rate the design assumes", () => {
+  test("a fair next step at Lv. 10: a mushroom takes full hits, a slime 90% and hits 15% harder", () => {
+    expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
+    expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
+    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.9);
+    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.15);
+    const me = { id: "me", level: 10, hp: maxHp(10) };
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * 1.15));
+  });
+
+  test("a quarter of an hour to an hour a level from 10 to 15, at the damage an hour the design assumed", () => {
     const perKill = (2 * MONSTERS.mushroom.exp + MONSTERS.slime.exp) / 3;
-    const killsPerHour = (level: number) => 200 + 40 * (level - 10);
-    const hours = [10, 11, 12, 13, 14].map((level) => expToNext(level) / (perKill * killsPerHour(level)));
+    // HP a kill once your level is counted, two mushrooms to a slime.
+    const toughness = (level: number) => (2 * MONSTERS.mushroom.hp) / 3 / dealtMultiplier(level, MONSTERS.mushroom.level) + MONSTERS.slime.hp / 3 / dealtMultiplier(level, MONSTERS.slime.level);
+    // The 4 Dec design: 200 kills an hour at Lv. 10, 40 more a level, against the Lv. 13 mushroom and Lv. 15 slime.
+    const OLD_TOUGHNESS = [410, 350, 306, 272, 258];
+    const hpPerHour = (level: number) => (200 + 40 * (level - 10)) * OLD_TOUGHNESS[level - 10];
+    const hours = [10, 11, 12, 13, 14].map((level) => expToNext(level) / ((perKill * hpPerHour(level)) / toughness(level)));
     for (const h of hours) {
-      expect(h).toBeGreaterThan(0.4);
-      expect(h).toBeLessThan(1.4);
+      expect(h).toBeGreaterThan(0.25);
+      expect(h).toBeLessThan(1.1);
     }
-    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeGreaterThan(0.65);
-    expect(hours.reduce((a, b) => a + b, 0) / hours.length).toBeLessThan(1.2);
   });
 
   test("a mushroom hops: it moves only in the air, as far on average as gliding, and lands", () => {
@@ -1253,10 +1266,10 @@ describe("The Forest 1", () => {
     expect(gear).toBe(0);
   });
 
-  test("the forest's claim caps EXP at a slime's 30 a kill and refuses swords", () => {
+  test("the forest's claim caps EXP at a slime's 22 a kill and refuses swords", () => {
     const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
     const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "steel-sword": 1 }, died: false }, T0);
-    expect(after.gained).toBe(90);
+    expect(after.gained).toBe(66);
     expect(after.gear).toEqual({});
     expect(after.killsBy).toEqual({ mushroom: 2, slime: 1 });
     expect(after.spoils).toEqual({ "mushroom-cap": 1 });
