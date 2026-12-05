@@ -151,6 +151,8 @@ const parseArgs = (argv) => {
 const PORT_ROLES = [
   { name: "convex", variable: "VERIFY_CONVEX_PORT", preferred: 3270 },
   { name: "convexSite", variable: "VERIFY_CONVEX_SITE_PORT", preferred: 3271 },
+  { name: "plainsRoom", variable: "VERIFY_PLAINS_ROOM_PORT", preferred: 8794 },
+  { name: "plainsInspector", variable: "VERIFY_PLAINS_INSPECTOR_PORT", preferred: 9329 },
   { name: "web", variable: "VERIFY_WEB_PORT", preferred: 8192, web: true },
   { name: "metro", variable: "VERIFY_METRO_PORT", preferred: 8092, ios: true },
   // Maestro's driver; a fixed port is how the next `maestro test` finds the
@@ -162,6 +164,7 @@ const BUNDLE_ID = "au.org.sow.theshed";
 const APP_SCHEME = "theshedmobile";
 const DEV_CLIENT_SCHEME = "exp+the-shed-mobile";
 const E2E_SECRET = "verify-only-secret";
+const PLAINS_SECRET = "verify-only-plains-secret";
 // Both phases seed events at the same round hour, so before and after
 // screenshots match, and so does a rerun within the hour.
 const SEED_NOW = seedInstant(Date.now());
@@ -520,6 +523,7 @@ const startBackend = async (label, tree, work) => {
     E2E_AUTH_SECRET: E2E_SECRET,
     // Mahjong deals the same hands every run (convex/mahjong.ts, dealRandom).
     VERIFY_RANDOM_SEED: "1",
+    PLAINS_SERVER_SECRET: PLAINS_SECRET,
   };
   for (const [key, value] of Object.entries(settings)) {
     const valueFile = join(dir, `${key}.value`);
@@ -530,12 +534,22 @@ const startBackend = async (label, tree, work) => {
     cwd: tree,
     env: { ...ENV, CONVEX_ENV_FILE: envFile, SWEEP_SEED_OUT: join(dir, "sweep-seed.json"), SWEEP_NOW: String(SEED_NOW) },
   });
-  return `${label} functions on :${PORTS.convex}`;
+  const room = join(tree, "plains-server");
+  if (!existsSync(room)) return `${label} functions on :${PORTS.convex}`;
+  requireFreePort(PORTS.plainsRoom);
+  requireFreePort(PORTS.plainsInspector);
+  start("plains", "npx", [
+    "--yes", "wrangler@4.164.0", "dev", "--ip", "127.0.0.1", "--port", String(PORTS.plainsRoom), "--inspector-port", String(PORTS.plainsInspector),
+    "--persist-to", join(dir, "plains"), "--var", `CONVEX_SITE_URL:http://127.0.0.1:${PORTS.convexSite}`, "--var", `PLAINS_SERVER_SECRET:${PLAINS_SECRET}`,
+  ], { cwd: room, marker: "wrangler", logFile: join(work, "logs/plains.log") });
+  await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${PORTS.plainsRoom}/`)), 120_000);
+  return `${label} functions on :${PORTS.convex}, Plains room on :${PORTS.plainsRoom}`;
 };
 
 const appEnv = () => ({
   EXPO_PUBLIC_CONVEX_URL: `http://127.0.0.1:${PORTS.convex}`,
   EXPO_PUBLIC_CONVEX_SITE_URL: `http://127.0.0.1:${PORTS.convexSite}`,
+  EXPO_PUBLIC_PLAINS_ROOM_URL: `ws://127.0.0.1:${PORTS.plainsRoom}`,
   EXPO_PUBLIC_E2E: "1",
   CI: "1",
   ...(KEEP_METRO_CACHE ? {} : { TMPDIR: EXPO_TMP }),
@@ -1148,6 +1162,7 @@ const main = async () => {
           });
         } finally {
           for (const file of readdirSync(join(work, "logs"))) copyFileSync(join(work, "logs", file), join(logs, `${label}-${file}`));
+          await stopRecorded("plains");
           await stopRecorded("convex");
         }
       }
