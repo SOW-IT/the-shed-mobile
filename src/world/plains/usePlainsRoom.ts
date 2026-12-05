@@ -4,13 +4,13 @@ import { AppState } from "react-native";
 import { PLAINS_ROOM_URL } from "@/env";
 import { newFrames, type Frames } from "./frames";
 import {
+  AWAY_MS,
   BUMP_GUARD_MS,
   castLasts,
   dashPush,
   HEAVY_HIT_MS,
   HEAVY_MS,
   HEAVY_KNOCKBACK,
-  heavyTargets,
   HIT_AT_MS,
   HIT_STOP_MS,
   KNOCKBACK,
@@ -18,7 +18,6 @@ import {
   lungeMs,
   lungePush,
   maxHp,
-  pickSwingTarget,
   PIERCE_CHARGE_MS,
   PIERCE_KNOCKBACK,
   pierceTarget,
@@ -38,9 +37,9 @@ import {
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
 import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./earlyHits";
-import { laggedLine } from "./lagSim";
+import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own } from "./predict";
+import { heardOwn, hpWhileDrinking, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type LocalSwing, type Own, type Press } from "./predict";
 import { behindFor, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -49,7 +48,7 @@ import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./ki
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { effectsOf } from "./fieldEffects";
-import { firstCopy, retryWait, roomStalled, withProfiles } from "./roomWire";
+import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
 const LEAVE_WAIT_MS = 2000;
@@ -60,7 +59,9 @@ const LOCK_WAIT_MS = 1000;
 const ROUND_TRIP_MS = 150;
 const ROUND_TRIPS = 5;
 const DRINK_WAIT_MS = 1000;
-const ACK_SLACK_MS = 300;
+/** The longest a knockback is drawn here before the snapshots that carry it are: past this the snail goes back to where the room has it. */
+const STRIKE_KEEP_MS = 1000;
+const DIM_MS = 250;
 const AWAIT_MS = 2000;
 const GONE_MS = 3000;
 const FLASH_KEEP_MS = 2000;
@@ -79,7 +80,12 @@ export type Effect =
 
 export type SkillsView = { learned: Learned; readyAt: Partial<Record<SkillId, number>>; charging: number | null };
 
-export type FieldView = { now: number; shownAt: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
+/**
+ * `stalled`: the room has gone quiet (STALL_MS), so the snails are where they were last heard and nothing new is
+ * shown as happening. `dim`: 0 to 1, how far the snails are faded for it, eased so they come back up in their new
+ * places when the room is heard again.
+ */
+export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
 
 type PlainsRoomState = {
   frames: Frames<FieldView>;
@@ -123,6 +129,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const socket = useRef<WebSocket | null>(null);
   const sentStick = useRef<Stick | null>(null);
   const sentAttack = useRef(false);
+  /** What the attack button is doing; `sentAttack` is what the room was told, which is "not attacking" while the link is stalled. */
+  const wantAttack = useRef(false);
+  /** When attack was last pressed, by this phone's clock: one press is one swing, here and in the room (PRESS_KEEP_MS). */
+  const pressRef = useRef<number | null>(null);
+  const stalledRef = useRef(false);
   const tokenRef = useRef(token);
   const portalRef = useRef(onPortal);
   const fromRef = useRef(from);
@@ -155,7 +166,20 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let snapshots: Snapshot[] = [];
     let ahead: number | null = null;
     let strikes = new Map<number, Strike>();
-    let awaiting: { at: number; monster: number | null }[] = [];
+    // When each swing of yours passed its impact frame with no word from the room yet.
+    let awaiting: number[] = [];
+    // The snails as last drawn: a hit the room reports is played from where you see the snail.
+    let lastShown = new Map<number, SeenMonster>();
+    let lungeUntil = 0;
+    // Whether this phone has been in this room: a reconnect asks for its place back.
+    let wasIn = false;
+    // When the last state in step with the room came, and since when a backlog after a stall has been coming in.
+    let freshAt: number | null = null;
+    let catchingFrom: number | null = null;
+    // Pings sent before this were answered across a stall: their round trips say nothing about the link now.
+    let pingsFrom = 0;
+    let dim = 0;
+    let dropNow: (() => void) | null = null;
     // Snails the room said it killed, hidden until their spot in the snapshots catches up.
     let gone = new Map<number, number>();
     const midKnock = new Map<number, { x: number; z: number; to: { x: number; z: number }; wait: number }>();
@@ -191,7 +215,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let readyAt: Partial<Record<SkillId, number>> = {};
     let localCast: Cast | null = null;
     let localCharge: number | null = null;
-    let skillGuesses: { at: number; skill: SkillId; monster: number }[] = [];
     const id = () => nextId++;
     const outbound = laggedLine();
     const inbound = laggedLine();
@@ -208,35 +231,38 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const me = you;
       if (!me || events.length === 0) return;
       const local = Date.now();
-      const confirm = (monster: number) => {
-        const strike = strikes.get(monster);
-        if (strike) strikes.set(monster, { ...strike, ackAt: Date.now() });
-        flashes.set(monster, { server: stamp, local: strike?.at ?? local + (ahead ?? 0), at: local });
-      };
-      const unpush = (monster: number) => {
-        const strike = strikes.get(monster);
-        if (strike && strike.ackAt === null) strikes.set(monster, { ...strike, expires: 0 });
+      const now = local + (shownAhead ?? ahead ?? 0);
+      /**
+       * A hit the room reports knocks the snail back and flashes it here. Nothing else does: the phone used to play
+       * both for every swing of its own and take them back if the room disagreed, so a swing the room never made
+       * (a quick tap, a stalled link) still looked like a hit (Daniel, 5 Dec: "the hits don't register"). The room
+       * lands your swing early by your lag (`lead`), so its word is normally here by the impact frame.
+       */
+      const land = (monster: number, push?: Push) => {
+        const target = lastShown.get(monster);
+        if (target && aimFrom) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
+        flashes.set(monster, { server: stamp, local: now, at: local });
       };
       for (const event of events) {
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
         const known = event.kind === "hit" ? hpKnown.get(event.monster) : undefined;
         if (event.kind === "hit" && event.left !== undefined && (!known || stamp >= known.at)) hpKnown.set(event.monster, { hp: event.left, at: stamp });
         if (event.kind === "hit" && event.by === me && event.skill) {
-          const guess = skillGuesses.find((g) => g.skill === event.skill && g.monster === event.monster);
-          if (guess) {
-            skillGuesses = skillGuesses.filter((g) => g !== guess);
-            confirm(event.monster);
-          }
+          const target = lastShown.get(event.monster);
+          const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
+          if (!target || !aimFrom) land(event.monster);
+          else if (event.skill === "pierce") land(event.monster, knockFor(aimFrom, target, heading, PIERCE_KNOCKBACK, Math.max(0, lungeUntil - now)));
+          else land(event.monster, knockFor(aimFrom, target, heading, HEAVY_KNOCKBACK, HIT_STOP_MS));
         } else if (event.kind === "fizzle" && event.fighter === me) {
-          for (const guess of skillGuesses.filter((g) => g.skill === event.skill)) unpush(guess.monster);
-          skillGuesses = skillGuesses.filter((g) => g.skill !== event.skill);
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
           if (event.skill === "pierce") localCharge = null;
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
-          const guess = awaiting.shift();
-          if (guess !== undefined && event.kind === "hit" && guess.monster === event.monster) confirm(event.monster);
-          else if (guess && guess.monster !== null) unpush(guess.monster);
+          awaiting.shift();
+          if (event.kind === "hit") {
+            land(event.monster);
+            if (localSwing.at !== null) stopFrom = { swing: localSwing.at, at: now };
+          }
         }
         if (event.kind === "kill") {
           gone.set(event.monster, local + GONE_MS);
@@ -298,6 +324,18 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const local = Date.now();
       const elapsed = lastFrame === null ? 0 : local - lastFrame;
       lastFrame = local;
+      const stalled = linkStalled(freshAt, local);
+      const quietFor = freshAt === null ? 0 : local - freshAt;
+      dim = Math.max(0, Math.min(1, dim + ((stalled ? 1 : -1) * elapsed) / DIM_MS));
+      if (stalled !== stalledRef.current) {
+        stalledRef.current = stalled;
+        // Nothing you press while the room is quiet is sent as a swing: it would land whenever the link came back.
+        const attack = wantAttack.current && !stalled;
+        if (attack !== sentAttack.current) {
+          sentAttack.current = attack;
+          sendRef.current({ t: "input", stick: sentStick.current, attack });
+        }
+      }
       shownAhead = glide(shownAhead, ahead, elapsed);
       shownBehind = playout(shownBehind, behindFor(late), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
       const serverNow = local + shownAhead;
@@ -308,7 +346,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const now = serverNow;
       const castingNow = localCharge !== null || (localCast !== null && now < localCast.at + castLasts(localCast.skill));
       const heavyNow = localCast !== null && localCast.skill === "heavy" && now < localCast.at + HEAVY_MS ? localCast : null;
-      localSwing = nextLocalSwing(localSwing, sentAttack.current && !castingNow, seenMe.dead, now);
+      const pressedAt = pressRef.current;
+      const press: Press | null = pressedAt === null || castingNow || stalled ? null : { id: pressedAt, ago: local - pressedAt };
+      localSwing = nextLocalSwing(localSwing, sentAttack.current && !castingNow, seenMe.dead, now, press);
       const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now);
       if (!own) own = startOwn(newest, local);
       if (heardAt !== latest.at) {
@@ -317,13 +357,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
-      own = moveOwn(own, { stick: seenMe.dead ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
+      // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
+      own = moveOwn(own, { stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
       for (const [monster, known] of hpKnown) if (shownAt >= known.at) hpKnown.delete(monster);
-      awaiting = awaiting.filter((a) => local - a.at < AWAIT_MS);
-      skillGuesses = skillGuesses.filter((g) => local - g.at < AWAIT_MS);
+      awaiting = awaiting.filter((at) => local - at < AWAIT_MS);
       const behind = now - shownAt;
       const keep = new Map<number, SeenMonster>();
       for (const batch of heldBack) for (const m of batch.kept) if (!keep.has(m.id)) keep.set(m.id, m);
@@ -341,8 +381,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const placed = strike ? struck(m, strike, now) : m;
         const known = hpKnown.get(m.id);
         const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, moving: stalled ? false : placed.moving };
       });
+      lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;
       if (asked && (asked.monster === seenMe.lockedOn || local - asked.at > LOCK_WAIT_MS)) lockRef.current = null;
       const lockedOn = lockRef.current ? lockRef.current.monster : seenMe.lockedOn;
@@ -364,13 +405,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
-      // A hit plays its knockback and flash at once; its number, the HP drop and any death wait for the room.
-      const predictSkillHit = (skill: SkillId, target: SeenMonster, push: Push) => {
-        skillGuesses = [...skillGuesses, { at: local, skill, monster: target.id }];
-        strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
-      };
       const ws0 = socket.current;
-      const asks = freshAsks(asksRef.current, Date.now());
+      // While the room is quiet no cast starts, and a charge you let go of is dropped, not thrust.
+      const asks = freshAsks(asksRef.current, Date.now()).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
       asksRef.current = [];
       let kept: typeof asks = [];
       for (const ask of asks) {
@@ -393,11 +430,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           }
           readyAt = { ...readyAt, pierce: now + cooldownOf("pierce", level) };
           localCast = { skill: "pierce", at: now, heading, level, landed: true };
-          const { target, distance } = pierceTarget(now, me, heading, shownMonsters);
+          const { distance } = pierceTarget(now, me, heading, shownMonsters);
           const lunge = lungePush(heading, distance);
           if (lunge) own = pushOwn(own, lunge);
+          lungeUntil = now + lungeMs(distance);
           effects = [...effects, { id: id(), kind: "trail", skill: "pierce", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge), at: now }];
-          if (target) predictSkillHit("pierce", target, knockFor(me, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)));
           put(ws0, { t: "skill", skill: "pierce", phase: "release", aim, ...timing(), at: Date.now() });
           continue;
         }
@@ -424,21 +461,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         put(ws0, { t: "skill", skill: ask.skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
       asksRef.current = [...kept, ...asksRef.current];
-      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) {
-        localCast = { ...localCast, landed: true };
-        const cast = localCast;
-        for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) predictSkillHit("heavy", target, knockFor(me, target, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS));
-      }
+      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) localCast = { ...localCast, landed: true };
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const swingStart = localSwing.at;
       if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + HIT_AT_MS) {
+        // The impact frame: whatever the room has said about this swing is shown now (the held events below); if it
+        // hasn't said yet, the swing shows nothing until it does.
         landedSwing = swingStart;
-        const target = pickSwingTarget(now, me, shownMonsters);
-        awaiting = [...awaiting, { at: local, monster: target?.id ?? null }];
-        if (target) {
-          stopFrom = { swing: swingStart, at: now };
-          strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS));
-        }
+        awaiting = [...awaiting, local];
       }
       const waiting = unlanded();
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at));
@@ -449,7 +479,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const ws = socket.current;
       // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
       const lunging = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS;
-      if (!seenMe.dead && now >= guardUntil && ws && !lunging) {
+      if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
         const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
@@ -458,9 +488,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
       }
       effects = effects.filter((e) => now - e.at < EFFECT_MS);
-      frames.set({
+      const frame = {
         now,
         shownAt,
+        stalled,
+        dim,
         me,
         others: sampleAt(snapshots, (s) => s.fighters, shownAt).filter((f) => f.id !== you),
         monsters: shownMonsters,
@@ -470,7 +502,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
         skills: { learned, readyAt, charging: localCharge },
-      });
+      };
+      frames.set(frame);
+      traceFrame(frame);
       seen.drawnAt = local;
     };
 
@@ -483,7 +517,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       socket.current = ws;
       ws.onopen = () => {
         if (away) ws.close();
-        else put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}) });
+        else put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}) });
       };
       ws.onmessage = (event) => {
         if (typeof event.data !== "string") return;
@@ -496,6 +530,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const local = Date.now();
         if (message.t === "welcome") {
           you = message.you;
+          wasIn = true;
           tries = 0;
           bag = message.bag;
           heldRef.current = message.potions ?? {};
@@ -519,7 +554,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (message.t === "skills") {
           learned = message.skills;
         } else if (message.t === "pong") {
-          roundTrips = [...roundTrips, local - message.at].slice(-ROUND_TRIPS);
+          if (message.at >= pingsFrom) roundTrips = [...roundTrips, local - message.at].slice(-ROUND_TRIPS);
         } else if (message.t === "teleport") {
           const answer = teleportAnswer.current;
           teleportAnswer.current = null;
@@ -531,12 +566,31 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           setLoot((was) => lootSaved(was, message));
         } else if (you) {
           seen.stateAt = local;
-          ahead = serverAhead(ahead, message.now - local);
-          late = keepLate(late, ahead - (message.now - local));
+          const sample = message.now - local;
+          const lateness = (ahead ?? sample) - sample;
+          const stalled = linkStalled(freshAt, local);
+          const step = afterStall(stalled, lateness, catchingFrom === null ? null : local - catchingFrom);
+          if (stalled) catchingFrom ??= local;
           const fighters = withProfiles(message.fighters, profiles);
-          latestAck = message.ack ?? null;
           const before = snapshots.at(-1);
-          snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
+          if (step === "restart") {
+            // Back from a stall: the field starts again from this state, with nothing drawn between the old one and it.
+            snapshots = [];
+            late = [];
+            shownBehind = null;
+            roundTrips = [];
+            pingsFrom = local;
+            // Still this far behind after the wait: the link is this slow now, so the clock starts again from it.
+            if (lateness > STALL_MS) ahead = sample;
+          }
+          if (step !== "wait") {
+            freshAt = local;
+            catchingFrom = null;
+            ahead = serverAhead(ahead, sample);
+            late = keepLate(late, ahead - sample);
+            latestAck = message.ack ?? null;
+            snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
+          }
           const early = splitEarly(message.events, you, unlanded());
           countEvents(message.events, message.now);
           if (early.held.length > 0) {
@@ -548,14 +602,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           applyEvents(early.shown, message.now, fighters, local + (ahead ?? 0));
         }
       };
-      ws.onclose = (event) => {
+      const lost = (reason: string) => {
         if (socket.current === ws) socket.current = null;
+        dropNow = null;
         asksRef.current = [];
         const done = leaving.current;
         leaving.current = null;
         done?.();
         if (closed) return;
-        if (event.reason === "replaced") {
+        if (reason === "replaced") {
           closed = true;
           setStatus("replaced");
           return;
@@ -583,7 +638,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         readyAt = {};
         localCast = null;
         localCharge = null;
-        skillGuesses = [];
+        lastShown = new Map();
+        lungeUntil = 0;
+        freshAt = null;
+        catchingFrom = null;
+        dim = 0;
+        pingsFrom = 0;
         profiles = new Map();
         latestAck = null;
         // A leave you asked for (portal, exit, Leave the World) travels on: no reconnect to this map behind it (agy on #764).
@@ -592,6 +652,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) return;
         retry = setTimeout(connect, retryWait(tries));
         tries += 1;
+      };
+      ws.onclose = (event) => lost(event.reason);
+      // Gives up on this socket at once. On a dead link the close itself can take a long time to come back, and
+      // until it did the field stayed frozen with no way to rejoin.
+      dropNow = () => {
+        ws.onclose = null;
+        ws.onmessage = null;
+        ws.close();
+        lost("");
       };
     };
 
@@ -604,6 +673,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (state === "active" && seen.welcomedAt !== null) {
         const now = Date.now();
         seen = { welcomedAt: seen.welcomedAt, stateAt: now, drawnAt: now };
+        if (freshAt !== null) freshAt = now;
       }
       if (state === "background" && !away) {
         away = true;
@@ -627,7 +697,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       // Welcomed, but no field for a while (the room went quiet, or nothing drew): drop this socket and rejoin as after any drop.
       // Only while the app is in front, where the field draws every frame.
       if (AppState.currentState === "active" && roomStalled(seen, Date.now())) {
-        ws.close();
+        dropNow?.();
         return;
       }
       put(ws, { t: "ping", at: Date.now(), ...timing() });
@@ -653,8 +723,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
   const setAttack = useCallback(
-    (attack: boolean) => {
+    (held: boolean) => {
+      wantAttack.current = held;
+      const attack = held && !stalledRef.current;
       if (attack === sentAttack.current) return;
+      if (attack) pressRef.current = Date.now();
       sentAttack.current = attack;
       send({ t: "input", stick: sentStick.current, attack });
     },

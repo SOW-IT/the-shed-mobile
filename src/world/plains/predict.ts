@@ -1,4 +1,4 @@
-import { inBounds, maxHp, moveToward, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
+import { inBounds, maxHp, moveToward, PRESS_KEEP_MS, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 import { WALK_SPEED } from "../../../shared/world";
@@ -88,17 +88,33 @@ export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: 
 
 export const shownOwn = (own: Own, server: SeenFighter): SeenFighter => ({ ...server, x: own.x, z: own.z, heading: server.dead ? server.heading : own.heading, walking: own.walking });
 
-/** `letGo`: attack was released during this swing, so a press after it starts on the press, not on the old beat (CodeRabbit on #765). */
-export type LocalSwing = { at: number | null; lastEnd: number; letGo?: boolean };
+/**
+ * `letGo`: attack was released during this swing, so a press after it starts on the press, not on the old beat (CodeRabbit on #765).
+ * `press`: the press this swing (or an earlier one) was started for, so one press is one swing.
+ */
+export type LocalSwing = { at: number | null; lastEnd: number; letGo?: boolean; press?: number | null };
 
-export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean, now: number): LocalSwing => {
-  if (dead) return { at: null, lastEnd: swing.lastEnd };
+/** The last press of attack: `id` tells presses apart, `ago` is how long since it. */
+export type Press = { id: number; ago: number };
+
+/**
+ * `press` is kept for PRESS_KEEP_MS, as the room keeps it (`steer`): a tap too short for a frame to see still
+ * swings, and one in the last moments of a swing starts the next on its beat. Before, the phone and the room
+ * each dropped such taps at different times, and a swing only the phone made hit nothing (Daniel, 5 Dec).
+ */
+export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean, now: number, press: Press | null = null): LocalSwing => {
+  const used = swing.press ?? null;
+  const kept = used === null ? {} : { press: used };
+  if (dead) return { at: null, lastEnd: swing.lastEnd, ...kept };
   const active = swing.at !== null && now < swing.at + SWING_MS;
   if (active) return attack || swing.letGo ? swing : { ...swing, letGo: true };
   const ended = swing.at === null ? swing.lastEnd : swing.at + SWING_MS;
-  if (!attack) return { at: null, lastEnd: ended };
-  const chained = swing.at !== null && !swing.letGo && now - ended <= CHAIN_MS;
-  return { at: chained ? ended : now, lastEnd: ended };
+  const pressed = press !== null && press.id !== used && press.ago <= PRESS_KEEP_MS;
+  if (!attack && !pressed) return { at: null, lastEnd: ended, ...kept };
+  // Pressed before the last swing ended: the next one starts on its beat, as a held button's does.
+  const early = pressed && press.ago >= now - ended;
+  const chained = swing.at !== null && (!swing.letGo || early) && now - ended <= CHAIN_MS;
+  return { at: chained ? ended : now, lastEnd: ended, ...(press === null ? kept : { press: press.id }) };
 };
 
 export const shownSwingAt = (swing: LocalSwing, server: number | null, now: number) => {

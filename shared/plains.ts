@@ -36,6 +36,20 @@ const TOUCH_WINDOW_MS = 300;
 export const TOUCH_TRUST_MS = 1000;
 export const MAX_REWIND_MS = 600;
 export const MAX_LEAD_MS = 300;
+/**
+ * How long a press of attack counts when no swing can start that instant: a tap shorter than the room's step, or
+ * one that lands in the last moments of the swing before, still swings (Daniel, 5 Dec: "the hits don't register").
+ * The phone keeps a press this long too, so both start the same swings.
+ */
+export const PRESS_KEEP_MS = 250;
+/** The room keeps a press this much longer than the phone: its swing ends a step and some jitter after the phone's. */
+const PRESS_SLACK_MS = 150;
+/**
+ * A phone the room hasn't heard from for this long (they ping every second) has a stalled link: its fighter stops
+ * walking and swinging on the last thing it was told, and snails' bumps don't hurt it, until the phone is back.
+ * The phone stops its own walk after the same wait.
+ */
+export const AWAY_MS = 2000;
 const TRAIL_MS = MAX_REWIND_MS + TOUCH_WINDOW_MS + 100;
 export const RESPAWN_MS = 4000;
 const SPAWN_CLEAR = 5;
@@ -335,6 +349,10 @@ export type Fighter = {
   input: Input;
   swingAt: number | null;
   swingLanded: boolean;
+  /** When attack was last pressed, until a swing starts for it or PRESS_KEEP_MS (and the room's slack) runs out. */
+  pressedAt: number | null;
+  /** The room hasn't heard from this phone for AWAY_MS. */
+  away: boolean;
   /** Where the phone showed you when you pressed attack, and when the room heard it. */
   aim: (Spot & { heading: number; at: number }) | null;
   /** The phone's aim for this swing, as an offset from the room's own copy of you: the swing lands from there. */
@@ -566,6 +584,8 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   input: { stick: null, walkTo: null, attack: false },
   swingAt: null,
   swingLanded: false,
+  pressedAt: null,
+  away: false,
   aim: null,
   swingFrom: null,
   nextSwingAt: now,
@@ -641,9 +661,23 @@ export const addFighter = (field: Field, fighter: Fighter) => {
   fillMonsters(field);
 };
 
-export const steer = (field: Field, id: string, input: Partial<Input>) => {
+/** `stale`: this message sat in a stalled link, so a press in it is old news and isn't kept (what is held now still counts). */
+export const steer = (field: Field, id: string, input: Partial<Input>, stale = false) => {
   const f = field.fighters[id];
-  if (f && !f.dead) Object.assign(f.input, input);
+  if (!f || f.dead) return;
+  // A press is kept, so a release that reaches the room in the same step doesn't undo it.
+  if (input.attack === true && !f.input.attack && !stale) f.pressedAt = field.now;
+  Object.assign(f.input, input);
+};
+
+/** Marks a fighter whose phone has gone quiet (or is back). Going quiet drops what it was last told to do. */
+export const setAway = (field: Field, id: string, away: boolean) => {
+  const f = field.fighters[id];
+  if (!f || f.away === away) return;
+  f.away = away;
+  if (!away) return;
+  f.input = { stick: null, walkTo: null, attack: false };
+  f.pressedAt = null;
 };
 
 /**
@@ -835,7 +869,7 @@ const faceLock = (field: Field, f: Fighter) => {
 
 type SwingTargetable = Pick<Monster, "id" | "x" | "z" | "bornAt">;
 
-export const pickSwingTarget = <M extends SwingTargetable>(
+const pickSwingTarget = <M extends SwingTargetable>(
   now: number,
   f: Pick<Fighter, "x" | "z" | "heading" | "lockedOn">,
   monsters: readonly M[],
@@ -1025,7 +1059,10 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
 const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.dead) return;
   if (f.swingAt !== null && field.now - f.swingAt >= SWING_MS) f.swingAt = null;
-  if (f.swingAt === null && f.cast === null && f.charging === null && f.input.attack && field.now >= f.nextSwingAt) {
+  const pressed = f.pressedAt !== null && field.now - f.pressedAt <= PRESS_KEEP_MS + PRESS_SLACK_MS;
+  if (!pressed) f.pressedAt = null;
+  if (f.swingAt === null && f.cast === null && f.charging === null && (f.input.attack || pressed) && field.now >= f.nextSwingAt) {
+    f.pressedAt = null;
     f.swingAt = field.now;
     f.swingLanded = false;
     f.swingFrom = swingFromAim(field, f);
@@ -1062,6 +1099,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.portalSince = null;
   f.push = null;
   f.input = { stick: null, walkTo: null, attack: false };
+  f.pressedAt = null;
   f.drinking = null;
   f.cast = null;
   f.charging = null;
@@ -1110,7 +1148,8 @@ const touches = (field: Field, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) {
     const reported = f.reported === null ? undefined : field.monsters.find((m) => m.id === f.reported);
     f.reported = null;
-    if (f.dead || field.now < f.guardUntil || piercing(field, f)) {
+    // A bump doesn't hurt someone whose phone has stalled (AWAY_MS) either: they can't see it or step away.
+    if (f.dead || field.now < f.guardUntil || piercing(field, f) || f.away) {
       f.contactSince = null;
       continue;
     }

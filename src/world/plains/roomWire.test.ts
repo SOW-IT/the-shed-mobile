@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Profile } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
 import { MAX_COPY } from "../../../shared/plainsRoom";
-import { firstCopy, retryWait, ROOM_QUIET_MS, roomStalled, withProfiles } from "./roomWire";
+import { afterStall, CATCH_UP_MS, firstCopy, LINK_QUIET_MS, linkStalled, retryWait, ROOM_QUIET_MS, roomStalled, STALL_MS, withProfiles } from "./roomWire";
 
 const LOOK = randomLook(() => 0.5);
 const moving = (id: string) => ({ id, x: 1, z: 2, heading: 0, walking: true, level: 1, exp: 0, hp: 50, swingAt: null, guardUntil: 0, lockedOn: null, portalSince: null, dead: false });
@@ -32,16 +32,41 @@ test("the first room copy is the World room's instance, so a poke to someone's r
   expect(firstCopy(1.5)).toBe(1);
 });
 
-test("a welcomed connection stalls once the room or the drawing goes quiet for ROOM_QUIET_MS", () => {
+test("a welcomed connection is given up on once the room is quiet for LINK_QUIET_MS, or nothing draws for ROOM_QUIET_MS", () => {
   const welcomedAt = 10_000;
   expect(roomStalled({ welcomedAt: null, stateAt: null, drawnAt: null }, 1e9)).toBe(false);
   // Welcomed, then nothing at all: "Joining the field…" until it rejoins.
-  expect(roomStalled({ welcomedAt, stateAt: null, drawnAt: null }, welcomedAt + ROOM_QUIET_MS)).toBe(false);
-  expect(roomStalled({ welcomedAt, stateAt: null, drawnAt: null }, welcomedAt + ROOM_QUIET_MS + 1)).toBe(true);
+  expect(roomStalled({ welcomedAt, stateAt: null, drawnAt: null }, welcomedAt + LINK_QUIET_MS)).toBe(false);
+  expect(roomStalled({ welcomedAt, stateAt: null, drawnAt: null }, welcomedAt + LINK_QUIET_MS + 1)).toBe(true);
   // States arrive but no field is ever drawn from them.
-  expect(roomStalled({ welcomedAt, stateAt: welcomedAt + 9000, drawnAt: null }, welcomedAt + 9000)).toBe(true);
+  expect(roomStalled({ welcomedAt, stateAt: welcomedAt + ROOM_QUIET_MS, drawnAt: null }, welcomedAt + ROOM_QUIET_MS)).toBe(false);
+  expect(roomStalled({ welcomedAt, stateAt: welcomedAt + ROOM_QUIET_MS + 1, drawnAt: null }, welcomedAt + ROOM_QUIET_MS + 1)).toBe(true);
   // Drawn, then the room goes silent: the field would sit frozen.
-  expect(roomStalled({ welcomedAt, stateAt: welcomedAt + 100, drawnAt: welcomedAt + 9000 }, welcomedAt + 9000)).toBe(true);
+  expect(roomStalled({ welcomedAt, stateAt: welcomedAt + 100, drawnAt: welcomedAt + 6000 }, welcomedAt + 6000)).toBe(true);
   // Playing normally.
   expect(roomStalled({ welcomedAt, stateAt: welcomedAt + 60_000, drawnAt: welcomedAt + 60_010 }, welcomedAt + 60_020)).toBe(false);
+});
+
+test("the field says the room is quiet after six missed states, not after a late one or two", () => {
+  expect(linkStalled(null, 5000)).toBe(false);
+  expect(linkStalled(1000, 1000 + STALL_MS)).toBe(false);
+  expect(linkStalled(1000, 1000 + STALL_MS + 1)).toBe(true);
+  expect(STALL_MS).toBeGreaterThan(400);
+  expect(STALL_MS).toBeLessThan(LINK_QUIET_MS);
+});
+
+test("after a stall the backlog isn't drawn: the field waits for a state in step, then starts again from it", () => {
+  // Playing normally, however late a state is, it is shown.
+  expect(afterStall(false, 0, null)).toBe("show");
+  expect(afterStall(false, 3000, null)).toBe("show");
+  // The backlog, oldest first: three seconds late, then two, then one.
+  expect(afterStall(true, 3000, null)).toBe("wait");
+  expect(afterStall(true, 2000, 4)).toBe("wait");
+  expect(afterStall(true, STALL_MS + 1, 8)).toBe("wait");
+  // In step again.
+  expect(afterStall(true, 40, 12)).toBe("restart");
+  expect(afterStall(true, 0, null)).toBe("restart");
+  // A link that stays slow: the field starts again from what it gets.
+  expect(afterStall(true, 3000, CATCH_UP_MS - 1)).toBe("wait");
+  expect(afterStall(true, 3000, CATCH_UP_MS)).toBe("restart");
 });

@@ -975,7 +975,7 @@ From playing the staging build, as built in #764:
   | EXP to the next | 80 | 115 | 166 | 239 | 344 | 495 | 713 | 1,027 | 1,479 | 2,130 | 3,067 | 4,416 | 6,360 | 9,158 |
 
   4,658 EXP to reach Lv. 10 (was 5,824) and 29,789 to Lv. 15 (was 37,239). Everyone keeps the EXP they have: `settledProgress` carries saved EXP past the new, lower bar into the next levels, so nobody's level goes down. Forest 1 levels take about three quarters of an hour each at the design's kill rate.
-- **No damage guesses on the phone**: "only show the number and health reduction when the server calculates the dmg, but show the knockback on the client first". A hit's knockback and flash play at once; its number, the HP bar's drop and a death show only when the room's event for it arrives. The phone never shows a snail dead that the room didn't kill.
+- **No damage guesses on the phone**: "only show the number and health reduction when the server calculates the dmg, but show the knockback on the client first". A hit's knockback and flash play at once; its number, the HP bar's drop and a death show only when the room's event for it arrives. The phone never shows a snail dead that the room didn't kill. *Changed 5 Dec ("The phone and the room in step", below): the knockback and flash now wait for the room's word too, which normally comes by the impact frame.*
 - **Swings aim from where the phone showed you**: the room rewound the snails by your lag but aimed from its own copy of you, which trails the phone under lag, so it missed snails the phone saw in reach. An attack now carries the phone's place and heading; the room aims from there when it is within `AIM_SLACK` (1.5) of its own copy, and from its copy otherwise. The dev room logs every swing it doesn't land, and why (`LOG_REFUSED_HITS`, `npx wrangler tail`).
 - **Quests**: each map's signpost stands near where you arrive and holds that map's own quests (not the next map's). The Garden's signpost is How to play only, and `acceptQuest` refuses a quest unless you are in its map.
 - **The Garden**: Wilfred stands higher, top-left (-3.0, -8.6), and the notices board sits below the fountain's paving in the middle (0, 1.3), clear of the portal labels and name tags.
@@ -993,6 +993,34 @@ Second round (4 Dec, items 9 to 20):
 - **Landscape**: the field keeps the landscape lock while you're in it. The lock never changes while the app is in the background (the field can unmount there and would turn it upright), and it is applied again on return, then once more 600 ms later, since iOS can ignore a turn asked for as the app comes back. So the keyboard and chat open landscape after a trip to the home screen (tested twice on the Simulator).
 - **Teleport from the World map**: tapping a place (the Garden or a map) asks "Teleport to …?", with the recommended level when you're below it. Yes saves you and goes. Within 6 s of a snail hurting you (`TELEPORT_CALM_MS`), the map says "You're being attacked: you can't teleport right now" instead; the room refuses too, whatever the phone asks. The minimap opens the map rather than teleporting, and a place means a whole map, not a spot within one.
 - **Leaving costs no EXP**: by the portal, the map, the menu or the app going to the background, you keep every EXP, kill and spoil since the last save. (Leaving by the menu used to cost a tenth of the unsaved EXP.) A death still costs its share.
+
+## The phone and the room in step (5 Dec 2026)
+
+Daniel, 5 Dec: "There is still sometimes a part where the hits don't register, and then after a while the snail just runs to you really fast and hits you and regains some health back. How do we combat that difference in the client and server?"
+
+Reproduced against the dev room (`plains1`) with a script on the app's own protocol and with the web app behind a socket that can be held or dropped, then fixed. Three causes, each with a room test that fails before and passes after (`shared/plainsRoom.test.ts`, "the phone and the room stay in step"):
+
+- **Quick taps the room never saw.** The room swung only if `attack` was down at one of its 50 ms steps. A tap whose press and release arrived inside one step did nothing in the room, while the phone played the swing, the knockback and the flash. On the dev room, 20 of 30 taps held 10 ms were lost, 5 of 30 at 40 ms, none from 60 ms. Now a press is kept (`PRESS_KEEP_MS` 250, and 150 ms more in the room) until a swing starts for it, in the room (`steer`, `pressedAt`) and on the phone (`nextLocalSwing`'s `press`) alike. A press that sat in a stalled link (more than `STALE_PRESS_MS` 800 later than usual) isn't kept.
+- **A stalled link the phone didn't notice.** When messages stopped, the phone kept drawing the last state and kept "hitting" (knockback and flash with no number), the room went on (a snail chasing and hurting you), and when the backlog came the phone ran every snail through the missed seconds: snails drawn at over 8 units a second (their top speed is 1.3). Now:
+  - after 600 ms without a state (`STALL_MS`, six missed) the field says "Reconnecting…", dims the snails, stops them, sends no swing, starts no skill and reports no bump;
+  - when the room is heard again the backlog isn't drawn: the field waits for a state in step and starts again from it (`afterStall`), so snails reappear where they are instead of racing there;
+  - the room stops a fighter it hasn't heard from for 2 s (`AWAY_MS`, phones ping every second), and bumps don't hurt it until it is heard again, so a dead spot doesn't walk you on or get you killed blind;
+  - after 5 s with nothing (`LINK_QUIET_MS`, was 8 s) the phone drops the socket at once and rejoins.
+- **A rejoin got a new field.** When the last phone's socket dropped, the room threw its field away; the rejoin made new snails on full HP under the same ids 1 to 8, and put you back at the gate. That was the snail that "regains some health back": no snail heals in the room (no rule heals one; a snail that gives up the chase keeps its HP). Now a socket that drops without a leave keeps the field going and your place for 30 s (`KEEP_LOST_MS`); a phone that reconnects says `back: true` and stands where it stood, among the same snails with the same HP. Leaving on purpose (portal, menu, background) still forgets you at once, and an empty room still sleeps after those 30 s.
+- **Hits are shown on the room's word.** A swing's knockback and flash used to play at the phone's own impact frame, and were taken back if the room disagreed, so a swing the room never made looked like a hit. Now they play when the room's hit arrives. The room lands a swing early by your lag (`lead`), so the word is normally here by the impact frame: on the dev room, 9 of 9 swings reacted on the impact frame itself. Over 300 ms of round trip (`MAX_LEAD_MS`) the hit shows that much later. Heavy attack and Pierce are the same.
+- **Ruled out**: the room's tick falling behind (3,800 states over about 6 minutes on the dev room, never more than 100 ms apart), and lost taps being refused (a refused swing still sends a `miss`; a lost tap sent nothing at all: the room never started it).
+
+Measured with the web app, before (main's code) and after (this branch), each against the same room code run locally (the dev room only takes `main`), with a 3 s stall in both directions:
+
+| | Before | After |
+| --- | --- | --- |
+| Quick taps (25 and 45 ms) that became swings in the room | 4 of 7 | 10 of 10 |
+| Swings drawn as hits during the stall (the room counted none) | 3 | 0 |
+| Frames with a snail drawn moving over 8 units a second | 12 | 1 |
+| A hurt snail's HP across a dropped socket and rejoin | 18, then 24 | 16, then 16 |
+| Where you stand after that rejoin | moved 5.9 (the gate) | moved 0.01 |
+
+The old room on the dev deployment, with the app's own protocol: 10 ms taps 10 of 30 swung, 40 ms taps 25 of 30; after a 3 s stall the snail had moved 3.6 units on the phone and hurt the player once; a rejoin brought all 8 snails back on 24 HP.
 
 ## Next agent: start here
 
