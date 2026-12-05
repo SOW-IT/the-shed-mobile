@@ -35,23 +35,12 @@ try {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
   await page.goto(`${BASE}/world`);
-  const settledInGarden = async () => {
-    const deadline = Date.now() + TIMEOUT_MS;
-    let gardenSince = 0;
-    while (Date.now() < deadline) {
-      if (await page.getByTestId("plains-leave").isVisible()) {
-        gardenSince = 0;
-        await page.getByTestId("plains-leave").click();
-        await page.getByTestId("plains-leave-garden").click();
-      } else if (await page.getByTestId("world-skills").isVisible()) {
-        gardenSince ||= Date.now();
-        if (Date.now() - gardenSince >= 2_000) return;
-      } else gardenSince = 0;
-      await page.waitForTimeout(250);
-    }
-    throw new Error("never settled in the Garden: the Plains or a loading World kept showing");
-  };
-  await settledInGarden();
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) > 0) {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+    await page.getByTestId("world-me").waitFor({ state: "attached" });
+  }
   await page.getByTestId("world-skills").click();
   await page.getByTestId("plains-skills-close").waitFor();
   await page.getByTestId(`plains-skill-row-${CLASS_SKILLS[0]}`).waitFor();
