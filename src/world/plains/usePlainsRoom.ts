@@ -118,7 +118,7 @@ type PlainsRoomState = {
   claimQuest: (quest: QuestId) => Promise<boolean>;
   flush: () => Promise<void>;
   attacked: () => boolean;
-  teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline">;
+  teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline" | "level">;
 };
 
 const quantizeStick = (stick: Stick | null): Stick | null => {
@@ -157,7 +157,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const leaving = useRef<(() => void) | null>(null);
   /** Local time a snail last hurt you, for the map's "you're being attacked" notice before asking the room. */
   const hurtAt = useRef<number | null>(null);
-  const teleportAnswer = useRef<((ok: boolean) => void) | null>(null);
+  const teleportAnswer = useRef<((ok: boolean, why?: "level") => void) | null>(null);
   const claimAnswers = useRef<Map<string, (ok: boolean) => void>>(new Map());
   const claimsOut = useRef<Map<QuestId, Promise<boolean>>>(new Map());
   const stopWalkRef = useRef(false);
@@ -645,7 +645,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (message.t === "teleport") {
           const answer = teleportAnswer.current;
           teleportAnswer.current = null;
-          answer?.(message.ok);
+          answer?.(message.ok, message.why);
         } else if (message.t === "saved") {
           bag = message.bag;
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
@@ -909,20 +909,21 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const attacked = useCallback(() => hurtAt.current !== null && Date.now() - hurtAt.current < TELEPORT_CALM_MS, []);
   /**
    * Asks the room to let you teleport to `to` from the World map. Resolves true once the room has saved you and
-   * closed (then travel), false when it refused because a snail hurt you lately, or "offline" without a room.
+   * closed (then travel), false when it refused because a snail hurt you lately, "level" when the map is above
+   * your level, or "offline" without a room.
    */
   const teleport = useCallback(
     (to: "garden" | PlainsMap) =>
-      new Promise<boolean | "offline">((resolve) => {
+      new Promise<boolean | "offline" | "level">((resolve) => {
         const ws = socket.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) return resolve("offline");
         const timer = setTimeout(() => {
           teleportAnswer.current = null;
           resolve(false);
         }, LEAVE_WAIT_MS);
-        teleportAnswer.current = (ok) => {
+        teleportAnswer.current = (ok, why) => {
           clearTimeout(timer);
-          if (!ok) return resolve(false);
+          if (!ok) return resolve(why === "level" ? "level" : false);
           // Saved and closing: wait for the close, as leaving does.
           const done = setTimeout(() => finish(), LEAVE_WAIT_MS);
           const finish = () => {

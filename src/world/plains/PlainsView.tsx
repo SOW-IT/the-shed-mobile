@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, castLasts, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, castLasts, levelToEnter, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -199,9 +199,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       leavingRef.current = true;
       setLeaving(true);
       const answer = await game.teleport(to);
-      if (answer === false) {
+      if (answer === false || answer === "level") {
         stayed();
-        return "attacked";
+        return answer === "level" ? "level" : "attacked";
       }
       if (!isPlainsMap(to)) onLeave(stayed);
       else onTravel(to, stayed);
@@ -1024,7 +1024,7 @@ const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; b
   const { left, top } = labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
   return (
     <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
-      Your level is too low for this area
+      {isPlainsMap(portal.to) ? `Reach Lv. ${levelToEnter(portal.to)} to go through` : "Your level is too low for this area"}
     </Text>
   );
 };

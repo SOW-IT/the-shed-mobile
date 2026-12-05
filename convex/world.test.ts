@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { reachLevel } from "../test/plainsLevel";
+import { MAX_LEVEL } from "../shared/plains";
 import { currentStaffYear } from "./model";
 import { removeFromWorld } from "./world";
 import { BALL_HOME, KICK_GAP_MS, KICK_SPEED } from "../shared/ball";
@@ -414,6 +416,7 @@ describe("places", () => {
         const row = (await ctx.db.query("worldState").withIndex("by_memberId", (q) => q.eq("memberId", memberId)).unique())!;
         await ctx.db.patch("worldState", row._id, { actBucket: fullBucket("act", Date.now()) });
       });
+    await reachLevel(t, ANNA, MAX_LEVEL);
     for (const from of PLACES) {
       for (const pad of PORTALS[from]) {
         await walkTo(t, anna, a.memberId, from);

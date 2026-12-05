@@ -394,7 +394,11 @@ export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.15
 export const TELEPORT_CALM_MS = 6000;
 export const mayTeleport = (f: Pick<Fighter, "dead" | "hurtAt">, now: number) => !f.dead && (f.hurtAt === null || now - f.hurtAt >= TELEPORT_CALM_MS);
 
-export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && PLAINS[to].recommended[0] > level;
+/** The lowest level that may enter a map: its recommended range's low end (Daniel, 5 Dec: "only being able to tp to places your level or under"). */
+export const levelToEnter = (map: PlainsMap) => PLAINS[map].recommended[0];
+/** Whether `level` is below the map's entry level: Convex's travel, the room's portals and teleports all refuse it. */
+export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && levelToEnter(to) > level;
+export const tooLowNotice = (to: PlainsMap) => `Reach Lv. ${levelToEnter(to)} to go to ${PLAINS[to].title}.`;
 
 type Progress = { level: number; exp: number };
 
@@ -1723,7 +1727,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
 
 const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const portal = portalAt(field.map, f);
-  if (!portal) {
+  // A portal into a map above your level doesn't take you (the phone says why): nothing counts down on it.
+  if (!portal || tooLowFor(f.level, portal.to)) {
     f.portalSince = null;
     return;
   }

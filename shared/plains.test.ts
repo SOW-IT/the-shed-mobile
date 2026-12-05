@@ -18,6 +18,7 @@ import {
   questTargets,
   settledProgress,
   tooLowFor,
+  tooLowNotice,
   isPlainsMap,
   questExp,
   questBefore,
@@ -430,6 +431,29 @@ describe("fighting", () => {
     me.x = 0;
     run(field, STEP_MS);
     expect(me.portalSince).toBeNull();
+  });
+
+  test("a portal into a map above your level never counts down, and does once you reach its level (Daniel, 5 Dec)", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const pad = PLAINS.plains1.portals.find((p) => p.to === "plains2");
+    if (!pad) throw new Error("no portal to The Plains 2");
+    only(field, { x: 0, z: 0 });
+    Object.assign(me, { x: pad.x, z: pad.z, level: 2 });
+    expect(ofKind(run(field, 3 * PORTAL_STAND_MS), "portal")).toHaveLength(0);
+    expect(me.portalSince).toBeNull();
+    me.level = 3;
+    expect(ofKind(run(field, PORTAL_STAND_MS + STEP_MS), "portal")).toEqual([{ kind: "portal", fighter: "me", to: "plains2" }]);
+  });
+
+  test("tooLowFor shuts each map to anyone under its lowest recommended level, never the Garden", () => {
+    for (const map of PLAINS_MAPS) {
+      const need = PLAINS[map].recommended[0];
+      if (need > 1) expect(tooLowFor(need - 1, map), map).toBe(true);
+      expect(tooLowFor(need, map), map).toBe(false);
+      expect(tooLowNotice(map)).toBe(`Reach Lv. ${need} to go to ${PLAINS[map].title}.`);
+    }
+    expect(tooLowFor(1, "garden")).toBe(false);
   });
 
   test("HP never comes back by itself in a map", () => {

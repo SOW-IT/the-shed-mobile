@@ -33,6 +33,7 @@ import {
   steer,
   questsOn,
   supports,
+  tooLowFor,
   unseenBy,
   claimAim,
   STEP_MS,
@@ -151,7 +152,8 @@ export type ServerMessage =
   | { t: "pong"; at: number }
   | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
-  | { t: "teleport"; to: string; ok: boolean };
+  /** `why: "level"`: the map is above your level (tooLowFor); older apps read it as any refusal. */
+  | { t: "teleport"; to: string; ok: boolean; why?: "level" };
 
 const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
 
@@ -329,8 +331,9 @@ export class PlainsRoom<Conn> {
       // The room decides, not the phone: refused while a snail hurt you in the last TELEPORT_CALM_MS.
       const fighter = field.fighters[player.id];
       const to = typeof message.to === "string" ? message.to : "";
-      const ok = !!fighter && (to === "garden" || isPlainsMap(to)) && to !== this.map && mayTeleport(fighter, field.now);
-      this.deps.send(conn, { t: "teleport", to, ok });
+      const low = !!fighter && isPlainsMap(to) && tooLowFor(fighter.level, to);
+      const ok = !!fighter && (to === "garden" || isPlainsMap(to)) && to !== this.map && !low && mayTeleport(fighter, field.now);
+      this.deps.send(conn, { t: "teleport", to, ok, ...(low ? { why: "level" as const } : {}) });
       if (ok) await this.message(conn, JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
     } else if (message.t === "leave") {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };

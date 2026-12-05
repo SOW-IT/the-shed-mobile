@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { reachLevel } from "../test/plainsLevel";
 import { MONSTERS, STEP_MS, type PlainsMap } from "../shared/plains";
 import { PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
 import { VISITS_KEPT } from "../shared/plainsVisits";
@@ -109,6 +110,7 @@ const crossMapsWhileTheOldSaveIsInFlight = async (admit: Admit) => {
   await plains1.room.message("phone", JSON.stringify({ t: "leave", fled: false }));
   // The room keeps the socket open until that last save lands (Greptile on #764); this phone gave up waiting and went on anyway.
   expect(plains1.closed).toEqual([]);
+  await reachLevel(t, ANNA, 3);
   await asUser(t, ANNA).mutation(api.world.travel, { to: "plains2" });
   const plains2 = copyOf(t, "plains2", admit);
   await plains2.enter("phone", userId);

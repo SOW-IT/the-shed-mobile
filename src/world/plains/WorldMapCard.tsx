@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, type PlainsMap } from "@shared/plains";
+import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapBoardScale, MAP_BOARD_WIDTH as WIDTH } from "./hudLayout";
@@ -37,8 +37,8 @@ export type Teleport = {
   level: number | null;
   /** True when a snail hurt you lately: the map shows the notice instead of asking. */
   attacked: () => boolean;
-  /** "attacked" when the room refused, "failed" when the trip didn't go; on "ok" you're on your way. */
-  go: (to: "garden" | PlainsMap) => Promise<"ok" | "attacked" | "failed">;
+  /** "attacked" or "level" when the room refused, "failed" when the trip didn't go; on "ok" you're on your way. */
+  go: (to: "garden" | PlainsMap) => Promise<"ok" | "attacked" | "level" | "failed">;
 };
 
 /**
@@ -52,8 +52,14 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
   const [asking, setAsking] = useState<Spot | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
+  const locked = (id: Spot["id"]) => teleport?.level != null && id !== "garden" && tooLowFor(teleport.level, id);
   const pick = (spot: Spot) => {
     if (!teleport || spot.id === here || going) return;
+    if (spot.id !== "garden" && locked(spot.id)) {
+      setAsking(null);
+      setNotice(tooLowNotice(spot.id));
+      return;
+    }
     if (teleport.attacked()) {
       setAsking(null);
       setNotice(ATTACKED_NOTICE);
@@ -69,10 +75,9 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
       setGoing(false);
       setAsking(null);
       if (how === "ok") onClose();
-      else setNotice(how === "attacked" ? ATTACKED_NOTICE : "That didn't work. Try again.");
+      else setNotice(how === "attacked" ? ATTACKED_NOTICE : how === "level" && asking.id !== "garden" ? tooLowNotice(asking.id) : "That didn't work. Try again.");
     });
   };
-  const low = asking && teleport?.level != null && asking.id !== "garden" && tooLowFor(teleport.level, asking.id);
   return (
     <View style={styles.scrim} testID="world-map">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
@@ -106,12 +111,14 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
           })}
           {all.map((spot) => {
             const mine = spot.id === here;
+            const need = spot.id !== "garden" && locked(spot.id) ? levelToEnter(spot.id) : null;
+            const shut = need !== null;
             return (
               <Pressable
                 key={spot.id}
                 style={[styles.spotWrap, { left: spot.x - 60, top: spot.y - 14 }]}
                 accessibilityRole={teleport && !mine ? "button" : undefined}
-                accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}`}
+                accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
                 accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
                 disabled={!teleport || mine}
                 onPress={() => pick(spot)}
@@ -127,7 +134,14 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
                 <Text style={styles.spotTitle} numberOfLines={1}>
                   {spot.title}
                 </Text>
-                {spot.level ? <Text style={styles.level}>{spot.level}</Text> : null}
+                {spot.level ? (
+                  <View style={styles.levelRow}>
+                    {shut ? <Ionicons name="lock-closed" size={10} color={colours.tooLow} /> : null}
+                    <Text style={[styles.level, shut ? styles.levelLocked : null]} testID={shut ? `world-map-locked-${spot.id}` : undefined}>
+                      {spot.level}
+                    </Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}
@@ -142,7 +156,6 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
         <View style={styles.askScrim} testID="teleport-dialog">
           <View style={styles.ask} accessibilityViewIsModal>
             <Text style={styles.title} accessibilityRole="header">{`Teleport to ${asking.title}?`}</Text>
-            {low ? <Text style={styles.warn} testID="teleport-too-low">{`Recommended ${asking.level}. You're Lv. ${teleport?.level}.`}</Text> : null}
             <View style={styles.askRow}>
               <Pressable style={[styles.askButton, styles.askNo]} accessibilityRole="button" onPress={() => setAsking(null)} disabled={going} testID="teleport-no">
                 <Text style={styles.askNoText}>No</Text>
@@ -182,7 +195,8 @@ const styles = StyleSheet.create({
   notice: { color: colours.tooLow, fontSize: 13, fontWeight: "700", textAlign: "center" },
   askScrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
   ask: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8, minWidth: 260, alignItems: "center" },
-  warn: { color: colours.tooLow, fontSize: 13, fontWeight: "700" },
+  levelRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  levelLocked: { color: colours.tooLow, opacity: 1, fontWeight: "800" },
   askRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   askButton: { minHeight: 44, minWidth: 100, paddingHorizontal: 20, borderRadius: 22, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center" },
   askNo: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },

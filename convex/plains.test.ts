@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { reachLevel } from "../test/plainsLevel";
 import { START_COINS } from "../shared/coins";
 import { currentStaffYear } from "./model";
 import {
@@ -658,7 +659,8 @@ describe("Wilfred Teh", () => {
 
 describe("The Plains 2 and 3", () => {
   test("edge portals lead on and back, but the Garden leads only to The Plains 1", async () => {
-    const { anna } = await inThePlains();
+    const { t, anna } = await inThePlains();
+    await reachLevel(t, ANNA, 6);
     expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
@@ -668,6 +670,33 @@ describe("The Plains 2 and 3", () => {
     expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
     later(10_000);
     await expect(anna.mutation(api.world.travel, { to: "plains3" })).rejects.toThrow(/no way to The Plains 3/);
+  });
+
+  test("travel refuses a map above your level, from a portal or the World map, and lets you in once you reach it (Daniel, 5 Dec)", async () => {
+    const { t, anna } = await inThePlains();
+    await expect(anna.mutation(api.world.travel, { to: "plains2" })).rejects.toThrow("Reach Lv. 3 to go to The Plains 2.");
+    await reachLevel(t, ANNA, 9);
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "forest1" })).rejects.toThrow("Reach Lv. 10 to go to The Forest 1.");
+    await reachLevel(t, ANNA, 10);
+    expect(await anna.mutation(api.world.travel, { to: "forest1" })).toMatchObject({ ok: true, place: "forest1" });
+  });
+
+  test("someone already in a map above their level isn't thrown out, and can still leave it", async () => {
+    const { t, anna } = await inThePlains();
+    await reachLevel(t, ANNA, 6);
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    await reachLevel(t, ANNA, 1);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "plains2" })).rejects.toThrow("Reach Lv. 3 to go to The Plains 2.");
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
   });
 
 });
@@ -778,7 +807,8 @@ describe("quests", () => {
   });
 
   test("in The Plains 2, a quest counts only its own monster's kills", async () => {
-    const { anna, save } = await inThePlains();
+    const { t, anna, save } = await inThePlains();
+    await reachLevel(t, ANNA, 3);
     expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
     await anna.mutation(api.plains.acceptQuest, { quest: "feeling-blue" });
     later(60_000);
