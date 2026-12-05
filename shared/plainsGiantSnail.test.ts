@@ -26,7 +26,7 @@ import {
   type MonsterKind,
 } from "./plains";
 import { BARE } from "./plainsGear";
-import { PlainsRoom, type ServerMessage } from "./plainsRoom";
+import { filterStateFor, PlainsRoom, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
 
 const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) =>
@@ -434,6 +434,15 @@ describe("Giant Snail in The Plains 3", () => {
       expect(s.monsters.some((m) => m.kind === GIANT_SNAIL_KIND)).toBe(false);
       expect(s.events.some((e) => e.kind === "boss" && e.monsterKind === GIANT_SNAIL_KIND)).toBe(false);
     }
+  });
+
+  test("an old connection sees a cast aimed at the boss as a cast with no target", () => {
+    const cast = { kind: "cast" as const, fighter: "a", skill: "pierce" as const, at: 1, x: 0, z: 0, heading: 0, target: 9 };
+    const other = { ...cast, target: 4 };
+    const state: Extract<ServerMessage, { t: "state" }> = { t: "state", now: 1, fighters: [], monsters: [], events: [cast, other, { ...cast, target: null }] };
+    const kinds = new Map<number, MonsterKind>([[9, GIANT_SNAIL_KIND], [4, "red-snail"]]);
+    expect(filterStateFor("2.15.6", state, kinds).events).toEqual([{ ...cast, target: null }, other, { ...cast, target: null }]);
+    expect(filterStateFor("2.16.0", state, kinds).events).toEqual(state.events);
   });
 
   test("boss credits damagers still in the map dead or alive, but not players who already left", async () => {

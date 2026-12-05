@@ -23,6 +23,7 @@ import {
 } from "./plains";
 import { BARE } from "./plainsGear";
 import {
+  jobArticle,
   critChanceOf,
   critMultiplierOf,
   hpMultiplier,
@@ -353,5 +354,10 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
       ],
     });
     expect(replay).toBe(preChange);
+  });
+
+  test("class names take the right article", () => {
+    expect(jobArticle("archer")).toBe("an Archer");
+    expect(jobArticle("mage")).toBe("a Mage");
   });
 });

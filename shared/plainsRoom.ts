@@ -731,7 +731,7 @@ const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: r
 
 type StateMessage = Extract<ServerMessage, { t: "state" }>;
 
-const filterStateFor = (
+export const filterStateFor = (
   version: string | undefined,
   state: StateMessage,
   monsterKinds: ReadonlyMap<number, MonsterKind>,
