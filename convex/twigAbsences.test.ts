@@ -81,8 +81,8 @@ describe("TWIG absence requests", () => {
         ["PENDING", "Exam, truly"],
       ])
     );
-    expect(got(await asUser(t, LEE).query(api.twigAbsences.viewer, {})).canRequest).toBe(true);
-    expect(got(await asUser(t, STEVE).query(api.twigAbsences.viewer, {})).canRequest).toBe(false);
+    expect(got(await asUser(t, LEE).query(api.twigAbsences.viewer, {}))).toMatchObject({ canRequest: true, hasRequests: true });
+    expect(got(await asUser(t, STEVE).query(api.twigAbsences.viewer, {}))).toMatchObject({ canRequest: false, hasRequests: false });
   });
 
   test("a leader can ask after the TWIG, but not long after", async () => {

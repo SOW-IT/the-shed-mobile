@@ -176,16 +176,20 @@ const RequestAbsenceForm = ({ onSent }: { onSent: () => void }) => {
   );
 };
 
+// `opening` names this opening of the form: the form starts afresh for each,
+// and a send that finishes after its opening closed reports that opening, so
+// the absences pop-up can ignore it.
 export const RequestAbsenceSheet = ({
-  visible,
+  opening,
   onClose,
   onSent,
 }: {
-  visible: boolean;
+  // Closed when null.
+  opening: number | null;
   onClose: () => void;
-  onSent: () => void;
+  onSent: (opening: number) => void;
 }) => (
-  <Sheet visible={visible} onClose={onClose} title="Request absence">
-    {visible ? <RequestAbsenceForm onSent={onSent} /> : null}
+  <Sheet visible={opening !== null} onClose={onClose} title="Request absence">
+    {opening !== null ? <RequestAbsenceForm key={opening} onSent={() => onSent(opening)} /> : null}
   </Sheet>
 );

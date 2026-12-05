@@ -35,7 +35,9 @@ export default function AttendanceScreen() {
   const router = useRouter();
   const me = useQuery(api.directory.me);
   const absences = useQuery(api.twigAbsences.viewer);
-  const showAbsences = !!(absences?.canRequest || absences?.isHr);
+  // Leaders who can ask, HR, and anyone with requests of their own (a former
+  // leader still reads HR's notes and can withdraw one).
+  const showAbsences = !!(absences?.canRequest || absences?.isHr || absences?.hasRequests);
   const year = me?.year ?? staffYearForDate(new Date());
   const calendarYear = sydneyCalendarYear(new Date());
   const subgroups = useQuery(api.events.subgroups);
@@ -110,7 +112,9 @@ export default function AttendanceScreen() {
   }, [absencesParam, tab]);
   const closeAbsences = () => {
     setAbsencesOpen(null);
-    if (absencesParam || tab === "absences") router.setParams({ absences: undefined, tab: undefined });
+    // Keep a real tab in the link (?tab=members), so a reload stays on it.
+    if (tab === "absences") router.setParams({ absences: undefined, tab: undefined });
+    else if (absencesParam) router.setParams({ absences: undefined });
   };
 
   const openCreateMember = () => {

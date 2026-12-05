@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import {
@@ -230,7 +230,24 @@ const AbsencesSheetBody = ({
   const isHr = !!viewer?.isHr;
   const [picked, setPicked] = useState<string>(start === "review" ? "review" : "mine");
   const view = isHr && (picked === "review" || !canRequest) ? "review" : "mine";
-  const [formOpen, setFormOpen] = useState(start === "new");
+  // Which opening of the form is showing (null: none), and how many there
+  // have been.
+  const [formOpening, setFormOpening] = useState<number | null>(null);
+  const [formOpenings, setFormOpenings] = useState(0);
+  const openForm = () => {
+    setFormOpenings(formOpenings + 1);
+    setFormOpening(formOpenings + 1);
+  };
+  // The old form link (start "new") opens the form once this pop-up is
+  // presented: iOS drops a modal asked for while the one under it is still
+  // presenting.
+  const onShow = () => {
+    if (start === "new" && formOpenings === 0) openForm();
+  };
+  const formOpeningRef = useRef(formOpening);
+  useEffect(() => {
+    formOpeningRef.current = formOpening;
+  }, [formOpening]);
   const [processOpen, setProcessOpen] = useState(false);
   const mine = useQuery(api.twigAbsences.mine, visible && viewer && view === "mine" ? {} : "skip");
   const [staffYear, setStaffYear] = useState<number | null>(null);
@@ -246,12 +263,13 @@ const AbsencesSheetBody = ({
     <Sheet
       visible={visible}
       onClose={onClose}
+      onShow={onShow}
       title="TWIG absences"
       footer={
         <View style={styles.sheetFooter}>
           {canRequest ? (
             <View style={{ flex: 1 }}>
-              <Btn title="Request absence" icon="add" onPress={() => setFormOpen(true)} />
+              <Btn title="Request absence" icon="add" onPress={openForm} />
             </View>
           ) : (
             <View style={{ flex: 1 }} />
@@ -303,10 +321,12 @@ const AbsencesSheetBody = ({
       {/* The pop-ups over this one are inside it: iOS presents a modal
           only from the one on top, and drops a sibling's. */}
       <RequestAbsenceSheet
-        visible={formOpen}
-        onClose={() => setFormOpen(false)}
-        onSent={() => {
-          setFormOpen(false);
+        opening={formOpening}
+        onClose={() => setFormOpening(null)}
+        onSent={(sent) => {
+          // A send from an opening that has since closed changes nothing.
+          if (sent !== formOpeningRef.current) return;
+          setFormOpening(null);
           setPicked("mine");
         }}
       />
