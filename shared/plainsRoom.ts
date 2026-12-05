@@ -122,7 +122,7 @@ export type ClientMessage =
   | { t: "lock"; monster: number | null; at?: number }
   | { t: "auto"; on: boolean }
   | { t: "drink"; potion: string }
-  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; lead?: number; at?: number }
+  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; steered?: boolean; rewind?: number; lead?: number; at?: number }
   | { t: "skills" }
   | { t: "claim"; quest: string }
   | { t: "leave"; fled: boolean }
@@ -131,7 +131,7 @@ export type ClientMessage =
 
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> &
   Profile & {
-    cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
+    cast?: Pick<Cast, "skill" | "at" | "heading" | "moveMs"> | null;
     charging?: number | null;
     charged?: CastSkill;
     chargedRank?: number;
@@ -324,7 +324,7 @@ export class PlainsRoom<Conn> {
     else if (message.t === "drink") {
       if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
     } else if (message.t === "skill") {
-      if (isCastSkill(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
+      if (isCastSkill(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim), message.steered === true);
     } else if (message.t === "skills") await this.relearn(conn, player);
     else if (message.t === "claim") await this.claimQuest(conn, player, message.quest);
     else if (message.t === "teleport") {
@@ -641,7 +641,7 @@ export class PlainsRoom<Conn> {
         lockedOn: f.lockedOn,
         portalSince: f.portalSince,
         dead: f.dead,
-        cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
+        cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading, ...(f.cast.moveMs === undefined ? {} : { moveMs: f.cast.moveMs }) } : null,
         charging: f.charging,
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
@@ -833,7 +833,8 @@ const isClassWeapon = (id: Equipped["sword"]) => {
 const withoutClassWeapon = (f: SentFighter): SentFighter => (f.gear && isClassWeapon(f.gear.sword) ? { ...f, gear: { ...f.gear, sword: STARTER_SWORD } } : f);
 
 const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
-  if (event.kind === "heal") return null;
+  if (event.kind === "heal" || event.kind === "shot") return null;
+  if (event.kind === "miss" && event.from !== undefined) return { kind: "miss", fighter: event.fighter };
   if ((event.kind === "cast" || event.kind === "fizzle") && isJobSkillId(event.skill)) return null;
   if (event.kind !== "hit" || (event.from === undefined && (event.skill === undefined || !isJobSkillId(event.skill)))) return event;
   const plain: FieldEvent = { ...event };
