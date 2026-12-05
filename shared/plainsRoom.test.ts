@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { acceptClaim, advance, arrivalSpot, AWAY_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
+import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
@@ -963,8 +964,8 @@ describe("the map room", () => {
           ? { name: "Sweep mage", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 3 }], job: "mage", jobSkills: [{ id: "groupheal", level: 2 }, { id: "fireball", level: 1 }] }
           : { name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} },
     });
-    await join("mage");
-    await join("friend");
+    await join("mage", "mage", CLASS_MIN_APP_VERSION);
+    await join("friend", "friend", CLASS_MIN_APP_VERSION);
     expect(to("mage")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 3 }], jobSkills: [{ id: "groupheal", level: 2 }] });
     expect(to("friend")[0]).not.toHaveProperty("jobSkills");
     field().monsters = [];
@@ -995,7 +996,7 @@ describe("the map room", () => {
 
   test("an unknown class skill or phase from a phone fizzles or is dropped, and the room carries on", async () => {
     const { room, join, step, to, field } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior", jobSkills: [{ id: "ironwall", level: 1 }] }) });
-    await join("a");
+    await join("a", "a", CLASS_MIN_APP_VERSION);
     field().monsters = [];
     field().respawns = Array.from({ length: 30 }, () => Infinity);
     await room.message("a", JSON.stringify({ t: "skill", skill: "meteor", phase: "cast" }));
@@ -1010,6 +1011,61 @@ describe("the map room", () => {
     const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).at(-1);
     expect(seen?.wallUntil).toBe(field().fighters.a.wall?.until);
     expect(room.ticking).toBe(true);
+  });
+
+  test("phones older than 2.16.0 never see class skill ids, class fields or heals, while 2.16.0 phones see them all", async () => {
+    const { room, join, step, to, field } = setup({
+      joined: (id) => {
+        const base = { name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} };
+        if (id === "archer") return { ...base, job: "archer", jobSkills: [{ id: "doubleshot", level: 1 }, { id: "arrowrain", level: 1 }] };
+        if (id === "warrior") return { ...base, job: "warrior", jobSkills: [{ id: "ironwall", level: 1 }] };
+        if (id === "mage") return { ...base, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] };
+        if (id === "old") return { ...base, job: "rogue", jobSkills: [{ id: "dodge", level: 1 }] };
+        return base;
+      },
+    });
+    for (const id of ["archer", "warrior", "mage", "fresh"]) await join(id, id, CLASS_MIN_APP_VERSION);
+    await join("old", "old", "2.15.6");
+    expect(to("old")[0]).not.toHaveProperty("jobSkills");
+    expect(to("mage")[0]).toMatchObject({ jobSkills: [{ id: "groupheal", level: 1 }] });
+    const spots = { archer: { x: 0, z: 0 }, mage: { x: 0, z: 3 }, warrior: { x: 0, z: -3 }, old: { x: -3, z: 0 }, fresh: { x: -3, z: 1 } };
+    for (const [id, at] of Object.entries(spots)) Object.assign(field().fighters[id], at, { heading: 0 });
+    field().fighters.mage.hp = 20;
+    field().monsters = [{ id: 300, kind: "slime", x: 3, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity }];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    await room.message("archer", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(1);
+    await room.message("archer", JSON.stringify({ t: "input", stick: null, attack: false }));
+    await room.message("warrior", JSON.stringify({ t: "skill", skill: "ironwall", phase: "cast" }));
+    await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "charge" }));
+    step(1200 / STEP_MS);
+    await room.message("archer", JSON.stringify({ t: "skill", skill: "doubleshot", phase: "cast" }));
+    step(800 / STEP_MS);
+    await room.message("archer", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+    step(1600 / STEP_MS);
+    await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "release" }));
+    await room.message("archer", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release" }));
+    step(2600 / STEP_MS);
+    const seenBy = (conn: Conn) => {
+      const states = to(conn).flatMap((m) => (m.t === "state" ? [m] : []));
+      return { events: states.flatMap((m) => m.events), fighters: states.flatMap((m) => m.fighters), wire: JSON.stringify(states) };
+    };
+    const old = seenBy("old");
+    const fresh = seenBy("fresh");
+    const classSkillOnWire = /"(skill|charged)":"(twinclaw|blink|groupheal|doubleshot|rollshot|arrowrain|twinstab|dodge|fanofknives|cleave|rush|ironwall)"/;
+    expect(old.wire).not.toMatch(classSkillOnWire);
+    expect(old.wire).not.toMatch(/"(wallUntil|charged|from|spot)":/);
+    expect(old.events.some((e) => e.kind === "heal")).toBe(false);
+    expect(old.fighters.some((f) => f.id === "mage" && f.charging !== null && f.charging !== undefined)).toBe(false);
+    expect(old.events.filter((e) => e.kind === "hit" && e.by === "archer").length).toBeGreaterThanOrEqual(3);
+    expect(fresh.wire).toMatch(classSkillOnWire);
+    expect(fresh.events.filter((e) => e.kind === "hit" && e.by === "archer" && e.from !== undefined).length).toBeGreaterThanOrEqual(3);
+    expect(fresh.events.filter((e) => e.kind === "hit" && e.skill === "doubleshot")).toHaveLength(2);
+    expect(fresh.events.filter((e) => e.kind === "cast").map((e) => e.kind === "cast" && e.skill)).toEqual(expect.arrayContaining(["ironwall", "doubleshot", "groupheal", "arrowrain"]));
+    expect(fresh.events.find((e) => e.kind === "cast" && e.skill === "arrowrain")).toHaveProperty("spot");
+    expect(fresh.events.filter((e) => e.kind === "heal")).toMatchObject([{ fighter: "mage", by: "mage" }]);
+    expect(fresh.fighters.some((f) => f.id === "mage" && f.charged === "groupheal")).toBe(true);
+    expect(fresh.fighters.some((f) => f.id === "warrior" && f.wallUntil !== undefined)).toBe(true);
   });
 
   describe("the phone and the room stay in step (Daniel, 5 Dec)", () => {

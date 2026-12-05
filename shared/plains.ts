@@ -227,11 +227,12 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   },
 };
 
-export type PlainsCapability = MonsterKind | "class-weapons";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills";
 
 const KNOWN_SINCE: Partial<Record<PlainsCapability, string>> = {
   "giant-snail": CLASS_MIN_APP_VERSION,
   "class-weapons": CLASS_MIN_APP_VERSION,
+  "class-skills": CLASS_MIN_APP_VERSION,
 };
 
 export const supports = (version: string | undefined, capability: PlainsCapability): boolean => {

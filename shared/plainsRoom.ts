@@ -51,7 +51,7 @@ import {
   type QuestState,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { isCastSkill, jobOf, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { isCastSkill, isJobSkillId, jobOf, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -403,7 +403,7 @@ export class PlainsRoom<Conn> {
     const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, ...(job ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, ...(job && supports(appVersion, "class-skills") ? { jobSkills } : {}) });
     this.start();
   }
 
@@ -433,7 +433,7 @@ export class PlainsRoom<Conn> {
     const jobChanged = fighter !== undefined && fighter.job !== job;
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, jobChanged && joined.equipped !== undefined ? gearSeen(joined.equipped) : undefined);
-    this.deps.send(conn, { t: "skills", skills, ...(job ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "skills", skills, ...(job && supports(player.appVersion, "class-skills") ? { jobSkills } : {}) });
   }
 
   private async claimQuest(conn: Conn, player: Player, raw: unknown) {
@@ -765,8 +765,11 @@ export const filterStateFor = (
   for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
   for (const m of state.monsters) if (!can(version, m.kind)) hidden.add(m.id);
   const monsters = hidden.size === 0 ? state.monsters : state.monsters.filter((m) => can(version, m.kind));
+  const classes = can(version, "class-skills");
   const events: FieldEvent[] = [];
-  for (const event of state.events) {
+  for (const sentEvent of state.events) {
+    const event = classes ? sentEvent : withoutClassSkills(sentEvent);
+    if (event === null) continue;
     if (event.kind === "kill" || event.kind === "boss") {
       if (!can(version, event.monsterKind)) continue;
     } else if (event.kind === "hit") {
@@ -783,7 +786,8 @@ export const filterStateFor = (
   const unlocked = hidden.size === 0
     ? state.fighters
     : state.fighters.map((f) => (f.lockedOn !== null && hidden.has(f.lockedOn) ? { ...f, lockedOn: null } : f));
-  const fighters = can(version, "class-weapons") ? unlocked : unlocked.map(withoutClassWeapon);
+  const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
+  const fighters = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
   return { ...state, fighters, monsters, events };
 };
 
@@ -793,6 +797,27 @@ const isClassWeapon = (id: Equipped["sword"]) => {
 };
 
 const withoutClassWeapon = (f: SentFighter): SentFighter => (f.gear && isClassWeapon(f.gear.sword) ? { ...f, gear: { ...f.gear, sword: STARTER_SWORD } } : f);
+
+const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
+  if (event.kind === "heal") return null;
+  if ((event.kind === "cast" || event.kind === "fizzle") && isJobSkillId(event.skill)) return null;
+  if (event.kind !== "hit" || (event.from === undefined && (event.skill === undefined || !isJobSkillId(event.skill)))) return event;
+  const plain: FieldEvent = { ...event };
+  delete plain.from;
+  if (plain.skill !== undefined && isJobSkillId(plain.skill)) delete plain.skill;
+  return plain;
+};
+
+const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
+  const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined) return f;
+  const plain: SentFighter = { ...f };
+  delete plain.charged;
+  delete plain.wallUntil;
+  if (classCast) plain.cast = null;
+  if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;
+  return plain;
+};
 
 export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;
 
