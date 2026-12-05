@@ -1182,6 +1182,7 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.guardUntil === b.fighter.guardUntil &&
   a.fighter.charging === b.fighter.charging &&
   a.fighter.charged === b.fighter.charged &&
+  a.fighter.chargedRank === b.fighter.chargedRank &&
   a.fighter.wallUntil === b.fighter.wallUntil &&
   a.rank === b.rank &&
   a.fighter.gear === b.fighter.gear &&
@@ -1199,7 +1200,8 @@ const FighterView = ({ cam, fighter, look, now, name, rank }: FighterArtProps) =
   );
 };
 
-const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank = 1 }: FighterArtProps) {
+const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank }: FighterArtProps) {
+  const rank = myRank ?? fighter.chargedRank ?? 1;
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = gearedLook(plainLook, gear);
   const [deadAt, setDeadAt] = useState<number | null>(null);

@@ -980,7 +980,7 @@ describe("the map room", () => {
     await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "charge" }));
     step(BROADCAST_EVERY);
     const charging = to("friend").flatMap((m) => (m.t === "state" ? m.fighters : [])).find((f) => f.id === "mage" && f.charging !== null);
-    expect(charging).toMatchObject({ charged: "groupheal" });
+    expect(charging).toMatchObject({ charged: "groupheal", chargedRank: 2 });
     step(1600 / STEP_MS);
     await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "release" }));
     step(BROADCAST_EVERY);
@@ -1054,7 +1054,7 @@ describe("the map room", () => {
     const fresh = seenBy("fresh");
     const classSkillOnWire = /"(skill|charged)":"(twinclaw|blink|groupheal|doubleshot|rollshot|arrowrain|twinstab|dodge|fanofknives|cleave|rush|ironwall)"/;
     expect(old.wire).not.toMatch(classSkillOnWire);
-    expect(old.wire).not.toMatch(/"(wallUntil|charged|from|spot)":/);
+    expect(old.wire).not.toMatch(/"(wallUntil|charged|chargedRank|from|spot)":/);
     expect(old.events.some((e) => e.kind === "heal")).toBe(false);
     expect(old.fighters.some((f) => f.id === "mage" && f.charging !== null && f.charging !== undefined)).toBe(false);
     expect(old.events.filter((e) => e.kind === "hit" && e.by === "archer").length).toBeGreaterThanOrEqual(3);

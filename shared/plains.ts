@@ -1656,7 +1656,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.nextStompAt = field.now + STOMP_COOLDOWN_MS;
       events.push({ kind: "stomp", monster: m.id, x: m.x, z: m.z, radius: STOMP_RADIUS });
       for (const f of Object.values(field.fighters)) {
-        if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || !fightsWith(f, m)) continue;
+        if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m)) continue;
         if (Math.hypot(f.x - m.x, f.z - m.z) <= STOMP_RADIUS) {
           hurtWith(field, f, m, stompRoll(f, m), STOMP_KNOCKBACK, events);
         }

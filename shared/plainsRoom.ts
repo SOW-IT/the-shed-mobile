@@ -51,7 +51,7 @@ import {
   type QuestState,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { isCastSkill, isJobSkillId, jobOf, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { isCastSkill, isJobSkillId, jobOf, jobSkillLevel, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -131,6 +131,7 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
     charging?: number | null;
     charged?: CastSkill;
+    chargedRank?: number;
     wallUntil?: number;
   };
 /** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
@@ -612,6 +613,7 @@ export class PlainsRoom<Conn> {
         cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
         charging: f.charging,
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
+        ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
       };
       const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}) };
@@ -813,6 +815,7 @@ const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   if (!classCast && f.charged === undefined && f.wallUntil === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
+  delete plain.chargedRank;
   delete plain.wallUntil;
   if (classCast) plain.cast = null;
   if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;

@@ -121,8 +121,11 @@ describe("Giant Snail in The Plains 3", () => {
     const field = newField("plains3", start, 5);
     const close = newFighter("close", { level: 10, exp: 0 }, { x: 0, z: 1.5 }, start);
     const far = newFighter("far", { level: 10, exp: 0 }, { x: 0, z: STOMP_RADIUS + 0.8 }, start);
+    const dodging = newFighter("dodging", { level: 10, exp: 0 }, { x: 1.5, z: 0 }, start);
+    dodging.safe = { from: start, until: start + 60_000 };
     addFighter(field, close);
     addFighter(field, far);
+    addFighter(field, dodging);
     field.bossAt = null;
     const boss = {
       id: 77,
@@ -161,6 +164,7 @@ describe("Giant Snail in The Plains 3", () => {
     expect(boss.stompAt).toBeNull();
     expect(close.hp).toBeLessThan(140);
     expect(far.hp).toBe(140);
+    expect(dodging.hp).toBe(140);
 
     const duringCooldown = advance(field, field.now + STOMP_COOLDOWN_MS - STEP_MS);
     expect(boss.stompAt).toBeNull();
