@@ -897,14 +897,15 @@ describe("quests", () => {
     expect(isQuestId(5)).toBe(false);
   });
 
-  test("every map has a first quest, then a follow-up for twice the kills and three times the coins", () => {
+  test("every map has a first quest, then a follow-up for twice the kills and more coins, never over 30", () => {
     for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
       const [first, next] = questsOn(map);
       expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
       expect(questTargets(next)).toEqual(questTargets(first).map(([kind, count]) => [kind, 2 * count]));
       expect(questCount(next)).toBe(2 * questCount(first));
-      expect(QUESTS[next].coins).toBe(3 * QUESTS[first].coins);
+      expect(QUESTS[next].coins).toBeGreaterThan(QUESTS[first].coins);
+      for (const id of questsOn(map)) expect(QUESTS[id].coins).toBeLessThanOrEqual(30);
       for (const [kind] of questTargets(first)) expect(PLAINS[map].monsters).toContain(kind);
     }
     expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 9 });
@@ -1220,7 +1221,7 @@ describe("The Forest 1", () => {
     expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
     expect(QUESTS["into-the-woods"].coins).toBe(20);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 60 });
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 25 });
     const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
     const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
     expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });
