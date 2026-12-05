@@ -2363,8 +2363,10 @@ const styles = StyleSheet.create({
     borderRightColor: "transparent",
     borderTopColor: hud.card,
   },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
   name: {
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: fonts.display,
     fontSize: 12,
     color: hud.forest,
