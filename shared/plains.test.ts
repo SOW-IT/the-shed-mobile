@@ -1266,10 +1266,12 @@ describe("The Forest 1", () => {
     expect(gear).toBe(0);
   });
 
-  test("the forest's claim caps EXP at a slime's 22 a kill and refuses swords", () => {
+  test("the forest's claim caps EXP at an old room's slime, 30 a kill, and refuses swords", () => {
     const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
     const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "steel-sword": 1 }, died: false }, T0);
-    expect(after.gained).toBe(66);
+    // A room still on the old numbers (slimes 30) can claim after Convex has the new ones (CodeRabbit on #785).
+    expect(after.gained).toBe(90);
+    expect(acceptClaim("forest1", saved, { batch: 1, exp: 90, kills: 3, killsBy: { slime: 3 }, spoils: {}, died: false }, T0).gained).toBe(90);
     expect(after.gear).toEqual({});
     expect(after.killsBy).toEqual({ mushroom: 2, slime: 1 });
     expect(after.spoils).toEqual({ "mushroom-cap": 1 });

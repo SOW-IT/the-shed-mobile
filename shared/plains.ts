@@ -1806,7 +1806,13 @@ const mapMonsterKinds = (map: PlainsMap) => {
   const boss = PLAINS[map].boss;
   return boss ? [...PLAINS[map].monsters, boss.kind] : PLAINS[map].monsters;
 };
-const maxExpPerKill = (map: PlainsMap) => Math.max(...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
+/**
+ * The most EXP a kill on each map earned before the Forest 1 retune (#785): slimes gave 30, now 22. A room still
+ * running the old numbers can send its claim after Convex has the new ones, so the ceiling stays at the old value
+ * until every room has the new one; drop this with the next change to these monsters.
+ */
+const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = { forest1: 30 };
+const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {

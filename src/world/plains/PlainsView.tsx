@@ -199,9 +199,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       leavingRef.current = true;
       setLeaving(true);
       const answer = await game.teleport(to);
-      if (answer === false || answer === "level") {
+      if (answer === false || answer === "level" || answer === "failed") {
         stayed();
-        return answer === "level" ? "level" : "attacked";
+        return answer === false ? "attacked" : answer;
       }
       if (!isPlainsMap(to)) onLeave(stayed);
       else onTravel(to, stayed);

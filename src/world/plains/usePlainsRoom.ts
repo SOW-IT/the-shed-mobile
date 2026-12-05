@@ -118,7 +118,7 @@ type PlainsRoomState = {
   claimQuest: (quest: QuestId) => Promise<boolean>;
   flush: () => Promise<void>;
   attacked: () => boolean;
-  teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline" | "level">;
+  teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline" | "level" | "failed">;
 };
 
 const quantizeStick = (stick: Stick | null): Stick | null => {
@@ -910,11 +910,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   /**
    * Asks the room to let you teleport to `to` from the World map. Resolves true once the room has saved you and
    * closed (then travel), false when it refused because a snail hurt you lately, "level" when the map is above
-   * your level, or "offline" without a room.
+   * your level, "failed" when it said yes but hadn't closed within LEAVE_WAIT_MS, or "offline" without a room.
    */
   const teleport = useCallback(
     (to: "garden" | PlainsMap) =>
-      new Promise<boolean | "offline" | "level">((resolve) => {
+      new Promise<boolean | "offline" | "level" | "failed">((resolve) => {
         const ws = socket.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) return resolve("offline");
         const timer = setTimeout(() => {
@@ -924,12 +924,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         teleportAnswer.current = (ok, why) => {
           clearTimeout(timer);
           if (!ok) return resolve(why === "level" ? "level" : false);
-          // Saved and closing: wait for the close, as leaving does.
-          const done = setTimeout(() => finish(), LEAVE_WAIT_MS);
-          const finish = () => {
+          // Saved and closing: the room closes once your last save has landed, and the next map (and Convex's
+          // level check on the trip) reads that save. No close in time: don't travel ahead of it; you stay, and
+          // the late close reconnects you here (CodeRabbit on #785).
+          const done = setTimeout(() => finish(false), LEAVE_WAIT_MS);
+          const finish = (closed = true) => {
             clearTimeout(done);
             if (leaving.current === finish) leaving.current = null;
-            resolve(true);
+            resolve(closed ? true : "failed");
           };
           leaving.current = finish;
         };
