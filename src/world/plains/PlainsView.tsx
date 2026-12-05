@@ -1302,7 +1302,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const previewHeading = aim ?? fighter.heading;
   const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
   const drop = (swinging?.stomp ? stompDrop(now - swinging.at, swinging.hitShare * swinging.ms, swinging.ms) : roll ? roll.tuck * ROLL_DROP : 0) * cam.k;
-  const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : [];
+  const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : NO_TRANSFORM;
   const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
@@ -1314,10 +1314,12 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
       {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
-      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }, ...body] }]}>
-        {towardCamera ? null : sword}
-        {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
-        {towardCamera ? sword : null}
+      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
+        <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
+          {towardCamera ? null : sword}
+          {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
+          {towardCamera ? sword : null}
+        </View>
         {name || fighter.job ? (
           <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]}>
             {fighter.job ? <JobBadge job={fighter.job} size={14} /> : null}
@@ -1337,6 +1339,7 @@ type SwordPose = Pose;
 
 const HIT_SHARE = HIT_AT_MS / SWING_MS;
 const ROLL_HIP = 0.5;
+const NO_TRANSFORM: never[] = [];
 const ROLL_DROP = 0.2;
 const ROLL_SQUASH = 0.3;
 
