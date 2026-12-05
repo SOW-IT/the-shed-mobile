@@ -1,4 +1,20 @@
 import type Ionicons from "@expo/vector-icons/Ionicons";
-import type { SkillId } from "@shared/plainsSkills";
+import type { CastSkill } from "@shared/plainsJobs";
 
-export const SKILL_ICONS: Record<SkillId, keyof typeof Ionicons.glyphMap> = { heavy: "hammer", dash: "play-forward", pierce: "arrow-forward" };
+export const SKILL_ICONS: Record<CastSkill, keyof typeof Ionicons.glyphMap> = {
+  heavy: "hammer",
+  dash: "play-forward",
+  pierce: "arrow-forward",
+  twinclaw: "paw",
+  blink: "flash",
+  groupheal: "medkit",
+  doubleshot: "play-skip-forward",
+  rollshot: "return-down-back",
+  arrowrain: "rainy",
+  twinstab: "cut",
+  dodge: "swap-horizontal",
+  fanofknives: "sunny",
+  cleave: "flame",
+  rush: "footsteps",
+  ironwall: "shield",
+};

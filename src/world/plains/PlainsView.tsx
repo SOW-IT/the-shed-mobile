@@ -5,9 +5,9 @@ import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-g
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsOf, type SkillId } from "@shared/plainsSkills";
-import { atSignpost, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, KNOCK_MS, PIERCE_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
-import { jobOf } from "@shared/plainsJobs";
+import { allMaxed, learnedOf, pointsLeft, slotsOf } from "@shared/plainsSkills";
+import { atSignpost, castLasts, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { castCooldownOf, castLevelOf, castName, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
@@ -23,7 +23,8 @@ import { QuestCard } from "./QuestCard";
 import { thrustPose } from "./thrust";
 import { FighterCard } from "./FighterCard";
 import { bladeOf, gearedLook } from "./gearLook";
-import { GEAR, gearSeen } from "@shared/plainsGear";
+import { GEAR, gearSeen, weaponKindOf } from "@shared/plainsGear";
+import { CleaveCharge, CritSpark, HealCharge, IronWallGlow, SHOT_MS, ShotFx, Weapon, ZoneFx, zoneLasts } from "./ClassFx";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
@@ -171,9 +172,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const learned = learnedOf(progress?.skills);
-  const slots = slotsOf(learned);
+  const classed = jobOf(progress?.job);
+  const jobLearned = learnedJobSkillsOf(progress?.jobSkills, classed);
+  const slots: CastSkill[] = classed ? jobSlotsOf(jobLearned) : slotsOf(learned);
   const slotsRef = useRef(slots);
-  const skillsWaiting = progress ? pointsLeft(settledProgress(progress).level, learned) : 0;
+  const skillsWaiting = !progress ? 0 : classed ? jobPointsLeft(settledProgress(progress).level, jobLearned) : allMaxed(learned) ? 0 : pointsLeft(settledProgress(progress).level, learned);
   const leaveOpen = askLeave || (backAsked && !game.defeated);
   const stay = () => {
     setAskLeave(false);
@@ -561,9 +564,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Chat" onPress={onChat} disabled={!onChat} testID="plains-chat-open">
           <Ionicons name="chatbubble-ellipses-outline" size={20} color={hud.card} />
         </Pressable>
-        <TapBox look={styles.roundButton} accessibilityRole="button" accessibilityLabel={skillsWaiting > 0 && !allMaxed(learned) ? `Skills, ${skillsWaiting} points to spend` : "Skills"} onPress={() => setSkillsOpen(true)} testID="plains-skills">
+        <TapBox look={styles.roundButton} accessibilityRole="button" accessibilityLabel={skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills"} onPress={() => setSkillsOpen(true)} testID="plains-skills">
           <Ionicons name="sparkles-outline" size={20} color={hud.card} />
-          {skillsWaiting > 0 && !allMaxed(learned) ? (
+          {skillsWaiting > 0 ? (
             <Text style={styles.badge} testID="plains-skills-badge">
               {skillsWaiting}
             </Text>
@@ -637,11 +640,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
               style={[styles.skillBox, { right: Math.max(SKILL_EDGE, spot.right + rightEdge) - 2, bottom: spot.bottom + insets.bottom - 2 }]}
               accessible
               accessibilityRole="button"
-              accessibilityLabel={skill ? SKILLS[skill].name : "Empty skill slot"}
-              accessibilityHint={skill === "pierce" ? "Activate to start charging, and again to let go" : undefined}
+              accessibilityLabel={skill ? castName(skill) : "Empty skill slot"}
+              accessibilityHint={skill && isChargeSkill(skill) ? "Activate to start charging, and again to let go" : undefined}
               onAccessibilityTap={() => {
                 if (!skill) return;
-                if (skill !== "pierce") {
+                if (!isChargeSkill(skill)) {
                   pressSkill(skill);
                   return;
                 }
@@ -757,11 +760,11 @@ const SKILL_KEYS: readonly string[] = SKILL_RINGS.map((spot) => spot.key);
 
 const COOLDOWN_STEP_MS = 50;
 
-const SkillCooldown = ({ skill, frames }: { skill: SkillId; frames: Frames<FieldView> }) => {
-  const level = useFrame(frames, (view) => (view ? skillLevel(view.skills.learned, skill) : 0));
+const SkillCooldown = ({ skill, frames }: { skill: CastSkill; frames: Frames<FieldView> }) => {
+  const level = useFrame(frames, (view) => (view ? castLevelOf({ job: view.me.job, skills: view.skills.learned, jobSkills: view.skills.jobLearned }, skill) : 0));
   const left = useFrame(frames, (view) => (view ? Math.max(0, Math.ceil(((view.skills.readyAt[skill] ?? 0) - view.now) / COOLDOWN_STEP_MS) * COOLDOWN_STEP_MS) : 0));
   if (level < 1 || left <= 0) return null;
-  return <CooldownPie size={SKILL_RING_SIZE} share={left / cooldownOf(skill, level)} seconds={Math.ceil(left / 1000)} />;
+  return <CooldownPie size={SKILL_RING_SIZE} share={left / castCooldownOf(skill, level)} seconds={Math.ceil(left / 1000)} />;
 };
 const TRACKER_MS = 6000;
 const TRACKER_STEP_MS = 250;
@@ -954,7 +957,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
         ))}
-        <FighterView key={view.me.id} cam={flat} fighter={view.me} look={look} now={now} name={null} />
+        <FighterView key={view.me.id} cam={flat} fighter={view.me} look={look} now={now} name={null} rank={view.me.charged && isJobSkillId(view.me.charged) ? Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)) : 1} />
         <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
           <Butterflies cam={flat} now={stepped(now, ART_STEP_MS)} />
         </View>
@@ -1156,13 +1159,14 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
   );
 };
 
-type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null };
+type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number };
 
 const artClock = (fighter: SeenFighter, now: number) => {
   const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
-  const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + HEAVY_MS;
+  const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + Math.max(HEAVY_MS, castLasts(fighter.cast.skill));
   const charging = fighter.charging !== null && fighter.charging !== undefined;
-  return fighter.dead || fighter.walking || swinging || casting || charging || now < fighter.guardUntil ? now : SETTLED;
+  const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
+  return fighter.dead || fighter.walking || swinging || casting || charging || walled || now < fighter.guardUntil ? now : SETTLED;
 };
 
 const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
@@ -1176,22 +1180,25 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.swingAt === b.fighter.swingAt &&
   a.fighter.guardUntil === b.fighter.guardUntil &&
   a.fighter.charging === b.fighter.charging &&
+  a.fighter.charged === b.fighter.charged &&
+  a.fighter.wallUntil === b.fighter.wallUntil &&
+  a.rank === b.rank &&
   a.fighter.gear === b.fighter.gear &&
   a.fighter.job === b.fighter.job &&
   a.fighter.cast?.at === b.fighter.cast?.at &&
   a.fighter.cast?.skill === b.fighter.cast?.skill &&
   a.fighter.cast?.heading === b.fighter.cast?.heading;
 
-const FighterView = ({ cam, fighter, look, now, name }: FighterArtProps) => {
+const FighterView = ({ cam, fighter, look, now, name, rank }: FighterArtProps) => {
   const foot = cam.project([fighter.x, 0, fighter.z]);
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(fighter.z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID={name ? "plains-other" : "plains-me"}>
-      <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} />
+      <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} rank={rank} />
     </View>
   );
 };
 
-const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name }: FighterArtProps) {
+const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank = 1 }: FighterArtProps) {
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = gearedLook(plainLook, gear);
   const [deadAt, setDeadAt] = useState<number | null>(null);
@@ -1223,12 +1230,21 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, side, aim: aimNow });
   const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side) : sweepSwooshOf(swing, anchor.aim, anchor.side);
   const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
-  const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} angle={bladeAngle} colours={bladeOf(gear.sword)} />;
+  const weaponKind = weaponKindOf(gear.sword);
+  const sword = fighter.dead ? null : weaponKind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} colours={bladeOf(gear.sword)} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weaponKind} metal={bladeOf(gear.sword)} tier={GEAR[gear.sword].tier} />;
   const charging = fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? fighter.charging : null;
+  const charged: CastSkill = fighter.charged ?? "pierce";
+  const chargeFull = isJobSkillId(charged) ? (jobSkillRow(charged).fullMs ?? PIERCE_CHARGE_MS) : PIERCE_CHARGE_MS;
+  const heldFor = charging === null ? 0 : now - charging;
+  const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
-      {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} /> : null}
-      {!name && charging !== null ? <PierceAim cam={cam} at={HERE} heading={fighter.heading} since={charging} now={now} /> : null}
+      {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
+      {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={fighter.heading} reach={cleaveArea(rank, heldFor).reach} /> : null}
+      {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
+      {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={fighter.heading} since={charging} now={now} /> : null}
+      {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={fighter.heading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
+      {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }] }]}>
         {towardCamera ? null : sword}
         {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
@@ -1465,6 +1481,8 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           return <View key={e.id} style={[styles.stompWave, { left: at.x - w / 2, top: at.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
         }
         if (e.kind === "trail") return age > TRAIL_MS ? null : <SkillTrail key={e.id} cam={cam} from={e.from} to={e.to} age={age} skill={e.skill} />;
+        if (e.kind === "shot") return age < 0 || age > SHOT_MS ? null : <ShotFx key={e.id} cam={cam} from={e.from} to={e.to} age={age} shot={e.shot} />;
+        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
           if (!who || age < 0 || age > LEVEL_UP_MS) return null;
@@ -1514,8 +1532,17 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         if (e.kind === "damage") {
           if (age < 0 || age > DAMAGE_MS) return null;
           const at = cam.project([e.x, 1.1, e.z]);
+          const rise = at.y - 30 - (age / DAMAGE_MS) * 30;
+          if (e.crit) {
+            return (
+              <View key={e.id} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 1 - age / DAMAGE_MS }]} testID="plains-crit">
+                <CritSpark x={at.x} y={rise + 4} size={0.9 * cam.k * (1 + 0.3 * Math.max(0, 1 - age / 200))} />
+                <Text style={[styles.damage, styles.damageCrit, { left: at.x - 50, top: rise - 8 }]}>{e.text}</Text>
+              </View>
+            );
+          }
           return (
-            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]}>
+            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
               {e.text}
             </Text>
           );
@@ -1722,6 +1749,7 @@ const styles = StyleSheet.create({
   monsterFill: { height: "100%", backgroundColor: colours.hp },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   damageMine: { color: colours.hurt },
+  damageCrit: { width: 100, fontSize: 32, color: colours.crit },
   claimReward: { position: "absolute", width: 200, alignItems: "center", gap: 2 },
   claimCoinsRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   claimCoins: { color: colours.markGold, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },

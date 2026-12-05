@@ -287,9 +287,10 @@ Reaching the next level, from a fight or a quest. Everyone in the map room
 sees a burst of light around you and "Level up!" with your new level.
 
 **Skill**:
-Something you use from a skill slot in a map, beside the sword's basic
-swing: Heavy attack, Dash and Pierce for now. Each has a skill level from 1
-to 3 and a cooldown before it can be used again.
+Something you use from a skill slot in a map, beside the basic attack:
+Heavy attack, Dash and Pierce for beginners, each with a skill level from 1
+to 3, or your job's three class skills once you have one. Each has a cooldown
+before it can be used again.
 _Avoid_: ability, spell, move (in copy)
 
 **Skill point**:
@@ -301,7 +302,8 @@ _Avoid_: SP (in copy)
 
 **Skill slot**:
 One of the four rings by the sword button. Learned skills fill them in the
-order you learned them; on the web they're Q, E and R (the fourth ring, F, waits for job skills).
+order you learned them; on the web they're Q, E, R and F. With a job, your
+class skills take the slots instead, in the order learned.
 
 **Job**:
 A path chosen from Lv. 10: Mage (Sijin Yang, staff), Archer (Josh Kim, bow),
@@ -326,6 +328,22 @@ at most one alive per room, spawning 3 to 5 minutes after the room opens or
 after dying with a room banner). Every living fighter who damages it gets kill
 credit for the Class quest, and it has a 1 in 50 chance to drop a Steel helmet
 or Steel plate.
+
+**Class skill**:
+One of a job's three skills, each with ranks 1 to 10 bought with class points
+(3 at Lv. 10, one a level after). Mage: Twin Claw, Blink, Group Heal. Archer:
+Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
+Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
+Pierce no longer work.
+
+**Basic attack**:
+What the attack button does: the sword swing for beginners, or your job's own
+attack: Arcane Claw (Mage), an arrow (Archer), a quick stab (Rogue) or a wide
+greatsword arc (Warrior).
+
+**Class weapon**:
+A weapon only one job can equip, drawn in the hand by its kind: bow, dagger,
+greatsword or staff.
 
 **Milestone**:
 A lasting change to someone's progress in the fields: EXP gained, a level, a

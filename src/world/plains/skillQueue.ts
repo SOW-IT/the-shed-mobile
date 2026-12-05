@@ -1,8 +1,8 @@
 import { CAST_WAIT_MS } from "../../../shared/plains";
-import type { SkillId } from "../../../shared/plainsSkills";
+import type { CastSkill } from "../../../shared/plainsJobs";
 
-export type SkillAsk = { skill: SkillId; phase: "press" | "release" | "drop"; at: number };
+export type SkillAsk = { skill: CastSkill; phase: "press" | "release" | "drop"; at: number };
 
 export const freshAsks = (asks: readonly SkillAsk[], now: number): SkillAsk[] => asks.filter((ask) => ask.phase !== "press" || now - ask.at < CAST_WAIT_MS);
 
-export const pausedAsks = (asks: readonly SkillAsk[], now: number): SkillAsk[] => [...asks.filter((ask) => ask.phase !== "press"), { skill: "pierce", phase: "drop", at: now }];
+export const pausedAsks = (asks: readonly SkillAsk[], now: number, charging: CastSkill = "pierce"): SkillAsk[] => [...asks.filter((ask) => ask.phase !== "press"), { skill: charging, phase: "drop", at: now }];

@@ -49,3 +49,39 @@ test("a stomp's wave lands on the telegraph's own timeline: the event's stamp pl
   const [hit] = effectsOf([{ kind: "hit", monster: 9, by: "me", damage: 3, x: 0, z: 0, at: stamp }], "me", () => null, () => next++, arrival, { stamp, behind });
   expect(hit.at).toBe(arrival);
 });
+
+test("class hits from afar draw a claw or an arrow, and a crit is marked", () => {
+  let next = 1;
+  const where = (id: string) => (id === "mage" ? { x: 0, z: 0, job: "mage" as const } : { x: 0, z: 0, job: "archer" as const });
+  const effects = effectsOf(
+    [
+      { kind: "hit", monster: 1, by: "mage", damage: 9, x: 3, z: 0, at: 900, from: { x: 0, z: 0 } },
+      { kind: "hit", monster: 1, by: "archer", damage: 12, x: 3, z: 0, at: 900, from: { x: 0, z: 0 }, skill: "doubleshot", crit: true },
+      { kind: "hit", monster: 1, by: "archer", damage: 4, x: 3, z: 0, at: 900 },
+    ],
+    "me",
+    where,
+    () => next++,
+    1000,
+  );
+  expect(effects.map((e) => (e.kind === "shot" ? e.shot : e.kind))).toEqual(["claw", "damage", "arrow", "damage", "damage"]);
+  expect(effects[3]).toMatchObject({ kind: "damage", crit: true });
+  expect(effects[4]).not.toHaveProperty("crit");
+});
+
+test("area skills draw their zone for everyone, motion skills a trail for others, and heals a number", () => {
+  const effects = shown([
+    { kind: "cast", fighter: "me", skill: "groupheal", at: 900, x: 1, z: 1, heading: 0, size: 2.5 },
+    { kind: "cast", fighter: "you", skill: "arrowrain", at: 900, x: 0, z: 0, heading: 0, spot: { x: 4, z: 0 }, size: 1.6, lasts: 1500 },
+    { kind: "cast", fighter: "you", skill: "dodge", at: 900, x: 0, z: 0, heading: 0, to: { x: 1.8, z: 0 } },
+    { kind: "cast", fighter: "me", skill: "blink", at: 900, x: 0, z: 0, heading: 0, to: { x: 4, z: 0 } },
+    { kind: "cast", fighter: "you", skill: "ironwall", at: 900, x: 0, z: 0, heading: 0, lasts: 6000 },
+    { kind: "heal", fighter: "you", by: "me", healed: 20 },
+  ]);
+  expect(effects).toEqual([
+    expect.objectContaining({ kind: "zone", skill: "groupheal", x: 1, z: 1, size: 2.5 }),
+    expect.objectContaining({ kind: "zone", skill: "arrowrain", x: 4, z: 0, lasts: 1500 }),
+    expect.objectContaining({ kind: "trail", skill: "dodge" }),
+    expect.objectContaining({ kind: "heal", fighter: "you", amount: 20 }),
+  ]);
+});

@@ -100,7 +100,7 @@ import { SkillsCard } from "./plains/SkillsCard";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
-import { classNpcMark, jobOf } from "@shared/plainsJobs";
+import { classNpcMark, jobOf, jobPointsLeft, learnedJobSkillsOf } from "@shared/plainsJobs";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -386,7 +386,14 @@ export const WorldScreen = ({
     [fieldsProgress, world.serverNow]
   );
   const fieldsLearned = learnedOf(fieldsProgress?.skills);
-  const skillsWaiting = fieldsProgress && !allMaxed(fieldsLearned) ? pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned) : 0;
+  const fieldsJob = jobOf(fieldsProgress?.job);
+  const skillsWaiting = !fieldsProgress
+    ? 0
+    : fieldsJob
+      ? jobPointsLeft(settledProgress(fieldsProgress).level, learnedJobSkillsOf(fieldsProgress.jobSkills, fieldsJob))
+      : allMaxed(fieldsLearned)
+        ? 0
+        : pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned);
   const [placeTrail, setPlaceTrail] = useState<{ now: string; before: string | null }>({ now: world.place, before: null });
   if (placeTrail.now !== world.place) setPlaceTrail({ now: world.place, before: placeTrail.now });
   const [watchedAsks, setWatchedAsks] = useState<readonly Watched[]>([]);

@@ -4,8 +4,24 @@ import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
-import { beginnerPoints, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, SKILLS, slotsOf, SLOT_KEYS, type SkillId } from "@shared/plainsSkills";
-import { jobOf, jobPointsLeft, learnedJobSkillsOf } from "@shared/plainsJobs";
+import { beginnerPoints, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, SKILLS, slotsOf, SLOT_KEYS } from "@shared/plainsSkills";
+import {
+  canRaiseJobSkill,
+  isJobSkillId,
+  JOB_BASICS,
+  JOB_SKILL_MAX,
+  JOB_SKILL_TABLE,
+  jobOf,
+  jobPoints,
+  jobPointsLeft,
+  JOBS,
+  jobSkillLevel,
+  jobSkillNumbers,
+  jobSlotsOf,
+  learnedJobSkillsOf,
+  skillsOfJob,
+  type CastSkill,
+} from "@shared/plainsJobs";
 import { settledProgress } from "@shared/plains";
 import { garden, hud } from "../palette";
 import { TapBox } from "./TapBox";
@@ -13,25 +29,33 @@ import { SKILL_ICONS } from "./skillIcons";
 
 type Props = { onClose: () => void; onLearned?: () => void };
 
+type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; numbers: (rank: number) => string };
+
 const slotLabel = (slot: number) => (Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `Slot ${slot + 1}`);
 
 export const SkillsCard = ({ onClose, onLearned }: Props) => {
   const mine = useQuery(api.plains.mine, {});
   const learn = useMutation(api.plains.learnSkill);
-  const [asking, setAsking] = useState<SkillId | null>(null);
+  const learnJob = useMutation(api.plains.learnJobSkill);
+  const [asking, setAsking] = useState<CastSkill | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const learned = learnedOf(mine?.skills);
   const level = mine ? settledProgress(mine).level : 1;
   const left = pointsLeft(level, learned);
   const job = jobOf(mine?.job);
-  const savedForJobs = jobPointsLeft(level, learnedJobSkillsOf(mine?.jobSkills, job));
-  const slots = slotsOf(learned);
+  const jobLearned = learnedJobSkillsOf(mine?.jobSkills, job);
+  const savedForJobs = jobPointsLeft(level, jobLearned);
+  const slots: CastSkill[] = job ? jobSlotsOf(jobLearned) : slotsOf(learned);
+  const unassigned = job ? savedForJobs : left;
+  const rows: Row[] = job
+    ? skillsOfJob(job).map((id) => ({ id, name: JOB_SKILL_TABLE[id].name, blurb: JOB_SKILL_TABLE[id].blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id), numbers: (rank) => jobSkillNumbers(id, rank) }))
+    : SKILL_IDS.map((id) => ({ id, name: SKILLS[id].name, blurb: SKILLS[id].blurb, at: skillLevel(learned, id), max: SKILL_MAX, open: mine !== undefined && canRaise(level, learned, id), numbers: (rank) => skillNumbers(id, rank) }));
   const confirm = () => {
     if (!asking) return;
     setBusy(true);
     setProblem(null);
-    learn({ skill: asking })
+    (isJobSkillId(asking) ? learnJob({ skill: asking }) : learn({ skill: asking }))
       .then(() => {
         setAsking(null);
         onLearned?.();
@@ -39,7 +63,8 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
       .catch((error: unknown) => setProblem(error instanceof ConvexError && typeof error.data === "string" ? error.data : "Couldn't learn that. Try again."))
       .finally(() => setBusy(false));
   };
-  const askedLevel = asking ? skillLevel(learned, asking) : 0;
+  const askedRow = rows.find((row) => row.id === asking) ?? null;
+  const askedLevel = askedRow?.at ?? 0;
   return (
     <View style={styles.scrim} testID="plains-skills-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close skills" onPress={onClose} />
@@ -57,17 +82,21 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
           </TapBox>
         </View>
         <View style={styles.points} testID="plains-skill-points">
-          <Text style={styles.pointsBig}>{`${left} unassigned`}</Text>
-          <Text style={styles.text}>
-            {!job && savedForJobs > 0 ? `${savedForJobs} ${savedForJobs === 1 ? "point" : "points"} saved for jobs. ` : ""}
-            {`Lv. ${level}: ${beginnerPoints(level)} skill ${beginnerPoints(level) === 1 ? "point" : "points"} in all, one a level up to Lv. 10.`}
-          </Text>
+          <Text style={styles.pointsBig}>{job ? `${unassigned} class ${unassigned === 1 ? "point" : "points"} unassigned` : `${left} unassigned`}</Text>
+          {job ? (
+            <Text style={styles.text}>
+              {`${JOBS[job].name}, Lv. ${level}: ${jobPoints(level)} class points in all, 3 at Lv. 10 and one a level after. Your basic attack is ${JOB_BASICS[job].name}; beginner skills rest while you have a class.`}
+            </Text>
+          ) : (
+            <Text style={styles.text}>
+              {savedForJobs > 0 ? `${savedForJobs} ${savedForJobs === 1 ? "point" : "points"} saved for jobs. ` : ""}
+              {`Lv. ${level}: ${beginnerPoints(level)} skill ${beginnerPoints(level) === 1 ? "point" : "points"} in all, one a level up to Lv. 10.`}
+            </Text>
+          )}
         </View>
         <ScrollView contentContainerStyle={styles.body}>
-          {SKILL_IDS.map((id) => {
-            const at = skillLevel(learned, id);
+          {rows.map(({ id, name, blurb, at, max, open, numbers }) => {
             const slot = slots.indexOf(id);
-            const open = mine !== undefined && canRaise(level, learned, id);
             return (
               <View key={id} style={styles.skill} testID={`plains-skill-row-${id}`}>
                 <View style={styles.skillTop}>
@@ -75,8 +104,8 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
                     <Ionicons name={SKILL_ICONS[id]} size={18} color={hud.onAccent} />
                   </View>
                   <View style={styles.grow}>
-                    <Text style={styles.skillName}>{SKILLS[id].name}</Text>
-                    <Text style={styles.level} testID={`plains-skill-level-${id}`}>{`Lv. ${at} / ${SKILL_MAX}`}</Text>
+                    <Text style={styles.skillName}>{name}</Text>
+                    <Text style={styles.level} testID={`plains-skill-level-${id}`}>{`Lv. ${at} / ${max}`}</Text>
                   </View>
                   {slot >= 0 ? (
                     <View style={styles.slot}>
@@ -84,19 +113,19 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
                     </View>
                   ) : null}
                 </View>
-                <Text style={styles.text}>{SKILLS[id].blurb}</Text>
-                {at > 0 ? <Text style={styles.text}>{`Now: ${skillNumbers(id, at)}`}</Text> : null}
+                <Text style={styles.text}>{blurb}</Text>
+                {at > 0 ? <Text style={styles.text}>{`Now: ${numbers(at)}`}</Text> : null}
                 <Text style={[styles.text, styles.next]} testID={`plains-skill-next-${id}`}>
-                  {at >= SKILL_MAX ? "Top level" : `${at === 0 ? "Lv. 1" : `Lv. ${at + 1}`}: ${skillNumbers(id, at + 1)}`}
+                  {at >= max ? "Top level" : `${at === 0 ? "Lv. 1" : `Lv. ${at + 1}`}: ${numbers(at + 1)}`}
                 </Text>
-                {at < SKILL_MAX ? (
+                {at < max ? (
                   <TapBox
                     box={styles.learnBox}
                     look={styles.learn}
                     dim={!open}
                     disabled={!open}
                     accessibilityRole="button"
-                    accessibilityLabel={`${at === 0 ? "Learn" : "Raise"} ${SKILLS[id].name}`}
+                    accessibilityLabel={`${at === 0 ? "Learn" : "Raise"} ${name}`}
                     onPress={() => {
                       setProblem(null);
                       setAsking(id);
@@ -111,13 +140,13 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
           })}
         </ScrollView>
       </View>
-      {asking ? (
+      {asking && askedRow ? (
         <View style={styles.scrim} testID="plains-skill-confirm">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => setAsking(null)} />
           <View style={styles.dialog}>
-            <Text style={styles.title}>{askedLevel === 0 ? `Learn ${SKILLS[asking].name}?` : `Raise ${SKILLS[asking].name} to Lv. ${askedLevel + 1}?`}</Text>
-            <Text style={styles.text}>{`Lv. ${askedLevel + 1}: ${skillNumbers(asking, askedLevel + 1)}.`}</Text>
-            <Text style={styles.text}>{"This spends 1 skill point, and you can't take it back."}</Text>
+            <Text style={styles.title}>{askedLevel === 0 ? `Learn ${askedRow.name}?` : `Raise ${askedRow.name} to Lv. ${askedLevel + 1}?`}</Text>
+            <Text style={styles.text}>{`Lv. ${askedLevel + 1}: ${askedRow.numbers(askedLevel + 1)}.`}</Text>
+            <Text style={styles.text}>{job ? "This spends 1 class point, and you can't take it back." : "This spends 1 skill point, and you can't take it back."}</Text>
             {problem ? <Text style={styles.problem}>{problem}</Text> : null}
             <View style={styles.dialogButtons}>
               <TapBox look={styles.quiet} accessibilityRole="button" onPress={() => setAsking(null)} testID="plains-skill-confirm-cancel">
