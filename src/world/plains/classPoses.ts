@@ -124,6 +124,19 @@ export const rollOf = (age: number, ms: number, release: number): Roll => {
   return { spin, tuck: ROLL_KNEEL * (1 - ease(clamp01((age - release) / (ms - release)))) };
 };
 
+const KEPT_KEYS = 32;
+const keptKeys = new Map<string, Key[]>();
+
+const keysOf = (name: string, ms: number, peaks: readonly number[], make: () => Key[]) => {
+  const id = `${name}:${ms}:${peaks.join(",")}`;
+  const kept = keptKeys.get(id);
+  if (kept) return kept;
+  if (keptKeys.size >= KEPT_KEYS) keptKeys.clear();
+  const keys = make();
+  keptKeys.set(id, keys);
+  return keys;
+};
+
 type Motion =
   | { kind: "swing"; at: number; ms: number; hitShare: number; big: boolean; stomp: boolean }
   | { kind: "pose"; pose: Pose }
@@ -141,13 +154,13 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
   if (skill === "cleave") return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
   if (skill === "doubleshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
   if (skill === "rollshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
-  if (skill === "twinclaw") return { kind: "pose", pose: keyed(age, staffKeys(row.lastsMs, hits)) };
+  if (skill === "twinclaw") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
   const moveMs = lunged ?? row.moveMs ?? 0;
   if (skill === "twinstab") {
-    const first = Math.max(STAB_LEAST_MS, moveMs);
-    return { kind: "pose", pose: keyed(age, stabKeys(row.lastsMs, [first, ...hits.map((ms) => moveMs + ms)])) };
+    const lunged = Math.round(moveMs);
+    return { kind: "pose", pose: keyed(age, keysOf("twinstab", row.lastsMs, [lunged], () => stabKeys(row.lastsMs, [Math.max(STAB_LEAST_MS, lunged), ...hits.map((ms) => lunged + ms)]))) };
   }
-  if (skill === "rush") return { kind: "pose", pose: keyed(age, rushKeys(row.lastsMs, moveMs)) };
+  if (skill === "rush") return { kind: "pose", pose: keyed(age, keysOf("rush", row.lastsMs, [Math.round(moveMs)], () => rushKeys(row.lastsMs, Math.round(moveMs)))) };
   return null;
 };
 
@@ -167,7 +180,7 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
   if (age < 0 || age >= ms) return null;
   const hitMs = hitAtMs(fighter.job);
   if (fighter.job === "archer") return { kind: "bow", bow: bowDraw(age, ms, [hitMs]) };
-  if (fighter.job === "mage") return { kind: "pose", pose: keyed(age, staffKeys(ms, [hitMs])) };
-  if (fighter.job === "rogue") return { kind: "pose", pose: keyed(age, stabKeys(ms, [hitMs])) };
+  if (fighter.job === "mage") return { kind: "pose", pose: keyed(age, keysOf("staff", ms, [hitMs], () => staffKeys(ms, [hitMs]))) };
+  if (fighter.job === "rogue") return { kind: "pose", pose: keyed(age, keysOf("stab", ms, [hitMs], () => stabKeys(ms, [hitMs]))) };
   return { kind: "swing", at, ms, hitShare: hitMs / ms, big: false, stomp: false };
 };
