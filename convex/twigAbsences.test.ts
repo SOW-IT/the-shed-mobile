@@ -81,8 +81,8 @@ describe("TWIG absence requests", () => {
         ["PENDING", "Exam, truly"],
       ])
     );
-    expect(got(await asUser(t, LEE).query(api.twigAbsences.viewer, {})).canRequest).toBe(true);
-    expect(got(await asUser(t, STEVE).query(api.twigAbsences.viewer, {})).canRequest).toBe(false);
+    expect(got(await asUser(t, LEE).query(api.twigAbsences.viewer, {}))).toMatchObject({ canRequest: true, hasRequests: true });
+    expect(got(await asUser(t, STEVE).query(api.twigAbsences.viewer, {}))).toMatchObject({ canRequest: false, hasRequests: false });
   });
 
   test("a leader can ask after the TWIG, but not long after", async () => {
@@ -229,8 +229,8 @@ describe("TWIG absence requests", () => {
     await asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true });
     vi.setSystemTime(Date.UTC(2027, 0, 27, 2));
     const view = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
-    const other = got(pick(view.blocks, "followUpGroups").find((b) => b.title === "Other absences"));
-    expect(other.groups[0].people.map((p) => [p.name, p.reason])).toEqual([["Lee Leader", "Approved leave"]]);
+    const [jan25] = pick(view.blocks, "twigAbsences")[0].twigs;
+    expect(jan25.groups[0].people.map((p) => [p.name, p.reason])).toEqual([["Lee Leader", "Approved"]]);
   });
 });
 
@@ -299,15 +299,30 @@ describe("TWIG Insights absences", () => {
     await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: umaLeave, approve: false });
 
     const view = got(await asUser(t, STEVE).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
-    const groups = pick(view.blocks, "followUpGroups");
-    const flagged = got(groups.find((b) => b.title === "Absent without leave"));
-    expect(flagged.groups.map((g) => [g.title, g.people.map((p) => [p.name, p.reason])])).toEqual([
-      ["TWIG 18 Jan (18 Jan 2027)", [["Uma Usyd", "Leave declined"]]],
-    ]);
-    const other = got(groups.find((b) => b.title === "Other absences"));
-    expect(other.groups.map((g) => [g.title, g.people.map((p) => [p.name, p.reason])])).toEqual([
-      ["TWIG 18 Jan (18 Jan 2027)", [["Lee Leader", "Approved leave"]]],
-      ["TWIG 7 Dec (7 Dec 2026)", [["Lee Leader", "Absent"]]],
+    // Each TWIG, newest first, opens to approved, not approved and no request.
+    const [list] = pick(view.blocks, "twigAbsences");
+    expect(
+      list.twigs.map((twig) => [
+        twig.title,
+        twig.subtitle,
+        twig.groups.map((g) => [g.title, g.people.map((p) => [p.name, p.reason])]),
+      ])
+    ).toEqual([
+      [
+        "TWIG 18 Jan (18 Jan 2027)",
+        "Approved 1, not approved 1, no request 0",
+        [
+          ["Approved absence", [["Lee Leader", "Approved"]]],
+          ["Not approved", [["Uma Usyd", "Declined"]]],
+          ["No request", []],
+        ],
+      ],
+      ["TWIG 11 Jan (11 Jan 2027)", "Every campus leader came", [["Approved absence", []], ["Not approved", []], ["No request", []]]],
+      [
+        "TWIG 7 Dec (7 Dec 2026)",
+        "Approved 0, not approved 0, no request 1",
+        [["Approved absence", []], ["Not approved", []], ["No request", [["Lee Leader", "No request"]]]],
+      ],
     ]);
     // Approved leave isn't attendance: Lee is still 1 of 3.
     const everyone = pick(view.blocks, "people")[0];
@@ -328,14 +343,17 @@ describe("TWIG Insights absences", () => {
     await addTwig(t, twig, "TWIG today", Date.UTC(2027, 0, 20, 1), [lee]);
     await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-20", reason: "Late lab" });
     const during = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
-    const reasons = (blocks: Block[], title: string) =>
-      got(pick(blocks, "followUpGroups").find((b) => b.title === title))
-        .groups.flatMap((g) => g.people.map((p) => p.reason));
-    expect(reasons(during.blocks, "Absent without leave")).toEqual([]);
-    expect(reasons(during.blocks, "Other absences")).toEqual(["Leave pending"]);
+    const notApproved = (blocks: Block[]) =>
+      got(pick(blocks, "twigAbsences")[0].twigs[0].groups.find((g) => g.key === "notApproved")).people.map((p) => [
+        p.name,
+        p.reason,
+      ]);
+    const flaggedCount = (blocks: Block[]) => got(pick(blocks, "cards")[1]).cards[0].value;
+    expect(notApproved(during.blocks)).toEqual([["Uma Usyd", "Waiting for HR"]]);
 
     vi.setSystemTime(Date.UTC(2027, 0, 20, 6));
     const later = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
-    expect(reasons(later.blocks, "Absent without leave")).toEqual(["Leave not decided before the TWIG"]);
+    expect(notApproved(later.blocks)).toEqual([["Uma Usyd", "Not decided before the TWIG"]]);
+    expect([flaggedCount(during.blocks), flaggedCount(later.blocks)]).toEqual(["0", "1"]);
   });
 });

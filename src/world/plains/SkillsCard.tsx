@@ -4,7 +4,7 @@ import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
-import { beginnerPoints, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, SKILLS, slotsOf, SLOT_KEYS } from "@shared/plainsSkills";
+import { beginnerPoints, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, SKILLS, SLOT_KEYS } from "@shared/plainsSkills";
 import {
   canRaiseJobSkill,
   isJobSkillId,

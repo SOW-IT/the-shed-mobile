@@ -13,7 +13,7 @@ import { FARMER, JOSH_QUEK, NPC, PLACE_TITLES, WILFRED, type Place } from "../sh
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
-import { fountainArrival, memberByEmail, placeOf, requireMe } from "./world";
+import { blockedEither, fountainArrival, memberByEmail, personArgs, personEmail, placeOf, requireMe } from "./world";
 import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 import { plainsHudValidator } from "./plainsHudData";
@@ -97,6 +97,34 @@ export const fighterCard = query({
     const level = row ? settledProgress(row).level : FRESH.level;
     const questsDone = Object.values(row?.quests ?? {}).filter((quest) => quest.doneAt !== undefined).length;
     return { memberId: them._id, level, kills: row?.kills ?? 0, questsDone, skills: learnedOf(row?.skills), ...jobFieldsOf(row) };
+  },
+});
+
+/** Whether a saved row is someone who has been in the fields, not only someone who took a quest or shopped in the Garden. */
+const hasEntered = (row: Doc<"plainsProfiles">) => (row.visits?.length ?? 0) > 0 || row.kills > 0 || row.exp > 0 || row.level > 1 || row.batch > 0;
+
+/**
+ * Someone's Plains fighter on their World profile, wherever it opens (Daniel, 5 Dec: "when tapping on another
+ * person's profile, even in the offline list, I should be able to see their level and what armor and sword"). From
+ * what is saved, so it works for someone who is offline. By member id (in the World) or staff profile (not), like
+ * the head to head. Reads the member or profile, the two block rows and one plainsProfiles row by its index.
+ * Null when you aren't signed in, it's you, or either of you has blocked the other.
+ */
+export const fighterOf = query({
+  args: personArgs,
+  returns: v.union(
+    v.null(),
+    v.object({ entered: v.literal(false) }),
+    v.object({ entered: v.literal(true), level: v.number(), equipped: equippedShown }),
+  ),
+  handler: async (ctx, args) => {
+    const email = await optionalEmail(ctx);
+    const other = await personEmail(ctx, args);
+    if (!email || !other || other === email || (await blockedEither(ctx, email, other))) return null;
+    const row = await profileOf(ctx, other);
+    if (!row || !hasEntered(row)) return { entered: false as const };
+    const { level } = settledProgress(row);
+    return { entered: true as const, level, equipped: equippedFor(row.equipped, level, row.gear ?? {}) };
   },
 });
 

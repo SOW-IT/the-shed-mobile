@@ -291,6 +291,76 @@ function FollowUpGroups({
   );
 }
 
+// Insights → TWIG → Absences: one row per TWIG, newest first, that opens to
+// the campus leaders who were away, in their groups. Reasons are short labels
+// ("Declined"); what a leader wrote stays with them and HR.
+function TwigAbsenceList({
+  block,
+  onOpen,
+}: {
+  block: Block<"twigAbsences">;
+  onOpen?: (key: string, subgroup?: string) => void;
+}) {
+  const t = useAppTheme();
+  const [open, setOpen] = useState<string[]>(() => block.twigs.slice(0, 1).map((twig) => twig.key));
+  return (
+    <ReadableColumn maxWidth={640}>
+      <Panel
+        title={block.title}
+        icon={block.icon}
+        trailing={<Text style={[typography.caption, { color: t.muted }]}>{block.twigs.length}</Text>}
+      >
+        {block.twigs.length === 0 ? (
+          <Text style={[typography.caption, { color: t.muted, paddingVertical: spacing.md }]}>{block.emptyText}</Text>
+        ) : (
+          block.twigs.map((twig) => {
+            const expanded = open.includes(twig.key);
+            return (
+              <View key={twig.key} style={[styles.twigRow, { borderBottomColor: t.separator }]}>
+                <Pressable
+                  onPress={() => setOpen((keys) => togglePicked(keys, twig.key))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${twig.title}: ${twig.subtitle}`}
+                  accessibilityState={{ expanded }}
+                  aria-expanded={expanded}
+                  style={({ pressed }) => [styles.twigHeader, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[typography.body, { color: t.text, fontWeight: "700" }]}>{twig.title}</Text>
+                    <Text style={[typography.caption, { color: t.muted }]}>{twig.subtitle}</Text>
+                  </View>
+                  <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={t.faint} />
+                </Pressable>
+                {expanded
+                  ? twig.groups.map((group) => (
+                      <View key={group.key}>
+                        <SectionLabel title={group.title} count={group.people.length} />
+                        {group.people.length === 0 ? (
+                          <Text style={[typography.caption, { color: t.faint, paddingVertical: spacing.xs }]}>Nobody</Text>
+                        ) : (
+                          group.people.map((p: FollowRow) => (
+                            <PersonRow
+                              key={p.key}
+                              name={p.name}
+                              photo={p.photo}
+                              pill={p.category}
+                              lines={[p.reason]}
+                              onPress={() => onOpen?.(p.key, p.subgroup)}
+                            />
+                          ))
+                        )}
+                      </View>
+                    ))
+                  : null}
+              </View>
+            );
+          })
+        )}
+      </Panel>
+    </ReadableColumn>
+  );
+}
+
 export function renderWeeklyBlock(
   block: WeeklyBlock,
   key: string,
@@ -307,6 +377,8 @@ export function renderWeeklyBlock(
       return <PeopleList key={key} block={block} onOpen={ctx.onOpenPerson} />;
     case "followUpGroups":
       return <FollowUpGroups key={key} block={block} onOpen={ctx.onOpenPerson} />;
+    case "twigAbsences":
+      return <TwigAbsenceList key={key} block={block} onOpen={ctx.onOpenPerson} />;
     case "memberHeader":
       return (
         <View key={key} style={[styles.panel, styles.header, { backgroundColor: t.card }, t.surfaceEdge]}>
@@ -416,6 +488,8 @@ export function renderWeeklyBlock(
 }
 
 const styles = StyleSheet.create({
+  twigRow: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.xs },
+  twigHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm, minHeight: 44 },
   panel: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   panelHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   header: { alignItems: "center", gap: spacing.sm },

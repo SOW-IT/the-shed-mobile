@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
-import { PIERCE_CHARGE_MS, PIERCE_DISTANCE } from "@shared/plains";
+import { useReducedMotion } from "react-native-reanimated";
+import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plains";
 import { flatQuad } from "../Shapes";
 import { hud, plains as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
@@ -73,6 +74,57 @@ export const ChargeGlow = ({ cam, at, since, now, fullMs = PIERCE_CHARGE_MS }: {
   );
 };
 
+const PORTAL_TALL = 2.3;
+const SPARKS = 4;
+
+/** How far the portal's aura has risen: 0 when they step on, 1 as they travel. */
+const portalShare = (since: number, now: number) => Math.min(1, Math.max(0, (now - since) / PORTAL_STAND_MS));
+
+/**
+ * Standing on a portal (Daniel, 5 Dec: "a blue aura around the person that goes higher"): a blue glow at the feet
+ * and a column of light behind the body that climbs as the bar fills, with a bright ring at its top and a few
+ * sparks rising inside it. Drawn from the room's portalSince, so everyone sees anyone about to travel, and it goes
+ * the moment they step off. Behind the body: the ring in front is an outline, so nothing hides the HP bars or
+ * numbers. With Reduce Motion there are no sparks; the column still rises with the bar, as the bar fills.
+ */
+export const PortalAura = ({ cam, since, now }: { cam: PlainsCamera; since: number; now: number }) => {
+  const still = useReducedMotion();
+  const share = portalShare(since, now);
+  const k = cam.k;
+  const tall = (0.35 + (PORTAL_TALL - 0.35) * share) * k;
+  const wide = 1.15 * k;
+  const ground = 1.25 * k;
+  const foot = cam.project([0, 0, 0]);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-portal-aura">
+      <View style={[styles.portalGround, { left: -ground / 2, top: -ground * 0.2, width: ground, height: ground * 0.4, borderRadius: ground, opacity: 0.35 + 0.45 * share }]} />
+      <View style={[styles.portalColumn, { left: -wide / 2, top: -tall, width: wide, height: tall + 0.12 * k, borderTopLeftRadius: wide / 2, borderTopRightRadius: wide / 2, opacity: 0.35 + 0.4 * share }]} />
+      {(still ? [] : Array.from({ length: SPARKS }, (_, n) => n)).map((n) => {
+        const phase = (now / 700 + n / SPARKS) % 1;
+        const size = 0.09 * k;
+        return (
+          <View
+            key={n}
+            style={[styles.spark, { left: (n % 2 === 0 ? -0.28 : 0.22) * k + (n - 1.5) * 0.04 * k - size / 2, top: -phase * tall - size / 2, width: size, height: size, borderRadius: size, opacity: (1 - phase) * 0.9 }]}
+          />
+        );
+      })}
+    </View>
+  );
+};
+
+/** The ring at the top of a portal's aura, in front of the body. */
+export const PortalRing = ({ cam, since, now }: { cam: PlainsCamera; since: number; now: number }) => {
+  const share = portalShare(since, now);
+  const k = cam.k;
+  const tall = (0.35 + (PORTAL_TALL - 0.35) * share) * k;
+  const wide = (1.0 + 0.15 * share) * k;
+  const foot = cam.project([0, 0, 0]);
+  return (
+    <View pointerEvents="none" style={[styles.portalRing, { left: foot.x - wide / 2, top: foot.y - tall - wide * 0.15, width: wide, height: wide * 0.3, borderRadius: wide, opacity: 0.5 + 0.5 * share }]} testID="plains-portal-ring" />
+  );
+};
+
 const AIM_SHAFT = 0.42;
 const AIM_HEAD = 0.95;
 const AIM_HEAD_LENGTH = 0.7;
@@ -126,6 +178,10 @@ export const CooldownPie = ({ size, share, seconds }: { size: number; share: num
 
 const styles = StyleSheet.create({
   ghost: { position: "absolute" },
+  portalGround: { position: "absolute", backgroundColor: colours.portalGlow, borderWidth: 2, borderColor: colours.portal },
+  portalColumn: { position: "absolute", backgroundColor: colours.portalGlow },
+  portalRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.portalCore },
+  spark: { position: "absolute", backgroundColor: colours.portalCore },
   charge: { position: "absolute", borderColor: colours.charge, backgroundColor: colours.burstGlow },
   pie: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
   seconds: { color: hud.card, fontSize: 13, fontWeight: "900" },

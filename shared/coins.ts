@@ -1,7 +1,8 @@
 import { sydneyYmd } from "./flow";
 import { SCORES_RESET_AT, type ScoreGameId, type GameVersion } from "./games";
 
-export const START_COINS = 100;
+/** What a new wallet starts with: 50 until 2.13.22, then 100, then 150 (Dec 2026, when every wallet already made got 50 more: convex/coinsGift.ts). */
+export const START_COINS = 150;
 
 /** What 1st, 2nd and 3rd on a game's leaderboard pay. No other place pays. */
 export const PLACE_COINS = [30, 20, 10] as const;

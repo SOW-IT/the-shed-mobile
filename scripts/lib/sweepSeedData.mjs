@@ -200,6 +200,26 @@ const PLAYING = [
 // others are playing"). In the game only: not in the app's presence, so the
 // People panel and the World's counts are as they were.
 const HOP_CROWD = [3, 4, 5, 6, 7];
+// The Plains, for the profile's fighter (person-card) and the fountain's aura
+// (fountain-aura). The leader and everyone not here (from person 3 on) have
+// been to the fields, with gear by level; the three in the app never have, so
+// their profile says so. The last three are one per fountain-aura run (CI
+// runs each check up to three times on one backend): Lv. 1, 12 HP short of
+// their 50, so the fountain heals them for two ticks and then they're full.
+export const FOUNTAIN_PEOPLE = [37, 38, 39];
+const FIGHTER_GEAR = [
+  { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
+  { level: 4, gear: { "bronze-sword": 1, "leather-cap": 1 }, equipped: { sword: "bronze-sword", helmet: "leather-cap" } },
+  { level: 7, gear: { "iron-sword": 1, "bronze-helmet": 1, "iron-mail": 1 }, equipped: { sword: "iron-sword", helmet: "bronze-helmet", body: "iron-mail" } },
+];
+const plainsRow = (email, now, extra) => ({ email, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 0, creditAt: now, savedAt: now, visits: [{ visit: 1, batch: 0, map: "plains1", at: now - DAY }], ...extra });
+const plainsRows = (now) => [
+  plainsRow(SWEEP_PEOPLE.leader, now, { level: 6, kills: 120, gear: { "iron-sword": 1, "bronze-helmet": 1, "iron-mail": 1 }, equipped: { sword: "iron-sword", helmet: "bronze-helmet", body: "iron-mail" } }),
+  ...POKE_LIST.map((_, i) => i)
+    .filter((i) => i >= 3 && !FOUNTAIN_PEOPLE.includes(i))
+    .map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...FIGHTER_GEAR[i % FIGHTER_GEAR.length] })),
+  ...FOUNTAIN_PEOPLE.map((i) => plainsRow(person(i).email, now, { hp: 38 })),
+];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.
 const PODIUM_LOOKS = [
@@ -260,9 +280,9 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
     // the clock, so they stay in the app for the whole run.
     appPresence: PLAYING.map(({ i }) => ({ email: person(i).email, appSeenAt: now })),
     // The admin's home, furnished with one of each seat, and a second chair
-    // still in the tray to drag out. Bought, so the wallet has the 100 coins
+    // still in the tray to drag out. Bought, so the wallet has the 150 coins
     // every new player starts with.
-    worldWallets: [{ email: admin, balance: 100, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] }],
+    worldWallets: [{ email: admin, balance: 150, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] }],
     worldHomes: [seededHome(admin, now)],
     devotionals: devotionalRows(now),
     // The admin's games against the leader, for the profile's head to head:
@@ -272,6 +292,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       { a: admin, b: leader, game: "mahjong", played: 5, aWins: 1, bWins: 2, draws: 1 },
     ],
     cafeVersus: [{ a: admin, b: leader, aWins: 3, bWins: 2, draws: 1 }],
+    plainsProfiles: plainsRows(now),
     // Newest first on the board, so the first of the list is pinned last.
     worldNotices: NOTICES.map((notice, i) => ({ authorEmail: admin, authorName: admin, ...notice, _creationTime: now - (i + 1) * DAY })),
     ...backyardRows(now),

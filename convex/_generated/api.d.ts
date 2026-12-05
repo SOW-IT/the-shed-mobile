@@ -42,6 +42,7 @@ import type * as churches from "../churches.js";
 import type * as cleanup from "../cleanup.js";
 import type * as coins from "../coins.js";
 import type * as coinsBackfill from "../coinsBackfill.js";
+import type * as coinsGift from "../coinsGift.js";
 import type * as comments from "../comments.js";
 import type * as contact from "../contact.js";
 import type * as crons from "../crons.js";
@@ -170,6 +171,7 @@ declare const fullApi: ApiFromModules<{
   cleanup: typeof cleanup;
   coins: typeof coins;
   coinsBackfill: typeof coinsBackfill;
+  coinsGift: typeof coinsGift;
   comments: typeof comments;
   contact: typeof contact;
   crons: typeof crons;

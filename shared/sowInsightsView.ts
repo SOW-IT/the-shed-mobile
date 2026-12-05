@@ -20,7 +20,7 @@ import {
   type WeeklyBlock,
 } from "./weeklyInsightsView";
 import { pctText, round1 } from "./numbers";
-import { type AbsenceKind, type TwigAttendance } from "./twigAbsence";
+import { type AbsenceKind, type TwigAbsence, type TwigAttendance } from "./twigAbsence";
 import { plural } from "./reminders";
 
 const THIS_COLOUR = "primary";
@@ -190,14 +190,35 @@ function buildTwigAbsenceBlocks(twigs: TwigAttendance[], people: SowPeople, year
     };
   };
   const newest = [...twigs].reverse();
-  const groupsOf = (kinds: AbsenceKind[]) =>
-    newest
-      .map((t) => ({
-        key: t.id,
-        title: twigTitle(t),
-        people: t.absences.filter((a) => kinds.includes(a.kind)).map((a) => person(a.key, a.reason, t.at)),
-      }))
-      .filter((g) => g.people.length > 0);
+  const byRequest = (t: TwigAttendance, test: (a: TwigAbsence) => boolean, reason: (a: TwigAbsence) => string) =>
+    t.absences.filter(test).map((a) => person(a.key, reason(a), t.at));
+  const notApproved = (a: TwigAbsence) =>
+    a.request === "DECLINED" ? "Declined" : a.kind === "pending" ? "Waiting for HR" : "Not decided before the TWIG";
+  const perTwig = newest.map((t) => {
+    const groups = [
+      { key: "approved", title: "Approved absence", people: byRequest(t, (a) => a.request === "APPROVED", () => "Approved") },
+      {
+        key: "notApproved",
+        title: "Not approved",
+        people: byRequest(t, (a) => a.request === "DECLINED" || a.request === "PENDING", notApproved),
+      },
+      {
+        key: "noRequest",
+        title: "No request",
+        people: byRequest(t, (a) => a.request === null, () => (t.flagged ? "No request: flagged" : "No request")),
+      },
+    ];
+    const [approved, waiting, none] = groups.map((g) => g.people.length);
+    return {
+      key: t.id,
+      title: twigTitle(t),
+      subtitle:
+        approved + waiting + none === 0
+          ? "Every campus leader came"
+          : `Approved ${approved}, not approved ${waiting}, no request ${none}`,
+      groups,
+    };
+  });
   const cards: ViewCard[] = [
     {
       label: "Absent without leave",
@@ -264,22 +285,11 @@ function buildTwigAbsenceBlocks(twigs: TwigAttendance[], people: SowPeople, year
       stacked: true,
     },
     {
-      type: "followUpGroups",
-      title: "Absent without leave",
-      icon: "flag-outline",
-      groups: groupsOf(["flagged"]),
-      preview: FOLLOW_UP_PREVIEW,
-      emptyText: anyFlagYear
-        ? "No absences without leave are flagged."
-        : "Flagging starts with the first TWIG of 2027.",
-    },
-    {
-      type: "followUpGroups",
-      title: "Other absences",
+      type: "twigAbsences",
+      title: "Absences at each TWIG",
       icon: "calendar-clear-outline",
-      groups: groupsOf(["leave", "pending", "noted"]),
-      preview: FOLLOW_UP_PREVIEW,
-      emptyText: "No other absences.",
+      twigs: perTwig,
+      emptyText: "No TWIG has a roll yet.",
     },
   ];
 }

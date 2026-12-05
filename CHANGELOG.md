@@ -8,6 +8,38 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.15.9] - 2026-12-05
+
+### Changed
+- **Everyone gets 50 more coins.** New wallets start with 150 coins, up
+  from 100, and every wallet made before this release is given 50 coins
+  once, within an hour of the release. The gift doesn't count towards the
+  day's earning limit.
+
+## [2.15.8] - 2026-12-05
+
+### Added
+- Someone's World profile shows their Plains fighter: level, sword, helmet and armour, from what is saved, so it works for people who are offline too. Someone who has never been to the Plains gets one line saying so. The Plains fighter card shows gear in the same way.
+- Standing on a portal in the Plains, a blue aura rises around the player as the bar fills, on every phone that can see them. It goes as soon as they step off.
+
+### Changed
+- Healing at the fountain now shows a pulsing green halo around you with motes of light rising through it, so the healing reads as steady rather than only a "+8" every 10 seconds. At full HP there's a calm ring at your feet instead. With Reduce Motion the glow holds still.
+
+### Fixed
+- The fountain's HP could stop counting up on your screen while you rested, and stay at the same number until you moved. It now keeps healing every 10 seconds until you're full.
+
+## [2.15.7] - 2026-12-05
+
+### Added
+- Insights → TWIG lists **Absences at each TWIG**, newest first: each TWIG opens to the names of the campus leaders who were away, grouped as approved absence, not approved (declined, or waiting for HR) and no request. It replaces the "Absent without leave" and "Other absences" lists.
+
+### Changed
+- TWIG absences moved off their own tab on Attendance: a round button at the bottom left opens a pop-up with your requests ("No requests yet" when there are none), a **Request absence** button that opens the form in a second pop-up, and an info icon that explains the steps. HR members decide requests in the same pop-up, and the button shows how many are waiting.
+- "Ask to miss a TWIG" is now "Request absence", and the form no longer has the "The Human Resources division decides" card.
+
+### Fixed
+- On iOS, withdrawing a TWIG absence request did nothing: its confirmation couldn't open over the request.
+
 ## [2.15.6] - 2026-12-05
 
 ### Changed

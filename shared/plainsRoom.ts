@@ -54,7 +54,7 @@ import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./p
 import { isCastSkill, isJobSkillId, jobOf, jobSkillLevel, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
-import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
+import { learnedOf, type Learned } from "./plainsSkills";
 import { slotsFor, type Slots } from "./plainsHud";
 import type { Look } from "./world";
 

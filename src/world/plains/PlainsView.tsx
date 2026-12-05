@@ -5,7 +5,7 @@ import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-g
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { allMaxed, learnedOf, pointsLeft, slotsOf } from "@shared/plainsSkills";
+import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { atSignpost, castLasts, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
@@ -47,7 +47,7 @@ import { api } from "../../../convex/_generated/api";
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { SignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
-import { ChargeGlow, CooldownPie, PierceAim, SkillTrail, TRAIL_MS } from "./SkillFx";
+import { ChargeGlow, CooldownPie, PierceAim, PortalAura, PortalRing, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
 import { SKILL_ICONS } from "./skillIcons";
 import { touchOf, unturnedTouches } from "./touches";
@@ -1194,7 +1194,8 @@ const artClock = (fighter: SeenFighter, now: number) => {
   const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + Math.max(HEAVY_MS, castLasts(fighter.cast.skill));
   const charging = fighter.charging !== null && fighter.charging !== undefined;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
-  return fighter.dead || fighter.walking || swinging || casting || charging || walled || now < fighter.guardUntil ? now : SETTLED;
+  const travelling = fighter.portalSince !== null;
+  return fighter.dead || fighter.walking || swinging || casting || charging || walled || travelling || now < fighter.guardUntil ? now : SETTLED;
 };
 
 const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
@@ -1212,6 +1213,7 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.chargedRank === b.fighter.chargedRank &&
   a.fighter.wallUntil === b.fighter.wallUntil &&
   a.rank === b.rank &&
+  a.fighter.portalSince === b.fighter.portalSince &&
   a.fighter.gear === b.fighter.gear &&
   a.fighter.job === b.fighter.job &&
   a.fighter.cast?.at === b.fighter.cast?.at &&
@@ -1267,8 +1269,10 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const chargeFull = isJobSkillId(charged) ? (jobSkillRow(charged).fullMs ?? PIERCE_CHARGE_MS) : PIERCE_CHARGE_MS;
   const heldFor = charging === null ? 0 : now - charging;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
+  const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
+      {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
       {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
       {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={fighter.heading} reach={cleaveArea(rank, heldFor).reach} /> : null}
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
@@ -1288,6 +1292,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
           </View>
         ) : null}
       </View>
+      {portal !== null ? <PortalRing cam={cam} since={portal} now={now} /> : null}
       {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={heavy !== null} /> : null}
     </View>
   );

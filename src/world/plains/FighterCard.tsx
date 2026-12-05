@@ -4,17 +4,15 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { maxHp } from "@shared/plains";
-import { BARE, GEAR, GEAR_SLOTS, statOf, type Equipped, type GearSlot } from "@shared/plainsGear";
+import { BARE, type Equipped } from "@shared/plainsGear";
 import { learnedOf, SKILLS } from "@shared/plainsSkills";
 import { JOBS } from "@shared/plainsJobs";
 import type { SeenFighter } from "@shared/plainsRoom";
 import { garden, hud, plains as plainsColours } from "../palette";
-import { GearThumb } from "./GearThumb";
+import { FighterGearRows } from "./FighterGear";
 import { JobBadge } from "./JobBadge";
 import { SKILL_ICONS } from "./skillIcons";
 import { TapBox } from "./TapBox";
-
-const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet", body: "Armour" };
 
 type Props = {
   /** The tapped fighter as the room last showed them: name, level, HP and gear come from here at once. */
@@ -46,18 +44,7 @@ export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
         <Text style={styles.count}>{`${hp} / ${top}`}</Text>
       </View>
       <Text style={styles.heading}>Gear</Text>
-      {GEAR_SLOTS.map((slot) => {
-        const item = gear[slot];
-        return (
-          <View key={slot} style={styles.gearRow} testID={`fighter-card-${slot}`}>
-            <View style={styles.thumb}>{item ? <GearThumb item={item} size={34} /> : null}</View>
-            <View style={styles.gearText}>
-              <Text style={styles.gearName}>{item ? GEAR[item].name : `No ${SLOT_NAMES[slot].toLowerCase()}`}</Text>
-              <Text style={styles.small}>{item ? statOf(item) : SLOT_NAMES[slot]}</Text>
-            </View>
-          </View>
-        );
-      })}
+      <FighterGearRows gear={gear} ink={garden.ink} well={hud.primarySoft} />
     </View>
   );
   const restPart = (
@@ -133,9 +120,6 @@ const styles = StyleSheet.create({
   fill: { height: 8, borderRadius: 4, backgroundColor: plainsColours.hp },
   count: { color: garden.ink, fontSize: 12, fontWeight: "800" },
   heading: { color: garden.ink, fontSize: 12, fontWeight: "800", opacity: 0.75, textTransform: "uppercase", marginTop: 4 },
-  gearRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  thumb: { width: 34, height: 34, borderRadius: 8, backgroundColor: hud.primarySoft, alignItems: "center", justifyContent: "center" },
-  gearText: { flexShrink: 1 },
   gearName: { color: garden.ink, fontSize: 14, fontWeight: "700" },
   small: { color: garden.ink, fontSize: 12, opacity: 0.75 },
   stats: { flexDirection: "row", gap: 8, marginTop: 4 },

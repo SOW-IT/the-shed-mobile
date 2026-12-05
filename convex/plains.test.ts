@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { START_COINS } from "../shared/coins";
+import { currentStaffYear } from "./model";
 import {
   addFighter,
   advance,
@@ -549,15 +551,15 @@ describe("Wilfred Teh", () => {
 
   test("sells red potions in packs of 5 for 1 coin, up to 100 carried, and no blue ones", async () => {
     const { t, anna, balance } = await inGarden();
-    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).toEqual({ balance: 99, coins: -1, held: 5 });
-    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).toEqual({ balance: 89, coins: -10, held: 55 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).toEqual({ balance: START_COINS - 1, coins: -1, held: 5 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).toEqual({ balance: START_COINS - 11, coins: -10, held: 55 });
     await expect(anna.mutation(api.plains.buyPotions, { potion: "blue-potion", packs: 1 })).rejects.toThrow(/doesn't sell that/);
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 0 })).rejects.toThrow(/how many packs/);
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1.5 })).rejects.toThrow(/how many packs/);
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).rejects.toThrow(/carry 100/);
-    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 9 })).toEqual({ balance: 80, coins: -9, held: 100 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 9 })).toEqual({ balance: START_COINS - 20, coins: -9, held: 100 });
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).rejects.toThrow(/carry 100/);
-    expect(await balance()).toBe(80);
+    expect(await balance()).toBe(START_COINS - 20);
     expect((await anna.query(api.plains.mine, {}))?.potions).toEqual({ "red-potion": 100 });
     const rows = await t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind === "potion-buy").map((r) => [r.item, r.delta]));
     expect(rows).toEqual([["red-potion", -1], ["red-potion", -10], ["red-potion", -9]]);
@@ -567,15 +569,16 @@ describe("Wilfred Teh", () => {
 
   test("sells anything at any time, once, for its price", async () => {
     const { anna, balance, ledger } = await inGarden();
-    expect(await anna.mutation(api.plains.buyGear, { item: "steel-sword" })).toEqual({ balance: 40, coins: -60 });
-    expect(await balance()).toBe(40);
+    expect(await anna.mutation(api.plains.buyGear, { item: "steel-sword" })).toEqual({ balance: START_COINS - 60, coins: -60 });
+    expect(await balance()).toBe(START_COINS - 60);
     await expect(anna.mutation(api.plains.buyGear, { item: "steel-sword" })).rejects.toThrow(/already have/);
     await expect(anna.mutation(api.plains.buyGear, { item: "starter-sword" })).rejects.toThrow(/doesn't sell/);
     await expect(anna.mutation(api.plains.buyGear, { item: "laser" })).rejects.toThrow(/doesn't sell/);
     await anna.mutation(api.plains.buyGear, { item: "iron-mail" });
-    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow(/need 25 more coins/);
-    expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "steel-sword": 1, "iron-mail": 1 });
-    expect(await ledger()).toEqual([["gear-buy", "steel-sword", -60], ["gear-buy", "iron-mail", -30]]);
+    await anna.mutation(api.plains.buyGear, { item: "steel-plate" });
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow(/need 20 more coins/);
+    expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "steel-sword": 1, "iron-mail": 1, "steel-plate": 1 });
+    expect(await ledger()).toEqual([["gear-buy", "steel-sword", -60], ["gear-buy", "iron-mail", -30], ["gear-buy", "steel-plate", -45]]);
   });
 
   test("trades only in the Garden", async () => {
@@ -614,8 +617,8 @@ describe("Wilfred Teh", () => {
     await expect(anna.mutation(api.plains.sellGear, { item: "starter-sword" })).rejects.toThrow(/stays with you/);
     await expect(anna.mutation(api.plains.sellGear, { item: "iron-mail" })).rejects.toThrow(/don't have/);
     await anna.mutation(api.plains.equip, { slot: "body", item: null });
-    expect(await anna.mutation(api.plains.sellGear, { item: "padded-tunic" })).toEqual({ balance: 92, coins: 7 });
-    expect(await balance()).toBe(92);
+    expect(await anna.mutation(api.plains.sellGear, { item: "padded-tunic" })).toEqual({ balance: START_COINS - 8, coins: 7 });
+    expect(await balance()).toBe(START_COINS - 8);
     expect((await profileRow(t))?.gear).toEqual({});
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
@@ -1114,5 +1117,60 @@ describe("classes: setJobFor and resetJob", () => {
     const afterMageHealedReset = await profileRow(t);
     expect(afterMageHealedReset?.hp).toBeUndefined();
     expect(afterMageHealedReset?.restSince).toBeUndefined();
+  });
+});
+
+describe("someone's fighter on their World profile", () => {
+  const BEN = "ben@sow.org.au";
+  const bensRow = (extra: Partial<Doc<"plainsProfiles">> = {}) => ({
+    email: BEN, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 0, creditAt: PINNED_NOW, savedAt: PINNED_NOW, ...extra,
+  });
+
+  test("someone offline, by staff profile: their saved level and what they wear, only what they own and may wear", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const ben = await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", bensRow({ level: 6, exp: 10, gear: { "iron-sword": 1, "bronze-mail": 1 }, equipped: { sword: "iron-sword", body: "bronze-mail", helmet: "steel-helmet" } }));
+      return await ctx.db.insert("staffProfiles", { email: BEN, name: "Ben", year: currentStaffYear() });
+    });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben })).toEqual({ entered: true, level: 6, equipped: { sword: "iron-sword", helmet: null, body: "bronze-mail" } });
+  });
+
+  test("someone in the World by member id; someone who has never been in the fields says so, even with a quest taken", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    const benMember = await t.run(async (ctx) => (await ctx.db.query("worldMembers").withIndex("by_email", (q) => q.eq("email", BEN)).first())?._id);
+    if (!benMember) throw new Error("Ben isn't in the World");
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toEqual({ entered: false });
+    await t.run(async (ctx) => await ctx.db.insert("plainsProfiles", bensRow({ quests: { "snail-trouble": { kills: 0, acceptedAt: PINNED_NOW } } })));
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toEqual({ entered: false });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", BEN)).unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { visits: [{ visit: 1, batch: 0, map: "plains1", at: PINNED_NOW }] });
+    });
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toEqual({ entered: true, level: 1, equipped: { sword: "starter-sword", helmet: null, body: null } });
+  });
+
+  test("nothing for yourself, signed out, no one named, or across a block", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    const members = await t.run(async (ctx) => await ctx.db.query("worldMembers").collect());
+    const annaMember = members.find((m) => m.email === ANNA)?._id;
+    const benMember = members.find((m) => m.email === BEN)?._id;
+    if (!annaMember || !benMember) throw new Error("both should be in the World");
+    await t.run(async (ctx) => await ctx.db.insert("plainsProfiles", bensRow({ kills: 3 })));
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toMatchObject({ entered: true });
+    expect(await anna.query(api.plains.fighterOf, { memberId: annaMember })).toBeNull();
+    expect(await t.query(api.plains.fighterOf, { memberId: benMember })).toBeNull();
+    expect(await anna.query(api.plains.fighterOf, {})).toBeNull();
+    await ben.mutation(api.world.block, { memberId: annaMember });
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toBeNull();
   });
 });
