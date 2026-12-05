@@ -17,19 +17,27 @@ import { EventsTab } from "@/components/attendance/EventsTab";
 import { MembersTab } from "@/components/attendance/MembersTab";
 import { MetadataTab, type SaveControls } from "@/components/attendance/MetadataTab";
 import { SettingsTab } from "@/components/attendance/SettingsTab";
-import { TwigAbsencesPanel } from "@/components/attendance/TwigAbsences";
-import { ConfirmDialog, FooterAction, FooterIconActions, LoadingState } from "@/components/ui";
+import { TwigAbsencesSheet, type AbsencesStart } from "@/components/attendance/TwigAbsences";
+import {
+  ConfirmDialog,
+  FooterAction,
+  FooterIconActions,
+  LoadingState,
+  type FooterIconAction,
+} from "@/components/ui";
 import { PagerScreen, type PagerTab } from "@/components/PagerScreen";
 import { useMergeSuggestions } from "@/components/attendance/MergesTab";
 import { useAttendanceSubgroup } from "@/hooks/useAttendanceSubgroup";
 import { HOME_LINKS } from "@shared/homeContent";
 
 export default function AttendanceScreen() {
-  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const { tab, absences: absencesParam } = useLocalSearchParams<{ tab?: string; absences?: string }>();
   const router = useRouter();
   const me = useQuery(api.directory.me);
   const absences = useQuery(api.twigAbsences.viewer);
-  const showAbsences = !!(absences?.canRequest || absences?.isHr);
+  // Leaders who can ask, HR, and anyone with requests of their own (a former
+  // leader still reads HR's notes and can withdraw one).
+  const showAbsences = !!(absences?.canRequest || absences?.isHr || absences?.hasRequests);
   const year = me?.year ?? staffYearForDate(new Date());
   const calendarYear = sydneyCalendarYear(new Date());
   const subgroups = useQuery(api.events.subgroups);
@@ -81,13 +89,33 @@ export default function AttendanceScreen() {
       tab === "settings" ||
       tab === "metadata" ||
       tab === "audit" ||
-      tab === "absences" ||
       tab === "events"
     ) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- deep-link tab param
       setActive(tab);
     }
   }, [tab]);
+
+  // TWIG absences open in a pop-up from the button at the bottom left.
+  // ?absences=mine|review|new opens it (old /attendance/twig-absence links
+  // redirect here), as does the Absences tab's old ?tab=absences.
+  const [absencesOpen, setAbsencesOpen] = useState<AbsencesStart | null>(null);
+  useEffect(() => {
+    const start: AbsencesStart | null =
+      absencesParam === "review" || absencesParam === "new" || absencesParam === "mine"
+        ? absencesParam
+        : tab === "absences"
+          ? "mine"
+          : null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- deep-link param
+    if (start) setAbsencesOpen(start);
+  }, [absencesParam, tab]);
+  const closeAbsences = () => {
+    setAbsencesOpen(null);
+    // Keep a real tab in the link (?tab=members), so a reload stays on it.
+    if (tab === "absences") router.setParams({ absences: undefined, tab: undefined });
+    else if (absencesParam) router.setParams({ absences: undefined });
+  };
 
   const openCreateMember = () => {
     setMemberSheetId(null);
@@ -100,12 +128,26 @@ export default function AttendanceScreen() {
   };
 
   const tabFooters = useMemo(() => {
+    // TWIG absences: a round button at the bottom left of every tab, for the
+    // campus leaders who can ask and the HR members who decide.
+    const leading: FooterIconAction | undefined = showAbsences
+      ? {
+          icon: "airplane-outline",
+          accessibilityLabel:
+            absences?.isHr && absences.waiting > 0
+              ? `TWIG absences, ${absences.waiting} to review`
+              : "TWIG absences",
+          onPress: () => setAbsencesOpen("mine"),
+          badge: absences?.isHr ? absences.waiting : undefined,
+        }
+      : undefined;
     const items: { tabKey: string; node: ReactNode }[] = [];
     if (subgroups && subgroups.length > 0 && subgroup) {
       items.push({
         tabKey: "events",
         node: (
           <FooterIconActions
+            leading={leading}
             actions={[
               {
                 icon: "filter",
@@ -126,6 +168,8 @@ export default function AttendanceScreen() {
           />
         ),
       });
+    } else if (leading) {
+      items.push({ tabKey: "events", node: <FooterIconActions leading={leading} actions={[]} /> });
     }
     items.push({
       tabKey: "members",
@@ -134,21 +178,19 @@ export default function AttendanceScreen() {
           title="+ Create member"
           onPress={openCreateMember}
           avoidKeyboard={active === "members"}
+          leading={leading}
         />
       ),
     });
-    if (absences?.canRequest) {
-      items.push({
-        tabKey: "absences",
-        node: (
-          <FooterAction
-            title="+ Ask to miss a TWIG"
-            onPress={() => router.push("/attendance/twig-absence/new")}
-          />
-        ),
-      });
+    if (leading) items.push({ tabKey: "audit", node: <FooterIconActions leading={leading} actions={[]} /> });
+    if (!canManage) {
+      if (leading) {
+        for (const tabKey of ["settings", "metadata"]) {
+          items.push({ tabKey, node: <FooterIconActions leading={leading} actions={[]} /> });
+        }
+      }
+      return items;
     }
-    if (!canManage) return items;
     items.push({
       tabKey: "settings",
       node: (
@@ -165,6 +207,7 @@ export default function AttendanceScreen() {
           onPress={() => setConfirmSaveTags(true)}
           avoidKeyboard={false}
           hidden={!tagsSave.dirty && !tagsSave.saving && !tagsSave.error}
+          leading={leading}
           cancel={{
             onPress: () => setConfirmRevertTags(true),
             disabled: !tagsSave.dirty || tagsSave.saving,
@@ -188,6 +231,7 @@ export default function AttendanceScreen() {
           onPress={() => setConfirmSaveMeta(true)}
           avoidKeyboard={false}
           hidden={!metaSave.dirty && !metaSave.saving && !metaSave.error}
+          leading={leading}
           cancel={{
             onPress: () => setConfirmRevertMeta(true),
             disabled: !metaSave.dirty || metaSave.saving,
@@ -196,7 +240,7 @@ export default function AttendanceScreen() {
       ),
     });
     return items;
-  }, [active, subgroup, subgroups, tagsSave, metaSave, canManage, eventFilterCount, absences?.canRequest, router]);
+  }, [active, subgroup, subgroups, tagsSave, metaSave, canManage, eventFilterCount, showAbsences, absences?.isHr, absences?.waiting]);
 
   if (me === undefined || subgroups === undefined || metadata === undefined) {
     return <LoadingState />;
@@ -258,16 +302,6 @@ export default function AttendanceScreen() {
         />
       ),
     },
-    ...(showAbsences
-      ? [
-          {
-            key: "absences",
-            label: "Absences",
-            badge: absences?.isHr && absences.waiting > 0 ? absences.waiting : undefined,
-            render: () => <TwigAbsencesPanel />,
-          },
-        ]
-      : []),
     {
       key: "audit",
       label: "Audit",
@@ -310,6 +344,7 @@ export default function AttendanceScreen() {
           onChange={setEventFilter}
         />
       ) : null}
+      {showAbsences ? <TwigAbsencesSheet start={absencesOpen} onClose={closeAbsences} /> : null}
       <EditMemberSheet
         visible={memberSheetOpen}
         onClose={() => setMemberSheetOpen(false)}

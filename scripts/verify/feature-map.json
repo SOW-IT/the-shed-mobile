@@ -166,8 +166,8 @@
         "/attendance/event/{eventId}",
         "/attendance/member/member%3A{memberId}",
         "/attendance/merges",
-        "/attendance/twig-absence",
-        "/attendance/twig-absence/new",
+        "/attendance?absences=mine",
+        "/attendance?absences=new",
         "/checkin/{checkInToken}"
       ],
       "checks": ["small-targets", "merge-suggestions", "twig-absence"]
