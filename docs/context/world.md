@@ -300,7 +300,14 @@ _Avoid_: SP (in copy)
 
 **Skill slot**:
 One of the four rings by the sword button. Learned skills fill them in the
-order you learned them; on the web they're Q, E and R (the fourth ring, F, waits for job skills).
+order you learned them until you choose otherwise in the **HUD editor**; on
+the web they're Q, E, R and F, and the key follows the slot.
+
+**HUD editor**:
+Opened from Edit HUD in a map's Settings: move the skill slots and the
+potion slot, and choose which skill each slot holds. Saved to your account
+when you tap Done.
+_Avoid_: layout editor, customise (in copy)
 
 **Job**:
 A path chosen later, from Lv. 10, using the unassigned skill points. Not
