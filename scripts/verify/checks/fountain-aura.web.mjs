@@ -56,11 +56,11 @@ try {
   if (!(await inGarden(page))) throw new Error(`a new player should start in the Garden, not "${await page.getByTestId("world-title").getAttribute("aria-label")}"`);
   await expect(page, "nothing heals away from the fountain", (await page.getByTestId("fountain-heal").count()) === 0);
 
-  // Into the ring, in front of the basin.
+  // Into the ring, left of the basin: the notices board stands in front of it and takes a tap there.
   const ring = page.locator('[data-testid="fountain-ring"] > div').first();
   await ring.waitFor({ state: "attached" });
   const box = await ring.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.85);
+  await page.mouse.click(box.x + box.width * 0.17, box.y + box.height * 0.55);
 
   const aura = page.getByTestId("fountain-heal-aura");
   await aura.waitFor({ state: "attached", timeout: 30_000 });

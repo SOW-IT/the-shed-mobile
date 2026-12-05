@@ -82,13 +82,13 @@ export const PortalAura = ({ cam, since, now }: { cam: PlainsCamera; since: numb
   const share = portalShare(since, now);
   const k = cam.k;
   const tall = (0.35 + (PORTAL_TALL - 0.35) * share) * k;
-  const wide = 0.95 * k;
+  const wide = 1.15 * k;
   const ground = 1.25 * k;
   const foot = cam.project([0, 0, 0]);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-portal-aura">
       <View style={[styles.portalGround, { left: -ground / 2, top: -ground * 0.2, width: ground, height: ground * 0.4, borderRadius: ground, opacity: 0.35 + 0.45 * share }]} />
-      <View style={[styles.portalColumn, { left: -wide / 2, top: -tall, width: wide, height: tall + 0.12 * k, borderTopLeftRadius: wide / 2, borderTopRightRadius: wide / 2, opacity: 0.25 + 0.35 * share }]} />
+      <View style={[styles.portalColumn, { left: -wide / 2, top: -tall, width: wide, height: tall + 0.12 * k, borderTopLeftRadius: wide / 2, borderTopRightRadius: wide / 2, opacity: 0.35 + 0.4 * share }]} />
       {Array.from({ length: SPARKS }, (_, n) => {
         const phase = still ? (n + 0.5) / SPARKS : (now / 700 + n / SPARKS) % 1;
         const size = 0.09 * k;

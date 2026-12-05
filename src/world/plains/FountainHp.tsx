@@ -26,8 +26,8 @@ const styles = StyleSheet.create({
   text: { color: hud.card, fontSize: 13, fontWeight: "800" },
   plus: { color: colours.heal, fontSize: 12, fontWeight: "900" },
   aura: { position: "absolute", backgroundColor: colours.heal },
-  halo: { position: "absolute", borderWidth: 2.5, borderColor: colours.heal, backgroundColor: colours.healMist },
-  mote: { position: "absolute", backgroundColor: colours.healCore },
+  halo: { position: "absolute", borderWidth: 3, borderColor: colours.healRim, backgroundColor: colours.healMist },
+  mote: { position: "absolute", backgroundColor: colours.healCore, borderWidth: 1.5, borderColor: colours.healRim },
   full: { position: "absolute", borderWidth: 2, borderColor: colours.fountainRingOn },
   float: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
 });
@@ -44,7 +44,16 @@ const styles = StyleSheet.create({
  */
 export const FountainHeal = ({ foot, head, scale, rest }: { foot: { x: number; y: number }; head: { x: number; y: number }; scale: number; rest: FountainRest }) => {
   const hp = useHealingHp(rest, rest.most, rest.clock);
-  const healing = hp < rest.most;
+  // Resting starts once you get there: no aura on the walk over.
+  const since = rest.restSince ?? 0;
+  const [arrivedFor, setArrivedFor] = useState<number | null>(() => (rest.clock() >= since ? since : null));
+  const arrived = arrivedFor === since;
+  useEffect(() => {
+    if (arrived) return;
+    const timer = setTimeout(() => setArrivedFor(since), Math.max(0, since - rest.clock()));
+    return () => clearTimeout(timer);
+  }, [arrived, since, rest]);
+  const healing = arrived && hp < rest.most;
   const still = useReducedMotion();
   const [floats, setFloats] = useState<{ id: number; amount: number }[]>([]);
   const last = useRef(hp);
@@ -92,13 +101,13 @@ export const FountainHeal = ({ foot, head, scale, rest }: { foot: { x: number; y
             style={[
               styles.halo,
               { left: foot.x - halo / 2, top: foot.y - tall, width: halo, height: tall, borderRadius: halo / 2 },
-              { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.85] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.06] }) }] },
+              { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.08] }) }] },
             ]}
           />
           {still
             ? null
             : MOTES.map((mote) => {
-                const size = 0.1 * scale;
+                const size = 0.13 * scale;
                 const phase = Animated.modulo(Animated.add(rise, mote.offset), 1);
                 return (
                   <Animated.View
@@ -112,9 +121,9 @@ export const FountainHeal = ({ foot, head, scale, rest }: { foot: { x: number; y
                 );
               })}
         </View>
-      ) : (
+      ) : arrived ? (
         <View style={[styles.full, { left: foot.x - width / 2, top: foot.y - width * 0.25, width, height: width * 0.5, borderRadius: width / 2 }]} testID="fountain-heal-full" />
-      )}
+      ) : null}
       {floats.map((f) => (
         <HealFloat key={f.id} x={head.x} y={head.y} amount={f.amount} />
       ))}
