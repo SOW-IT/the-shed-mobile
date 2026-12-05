@@ -1512,7 +1512,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           );
         }
         if (e.kind === "damage") {
-          if (age > DAMAGE_MS) return null;
+          if (age < 0 || age > DAMAGE_MS) return null;
           const at = cam.project([e.x, 1.1, e.z]);
           return (
             <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]}>

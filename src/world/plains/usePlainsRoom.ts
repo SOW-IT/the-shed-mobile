@@ -291,7 +291,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
       effects = [
         ...effects,
-        ...effectsOf(events, me, where, id, effectAt).map((e) => {
+        ...effectsOf(events, me, where, id, effectAt, { stamp, behind: shownBehind ?? 0 }).map((e) => {
           if (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of)) return { ...e, ...midKnock.get(e.of) };
           if (e.kind === "levelup" && e.fighter === me && claimLevelAfter > effectAt) return { ...e, at: claimLevelAfter };
           return e;

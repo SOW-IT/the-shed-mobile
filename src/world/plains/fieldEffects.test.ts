@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { FieldEvent } from "../../../shared/plains";
+import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
 import { effectsOf } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
@@ -34,4 +34,18 @@ test("boss spawn and stomp events map to banner and stomp effects", () => {
   expect(shown([{ kind: "stomp", monster: 9, x: 2, z: -1, radius: 2.4 }])).toEqual([
     expect.objectContaining({ kind: "stomp", x: 2, z: -1, radius: 2.4 }),
   ]);
+});
+
+test("a stomp's wave lands on the telegraph's own timeline: the event's stamp plus the playout delay", () => {
+  const stompAt = 50_000;
+  const behind = 420;
+  const stamp = stompAt + STOMP_WINDUP_MS;
+  const arrival = stamp + 90;
+  let next = 1;
+  const [wave, hurt] = effectsOf([{ kind: "stomp", monster: 9, x: 2, z: -1, radius: 2.4 }, { kind: "hurt", fighter: "me", damage: 24 }], "me", () => ({ x: 0, z: 0 }), () => next++, arrival, { stamp, behind });
+  const telegraphEnds = stompAt + behind + STOMP_WINDUP_MS;
+  expect(wave).toMatchObject({ kind: "stomp", at: telegraphEnds });
+  expect(hurt).toMatchObject({ kind: "damage", text: "24", at: telegraphEnds });
+  const [hit] = effectsOf([{ kind: "hit", monster: 9, by: "me", damage: 3, x: 0, z: 0, at: stamp }], "me", () => null, () => next++, arrival, { stamp, behind });
+  expect(hit.at).toBe(arrival);
 });

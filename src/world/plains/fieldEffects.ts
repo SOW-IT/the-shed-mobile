@@ -8,8 +8,12 @@ import type { Effect } from "./usePlainsRoom";
  * its damage (Daniel, 4 Dec: "only show the number and health reduction when
  * the server calculates the dmg, but show the knockback on the client first").
  */
-export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number } | null, id: () => number, at: number): Effect[] =>
-  events.flatMap((event): Effect[] => {
+export type ShownTimeline = { stamp: number; behind: number };
+
+export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number } | null, id: () => number, at: number, shown: ShownTimeline = { stamp: at, behind: 0 }): Effect[] => {
+  const stompShownAt = shown.stamp + shown.behind;
+  const hurtAt = events.some((event) => event.kind === "stomp") ? stompShownAt : at;
+  return events.flatMap((event): Effect[] => {
     if (event.kind === "kill") {
       const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }];
       const mine = event.exp[me] ?? 0;
@@ -18,7 +22,7 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
     if (event.kind === "hit") return [{ id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
-      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text: `${event.damage}`, at, mine: event.fighter === me }] : [];
+      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text: `${event.damage}`, at: hurtAt, mine: event.fighter === me }] : [];
     }
     if (event.kind === "spoil" && event.to === me) {
       return [
@@ -31,6 +35,7 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     if (event.kind === "cast" && event.fighter !== me && event.to && event.skill !== "heavy") return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at }];
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
-    if (event.kind === "stomp") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at }];
+    if (event.kind === "stomp") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
     return [];
   });
+};
