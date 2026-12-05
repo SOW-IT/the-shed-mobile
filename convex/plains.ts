@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { canChooseClassVersion, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, JOB_MIN_LEVEL, JOB_RESET_COINS, jobOf, JOBS, learnedJobSkillsOf, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
+import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobOf, jobPointsLeft, JOBS, jobSkillLevel, learnedJobSkillsOf, raisedJobSkill, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
@@ -339,6 +339,27 @@ export const learnSkill = mutation({
     if (row) await ctx.db.patch("plainsProfiles", row._id, { skills });
     else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), skills });
     return skills;
+  },
+});
+
+export const learnJobSkill = mutation({
+  args: { skill: v.string() },
+  returns: skillsShown,
+  handler: async (ctx, { skill }) => {
+    const email = await requireEmail(ctx);
+    if (!isJobSkillId(skill)) throw new ConvexError("There's no such class skill.");
+    const row = await profileOf(ctx, email);
+    const job = jobOf(row?.job);
+    if (!row || !job) throw new ConvexError("Choose a class first.");
+    const spec = JOB_SKILL_TABLE[skill];
+    if (spec.job !== job) throw new ConvexError(`${spec.name} is a ${JOBS[spec.job].name} skill.`);
+    const learned = learnedJobSkillsOf(row.jobSkills, job);
+    const { level } = settledProgress(row);
+    if (jobSkillLevel(learned, skill) >= JOB_SKILL_MAX) throw new ConvexError(`${spec.name} is already at its top level.`);
+    if (jobPointsLeft(level, learned) < 1 || !canRaiseJobSkill(level, job, learned, skill)) throw new ConvexError("You have no class points left. You get one each level.");
+    const jobSkills = raisedJobSkill(learned, skill);
+    await ctx.db.patch("plainsProfiles", row._id, { jobSkills });
+    return jobSkills;
   },
 });
 

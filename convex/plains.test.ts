@@ -281,6 +281,44 @@ describe("skills", () => {
   });
 });
 
+describe("class skills", () => {
+  test("learnJobSkill refuses without a class, refuses another class's skill and spends class points in the order learned", async () => {
+    const { t, anna, save, userId } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "meteor" })).rejects.toThrow("There's no such class skill.");
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "blink" })).rejects.toThrow("Choose a class first.");
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10 });
+    });
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "cleave" })).rejects.toThrow("Cleave is a Warrior skill.");
+    expect(await anna.mutation(api.plains.learnJobSkill, { skill: "blink" })).toEqual([{ id: "blink", level: 1 }]);
+    await anna.mutation(api.plains.learnJobSkill, { skill: "twinclaw" });
+    await anna.mutation(api.plains.learnJobSkill, { skill: "blink" });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "groupheal" })).rejects.toThrow("You have no class points left");
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ job: "mage", jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
+    await expect(t.mutation(api.plains.learnJobSkill, { skill: "blink" })).rejects.toThrow();
+  });
+
+  test("a class skill stops at rank 10", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 15, job: "rogue", jobSkills: [{ id: "dodge", level: 7 }] });
+    });
+    expect(await anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).toEqual([{ id: "dodge", level: 8 }]);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "dodge", level: 10 }] });
+    });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).rejects.toThrow("Dodge is already at its top level.");
+    expect((await profileRow(t))?.jobSkills).toEqual([{ id: "dodge", level: 10 }]);
+  });
+});
+
 describe("potions drunk in a map", () => {
   test("a save takes them from what you hold and never below none, and the room hears what you hold", async () => {
     const { t, save, userId } = await inThePlains();

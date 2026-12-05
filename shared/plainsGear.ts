@@ -1,4 +1,4 @@
-import type { Job } from "./plainsJobs";
+import { JOBS, type Job, type WeaponKind } from "./plainsJobs";
 
 export type GearSlot = "sword" | "helmet" | "body";
 export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
@@ -16,6 +16,14 @@ export const GEAR = {
   "apprentice-dagger": { slot: "sword", name: "Apprentice dagger", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "rogue" },
   "apprentice-greatsword": { slot: "sword", name: "Apprentice greatsword", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "warrior" },
   "apprentice-staff": { slot: "sword", name: "Apprentice staff", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "mage" },
+  "hunter-bow": { slot: "sword", name: "Hunter bow", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "archer" },
+  "shadow-dagger": { slot: "sword", name: "Shadow dagger", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "rogue" },
+  "knight-greatsword": { slot: "sword", name: "Knight greatsword", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "warrior" },
+  "sage-staff": { slot: "sword", name: "Sage staff", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "mage" },
+  "ranger-bow": { slot: "sword", name: "Ranger bow", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "archer" },
+  "phantom-dagger": { slot: "sword", name: "Phantom dagger", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "rogue" },
+  "champion-greatsword": { slot: "sword", name: "Champion greatsword", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "warrior" },
+  "archmage-staff": { slot: "sword", name: "Archmage staff", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "mage" },
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
@@ -86,6 +94,11 @@ export const equippedFor = (
 };
 
 const specOf = (id: GearId): GearSpec => GEAR[id];
+
+export const weaponKindOf = (id: unknown, catalogue: GearCatalogue = GEAR): WeaponKind | "sword" => {
+  const job = specIn(catalogue, id)?.job;
+  return job ? JOBS[job].weapon : "sword";
+};
 
 const knownInSlot = (slot: GearSlot, id: unknown, catalogue: GearCatalogue): GearId | null => {
   const spec = specIn(catalogue, id);

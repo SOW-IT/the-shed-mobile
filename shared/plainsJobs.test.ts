@@ -7,11 +7,11 @@ import {
   hitAtMs,
   HIT_AT_MS,
   isCrit,
+  jobSkillRoll,
   maxHp,
   newField,
   newFighter,
   PIERCE_CHARGE_MS,
-  skillRoll,
   STEP_MS,
   steer,
   SWING_MS,
@@ -106,7 +106,7 @@ describe("beginner and job skill points", () => {
     ]);
     expect(learnedJobSkillsOf(raw, "rogue", catalogue)).toEqual([{ id: "backstab", level: 2 }]);
     expect(learnedJobSkillsOf(raw, undefined, catalogue)).toEqual([]);
-    expect(learnedJobSkillsOf(raw, "mage")).toEqual([]);
+    expect(learnedJobSkillsOf(raw, "mage")).toEqual([{ id: "blink", level: 9 }]);
     const learned = learnedJobSkillsOf(raw, "mage", catalogue);
     expect(jobPointsSpent(learned)).toBe(4);
     expect(jobPointsLeft(10, learned)).toBe(0);
@@ -215,18 +215,18 @@ describe("rogue crits", () => {
     expect(plainHits).toHaveLength(1);
     expect("crit" in plainHits[0]).toBe(false);
 
-    const critHeavyHp = findHp("heavy", true);
+    const critFanHp = findHp("fanofknives:1", true);
     const field3 = newField("plains1", start, 5);
-    const rogue3 = newFighter("r", { level: 10, exp: 0 }, { x: 0, z: 0 }, start, BARE, {}, [{ id: "heavy", level: 2 }], "rogue");
+    const rogue3 = newFighter("r", { level: 10, exp: 0 }, { x: 0, z: 0 }, start, BARE, {}, [], "rogue", [{ id: "fanofknives", level: 2 }]);
     addFighter(field3, rogue3);
-    field3.monsters = [{ id: 1, kind: "stump", x: 0, z: 1, heading: 0, moving: false, hp: critHeavyHp, chasing: null, farSince: null, wanderTo: null, restUntil: 999_999, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: 0 }];
+    field3.monsters = [{ id: 1, kind: "stump", x: 0, z: 1, heading: 0, moving: false, hp: critFanHp, chasing: null, farSince: null, wanderTo: null, restUntil: 999_999, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: 0 }];
     field3.respawns = [];
-    askCast(field3, "r", "heavy", "cast", { x: 0, z: 1 });
-    const heavyHits = ofKind(advance(field3, start + 600), "hit");
-    expect(heavyHits).toHaveLength(1);
-    expect(heavyHits[0].crit).toBe(true);
-    expect(heavyHits[0].skill).toBe("heavy");
-    expect(heavyHits[0].damage).toBe(skillRoll(rogue3, { id: 1, kind: "stump", hp: critHeavyHp }, "heavy", 2));
+    askCast(field3, "r", "fanofknives", "cast", null);
+    const fanHits = ofKind(advance(field3, start + 600), "hit");
+    expect(fanHits).toHaveLength(1);
+    expect(fanHits[0].crit).toBe(true);
+    expect(fanHits[0].skill).toBe("fanofknives");
+    expect(fanHits[0].damage).toBe(jobSkillRoll(rogue3, { id: 1, kind: "stump", hp: critFanHp }, "fanofknives", 2, 1));
   });
 });
 
