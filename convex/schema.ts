@@ -47,6 +47,7 @@ import {
   weeklyMarkValidator,
   weeklySettingsFields,
 } from "./weeklyInsightsData";
+import { plainsHudValidator } from "./plainsHudData";
 
 export const approvalStatus = v.union(
   v.literal("PENDING"),
@@ -187,6 +188,7 @@ export default defineSchema({
     visits: v.optional(v.number()),
     ping: v.optional(v.number()),
     pingAt: v.optional(v.number()),
+    job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
   })
     .index("by_roomId", ["roomId"])
     .index("by_email", ["email"])
@@ -503,7 +505,7 @@ export default defineSchema({
   coinLedger: defineTable({
     email: v.string(),
     delta: v.number(),
-    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy"), v.literal("gift")),
+    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy"), v.literal("job-reset"), v.literal("gift")),
     runId: v.optional(v.string()),
     game: v.optional(v.string()),
     item: v.optional(v.string()),
@@ -621,6 +623,17 @@ export default defineSchema({
     restSince: v.optional(v.number()),
     visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
     skills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
+    jobSkills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    jobSince: v.optional(v.number()),
+    classQuest: v.optional(
+      v.object({
+        accepted: v.optional(v.record(v.string(), v.number())),
+        killedAt: v.optional(v.number()),
+        doneAt: v.optional(v.number()),
+      }),
+    ),
+    hud: v.optional(plainsHudValidator),
   }).index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind

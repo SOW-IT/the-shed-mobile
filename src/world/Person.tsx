@@ -58,6 +58,8 @@ import { AFRO_RISE, sitsOnAfro, tagRise } from "./hatHeight";
 import { strideBob, strideSwing } from "./gait";
 import { limbsFor } from "./limbs";
 import { seatedFoot, seatedLeg, sitRise } from "./sitFoot";
+import type { Job } from "@shared/plainsJobs";
+import { JobBadge } from "./plains/JobBadge";
 import { fonts } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -2205,6 +2207,7 @@ const TagView = ({
   napping = false,
   shout = false,
   calm = false,
+  job,
 }: {
   x: number;
   y: number;
@@ -2224,6 +2227,7 @@ const TagView = ({
   napping?: boolean;
   shout?: boolean;
   calm?: boolean;
+  job?: Job;
 }) => {
   const [bubbleWidth, setBubbleWidth] = useState(BUBBLE_MAX_WIDTH);
   const half = bubbleWidth / 2;
@@ -2277,15 +2281,18 @@ const TagView = ({
         </Text>
       ) : null}
       {/* Napping: "z z z" inside the name's own pill, so it never lands on a neighbour's tag. */}
-      <Text
-        style={[styles.name, me && styles.meName, npc && styles.npcName]}
-        numberOfLines={1}
-        testID={npc ? "world-npc-tag" : napping ? "world-napping" : undefined}
-        accessibilityLabel={napping ? (me ? "You're napping" : `${name} is napping`) : undefined}
-      >
-        {name}
-        {napping ? <Text style={styles.zzz}> z z z</Text> : null}
-      </Text>
+      <View style={styles.nameRow}>
+        {job ? <JobBadge job={job} size={16} /> : null}
+        <Text
+          style={[styles.name, me && styles.meName, npc && styles.npcName]}
+          numberOfLines={1}
+          testID={npc ? "world-npc-tag" : napping ? "world-napping" : undefined}
+          accessibilityLabel={napping ? (me ? "You're napping" : `${name} is napping`) : undefined}
+        >
+          {name}
+          {napping ? <Text style={styles.zzz}> z z z</Text> : null}
+        </Text>
+      </View>
     </View>
   );
 };
@@ -2356,7 +2363,10 @@ const styles = StyleSheet.create({
     borderRightColor: "transparent",
     borderTopColor: hud.card,
   },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
   name: {
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: fonts.display,
     fontSize: 12,
     color: hud.forest,

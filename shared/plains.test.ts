@@ -1,8 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   arrivalSpot,
+  atSignpost,
   claimAim,
+  HEAVY_HIT_MS,
+  HEAVY_MS,
   SWORD_REACH,
+  SIGNPOST_REACH,
   PLAINS_MAPS,
   gaitLift,
   gaitPace,
@@ -10,6 +14,7 @@ import {
   questCount,
   questProgress,
   questProgressText,
+  questReady,
   questTargets,
   settledProgress,
   tooLowFor,
@@ -876,33 +881,50 @@ describe("when the phone saves", () => {
 });
 
 describe("quests", () => {
-  test("kills count toward accepted quests for their own monster only, and a quest finishes once", () => {
-    expect(questsAfterKills({}, { "green-snail": 5 }, 1)).toEqual({ quests: {}, finished: [] });
+  test("kills count toward accepted quests for their own monster only, cap at the goal and stay ready until claimed", () => {
+    expect(questsAfterKills({}, { "green-snail": 5 })).toEqual({ quests: {}, ready: [] });
     const started = { "snail-trouble": { kills: 10, acceptedAt: 1 } };
-    expect(questsAfterKills(started, {}, 2)).toEqual({ quests: started, finished: [] });
-    expect(questsAfterKills(started, { "blue-snail": 9 }, 2)).toEqual({ quests: started, finished: [] });
-    expect(questsAfterKills(started, { "green-snail": 1 }, 2)).toEqual({ quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } }, finished: [] });
-    const done = questsAfterKills(started, { "green-snail": 5 }, 3);
-    expect(done).toEqual({ quests: { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 3 } }, finished: ["snail-trouble"] });
-    expect(questsAfterKills(done.quests, { "green-snail": 4 }, 4).finished).toEqual([]);
+    expect(questsAfterKills(started, {})).toEqual({ quests: started, ready: [] });
+    expect(questsAfterKills(started, { "blue-snail": 9 })).toEqual({ quests: started, ready: [] });
+    expect(questsAfterKills(started, { "green-snail": 1 })).toEqual({ quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } }, ready: [] });
+    const reached = questsAfterKills(started, { "green-snail": 5 });
+    expect(reached).toEqual({ quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } }, ready: ["snail-trouble"] });
+    expect(questReady("snail-trouble", reached.quests["snail-trouble"])).toBe(true);
+    expect(questsAfterKills(reached.quests, { "green-snail": 4 })).toEqual({ quests: reached.quests, ready: [] });
+    expect(questReady("snail-trouble", { kills: 12, acceptedAt: 1, doneAt: 3 })).toBe(false);
     expect(isQuestId("snail-trouble")).toBe(true);
     expect(isQuestId("toString")).toBe(false);
     expect(isQuestId(5)).toBe(false);
   });
 
-  test("every map has a first quest, then a follow-up for twice the kills and three times the coins", () => {
+  test("every map has three quests; follow-ups mix both monsters where a map has two, grow, and pay more, never over 30", () => {
     for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
-      const [first, next] = questsOn(map);
+      const [first, next, last] = questsOn(map);
       expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
-      expect(questTargets(next)).toEqual(questTargets(first).map(([kind, count]) => [kind, 2 * count]));
-      expect(questCount(next)).toBe(2 * questCount(first));
-      expect(QUESTS[next].coins).toBe(3 * QUESTS[first].coins);
-      for (const [kind] of questTargets(first)) expect(PLAINS[map].monsters).toContain(kind);
+      expect(questBefore(last)).toBe(next);
+      const kinds = new Set(PLAINS[map].monsters);
+      for (const id of [next, last]) expect(questTargets(id)).toHaveLength(Math.min(2, kinds.size));
+      expect(questCount(next)).toBeGreaterThan(questCount(first));
+      expect(questCount(last)).toBeGreaterThan(questCount(next));
+      expect(QUESTS[next].coins).toBeGreaterThan(QUESTS[first].coins);
+      expect(QUESTS[last].coins).toBeGreaterThan(QUESTS[next].coins);
+      for (const id of questsOn(map)) {
+        expect(QUESTS[id].coins).toBeLessThanOrEqual(30);
+        for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters).toContain(kind);
+      }
     }
     expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 9 });
+    expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 20, "red-snail": 10 } });
+    expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { stump: 25, "red-snail": 20 } });
     expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
-    expect(questGoal("stumped")).toBe("Beat 10 stumps in The Plains 3");
+    expect(questGoal("still-stumped")).toBe("Beat 20 stumps and 10 red snails in The Plains 3");
+  });
+
+  test("a quest saved before it mixed in a second monster keeps its kills for its first monster, capped at that goal", () => {
+    expect(questProgress("still-feeling-blue", { kills: 15, acceptedAt: 0 }, {})).toEqual({ "blue-snail": 15, "red-snail": 0 });
+    expect(questProgress("still-feeling-blue", { kills: 24, acceptedAt: 0 }, {})).toEqual({ "blue-snail": 20, "red-snail": 0 });
+    expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
   test("quest EXP is a tenth (first) or a fifth (follow-up) of the bar at the map's lowest recommended level", () => {
@@ -917,23 +939,37 @@ describe("quests", () => {
     for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
   });
 
-  test("a follow-up opens once its first quest is done", () => {
+  test("a follow-up opens only once its first quest is claimed, not merely ready", () => {
     expect(questOpen("snail-trouble", {})).toBe(true);
     expect(questOpen("more-snail-trouble", {})).toBe(false);
     expect(questOpen("more-snail-trouble", { "snail-trouble": { kills: 3, acceptedAt: 1 } })).toBe(false);
+    expect(questOpen("more-snail-trouble", { "snail-trouble": { kills: 12, acceptedAt: 1 } })).toBe(false);
     expect(questOpen("more-snail-trouble", { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } })).toBe(true);
   });
 
-  test("a signpost's mark is gold until accepted, grey until done, gold for the follow-up, then gone", () => {
+  test("a signpost's mark is gold until accepted, grey in progress, ready at the goal, gold for the follow-up, then gone", () => {
     expect(questMark({}, "plains1")).toBe("gold");
     expect(questMark({ "snail-trouble": { kills: 3, acceptedAt: 1 } }, "plains1")).toBe("grey");
+    expect(questMark({ "snail-trouble": { kills: 12, acceptedAt: 1 } }, "plains1")).toBe("ready");
+    expect(questMark({ "snail-trouble": { kills: 10, acceptedAt: 1 } }, "plains1", { "green-snail": 2 })).toBe("ready");
     expect(questMark({ "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } }, "plains1")).toBe("gold");
     const both = { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 }, "more-snail-trouble": { kills: 5, acceptedAt: 3 } };
     expect(questMark(both, "plains1")).toBe("grey");
+    expect(questMark({ ...both, "more-snail-trouble": { kills: 24, acceptedAt: 3 } }, "plains1")).toBe("ready");
     const two = { ...both, "more-snail-trouble": { kills: 24, acceptedAt: 3, doneAt: 4 } };
     expect(questMark(two, "plains1")).toBe("gold");
     expect(questMark({ ...two, "snail-season": { kills: 40, acceptedAt: 5, doneAt: 6 } }, "plains1")).toBeNull();
     expect(questMark(both, "plains2")).toBe("gold");
+  });
+
+  test("atSignpost checks reach to that map's signpost", () => {
+    const sign = PLAINS.plains1.signpost;
+    expect(sign).toBeDefined();
+    if (!sign) return;
+    expect(atSignpost("plains1", sign)).toBe(true);
+    expect(atSignpost("plains1", { x: sign.x + SIGNPOST_REACH, z: sign.z })).toBe(true);
+    expect(atSignpost("plains1", { x: sign.x + SIGNPOST_REACH + 0.05, z: sign.z })).toBe(false);
+    expect(atSignpost("plains1", PLAINS.plains1.start)).toBe(false);
   });
 });
 
@@ -994,7 +1030,7 @@ describe("The Plains 2 and 3", () => {
   test("a map's EXP cap follows its own monsters, and only its own sword drops", () => {
     const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(4);
-    expect(acceptClaim("plains3", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(24);
+    expect(acceptClaim("plains3", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(30);
     expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
   });
 
@@ -1195,18 +1231,20 @@ describe("The Forest 1", () => {
     expect(after.spoils).toEqual({ "mushroom-cap": 1 });
   });
 
-  test("a two-kind quest counts each kind to its own goal, and finishes when both are met", () => {
+  test("a two-kind quest counts each kind to its own goal, and becomes ready when both are met", () => {
     expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
     expect(QUESTS["into-the-woods"].coins).toBe(20);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 60 });
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 25 });
     const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
-    const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 }, 2);
-    expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, finished: [] });
-    expect(questsAfterKills(some.quests, { mushroom: 3 }, 3).quests["into-the-woods"]).toEqual(some.quests["into-the-woods"]);
-    const done = questsAfterKills(some.quests, { slime: 4 }, 4);
-    expect(done.finished).toEqual(["into-the-woods"]);
-    expect(done.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1, doneAt: 4 });
+    const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
+    expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });
+    expect(questsAfterKills(some.quests, { mushroom: 3 }).quests["into-the-woods"]).toEqual(some.quests["into-the-woods"]);
+    const reached = questsAfterKills(some.quests, { slime: 4 });
+    expect(reached.ready).toEqual(["into-the-woods"]);
+    expect(reached.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1 });
+    expect(questReady("into-the-woods", reached.quests["into-the-woods"])).toBe(true);
+    expect(questsAfterKills(reached.quests, { mushroom: 5, slime: 5 })).toEqual({ quests: reached.quests, ready: [] });
   });
 
   test("quest progress adds kills not yet saved, per kind, and reads as one line", () => {
@@ -1299,4 +1337,75 @@ test("a late report of a bump during Pierce's lunge does no damage either, thoug
   };
   expect(lateReport(false).length).toBeGreaterThan(0);
   expect(lateReport(true)).toEqual([]);
+});
+
+describe("locked facing holds through the swing after a kill", () => {
+  test("a locked sword swing keeps facing where the dead monster was while stick is held the other way, then turns and walks once the swing ends", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+    const me = field.fighters.me;
+    const snail = only(field, { x: 1, z: 0 }, { hp: 1 });
+    lockOn(field, "me", snail.id);
+    steer(field, "me", { stick: { x: -1, z: 0 }, attack: true });
+    run(field, STEP_MS);
+    expect(me.swingAt).toBe(field.now);
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 2);
+    steer(field, "me", { stick: { x: -1, z: 0 }, attack: false });
+    const events = run(field, HIT_AT_MS);
+    expect(ofKind(events, "kill")).toHaveLength(1);
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 2);
+    run(field, SWING_MS - HIT_AT_MS - STEP_MS);
+    expect(me.swingAt).not.toBeNull();
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 2);
+    run(field, STEP_MS);
+    expect(me.swingAt).toBeNull();
+    expect(me.heading).toBeCloseTo(-Math.PI / 2, 2);
+    const beforeX = me.x;
+    run(field, STEP_MS);
+    expect(me.x).toBeLessThan(beforeX);
+  });
+
+  test("a heavy attack holds its heading after killing the locked monster mid swing, then turns to stick once done", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [{ id: "heavy", level: 1 }]));
+    const me = field.fighters.me;
+    const snail = only(field, { x: 1, z: 0 }, { hp: 1 });
+    lockOn(field, "me", snail.id);
+    me.asks.push({ skill: "heavy", phase: "cast", aim: { x: 1, z: 0 }, at: T0 });
+    run(field, STEP_MS);
+    expect(me.cast?.skill).toBe("heavy");
+    steer(field, "me", { stick: { x: -1, z: 0 }, attack: false });
+    const hitStep = Math.ceil(HEAVY_HIT_MS / STEP_MS) * STEP_MS;
+    const events = run(field, hitStep);
+    expect(ofKind(events, "kill")).toHaveLength(1);
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 2);
+    run(field, HEAVY_MS - hitStep - STEP_MS);
+    expect(me.cast).not.toBeNull();
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 2);
+    run(field, STEP_MS);
+    expect(me.cast).toBeNull();
+    expect(me.heading).toBeCloseTo(-Math.PI / 2, 2);
+  });
+
+  test("a pierce lunge holds its heading for the animation without delaying movement after an instant kill", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [{ id: "pierce", level: 1 }]));
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0.4, z: 0 }, { hp: 1 });
+    lockOn(field, "me", snail.id);
+    me.charging = T0 - 700;
+    me.asks.push({ skill: "pierce", phase: "release", aim: { x: 1, z: 0 }, at: T0 });
+    const events = run(field, STEP_MS);
+    expect(ofKind(events, "kill")).toHaveLength(1);
+    expect(me.cast?.skill).toBe("pierce");
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 2);
+    steer(field, "me", { stick: { x: -1, z: 0 }, attack: false });
+    const startX = me.x;
+    run(field, STEP_MS);
+    expect(me.x).toBeLessThan(startX);
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 2);
+    run(field, PIERCE_MS);
+    expect(me.cast).toBeNull();
+    expect(me.heading).toBeCloseTo(-Math.PI / 2, 2);
+  });
 });

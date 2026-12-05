@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
+import { PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, hud } from "../palette";
 import { TapBox } from "./TapBox";
 
@@ -19,21 +19,34 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "storefront", text: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." },
   { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the red potion to drink one (Wilfred sells 5 for 1 coin), or rest by the Garden fountain." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
-  { icon: "alert-circle", text: "Each map has a signpost near where you arrive, with that map's quests. A gold ! means a quest is waiting; it turns grey once you accept it." },
+  { icon: "alert-circle", text: "Each map has a signpost near where you arrive, with that map's quests. A gold ! means a quest is waiting, grey means in progress, and a bouncing ? means a reward is waiting: claim it at the signpost." },
   { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills from the Skills button, then use them with Q, E and R." : "You get a skill point each level. Learn skills from the Skills button, then use them from the rings by the sword button." },
 ];
 
-type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; acceptIn?: PlainsMap | null; onClose: () => void };
+type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; acceptIn?: PlainsMap | null; atSignpost?: boolean; onClaim?: (quest: QuestId) => Promise<boolean>; onClose: () => void };
 
-export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = null, onClose }: Props) => {
+export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = null, atSignpost = false, onClaim, onClose }: Props) => {
   const mine = useQuery(api.plains.mine, {});
   const accept = useMutation(api.plains.acceptQuest);
   const [problem, setProblem] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState<QuestId | null>(null);
   const { width } = useWindowDimensions();
   const wide = intro && width >= WIDE;
   const take = (quest: QuestId) => {
     setProblem(null);
     accept({ quest }).catch(() => setProblem("Couldn't accept that quest. Try again."));
+  };
+  const claim = (quest: QuestId) => {
+    if (!onClaim || claiming !== null) return;
+    setProblem(null);
+    setClaiming(quest);
+    onClaim(quest)
+      .then((ok) => {
+        if (ok) onClose();
+        else setProblem("Stand by the signpost to claim that quest.");
+      })
+      .catch(() => setProblem("Couldn't claim that quest. Try again."))
+      .finally(() => setClaiming((was) => (was === quest ? null : was)));
   };
   return (
     <View style={styles.scrim} testID="quest-card">
@@ -66,7 +79,20 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = nu
               if (shown.length === 0) return [];
               return [
                 ...(maps?.length === 1 ? [] : [<Text key={`map-${map}`} style={styles.mapHeading}>{PLAINS[map].title}</Text>]),
-                ...shown.map((id) => <QuestRow key={id} id={id} saved={mine?.quests?.[id]} unsaved={unsavedKills} ready={mine !== undefined} here={map === acceptIn} onAccept={take} />),
+                ...shown.map((id) => (
+                  <QuestRow
+                    key={id}
+                    id={id}
+                    saved={mine?.quests?.[id]}
+                    unsaved={unsavedKills}
+                    ready={mine !== undefined}
+                    here={map === acceptIn}
+                    canClaim={map === acceptIn && atSignpost && onClaim !== undefined}
+                    claiming={claiming === id}
+                    onAccept={take}
+                    onClaim={claim}
+                  />
+                )),
               ];
             })}
             {problem ? <Text style={styles.problem}>{problem}</Text> : null}
@@ -77,13 +103,24 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = nu
   );
 };
 
-type RowProps = { id: QuestId; saved: QuestState | undefined; unsaved: Kills; ready: boolean; here: boolean; onAccept: (id: QuestId) => void };
+type RowProps = {
+  id: QuestId;
+  saved: QuestState | undefined;
+  unsaved: Kills;
+  ready: boolean;
+  here: boolean;
+  canClaim: boolean;
+  claiming: boolean;
+  onAccept: (id: QuestId) => void;
+  onClaim: (id: QuestId) => void;
+};
 
-const QuestRow = ({ id, saved, unsaved, ready, here, onAccept }: RowProps) => {
+const QuestRow = ({ id, saved, unsaved, ready, here, canClaim, claiming, onAccept, onClaim }: RowProps) => {
   const quest = QUESTS[id];
   const progress = questProgress(id, saved, unsaved);
   const count = questCount(id);
   const done = saved?.doneAt !== undefined;
+  const readyToClaim = questReady(id, saved, unsaved);
   return (
     <View style={styles.quest} testID={`quest-${id}`}>
       <View style={styles.questTop}>
@@ -112,11 +149,22 @@ const QuestRow = ({ id, saved, unsaved, ready, here, onAccept }: RowProps) => {
             <View style={[styles.fill, { width: `${(100 * progressTotal(progress)) / count}%` }]} />
           </View>
           <Text style={styles.count} testID={`quest-progress-${id}`}>
-            {done ? "Done! Paid" : `${progressTotal(progress)} / ${count}`}
+            {done ? "Claimed" : `${progressTotal(progress)} / ${count}`}
           </Text>
         </View>
       )}
-      {progress !== null && !done && questTargets(id).length > 1 ? (
+      {readyToClaim ? (
+        canClaim ? (
+          <TapBox box={styles.acceptBox} look={styles.accept} dim={claiming} accessibilityRole="button" accessibilityLabel={`Claim ${quest.title}`} disabled={claiming} onPress={() => onClaim(id)} testID={`quest-claim-${id}`}>
+            <Text style={styles.acceptText}>{claiming ? "Claiming…" : "Claim"}</Text>
+          </TapBox>
+        ) : (
+          <View style={styles.readyChip} testID={`quest-ready-${id}`}>
+            <Text style={styles.readyChipText}>Ready, return to the signpost</Text>
+          </View>
+        )
+      ) : null}
+      {progress !== null && !done && !readyToClaim && questTargets(id).length > 1 ? (
         <Text style={styles.text} testID={`quest-progress-by-${id}`}>
           {questProgressText(id, progress)}
         </Text>
@@ -151,6 +199,8 @@ const styles = StyleSheet.create({
   acceptBox: { alignSelf: "flex-start" },
   accept: { justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
   acceptText: { color: hud.onAccent, fontWeight: "800" },
+  readyChip: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: hud.accentSoft },
+  readyChipText: { color: hud.accent, fontSize: 12, fontWeight: "800" },
   progressRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: hud.primarySoft, overflow: "hidden" },
   fill: { height: 8, borderRadius: 4, backgroundColor: hud.accent },

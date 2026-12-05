@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { maxHp } from "./plains";
 import { OBSTACLES } from "./world";
-import { byFountain, FOUNTAIN, FOUNTAIN_EVERY_MS, healPerTick, hpNow, hpToKeep, nextHealAt, restAfter, walkStaysByFountain } from "./plainsFountain";
+import { byFountain, FOUNTAIN, FOUNTAIN_EVERY_MS, healPerTick, hpNow, hpToKeep, nextHealAt, restAfter, restForCap, walkStaysByFountain } from "./plainsFountain";
 
 describe("the Garden fountain", () => {
   test("stands where the birdbath was, and only the Garden's counts", () => {
@@ -68,5 +68,17 @@ describe("the Garden fountain", () => {
     expect(hpToKeep(0, 50)).toBe(1);
     expect(hpToKeep(50, 50)).toBeUndefined();
     expect(hpToKeep(Number.NaN, 50)).toBeUndefined();
+  });
+
+  test("cap changes keep full HP full, clamp injured HP, preserve a tick in progress, and never pull future restSince forward", () => {
+    expect(restForCap({}, 112, 140, 50_000)).toEqual({ hp: undefined, restSince: undefined });
+    expect(restForCap({ restSince: 40_000 }, 112, 140, 50_000)).toEqual({ hp: undefined, restSince: undefined });
+    expect(restForCap({ hp: 100, restSince: 30_000 }, 112, 140, 50_000)).toEqual({ hp: undefined, restSince: undefined });
+    expect(restForCap({ hp: 150, restSince: 45_000 }, 175, 140, 50_000)).toEqual({ hp: undefined, restSince: undefined });
+    expect(restForCap({ hp: 150, restSince: 60_000 }, 175, 140, 50_000)).toEqual({ hp: undefined, restSince: undefined });
+    expect(restForCap({ hp: 80 }, 175, 140, 50_000)).toEqual({ hp: 80, restSince: undefined });
+    expect(restForCap({ hp: 80, restSince: 46_000 }, 140, 175, 50_000)).toEqual({ hp: 80, restSince: 46_000 });
+    expect(restForCap({ hp: 60, restSince: 36_000 }, 175, 140, 50_000)).toEqual({ hp: 60 + healPerTick(175), restSince: 46_000 });
+    expect(restForCap({ hp: 80, restSince: 60_000 }, 140, 175, 50_000)).toEqual({ hp: 80, restSince: 60_000 });
   });
 });

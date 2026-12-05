@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { isPlainsMap } from "../shared/plains";
+import { jobOf } from "../shared/plainsJobs";
 import {
   ASK_MS,
   CHAT_LOG_SIZE,
@@ -98,7 +99,7 @@ import { IN_APP_MS, IN_APP_SCAN } from "../shared/appPresence";
 import { appPresenceOf } from "./presence";
 import { giveStarterSeeds } from "./farmData";
 import { byFountain, walkStaysByFountain } from "../shared/plainsFountain";
-import { restAt } from "./plainsRest";
+import { restAt, profileOf } from "./plainsRest";
 
 // Shed World, the Garden. See docs/adr/0021-shed-world-garden-without-gl.md for the write budget.
 // Every mutation writes at most the caller's own state row, plus their
@@ -669,6 +670,8 @@ export const join = mutation({
       const back = wantedRoom ? wanted : null;
       room = wantedRoom ?? (await roomWithSpace(ctx));
       const spawn = await landIn(ctx, room, back?.spot ?? spawnFor(email), now);
+      const plains = await profileOf(ctx, email);
+      const job = jobOf(plains?.job);
       const memberId = await ctx.db.insert("worldMembers", {
         roomId: room._id,
         email,
@@ -676,6 +679,7 @@ export const join = mutation({
         look: withHeight((await savedLook(ctx, email))?.look ?? lookFor(email), email),
         joinedAt: arrivedAt,
         ...(back && back.place !== WORLD_PLACE ? { place: back.place } : {}),
+        ...(job ? { job } : {}),
       });
       await ctx.db.insert("worldState", {
         memberId,
@@ -1473,6 +1477,7 @@ export const roster = query({
           name: v.string(),
           look: worldLookValidator,
           isMe: v.boolean(),
+          job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
         })
       ),
     })
@@ -1489,7 +1494,7 @@ export const roster = query({
     const members = [];
     for (const row of rows) {
       if (await isBlocked(row.email)) continue;
-      members.push({ memberId: row._id, name: row.name, look: withHeight(row.look, row.email), isMe: row._id === me._id });
+      members.push({ memberId: row._id, name: row.name, look: withHeight(row.look, row.email), isMe: row._id === me._id, ...(row.job ? { job: row.job } : {}) });
     }
     return { instance: room.instance, place: room.place, members };
   },

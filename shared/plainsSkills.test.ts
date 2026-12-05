@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { allMaxed, canRaise, cooldownOf, damageShare, isSkillId, learnedOf, pointsLeft, pointsSpent, raised, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, skillPoints, slotsOf, type Learned } from "./plainsSkills";
+import { allMaxed, beginnerPoints, canRaise, cooldownOf, damageShare, isSkillId, learnedOf, pointsLeft, pointsSpent, raised, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, slotsOf, type Learned } from "./plainsSkills";
 
 describe("skill points", () => {
-  test("a player has one point a level, from Lv. 1", () => {
-    expect(skillPoints(1)).toBe(1);
-    expect(skillPoints(9)).toBe(9);
-    expect(skillPoints(15)).toBe(15);
-    expect(skillPoints(0)).toBe(1);
-    expect(skillPoints(4.7)).toBe(4);
+  test("a player has one beginner point a level from Lv. 1 up to Lv. 10", () => {
+    expect(beginnerPoints(1)).toBe(1);
+    expect(beginnerPoints(9)).toBe(9);
+    expect(beginnerPoints(10)).toBe(10);
+    expect(beginnerPoints(15)).toBe(10);
+    expect(beginnerPoints(0)).toBe(1);
+    expect(beginnerPoints(4.7)).toBe(4);
   });
 
   test("points spent are the levels learned, and what's left never goes below none", () => {
@@ -17,7 +18,7 @@ describe("skill points", () => {
     expect(pointsLeft(1, learned)).toBe(0);
   });
 
-  test("every beginner skill is maxed at Lv. 9, and Lv. 10 to 15 leave 6 points for jobs", () => {
+  test("every beginner skill is maxed at Lv. 9, and Lv. 10 caps beginner points at 10", () => {
     let learned: Learned = [];
     for (let level = 1; level <= 9; level++) {
       const id = SKILL_IDS.find((skill) => canRaise(level, learned, skill));
@@ -26,7 +27,7 @@ describe("skill points", () => {
     }
     expect(allMaxed(learned)).toBe(true);
     expect(SKILL_IDS.every((id) => !canRaise(15, learned, id))).toBe(true);
-    expect(pointsLeft(15, learned)).toBe(6);
+    expect(pointsLeft(15, learned)).toBe(1);
   });
 
   test("a skill can't go past its top level, or be raised with no points", () => {

@@ -1,5 +1,5 @@
 export const SKILL_MAX = 3;
-const SKILL_SLOTS = 4;
+export const SKILL_SLOTS = 4;
 export const SLOT_KEYS = ["q", "e", "r", "f"] as const;
 
 type Levels = readonly [number, number, number];
@@ -30,10 +30,11 @@ export const learnedOf = (raw: unknown): Learned => {
   return out;
 };
 
+const BEGINNER_POINT_CAP = 10;
 export const skillLevel = (learned: Learned, id: SkillId) => learned.find((s) => s.id === id)?.level ?? 0;
-export const skillPoints = (level: number) => Math.max(1, Math.floor(level));
+export const beginnerPoints = (level: number) => Math.min(BEGINNER_POINT_CAP, Math.max(1, Math.floor(level)));
 export const pointsSpent = (learned: Learned) => learned.reduce((sum, s) => sum + s.level, 0);
-export const pointsLeft = (level: number, learned: Learned) => Math.max(0, skillPoints(level) - pointsSpent(learned));
+export const pointsLeft = (level: number, learned: Learned) => Math.max(0, beginnerPoints(level) - pointsSpent(learned));
 export const canRaise = (level: number, learned: Learned, id: SkillId) => pointsLeft(level, learned) > 0 && skillLevel(learned, id) < SKILL_MAX;
 export const allMaxed = (learned: Learned) => SKILL_IDS.every((id) => skillLevel(learned, id) >= SKILL_MAX);
 

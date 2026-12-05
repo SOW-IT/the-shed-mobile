@@ -33,6 +33,7 @@ import type { OptimisticLocalStore } from "convex/browser";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Job } from "@shared/plainsJobs";
 import { api } from "../../convex/_generated/api";
 import { useHeldValue } from "@/hooks/useHeldValue";
 import { fillLoading, useDormant } from "./dormant";
@@ -72,6 +73,7 @@ export type WorldMember = {
   /** The last time they were busy with something only their phone sees (shared/nap.ts). */
   activeAt?: number;
   ping?: number;
+  job?: Job;
 };
 
 /** The id prefix of a chat line shown before the server has it. */
@@ -1120,6 +1122,7 @@ export const useWorld = (
       typing: state?.typing,
       activeAt: state?.activeAt,
       ping: m.isMe ? (myBars ?? undefined) : undefined,
+      job: m.job,
     };
   }), [members, states, myWalk, mySeat, myBars]);
 

@@ -1,3 +1,4 @@
+import { appVersion } from "@/hooks/useReportAppVersion";
 import { useAppTheme } from "@/theme";
 import { useQuery } from "convex/react";
 import { StyleSheet, Text, View } from "react-native";
@@ -37,7 +38,7 @@ export const FighterGearRows = ({ gear, ink, well }: { gear: Equipped; ink: stri
  */
 export const PlainsFighter = ({ who, name }: { who: { memberId: Id<"worldMembers"> } | { profileId: Id<"staffProfiles"> }; name: string }) => {
   const t = useAppTheme();
-  const fighter = useQuery(api.plains.fighterOf, who);
+  const fighter = useQuery(api.plains.fighterOf, { ...who, appVersion: appVersion() });
   if (!fighter) return null;
   const first = name.split(" ")[0];
   return (

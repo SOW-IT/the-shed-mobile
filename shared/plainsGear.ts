@@ -1,14 +1,29 @@
+import { JOBS, type Job, type WeaponKind } from "./plainsJobs";
+
 export type GearSlot = "sword" | "helmet" | "body";
 export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
 
 type Range = { min: number; max: number };
-type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3; damage?: Range; defence?: number };
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3; damage?: Range; defence?: number; job?: Job };
+export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
   "starter-sword": { slot: "sword", name: "Starter sword", level: 1, price: 0, tier: 0, damage: { min: 6, max: 9 } },
   "bronze-sword": { slot: "sword", name: "Bronze sword", level: 3, price: 20, tier: 1, damage: { min: 9, max: 12 } },
   "iron-sword": { slot: "sword", name: "Iron sword", level: 6, price: 40, tier: 2, damage: { min: 13, max: 17 } },
   "steel-sword": { slot: "sword", name: "Steel sword", level: 9, price: 60, tier: 3, damage: { min: 18, max: 23 } },
+  "apprentice-bow": { slot: "sword", name: "Apprentice bow", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "archer" },
+  "apprentice-dagger": { slot: "sword", name: "Apprentice dagger", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "rogue" },
+  "apprentice-greatsword": { slot: "sword", name: "Apprentice greatsword", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "warrior" },
+  "apprentice-staff": { slot: "sword", name: "Apprentice staff", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "mage" },
+  "hunter-bow": { slot: "sword", name: "Hunter bow", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "archer" },
+  "shadow-dagger": { slot: "sword", name: "Shadow dagger", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "rogue" },
+  "knight-greatsword": { slot: "sword", name: "Knight greatsword", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "warrior" },
+  "sage-staff": { slot: "sword", name: "Sage staff", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "mage" },
+  "ranger-bow": { slot: "sword", name: "Ranger bow", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "archer" },
+  "phantom-dagger": { slot: "sword", name: "Phantom dagger", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "rogue" },
+  "champion-greatsword": { slot: "sword", name: "Champion greatsword", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "warrior" },
+  "archmage-staff": { slot: "sword", name: "Archmage staff", level: 30, price: 180, tier: 3, damage: { min: 38, max: 46 }, job: "mage" },
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
@@ -23,6 +38,13 @@ export type GearId = keyof typeof GEAR;
 export const GEAR_IDS = Object.keys(GEAR) as GearId[];
 export const isGearId = (id: unknown): id is GearId => typeof id === "string" && Object.hasOwn(GEAR, id);
 export const STARTER_SWORD = "starter-sword" satisfies GearId;
+const CLASS_WEAPONS: Record<Job, GearId> = {
+  archer: "apprentice-bow",
+  rogue: "apprentice-dagger",
+  warrior: "apprentice-greatsword",
+  mage: "apprentice-staff",
+};
+export const classWeaponOf = (job: Job): GearId => CLASS_WEAPONS[job];
 
 export const gearOfSlot = (slot: GearSlot) => GEAR_IDS.filter((id) => GEAR[id].slot === slot);
 
@@ -39,28 +61,58 @@ export const sellPrice = (id: GearId) => Math.floor(GEAR[id].price / 2);
  */
 const CONFIRM_FROM_COINS = 10;
 export const needsConfirm = (price: number) => price >= CONFIRM_FROM_COINS;
-export const canEquip = (id: GearId, level: number) => level >= GEAR[id].level;
+const specIn = (catalogue: GearCatalogue, id: unknown): GearSpec | undefined =>
+  typeof id === "string" && Object.hasOwn(catalogue, id) ? catalogue[id] : undefined;
+
+export const canEquip = (id: string, level: number, job?: Job, catalogue: GearCatalogue = GEAR) => {
+  const spec = specIn(catalogue, id);
+  return spec !== undefined && level >= spec.level && (spec.job === undefined || spec.job === job);
+};
 
 export const ownedCount = (owned: Partial<Record<string, number>>, id: GearId) => (id === STARTER_SWORD ? Math.max(1, owned[id] ?? 0) : (owned[id] ?? 0));
 
-const pick = (slot: GearSlot, id: unknown, level: number, owned?: Partial<Record<string, number>>): GearId | null => {
-  if (!isGearId(id) || GEAR[id].slot !== slot || !canEquip(id, level)) return null;
-  if (owned && ownedCount(owned, id) < 1) return null;
-  return id;
+const pick = (slot: GearSlot, id: unknown, level: number, owned?: Partial<Record<string, number>>, job?: Job, catalogue: GearCatalogue = GEAR): GearId | null => {
+  const spec = specIn(catalogue, id);
+  if (!spec || spec.slot !== slot || !canEquip(id as string, level, job, catalogue)) return null;
+  if (owned && ownedCount(owned, id as GearId) < 1) return null;
+  return id as GearId;
 };
 
-export const equippedFor = (raw: unknown, level: number, owned?: Partial<Record<string, number>>): Equipped => {
+export const equippedFor = (
+  raw: unknown,
+  level: number,
+  owned?: Partial<Record<string, number>>,
+  job?: Job,
+  catalogue: GearCatalogue = GEAR,
+): Equipped => {
   const worn = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   return {
-    sword: pick("sword", worn.sword, level, owned) ?? STARTER_SWORD,
-    helmet: pick("helmet", worn.helmet, level, owned),
-    body: pick("body", worn.body, level, owned),
+    sword: pick("sword", worn.sword, level, owned, job, catalogue) ?? STARTER_SWORD,
+    helmet: pick("helmet", worn.helmet, level, owned, job, catalogue),
+    body: pick("body", worn.body, level, owned, job, catalogue),
   };
 };
 
 const specOf = (id: GearId): GearSpec => GEAR[id];
 
-export const gearSeen = (raw: unknown): Equipped => equippedFor(raw, Infinity);
+export const weaponKindOf = (id: unknown, catalogue: GearCatalogue = GEAR): WeaponKind | "sword" => {
+  const job = specIn(catalogue, id)?.job;
+  return job ? JOBS[job].weapon : "sword";
+};
+
+const knownInSlot = (slot: GearSlot, id: unknown, catalogue: GearCatalogue): GearId | null => {
+  const spec = specIn(catalogue, id);
+  return spec && spec.slot === slot ? (id as GearId) : null;
+};
+
+export const gearSeen = (raw: unknown, catalogue: GearCatalogue = GEAR): Equipped => {
+  const worn = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  return {
+    sword: knownInSlot("sword", worn.sword, catalogue) ?? STARTER_SWORD,
+    helmet: knownInSlot("helmet", worn.helmet, catalogue),
+    body: knownInSlot("body", worn.body, catalogue),
+  };
+};
 
 export const swordDamage = (level: number, sword: GearId = STARTER_SWORD) => {
   const { min, max } = specOf(sword).damage ?? GEAR[STARTER_SWORD].damage;

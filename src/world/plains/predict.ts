@@ -1,7 +1,7 @@
-import { inBounds, maxHp, moveToward, PRESS_KEEP_MS, slideStep, SWING_MS, walkStep, type Push } from "../../../shared/plains";
+import { inBounds, maxHp, moveToward, PIERCE_MS, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type Push } from "../../../shared/plains";
+import { dodgeSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
-import { WALK_SPEED } from "../../../shared/world";
 
 export const LEAD_MS = 150;
 // A correction moves you at most this fast, plus a share of the error past CORRECT_FREE: small errors melt away
@@ -16,7 +16,7 @@ const HISTORY_MS = 1500;
 const CHAIN_MS = 100;
 
 type Spot = { x: number; z: number };
-type Moving = { stick: Stick | null; walkTo: Spot | null; swinging: boolean };
+type Moving = { stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job };
 
 export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; history: { at: number; x: number; z: number }[] };
 
@@ -32,7 +32,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   let walkTo = moving.stick ? null : (moving.walkTo ?? own.walkTo);
   let walking = false;
   let push = own.push;
-  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt) : null;
+  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt, moving.job) : null;
   if (moving.stick && Math.hypot(moving.stick.x, moving.stick.z) > 0) heading = Math.atan2(moving.stick.x, moving.stick.z);
   if (push) {
     const slid = slideStep(own, push, dt);
@@ -46,7 +46,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
     walking = true;
   } else if (walkTo && !moving.swinging) {
     const at = { x, z, heading };
-    const arrived = moveToward(at, inBounds(walkTo), WALK_SPEED * dt);
+    const arrived = moveToward(at, inBounds(walkTo), walkSpeed(moving.job) * dt);
     ({ x, z, heading } = at);
     walking = !arrived;
     if (arrived) walkTo = null;
@@ -102,13 +102,13 @@ export type Press = { id: number; ago: number };
  * swings, and one in the last moments of a swing starts the next on its beat. Before, the phone and the room
  * each dropped such taps at different times, and a swing only the phone made hit nothing (Daniel, 5 Dec).
  */
-export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean, now: number, press: Press | null = null): LocalSwing => {
+export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean, now: number, press: Press | null = null, duration = SWING_MS): LocalSwing => {
   const used = swing.press ?? null;
   const kept = used === null ? {} : { press: used };
   if (dead) return { at: null, lastEnd: swing.lastEnd, ...kept };
-  const active = swing.at !== null && now < swing.at + SWING_MS;
+  const active = swing.at !== null && now < swing.at + duration;
   if (active) return attack || swing.letGo ? swing : { ...swing, letGo: true };
-  const ended = swing.at === null ? swing.lastEnd : swing.at + SWING_MS;
+  const ended = swing.at === null ? swing.lastEnd : swing.at + duration;
   const pressed = press !== null && press.id !== used && press.ago <= PRESS_KEEP_MS;
   if (!attack && !pressed) return { at: null, lastEnd: ended, ...kept };
   // Pressed before the last swing ended: the next one starts on its beat, as a held button's does.
@@ -117,11 +117,31 @@ export const nextLocalSwing = (swing: LocalSwing, attack: boolean, dead: boolean
   return { at: chained ? ended : now, lastEnd: ended, ...(press === null ? kept : { press: press.id }) };
 };
 
-export const shownSwingAt = (swing: LocalSwing, server: number | null, now: number) => {
-  if (swing.at !== null && now < swing.at + SWING_MS) return swing.at;
+export const shownSwingAt = (swing: LocalSwing, server: number | null, now: number, duration = SWING_MS) => {
+  if (swing.at !== null && now < swing.at + duration) return swing.at;
   if (server !== null && server >= swing.lastEnd - LEAD_MS) return server;
   return null;
 };
 
-export const hpWhileDrinking = (shown: Pick<SeenFighter, "hp" | "level" | "dead">, sipping: PotionId | null) =>
-  sipping === null || shown.dead ? shown.hp : Math.min(maxHp(shown.level), shown.hp + POTIONS[sipping].amount);
+export const hpWhileDrinking = (shown: Pick<SeenFighter, "hp" | "level" | "dead" | "job">, sipping: PotionId | null) =>
+  sipping === null || shown.dead ? shown.hp : Math.min(maxHp(shown.level, shown.job), shown.hp + POTIONS[sipping].amount);
+
+export type AttackFacing = { key: string; heading: number } | null;
+
+export const nextAttackFacing = (
+  held: AttackFacing,
+  attack: { key: string; heading?: number } | null,
+  lockHeading: number | null,
+  fallback: number,
+): { held: AttackFacing; heading: number } => {
+  if (!attack) return { held: null, heading: lockHeading ?? fallback };
+  if (attack.heading !== undefined) return { held: { key: attack.key, heading: attack.heading }, heading: attack.heading };
+  if (lockHeading !== null) return { held: { key: attack.key, heading: lockHeading }, heading: lockHeading };
+  if (held && held.key === attack.key) return { held, heading: held.heading };
+  return { held: null, heading: fallback };
+};
+
+export const safeAfterCast = (skill: CastSkill, level: number, now: number, safeUntil: number) => (skill === "dodge" ? now + dodgeSafeMs(level) : safeUntil);
+
+export const bumpProof = (cast: Pick<Cast, "skill" | "at"> | null, safeUntil: number, now: number) =>
+  now < safeUntil || (cast !== null && (cast.skill === "pierce" || cast.skill === "twinstab") && now < cast.at + PIERCE_MS);

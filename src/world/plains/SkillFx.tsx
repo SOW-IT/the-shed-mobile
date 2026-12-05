@@ -4,16 +4,26 @@ import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plai
 import { flatQuad } from "../Shapes";
 import { hud, plains as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
+import type { TrailSkill } from "./usePlainsRoom";
+
+const TRAIL_COLOURS: Record<TrailSkill, { glow: string; core: string }> = {
+  dash: { glow: colours.dash, core: colours.dashCore },
+  pierce: { glow: colours.pierce, core: colours.pierceCore },
+  twinstab: { glow: colours.pierce, core: colours.pierceCore },
+  rush: { glow: colours.heavyTrail, core: colours.pierceCore },
+  blink: { glow: colours.blink, core: colours.blinkCore },
+  dodge: { glow: colours.dodge, core: colours.dodgeCore },
+  rollshot: { glow: colours.dodge, core: colours.dodgeCore },
+};
 
 export const TRAIL_MS = 520;
 const GHOSTS = 7;
 
 type Spot = { x: number; z: number };
 
-export const SkillTrail = ({ cam, from, to, age, skill }: { cam: PlainsCamera; from: Spot; to: Spot; age: number; skill: "dash" | "pierce" }) => {
+export const SkillTrail = ({ cam, from, to, age, skill }: { cam: PlainsCamera; from: Spot; to: Spot; age: number; skill: TrailSkill }) => {
   const t = Math.min(1, age / TRAIL_MS);
-  const glow = skill === "dash" ? colours.dash : colours.pierce;
-  const core = skill === "dash" ? colours.dashCore : colours.pierceCore;
+  const { glow, core } = TRAIL_COLOURS[skill];
   const a = cam.project([from.x, 0.75, from.z]);
   const b = cam.project([to.x, 0.75, to.z]);
   const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -52,8 +62,8 @@ export const SkillTrail = ({ cam, from, to, age, skill }: { cam: PlainsCamera; f
   );
 };
 
-export const ChargeGlow = ({ cam, at, since, now }: { cam: PlainsCamera; at: Spot; since: number; now: number }) => {
-  const share = Math.min(1, Math.max(0, (now - since) / PIERCE_CHARGE_MS));
+export const ChargeGlow = ({ cam, at, since, now, fullMs = PIERCE_CHARGE_MS }: { cam: PlainsCamera; at: Spot; since: number; now: number; fullMs?: number }) => {
+  const share = Math.min(1, Math.max(0, (now - since) / fullMs));
   const foot = cam.project([at.x, 0, at.z]);
   const full = share >= 1;
   const width = (0.5 + 0.9 * share) * cam.k * (full ? 1 + 0.06 * Math.sin(now / 70) : 1);
@@ -124,10 +134,10 @@ const AIM_HEAD_LENGTH = 0.7;
  * of Legends skillshot (Daniel, 4 Dec): it grows with the charge to the full
  * lunge, then stops and brightens. Only your own phone draws it.
  */
-export const PierceAim = ({ cam, at, heading, since, now }: { cam: PlainsCamera; at: Spot; heading: number; since: number; now: number }) => {
-  const share = Math.min(1, Math.max(0, (now - since) / PIERCE_CHARGE_MS));
+export const PierceAim = ({ cam, at, heading, since, now, fullMs = PIERCE_CHARGE_MS, distance = PIERCE_DISTANCE }: { cam: PlainsCamera; at: Spot; heading: number; since: number; now: number; fullMs?: number; distance?: number }) => {
+  const share = Math.min(1, Math.max(0, (now - since) / fullMs));
   const full = share >= 1;
-  const length = 0.4 + (PIERCE_DISTANCE - 0.4) * share;
+  const length = 0.4 + (distance - 0.4) * share;
   const dir = { x: Math.sin(heading), z: Math.cos(heading) };
   const side = { x: dir.z, z: -dir.x };
   const ground = (along: number, across: number) => cam.project([at.x + dir.x * along + side.x * across, 0.02, at.z + dir.z * along + side.z * across]);
