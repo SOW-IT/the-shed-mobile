@@ -1303,6 +1303,26 @@ describe("the map room", () => {
       expect(to("b")).toHaveLength(sentB);
     });
 
+    test("a save queued while a levelling claim is out does not write back the HP from before the refill", async () => {
+      let leave = (): void => undefined;
+      const { room, join, field, saves, to } = setup({
+        joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 75, hp: 20, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } } }),
+        claimed: () => {
+          leave();
+          return { level: 2, exp: 3, coins: 3, expGained: 8, levelled: true };
+        },
+      });
+      await join("a");
+      Object.assign(field().fighters.a, { x: sign.x, z: sign.z, hp: 15 });
+      leave = () => room.closed("a");
+      const sent = to("a").length;
+      await room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
+      await Promise.resolve();
+      expect(to("a")).toHaveLength(sent);
+      expect(saves).toHaveLength(1);
+      expect(saves[0].claim.hp).toBeUndefined();
+    });
+
     test("a reply without quests still marks the quest claimed in the room", async () => {
       const { room, join, field, claims, to } = setup({
         joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } } }),
