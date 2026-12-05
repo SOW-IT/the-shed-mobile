@@ -26,6 +26,7 @@ import {
   saveDue,
   setAutoLock,
   setAway,
+  setJob,
   setLead,
   setRewind,
   setSkills,
@@ -47,6 +48,7 @@ import {
   type QuestState,
 } from "./plains";
 import { gearSeen, type Equipped } from "./plainsGear";
+import { jobOf, learnedJobSkillsOf, type Job } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
@@ -76,7 +78,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
 
@@ -127,7 +129,7 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     charging?: number | null;
   };
 /** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
-export type Profile = { name: string; look: Look; gear?: Equipped };
+export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
@@ -375,10 +377,12 @@ export class PlainsRoom<Conn> {
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
+    const job = jobOf(joined.job);
+    const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
-    const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills);
+    const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
     const hp = hpAfter(joined.hp, queued);
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
@@ -414,7 +418,12 @@ export class PlainsRoom<Conn> {
     const joined = await this.deps.join(player.id).catch(() => null);
     if (!joined || this.players.get(conn) !== player || !this.field) return;
     const skills = learnedOf(joined.skills);
+    const job = jobOf(joined.job);
+    const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
+    const fighter = this.field.fighters[player.id];
+    const jobChanged = fighter !== undefined && fighter.job !== job;
     setSkills(this.field, player.id, skills);
+    setJob(this.field, player.id, job, jobSkills, jobChanged && joined.equipped !== undefined ? gearSeen(joined.equipped) : undefined);
     this.deps.send(conn, { t: "skills", skills });
   }
 
@@ -451,7 +460,7 @@ export class PlainsRoom<Conn> {
       if (f && !f.dead) {
         const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
         if (expected.level > f.level) {
-          f.hp = maxHp(expected.level);
+          f.hp = maxHp(expected.level, f.job);
           player.hpSaved = f.hp;
           this.events.push({ kind: "level", fighter: f.id, level: expected.level });
         }
@@ -584,7 +593,7 @@ export class PlainsRoom<Conn> {
         cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
         charging: f.charging,
       };
-      const profile: Profile = { name: player.name, look: player.look, gear: f.gear };
+      const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}) };
       seen.push({ fighter, profile, key: JSON.stringify(profile) });
     }
     return seen;
@@ -675,7 +684,7 @@ export class PlainsRoom<Conn> {
         if (f && !f.dead) {
           const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
           if (expected.level > f.level) {
-            f.hp = maxHp(expected.level);
+            f.hp = maxHp(expected.level, f.job);
             this.events.push({ kind: "level", fighter: f.id, level: expected.level });
           }
           f.level = expected.level;

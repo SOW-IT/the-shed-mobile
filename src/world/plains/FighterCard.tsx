@@ -16,7 +16,7 @@ const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet",
 
 type Props = {
   /** The tapped fighter as the room last showed them: name, level, HP and gear come from here at once. */
-  fighter: Pick<SeenFighter, "id" | "name" | "level" | "hp" | "gear" | "dead">;
+  fighter: Pick<SeenFighter, "id" | "name" | "level" | "hp" | "gear" | "dead" | "job">;
   onProfile: (memberId: Id<"worldMembers">, name: string) => void;
   onClose: () => void;
 };
@@ -29,7 +29,7 @@ type Props = {
 export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
   const card = useQuery(api.plains.fighterCard, { fighter: fighter.id });
   const gear: Equipped = fighter.gear ?? BARE;
-  const top = maxHp(fighter.level);
+  const top = maxHp(fighter.level, fighter.job);
   const hp = fighter.dead ? 0 : Math.max(0, Math.min(top, fighter.hp));
   const skills = learnedOf(card?.skills);
   // A phone on its side is about 390 tall: gear on the left, the rest on the right, so nothing is cut off.

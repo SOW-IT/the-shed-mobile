@@ -293,9 +293,10 @@ to 3 and a cooldown before it can be used again.
 _Avoid_: ability, spell, move (in copy)
 
 **Skill point**:
-What you spend in the Skills window to learn a skill or raise its level. You
-get one each level, so a Lv. N player has N. Points left over once every
-skill is maxed are saved for jobs.
+What you spend in the Skills window to learn a skill or raise its level. Beginner
+points come one a level from Lv. 1 to Lv. 10 (capped at 10). Separate job skill
+points start at 3 at Lv. 10 plus 1 each level after, and bank while you stay a
+beginner.
 _Avoid_: SP (in copy)
 
 **Skill slot**:
@@ -303,8 +304,10 @@ One of the four rings by the sword button. Learned skills fill them in the
 order you learned them; on the web they're Q, E and R (the fourth ring, F, waits for job skills).
 
 **Job**:
-A path chosen later, from Lv. 10, using the unassigned skill points. Not
-built yet.
+A path chosen from Lv. 10: Mage (Sijin Yang, staff), Archer (Josh Kim, bow),
+Rogue (Wilfred Teh, dagger) or Warrior (Josh Quek, greatsword). Stored on
+`plainsProfiles` as optional `job`, `jobSkills` and `jobSince`, and resettable
+at Wilfred Teh for 200 SOW coins. Job quests and skills are not open to players yet.
 _Avoid_: class (in copy, until it's built)
 
 **Milestone**:

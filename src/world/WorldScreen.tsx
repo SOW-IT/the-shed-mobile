@@ -100,6 +100,7 @@ import { SkillsCard } from "./plains/SkillsCard";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
+import { jobOf } from "@shared/plainsJobs";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -372,7 +373,7 @@ export const WorldScreen = ({
   const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
   const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && world.place === WORLD_PLACE ? {} : "skip");
   const fountainRest = useMemo(
-    () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level), clock: world.serverNow } : null),
+    () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level, jobOf(fieldsProgress.job)), clock: world.serverNow } : null),
     [fieldsProgress, world.serverNow]
   );
   const fieldsLearned = learnedOf(fieldsProgress?.skills);

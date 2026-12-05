@@ -6,6 +6,7 @@ import { Image, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { WILFRED } from "@shared/world";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
+import { jobOf, type Job } from "@shared/plainsJobs";
 import { SPOIL_ART } from "./plainsArt";
 import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
@@ -21,13 +22,14 @@ const WILFRED_FIRST = WILFRED.name.split(" ")[0];
 
 export const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet", body: "Body armour" };
 
-type Mine = { level: number; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; equipped?: { sword: string; helmet: string | null; body: string | null } };
+type Mine = { level: number; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; equipped?: { sword: string; helmet: string | null; body: string | null }; job?: Job };
 
 export const fieldsOf = (mine: Mine | null | undefined) => {
   const level = mine?.level ?? 1;
   const owned = mine?.gear ?? {};
-  const worn: Equipped = mine ? equippedFor(mine.equipped, level, owned) : BARE;
-  return { level, owned, worn };
+  const job = jobOf(mine?.job);
+  const worn: Equipped = mine ? equippedFor(mine.equipped, level, owned, job) : BARE;
+  return { level, owned, worn, job };
 };
 
 export const useEquip = () => {
@@ -49,9 +51,9 @@ export const useEquip = () => {
   return { send, busy, error, clear };
 };
 
-const Stats = ({ level, worn, hp }: { level: number; worn: Equipped; hp: number }) => {
+const Stats = ({ level, worn, hp, job }: { level: number; worn: Equipped; hp: number; job?: Job }) => {
   const damage = swordDamage(level, worn.sword);
-  const most = maxHp(level);
+  const most = maxHp(level, job);
   const hpText = hp < most ? `${hp} / ${most}` : `${most}`;
   const items = [
     ["Lv.", `${level}`],
@@ -73,9 +75,9 @@ const Stats = ({ level, worn, hp }: { level: number; worn: Equipped; hp: number 
 
 export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock }: { readOnly?: boolean; inMap?: boolean; unsaved?: Loot; potionsNow?: Potions; hpNow?: number; clock?: () => number }) => {
   const mine = useQuery(api.plains.mine);
-  const { level, owned: saved, worn } = fieldsOf(mine);
+  const { level, owned: saved, worn, job } = fieldsOf(mine);
   const owned = withLoot(saved, unsaved.gear);
-  const restingHp = useHealingHp(!mine || !("hp" in mine) ? {} : mine, maxHp(level), clock);
+  const restingHp = useHealingHp(!mine || !("hp" in mine) ? {} : mine, maxHp(level, job), clock);
   const { send, busy, error } = useEquip();
   const spoils = Object.entries(withLoot(mine?.spoils, unsaved.spoils)).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
   const locked = readOnly || inMap;
@@ -83,7 +85,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
   const potions = POTION_IDS.filter((id) => (held[id] ?? 0) > 0);
   return (
     <View style={styles.body} testID="fields-bag">
-      <Stats level={level} worn={worn} hp={hpInMap ?? restingHp} />
+      <Stats level={level} worn={worn} hp={hpInMap ?? restingHp} job={job} />
       <Text style={styles.section} accessibilityRole="header">
         Spoils
       </Text>
@@ -129,7 +131,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
           .filter((id) => ownedCount(owned, id) > 0)
           .map((id) => {
             const wearing = worn[slot] === id;
-            const ready = canEquip(id, level);
+            const ready = canEquip(id, level, job);
             const count = ownedCount(owned, id);
             return (
               <View key={id} style={[styles.row, wearing && styles.rowOn]} testID={`fields-gear-${id}`}>

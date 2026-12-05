@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, needsConfirm, ownedCount, sellPrice, statOf, swordDamage } from "./plainsGear";
+import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, type GearCatalogue } from "./plainsGear";
 
 describe("Wilfred's catalogue", () => {
   test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
@@ -67,6 +67,29 @@ describe("what you can wear", () => {
   test("what others wear is drawn from known ids only", () => {
     expect(gearSeen({ sword: "steel-sword", helmet: "crown" })).toEqual({ sword: "steel-sword", helmet: null, body: null });
     expect(gearSeen(undefined)).toEqual(BARE);
+  });
+
+  test("class-restricted gear requires matching job and level, and gearSeen keeps it", () => {
+    const catalogue: GearCatalogue = {
+      ...GEAR,
+      "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
+      "mage-hat": { slot: "helmet", name: "Mage hat", level: 10, price: 50, tier: 3, defence: 4, job: "mage" },
+    };
+    expect(GEAR_IDS).toHaveLength(12);
+    expect(isGearId("oak-bow")).toBe(false);
+    expect(canEquip("oak-bow", 10, "archer")).toBe(false);
+    expect(canEquip("oak-bow", 10, "archer", catalogue)).toBe(true);
+    expect(canEquip("oak-bow", 9, "archer", catalogue)).toBe(false);
+    expect(canEquip("oak-bow", 10, "mage", catalogue)).toBe(false);
+    expect(canEquip("oak-bow", 10, undefined, catalogue)).toBe(false);
+    expect(canEquip("steel-sword", 10, "archer", catalogue)).toBe(true);
+    expect(equippedFor({ sword: "oak-bow", helmet: "mage-hat" }, 10, { "oak-bow": 1, "mage-hat": 1 }, "archer", catalogue)).toEqual({
+      sword: "oak-bow",
+      helmet: null,
+      body: null,
+    });
+    expect(equippedFor({ sword: "oak-bow", helmet: "mage-hat" }, 10, { "oak-bow": 1, "mage-hat": 1 }, undefined, catalogue)).toEqual(BARE);
+    expect(gearSeen({ sword: "oak-bow", helmet: "mage-hat" }, catalogue)).toEqual({ sword: "oak-bow", helmet: "mage-hat", body: null });
   });
 });
 

@@ -1277,4 +1277,106 @@ describe("the map room", () => {
       expect(seenAfter?.heading).toBeCloseTo(-Math.PI / 2, 1);
     });
   });
+
+  describe("classes in the room", () => {
+    test("join accepts Joined with and without job, and SentFighter carries job", async () => {
+      const { join, step, field, to } = setup({
+        joined: (id) =>
+          id === "a"
+            ? { name: "Warrior A", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {}, job: "warrior", jobSkills: [], jobSince: 900_000 }
+            : { name: "Beginner B", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {} },
+      });
+      await join("a");
+      await join("b");
+      expect(field().fighters.a.job).toBe("warrior");
+      expect(field().fighters.a.hp).toBe(maxHp(10, "warrior"));
+      expect(field().fighters.b.job).toBeUndefined();
+      expect(field().fighters.b.hp).toBe(maxHp(10));
+      step(BROADCAST_EVERY);
+      const stateForB = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const seenA = stateForB?.fighters.find((f) => f.id === "a");
+      const seenB = stateForB?.fighters.find((f) => f.id === "b");
+      expect(seenA?.job).toBe("warrior");
+      expect(seenB?.job).toBeUndefined();
+      expect("job" in (seenB ?? {})).toBe(false);
+    });
+
+    test("relearn after job reset clears job, updates gear and clamps HP to the new cap", async () => {
+      let current: Joined = {
+        name: "Warrior A",
+        look: LOOK,
+        level: 10,
+        exp: 0,
+        batch: 1,
+        spoils: {},
+        equipped: { sword: "steel-sword", helmet: "steel-helmet", body: null },
+        job: "warrior",
+        jobSkills: [],
+        jobSince: 900_000,
+      };
+      const { room, join, step, field, to } = setup({
+        joined: (id) => (id === "a" ? current : { name: "Observer B", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {} }),
+      });
+      await join("a");
+      await join("b");
+      expect(field().fighters.a.hp).toBe(175);
+      step(BROADCAST_EVERY);
+      const before = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      expect(before?.fighters.find((f) => f.id === "a")?.job).toBe("warrior");
+
+      current = {
+        name: "Warrior A",
+        look: LOOK,
+        level: 10,
+        exp: 0,
+        batch: 1,
+        spoils: {},
+        equipped: { sword: "starter-sword", helmet: null, body: null },
+      };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await room.message("a", JSON.stringify({ t: "skills" }));
+      expect(field().fighters.a.job).toBeUndefined();
+      expect(field().fighters.a.hp).toBe(140);
+      expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+      step(BROADCAST_EVERY);
+      const after = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const refreshedA = after?.fighters.find((f) => f.id === "a");
+      expect(refreshedA?.name).toBe("Warrior A");
+      expect(refreshedA?.job).toBeUndefined();
+      expect("job" in (refreshedA ?? {})).toBe(false);
+      expect(refreshedA?.hp).toBe(140);
+      expect(refreshedA?.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    });
+
+    test("relearn with the same job keeps the fighter's in-map gear", async () => {
+      let current: Joined = {
+        name: "Warrior A",
+        look: LOOK,
+        level: 10,
+        exp: 0,
+        batch: 1,
+        spoils: {},
+        equipped: { sword: "steel-sword", helmet: "steel-helmet", body: null },
+        skills: [{ id: "dash", level: 1 }],
+        job: "warrior",
+        jobSkills: [],
+        jobSince: 900_000,
+      };
+      const { room, join, step, field } = setup({
+        joined: () => current,
+      });
+      await join("a");
+      expect(field().fighters.a.gear).toEqual({ sword: "steel-sword", helmet: "steel-helmet", body: null });
+
+      current = {
+        ...current,
+        equipped: { sword: "bronze-sword", helmet: null, body: "padded-tunic" },
+        skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }],
+      };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await room.message("a", JSON.stringify({ t: "skills" }));
+      expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
+      expect(field().fighters.a.gear).toEqual({ sword: "steel-sword", helmet: "steel-helmet", body: null });
+    });
+  });
 });

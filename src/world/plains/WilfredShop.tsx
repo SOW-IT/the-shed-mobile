@@ -34,7 +34,7 @@ const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "Th
 
 export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredTab; balance: number; itemStyle: (i: number) => object | null; onDone: (text: string) => void }) => {
   const mine = useQuery(api.plains.mine);
-  const { level, owned, worn } = fieldsOf(mine);
+  const { level, owned, worn, job } = fieldsOf(mine);
   const buyGear = useMutation(api.plains.buyGear);
   const sellGear = useMutation(api.plains.sellGear);
   const sellSpoils = useMutation(api.plains.sellSpoils);
@@ -237,7 +237,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     const slot = GEAR[id].slot;
     if (worn[slot] === id) return <Text style={styles.equipped}>Equipped</Text>;
     if (ownedCount(owned, id) > 0) {
-      const ready = canEquip(id, level);
+      const ready = canEquip(id, level, job);
       return (
         <TapBox
           onPress={() => {

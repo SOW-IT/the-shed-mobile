@@ -2,9 +2,10 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, gainExp, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
-import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearSlot } from "../shared/plainsGear";
+import { canEquip, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
+import { JOB_MIN_LEVEL, JOB_RESET_COINS, jobOf, JOBS, learnedJobSkillsOf, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
-import { hpNow, hpToKeep } from "../shared/plainsFountain";
+import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { WILFRED } from "../shared/world";
@@ -18,6 +19,7 @@ import { worldLookValidator } from "./worldData";
 
 const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
 const skillsShown = v.array(v.object({ id: v.string(), level: v.number() }));
+const jobValidator = v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"));
 const equippedShown = v.object({ sword: v.string(), helmet: v.union(v.string(), v.null()), body: v.union(v.string(), v.null()) });
 const shown = v.object({
   level: v.number(),
@@ -31,7 +33,22 @@ const shown = v.object({
   hp: v.optional(v.number()),
   restSince: v.optional(v.number()),
   skills: v.optional(skillsShown),
+  job: v.optional(jobValidator),
+  jobSkills: v.optional(skillsShown),
+  jobSince: v.optional(v.number()),
 });
+
+type JobFields = { job?: Job; jobSkills?: LearnedJobSkills; jobSince?: number };
+
+const jobFieldsOf = (row: Pick<Doc<"plainsProfiles">, "job" | "jobSkills" | "jobSince"> | null | undefined): JobFields => {
+  const job = jobOf(row?.job);
+  if (!job) return {};
+  return {
+    job,
+    jobSkills: learnedJobSkillsOf(row?.jobSkills, job),
+    ...(row?.jobSince === undefined ? {} : { jobSince: row.jobSince }),
+  };
+};
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 
@@ -43,7 +60,16 @@ const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
 export const fighterCard = query({
   args: { fighter: v.string() },
   returns: v.union(
-    v.object({ memberId: v.id("worldMembers"), level: v.number(), kills: v.number(), questsDone: v.number(), skills: skillsShown }),
+    v.object({
+      memberId: v.id("worldMembers"),
+      level: v.number(),
+      kills: v.number(),
+      questsDone: v.number(),
+      skills: skillsShown,
+      job: v.optional(jobValidator),
+      jobSkills: v.optional(skillsShown),
+      jobSince: v.optional(v.number()),
+    }),
     v.null(),
   ),
   handler: async (ctx, { fighter }) => {
@@ -57,7 +83,7 @@ export const fighterCard = query({
     const row = await profileOf(ctx, theirEmail);
     const level = row ? settledProgress(row).level : FRESH.level;
     const questsDone = Object.values(row?.quests ?? {}).filter((quest) => quest.doneAt !== undefined).length;
-    return { memberId: them._id, level, kills: row?.kills ?? 0, questsDone, skills: learnedOf(row?.skills) };
+    return { memberId: them._id, level, kills: row?.kills ?? 0, questsDone, skills: learnedOf(row?.skills), ...jobFieldsOf(row) };
   },
 });
 
@@ -75,11 +101,13 @@ export const mine = query({
     if (!email) return null;
     const row = await profileOf(ctx, email);
     const quests: Record<string, QuestState> = row?.quests ?? {};
-    if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {}, skills: [] };
+    if (!row) return { ...FRESH, quests, gear: {}, equipped: equippedFor(undefined, FRESH.level), potions: {}, skills: [], ...jobFieldsOf(null) };
     const gear = row.gear ?? {};
     const { level, exp } = settledProgress(row);
     const sameLevel = level === row.level;
-    return { level, exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, level, gear), potions: potionsOf(row.potions), skills: learnedOf(row.skills),
+    const job = jobOf(row.job);
+    return { level, exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, level, gear, job), potions: potionsOf(row.potions), skills: learnedOf(row.skills),
+      ...jobFieldsOf(row),
       ...(row.hp === undefined || !sameLevel ? {} : { hp: row.hp }),
       ...(row.restSince === undefined || !sameLevel ? {} : { restSince: row.restSince }) };
   },
@@ -115,7 +143,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
   const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt);
-  const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(after.level));
+  const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(after.level, jobOf(saved.job)));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
   const kept = stale ? {} : claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
   const next = {
@@ -223,6 +251,9 @@ const joinedFields = {
   potions: v.record(v.string(), v.number()),
   hp: v.number(),
   skills: skillsShown,
+  job: v.optional(jobValidator),
+  jobSkills: v.optional(skillsShown),
+  jobSince: v.optional(v.number()),
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
 };
@@ -235,9 +266,10 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   if (!member || member.place !== map) return null;
   const row = await profileOf(ctx, email);
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
-  const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
-  const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), now) : maxHp(progress.level);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
+  const job = jobOf(row?.job);
+  const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
+  const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level, job), now) : maxHp(progress.level, job);
+  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
 };
 
 export const joinFor = internalQuery({
@@ -319,7 +351,7 @@ export const admitFor = internalMutation({
 
 const traded = v.object({ balance: v.number(), coins: v.number() });
 
-const wornIn = (row: Doc<"plainsProfiles">): Equipped => equippedFor(row.equipped, settledProgress(row).level, row.gear ?? {});
+const wornIn = (row: Doc<"plainsProfiles">): Equipped => equippedFor(row.equipped, settledProgress(row).level, row.gear ?? {}, jobOf(row.job));
 
 export const buyGear = mutation({
   args: { item: v.string() },
@@ -406,8 +438,11 @@ export const equip = mutation({
     const wanted = item ?? (slot === "sword" ? STARTER_SWORD : null);
     if (wanted !== null) {
       if (!isGearId(wanted) || GEAR[wanted].slot !== slot) throw new ConvexError("That doesn't go there.");
+      const spec: GearSpec = GEAR[wanted];
       if (ownedCount(gear, wanted) < 1) throw new ConvexError("You don't have that.");
-      if (!canEquip(wanted, settledProgress(row).level)) throw new ConvexError(`Lv. ${GEAR[wanted].level} to equip.`);
+      const level = settledProgress(row).level;
+      if (level < spec.level) throw new ConvexError(`Lv. ${spec.level} to equip.`);
+      if (!canEquip(wanted, level, jobOf(row.job))) throw new ConvexError(spec.job ? `Only ${JOBS[spec.job].name}s can equip that.` : "You can't equip that.");
     }
     const next: Record<GearSlot, string | null> = { ...worn, [slot]: wanted };
     await ctx.db.patch("plainsProfiles", row._id, {
@@ -438,5 +473,69 @@ export const buyPotions = mutation({
     await ctx.db.patch("plainsProfiles", row._id, { potions: { ...held, [potion]: total } });
     await ctx.db.insert("coinLedger", { email: me.email, delta: -price, kind: "potion-buy", item: potion, at: now });
     return { balance, coins: -price, held: total };
+  },
+});
+
+export const equippedAfterJobReset = (
+  equipped: Doc<"plainsProfiles">["equipped"],
+  owned: Partial<Record<string, number>> | undefined,
+  level: number,
+  catalogue: GearCatalogue = GEAR,
+): Doc<"plainsProfiles">["equipped"] => {
+  if (equipped === undefined) return undefined;
+  const next = equippedFor(equipped, level, owned ?? {}, undefined, catalogue);
+  return {
+    sword: next.sword,
+    ...(next.helmet ? { helmet: next.helmet } : {}),
+    ...(next.body ? { body: next.body } : {}),
+  };
+};
+
+export const setJobFor = internalMutation({
+  args: { email: v.string(), job: jobValidator },
+  returns: v.object({ job: jobValidator, jobSince: v.number() }),
+  handler: async (ctx, { email, job }) => {
+    const normalized = email.toLowerCase();
+    const row = await profileOf(ctx, normalized);
+    const level = row ? settledProgress(row).level : FRESH.level;
+    if (!row || level < JOB_MIN_LEVEL) throw new ConvexError(`Reach Lv. ${JOB_MIN_LEVEL} to choose a job.`);
+    if (jobOf(row.job) !== undefined) throw new ConvexError("You already have a job.");
+    const now = Date.now();
+    const hpPatch = level === row.level ? restForCap(row, maxHp(row.level), maxHp(level, job), now) : { hp: undefined, restSince: undefined };
+    await ctx.db.patch("plainsProfiles", row._id, {
+      job,
+      jobSkills: [],
+      jobSince: now,
+      ...hpPatch,
+    });
+    return { job, jobSince: now };
+  },
+});
+
+export const resetJob = mutation({
+  args: {},
+  returns: traded,
+  handler: async (ctx) => {
+    const me = await atWilfred(ctx);
+    const row = await profileOf(ctx, me.email);
+    const currentJob = jobOf(row?.job);
+    if (!row || !currentJob) throw new ConvexError("You don't have a job to reset.");
+    const now = Date.now();
+    const wallet = await ensureWallet(ctx, me.email, now);
+    if (wallet.balance < JOB_RESET_COINS) throw new ConvexError(`You need ${JOB_RESET_COINS - wallet.balance} more coins.`);
+    const balance = wallet.balance - JOB_RESET_COINS;
+    const level = settledProgress(row).level;
+    const nextEquipped = equippedAfterJobReset(row.equipped, row.gear, level);
+    const hpPatch = level === row.level ? restForCap(row, maxHp(row.level, currentJob), maxHp(level), now) : { hp: undefined, restSince: undefined };
+    await ctx.db.patch("worldWallets", wallet._id, { balance });
+    await ctx.db.patch("plainsProfiles", row._id, {
+      job: undefined,
+      jobSkills: undefined,
+      jobSince: undefined,
+      ...(nextEquipped === undefined ? {} : { equipped: nextEquipped }),
+      ...hpPatch,
+    });
+    await ctx.db.insert("coinLedger", { email: me.email, delta: -JOB_RESET_COINS, kind: "job-reset", item: currentJob, at: now });
+    return { balance, coins: -JOB_RESET_COINS };
   },
 });

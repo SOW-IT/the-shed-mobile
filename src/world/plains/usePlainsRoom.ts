@@ -11,7 +11,7 @@ import {
   HEAVY_HIT_MS,
   HEAVY_MS,
   HEAVY_KNOCKBACK,
-  HIT_AT_MS,
+  hitAtMs,
   HIT_STOP_MS,
   KNOCKBACK,
   knockFor,
@@ -26,7 +26,7 @@ import {
   skillAim,
   portalAt,
   spawning,
-  SWING_MS,
+  swingMs,
   TOUCH_RANGE,
   type Cast,
   type FieldEvent,
@@ -364,12 +364,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const newest = latest.fighters.find((f) => f.id === you);
       if (!seenMe || !newest) return;
       const now = serverNow;
+      const myJob = seenMe.job;
+      const swingDuration = swingMs(myJob);
+      const hitAt = hitAtMs(myJob);
       const castingNow = localCharge !== null || (localCast !== null && now < localCast.at + castLasts(localCast.skill));
       const heavyNow = localCast !== null && localCast.skill === "heavy" && now < localCast.at + HEAVY_MS ? localCast : null;
       const pressedAt = pressRef.current;
       const press: Press | null = pressedAt === null || castingNow || stalled ? null : { id: pressedAt, ago: local - pressedAt };
-      localSwing = nextLocalSwing(localSwing, sentAttack.current && !castingNow, seenMe.dead, now, press);
-      const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now);
+      localSwing = nextLocalSwing(localSwing, sentAttack.current && !castingNow, seenMe.dead, now, press, swingDuration);
+      const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now, swingDuration);
       if (!own) own = startOwn(newest, local);
       if (heardAt !== latest.at) {
         own = heardOwn(own, newest, latestAck ?? latest.at - shownAhead - roundTrip(), local);
@@ -378,7 +381,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
       // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
-      own = moveOwn(own, { stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + SWING_MS) || localCharge !== null || heavyNow !== null }, local);
+      own = moveOwn(own, { stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || heavyNow !== null, job: myJob }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -418,7 +421,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         ? null
         : castNow
           ? { key: `${castNow.skill}:${castNow.at}`, heading: castNow.heading }
-          : swingAt !== null && now < swingAt + SWING_MS
+          : swingAt !== null && now < swingAt + swingDuration
             ? { key: `swing:${swingAt}` }
             : null;
       const faced = nextAttackFacing(attackFacing, activeAttack, lockHeading, seenMe.dead ? shown.heading : own.heading);
@@ -431,7 +434,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (asking && local - asking.at > DRINK_WAIT_MS) drinkRef.current = null;
       const sipping = drinkRef.current;
       const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
-      hpRef.current = { hp, top: maxHp(shown.level), dead: shown.dead };
+      hpRef.current = { hp, top: maxHp(shown.level, shown.job), dead: shown.dead };
       const shownCast = castNow ? { skill: castNow.skill, at: castNow.at, heading: castNow.heading } : null;
       const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge };
       const held = heldRef.current;
@@ -469,7 +472,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           put(ws0, { t: "skill", skill: "pierce", phase: "release", aim, ...timing(), at: Date.now() });
           continue;
         }
-        const swingBusy = localSwing.at !== null && now < localSwing.at + HIT_AT_MS;
+        const swingBusy = localSwing.at !== null && now < localSwing.at + hitAt;
         const castBusy = localCast !== null && now < localCast.at + castLasts(localCast.skill);
         if (swingBusy || castBusy || localCharge !== null) {
           kept.push(ask);
@@ -495,7 +498,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) localCast = { ...localCast, landed: true };
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const swingStart = localSwing.at;
-      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + HIT_AT_MS) {
+      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
         // The impact frame: whatever the room has said about this swing is shown now (the held events below); if it
         // hasn't said yet, the swing shows nothing until it does.
         landedSwing = swingStart;

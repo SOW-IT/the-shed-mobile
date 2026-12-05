@@ -1,4 +1,5 @@
 import { BARE, defenceOf, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
+import { critChanceOf, critMultiplierOf, hpMultiplier, swingSpeedOf, walkMultiplier, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { cooldownOf, damageShare, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 import { WALK_SPEED } from "./world";
@@ -16,11 +17,14 @@ export const MAX_LEVEL = 15;
 const EXP_BASE = 80;
 const EXP_GROWTH = 1.44;
 export const expToNext = (level: number) => (level >= MAX_LEVEL ? 0 : Math.round(EXP_BASE * EXP_GROWTH ** (Math.max(1, level) - 1)));
-export const maxHp = (level: number) => 50 + 10 * (level - 1);
+export const maxHp = (level: number, job?: Job) => Math.round((50 + 10 * (level - 1)) * hpMultiplier(job));
 
 export const SWING_MS = 800;
 export const HIT_AT_MS = 350;
 export const SWORD_REACH = 1.5;
+export const swingMs = (job?: Job) => (job ? Math.round(SWING_MS / swingSpeedOf(job)) : SWING_MS);
+export const hitAtMs = (job?: Job) => (job ? Math.round(HIT_AT_MS / swingSpeedOf(job)) : HIT_AT_MS);
+export const walkSpeed = (job?: Job) => WALK_SPEED * walkMultiplier(job);
 
 export const BUMP_GUARD_MS = 1000;
 export const KNOCKBACK = 1;
@@ -378,6 +382,8 @@ export type Fighter = {
   rewind: number;
   lead: number;
   skills: Learned;
+  job?: Job;
+  jobSkills?: LearnedJobSkills;
   readyAt: Partial<Record<SkillId, number>>;
   cast: Cast | null;
   charging: number | null;
@@ -413,7 +419,7 @@ export type Monster = {
 };
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: SkillId; left?: number }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: SkillId; left?: number; crit?: boolean }
   | { kind: "cast"; fighter: string; skill: SkillId; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null }
   | { kind: "fizzle"; fighter: string; skill: SkillId }
   | { kind: "miss"; fighter: string }
@@ -496,7 +502,7 @@ const hashShare = (text: string) => {
 
 const rollBetween = (share: number, low: number, high: number) => low + Math.floor(share * (high - low + 1));
 
-type Armed = { gear?: unknown };
+type Armed = { gear?: unknown; job?: Job };
 
 /**
  * One sword roll, for a swing (share 1) and for each skill (its share), so
@@ -509,7 +515,18 @@ const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pic
   return Math.max(1, Math.round(roll * share * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
 };
 
-export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => weaponRoll(fighter, monster, "sword", 1);
+export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job }, monster: Pick<Monster, "id" | "hp">, prefix: string) => {
+  const chance = critChanceOf(fighter.job);
+  return chance > 0 && hashShare(`crit:${prefix}:${fighter.id}:${monster.id}:${monster.hp}`) < chance;
+};
+
+const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number) => {
+  const base = weaponRoll(fighter, monster, prefix, share);
+  const crit = isCrit(fighter, monster, prefix);
+  return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit };
+};
+
+export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => weaponHit(fighter, monster, "sword", 1).damage;
 
 export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
@@ -518,7 +535,7 @@ export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed,
 };
 
 export const skillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, skill: SkillId, level: number) =>
-  weaponRoll(fighter, monster, skill, damageShare(skill, level));
+  weaponHit(fighter, monster, skill, damageShare(skill, level)).damage;
 
 export const castLasts = (skill: SkillId) => (skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
 
@@ -574,7 +591,7 @@ export const pierceTarget = <M extends Targetable>(now: number, from: Spot, head
 export const skillBusy = (f: Pick<Fighter, "cast" | "charging" | "swingAt" | "swingLanded">, now: number) =>
   (f.cast !== null && now < f.cast.at + castLasts(f.cast.skill)) || f.charging !== null || (f.swingAt !== null && !f.swingLanded);
 
-export const newFighter = (id: string, progress: Progress, at: Spot, now: number, gear: Equipped = BARE, potions: Potions = {}, skills: Learned = []): Fighter => ({
+export const newFighter = (id: string, progress: Progress, at: Spot, now: number, gear: Equipped = BARE, potions: Potions = {}, skills: Learned = [], job?: Job, jobSkills: LearnedJobSkills = []): Fighter => ({
   id,
   x: at.x,
   z: at.z,
@@ -582,7 +599,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   walking: false,
   level: progress.level,
   exp: progress.exp,
-  hp: maxHp(progress.level),
+  hp: maxHp(progress.level, job),
   input: { stick: null, walkTo: null, attack: false },
   swingAt: null,
   swingLanded: false,
@@ -609,6 +626,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   rewind: 0,
   lead: 0,
   skills,
+  ...(job ? { job, jobSkills } : {}),
   readyAt: {},
   cast: null,
   charging: null,
@@ -730,6 +748,21 @@ export const setSkills = (field: Field, id: string, skills: Learned) => {
   if (f) f.skills = skills;
 };
 
+export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills: LearnedJobSkills = [], gear?: Equipped) => {
+  const f = field.fighters[id];
+  if (!f) return;
+  if (job) {
+    f.job = job;
+    f.jobSkills = jobSkills;
+  } else {
+    delete f.job;
+    delete f.jobSkills;
+  }
+  if (gear) f.gear = { ...gear };
+  const cap = maxHp(f.level, f.job);
+  if (!f.dead && f.hp > cap) f.hp = cap;
+};
+
 export const setAutoLock = (field: Field, id: string, on: boolean) => {
   const f = field.fighters[id];
   if (f) f.autoLock = on;
@@ -806,11 +839,11 @@ const slide = (thing: { x: number; z: number; push: Push | null }, dt: number) =
   return true;
 };
 
-export const walkStep = (at: Spot, stick: Spot, dt: number): Spot | null => {
+export const walkStep = (at: Spot, stick: Spot, dt: number, job?: Job): Spot | null => {
   const tilt = Math.hypot(stick.x, stick.z);
   const push = Math.min(1, tilt);
   if (push <= STICK_DEAD_ZONE) return null;
-  const step = (push * WALK_SPEED * dt) / tilt;
+  const step = (push * walkSpeed(job) * dt) / tilt;
   return inBounds({ x: at.x + stick.x * step, z: at.z + stick.z * step });
 };
 
@@ -828,7 +861,7 @@ const moveFighter = (f: Fighter, dt: number) => {
     if (held === null && stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
   }
-  const walked = stick ? walkStep(f, stick, dt) : null;
+  const walked = stick ? walkStep(f, stick, dt, f.job) : null;
   if (stick && walked) {
     f.input.walkTo = null;
     if (held === null) f.heading = Math.atan2(stick.x, stick.z);
@@ -838,7 +871,7 @@ const moveFighter = (f: Fighter, dt: number) => {
     return;
   }
   if (walkTo) {
-    const arrived = moveToward(f, inBounds(walkTo), WALK_SPEED * dt);
+    const arrived = moveToward(f, inBounds(walkTo), walkSpeed(f.job) * dt);
     if (held !== null) f.heading = held;
     f.walking = !arrived;
     if (arrived) f.input.walkTo = null;
@@ -951,12 +984,12 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
   f.exp = next.exp;
   if (next.levels > 0) {
     f.level = next.level;
-    f.hp = maxHp(f.level);
+    f.hp = maxHp(f.level, f.job);
     events.push({ kind: "level", fighter: f.id, level: f.level });
   }
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, damage: number, push: Push, events: FieldEvent[], skill?: SkillId) => {
+const strike = (field: Field, f: Fighter, target: Monster, damage: number, push: Push, events: FieldEvent[], skill?: SkillId, crit = false) => {
   const spec = MONSTERS[target.kind];
   target.hp -= damage;
   target.hitAt = field.now;
@@ -967,7 +1000,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   target.chasing = f.id;
   target.farSince = null;
   target.wanderTo = null;
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp) });
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}) });
   if (target.hp > 0) return;
   const living = (id: string) => field.fighters[id]?.dead === false;
   const exp = shareExp(target, living);
@@ -1003,14 +1036,16 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
     return;
   }
   const seenAt = rewind > 0 ? monsterAt(field, target, field.now - rewind) : target;
-  strike(field, f, target, swordRoll(f, target), knockFor(aimer, seenAt, aimer.heading, HIT_KNOCKBACK, HIT_STOP_MS), events);
+  const { damage, crit } = weaponHit(f, target, "sword", 1);
+  strike(field, f, target, damage, knockFor(aimer, seenAt, aimer.heading, HIT_KNOCKBACK, HIT_STOP_MS), events, undefined, crit);
 };
 
 const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) => {
   const seen = seenBy(field, f, ledRewind(f));
   for (const hit of heavyTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen)) {
     if (!field.monsters.includes(hit.real)) continue;
-    strike(field, f, hit.real, skillRoll(f, hit.real, "heavy", cast.level), knockFor(f, hit, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS), events, "heavy");
+    const { damage, crit } = weaponHit(f, hit.real, "heavy", damageShare("heavy", cast.level));
+    strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS), events, "heavy", crit);
   }
 };
 
@@ -1044,7 +1079,10 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk, level: number, events
   f.push = lungePush(heading, distance);
   f.lungedAt = at;
   events.push({ kind: "cast", fighter: f.id, skill: "pierce", at, ...from, heading, to: pushEnd(from, f.push), target: target?.id ?? null });
-  if (target) strike(field, f, target.real, skillRoll(f, target.real, "pierce", level), knockFor(from, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)), events, "pierce");
+  if (target) {
+    const { damage, crit } = weaponHit(f, target.real, "pierce", damageShare("pierce", level));
+    strike(field, f, target.real, damage, knockFor(from, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)), events, "pierce", crit);
+  }
 };
 
 const castOk = (f: Fighter, ask: CastAsk, now: number) => {
@@ -1088,7 +1126,8 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
 
 const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.dead) return;
-  if (f.swingAt !== null && field.now - f.swingAt >= SWING_MS) {
+  const duration = swingMs(f.job);
+  if (f.swingAt !== null && field.now - f.swingAt >= duration) {
     f.swingAt = null;
     if (f.cast === null) releaseFacingHold(f);
   }
@@ -1100,10 +1139,10 @@ const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
     f.swingLanded = false;
     f.swingFrom = swingFromAim(field, f);
     f.facingHold = f.lockedOn !== null ? f.heading : null;
-    f.nextSwingAt = field.now + SWING_MS;
+    f.nextSwingAt = field.now + duration;
   }
   if (f.swingAt === null) return;
-  if (!f.swingLanded && field.now - f.swingAt >= HIT_AT_MS - f.lead) {
+  if (!f.swingLanded && field.now - f.swingAt >= hitAtMs(f.job) - f.lead) {
     f.swingLanded = true;
     landSwing(field, f, events);
   }
@@ -1116,7 +1155,7 @@ const drink = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const held = f.potions[potion] ?? 0;
   const spec = POTIONS[potion];
   if (held < 1 || spec.restores !== "hp") return;
-  const healed = Math.min(spec.amount, maxHp(f.level) - f.hp);
+  const healed = Math.min(spec.amount, maxHp(f.level, f.job) - f.hp);
   if (healed <= 0) return;
   f.hp += healed;
   f.potions = afterDrinking(f.potions, { [potion]: 1 });

@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, cooldownOf, learnedOf, pointsLeft, skillLevel, SKILLS, slotsOf, type SkillId } from "@shared/plainsSkills";
-import { atSignpost, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, KNOCK_MS, PIERCE_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, KNOCK_MS, PIERCE_MS, settledProgress, isPlainsMap, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, SPAWN_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { jobOf } from "@shared/plainsJobs";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
@@ -160,6 +161,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const { frames, setStick, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
   const myLevel = useFrame(frames, (view) => view?.me.level ?? null);
+  const myJob = useFrame(frames, (view) => view?.me.job) ?? jobOf(progress?.job);
   const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
   const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
   const bag = useFrame(frames, (view) => view?.bag ?? 0);
@@ -532,7 +534,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
   const level = myLevel ?? 1;
   const redPotions = potions?.[RED_POTION] ?? 0;
-  const topHp = maxHp(level);
+  const topHp = maxHp(level, myJob);
   const need = expToNext(level);
 
   return (
@@ -661,7 +663,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           accessibilityLabel="Attack"
           onAccessibilityTap={() => {
             setAttack(true);
-            setTimeout(() => setAttack(false), SWING_MS);
+            setTimeout(() => setAttack(false), swingMs(myJob));
           }}
           testID="plains-attack"
         >
@@ -1105,7 +1107,7 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
 type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null };
 
 const artClock = (fighter: SeenFighter, now: number) => {
-  const swinging = fighter.swingAt !== null && now < fighter.swingAt + SWING_MS;
+  const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
   const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + HEAVY_MS;
   const charging = fighter.charging !== null && fighter.charging !== undefined;
   return fighter.dead || fighter.walking || swinging || casting || charging || now < fighter.guardUntil ? now : SETTLED;
@@ -1123,6 +1125,7 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.guardUntil === b.fighter.guardUntil &&
   a.fighter.charging === b.fighter.charging &&
   a.fighter.gear === b.fighter.gear &&
+  a.fighter.job === b.fighter.job &&
   a.fighter.cast?.at === b.fighter.cast?.at &&
   a.fighter.cast?.skill === b.fighter.cast?.skill &&
   a.fighter.cast?.heading === b.fighter.cast?.heading;
@@ -1151,7 +1154,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const pierce = fighter.cast && fighter.cast.skill === "pierce" && now < fighter.cast.at + PIERCE_MS ? fighter.cast : null;
   const swingAt = heavy ? heavy.at : pierce ? null : fighter.swingAt;
   const side = Math.sin(pierce ? pierce.heading : fighter.heading) < -0.2 ? -1 : 1;
-  const swing = swingAt === null ? null : Math.min(1, (now - swingAt) / (heavy ? HEAVY_MS : SWING_MS));
+  const swing = swingAt === null ? null : Math.min(1, (now - swingAt) / (heavy ? HEAVY_MS : swingMs(fighter.job)));
   const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
   const aimNow = sweepAim(cam, { ...HERE, heading: fighter.heading });
   const anchored = anchor !== null && anchor.swingAt === swingAt ? anchor : null;

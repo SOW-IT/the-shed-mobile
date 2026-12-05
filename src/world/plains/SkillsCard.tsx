@@ -4,7 +4,8 @@ import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
-import { allMaxed, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, skillPoints, SKILLS, slotsOf, SLOT_KEYS, type SkillId } from "@shared/plainsSkills";
+import { beginnerPoints, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, SKILLS, slotsOf, SLOT_KEYS, type SkillId } from "@shared/plainsSkills";
+import { jobOf, jobPointsLeft, learnedJobSkillsOf } from "@shared/plainsJobs";
 import { settledProgress } from "@shared/plains";
 import { garden, hud } from "../palette";
 import { TapBox } from "./TapBox";
@@ -23,6 +24,8 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
   const learned = learnedOf(mine?.skills);
   const level = mine ? settledProgress(mine).level : 1;
   const left = pointsLeft(level, learned);
+  const job = jobOf(mine?.job);
+  const savedForJobs = jobPointsLeft(level, learnedJobSkillsOf(mine?.jobSkills, job));
   const slots = slotsOf(learned);
   const confirm = () => {
     if (!asking) return;
@@ -56,8 +59,8 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
         <View style={styles.points} testID="plains-skill-points">
           <Text style={styles.pointsBig}>{`${left} unassigned`}</Text>
           <Text style={styles.text}>
-            {allMaxed(learned) && left > 0 ? `${left} ${left === 1 ? "point" : "points"} saved for jobs. ` : ""}
-            {`Lv. ${level}: ${skillPoints(level)} skill ${skillPoints(level) === 1 ? "point" : "points"} in all, one a level.`}
+            {!job && savedForJobs > 0 ? `${savedForJobs} ${savedForJobs === 1 ? "point" : "points"} saved for jobs. ` : ""}
+            {`Lv. ${level}: ${beginnerPoints(level)} skill ${beginnerPoints(level) === 1 ? "point" : "points"} in all, one a level up to Lv. 10.`}
           </Text>
         </View>
         <ScrollView contentContainerStyle={styles.body}>

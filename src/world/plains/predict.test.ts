@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, TREE_TRUNK, TREES } from "../../../shared/plains";
+import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, TREES } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
 import { heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
@@ -185,6 +185,19 @@ describe("HP shown while a drink is on its way", () => {
     expect(hpWhileDrinking({ hp: 12, level: 1, dead: false }, "red-potion")).toBe(42);
     expect(hpWhileDrinking({ hp: 12, level: 1, dead: false }, null)).toBe(12);
     expect(hpWhileDrinking({ hp: 0, level: 1, dead: true }, "red-potion")).toBe(0);
+    expect(hpWhileDrinking({ hp: 160, level: 10, dead: false, job: "warrior" }, "red-potion")).toBe(175);
+    expect(hpWhileDrinking({ hp: 100, level: 10, dead: false, job: "mage" }, "red-potion")).toBe(112);
+  });
+
+  test("rogue prediction matches 15% faster walk and 30% faster swing duration", () => {
+    const plain = moveOwn(startOwn(fighter(), 0), { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, 100);
+    const rogue = moveOwn(startOwn(fighter(), 0), { stick: { x: 1, z: 0 }, walkTo: null, swinging: false, job: "rogue" }, 100);
+    expect(rogue.x / plain.x).toBeCloseTo(1.15, 5);
+    const rogueSwing = swingMs("rogue");
+    const first = nextLocalSwing({ at: null, lastEnd: 0 }, true, false, 1000, null, rogueSwing);
+    expect(shownSwingAt(first, null, 1000 + rogueSwing - 1, rogueSwing)).toBe(1000);
+    expect(shownSwingAt(first, null, 1000 + rogueSwing, rogueSwing)).toBeNull();
+    expect(nextLocalSwing(first, true, false, 1000 + rogueSwing, null, rogueSwing).at).toBe(1000 + rogueSwing);
   });
 });
 
