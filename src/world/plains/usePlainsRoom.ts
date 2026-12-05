@@ -6,6 +6,7 @@ import { appVersion } from "@/hooks/useReportAppVersion";
 import { newFrames, type Frames } from "./frames";
 import {
   AWAY_MS,
+  basicTargets,
   BUMP_GUARD_MS,
   castKnockback,
   castLasts,
@@ -14,6 +15,7 @@ import {
   dashPush,
   HEAVY_HIT_MS,
   HEAVY_MS,
+  heavyTargets,
   hitAtMs,
   HIT_STOP_MS,
   jobMotion,
@@ -68,6 +70,8 @@ const ROUND_TRIPS = 5;
 const DRINK_WAIT_MS = 1000;
 /** The longest a knockback is drawn here before the snapshots that carry it are: past this the snail goes back to where the room has it. */
 const STRIKE_KEEP_MS = 1000;
+/** How much longer than a round trip a guessed hit waits for the room's word before the snail goes back. */
+const ACK_SLACK_MS = 300;
 const DIM_MS = 250;
 const AWAIT_MS = 2000;
 const GONE_MS = 3000;
@@ -185,6 +189,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let snapshots: Snapshot[] = [];
     let ahead: number | null = null;
     let strikes = new Map<number, Strike>();
+    /** Hits this phone showed before the room said so: a basic attack (`skill` null), Heavy attack or Pierce. */
+    let guesses: { at: number; monster: number; skill: CastSkill | null }[] = [];
     // When each swing of yours passed its impact frame with no word from the room yet.
     let awaiting: number[] = [];
     // The snails as last drawn: a hit the room reports is played from where you see the snail.
@@ -264,16 +270,34 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const local = Date.now();
       const now = local + (shownAhead ?? ahead ?? 0);
       /**
-       * A hit the room reports knocks the snail back and flashes it here. Nothing else does: the phone used to play
-       * both for every swing of its own and take them back if the room disagreed, so a swing the room never made
-       * (a quick tap, a stalled link) still looked like a hit (Daniel, 5 Dec: "the hits don't register"). The room
-       * lands your swing early by your lag (`lead`), so its word is normally here by the impact frame.
+       * Your own swing, Heavy attack and Pierce knock the snail back here first, at the impact frame (Daniel, 4 Dec:
+       * "show the knockback on the client first"; #774 had made them wait for the room). The room's hit confirms
+       * the guess and flashes it from when it was shown; a miss or a fizzle sends the snail back to where the room
+       * has it. A hit with no guess (a class skill, or one the phone didn't see) knocks back and flashes now.
        */
       const land = (monster: number, push?: Push) => {
         if (stale) return;
         const target = lastShown.get(monster);
         if (target && aimFrom) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
         flashes.set(monster, { server: stamp, local: now, at: local });
+      };
+      /** True when this hit was guessed: it keeps the knockback already shown, now confirmed. */
+      const confirm = (monster: number, skill: CastSkill | null) => {
+        const guess = guesses.find((g) => g.monster === monster && g.skill === skill);
+        if (!guess) return false;
+        guesses = guesses.filter((g) => g !== guess);
+        if (stale) return true;
+        const strike = strikes.get(monster);
+        if (strike) strikes.set(monster, { ...strike, ackAt: stamp });
+        flashes.set(monster, { server: stamp, local: strike?.at ?? now, at: local });
+        return true;
+      };
+      const unpush = (skill: CastSkill | null) => {
+        for (const guess of guesses.filter((g) => g.skill === skill)) {
+          const strike = strikes.get(guess.monster);
+          if (strike && strike.ackAt === null) strikes.set(guess.monster, { ...strike, expires: 0 });
+        }
+        guesses = guesses.filter((g) => g.skill !== skill);
       };
       for (const event of events) {
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
@@ -283,16 +307,19 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const target = lastShown.get(event.monster);
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || event.skill === "twinstab" || event.skill === "rush";
+          if (confirm(event.monster, event.skill)) continue;
           if (!target || !aimFrom) land(event.monster);
           else land(event.monster, knockFor(aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS));
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
+          unpush(event.skill);
           if (localCast?.skill === event.skill) localCast = null;
           if (event.skill === "dodge") safeUntil = 0;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
           awaiting.shift();
-          if (event.kind === "hit") {
+          if (event.kind === "miss") unpush(null);
+          else if (!confirm(event.monster, null)) {
             land(event.monster);
             if (localSwing.at !== null) stopFrom = { swing: localSwing.at, at: now };
           }
@@ -410,6 +437,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
       for (const [monster, known] of hpKnown) if (shownAt >= known.at) hpKnown.delete(monster);
       awaiting = awaiting.filter((at) => local - at < AWAIT_MS);
+      guesses = guesses.filter((g) => local - g.at < AWAIT_MS);
       const behind = now - shownAt;
       const keep = new Map<number, SeenMonster>();
       for (const batch of heldBack) for (const m of batch.kept) if (!keep.has(m.id)) keep.set(m.id, m);
@@ -466,6 +494,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
+      const guess = (skill: CastSkill | null, target: SeenMonster, push: Push) => {
+        guesses = [...guesses.filter((g) => g.monster !== target.id || g.skill !== skill), { at: local, monster: target.id, skill }];
+        strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
+      };
       // While the room is quiet no cast starts, and a charge you let go of is dropped, not thrust.
       const asks = freshAsks(asksRef.current, Date.now()).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
       asksRef.current = [];
@@ -497,6 +529,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           }
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           localCast = { skill, at: now, heading, level, landed: true };
+          if (skill === "pierce") {
+            const { target, distance } = pierceTarget(now, me, heading, shownMonsters);
+            if (target) guess("pierce", target, knockFor(me, target, heading, castKnockback("pierce"), lungeMs(distance)));
+          }
           if (skill === "pierce" || skill === "twinstab") {
             const lunge = skill === "pierce" ? lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance) : jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters).push;
             if (lunge) own = pushOwn(own, lunge);
@@ -534,14 +570,21 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
       asksRef.current = [...kept, ...asksRef.current];
-      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) localCast = { ...localCast, landed: true };
+      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) {
+        localCast = { ...localCast, landed: true };
+        const cast = localCast;
+        if (cast.skill === "heavy") for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) guess("heavy", target, knockFor(me, target, cast.heading, castKnockback("heavy"), HIT_STOP_MS));
+      }
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const swingStart = localSwing.at;
       if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
-        // The impact frame: whatever the room has said about this swing is shown now (the held events below); if it
-        // hasn't said yet, the swing shows nothing until it does.
+        // The impact frame: the snails this swing reaches here are knocked back now, and whatever the room has said
+        // about it (the held events below) confirms them or sends them back.
         landedSwing = swingStart;
         awaiting = [...awaiting, local];
+        const { targets, knock } = basicTargets(now, me, shownMonsters, myJob);
+        for (const target of targets) guess(null, target, knockFor(me, target, me.heading, knock, HIT_STOP_MS));
+        if (targets.length > 0) stopFrom = { swing: swingStart, at: now };
       }
       const waiting = unlanded();
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at));
@@ -717,6 +760,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         snapshots = [];
         ahead = null;
         strikes = new Map();
+        guesses = [];
         awaiting = [];
         gone = new Map();
         flashes = new Map();
