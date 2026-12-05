@@ -47,6 +47,7 @@ import {
   weeklyMarkValidator,
   weeklySettingsFields,
 } from "./weeklyInsightsData";
+import { plainsHudValidator } from "./plainsHudData";
 
 export const approvalStatus = v.union(
   v.literal("PENDING"),
@@ -632,6 +633,7 @@ export default defineSchema({
         doneAt: v.optional(v.number()),
       }),
     ),
+    hud: v.optional(plainsHudValidator),
   }).index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind

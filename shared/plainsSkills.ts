@@ -1,5 +1,5 @@
 export const SKILL_MAX = 3;
-const SKILL_SLOTS = 4;
+export const SKILL_SLOTS = 4;
 export const SLOT_KEYS = ["q", "e", "r", "f"] as const;
 
 type Levels = readonly [number, number, number];

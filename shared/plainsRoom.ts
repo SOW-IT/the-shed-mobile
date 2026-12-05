@@ -54,7 +54,8 @@ import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./p
 import { isCastSkill, isJobSkillId, jobOf, jobSkillLevel, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
-import { learnedOf, type Learned } from "./plainsSkills";
+import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
+import { slotsFor, type Slots } from "./plainsHud";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
@@ -81,7 +82,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
 
@@ -141,13 +142,13 @@ export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null };
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills }
+  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   | { t: "teleport"; to: string; ok: boolean };
 
@@ -404,7 +405,7 @@ export class PlainsRoom<Conn> {
     const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, ...(job && supports(appVersion, "class-skills") ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job && supports(appVersion, "class-skills") ? { jobSkills } : {}) });
     this.start();
   }
 
@@ -434,7 +435,7 @@ export class PlainsRoom<Conn> {
     const jobChanged = fighter !== undefined && fighter.job !== job;
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, jobChanged && joined.equipped !== undefined ? gearSeen(joined.equipped) : undefined);
-    this.deps.send(conn, { t: "skills", skills, ...(job && supports(player.appVersion, "class-skills") ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(job && supports(player.appVersion, "class-skills") ? { jobSkills } : {}) });
   }
 
   private async claimQuest(conn: Conn, player: Player, raw: unknown) {

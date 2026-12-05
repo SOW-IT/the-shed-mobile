@@ -22,6 +22,7 @@ import {
   skillsOfJob,
   type CastSkill,
 } from "@shared/plainsJobs";
+import { slotsFor } from "@shared/plainsHud";
 import { settledProgress } from "@shared/plains";
 import { garden, hud } from "../palette";
 import { TapBox } from "./TapBox";
@@ -46,7 +47,7 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
   const job = jobOf(mine?.job);
   const jobLearned = learnedJobSkillsOf(mine?.jobSkills, job);
   const savedForJobs = jobPointsLeft(level, jobLearned);
-  const slots: CastSkill[] = job ? jobSlotsOf(jobLearned) : slotsOf(learned);
+  const slots: (CastSkill | null)[] = job ? jobSlotsOf(jobLearned) : slotsFor(learned, mine && "hud" in mine ? mine.hud : undefined);
   const unassigned = job ? savedForJobs : left;
   const rows: Row[] = job
     ? skillsOfJob(job).map((id) => ({ id, name: JOB_SKILL_TABLE[id].name, blurb: JOB_SKILL_TABLE[id].blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id), numbers: (rank) => jobSkillNumbers(id, rank) }))
