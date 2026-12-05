@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { DASH_DISTANCE, DASH_MS, PIERCE_DISTANCE } from "../../../shared/plains";
-import { wakeOf, type MovingTrail } from "./trailWake";
+import { blinkOf, wakeOf, type MovingTrail } from "./trailWake";
 
 test("a trail grows from where you started up to your back, never ahead of you (Daniel, 6 Dec)", () => {
   const skills: MovingTrail[] = ["dash", "pierce", "twinstab", "rush", "dodge", "rollshot"];
@@ -33,4 +33,12 @@ test("Pierce's trail stays short behind you", () => {
   expect(wake).not.toBeNull();
   expect(((wake?.head ?? 0) - (wake?.tail ?? 0)) * PIERCE_DISTANCE).toBeLessThanOrEqual(1.4 + 1e-9);
   expect(wake?.ghosts.every((g) => ((wake?.head ?? 0) - g.share) * PIERCE_DISTANCE <= 1.4 + 1e-9)).toBe(true);
+});
+
+test("Blink's rings show only from the blink to 380 ms after it, never before it starts", () => {
+  expect(blinkOf(-20)).toBeNull();
+  expect(blinkOf(0)).toEqual({ out: 0, inn: 0 });
+  expect(blinkOf(130)).toEqual({ out: 0.5, inn: 130 / 380 });
+  expect(blinkOf(380)).toEqual({ out: 1, inn: 1 });
+  expect(blinkOf(381)).toBeNull();
 });

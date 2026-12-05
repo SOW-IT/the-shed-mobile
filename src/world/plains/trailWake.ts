@@ -22,6 +22,10 @@ const TRAIL_GAP = 0.22;
 
 type Wake = { head: number; tail: number; ghosts: { share: number; fade: number }[] };
 
+const BLINK_MS = 380;
+
+export const blinkOf = (age: number) => (age < 0 || age > BLINK_MS ? null : { out: Math.min(1, age / 260), inn: Math.min(1, age / BLINK_MS) });
+
 export const trailMoveMs = (skill: MovingTrail, length: number) => Math.max(1, (length / TRAIL_PACE[skill].distance) * TRAIL_PACE[skill].ms);
 
 export const wakeOf = (skill: MovingTrail, length: number, age: number, ghosts: number): Wake | null => {

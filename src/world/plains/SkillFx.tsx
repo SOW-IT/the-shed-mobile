@@ -4,7 +4,7 @@ import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plai
 import { flatQuad } from "../Shapes";
 import { hud, plains as colours } from "../palette";
 import { TILT, type PlainsCamera } from "./plainsCamera";
-import { trailMoveMs, wakeOf } from "./trailWake";
+import { blinkOf, trailMoveMs, wakeOf } from "./trailWake";
 import type { TrailSkill } from "./usePlainsRoom";
 
 const TRAIL_COLOURS: Record<TrailSkill, { glow: string; core: string }> = {
@@ -19,16 +19,15 @@ const TRAIL_COLOURS: Record<TrailSkill, { glow: string; core: string }> = {
 
 export const TRAIL_MS = 800;
 const GHOSTS = 7;
-const BLINK_MS = 380;
 
 type Spot = { x: number; z: number };
 
 const lerp = (from: Spot, to: Spot, share: number) => ({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share });
 
 const BlinkRings = ({ cam, from, to, age }: { cam: PlainsCamera; from: Spot; to: Spot; age: number }) => {
-  if (age > BLINK_MS) return null;
-  const out = Math.min(1, age / 260);
-  const inn = Math.min(1, age / BLINK_MS);
+  const blink = blinkOf(age);
+  if (!blink) return null;
+  const { out, inn } = blink;
   const ring = (at: Spot, radius: number, width: number, colour: string, opacity: number, key: string) => {
     const centre = cam.project([at.x, 0.02, at.z]);
     const w = 2 * radius * cam.k;
