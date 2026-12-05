@@ -112,16 +112,20 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, then on to 15, where it stops", () => {
+  test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, 29,789 to 15, then on to 30, where it stops (Daniel, 5 Dec)", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
-    expect(MAX_LEVEL).toBe(15);
-    expect(bars).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130, 3067, 4416, 6360, 9158]);
+    expect(MAX_LEVEL).toBe(30);
+    expect(bars.slice(0, 14)).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130, 3067, 4416, 6360, 9158]);
+    expect(bars.slice(14)).toEqual([13188, 18990, 27346, 39378, 56704, 81654, 117582, 169318, 243817, 351097, 505580, 728035, 1048370, 1509653, 2173901]);
+    for (let i = 1; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(1.44, 2);
     expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(4658);
-    expect(bars.reduce((a, b) => a + b, 0)).toBe(29789);
-    expect(expToNext(15)).toBe(0);
+    expect(bars.slice(0, 14).reduce((a, b) => a + b, 0)).toBe(29789);
+    expect(expToNext(30)).toBe(0);
     expect(gainExp({ level: 1, exp: 0 }, 4658)).toEqual({ level: 10, exp: 0, levels: 9 });
-    expect(gainExp({ level: 1, exp: 0 }, 29789)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 14 });
-    expect(gainExp({ level: 15, exp: 0 }, 500)).toEqual({ level: 15, exp: 0, levels: 0 });
+    expect(gainExp({ level: 1, exp: 0 }, 29789)).toEqual({ level: 15, exp: 0, levels: 14 });
+    expect(gainExp({ level: 15, exp: 0 }, 13188 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
+    expect(gainExp({ level: 29, exp: 0 }, 2173901)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
+    expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 0, levels: 0 });
   });
 
   test("one batch can carry you over a level with the rest left over", () => {
@@ -135,8 +139,11 @@ describe("levels and EXP", () => {
     // The 4 Dec curve (Daniel: about 20% easier) moves someone up a level on what they already had, never down.
     expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 10, exp: 21 });
     expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
-    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 15, exp: 0 });
-    expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 18, exp: 31317 });
+    // Lv. 15 under the old cap saved no EXP, so the cap going up leaves them at 15 with an empty bar.
+    expect(settledProgress({ level: 15, exp: 0 })).toEqual({ level: 15, exp: 0 });
+    expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 20, exp: 5 });
+    expect(settledProgress({ level: 31, exp: 5 })).toEqual({ level: 30, exp: 0 });
     expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
   });
 

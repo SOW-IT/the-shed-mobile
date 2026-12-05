@@ -40,7 +40,8 @@ export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS 
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
-export const MAX_LEVEL = 15;
+/** Lv. 30 since Daniel, 5 Dec ("lvl cap is now 30"); the EXP curve carries on unchanged past 15. */
+export const MAX_LEVEL = 30;
 // 80 since Daniel, 4 Dec ("a bit easier (maybe overall 20% easier) to level up but still exponential"): every level needs 20% less EXP than at 100.
 const EXP_BASE = 80;
 const EXP_GROWTH = 1.44;

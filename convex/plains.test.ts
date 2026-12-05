@@ -591,6 +591,25 @@ describe("Wilfred Teh", () => {
     await expect(anna.mutation(api.plains.sellGear, { item: "leather-cap" })).rejects.toThrow(/Find Wilfred Teh/);
   });
 
+  test("with the cap at 30, a class equips its Lv. 20 and Lv. 30 weapons and armour at their levels (Daniel, 5 Dec)", async () => {
+    const { t, anna, setLevel } = await inGarden();
+    await reachLevel(t, ANNA, 19);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { job: "warrior", gear: { "knight-greatsword": 1, "champion-greatsword": 1, "gilded-helmet": 1, "runed-plate": 1 } });
+    });
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "knight-greatsword" })).rejects.toThrow(/Lv. 20 to equip/);
+    await setLevel(20);
+    expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "knight-greatsword" })).toMatchObject({ sword: "knight-greatsword" });
+    expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: "gilded-helmet" })).toMatchObject({ helmet: "gilded-helmet" });
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "champion-greatsword" })).rejects.toThrow(/Lv. 30 to equip/);
+    await expect(anna.mutation(api.plains.equip, { slot: "body", item: "runed-plate" })).rejects.toThrow(/Lv. 30 to equip/);
+    await setLevel(30);
+    expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "champion-greatsword" })).toMatchObject({ sword: "champion-greatsword" });
+    expect(await anna.mutation(api.plains.equip, { slot: "body", item: "runed-plate" })).toEqual({ sword: "champion-greatsword", helmet: "gilded-helmet", body: "runed-plate" });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, equipped: { sword: "champion-greatsword", body: "runed-plate" } });
+  });
+
   test("you equip a piece from the Bag at its level, anywhere but a map", async () => {
     const { anna, setLevel } = await inGarden();
     await anna.mutation(api.plains.buyGear, { item: "iron-helmet" });

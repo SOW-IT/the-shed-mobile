@@ -1,6 +1,7 @@
 ### Added
 
-- **The Plains: armour above Lv. 9.** Wilfred sells a Mithril helmet and plate at Lv. 12 and a Gilded helmet and plate at Lv. 15, each in its own colour.
+- **The Plains: armour above Lv. 9.** Wilfred sells Mithril helmets and plates at Lv. 15, Gilded ones at Lv. 20 and Runed ones at Lv. 30, each in its own colour.
+- **The Plains: level cap 30.** You can now level up to Lv. 30, and wear the Lv. 20 and Lv. 30 class weapons once you get there.
 
 ### Changed
 
