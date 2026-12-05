@@ -717,7 +717,24 @@ describe("Giant Snail in The Plains 3", () => {
       1_000_000,
     );
     expect(zeroCap.kills).toBe(0);
-    expect(zeroCap.killsBy).toEqual({});
+    expect(zeroCap.gained).toBe(0);
+    expect(zeroCap.killsBy).toEqual({ [GIANT_SNAIL_KIND]: 1 });
+
+    const zeroCapOrdinary = acceptClaim(
+      "plains3",
+      { ...saved, credit: 0.5 },
+      { batch: 3, exp: 30, kills: 3, killsBy: { stump: 2, [GIANT_SNAIL_KIND]: 1 }, spoils: { "red-snail-shell": 1 }, died: false },
+      1_000_000,
+    );
+    expect(zeroCapOrdinary).toMatchObject({ kills: 0, gained: 0, spoils: {}, killsBy: { [GIANT_SNAIL_KIND]: 1 } });
+
+    const bossClaimedWithoutKills = acceptClaim(
+      "plains3",
+      { ...saved, credit: 0 },
+      { batch: 3, exp: 0, kills: 0, killsBy: { [GIANT_SNAIL_KIND]: 2 }, spoils: {}, died: false },
+      1_000_000,
+    );
+    expect(bossClaimedWithoutKills.killsBy).toEqual({});
 
     const wrongMap = acceptClaim(
       "plains1",

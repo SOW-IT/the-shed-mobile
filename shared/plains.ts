@@ -1515,9 +1515,10 @@ const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kill
   let room = kills;
   for (const [kind, count] of entries) {
     if (!isMonsterKind(kind) || !lives.has(kind)) continue;
-    const taken = Math.max(0, Math.min(Math.floor(count ?? 0), room));
+    const claimed = Math.floor(count ?? 0);
+    const taken = Math.max(0, isBossKind(kind) ? Math.min(claimed, Math.floor(claim.kills), Math.max(room, 1)) : Math.min(claimed, room));
     if (taken > 0) counted[kind] = taken;
-    room -= taken;
+    room = Math.max(0, room - taken);
   }
   return counted;
 };

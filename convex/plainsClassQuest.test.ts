@@ -128,6 +128,25 @@ describe("class quest mutations", () => {
     expect(chosen.job).toBe("archer");
   });
 
+  test("a Giant Snail kill still counts for the class quest when kill credit has run out, with no EXP for it", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await seedLevel(t, ANNA, 10);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", ANNA)).unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { credit: 0, creditAt: Date.now() });
+    });
+    const userId = await userFor(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    await anna.mutation(api.plains.acceptClassQuest, { job: "archer" });
+    later(1000);
+    await recordGiantSnailKill(t, userId, 1, Date.now());
+    const row = await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", ANNA)).unique());
+    expect(row).toMatchObject({ exp: 0, kills: 0, classQuest: { killedAt: Date.now() } });
+    const chosen = await anna.mutation(api.plains.chooseClass, { job: "archer", appVersion: CLASS_MIN_APP_VERSION });
+    expect(chosen.job).toBe("archer");
+  });
+
   test("app version gate refuses older or missing versions with friendly message", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
