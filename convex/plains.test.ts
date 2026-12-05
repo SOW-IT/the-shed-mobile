@@ -966,7 +966,7 @@ describe("classes: setJobFor and resetJob", () => {
     await anna.mutation(api.world.travel, { to: "garden" });
     await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(/don't have a job/);
     await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "rogue" });
-    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(`You need ${JOB_RESET_COINS - 100} more coins.`);
+    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(`You need ${JOB_RESET_COINS - START_COINS} more coins.`);
   });
 
   test("equippedAfterJobReset strips class-only gear back to starter sword / empty slots and keeps shared gear", () => {
