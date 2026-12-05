@@ -235,7 +235,7 @@ export const StompDust = ({ cam, at, age, front }: { cam: PlainsCamera; at: Spot
         const angle = (n / STOMP_PUFFS) * Math.PI * 2 + 0.4;
         if (Math.cos(angle) >= 0 ? !front : front) return null;
         const centre = cam.project([at.x + Math.sin(angle) * reach, 0.05 + 0.2 * spread, at.z + Math.cos(angle) * reach]);
-        return <View key={n} style={[styles.dust, { left: centre.x - across / 2, top: centre.y - (across * 0.7) / 2, width: across, height: across * 0.7, borderRadius: across / 2, opacity: 0.9 * (1 - u * u) }]} />;
+        return <View key={n} style={[styles.dust, { left: centre.x - across / 2, top: centre.y - (across * 0.7) / 2, width: across, height: across * 0.7, borderRadius: across / 2, opacity: 0.7 * (1 - u * u) }]} />;
       })}
     </View>
   );
