@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  castKnockback,
   addFighter,
   advance,
   askCast,
@@ -22,6 +23,9 @@ import {
   type Monster,
 } from "./plains";
 import {
+  castCooldownOf,
+  castName,
+  isChargeSkill,
   atRank,
   canRaiseJobSkill,
   castLevelOf,
@@ -385,6 +389,17 @@ describe("Rogue skills", () => {
     }
   });
 
+  test("Twin Stab with nothing in reach lunges and stabs nothing", () => {
+    const field = classed("rogue", [{ id: "twinstab", level: 1 }]);
+    slimes(field, []);
+    askCast(field, "me", "twinstab", "charge", null);
+    run(field, 400);
+    askCast(field, "me", "twinstab", "release", { x: 0, z: 1 });
+    const events = run(field, 600);
+    expect(ofKind(events, "cast").map((c) => [c.skill, c.target])).toEqual([["twinstab", null]]);
+    expect(ofKind(events, "hit")).toHaveLength(0);
+  });
+
   test("Dodge sidesteps and no bump hurts you in its window, then they do again", () => {
     const field = classed("rogue", [{ id: "dodge", level: 1 }]);
     const me = field.fighters.me;
@@ -488,5 +503,21 @@ describe("cast motion matches on the phone and in the room", () => {
     expect(cast.to?.z).toBeCloseTo(-1.8, 5);
     expect(me.z).toBeCloseTo(-1.8, 5);
     expect(MONSTERS.slime.level).toBe(15);
+  });
+});
+
+describe("cast names, charging and knockback", () => {
+  test("class skills read from the class table and beginner skills from the beginner one", () => {
+    expect(castName("blink")).toBe(JOB_SKILL_TABLE.blink.name);
+    expect(castName("pierce")).toBe("Pierce");
+    expect(isChargeSkill("pierce")).toBe(true);
+    expect(isChargeSkill("cleave")).toBe(true);
+    expect(isChargeSkill("blink")).toBe(false);
+    expect(isChargeSkill("heavy")).toBe(false);
+    expect(castCooldownOf("twinclaw", 1)).toBe(6000);
+    expect(castCooldownOf("pierce", 1)).toBe(12000);
+    expect(castKnockback("twinclaw")).toBe(0.3);
+    expect(castKnockback("pierce")).toBe(1.2);
+    expect(castKnockback("heavy")).toBe(0.75);
   });
 });
