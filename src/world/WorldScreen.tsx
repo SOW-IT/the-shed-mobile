@@ -297,6 +297,7 @@ export const WorldScreen = ({
   crowdPreview = false,
   tablePreview = false,
   mahjongPreview,
+  plainsHudPreview = false,
 }: {
   /** `?preview=chat-older` / `chat-start`: the chat log scrolled back, for screenshots (ChatLog's `preview`). */
   chatPreview?: ChatPreview;
@@ -306,6 +307,7 @@ export const WorldScreen = ({
   tablePreview?: boolean;
   /** `mahjong-…`: a made-up mahjong table over the World (see mahjong/preview), until its ✕. */
   mahjongPreview?: string;
+  plainsHudPreview?: boolean;
   arrival?: { poke?: string; invite?: string };
   leaveAsked?: boolean;
   onStay: () => void;
@@ -2147,6 +2149,7 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
+          hudPreview={plainsHudPreview}
           onProfile={(memberId, name) => {
             setPerson(null);
             // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).
