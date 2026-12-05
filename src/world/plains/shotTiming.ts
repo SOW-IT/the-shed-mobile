@@ -17,17 +17,28 @@ const flies = (event: Shot, shooter: Shooter | undefined) => {
   return event.from !== undefined && shotOf(event.skill, shooter?.job) !== null;
 };
 
+type ShotCast = Shooter["cast"];
+
+const castLoose = (skill: CastSkill, cast: ShotCast, nth: number) => {
+  if (!cast || cast.skill !== skill || !isJobSkillId(skill)) return null;
+  const hits = jobSkillRow(skill).hitsAtMs ?? [];
+  return nth < hits.length ? cast.at + hits[nth] : null;
+};
+
 export const plannedLoose = (skill: CastSkill | undefined, shooter: Shooter | undefined, nth: number) => {
   if (!shooter) return null;
   if (skill === undefined) return shooter.swingAt === null ? null : shooter.swingAt + hitAtMs(shooter.job);
-  if (!shooter.cast || shooter.cast.skill !== skill || !isJobSkillId(skill)) return null;
-  const hits = jobSkillRow(skill).hitsAtMs ?? [];
-  return nth < hits.length ? shooter.cast.at + hits[nth] : null;
+  return castLoose(skill, shooter.cast, nth);
+};
+
+const ownWait = (skill: CastSkill | undefined, myCast: ShotCast, nth: number, arrived: number) => {
+  const loose = skill === undefined ? null : castLoose(skill, myCast, nth);
+  return loose === null ? 0 : Math.min(MAX_LEAD_MS, Math.max(0, Math.round(loose - arrived)));
 };
 
 export const looseAt = (planned: number | null, happened: number) => (planned === null ? happened : Math.min(happened + MAX_LEAD_MS, Math.max(happened, planned)));
 
-export const timeShots = (events: readonly FieldEvent[], shooters: readonly Shooter[], me: string, stamp: number, arrived: number, behind: number, volleys: Volleys) => {
+export const timeShots = (events: readonly FieldEvent[], shooters: readonly Shooter[], me: string, stamp: number, arrived: number, behind: number, volleys: Volleys, myCast: ShotCast = null) => {
   const timed = new Map<FieldEvent, ShotTime>();
   for (const event of events) {
     if (event.kind !== "hit" && event.kind !== "miss" && event.kind !== "shot") continue;
@@ -40,7 +51,7 @@ export const timeShots = (events: readonly FieldEvent[], shooters: readonly Shoo
     const nth = castAt === null ? 0 : was && was.castAt === castAt ? was.n + 1 : 0;
     if (castAt !== null) volleys.set(by, { castAt, n: nth });
     const happened = event.kind === "hit" ? event.at : stamp;
-    const wait = by === me ? 0 : Math.max(0, Math.round(looseAt(plannedLoose(skill, shooter, nth), happened) + behind - arrived));
+    const wait = by === me ? ownWait(skill, myCast, nth, arrived) : Math.max(0, Math.round(looseAt(plannedLoose(skill, shooter, nth), happened) + behind - arrived));
     timed.set(event, { wait, nth });
   }
   return timed;

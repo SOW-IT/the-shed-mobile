@@ -43,6 +43,24 @@ describe("another player's arrow leaves with their bow's loose, as drawn behind 
     expect(late.get(two)).toEqual({ wait: lead - 20 + behind, nth: 1 });
   });
 
+  test("your own skill arrows wait for your bow's loose on this phone, at most the lead; your basic arrows don't", () => {
+    const volleys: Volleys = new Map();
+    const [first, second] = JOB_SKILL_TABLE.doubleshot.hitsAtMs;
+    const roomCast = 10_000;
+    const myCast = { skill: "doubleshot" as const, at: 10_200, heading: 0 };
+    const shot = (at: number): FieldEvent => ({ kind: "hit", monster: 1, by: "me", damage: 5, x: 3, z: 0, at, from: { x: 0, z: 0 }, skill: "doubleshot" });
+    const shooters = [{ id: "me", job: "archer" as const, swingAt: null, cast: { skill: "doubleshot" as const, at: roomCast, heading: 0 } }];
+    const one = shot(roomCast + first);
+    const two = shot(roomCast + second);
+    const arrived = myCast.at + first - 120;
+    expect(timeShots([one], shooters, "me", roomCast + first, arrived, 150, volleys, myCast).get(one)).toEqual({ wait: 120, nth: 0 });
+    expect(timeShots([two], shooters, "me", roomCast + second, myCast.at + second + 40, 150, volleys, myCast).get(two)).toEqual({ wait: 0, nth: 1 });
+    const far = shot(roomCast + first);
+    expect(timeShots([far], shooters, "me", roomCast + first, myCast.at - 2000, 150, new Map(), myCast).get(far)?.wait).toBe(MAX_LEAD_MS);
+    const basic: FieldEvent = { kind: "miss", fighter: "me", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
+    expect(timeShots([basic], [{ id: "me", job: "archer" as const, swingAt: 9000, cast: null }], "me", 9500, 9000, 150, new Map(), myCast).get(basic)?.wait).toBe(0);
+  });
+
   test("a basic arrow with no target and a skill's arrow with none fly on the message's stamp; an unknown shooter's waits only for the playout", () => {
     const volleys: Volleys = new Map();
     const miss: FieldEvent = { kind: "miss", fighter: "you", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };

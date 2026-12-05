@@ -728,7 +728,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             latestAck = message.ack ?? null;
             snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
           }
-          for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys)) shotTimes.set(event, time);
+          for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys, localCast)) shotTimes.set(event, time);
           const early = splitEarly(message.events, you, unlanded());
           countEvents(message.events, message.now);
           if (early.held.length > 0) {
