@@ -1051,7 +1051,7 @@ Data layer only (shared rules, Convex and the map room); no NPC dialog, class qu
 
 Builds on PR 2's data layer so players at Lv. 10+ can take the class quest, fight the Giant Snail in The Plains 3, choose a class, equip Lv. 10 class weapons and show class badges in the World and The Plains. Settled decisions (Daniel, 5 Dec 2026):
 
-- **Josh Quek in the Café (`shared/world.ts`, `src/world/Garden.tsx`, `src/world/WorldScreen.tsx`):** `JOSH_QUEK` (`npc:joshq`) stands in `"cafe"` at `(-2.35, -8.35)` (heading `0.15`), just to Sijin Yang's right and clear of the counter, tables and pathing grid, with a matching `"joshq"` obstacle in `PLACE_OBSTACLES.cafe`. Tappable like Sijin; opens a shop panel containing only the Class tab (`SHOP_TABS.joshq`, `KEEPERS.joshq`).
+- **Josh Quek in the Café (`shared/world.ts`, `src/world/Garden.tsx`, `src/world/WorldScreen.tsx`):** `JOSH_QUEK` (`npc:joshq`) stands in `"cafe"` at `(3.5, -9.7)` (heading `-0.35`), at the right end of the counter across from Sijin Yang, clear of the counter, tables and pathing grid, with a matching `"joshq"` obstacle in `PLACE_OBSTACLES.cafe`. Tappable like Sijin; opens a shop panel containing only the Class tab (`SHOP_TABS.joshq`, `KEEPERS.joshq`).
 - **Class quest and NPC marks (`shared/plainsJobs.ts`, `convex/plains.ts`, `src/world/plains/ClassTab.tsx`, `src/world/Shop.tsx`):**
   - All four class NPCs (Josh Kim / Archer and Wilfred Teh / Rogue in the Garden; Josh Quek / Warrior and Sijin Yang / Mage in the Café) gain a "Class" tab in `SHOP_TABS`.
   - Below Lv. 10, the Class tab describes the class and says "Come back at Lv. 10", with no mark over the NPC.
