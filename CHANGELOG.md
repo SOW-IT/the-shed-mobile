@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.15.9] - 2026-12-05
+
+### Changed
+- **Everyone gets 50 more coins.** New wallets start with 150 coins, up
+  from 100, and every wallet made before this release is given 50 coins
+  once, within an hour of the release. The gift doesn't count towards the
+  day's earning limit.
+
 ## [2.15.8] - 2026-12-05
 
 ### Added
