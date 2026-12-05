@@ -157,6 +157,7 @@ type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at
 
 const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | undefined): Motion => {
   const age = now - at;
+  if (age < 0) return null;
   if (skill === "heavy") return age < HEAVY_MS ? { kind: "swing", at, ms: HEAVY_MS, hitShare: HEAVY_HIT_MS / HEAVY_MS, big: true, stomp: false } : null;
   if (!isJobSkillId(skill) || age >= castLasts(skill)) return null;
   const row = jobSkillRow(skill);

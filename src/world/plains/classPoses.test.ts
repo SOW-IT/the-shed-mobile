@@ -103,6 +103,8 @@ describe("which motion a fighter is in", () => {
     expect(cast("dodge")).toBeNull();
     expect(cast("pierce")).toBeNull();
     expect(motionOf({ swingAt: null, cast: { skill: "cleave", at } }, at + 600)).toBeNull();
+    for (const skill of ["heavy", "cleave", "doubleshot", "rollshot", "twinclaw", "twinstab", "rush"] as const) expect(motionOf({ swingAt: null, cast: { skill, at } }, at - 40)).toBeNull();
+    expect(motionOf({ job: "archer", swingAt: at - 200, cast: { skill: "doubleshot", at } }, at - 40)?.kind).toBe("bow");
   });
 
   test("Twin Stab's stabs follow the lunge the room made, not the longest one", () => {
