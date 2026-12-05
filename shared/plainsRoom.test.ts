@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { acceptClaim, advance, arrivalSpot, AWAY_MS, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
-import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
+import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, filterStateFor, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
@@ -1149,7 +1149,7 @@ describe("the map room", () => {
     step(1);
     const casts = to("new").flatMap((m) => (m.t === "state" ? m.events : [])).flatMap((e) => (e.kind === "cast" && e.skill === "arrowrain" ? [e] : []));
     const spotOf = (fighter: string) => casts.find((e) => e.fighter === fighter)?.spot;
-    expect(spotOf("new")?.x).toBeCloseTo(-6.5, 5);
+    expect(spotOf("new")?.x).toBeCloseTo(-JOB_BASICS.archer.reach, 5);
     expect(spotOf("new")?.z).toBeCloseTo(0, 5);
     expect(spotOf("old")).toEqual({ x: 3, z: 0 });
   });

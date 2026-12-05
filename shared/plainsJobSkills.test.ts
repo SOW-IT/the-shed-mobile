@@ -45,11 +45,13 @@ import {
   JOB_SKILL_TABLE,
   jobCooldownOf,
   jobDamageShare,
+  jobReach,
   jobSkillNumbers,
   jobSlotsOf,
   rainVolley,
   raisedJobSkill,
   skillsOfJob,
+  sustainedDps,
   type Job,
   type LearnedJobSkills,
 } from "./plainsJobs";
@@ -95,9 +97,9 @@ describe("the class skill table", () => {
   });
 
   test("damage grows modestly with rank", () => {
-    expect(jobDamageShare("twinclaw", 1)).toBe(0.9);
-    expect(jobDamageShare("twinclaw", 10)).toBe(1.35);
-    expect(jobDamageShare("rush", 5)).toBe(1.2);
+    expect(jobDamageShare("twinclaw", 1)).toBe(0.75);
+    expect(jobDamageShare("twinclaw", 10)).toBe(1.02);
+    expect(jobDamageShare("rush", 5)).toBe(1.9);
     expect(atRank(JOB_SKILL_TABLE.fanofknives.radius, 10)).toBe(3.1);
     expect(isCastSkill("cleave")).toBe(true);
     expect(isCastSkill("heavy")).toBe(true);
@@ -115,9 +117,9 @@ describe("the class skill table", () => {
     expect(rainVolley(1, 750).ticks).toBe(4);
     expect(rainVolley(1, 10_000).ticks).toBe(6);
     expect(rainVolley(1, 10_000).lastsMs).toBe(300 + 5 * 400);
-    expect(cleaveArea(1, 0)).toEqual({ reach: 1.8, share: 0.96 });
-    expect(cleaveArea(1, 1200)).toEqual({ reach: 2.8, share: 1.6 });
-    expect(cleaveArea(10, 50_000)).toEqual({ reach: 3.52, share: 2.14 });
+    expect(cleaveArea(1, 0)).toEqual({ reach: 1.8, share: 1.32 });
+    expect(cleaveArea(1, 1200)).toEqual({ reach: 2.8, share: 2.2 });
+    expect(cleaveArea(10, 50_000)).toEqual({ reach: 3.52, share: 3.1 });
   });
 
   test("class points buy ranks of your own class's skills, up to rank 10", () => {
@@ -407,7 +409,7 @@ describe("Archer skills", () => {
     askCast(field, "me", "arrowrain", "release", { x: 0, z: 1 });
     const cast = ofKind(run(field, STEP_MS), "cast")[0];
     expect(cast.spot?.x).toBeCloseTo(0, 5);
-    expect(cast.spot?.z).toBeCloseTo(6.5, 5);
+    expect(cast.spot?.z).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 3, z: 1 }, 6.5)).toEqual({ x: 3, z: 1 });
     expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 7, z: 0 }, 6.5).x).toBeCloseTo(6.5, 5);
     expect(rainSpot({ x: 0, z: 0 }, 0, undefined, 6.5).z).toBeCloseTo(6.5, 5);
@@ -426,7 +428,7 @@ describe("Archer skills", () => {
     expect(cast(false)).toEqual({ x: 3, z: 0 });
     const steered = cast(true);
     expect(steered?.x).toBeCloseTo(0, 5);
-    expect(steered?.z).toBeCloseTo(6.5, 5);
+    expect(steered?.z).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     expect(rainSpot({ x: 0, z: 0 }, 0, { x: 3, z: 1 }, 6.5, true).z).toBeCloseTo(6.5, 5);
   });
 
@@ -445,7 +447,7 @@ describe("Archer skills", () => {
 
   test("a line shot never hits a monster farther than its reach, even inside the line's width", () => {
     const field = classed("archer", [{ id: "doubleshot", level: 1 }]);
-    const [corner] = slimes(field, [{ x: 0.45, z: 6.5 }]);
+    const [corner] = slimes(field, [{ x: 0.45, z: JOB_BASICS.archer.reach }]);
     askCast(field, "me", "doubleshot", "cast", { x: 0, z: 1 });
     const events = run(field, 700);
     expect(ofKind(events, "hit")).toHaveLength(0);
@@ -463,7 +465,7 @@ describe("Archer skills", () => {
     const shots = ofKind(events, "shot");
     expect(shots.map((s) => s.skill)).toEqual(["doubleshot", "doubleshot"]);
     expect(shots[0].from).toEqual({ x: 0, z: 0 });
-    expect(shots[0].to.z).toBeCloseTo(6.5, 5);
+    expect(shots[0].to.z).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     expect(field.fighters.me.readyAt.doubleshot).toBeGreaterThan(T0);
   });
 
@@ -491,7 +493,7 @@ describe("Archer skills", () => {
     expect(field.fighters.me.x).toBeCloseTo(-2.5, 5);
     const shots = ofKind(events, "shot");
     expect(shots).toHaveLength(1);
-    expect(shots[0].to.x - shots[0].from.x).toBeCloseTo(6.5, 5);
+    expect(shots[0].to.x - shots[0].from.x).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     expect(shots[0].from.x).toBeLessThan(0);
   });
 
@@ -502,7 +504,7 @@ describe("Archer skills", () => {
     const misses = ofKind(run(archer, hitAtMs("archer") + STEP_MS), "miss");
     expect(misses).toHaveLength(1);
     expect(misses[0].from).toEqual({ x: 0, z: 0 });
-    expect(misses[0].to?.z).toBeCloseTo(6.5, 5);
+    expect(misses[0].to?.z).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     const mage = classed("mage", []);
     slimes(mage, [{ x: 0, z: 9 }]);
     steer(mage, "me", { attack: true });
@@ -691,5 +693,59 @@ describe("a class change mid-charge", () => {
     expect(me).toMatchObject({ charging: T0, charged: "cleave" });
     setJob(field, "me", undefined);
     expect(me).toMatchObject({ charging: null, charged: null });
+  });
+});
+
+describe("class damage and reach", () => {
+  test.each([1, 5, 10])("at rank %i the Rogue deals the most damage a second to one monster, then the Warrior, then the Archer and the Mage", (rank) => {
+    const dps = (job: Job) => sustainedDps(job, rank);
+    expect(dps("rogue")).toBeGreaterThan(dps("warrior") * 1.15);
+    expect(dps("warrior")).toBeGreaterThan(dps("archer") * 1.15);
+    expect(dps("warrior")).toBeGreaterThan(dps("mage") * 1.15);
+  });
+
+  test("damage a second counts basic swings left between skills, every hit of a skill, full charges and crits", () => {
+    const warriorBasic = (1.5 * (1 - 1.7 / 11.2 - 0.4 / 9)) / 1.1;
+    expect(sustainedDps("warrior", 1)).toBeCloseTo(warriorBasic + 2.2 / 11.2 + 1.5 / 9, 9);
+    const rogueBasic = (1 * (1 - 0.75 / 8.35 - 0.4 / 9) * 1.3) / 0.715;
+    expect(sustainedDps("rogue", 1)).toBeCloseTo((rogueBasic + (2 * 0.9) / 8.35 + 0.8 / 9) * 1.075, 9);
+    const archerBasic = 0.9 * (1 - 0.65 / 6 - 0.5 / 8 - 1.8 / 15.5);
+    expect(sustainedDps("archer", 1)).toBeCloseTo(archerBasic + (2 * 0.7) / 6 + 0.9 / 8 + (6 * 0.4) / 15.5, 9);
+    expect(sustainedDps("mage", 1)).toBeCloseTo((0.85 * (1 - 0.6 / 6)) / 0.8 + (2 * 0.75) / 6, 9);
+  });
+
+  test("a Warrior's swing hits harder than a beginner's sword, a Mage's and an Archer's softer", () => {
+    const snail = { id: 1, kind: "green-snail" as const, hp: 40 };
+    const sword = swordRoll({ id: "a", level: 20 }, snail);
+    expect(swordRoll({ id: "a", level: 20, job: "warrior" }, snail)).toBeGreaterThan(sword);
+    expect(swordRoll({ id: "a", level: 20, job: "mage" }, snail)).toBeLessThan(sword);
+    expect(swordRoll({ id: "a", level: 20, job: "archer" }, snail)).toBeLessThan(sword);
+  });
+
+  test("no ranged skill reaches farther than its class's basic attack, at any rank", () => {
+    expect(JOB_BASICS.mage.reach).toBe(4.5);
+    expect(JOB_BASICS.archer.reach).toBe(5.5);
+    for (const job of ["mage", "archer"] as const) {
+      for (const id of skillsOfJob(job)) {
+        for (let rank = 1; rank <= JOB_SKILL_MAX; rank++) expect(jobReach(id, rank)).toBeLessThanOrEqual(JOB_BASICS[job].reach);
+      }
+    }
+    expect(jobSkillNumbers("twinclaw", 1)).toBe("2 x 75% damage, 4.5 units away, 6 s cooldown");
+    expect(jobSkillNumbers("arrowrain", 1)).toBe("40% damage a volley, up to 6, 5.5 units away, 14 s cooldown");
+    expect(jobSkillNumbers("rollshot", 1)).toBe("90% damage, 5.5 units away, 8 s cooldown");
+    expect(jobSkillNumbers("cleave", 1)).toBe("Up to 220% damage, 10 s cooldown");
+  });
+
+  test("a monster just past the Mage's reach is out of reach of Arcane Claw and Twin Claw", () => {
+    const field = classed("mage", [{ id: "twinclaw", level: 1 }]);
+    const [far] = slimes(field, [{ x: 0, z: 4.8 }]);
+    lockOn(field, "me", far.id);
+    steer(field, "me", { attack: true });
+    expect(ofKind(run(field, hitAtMs("mage") + STEP_MS), "miss")).toHaveLength(1);
+    steer(field, "me", { attack: false });
+    run(field, 1000);
+    askCast(field, "me", "twinclaw", "cast", null);
+    expect(ofKind(run(field, 700), "fizzle")).toHaveLength(1);
+    expect(far.hp).toBe(2000);
   });
 });

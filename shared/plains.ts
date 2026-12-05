@@ -1,6 +1,7 @@
 import { compareVersions, isAppVersion } from "./appLinks";
 import { BARE, defenceOf, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import {
+  basicShareOf,
   castLevelOf,
   CLASS_MIN_APP_VERSION,
   cleaveArea,
@@ -635,7 +636,7 @@ const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick
   return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit };
 };
 
-export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => weaponHit(fighter, monster, "sword", 1).damage;
+export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => weaponHit(fighter, monster, "sword", basicShareOf(fighter.job)).damage;
 
 export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
@@ -1302,7 +1303,7 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   }
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
-    const { damage, crit } = weaponHit(f, hit.real, "sword", 1);
+    const { damage, crit } = weaponHit(f, hit.real, "sword", basic.share);
     strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, ranged ? RANGED_KNOCKBACK : HIT_KNOCKBACK, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined);
   }
 };
