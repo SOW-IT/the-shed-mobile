@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.16.1] - 2026-12-05
+
+### Fixed
+- **The Plains: Edit HUD for a class.** With a class, the editor no longer leaves an empty band above its text where the skill chips would be.
+
 ## [2.16.0] - 2026-12-05
 
 ### Added
