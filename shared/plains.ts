@@ -1355,7 +1355,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const held = ask.phase === "release" && f.charging !== null ? at - f.charging : 0;
   const from = { x: f.x, z: f.z };
   const seen = seenBy(field, f);
-  const motion = jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, f.heading), at, seen);
+  const motion = jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, skill === "dodge" ? f.heading + Math.PI / 2 : f.heading), at, seen);
   if ((skill === "twinclaw" || skill === "doubleshot") && !motion.target) return false;
   const heading = motion.heading;
   f.charging = null;
@@ -1742,6 +1742,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     if (f.away) {
       // A knockback already under way finishes; nothing new starts.
       if (f.push) moveFighter(f, dt);
+      rain(field, f, events);
       continue;
     }
     moveFighter(f, dt);

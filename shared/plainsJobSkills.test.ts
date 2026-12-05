@@ -12,6 +12,7 @@ import {
   newField,
   newFighter,
   pushEnd,
+  setAway,
   skillAim,
   STEP_MS,
   steer,
@@ -343,6 +344,14 @@ describe("Archer skills", () => {
     const shortHits = ofKind(shortEvents, "hit");
     expect(new Set(shortHits.map((h) => h.monster))).toEqual(new Set([100, 101]));
     expect(shortHits.length).toBe(2 * rainVolley(1, 350).ticks);
+    const quiet = classed("archer", [{ id: "arrowrain", level: 1 }]);
+    slimes(quiet, [{ x: 4, z: 0 }], { chasing: null });
+    askCast(quiet, "me", "arrowrain", "charge", null);
+    run(quiet, 350);
+    askCast(quiet, "me", "arrowrain", "release", null);
+    run(quiet, STEP_MS);
+    setAway(quiet, "me", true);
+    expect(ofKind(run(quiet, 4000), "hit").length).toBe(rainVolley(1, 350).ticks);
 
     const long = classed("archer", [{ id: "arrowrain", level: 1 }]);
     slimes(long, [{ x: 4, z: 0 }]);
@@ -422,6 +431,7 @@ describe("Rogue skills", () => {
     expect(me.safe).toEqual({ from: field.now, until: field.now + dodgeSafeMs(1) });
     run(field, 150);
     expect(Math.hypot(me.x, me.z)).toBeCloseTo(1.8, 5);
+    expect(me.x).toBeCloseTo(1.8, 5);
     slimes(field, [{ x: me.x, z: me.z }], { chasing: null });
     me.guardUntil = 0;
     expect(ofKind(run(field, 150), "hurt")).toHaveLength(0);

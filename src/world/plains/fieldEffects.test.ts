@@ -79,8 +79,8 @@ test("area skills draw their zone for everyone, motion skills a trail for others
     { kind: "heal", fighter: "you", by: "me", healed: 20 },
   ]);
   expect(effects).toEqual([
-    expect.objectContaining({ kind: "zone", skill: "groupheal", x: 1, z: 1, size: 2.5 }),
-    expect.objectContaining({ kind: "zone", skill: "arrowrain", x: 4, z: 0, lasts: 1500 }),
+    expect.objectContaining({ kind: "zone", skill: "groupheal", x: 1, z: 1, size: 2.5, at: 1000 }),
+    expect.objectContaining({ kind: "zone", skill: "arrowrain", x: 4, z: 0, lasts: 1500, at: 900 }),
     expect.objectContaining({ kind: "trail", skill: "dodge" }),
     expect.objectContaining({ kind: "heal", fighter: "you", amount: 20 }),
   ]);
