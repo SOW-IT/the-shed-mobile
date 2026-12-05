@@ -44,7 +44,7 @@ import { holdOver, keptWhileHeld, leadFor, splitEarly, splitFlights, type Unland
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
-import { behindFor, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { behindFor, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
@@ -53,6 +53,7 @@ import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./ki
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
+import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
@@ -87,7 +88,7 @@ export type Effect =
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
-  | { id: number; kind: "shot"; shot: "claw" | "arrow"; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
+  | { id: number; kind: "shot"; shot: "claw" | "arrow"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number }
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number }
   | { id: number; kind: "banner"; text: string; at: number }
   | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number };
@@ -264,6 +265,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     /** `stale`: from a state skipped after a stall (`afterStall`), so its hits play no knockback (Greptile on #774). */
     let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; landsAt: number | null; kept: SeenMonster[]; stale: boolean }[] = [];
     let hpKnown = new Map<number, { hp: number; at: number }>();
+    const volleys: Volleys = new Map();
+    const shotTimes = new WeakMap<FieldEvent, ShotTime>();
     const unlanded = (): Unlanded => ({
       sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
       heavy: localCast !== null && localCast.skill === "heavy" && !localCast.landed,
@@ -320,7 +323,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
       effects = [
         ...effects,
-        ...effectsOf(events, me, where, id, effectAt, { stamp, behind: shownBehind ?? 0 }).flatMap((e): Effect[] => {
+        ...effectsOf(events, me, where, id, effectAt, { stamp, behind: shownBehind ?? 0 }, (event) => shotTimes.get(event)).flatMap((e): Effect[] => {
           if (flown && e.kind === "shot") return [];
           if (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of)) return [{ ...e, ...midKnock.get(e.of) }];
           if (e.kind === "levelup" && e.fighter === me && claimLevelAfter > effectAt) return [{ ...e, at: claimLevelAfter }];
@@ -350,14 +353,18 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         heldBack = [...heldBack, { events: held, stamp, fighters, waits: NOTHING_UNLANDED, at: local, landsAt, kept: kept.filter((m) => struck.has(m.id)), stale }];
       };
       const jobOf = (fighter: string) => fighters.find((f) => f.id === fighter)?.job;
-      const arrows = splitFlights(events, me, (hit) => fliesAsArrow(hit, jobOf(hit.by)));
-      if (arrows.flying.length > 0) {
-        hold(arrows.flying, local + ARROW_FLIGHT_MS);
-        const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
-        effects = [...effects, ...effectsOf(arrows.flying.filter((event) => event.kind === "hit"), me, where, id, effectAt).filter((e) => e.kind === "shot")];
+      const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
+      const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (shotTimes.get(hit)?.wait ?? 0) + (fliesAsArrow(hit, jobOf(hit.by)) ? ARROW_FLIGHT_MS : 0);
+      const waits = [...new Set(events.flatMap((event) => (event.kind === "hit" ? [landsIn(event)] : [])))].filter((wait) => wait > 0).sort((a, b) => b - a);
+      let rest: readonly FieldEvent[] = events;
+      for (const wait of waits) {
+        const split = splitFlights(rest, me, (hit) => landsIn(hit) === wait);
+        hold(split.flying, local + wait);
+        effects = [...effects, ...effectsOf(split.flying.filter((event) => event.kind === "hit"), me, where, id, effectAt, undefined, (event) => shotTimes.get(event)).filter((e) => e.kind === "shot")];
+        rest = split.shown;
       }
       const lungeLeft = lungeUntil - effectAt;
-      const lunges = lungeLeft > 0 ? splitFlights(arrows.shown, me, (hit) => hit.by === me && (hit.skill === "pierce" || hit.skill === "twinstab" || hit.skill === "rush")) : { shown: arrows.shown, flying: [] };
+      const lunges = lungeLeft > 0 ? splitFlights(rest, me, (hit) => hit.by === me && (hit.skill === "pierce" || hit.skill === "twinstab" || hit.skill === "rush")) : { shown: rest, flying: [] };
       if (lunges.flying.length > 0) hold(lunges.flying, local + lungeLeft);
       applyEvents(lunges.shown, stamp, fighters, effectAt, stale);
     };
@@ -607,7 +614,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         stalled,
         dim,
         me,
-        others: sampleAt(snapshots, (s) => s.fighters, shownAt).filter((f) => f.id !== you),
+        others: sampleAt(snapshots, (s) => s.fighters, shownAt).flatMap((f) => (f.id === you ? [] : [drawnLater(f, drawnBehind(behind))])),
         monsters: shownMonsters,
         effects,
         bag,
@@ -720,6 +727,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             latestAck = message.ack ?? null;
             snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
           }
+          for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys)) shotTimes.set(event, time);
           const early = splitEarly(message.events, you, unlanded());
           countEvents(message.events, message.now);
           if (early.held.length > 0) {

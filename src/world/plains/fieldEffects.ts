@@ -1,6 +1,7 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR } from "../../../shared/plainsGear";
 import type { CastSkill, Job } from "../../../shared/plainsJobs";
+import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
@@ -15,7 +16,7 @@ export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowr
 
 export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : otherwise);
 
-const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | null => {
+export const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | null => {
   if (skill === "twinclaw" || (skill === undefined && job === "mage")) return "claw";
   if (skill === "doubleshot" || skill === "rollshot" || (skill === undefined && job === "archer")) return "arrow";
   return null;
@@ -31,8 +32,20 @@ export const fliesAsArrow = (event: Extract<FieldEvent, { kind: "hit" }>, job: J
  */
 type ShownTimeline = { stamp: number; behind: number };
 
-export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number; job?: Job } | null, id: () => number, at: number, shown: ShownTimeline = { stamp: at, behind: 0 }): Effect[] => {
+export const effectsOf = (
+  events: readonly FieldEvent[],
+  me: string,
+  where: (id: string) => { x: number; z: number; job?: Job } | null,
+  id: () => number,
+  at: number,
+  shown: ShownTimeline = { stamp: at, behind: 0 },
+  timed: (event: FieldEvent) => ShotTime | undefined = () => undefined,
+): Effect[] => {
   const stompShownAt = shown.stamp + shown.behind;
+  const shotAt = (event: FieldEvent, by: string) => {
+    const time = timed(event);
+    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}) };
+  };
   const hurtAt = events.some((event) => event.kind === "stomp") ? stompShownAt : at;
   return events.flatMap((event): Effect[] => {
     if (event.kind === "kill") {
@@ -43,10 +56,10 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
     if (event.kind === "hit") {
       const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false, ...(event.crit ? { crit: true } : {}) };
       const shot = event.from ? shotOf(event.skill, where(event.by)?.job) : null;
-      return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, at }, damage] : [damage];
+      return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by) }, damage] : [damage];
     }
-    if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, at }];
-    if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, at }];
+    if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
+    if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
     if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
@@ -63,9 +76,9 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
       const spot = event.spot ?? { x: event.x, z: event.z };
-      return [{ id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts: event.lasts ?? ZONE_MS, at: event.skill === "arrowrain" || event.skill === "cleave" ? event.at : at }];
+      return [{ id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts: event.lasts ?? ZONE_MS, at: event.fighter !== me ? event.at + shown.behind : event.skill === "arrowrain" || event.skill === "cleave" ? event.at : at }];
     }
-    if (event.kind === "cast" && event.fighter !== me && event.to && isTrail(event.skill)) return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at }];
+    if (event.kind === "cast" && event.fighter !== me && event.to && isTrail(event.skill)) return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at + shown.behind }];
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
     if (event.kind === "stomp") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
     return [];

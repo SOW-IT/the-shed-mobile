@@ -113,3 +113,41 @@ test("only an archer's arrows fly: a claw lands where it's cast, and a hit with 
   expect(fliesAsArrow(hit("twinclaw"), "mage")).toBe(false);
   expect(fliesAsArrow(hit(undefined, null), "archer")).toBe(false);
 });
+
+test("another player's trail and zone play on the clock their fighter is drawn with, yours on your own", () => {
+  let next = 1;
+  const behind = 160;
+  const effects = effectsOf(
+    [
+      { kind: "cast", fighter: "you", skill: "dodge", at: 900, x: 0, z: 0, heading: 0, to: { x: 1.8, z: 0 } },
+      { kind: "cast", fighter: "you", skill: "cleave", at: 900, x: 0, z: 0, heading: 0, size: 2.8 },
+      { kind: "cast", fighter: "you", skill: "fanofknives", at: 900, x: 0, z: 0, heading: 0, size: 2.2 },
+      { kind: "cast", fighter: "me", skill: "cleave", at: 900, x: 0, z: 0, heading: 0, size: 2.8 },
+      { kind: "cast", fighter: "me", skill: "fanofknives", at: 900, x: 0, z: 0, heading: 0, size: 2.2 },
+    ],
+    "me",
+    () => null,
+    () => next++,
+    1000,
+    { stamp: 950, behind },
+  );
+  expect(effects.map((e) => e.at)).toEqual([900 + behind, 900 + behind, 900 + behind, 900, 1000]);
+});
+
+test("an arrow carries its shooter, waits for its loose, and Twin Claw's second claw is numbered", () => {
+  let next = 1;
+  const where = () => ({ x: 0, z: 0, job: "mage" as const });
+  const first: FieldEvent = { kind: "hit", monster: 1, by: "you", damage: 9, x: 3, z: 0, at: 900, from: { x: 0, z: 0 }, skill: "twinclaw" };
+  const second: FieldEvent = { ...first, at: 1120 };
+  const miss: FieldEvent = { kind: "miss", fighter: "you", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
+  const timed = new Map<FieldEvent, { wait: number; nth: number }>([
+    [first, { wait: 0, nth: 0 }],
+    [second, { wait: 40, nth: 1 }],
+    [miss, { wait: 90, nth: 0 }],
+  ]);
+  const effects = effectsOf([first, second, miss], "me", where, () => next++, 1000, undefined, (event) => timed.get(event)).filter((e) => e.kind === "shot");
+  expect(effects[0]).toMatchObject({ by: "you", at: 1000 });
+  expect(effects[0]).not.toHaveProperty("nth");
+  expect(effects[1]).toMatchObject({ by: "you", at: 1040, nth: 1 });
+  expect(effects[2]).toMatchObject({ by: "you", at: 1090, shot: "arrow" });
+});
