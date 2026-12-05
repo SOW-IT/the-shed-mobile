@@ -670,14 +670,21 @@ export const steer = (field: Field, id: string, input: Partial<Input>, stale = f
   Object.assign(f.input, input);
 };
 
-/** Marks a fighter whose phone has gone quiet (or is back). Going quiet drops what it was last told to do. */
+/**
+ * Marks a fighter whose phone has gone quiet (or is back). While away it neither walks nor swings, but keeps the
+ * stick and attack it was last told: when the phone is heard again it carries on with them, even if no new input
+ * comes (only the phone's sending side may have stalled, so it may never know it was away; Greptile on #774).
+ * A tap-to-walk target, a kept press and a swing not yet landed are dropped: they'd land seconds late.
+ */
 export const setAway = (field: Field, id: string, away: boolean) => {
   const f = field.fighters[id];
   if (!f || f.away === away) return;
   f.away = away;
   if (!away) return;
-  f.input = { stick: null, walkTo: null, attack: false };
+  f.input.walkTo = null;
   f.pressedAt = null;
+  f.walking = false;
+  if (f.swingAt !== null && !f.swingLanded) f.swingAt = null;
 };
 
 /**
@@ -1241,6 +1248,11 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   fillMonsters(field);
   for (const f of Object.values(field.fighters)) {
     if (f.dead) continue;
+    if (f.away) {
+      // A knockback already under way finishes; nothing new starts.
+      if (f.push) moveFighter(f, dt);
+      continue;
+    }
     moveFighter(f, dt);
     faceLock(field, f);
     casting(field, f, events);
@@ -1249,7 +1261,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   }
   for (const m of field.monsters) moveMonster(field, m, dt);
   touches(field, events);
-  for (const f of Object.values(field.fighters)) if (!f.dead) standOnPortal(field, f, events);
+  for (const f of Object.values(field.fighters)) if (!f.dead && !f.away) standOnPortal(field, f, events);
   keepTrail(field);
 };
 

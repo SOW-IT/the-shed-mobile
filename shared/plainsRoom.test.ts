@@ -1093,7 +1093,8 @@ describe("the map room", () => {
       expect(me.x).toBeGreaterThan(0);
       step(4);
       expect(me.away).toBe(true);
-      expect(me.input).toEqual({ stick: null, walkTo: null, attack: false });
+      // What it was last told is kept, not acted on.
+      expect(me.input).toEqual({ stick: { x: 1, z: 0 }, walkTo: null, attack: true });
       step(SWING_MS / STEP_MS);
       const stood = { x: me.x, z: me.z };
       const hp = me.hp;
@@ -1102,13 +1103,40 @@ describe("the map room", () => {
       expect({ x: me.x, z: me.z }).toEqual(stood);
       expect(me.swingAt).toBeNull();
       expect(me.hp).toBe(hp);
-      // Heard again: the snail on top of it counts from now.
+      // Heard again, from a ping alone (its phone may never have known it was away): the snail on top of it counts
+      // from now, and it carries on walking and swinging with the stick and attack it had (Greptile on #774).
       quiet.delete("a");
       await room.message("a", JSON.stringify({ t: "ping", at: 1 }));
       step(1);
       expect(me.away).toBe(false);
       step(TOUCH_TRUST_MS / STEP_MS + 1);
       expect(me.hp).toBeLessThan(hp);
+      expect(me.swingAt).not.toBeNull();
+      step(2000 / STEP_MS);
+      expect(me.x).toBeGreaterThan(stood.x + 1);
+    });
+
+    test("going away drops a tap-to-walk target, a kept press and an unlanded swing; a knockback under way finishes", async () => {
+      const { room, join, step, field, quiet } = setup();
+      await join("a");
+      step(30);
+      field().monsters = [];
+      field().respawns = Array.from({ length: 30 }, () => Infinity);
+      const me = field().fighters.a;
+      Object.assign(me, { x: 0, z: 0 });
+      await room.message("a", JSON.stringify({ t: "walk", to: { x: 8, z: 0 } }));
+      quiet.add("a");
+      step(AWAY_MS / STEP_MS - 2);
+      expect(me.away).toBe(false);
+      // The step that marks it away: a swing just started, a press kept and a knockback sliding.
+      Object.assign(me, { swingAt: field().now, swingLanded: false, pressedAt: field().now, push: { x: 0, z: 1, speed: 5, left: 1, wait: 0 } });
+      const z = me.z;
+      step(3);
+      expect(me.away).toBe(true);
+      expect(me.input.walkTo).toBeNull();
+      expect(me.swingAt).toBeNull();
+      expect(me.pressedAt).toBeNull();
+      expect(me.z).toBeGreaterThan(z);
     });
   });
 

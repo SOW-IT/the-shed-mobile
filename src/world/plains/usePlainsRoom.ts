@@ -221,13 +221,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const rewind = () => Math.round(roundTrip() + (shownBehind ?? 0));
     const timing = () => ({ rewind: rewind(), lead: leadFor(roundTrip()) });
     /** `kept`: each struck snail as it was before the held hits, shown until they're released, so its bar doesn't drop and a killed one doesn't vanish before its number (Greptile and CodeRabbit on #765). */
-    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; kept: SeenMonster[] }[] = [];
+    /** `stale`: from a state skipped after a stall (`afterStall`), so its hits play no knockback (Greptile on #774). */
+    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; kept: SeenMonster[]; stale: boolean }[] = [];
     let hpKnown = new Map<number, { hp: number; at: number }>();
     const unlanded = (): Unlanded => ({
       sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
       heavy: localCast !== null && localCast.skill === "heavy" && !localCast.landed,
     });
-    const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number) => {
+    /** `stale`: these events come from a backlog the field skipped, so a hit in them keeps its number and rewards but plays no knockback or flash from where the snail was drawn seconds ago (Greptile on #774). */
+    const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number, stale = false) => {
       const me = you;
       if (!me || events.length === 0) return;
       const local = Date.now();
@@ -239,6 +241,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
        * lands your swing early by your lag (`lead`), so its word is normally here by the impact frame.
        */
       const land = (monster: number, push?: Push) => {
+        if (stale) return;
         const target = lastShown.get(monster);
         if (target && aimFrom) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
         flashes.set(monster, { server: stamp, local: now, at: local });
@@ -331,7 +334,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         stalledRef.current = stalled;
         // Nothing you press while the room is quiet is sent as a swing: it would land whenever the link came back.
         const attack = wantAttack.current && !stalled;
-        if (attack !== sentAttack.current) {
+        // Back from a stall, the room is told the stick and attack as they are now, changed or not: it stopped your
+        // fighter while it couldn't hear you (Greptile on #774).
+        if (attack !== sentAttack.current || !stalled) {
           sentAttack.current = attack;
           sendRef.current({ t: "input", stick: sentStick.current, attack });
         }
@@ -474,7 +479,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at));
       if (due.length > 0) {
         heldBack = heldBack.filter((batch) => !due.includes(batch));
-        for (const batch of due) applyEvents(batch.events, batch.stamp, batch.fighters, now);
+        for (const batch of due) applyEvents(batch.events, batch.stamp, batch.fighters, now, batch.stale);
       }
       const ws = socket.current;
       // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
@@ -574,6 +579,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const fighters = withProfiles(message.fighters, profiles);
           const before = snapshots.at(-1);
           if (step === "restart") {
+            // Nothing from before the stall is played on: a knockback started from a snail's old place would slide it across.
+            strikes = new Map();
             // Back from a stall: the field starts again from this state, with nothing drawn between the old one and it.
             snapshots = [];
             late = [];
@@ -596,10 +603,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           if (early.held.length > 0) {
             const struck = new Set(early.held.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
             const kept = before ? before.monsters.filter((m) => struck.has(m.id)) : [];
-            heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, kept }];
+            heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, kept, stale: step === "wait" }];
           }
           // Effects start when they arrive, so a late kill still plays its knockback (CodeRabbit on #771).
-          applyEvents(early.shown, message.now, fighters, local + (ahead ?? 0));
+          applyEvents(early.shown, message.now, fighters, local + (ahead ?? 0), step === "wait");
         }
       };
       const lost = (reason: string) => {
