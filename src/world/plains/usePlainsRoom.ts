@@ -41,7 +41,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { holdOver, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { flashedBy, holdOver, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -289,8 +289,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (stale) return;
         const target = lastShown.get(monster);
         if (target && aimFrom) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
-        flashes.set(monster, { server: stamp, local: now, at: local });
       };
+      if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
       for (const event of events) {
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
         const known = event.kind === "hit" ? hpKnown.get(event.monster) : undefined;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitLandings } from "./earlyHits";
+import { flashedBy, holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitLandings } from "./earlyHits";
 
 const hit = (monster: number, by = "me", skill?: "heavy" | "pierce"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
@@ -161,5 +161,15 @@ describe("a snail while its hits are held back", () => {
       { stamp: 1000, kept: [snail(1, 100)] },
     ];
     expect(keptWhileHeld([snail(1, 60)], held, new Map([[1, 900]]))).toEqual([snail(1, 100)]);
+  });
+});
+
+describe("which hits flash their snail", () => {
+  test("your own hits flash as they show, someone else's flash from the room's snapshot", () => {
+    expect(flashedBy([hit(1), hit(2, "them"), hurt], "me", false)).toEqual([1]);
+  });
+
+  test("someone else's held arrow flashes its snail when it lands", () => {
+    expect(flashedBy([hit(2, "them"), hit(1)], "me", true)).toEqual([2, 1]);
   });
 });

@@ -85,3 +85,5 @@ export const keptWhileHeld = (sampled: readonly SeenMonster[], held: readonly He
   });
   return [...shown, ...[...kept.values()].filter((m) => !here.has(m.id))];
 };
+
+export const flashedBy = (events: readonly FieldEvent[], me: string, flown: boolean) => events.flatMap((event) => (event.kind === "hit" && (event.by === me || flown) ? [event.monster] : []));
