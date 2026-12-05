@@ -8,6 +8,34 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-05
+
+### Added
+- **The Plains: classes.** From Lv. 10 a fighter can take a class (Mage, Archer, Rogue or Warrior), which changes their max HP and, for Rogues, swing and walk speed, earns class points for class skills, and lets them equip their class's weapons. A class can be reset for SOW coins.
+- **The Plains: classes, class quests and the Giant Snail.** Players at Lv. 10+ can now choose a class (Mage, Archer, Rogue or Warrior) by visiting Sijin Yang or Josh Quek in the Café, or Josh Kim or Wilfred Teh in the Garden, accepting the "Beat the Giant Snail" quest on their Class tab, defeating the Giant Snail in The Plains 3, then returning to the trainer of the class they want.
+- **The Plains 3: Giant Snail mini boss.** Spawns in The Plains 3 every 3 to 5 minutes with a room banner, a slow telegraphed stomp, shared kill credit for everyone who damages it, and a 1 in 50 chance to drop a Steel helmet or Steel plate.
+- **Lv. 10 class weapons.** Wilfred Teh now sells the Apprentice bow, Apprentice dagger, Apprentice greatsword and Apprentice staff (Lv. 10, 80 coins, equippable only by their class), and completing the class quest grants your chosen class's weapon along with 25 SOW coins and half of Lv. 10's EXP bar.
+- **Class badges.** Players with a class show a colour-coded initial badge next to their name in the World and in The Plains.
+- **Josh Quek in the Café.** Josh Quek now stands at the right end of the Café counter, across from Sijin Yang, as the Warrior trainer.
+- The Plains: each class has its own basic attack (Arcane Claw, arrows, a quick stab, a wide greatsword arc) and three class skills of ten ranks, bought with class points: Twin Claw, Blink and Group Heal for Mages, Double Shot, Roll Shot and Arrow Rain for Archers, Twin Stab, Dodge and Fan of Knives for Rogues, and Cleave, Charge and Iron Wall for Warriors.
+- The Skills window shows your class skills and class points once you have a class, and class skills fill the skill rings in the order learned.
+- Wilfred sells Lv. 20 and Lv. 30 class weapons (bows, daggers, greatswords and staffs), drawn in your hand by their kind.
+- Critical hits show as a bigger gold number with a spark.
+- **The Plains: edit your HUD.** Settings in a map has an Edit HUD button that opens an editor over the field (the fight keeps going behind it, and you can't attack while it's open). Drag the four skill slots and the potion slot anywhere in the right half of the screen: they snap to a grid, stay inside the safe area, and never cover each other or the attack button. Before you have a class, drag a learned skill onto a slot, or tap the skill then the slot, to choose what each slot holds; dropping on a filled slot swaps them, and a slot can be left empty. With a class, your class skills fill the slots in the order you learned them. Done saves the layout to your account, Cancel leaves it as it was, and Reset to default brings back the usual layout. On the web, Q, E, R and F follow the slots. Without a saved layout nothing changes: skills fill the slots in the order you learned them.
+
+### Changed
+- **The Plains: Skills card job points notice.** The "points saved for jobs" count in the Skills window now reflects banked job skill points from Lv. 10 onward separately from beginner skill points.
+- Once you have a class, Heavy attack, Dash and Pierce no longer work: your class skills take their place.
+- **The Plains: quest rewards are claimed at the signpost.** Reaching a quest's kill goal makes it ready (with a bouncing "?" over that map's signpost) instead of paying out on the spot. Stand at the quest's own signpost and tap Claim to collect its SOW coins and EXP (shown rising over your fighter, followed by the level-up burst if it levels you up) and unlock the next quest in the chain.
+- **The Plains: older apps still get paid.** On a version of the app from before signpost claims, a finished quest pays out as soon as it is saved, as before, and an account with a class plays as a beginner there until the app is updated.
+- **The Plains: larger skill circles.** The four skill rings around the attack button are 25% bigger (50 pt) and re-spaced to stay clear of each other, the attack button and the potion slot on narrow and wide landscape phones.
+
+- **The Plains: forest quest coins.** Deeper into the woods pays 25 SOW coins (was 60) and Lost in the woods 30 (was 120).
+- **The Plains: mixed quests.** The follow-up quests in The Plains 2 and 3 ask for both of the map's monsters (for example 20 blue and 10 red snails). Kills already counted toward one of them carry over.
+
+### Fixed
+- **The Plains: facing holds through a swing after an auto-locked kill.** Killing a locked monster mid-swing, Heavy attack or Pierce no longer snaps your fighter to another heading before the animation finishes, for you or for others in the map room.
+
 ## [2.15.9] - 2026-12-05
 
 ### Changed
