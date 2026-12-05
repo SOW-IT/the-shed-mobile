@@ -42,6 +42,8 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
       const shot = event.from ? shotOf(event.skill, where(event.by)?.job) : null;
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, at }, damage] : [damage];
     }
+    if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, at }];
+    if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, at }];
     if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);

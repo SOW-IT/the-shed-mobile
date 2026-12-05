@@ -94,3 +94,10 @@ test("an Arrow Rain zone stays for its whole volley and fade, while other effect
   expect(keptFor(heal, 1600)).toBe(1600);
   expect(keptFor({ id: 2, kind: "damage", x: 0, z: 0, text: "9", at: 0, mine: true }, 1600)).toBe(1600);
 });
+
+test("an arrow loosed with nothing hit still flies to full reach; a plain miss draws nothing", () => {
+  const from = { x: 0, z: 0 };
+  expect(shown([{ kind: "miss", fighter: "a", from, to: { x: 0, z: 6.5 } }])).toEqual([expect.objectContaining({ kind: "shot", shot: "arrow", from, to: { x: 0, z: 6.5 } })]);
+  expect(shown([{ kind: "shot", fighter: "a", skill: "rollshot", from, to: { x: 6.5, z: 0 } }])).toEqual([expect.objectContaining({ kind: "shot", shot: "arrow", to: { x: 6.5, z: 0 } })]);
+  expect(shown([{ kind: "miss", fighter: "a" }])).toEqual([]);
+});

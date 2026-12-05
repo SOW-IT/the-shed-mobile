@@ -833,7 +833,8 @@ const isClassWeapon = (id: Equipped["sword"]) => {
 const withoutClassWeapon = (f: SentFighter): SentFighter => (f.gear && isClassWeapon(f.gear.sword) ? { ...f, gear: { ...f.gear, sword: STARTER_SWORD } } : f);
 
 const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
-  if (event.kind === "heal") return null;
+  if (event.kind === "heal" || event.kind === "shot") return null;
+  if (event.kind === "miss" && event.from !== undefined) return { kind: "miss", fighter: event.fighter };
   if ((event.kind === "cast" || event.kind === "fizzle") && isJobSkillId(event.skill)) return null;
   if (event.kind !== "hit" || (event.from === undefined && (event.skill === undefined || !isJobSkillId(event.skill)))) return event;
   const plain: FieldEvent = { ...event };

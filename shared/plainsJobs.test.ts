@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   addFighter,
   advance,
+  DASH_MS,
   askCast,
   askDrink,
   hitAtMs,
@@ -236,8 +237,8 @@ describe("rogue swing speed and walk speed", () => {
     expect(swingSpeedOf("rogue")).toBe(1.3);
     expect(swingMs(undefined)).toBe(SWING_MS);
     expect(hitAtMs(undefined)).toBe(HIT_AT_MS);
-    expect(swingMs("rogue")).toBe(Math.round(SWING_MS / 1.3));
-    expect(hitAtMs("rogue")).toBe(Math.round(HIT_AT_MS / 1.3));
+    expect(swingMs("rogue")).toBe(550);
+    expect(hitAtMs("rogue")).toBe(241);
     expect(walkMultiplier(undefined)).toBe(1);
     expect(walkMultiplier("rogue")).toBe(1.15);
     expect(walkSpeed("rogue")).toBeCloseTo(WALK_SPEED * 1.15);
@@ -275,7 +276,7 @@ describe("rogue swing speed and walk speed", () => {
   });
 });
 
-describe("deploy safety: beginner fight replay matches pre-change numbers byte-for-byte", () => {
+describe("deploy safety: beginner fight replay matches pre-change numbers byte-for-byte, with Dash at 2.5 units over 300 ms", () => {
   test("a fighter with no job produces identical positions, stats and events", () => {
     const start = 10_000;
     const field = newField("plains1", start, 42);
@@ -314,7 +315,7 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
     askCast(field, "me", "heavy", "cast", { x: 0.4, z: 1.3 });
     step(1300);
     askCast(field, "me", "dash", "cast", { x: 1, z: 0 });
-    step(250);
+    step(DASH_MS + STEP_MS);
     askCast(field, "me", "pierce", "charge", null);
     step(PIERCE_CHARGE_MS + STEP_MS);
     askCast(field, "me", "pierce", "release", { x: 0, z: 1 });
@@ -328,13 +329,13 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
     });
     const preChange = JSON.stringify({
       afterEast: { x: 0.88, z: 0, heading: 1.5707963267948966 },
-      me: { x: 2.681383614288945, z: 3.0082700986634565, heading: 0, level: 2, exp: 0, hp: 50, dead: false, nextSwingAt: 14850, potions: { "red-potion": 2 } },
+      me: { x: 2.1813836142889445, z: 3.0082700986634565, heading: 0, level: 2, exp: 0, hp: 50, dead: false, nextSwingAt: 14850, potions: { "red-potion": 2 } },
       monsters: [
-        { id: 2, kind: "green-snail", x: 1.0653733124009628, z: 0.5256989060323282, hp: 6 },
+        { id: 2, kind: "green-snail", x: 1.0594206346439836, z: 0.4033508243145601, hp: 6 },
         { id: 3, kind: "green-snail", x: 4.224102310069613, z: 2.1506085757505806, hp: 24 },
         { id: 4, kind: "green-snail", x: -8.670653029901338, z: -1.9796019075345157, hp: 24 },
         { id: 5, kind: "green-snail", x: -5.188181299685513, z: 9.201242782564574, hp: 24 },
-        { id: 6, kind: "green-snail", x: 0.8192018318160137, z: 9.3, hp: 24 },
+        { id: 6, kind: "green-snail", x: 0.902319356910334, z: 9.259636191678744, hp: 24 },
         { id: 7, kind: "green-snail", x: -7.827441762678941, z: 4.397296929382349, hp: 24 },
         { id: 8, kind: "green-snail", x: 4.711836124604831, z: 4.65970953827448, hp: 24 },
       ],
@@ -349,8 +350,8 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
         { kind: "hurt", fighter: "me", damage: 10 },
         { kind: "cast", fighter: "me", skill: "heavy", at: 14450, x: -0.07965409642776376, z: -0.12697093687259728, heading: 0.2984989315861793 },
         { kind: "hit", monster: 2, by: "me", damage: 10, x: -0.009868118578701214, z: 0.08064234722836373, at: 15000, skill: "heavy", left: 6 },
-        { kind: "cast", fighter: "me", skill: "dash", at: 15650, x: -0.3186163857110551, z: -0.8378837474903892, heading: 1.5707963267948966, to: { x: 2.681383614288945, z: -0.837883747490389 } },
-        { kind: "cast", fighter: "me", skill: "pierce", at: 16300, x: 2.681383614288945, z: -0.8378837474903892, heading: 0, to: { x: 2.681383614288945, z: 3.1621162525096107 }, target: null },
+        { kind: "cast", fighter: "me", skill: "dash", at: 15650, x: -0.3186163857110551, z: -0.8378837474903892, heading: 1.5707963267948966, to: { x: 2.181383614288945, z: -0.8378837474903891 } },
+        { kind: "cast", fighter: "me", skill: "pierce", at: 16400, x: 2.1813836142889445, z: -0.8378837474903892, heading: 0, to: { x: 2.1813836142889445, z: 3.1621162525096107 }, target: null },
       ],
     });
     expect(replay).toBe(preChange);

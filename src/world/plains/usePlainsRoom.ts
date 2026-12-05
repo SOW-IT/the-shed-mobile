@@ -25,6 +25,7 @@ import {
   pierceTarget,
   pushEnd,
   PIERCE_MS,
+  rainSpot,
   skillAim,
   portalAt,
   spawning,
@@ -47,7 +48,7 @@ import { behindFor, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhea
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobReach, jobSkillLevel, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
@@ -93,7 +94,9 @@ export type Effect =
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
 export type ZoneSkill = "groupheal" | "arrowrain" | "fanofknives" | "cleave";
 
-export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; charging: number | null; charged: CastSkill | null };
+export type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
+
+export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null };
 
 /**
  * `stalled`: the room has gone quiet (STALL_MS), so the snails are where they were last heard and nothing new is
@@ -129,6 +132,12 @@ const quantizeStick = (stick: Stick | null): Stick | null => {
   const step = (2 * Math.PI) / STICK_ANGLES;
   const angle = Math.round(Math.atan2(stick.z, stick.x) / step) * step;
   return { x: Math.round(Math.cos(angle) * level * 1000) / 1000, z: Math.round(Math.sin(angle) * level * 1000) / 1000 };
+};
+
+const chargeAim = (skill: CastSkill, stick: Stick | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number } | undefined, jobLearned: LearnedJobSkills): ChargeAim => {
+  const aim = skillAim(skill, stick, me, locked);
+  const heading = Math.atan2(aim.x, aim.z);
+  return { heading, spot: skill === "arrowrain" ? rainSpot(me, heading, locked, jobReach("arrowrain", jobSkillLevel(jobLearned, "arrowrain"))) : null };
 };
 
 const sameStick = (a: Stick | null, b: Stick | null) => (a === null || b === null ? a === b : a.x === b.x && a.z === b.z);
@@ -461,7 +470,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const sipping = drinkRef.current;
       const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
       hpRef.current = { hp, top: maxHp(shown.level, shown.job), dead: shown.dead };
-      const shownCast = castNow ? { skill: castNow.skill, at: castNow.at, heading: castNow.heading } : null;
+      const castShown = castNow ?? classNow;
+      const shownCast = castShown ? { skill: castShown.skill, at: castShown.at, heading: castShown.heading } : null;
       const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge, ...(localCharge !== null && localCharged !== null && localCharged !== "pierce" ? { charged: localCharged } : { charged: undefined }) };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
@@ -519,17 +529,21 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           continue;
         }
         const motion = isJobSkillId(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
-        if ((skill === "twinclaw" || skill === "doubleshot") && !motion?.target) continue;
+        if (skill === "twinclaw" && !motion?.target) continue;
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: skill !== "heavy" };
         safeUntil = safeAfterCast(skill, level, now, safeUntil);
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
-        if (push) {
+        if (push && skill === "blink") {
+          const landed = pushEnd(me, push);
+          own = { ...own, x: landed.x, z: landed.z, push: null, walkTo: null };
+          effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: landed, at: now }];
+        } else if (push) {
           own = pushOwn(own, push);
           if (skill === "rush") lungeUntil = now + (motion?.moveMs ?? 0);
-          if (skill === "dash" || skill === "blink" || skill === "dodge" || skill === "rollshot" || skill === "rush") effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, push), at: now }];
+          if (skill === "dash" || skill === "dodge" || skill === "rollshot" || skill === "rush") effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, push), at: now }];
         }
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
@@ -574,7 +588,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
-        skills: { learned, jobLearned, readyAt, charging: localCharge, charged: localCharged },
+        skills: { learned, jobLearned, readyAt, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, lockTarget, jobLearned) },
       };
       frames.set(frame);
       traceFrame(frame);

@@ -56,7 +56,7 @@ type BasicSpec = { name: string; shape: BasicShape; ms: number; hitAtMs: number;
 export const JOB_BASICS = {
   mage: { name: "Arcane Claw", shape: "ranged", ms: 800, hitAtMs: 350, reach: 5 },
   archer: { name: "Arrow", shape: "ranged", ms: 1000, hitAtMs: 500, reach: 6.5 },
-  rogue: { name: "Stab", shape: "stab", ms: 800, hitAtMs: 350, reach: 1.5 },
+  rogue: { name: "Stab", shape: "stab", ms: 715, hitAtMs: 313, reach: 1.5 },
   warrior: { name: "Greatsword arc", shape: "arc", ms: 1100, hitAtMs: 500, reach: 2 },
 } as const satisfies Record<Job, BasicSpec>;
 
@@ -89,13 +89,13 @@ export const JOB_SKILL_TABLE = {
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you and everyone else inside it.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [20, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [0.8, 0.05], reach: [6.5, 0], knockback: 0.3 },
-  rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target.", charge: false, cooldownMs: [8000, -300], lastsMs: 300, hitsAtMs: [120], damage: [1, 0.05], reach: [6.5, 0], distance: [2.5, 0], moveMs: 300, knockback: 0.3 },
+  rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [1, 0.05], reach: [6.5, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.3 },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.45, 0.03], radius: [1.6, 0.05], reach: [6.5, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.15 },
   twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice.", charge: true, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
   dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
   fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
   cleave: { job: "warrior", name: "Cleave", blurb: "Hold to widen a great swing in front of you, let go to hit everything in it.", charge: true, cooldownMs: [10000, -300], lastsMs: 500, hitsAtMs: [150], damage: [1.6, 0.06], reach: [2.8, 0.08], fullMs: 1200, minHoldMs: 300, smallest: 1.8, weakest: 0.6, knockback: 0.75 },
-  rush: { job: "warrior", name: "Charge", blurb: "Rush ahead into the first monster in your way, knocking it and those beside it back.", charge: false, cooldownMs: [9000, -300], lastsMs: 250, damage: [1, 0.05], distance: [3.5, 0], radius: [1.2, 0], moveMs: 250, knockback: 1.6 },
+  rush: { job: "warrior", name: "Charge", blurb: "Rush ahead into the first monster in your way, knocking it and those beside it back.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, damage: [1, 0.05], distance: [1.2, 0], radius: [1.2, 0], moveMs: 400, knockback: 1.6 },
   ironwall: { job: "warrior", name: "Iron Wall", blurb: "Brace yourself: take less damage for a while.", charge: false, cooldownMs: [20000, -500], lastsMs: 300, cut: [0.3, 0.01], wallMs: [6000, 300] },
 } as const satisfies Record<string, JobSkillRow>;
 
@@ -134,7 +134,6 @@ const RAIN_FIRST_MS = 300;
 const RAIN_EVERY_MS = 400;
 const RAIN_LEAST_TICKS = 2;
 const RAIN_MORE_TICKS = 4;
-export const RAIN_AHEAD = 4;
 
 export const rainVolley = (rank: number, heldMs: number) => {
   const ticks = RAIN_LEAST_TICKS + Math.round(chargeGrowth("arrowrain", heldMs) * RAIN_MORE_TICKS);
@@ -194,7 +193,7 @@ export const JOB_INITIALS: Record<Job, string> = {
 export const JOB_DESCRIPTIONS: Record<Job, string> = {
   mage: "A spellcaster wielding a staff. Lower max HP (80%), with magic skills.",
   archer: "A sharpshooter wielding a bow. Agile fighter with 85% max HP and ranged skills.",
-  rogue: "A swift fighter wielding a dagger. Swings 30% faster, moves 15% faster, and lands 15% critical hits (85% max HP).",
+  rogue: "A swift fighter wielding a dagger. Stabs 45% faster than a sword swings, moves 15% faster, and lands 15% critical hits (85% max HP).",
   warrior: "A stalwart fighter wielding a greatsword. High max HP (125%) built to stand firm in battle.",
 };
 

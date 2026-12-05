@@ -3,7 +3,7 @@ import { acceptClaim, advance, arrivalSpot, AWAY_MS, BOSS_FIRST_MAX_MS, BOSS_FIR
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
-import { BROADCAST_EVERY, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
 
@@ -1127,6 +1127,15 @@ describe("the map room", () => {
     expect(fresh.events.filter((e) => e.kind === "heal")).toMatchObject([{ fighter: "mage", by: "mage" }]);
     expect(fresh.fighters.some((f) => f.id === "mage" && f.charged === "groupheal")).toBe(true);
     expect(fresh.fighters.some((f) => f.id === "warrior" && f.wallUntil !== undefined)).toBe(true);
+  });
+
+  test("a phone older than classes sees an archer's arrow with no target as a plain miss, and no loosed shots", () => {
+    const miss = { kind: "miss" as const, fighter: "a", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
+    const shot = { kind: "shot" as const, fighter: "a", skill: "doubleshot" as const, from: { x: 0, z: 0 }, to: { x: 6.5, z: 0 } };
+    const plain = { kind: "miss" as const, fighter: "b" };
+    const state: Extract<ServerMessage, { t: "state" }> = { t: "state", now: 1, fighters: [], monsters: [], events: [miss, shot, plain] };
+    expect(filterStateFor("2.15.6", state, new Map()).events).toEqual([{ kind: "miss", fighter: "a" }, plain]);
+    expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map()).events).toEqual(state.events);
   });
 
   describe("the phone and the room stay in step (Daniel, 5 Dec)", () => {
