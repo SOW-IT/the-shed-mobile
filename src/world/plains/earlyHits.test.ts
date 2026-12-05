@@ -89,6 +89,12 @@ describe("a snail while its hits are held back", () => {
     expect(shown).toEqual([snail(1, 30, 0.5), snail(2, 30)]);
   });
 
+  test("one the room has already knocked back and flashed stays where it was, unflashed, until the hit lands", () => {
+    const knocked = { ...snail(1, 12, 2), hitAt: 900, moving: false };
+    const before = { ...snail(1, 30, 1), heading: 1, moving: true };
+    expect(keptWhileHeld([knocked], new Map([[1, before]]))).toEqual([{ ...knocked, x: 1, heading: 1, moving: true, hitAt: 0, hp: 30 }]);
+  });
+
   test("a killed one stays where it was until its number and corpse show", () => {
     const shown = keptWhileHeld([snail(2, 30)], new Map([[1, snail(1, 9, 1.5)]]));
     expect(shown).toEqual([snail(2, 30), snail(1, 9, 1.5)]);

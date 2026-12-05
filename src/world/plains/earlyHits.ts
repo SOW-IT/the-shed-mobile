@@ -57,7 +57,9 @@ export const keptWhileHeld = (sampled: readonly SeenMonster[], kept: ReadonlyMap
   const here = new Set(sampled.map((m) => m.id));
   const shown = sampled.map((m) => {
     const was = kept.get(m.id);
-    return was ? { ...m, hp: Math.max(m.hp, was.hp) } : m;
+    if (!was) return m;
+    const hp = Math.max(m.hp, was.hp);
+    return m.hitAt === was.hitAt ? { ...m, hp } : { ...m, x: was.x, z: was.z, heading: was.heading, moving: was.moving, hitAt: was.hitAt, hp };
   });
   return [...shown, ...[...kept.values()].filter((m) => !here.has(m.id))];
 };
