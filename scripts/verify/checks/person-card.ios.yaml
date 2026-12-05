@@ -4,7 +4,7 @@ appId: au.org.sow.theshed
 # `?sheet=poke` opens People with "Not here right now" open, and the first
 # person under In the app or Not here right now (seeded, scripts/lib/
 # sweepSeedData.mjs) opens a profile that says where they are, with no door,
-# invite or walk over. The web check (person-card.web.mjs) covers the rest:
+# invite or walk over, and their Plains fighter. The web check (person-card.web.mjs) covers the rest:
 # the door, the request and invite cards, both away lists and Poke.
 - openLink: "theshedmobile://world?sheet=poke"
 - extendedWaitUntil:
@@ -45,6 +45,14 @@ appId: au.org.sow.theshed
 - assertNotVisible:
     id: world-profile-walk
 - takeScreenshot: "${OUT}/check-person-card-away"
+# Their Plains fighter, from what Convex saved, or one line saying they've
+# never been (the first person here is in the app, seeded with no fighter).
+- scrollUntilVisible:
+    element:
+      id: world-profile-fighter
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-person-card-fighter"
 - tapOn:
     id: sheet-close
 - extendedWaitUntil:

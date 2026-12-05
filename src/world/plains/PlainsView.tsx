@@ -40,7 +40,7 @@ import { api } from "../../../convex/_generated/api";
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { SignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
-import { ChargeGlow, CooldownPie, PierceAim, SkillTrail, TRAIL_MS } from "./SkillFx";
+import { ChargeGlow, CooldownPie, PierceAim, PortalAura, PortalRing, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
 import { SKILL_ICONS } from "./skillIcons";
 
@@ -1097,7 +1097,8 @@ const artClock = (fighter: SeenFighter, now: number) => {
   const swinging = fighter.swingAt !== null && now < fighter.swingAt + SWING_MS;
   const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + HEAVY_MS;
   const charging = fighter.charging !== null && fighter.charging !== undefined;
-  return fighter.dead || fighter.walking || swinging || casting || charging || now < fighter.guardUntil ? now : SETTLED;
+  const travelling = fighter.portalSince !== null;
+  return fighter.dead || fighter.walking || swinging || casting || charging || travelling || now < fighter.guardUntil ? now : SETTLED;
 };
 
 const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
@@ -1111,6 +1112,7 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.swingAt === b.fighter.swingAt &&
   a.fighter.guardUntil === b.fighter.guardUntil &&
   a.fighter.charging === b.fighter.charging &&
+  a.fighter.portalSince === b.fighter.portalSince &&
   a.fighter.gear === b.fighter.gear &&
   a.fighter.cast?.at === b.fighter.cast?.at &&
   a.fighter.cast?.skill === b.fighter.cast?.skill &&
@@ -1159,8 +1161,10 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
   const sword = fighter.dead ? null : <Sword cam={cam} hand={hand} angle={bladeAngle} colours={bladeOf(gear.sword)} />;
   const charging = fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? fighter.charging : null;
+  const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
+      {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} /> : null}
       {!name && charging !== null ? <PierceAim cam={cam} at={HERE} heading={fighter.heading} since={charging} now={now} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }] }]}>
@@ -1169,6 +1173,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
         {towardCamera ? sword : null}
         {name ? <Text style={[styles.monsterLevel, styles.otherName, { left: figure.foot.x - 40, top: figure.foot.y - 1.9 * cam.k }]} numberOfLines={1}>{name}</Text> : null}
       </View>
+      {portal !== null ? <PortalRing cam={cam} since={portal} now={now} /> : null}
       {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={heavy !== null} /> : null}
     </View>
   );
