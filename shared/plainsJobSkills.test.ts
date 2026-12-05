@@ -352,6 +352,19 @@ describe("Archer skills", () => {
     expect(ofKind(run(long, 4000), "hit")).toHaveLength(6);
   });
 
+  test("Arrow Rain passes over a boss the archer's phone can't draw", () => {
+    const field = classed("archer", [{ id: "arrowrain", level: 1 }]);
+    field.fighters.me.unseen = ["giant-snail"];
+    const [slime, boss] = slimes(field, [{ x: 4, z: 0 }, { x: 4.3, z: 0.3 }]);
+    boss.kind = "giant-snail";
+    askCast(field, "me", "arrowrain", "charge", null);
+    run(field, 350);
+    askCast(field, "me", "arrowrain", "release", null);
+    const hits = ofKind(run(field, 4000), "hit");
+    expect(hits.length).toBeGreaterThan(0);
+    expect(new Set(hits.map((h) => h.monster))).toEqual(new Set([slime.id]));
+  });
+
   test("with nothing in reach Arrow Rain falls ahead of you", () => {
     const field = classed("archer", [{ id: "arrowrain", level: 1 }]);
     slimes(field, []);

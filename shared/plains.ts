@@ -1450,7 +1450,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
   while (volley.landed < volley.ticks && field.now >= volley.at + volley.landed * volley.every - f.lead) {
     const n = volley.landed;
     volley.landed += 1;
-    for (const m of ringTargets(field.now, volley, field.monsters, volley.radius)) {
+    for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
       const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share);
       strike(field, f, m, damage, knockFor(volley, m, 0, RAIN_KNOCKBACK, HIT_STOP_MS), events, "arrowrain", crit);
