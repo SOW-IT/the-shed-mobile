@@ -1417,6 +1417,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     const landed = pushEnd(from, motion.push);
     f.x = landed.x;
     f.z = landed.z;
+    f.push = null;
   } else if (motion.push) f.push = motion.push;
   if (skill === "dodge") f.safe = { from: at, until: at + dodgeSafeMs(level) };
   if (skill === "ironwall") {

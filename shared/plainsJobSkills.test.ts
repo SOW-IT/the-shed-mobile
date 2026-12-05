@@ -264,6 +264,7 @@ describe("Mage skills", () => {
   test("Blink passes through a tree but stops at the edge of the map", () => {
     const through = classed("mage", [{ id: "blink", level: 1 }], { x: -2, z: 1 });
     slimes(through, []);
+    through.fighters.me.push = { x: 1, z: 0, speed: 6, left: 1, wait: 0 };
     askCast(through, "me", "blink", "cast", { x: 0, z: 1 });
     const cast = ofKind(run(through, STEP_MS), "cast")[0];
     expect(through.fighters.me.z).toBeCloseTo(4.5, 5);

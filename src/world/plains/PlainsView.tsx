@@ -96,7 +96,6 @@ type Props = {
   onBackSeen?: () => void;
   /** Opens the World's person card for someone tapped in the field (their card's Profile button). */
   onProfile?: (memberId: Id<"worldMembers">, name: string) => void;
-  hudPreview?: boolean;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -118,7 +117,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, hudPreview = false, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -174,11 +173,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const hudSlots = slotsFor(learned, savedHud);
   const slots: (CastSkill | null)[] = classed ? jobSlotsOf(jobLearned) : hudSlots;
   const [editingHud, setEditingHud] = useState(false);
-  const [previewedHud, setPreviewedHud] = useState(false);
-  if (hudPreview && !previewedHud && progress !== undefined) {
-    setPreviewedHud(true);
-    setEditingHud(true);
-  }
   const editingRef = useRef(false);
   const slotsRef = useRef(slots);
   const skillsWaiting = !progress ? 0 : classed ? jobPointsLeft(settledProgress(progress).level, jobLearned) : allMaxed(learned) ? 0 : pointsLeft(settledProgress(progress).level, learned);
@@ -992,6 +986,13 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         {TREES.map((tree) => (inView(cam, tree, TREE_REACH, TREE_TALL) ? <Tree key={`tree-${tree.id}`} cam={flat} at={tree} fade={treeFade(flat, tree, near)} /> : null))}
         <Plants cam={flat} sight={sight} now={now} />
         {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
+        {view.effects.map((e) =>
+          e.kind === "trail" && now - e.at <= TRAIL_MS ? (
+            <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH + 2 : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>
+              <SkillTrail cam={flat} from={e.from} to={e.to} age={now - e.at} skill={e.skill} />
+            </View>
+          ) : null
+        )}
         {view.monsters.map((m) => (inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
@@ -1535,7 +1536,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {effects.map((e) => {
         const age = now - e.at;
-        if (e.kind === "corpse" || e.kind === "banner") return null;
+        if (e.kind === "corpse" || e.kind === "banner" || e.kind === "trail") return null;
         if (e.kind === "stomp") {
           if (age < 0 || age > STOMP_FX_MS) return null;
           const share = age / STOMP_FX_MS;
@@ -1544,7 +1545,6 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           const h = w * TILT;
           return <View key={e.id} style={[styles.stompWave, { left: at.x - w / 2, top: at.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
         }
-        if (e.kind === "trail") return age > TRAIL_MS ? null : <SkillTrail key={e.id} cam={cam} from={e.from} to={e.to} age={age} skill={e.skill} />;
         if (e.kind === "shot") return age < 0 || age > SHOT_MS ? null : <ShotFx key={e.id} cam={cam} from={e.from} to={e.to} age={age} shot={e.shot} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {

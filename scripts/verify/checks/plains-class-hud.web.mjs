@@ -35,6 +35,11 @@ try {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
   await page.goto(`${BASE}/world`);
+  await page.locator('[data-testid="world-title"], [data-testid="plains-leave"]').first().waitFor();
+  if ((await page.getByTestId("plains-leave").count()) > 0) {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+  }
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-skills").click();
   await page.getByTestId("plains-skills-close").waitFor();
@@ -43,12 +48,15 @@ try {
   await page.screenshot({ path: `${OUT}/plains-class-skills.png` });
   await page.getByTestId("plains-skills-close").click();
 
-  await page.goto(`${BASE}/world?preview=plains-hud`);
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
   await page.getByTestId("world-menu-world-map").click();
   await page.getByTestId("world-map-spot-plains1").click();
   await page.getByTestId("teleport-yes").click();
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await page.getByTestId("plains-settings").click();
+  await page.getByTestId("plains-setting-edit-hud").click();
   await page.getByTestId("plains-hud-editor").waitFor({ state: "attached" });
 
   await expect(page, "no empty band for skill chips above the hint", (await page.getByTestId("plains-hud-chip-row").count()) === 0);

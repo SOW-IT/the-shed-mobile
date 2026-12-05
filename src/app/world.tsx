@@ -85,7 +85,6 @@ export default function World() {
         crowdPreview={preview === "arcade-crowd"}
         tablePreview={preview === "garden-table"}
         mahjongPreview={preview}
-        plainsHudPreview={preview === "plains-hud"}
         onGame={(target) => {
           setAwayKind("arcade");
           router.push({ pathname: "/games/[game]", params: { game: target } });
