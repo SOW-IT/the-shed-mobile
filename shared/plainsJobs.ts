@@ -85,7 +85,7 @@ type JobSkillRow = {
 };
 
 export const JOB_SKILL_TABLE = {
-  twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [0.9, 0.05], reach: [5, 0], knockback: 0.3 },
+  twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [0.9, 0.05], reach: [5, 0], knockback: 0.3 },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you and everyone else inside it.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [20, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [0.8, 0.05], reach: [6.5, 0], knockback: 0.3 },

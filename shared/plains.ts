@@ -1487,7 +1487,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   const prefix = `${skill}:${n + 1}`;
   const knock = row.knockback ?? HIT_KNOCKBACK;
   if (skill === "twinclaw" || skill === "doubleshot" || skill === "rollshot" || skill === "twinstab") {
-    if (skill !== "twinstab" && (cast.target ?? null) === null) {
+    if ((skill === "doubleshot" || skill === "rollshot") && (cast.target ?? null) === null) {
       landLineShot(field, f, cast, skill, prefix, events);
       return;
     }

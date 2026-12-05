@@ -60,7 +60,7 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
       const spot = event.spot ?? { x: event.x, z: event.z };
-      return [{ id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts: event.lasts ?? ZONE_MS, at: event.skill === "arrowrain" ? event.at : at }];
+      return [{ id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts: event.lasts ?? ZONE_MS, at: event.skill === "arrowrain" || event.skill === "cleave" ? event.at : at }];
     }
     if (event.kind === "cast" && event.fighter !== me && event.to && isTrail(event.skill)) return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at }];
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];

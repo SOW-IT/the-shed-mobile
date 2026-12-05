@@ -69,19 +69,21 @@ test("class hits from afar draw a claw or an arrow, and a crit is marked", () =>
   expect(effects[4]).not.toHaveProperty("crit");
 });
 
-test("area skills draw their zone for everyone, motion skills a trail for others, and heals a number", () => {
+test("area skills draw their zone for everyone (Arrow Rain and Cleave on the cast's own clock), motion skills a trail for others, and heals a number", () => {
   const effects = shown([
     { kind: "cast", fighter: "me", skill: "groupheal", at: 900, x: 1, z: 1, heading: 0, size: 2.5 },
     { kind: "cast", fighter: "you", skill: "arrowrain", at: 900, x: 0, z: 0, heading: 0, spot: { x: 4, z: 0 }, size: 1.6, lasts: 1500 },
     { kind: "cast", fighter: "you", skill: "dodge", at: 900, x: 0, z: 0, heading: 0, to: { x: 1.8, z: 0 } },
     { kind: "cast", fighter: "me", skill: "blink", at: 900, x: 0, z: 0, heading: 0, to: { x: 4, z: 0 } },
     { kind: "cast", fighter: "you", skill: "ironwall", at: 900, x: 0, z: 0, heading: 0, lasts: 6000 },
+    { kind: "cast", fighter: "you", skill: "cleave", at: 900, x: 0, z: 0, heading: 0, size: 2.8 },
     { kind: "heal", fighter: "you", by: "me", healed: 20 },
   ]);
   expect(effects).toEqual([
     expect.objectContaining({ kind: "zone", skill: "groupheal", x: 1, z: 1, size: 2.5, at: 1000 }),
     expect.objectContaining({ kind: "zone", skill: "arrowrain", x: 4, z: 0, lasts: 1500, at: 900 }),
     expect.objectContaining({ kind: "trail", skill: "dodge" }),
+    expect.objectContaining({ kind: "zone", skill: "cleave", size: 2.8, at: 900 }),
     expect.objectContaining({ kind: "heal", fighter: "you", amount: 20 }),
   ]);
 });

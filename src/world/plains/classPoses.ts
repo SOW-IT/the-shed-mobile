@@ -67,7 +67,8 @@ export const stabKeys = (ms: number, peaks: readonly number[]): Key[] => {
     const before = n === 0 ? 0 : peaks[n - 1] + STAB_HOLD_MS;
     keys.push([before + (peak - before) * 0.55, n === 0 ? STAB_COIL : mixPose(STAB_OUT, STAB_COIL, 0.6)], [peak, STAB_OUT]);
   });
-  return settle(keys, ms, peaks[peaks.length - 1], STAB_HOLD_MS, 0.8);
+  const last = peaks[peaks.length - 1];
+  return settle(keys, ms, last, Math.min(STAB_HOLD_MS, (ms - last) / 3), 0.8);
 };
 
 const rushKeys = (ms: number, moveMs: number): Key[] => [

@@ -993,6 +993,13 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
             </View>
           ) : null
         )}
+        {view.effects.map((e) =>
+          e.kind === "zone" && e.skill === "cleave" && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
+            <View key={`z${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+              <ZoneFx cam={flat} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={now - e.at} />
+            </View>
+          ) : null
+        )}
         {view.monsters.map((m) => (inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
@@ -1546,7 +1553,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           return <View key={e.id} style={[styles.stompWave, { left: at.x - w / 2, top: at.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
         }
         if (e.kind === "shot") return age < 0 || age > SHOT_MS ? null : <ShotFx key={e.id} cam={cam} from={e.from} to={e.to} age={age} shot={e.shot} />;
-        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
+        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || e.skill === "cleave" ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
           if (!who || age < 0 || age > LEVEL_UP_MS) return null;

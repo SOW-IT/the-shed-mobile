@@ -134,10 +134,11 @@ const quantizeStick = (stick: Stick | null): Stick | null => {
   return { x: Math.round(Math.cos(angle) * level * 1000) / 1000, z: Math.round(Math.sin(angle) * level * 1000) / 1000 };
 };
 
-const chargeAim = (skill: CastSkill, stick: Stick | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number } | undefined, jobLearned: LearnedJobSkills): ChargeAim => {
+const chargeAim = (skill: CastSkill, stick: Stick | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number): ChargeAim => {
   const aim = skillAim(skill, stick, me, locked);
   const heading = Math.atan2(aim.x, aim.z);
-  return { heading, spot: skill === "arrowrain" ? rainSpot(me, heading, locked, jobReach("arrowrain", jobSkillLevel(jobLearned, "arrowrain"))) : null };
+  const landsOn = locked && !spawning({ now }, locked) ? locked : undefined;
+  return { heading, spot: skill === "arrowrain" ? rainSpot(me, heading, landsOn, jobReach("arrowrain", jobSkillLevel(jobLearned, "arrowrain"))) : null };
 };
 
 const sameStick = (a: Stick | null, b: Stick | null) => (a === null || b === null ? a === b : a.x === b.x && a.z === b.z);
@@ -588,7 +589,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
-        skills: { learned, jobLearned, readyAt, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, lockTarget, jobLearned) },
+        skills: { learned, jobLearned, readyAt, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, lockTarget, jobLearned, now) },
       };
       frames.set(frame);
       traceFrame(frame);
