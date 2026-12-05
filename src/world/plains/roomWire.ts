@@ -25,18 +25,46 @@ export const withProfiles = (fighters: readonly SentFighter[], profiles: Map<str
     return profile ? [{ ...f, ...profile }] : [];
   });
 
-/** How long the field can go without a state from the room, or without a frame drawn, before the phone rejoins: the room's own SILENT_MS for a quiet phone. */
+/** How long the field can go without a frame drawn before the phone rejoins: the room's own SILENT_MS for a quiet phone. */
 export const ROOM_QUIET_MS = 8000;
+/**
+ * How long the room can send nothing before the phone gives up on the socket and rejoins. The room sends a state
+ * ten times a second, and a rejoin comes back to the same field and place (KEEP_LOST_MS), so there's little to
+ * lose by going sooner than the 8 s it used to wait.
+ */
+export const LINK_QUIET_MS = 5000;
+/**
+ * How long without a state before the field says so ("Reconnecting…") and stops showing anything it can't know:
+ * six states missed in a row. A late state or two never trips it (the field draws up to 400 ms behind for those).
+ */
+export const STALL_MS = 600;
+
+export const linkStalled = (stateAt: number | null, now: number) => stateAt !== null && now - stateAt > STALL_MS;
+
+/** The longest the field waits, once the room is heard again, for its states to be in step before it starts again from whatever comes. */
+export const CATCH_UP_MS = 500;
 
 /**
- * Whether a welcomed connection has stalled: no state from the room, or no
- * field drawn from them, for ROOM_QUIET_MS. A rejoin stayed on "Joining the
- * field…" for over 30 s after its welcome (#767's smoke, 2 of 30 rejoins)
- * until a reload; this lets the phone rejoin by itself instead.
+ * What to do with a state from the room. After a stall the backlog comes all at once, oldest first: drawing those
+ * would run every snail through the seconds you missed (Daniel, 5 Dec: "the snail just runs to you really fast").
+ * So the field waits for a state that is in step (`lateness` is how far behind the room's clock it arrived), then
+ * starts again from that one. A link that stays slow gets CATCH_UP_MS, then the field starts again from it anyway.
+ */
+export const afterStall = (stalled: boolean, lateness: number, catchingUpFor: number | null): "show" | "wait" | "restart" => {
+  if (!stalled) return "show";
+  return lateness > STALL_MS && (catchingUpFor === null || catchingUpFor < CATCH_UP_MS) ? "wait" : "restart";
+};
+
+/**
+ * Whether a welcomed connection has stalled: no state from the room for
+ * LINK_QUIET_MS, or no field drawn from them for ROOM_QUIET_MS. A rejoin
+ * stayed on "Joining the field…" for over 30 s after its welcome (#767's
+ * smoke, 2 of 30 rejoins) until a reload; this lets the phone rejoin by
+ * itself instead.
  */
 export const roomStalled = (seen: { welcomedAt: number | null; stateAt: number | null; drawnAt: number | null }, now: number) => {
   if (seen.welcomedAt === null) return false;
   const heard = Math.max(seen.welcomedAt, seen.stateAt ?? seen.welcomedAt);
   const drawn = Math.max(seen.welcomedAt, seen.drawnAt ?? seen.welcomedAt);
-  return now - heard > ROOM_QUIET_MS || now - drawn > ROOM_QUIET_MS;
+  return now - heard > LINK_QUIET_MS || now - drawn > ROOM_QUIET_MS;
 };

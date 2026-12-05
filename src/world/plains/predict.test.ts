@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, steer, SWING_MS, TREE_TRUNK, TREES } from "../../../shared/plains";
+import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, TREE_TRUNK, TREES } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
 import { heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type Own } from "./predict";
@@ -88,6 +88,38 @@ describe("your own fighter on the phone", () => {
     expect(shownSwingAt(released, 1000 + 2 * SWING_MS - LEAD_MS + 20, 1000 + 2 * SWING_MS + 30)).toBe(1000 + 2 * SWING_MS - LEAD_MS + 20);
     expect(shownSwingAt(released, null, 5000)).toBeNull();
     expect(nextLocalSwing(again, true, true, 1100 + SWING_MS)).toEqual({ at: null, lastEnd: 1000 + SWING_MS });
+  });
+});
+
+describe("a press of attack is kept, as the room keeps it", () => {
+  const press = (id: number, now: number) => ({ id, ago: now - id });
+
+  test("a tap let go before any frame saw it held still swings, once", () => {
+    let swing = nextLocalSwing({ at: null, lastEnd: 0 }, false, false, 1016, press(1005, 1016));
+    expect(swing.at).toBe(1016);
+    for (let now = 1032; now < 1016 + SWING_MS; now += 16) swing = nextLocalSwing(swing, false, false, now, press(1005, now));
+    expect(swing.at).toBe(1016);
+    // The swing is over and the same press is still the last one: it doesn't swing again.
+    const after = nextLocalSwing(swing, false, false, 1016 + SWING_MS + 10, press(1005, 1016 + SWING_MS + 10));
+    expect(after.at).toBeNull();
+    expect(nextLocalSwing(after, false, false, 1016 + SWING_MS + 26, press(1005, 1016 + SWING_MS + 26)).at).toBeNull();
+  });
+
+  test("a tap in the last PRESS_KEEP_MS of a swing starts the next on its beat; an earlier one is a mash that does nothing", () => {
+    const first = nextLocalSwing({ at: null, lastEnd: 0 }, true, false, 1000, press(1000, 1000));
+    const end = 1000 + SWING_MS;
+    const letGo = nextLocalSwing(first, false, false, 1100, press(1000, 1100));
+    expect(letGo).toMatchObject({ at: 1000, letGo: true });
+    const late = end - PRESS_KEEP_MS + 60;
+    expect(nextLocalSwing(letGo, false, false, end + 5, press(late, end + 5))).toMatchObject({ at: end, press: late });
+    const early = end - PRESS_KEEP_MS - 100;
+    expect(nextLocalSwing(letGo, false, false, end + 5, press(early, end + 5)).at).toBeNull();
+    // A press after the swing ended starts on the press, not on the old beat.
+    expect(nextLocalSwing(letGo, true, false, end + 40, press(end + 30, end + 40)).at).toBe(end + 40);
+  });
+
+  test("a press kept from before you died doesn't swing", () => {
+    expect(nextLocalSwing({ at: null, lastEnd: 0 }, false, true, 1016, press(1005, 1016)).at).toBeNull();
   });
 });
 

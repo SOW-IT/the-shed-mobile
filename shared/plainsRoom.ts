@@ -4,6 +4,7 @@ import {
   arrivalSpot,
   askCast,
   askDrink,
+  AWAY_MS,
   CAST_PHASES,
   gainExp,
   isPlainsMap,
@@ -20,6 +21,7 @@ import {
   reportTouch,
   saveDue,
   setAutoLock,
+  setAway,
   setLead,
   setRewind,
   setSkills,
@@ -49,6 +51,22 @@ export const ROOM_CAP = 20;
 export const MAX_COPY = 50;
 /** A player the room hasn't heard from for this long (no ping, no input) is dropped: a phone in the background, or a lost socket that never closed. Phones ping every second. */
 export const SILENT_MS = 8000;
+/**
+ * How long the room remembers a fighter whose socket dropped (closed without a leave, went silent, or was taken
+ * over by the same person's new socket), and keeps its field going with nobody in it. A phone that reconnects in
+ * that time finds the same snails, as hurt as it left them, and stands where it stood. Before, the last phone's
+ * drop threw the field away, and the rejoin got new snails on full HP under the same ids (Daniel, 5 Dec: the snail
+ * "regains some health back"). Someone who leaves on purpose is forgotten at once.
+ */
+export const KEEP_LOST_MS = 30_000;
+/**
+ * A press of attack that took this much longer than usual to reach the room was sent into a stalled link: by the
+ * time the backlog arrives the player has long moved on, so it isn't swung. "Usual" is the quickest this phone's
+ * messages have come lately, by the phone's own clock on each (`at`).
+ */
+export const STALE_PRESS_MS = 800;
+/** How fast "usual" forgets, per message: a link that turns slow for good is the new usual within a few seconds of play. */
+const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
@@ -80,7 +98,8 @@ export const SKILLS_GAP_MS = 2000;
 export type Stick = { x: number; z: number };
 
 export type ClientMessage =
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string }
+  /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -144,6 +163,8 @@ type Player = {
   ack: { at: number; heard: number } | null;
   /** The profile each fighter had when this phone was last sent it. */
   known: Map<string, string>;
+  /** The smallest gap lately between this phone's clock on a message and the room's when it came (STALE_PRESS_MS). */
+  usual: number | null;
 };
 
 /** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
@@ -201,6 +222,8 @@ export class PlainsRoom<Conn> {
   private readonly waiting = new Set<Conn>();
   private readonly admitting = new Set<Conn>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
+  /** Where each fighter whose socket dropped stood, for KEEP_LOST_MS. */
+  private readonly lost = new Map<string, { x: number; z: number; heading: number; at: number }>();
   // Each player's saves, in order. One chain each, so a slow save (retries and all) holds up only its own
   // player's join and leave, not everyone else's (agy on #764).
   private readonly saving = new Map<string, Promise<unknown>>();
@@ -247,12 +270,13 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from);
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true);
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
     player.heardAt = this.deps.now();
     if ((message.t === "input" || message.t === "walk" || message.t === "lock" || message.t === "touch" || message.t === "skill") && finite(message.at)) player.ack = { at: message.at as number, heard: player.heardAt };
+    const late = this.lateness(player, "at" in message ? message.at : undefined);
     if ("rewind" in message && typeof message.rewind === "number") setRewind(field, player.id, message.rewind);
     if ("lead" in message && typeof message.lead === "number") setLead(field, player.id, message.lead);
     if (message.t === "ping") {
@@ -262,7 +286,7 @@ export class PlainsRoom<Conn> {
     } else if (message.t === "input") {
       const from = message.attack === true ? aimOf(message.from) : null;
       if (from) claimAim(field, player.id, from);
-      steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null });
+      steer(field, player.id, { stick: stickOf(message.stick), attack: message.attack === true, walkTo: null }, late > STALE_PRESS_MS);
     }
     else if (message.t === "walk") {
       const to = spotOf(message.to);
@@ -293,15 +317,23 @@ export class PlainsRoom<Conn> {
     }
   }
 
+  /** How much longer than usual this message took to come, by the phone's clock on it; 0 for a message without one. */
+  private lateness(player: Player, at: unknown) {
+    if (!finite(at)) return 0;
+    const gap = player.heardAt - (at as number);
+    player.usual = player.usual === null ? gap : Math.min(gap, player.usual + USUAL_SLIP_MS);
+    return gap - player.usual;
+  }
+
   closed(conn: Conn) {
     this.waiting.delete(conn);
     this.admitting.delete(conn);
     const player = this.players.get(conn);
     if (player) this.flush(player, true);
-    this.drop(conn);
+    this.drop(conn, true);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -331,7 +363,11 @@ export class PlainsRoom<Conn> {
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
-    const fighter = newFighter(userId, joined, arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills);
+    const stood = this.lost.get(userId);
+    this.lost.delete(userId);
+    const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
+    const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills);
+    if (again) fighter.heading = again.heading;
     const hp = hpAfter(joined.hp, queued);
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
@@ -339,7 +375,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>() };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
@@ -374,14 +410,18 @@ export class PlainsRoom<Conn> {
     for (const [other, player] of this.players) {
       if (player.id !== userId) continue;
       this.flush(player, true);
-      this.drop(other);
+      this.drop(other, true);
       this.deps.close(other, "replaced");
     }
   }
 
-  private drop(conn: Conn) {
+  /** `lost`: the socket went without the phone asking to leave, so the room keeps the fighter's place for a rejoin. */
+  private drop(conn: Conn, lost = false) {
     const player = this.players.get(conn);
     this.players.delete(conn);
+    const fighter = player ? this.field?.fighters[player.id] : undefined;
+    if (player && lost && fighter && !fighter.dead) this.lost.set(player.id, { x: fighter.x, z: fighter.z, heading: fighter.heading, at: this.deps.now() });
+    else if (player) this.lost.delete(player.id);
     if (player && this.field) removeFighter(this.field, player.id);
     if (player && player.unsent.length > 0) this.depart(player);
     this.haltIfIdle();
@@ -403,7 +443,7 @@ export class PlainsRoom<Conn> {
   }
 
   private haltIfIdle() {
-    if (this.players.size === 0 && this.departed.size === 0) this.halt();
+    if (this.players.size === 0 && this.departed.size === 0 && this.lost.size === 0) this.halt();
   }
 
   private halt() {
@@ -424,12 +464,14 @@ export class PlainsRoom<Conn> {
       if (now - player.heardAt < SILENT_MS) continue;
       // The same final save as a socket closing, so HP lost before the silence is kept.
       this.flush(player, true);
-      this.drop(conn);
+      this.drop(conn, true);
       this.deps.close(conn, "silent");
     }
+    for (const [id, stood] of this.lost) if (now - stood.at >= KEEP_LOST_MS) this.lost.delete(id);
     this.haltIfIdle();
     const field = this.field;
     if (!field) return;
+    for (const player of this.players.values()) setAway(field, player.id, now - player.heardAt >= AWAY_MS);
     const events = advance(field, now);
     for (const line of field.refused.splice(0)) this.deps.log?.(line);
     this.events.push(...events);

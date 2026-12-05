@@ -675,7 +675,10 @@ EXPO_PUBLIC_PLAINS_ROOM_URL=ws://127.0.0.1:8787 npx expo start
 
 `wrangler dev` keeps its state in `plains-server/.wrangler/`, which git,
 ESLint and knip ignore. In a dev build, `globalThis.plainsLag = true` adds
-150 ms (±50) each way to the room's messages.
+150 ms (±50) each way to the room's messages, and `globalThis.plainsTrace`
+(a function) is handed every frame the field draws, to compare what the
+phone drew with what the room sent (`docs/plains/DESIGN.md`, "The phone and
+the room in step").
 
 Signed-in testing uses the `e2e-auth` bypass: `src/app/e2e-auth.tsx` handles
 `/e2e-auth?email=…&secret=…` in dev builds (or with `EXPO_PUBLIC_E2E=1`), and

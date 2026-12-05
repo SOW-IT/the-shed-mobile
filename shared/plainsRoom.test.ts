@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, STEP_MS, type Claim, type PlainsMap } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PRESS_KEEP_MS, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap } from "./plains";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
-import { BROADCAST_EVERY, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
 
@@ -118,9 +118,9 @@ describe("the map room", () => {
     await join("a");
     await join("b");
     step(4);
-    room.closed("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
     expect(room.ticking).toBe(true);
-    room.closed("b");
+    await room.message("b", JSON.stringify({ t: "leave", fled: false }));
     expect(room.ticking).toBe(false);
     expect(timers.size).toBe(0);
     expect(room.current).toBeNull();
@@ -929,6 +929,215 @@ describe("the map room", () => {
     room.closed("a");
     await asked;
     expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
+  });
+
+  describe("the phone and the room stay in step (Daniel, 5 Dec)", () => {
+    const press = (attack: boolean) => JSON.stringify({ t: "input", stick: null, attack });
+    const swingsOf = (messages: ServerMessage[], id: string) =>
+      messages.flatMap((m) => (m.t === "state" ? m.events : [])).filter((e) => (e.kind === "hit" && e.by === id && !e.skill) || (e.kind === "miss" && e.fighter === id));
+    const rejoin = async (room: PlainsRoom<Conn>, conn: Conn, userId: string, back: boolean) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, ...(back ? { back: true } : {}) }));
+    };
+
+    test("a tap whose press and release reach the room inside one step is still a swing", async () => {
+      const { room, join, step, to } = setup();
+      await join("a");
+      step(2);
+      for (let i = 0; i < 5; i++) {
+        await room.message("a", press(true));
+        await room.message("a", press(false));
+        step(SWING_MS / STEP_MS + 2);
+      }
+      expect(swingsOf(to("a"), "a")).toHaveLength(5);
+    });
+
+    test("a tap that sat in a stalled link isn't swung when the backlog arrives; one sent on time after it is", async () => {
+      const { room, join, step, to } = setup();
+      await join("a");
+      step(2);
+      // The phone's clock runs 5 s ahead of the room's; its messages usually take 40 ms.
+      const at = (sentAgo: number) => 1_000_000 + 2 * STEP_MS + 5000 - 40 - sentAgo;
+      const tap = async (sentAgo: number) => {
+        await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true, at: at(sentAgo + 80) }));
+        await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false, at: at(sentAgo) }));
+      };
+      await room.message("a", JSON.stringify({ t: "ping", at: at(0) }));
+      // Sent three seconds ago, here only now.
+      await tap(3000);
+      step(SWING_MS / STEP_MS + 2);
+      expect(swingsOf(to("a"), "a")).toHaveLength(0);
+      // A little late is still a swing: mobile data bunches messages by a few hundred ms all the time.
+      await tap((SWING_MS / STEP_MS + 2) * -STEP_MS + 300);
+      step(SWING_MS / STEP_MS + 2);
+      expect(swingsOf(to("a"), "a")).toHaveLength(1);
+      expect(STALE_PRESS_MS).toBeGreaterThan(300);
+    });
+
+    test("a press in the last moments of a swing starts the next one; an earlier press doesn't", async () => {
+      const { room, join, step, to } = setup();
+      await join("a");
+      step(2);
+      await room.message("a", press(true));
+      step(1);
+      await room.message("a", press(false));
+      // 100 ms before that swing ends: kept until it does.
+      step((SWING_MS - 100) / STEP_MS - 1);
+      await room.message("a", press(true));
+      await room.message("a", press(false));
+      step(SWING_MS / STEP_MS + 2);
+      expect(swingsOf(to("a"), "a")).toHaveLength(2);
+      // Half a second before the end is a mash the phone ignores too.
+      await room.message("a", press(true));
+      step(1);
+      await room.message("a", press(false));
+      step((SWING_MS - 500) / STEP_MS - 1);
+      expect(500).toBeGreaterThan(PRESS_KEEP_MS + 150);
+      await room.message("a", press(true));
+      await room.message("a", press(false));
+      step(SWING_MS / STEP_MS + 2);
+      expect(swingsOf(to("a"), "a")).toHaveLength(3);
+    });
+
+    test("a phone whose socket drops comes back to the same snails, as hurt as it left them, where it stood", async () => {
+      const { room, join, step, field, to } = setup();
+      await join("a");
+      step(30);
+      const hurt = field().monsters[0];
+      hurt.hp = 5;
+      Object.assign(field().fighters.a, { x: 3, z: 2, heading: 1 });
+      step(1);
+      const ids = field().monsters.map((m) => m.id);
+      room.closed("a");
+      expect(room.ticking).toBe(true);
+      step(20);
+      await rejoin(room, "a2", "a", true);
+      expect(to("a2")[0]).toMatchObject({ t: "welcome", you: "a" });
+      expect(field().monsters.map((m) => m.id)).toEqual(ids);
+      expect(field().monsters.find((m) => m.id === hurt.id)?.hp).toBe(5);
+      expect(field().fighters.a).toMatchObject({ x: 3, z: 2, heading: 1 });
+    });
+
+    test("the same person's new socket taking over one the room still thought open keeps the field and the place too", async () => {
+      const { room, join, step, field, closed } = setup();
+      await join("a");
+      step(30);
+      field().monsters[0].hp = 5;
+      const id = field().monsters[0].id;
+      Object.assign(field().fighters.a, { x: 3, z: 2 });
+      step(1);
+      await rejoin(room, "a2", "a", true);
+      expect(closed).toEqual([{ conn: "a", reason: "replaced" }]);
+      expect(field().monsters.find((m) => m.id === id)?.hp).toBe(5);
+      expect(field().fighters.a).toMatchObject({ x: 3, z: 2 });
+    });
+
+    test("a phone that doesn't say it's back, or comes back as someone else did, arrives at the gate; the field is still kept", async () => {
+      const { room, join, step, field } = setup();
+      await join("a");
+      step(30);
+      field().monsters[0].hp = 5;
+      const id = field().monsters[0].id;
+      Object.assign(field().fighters.a, { x: 3, z: 2 });
+      step(1);
+      room.closed("a");
+      await rejoin(room, "a2", "a", false);
+      const gate = arrivalSpot("plains1", undefined);
+      expect(field().fighters.a).toMatchObject({ x: gate.x, z: gate.z });
+      expect(field().monsters.find((m) => m.id === id)?.hp).toBe(5);
+      // The place was used up by that hello: a later "back" finds nothing to go back to.
+      await room.message("a2", JSON.stringify({ t: "leave", fled: false }));
+      await rejoin(room, "a3", "a", true);
+      expect(field().fighters.a).toMatchObject({ x: gate.x, z: gate.z });
+    });
+
+    test("a dropped phone that never comes back is forgotten, and the empty room sleeps", async () => {
+      const { room, join, step, timers } = setup();
+      await join("a");
+      step(30);
+      room.closed("a");
+      step(KEEP_LOST_MS / STEP_MS - 1);
+      expect(room.ticking).toBe(true);
+      expect(room.current).not.toBeNull();
+      step(1);
+      expect(room.ticking).toBe(false);
+      expect(timers.size).toBe(0);
+      expect(room.current).toBeNull();
+    });
+
+    test("a fighter killed before its socket dropped arrives at the gate as after any death", async () => {
+      const { room, join, step, field } = setup();
+      await join("a");
+      step(30);
+      Object.assign(field().fighters.a, { x: 3, z: 2, dead: true });
+      room.closed("a");
+      await rejoin(room, "a2", "a", true);
+      const gate = arrivalSpot("plains1", undefined);
+      expect(field().fighters.a).toMatchObject({ x: gate.x, z: gate.z, dead: false });
+    });
+
+    test("a phone the room hasn't heard from stops walking and swinging blind, and bumps don't hurt it until it's back", async () => {
+      const { room, join, step, field, quiet } = setup();
+      await join("a");
+      step(30);
+      const me = field().fighters.a;
+      Object.assign(me, { x: 0, z: 0 });
+      field().monsters = field().monsters.slice(0, 1);
+      field().respawns = Array.from({ length: 30 }, () => Infinity);
+      const snail = field().monsters[0];
+      Object.assign(snail, { x: 6, z: 6, chasing: null, wanderTo: null, restUntil: Infinity });
+      await room.message("a", JSON.stringify({ t: "input", stick: { x: 1, z: 0 }, attack: true }));
+      quiet.add("a");
+      step(AWAY_MS / STEP_MS - 2);
+      expect(me.away).toBe(false);
+      expect(me.x).toBeGreaterThan(0);
+      step(4);
+      expect(me.away).toBe(true);
+      // What it was last told is kept, not acted on.
+      expect(me.input).toEqual({ stick: { x: 1, z: 0 }, walkTo: null, attack: true });
+      step(SWING_MS / STEP_MS);
+      const stood = { x: me.x, z: me.z };
+      const hp = me.hp;
+      Object.assign(snail, { x: me.x, z: me.z });
+      step((2 * TOUCH_TRUST_MS) / STEP_MS);
+      expect({ x: me.x, z: me.z }).toEqual(stood);
+      expect(me.swingAt).toBeNull();
+      expect(me.hp).toBe(hp);
+      // Heard again, from a ping alone (its phone may never have known it was away): the snail on top of it counts
+      // from now, and it carries on walking and swinging with the stick and attack it had (Greptile on #774).
+      quiet.delete("a");
+      await room.message("a", JSON.stringify({ t: "ping", at: 1 }));
+      step(1);
+      expect(me.away).toBe(false);
+      step(TOUCH_TRUST_MS / STEP_MS + 1);
+      expect(me.hp).toBeLessThan(hp);
+      expect(me.swingAt).not.toBeNull();
+      step(2000 / STEP_MS);
+      expect(me.x).toBeGreaterThan(stood.x + 1);
+    });
+
+    test("going away drops a tap-to-walk target, a kept press and an unlanded swing; a knockback under way finishes", async () => {
+      const { room, join, step, field, quiet } = setup();
+      await join("a");
+      step(30);
+      field().monsters = [];
+      field().respawns = Array.from({ length: 30 }, () => Infinity);
+      const me = field().fighters.a;
+      Object.assign(me, { x: 0, z: 0 });
+      await room.message("a", JSON.stringify({ t: "walk", to: { x: 8, z: 0 } }));
+      quiet.add("a");
+      step(AWAY_MS / STEP_MS - 2);
+      expect(me.away).toBe(false);
+      // The step that marks it away: a swing just started, a press kept and a knockback sliding.
+      Object.assign(me, { swingAt: field().now, swingLanded: false, pressedAt: field().now, push: { x: 0, z: 1, speed: 5, left: 1, wait: 0 } });
+      const z = me.z;
+      step(3);
+      expect(me.away).toBe(true);
+      expect(me.input.walkTo).toBeNull();
+      expect(me.swingAt).toBeNull();
+      expect(me.pressedAt).toBeNull();
+      expect(me.z).toBeGreaterThan(z);
+    });
   });
 
   test("room paths name a map in the fields and a copy from 1", () => {

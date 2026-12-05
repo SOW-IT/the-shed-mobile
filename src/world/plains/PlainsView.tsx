@@ -163,6 +163,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const bag = useFrame(frames, (view) => view?.bag ?? 0);
   const potions = useFrame(frames, (view) => view?.potions, sameEntries);
   const drinkReady = useFrame(frames, (view) => view?.drinkReady ?? false);
+  const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const learned = learnedOf(progress?.skills);
   const slots = slotsOf(learned);
@@ -690,6 +691,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         <View style={styles.connecting} pointerEvents="none" testID="plains-connecting">
           <Text style={styles.cardBody}>{game.status === "offline" ? "Reconnecting…" : "Joining the field…"}</Text>
         </View>
+      ) : stalled && !game.defeated ? (
+        // The room has gone quiet but the socket hasn't dropped yet: say so, small, while the snails stand dimmed.
+        <View style={styles.stalled} pointerEvents="none" testID="plains-stalled">
+          <Text style={styles.stalledText}>Reconnecting…</Text>
+        </View>
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
       {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={potions} hpNow={joined ? hp : undefined} /> : null}
@@ -930,7 +936,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         {TREES.map((tree) => (inView(cam, tree, TREE_REACH, TREE_TALL) ? <Tree key={`tree-${tree.id}`} cam={flat} at={tree} fade={treeFade(flat, tree, near)} /> : null))}
         <Plants cam={flat} sight={sight} now={now} />
         {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
-        {view.monsters.map((m) => (inView(cam, m, MONSTER_REACH, MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} /> : null))}
+        {view.monsters.map((m) => (inView(cam, m, MONSTER_REACH, MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
         ))}
@@ -1064,7 +1070,10 @@ const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, 
   );
 });
 
-const MonsterView = ({ cam, monster, now, shownAt, locked }: { cam: PlainsCamera; monster: SeenMonster; now: number; shownAt: number; locked: boolean }) => {
+/** How far a snail fades while the room is quiet: still there, plainly not live. */
+const STALLED_FADE = 0.55;
+
+const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsCamera; monster: SeenMonster; now: number; shownAt: number; locked: boolean; dim: number }) => {
   const spec = MONSTERS[monster.kind];
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(now, ART_STEP_MS);
@@ -1074,7 +1083,7 @@ const MonsterView = ({ cam, monster, now, shownAt, locked }: { cam: PlainsCamera
   return (
     <View
       pointerEvents="none"
-      style={[styles.origin, { zIndex: depthOf(monster.z), opacity: born, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}
+      style={[styles.origin, { zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * dim), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}
       testID={locked ? "plains-monster-locked" : "plains-monster"}
     >
       <MonsterArt k={cam.k} kind={monster.kind} right={Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} />
@@ -1585,6 +1594,8 @@ const styles = StyleSheet.create({
   },
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
   connecting: { position: "absolute", alignSelf: "center", top: "45%", backgroundColor: hud.card, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 18 },
+  stalled: { position: "absolute", alignSelf: "center", top: "30%", backgroundColor: hud.card, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 14 },
+  stalledText: { color: garden.ink, fontSize: 13, fontWeight: "700" },
   card: { backgroundColor: hud.card, borderRadius: 20, paddingVertical: 22, paddingHorizontal: 26, alignItems: "center", gap: 8, minWidth: 260 },
   cardTitle: { color: garden.ink, fontSize: 18, fontWeight: "800" },
   cardBody: { color: garden.ink, fontSize: 15 },
