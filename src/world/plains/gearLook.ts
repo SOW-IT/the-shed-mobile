@@ -25,8 +25,8 @@ const rankInClass = (id: GearId) => {
 export const weaponLook = (id: GearId): WeaponLook => {
   const kind = weaponKindOf(id);
   if (kind === "sword") {
-    const tier = GEAR[id].tier;
-    const metal = colours.blades[tier];
+    const tier = Math.min(SWORD_SIZES.length - 1, GEAR[id].tier);
+    const metal = colours.blades[Math.min(colours.blades.length - 1, tier)];
     return { kind, main: metal.blade, guard: metal.guard, gem: null, glow: null, size: SWORD_SIZES[tier] };
   }
   const looks = colours.classWeapons[kind];

@@ -860,7 +860,8 @@ export const plains = {
   damageShadow: "rgba(31, 58, 51, 0.6)",
   hurt: "#FFB4A8",
   grip: "#5E3A26",
-  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4"],
+  /** Leather, bronze, iron, steel, mithril (Lv. 12), gilded (Lv. 15). */
+  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A"],
   tunic: "#B89B72",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },

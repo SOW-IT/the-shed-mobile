@@ -1,7 +1,22 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue } from "./plainsGear";
+import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
+import { MAX_LEVEL } from "./plains";
 
 describe("Wilfred's catalogue", () => {
+  test("armour above Steel carries on to the level cap: Mithril at Lv. 12, Gilded at Lv. 15, each tier tougher (Daniel, 5 Dec)", () => {
+    for (const slot of ["helmet", "body"] as const) {
+      const line: GearSpec[] = gearOfSlot(slot).map((id) => GEAR[id]);
+      expect(line.at(-1)?.level).toBe(MAX_LEVEL);
+      for (let i = 1; i < line.length; i++) {
+        expect(line[i].level).toBeGreaterThan(line[i - 1].level);
+        expect(line[i].price).toBeGreaterThan(line[i - 1].price);
+        expect(line[i].defence ?? 0).toBeGreaterThan(line[i - 1].defence ?? 0);
+        expect(line[i].tier).toBeGreaterThanOrEqual(line[i - 1].tier);
+      }
+    }
+    expect(defenceOf({ helmet: "gilded-helmet", body: "gilded-plate" })).toBe(16);
+  });
+
   test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
     expect(gearOfSlot("sword").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([
       [1, 0],
@@ -21,9 +36,9 @@ describe("Wilfred's catalogue", () => {
       [30, 180],
       [30, 180],
     ]);
-    expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35]]);
-    expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45]]);
-    expect(GEAR_IDS).toHaveLength(24);
+    expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35], [12, 50], [15, 70]]);
+    expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45], [12, 65], [15, 90]]);
+    expect(GEAR_IDS).toHaveLength(28);
   });
 
   test("Wilfred sells each class weapon at Lv. 10, 20 and 30, in that order", () => {
@@ -129,7 +144,7 @@ describe("what you can wear", () => {
       "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
       "mage-hat": { slot: "helmet", name: "Mage hat", level: 10, price: 50, tier: 3, defence: 4, job: "mage" },
     };
-    expect(GEAR_IDS).toHaveLength(24);
+    expect(GEAR_IDS).toHaveLength(28);
     expect(isGearId("oak-bow")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer", catalogue)).toBe(true);

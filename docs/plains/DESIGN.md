@@ -683,7 +683,7 @@ _Status:_ ✅ **Yes, plus** (round 6): "yes, snails can rarely drop a sword". Th
 
 ---
 
-❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 4 and body armour 1 / 2 / 4 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 6-8. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind.
+❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 4 and body armour 1 / 2 / 4 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 6-8. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind. **5 Dec 2026** (Daniel: "where's the armour for higher lvls?"): two more tiers carry the curve on to the level cap, sold on Wilfred's Armour tab. Mithril (Lv. 12): helmet 5 defence for 50 coins, plate 8 for 65. Gilded (Lv. 15): helmet 6 for 70, plate 10 for 90. Each has its own tier colour on the fighter (pale blue mithril, gold gilded). No class armour yet. Older apps don't know these ids, so they draw no armour for them (`gearSeen`), while the room still applies the defence.
 
 ➡️ Yes, tuned on staging.
 
