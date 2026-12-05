@@ -26,10 +26,13 @@ import {
   saveDue,
   setAutoLock,
   setAway,
+  setJob,
   setLead,
   setRewind,
   setSkills,
   steer,
+  supports,
+  unseenBy,
   claimAim,
   STEP_MS,
   type Cast,
@@ -42,14 +45,16 @@ import {
   type Monster,
   type MonsterKind,
   type Pending,
+  type PlainsCapability,
   type PlainsMap,
   type QuestId,
   type QuestState,
 } from "./plains";
-import { gearSeen, type Equipped } from "./plainsGear";
+import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
+import { isCastSkill, isJobSkillId, jobOf, jobSkillLevel, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
-import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
+import { learnedOf, type Learned } from "./plainsSkills";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
@@ -76,7 +81,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
 
@@ -107,7 +112,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -125,21 +130,24 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
   Profile & {
     cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
     charging?: number | null;
+    charged?: CastSkill;
+    chargedRank?: number;
+    wallUntil?: number;
   };
 /** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
-export type Profile = { name: string; look: Look; gear?: Equipped };
+export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null };
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned }
+  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   | { t: "teleport"; to: string; ok: boolean };
 
@@ -177,6 +185,7 @@ type Player = {
   known: Map<string, string>;
   /** The smallest gap lately between this phone's clock on a message and the room's when it came (STALE_PRESS_MS). */
   usual: number | null;
+  appVersion: string | undefined;
 };
 
 /** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
@@ -283,7 +292,7 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true);
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined);
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
@@ -311,7 +320,7 @@ export class PlainsRoom<Conn> {
     else if (message.t === "drink") {
       if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
     } else if (message.t === "skill") {
-      if (isSkillId(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
+      if (isCastSkill(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
     } else if (message.t === "skills") await this.relearn(conn, player);
     else if (message.t === "claim") await this.claimQuest(conn, player, message.quest);
     else if (message.t === "teleport") {
@@ -347,7 +356,7 @@ export class PlainsRoom<Conn> {
     this.drop(conn, true);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -377,11 +386,14 @@ export class PlainsRoom<Conn> {
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
+    const job = jobOf(joined.job);
+    const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
-    const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills);
+    const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
+    fighter.unseen = unseenBy(appVersion);
     const hp = hpAfter(joined.hp, queued);
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
@@ -389,10 +401,10 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, ...(job && supports(appVersion, "class-skills") ? { jobSkills } : {}) });
     this.start();
   }
 
@@ -416,8 +428,13 @@ export class PlainsRoom<Conn> {
     const joined = await this.deps.join(player.id).catch(() => null);
     if (!joined || this.players.get(conn) !== player || !this.field) return;
     const skills = learnedOf(joined.skills);
+    const job = jobOf(joined.job);
+    const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
+    const fighter = this.field.fighters[player.id];
+    const jobChanged = fighter !== undefined && fighter.job !== job;
     setSkills(this.field, player.id, skills);
-    this.deps.send(conn, { t: "skills", skills });
+    setJob(this.field, player.id, job, jobSkills, jobChanged && joined.equipped !== undefined ? gearSeen(joined.equipped) : undefined);
+    this.deps.send(conn, { t: "skills", skills, ...(job && supports(player.appVersion, "class-skills") ? { jobSkills } : {}) });
   }
 
   private async claimQuest(conn: Conn, player: Player, raw: unknown) {
@@ -454,7 +471,7 @@ export class PlainsRoom<Conn> {
       if (f && !f.dead) {
         const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
         if (expected.level > f.level) {
-          f.hp = maxHp(expected.level);
+          f.hp = maxHp(expected.level, f.job);
           player.hpSaved = f.hp;
           this.events.push({ kind: "level", fighter: f.id, level: expected.level });
         }
@@ -541,9 +558,10 @@ export class PlainsRoom<Conn> {
     this.events.push(...events);
     for (const [conn, player] of this.players) {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
-      if (events.length > 0) {
-        player.pending = pendingAfter(player.pending, events, player.id);
-        player.killedAt = killTimesAfter(player.killedAt, events, player.id, now);
+      for (const [n, part] of splitAfterDeath(events, player.id).entries()) {
+        if (n > 0) this.flush(player);
+        player.pending = pendingAfter(player.pending, part, player.id);
+        player.killedAt = killTimesAfter(player.killedAt, part, player.id, now);
       }
       if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }
@@ -551,6 +569,9 @@ export class PlainsRoom<Conn> {
     if (this.steps % BROADCAST_EVERY !== 0 && this.events.length === 0) return;
     const fighters = this.seenFighters(field);
     const monsters = field.monsters.map(seenMonster);
+    const monsterKinds = new Map<number, MonsterKind>();
+    for (const m of field.monsters) monsterKinds.set(m.id, m.kind);
+    for (const e of this.events) if (e.kind === "kill") monsterKinds.set(e.monster, e.monsterKind);
     for (const [conn, to] of this.players) {
       const sent = fighters.map(({ fighter, profile, key }): SentFighter => {
         if (to.known.get(fighter.id) === key) return fighter;
@@ -560,7 +581,12 @@ export class PlainsRoom<Conn> {
       // The position sent is at field.now; the phone's own walk at the same
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
-      this.deps.send(conn, { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) });
+      const state = filterStateFor(
+        to.appVersion,
+        { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) },
+        monsterKinds,
+      );
+      this.deps.send(conn, state);
     }
     this.events = [];
   }
@@ -586,8 +612,11 @@ export class PlainsRoom<Conn> {
         dead: f.dead,
         cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
         charging: f.charging,
+        ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
+        ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
+        ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
       };
-      const profile: Profile = { name: player.name, look: player.look, gear: f.gear };
+      const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}) };
       seen.push({ fighter, profile, key: JSON.stringify(profile) });
     }
     return seen;
@@ -687,7 +716,7 @@ export class PlainsRoom<Conn> {
         if (f && !f.dead) {
           const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
           if (expected.level > f.level) {
-            f.hp = maxHp(expected.level);
+            f.hp = maxHp(expected.level, f.job);
             this.events.push({ kind: "level", fighter: f.id, level: expected.level });
           }
           f.level = expected.level;
@@ -719,7 +748,79 @@ export class PlainsRoom<Conn> {
   }
 }
 
-const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt });
+const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}) });
+
+const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
+  const after = events.findIndex((e) => e.kind === "died" && e.fighter === me) + 1;
+  return after > 0 && after < events.length ? [events.slice(0, after), events.slice(after)] : [events];
+};
+
+type StateMessage = Extract<ServerMessage, { t: "state" }>;
+
+export const filterStateFor = (
+  version: string | undefined,
+  state: StateMessage,
+  monsterKinds: ReadonlyMap<number, MonsterKind>,
+  can: (version: string | undefined, capability: PlainsCapability) => boolean = supports,
+): StateMessage => {
+  const hidden = new Set<number>();
+  for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
+  for (const m of state.monsters) if (!can(version, m.kind)) hidden.add(m.id);
+  const monsters = hidden.size === 0 ? state.monsters : state.monsters.filter((m) => can(version, m.kind));
+  const classes = can(version, "class-skills");
+  const events: FieldEvent[] = [];
+  for (const sentEvent of state.events) {
+    const event = classes ? sentEvent : withoutClassSkills(sentEvent);
+    if (event === null) continue;
+    if (event.kind === "kill" || event.kind === "boss") {
+      if (!can(version, event.monsterKind)) continue;
+    } else if (event.kind === "hit") {
+      if (hidden.has(event.monster)) continue;
+    } else if (event.kind === "stomp") {
+      const kind = monsterKinds.get(event.monster);
+      if (kind === undefined || !can(version, kind)) continue;
+    } else if (event.kind === "cast" && event.target !== undefined && event.target !== null && hidden.has(event.target)) {
+      events.push({ ...event, target: null });
+      continue;
+    }
+    events.push(event);
+  }
+  const unlocked = hidden.size === 0
+    ? state.fighters
+    : state.fighters.map((f) => (f.lockedOn !== null && hidden.has(f.lockedOn) ? { ...f, lockedOn: null } : f));
+  const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
+  const fighters = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
+  return { ...state, fighters, monsters, events };
+};
+
+const isClassWeapon = (id: Equipped["sword"]) => {
+  const spec: GearSpec = GEAR[id];
+  return spec.job !== undefined;
+};
+
+const withoutClassWeapon = (f: SentFighter): SentFighter => (f.gear && isClassWeapon(f.gear.sword) ? { ...f, gear: { ...f.gear, sword: STARTER_SWORD } } : f);
+
+const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
+  if (event.kind === "heal") return null;
+  if ((event.kind === "cast" || event.kind === "fizzle") && isJobSkillId(event.skill)) return null;
+  if (event.kind !== "hit" || (event.from === undefined && (event.skill === undefined || !isJobSkillId(event.skill)))) return event;
+  const plain: FieldEvent = { ...event };
+  delete plain.from;
+  if (plain.skill !== undefined && isJobSkillId(plain.skill)) delete plain.skill;
+  return plain;
+};
+
+const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
+  const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined) return f;
+  const plain: SentFighter = { ...f };
+  delete plain.charged;
+  delete plain.chargedRank;
+  delete plain.wallUntil;
+  if (classCast) plain.cast = null;
+  if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;
+  return plain;
+};
 
 export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;
 

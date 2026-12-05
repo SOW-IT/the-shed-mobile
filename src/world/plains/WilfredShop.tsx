@@ -7,7 +7,8 @@ import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
 import { SPOIL_ART } from "./plainsArt";
-import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId } from "@shared/plainsGear";
+import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId, type GearSpec } from "@shared/plainsGear";
+import { JOBS } from "@shared/plainsJobs";
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
@@ -34,7 +35,7 @@ const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "Th
 
 export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredTab; balance: number; itemStyle: (i: number) => object | null; onDone: (text: string) => void }) => {
   const mine = useQuery(api.plains.mine);
-  const { level, owned, worn } = fieldsOf(mine);
+  const { level, owned, worn, job } = fieldsOf(mine);
   const buyGear = useMutation(api.plains.buyGear);
   const sellGear = useMutation(api.plains.sellGear);
   const sellSpoils = useMutation(api.plains.sellSpoils);
@@ -234,10 +235,12 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
 
   const ids: GearId[] = tab === "swords" ? gearOfSlot("sword") : [...gearOfSlot("helmet"), ...gearOfSlot("body")];
   const action = (id: GearId) => {
-    const slot = GEAR[id].slot;
+    const spec: GearSpec = GEAR[id];
+    const slot = spec.slot;
     if (worn[slot] === id) return <Text style={styles.equipped}>Equipped</Text>;
     if (ownedCount(owned, id) > 0) {
-      const ready = canEquip(id, level);
+      const ready = canEquip(id, level, job);
+      const blockedLabel = level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? `${JOBS[spec.job].name} only` : "Can't equip";
       return (
         <TapBox
           onPress={() => {
@@ -246,12 +249,12 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
           }}
           disabled={working || !ready}
           accessibilityRole="button"
-          accessibilityLabel={ready ? `Equip the ${GEAR[id].name}` : `Lv. ${GEAR[id].level} to equip`}
+          accessibilityLabel={ready ? `Equip the ${spec.name}` : blockedLabel}
           testID={`wilfred-equip-${id}`}
           look={styles.soft}
           dim={working || !ready}
         >
-          <Text style={styles.softText}>{ready ? "Equip" : `Lv. ${GEAR[id].level} to equip`}</Text>
+          <Text style={styles.softText}>{ready ? "Equip" : blockedLabel}</Text>
         </TapBox>
       );
     }
@@ -274,23 +277,26 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     <>
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>
         {ids.map((id, i) => {
+          const spec: GearSpec = GEAR[id];
           const versus = compareToWorn(id, worn);
-          const header = tab === "armour" && (i === 0 || GEAR[ids[i - 1]].slot !== GEAR[id].slot);
+          const header = tab === "armour" && (i === 0 || GEAR[ids[i - 1]].slot !== spec.slot);
+          const wrongJob = spec.job !== undefined && spec.job !== job;
           return (
             <Animated.View key={id} style={itemStyle(2 + i)}>
               {header ? (
                 <Text style={styles.section} accessibilityRole="header">
-                  {SLOT_NAMES[GEAR[id].slot]}
+                  {SLOT_NAMES[spec.slot]}
                 </Text>
               ) : null}
-              <View style={[styles.row, worn[GEAR[id].slot] === id && styles.rowOn]} testID={`wilfred-item-${id}`}>
+              <View style={[styles.row, worn[spec.slot] === id && styles.rowOn]} testID={`wilfred-item-${id}`}>
                 <GearThumb item={id} size={44} />
                 <View style={styles.grow}>
                   <Text style={styles.name} numberOfLines={1}>
-                    {GEAR[id].name}
+                    {spec.name}
                   </Text>
                   <View style={styles.facts}>
-                    <Text style={[styles.detail, level < GEAR[id].level && styles.tooLow]}>{`Lv. ${GEAR[id].level}`}</Text>
+                    <Text style={[styles.detail, level < spec.level && styles.tooLow]}>{`Lv. ${spec.level}`}</Text>
+                    {spec.job ? <Text style={[styles.detail, wrongJob && styles.tooLow]}>{JOBS[spec.job].name}</Text> : null}
                     <Text style={styles.detail}>
                       {statOf(id)}
                       {versus === "same" ? null : <Text style={versus === "up" ? styles.up : styles.down}>{` ${ARROWS[versus]}`}</Text>}

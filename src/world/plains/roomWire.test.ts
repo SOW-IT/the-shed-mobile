@@ -22,6 +22,15 @@ test("a fighter's name and look are remembered from the first message and filled
   expect(withProfiles([moving("b")], profiles)).toEqual([]);
 });
 
+test("a fighter's job is remembered on their profile and cleared when a refreshed profile omits it", () => {
+  const profiles = new Map<string, Profile>();
+  expect(withProfiles([{ ...moving("a"), name: "Sweep A.", look: LOOK, job: "rogue" }], profiles)[0].job).toBe("rogue");
+  expect(withProfiles([moving("a")], profiles)[0].job).toBe("rogue");
+  const reset = withProfiles([{ ...moving("a"), name: "Sweep A.", look: LOOK }], profiles)[0];
+  expect(reset.job).toBeUndefined();
+  expect("job" in reset).toBe(false);
+});
+
 test("the first room copy is the World room's instance, so a poke to someone's room lands in their field", () => {
   expect(firstCopy(undefined)).toBe(1);
   expect(firstCopy(1)).toBe(1);

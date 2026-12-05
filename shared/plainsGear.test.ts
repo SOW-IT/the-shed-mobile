@@ -1,12 +1,66 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, needsConfirm, ownedCount, sellPrice, statOf, swordDamage } from "./plainsGear";
+import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue } from "./plainsGear";
 
 describe("Wilfred's catalogue", () => {
   test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
-    expect(gearOfSlot("sword").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 0], [3, 20], [6, 40], [9, 60]]);
+    expect(gearOfSlot("sword").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([
+      [1, 0],
+      [3, 20],
+      [6, 40],
+      [9, 60],
+      [10, 80],
+      [10, 80],
+      [10, 80],
+      [10, 80],
+      [20, 120],
+      [20, 120],
+      [20, 120],
+      [20, 120],
+      [30, 180],
+      [30, 180],
+      [30, 180],
+      [30, 180],
+    ]);
     expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35]]);
     expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45]]);
-    expect(GEAR_IDS).toHaveLength(12);
+    expect(GEAR_IDS).toHaveLength(24);
+  });
+
+  test("Wilfred sells each class weapon at Lv. 10, 20 and 30, in that order", () => {
+    const classWeapons = GEAR_IDS.filter((id) => "job" in GEAR[id]);
+    expect(classWeapons.map((id) => [id, GEAR[id].level, GEAR[id].price])).toEqual([
+      ["apprentice-bow", 10, 80],
+      ["apprentice-dagger", 10, 80],
+      ["apprentice-greatsword", 10, 80],
+      ["apprentice-staff", 10, 80],
+      ["hunter-bow", 20, 120],
+      ["shadow-dagger", 20, 120],
+      ["knight-greatsword", 20, 120],
+      ["sage-staff", 20, 120],
+      ["ranger-bow", 30, 180],
+      ["phantom-dagger", 30, 180],
+      ["champion-greatsword", 30, 180],
+      ["archmage-staff", 30, 180],
+    ]);
+    expect(statOf("hunter-bow")).toBe("Damage 30-37");
+    expect(statOf("archmage-staff")).toBe("Damage 38-46");
+    expect(canEquip("ranger-bow", 30, "archer")).toBe(true);
+    expect(canEquip("ranger-bow", 30, "mage")).toBe(false);
+    expect(canEquip("sage-staff", 15, "mage")).toBe(false);
+  });
+
+  test("a weapon is drawn by its class's weapon kind, never by its id", () => {
+    expect(weaponKindOf("starter-sword")).toBe("sword");
+    expect(weaponKindOf("steel-sword")).toBe("sword");
+    expect(weaponKindOf("hunter-bow")).toBe("bow");
+    expect(weaponKindOf("phantom-dagger")).toBe("dagger");
+    expect(weaponKindOf("knight-greatsword")).toBe("greatsword");
+    expect(weaponKindOf("sage-staff")).toBe("staff");
+    expect(weaponKindOf("nope")).toBe("sword");
+    expect(weaponKindOf("apprentice-staff")).toBe("staff");
+    expect(weaponKindOf("apprentice-bow")).toBe("bow");
+    expect(weaponKindOf("apprentice-dagger")).toBe("dagger");
+    expect(weaponKindOf("apprentice-greatsword")).toBe("greatsword");
   });
 
   test("gear sells back for half its price, rounded down", () => {
@@ -67,6 +121,29 @@ describe("what you can wear", () => {
   test("what others wear is drawn from known ids only", () => {
     expect(gearSeen({ sword: "steel-sword", helmet: "crown" })).toEqual({ sword: "steel-sword", helmet: null, body: null });
     expect(gearSeen(undefined)).toEqual(BARE);
+  });
+
+  test("class-restricted gear requires matching job and level, and gearSeen keeps it", () => {
+    const catalogue: GearCatalogue = {
+      ...GEAR,
+      "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
+      "mage-hat": { slot: "helmet", name: "Mage hat", level: 10, price: 50, tier: 3, defence: 4, job: "mage" },
+    };
+    expect(GEAR_IDS).toHaveLength(24);
+    expect(isGearId("oak-bow")).toBe(false);
+    expect(canEquip("oak-bow", 10, "archer")).toBe(false);
+    expect(canEquip("oak-bow", 10, "archer", catalogue)).toBe(true);
+    expect(canEquip("oak-bow", 9, "archer", catalogue)).toBe(false);
+    expect(canEquip("oak-bow", 10, "mage", catalogue)).toBe(false);
+    expect(canEquip("oak-bow", 10, undefined, catalogue)).toBe(false);
+    expect(canEquip("steel-sword", 10, "archer", catalogue)).toBe(true);
+    expect(equippedFor({ sword: "oak-bow", helmet: "mage-hat" }, 10, { "oak-bow": 1, "mage-hat": 1 }, "archer", catalogue)).toEqual({
+      sword: "oak-bow",
+      helmet: null,
+      body: null,
+    });
+    expect(equippedFor({ sword: "oak-bow", helmet: "mage-hat" }, 10, { "oak-bow": 1, "mage-hat": 1 }, undefined, catalogue)).toEqual(BARE);
+    expect(gearSeen({ sword: "oak-bow", helmet: "mage-hat" }, catalogue)).toEqual({ sword: "oak-bow", helmet: "mage-hat", body: null });
   });
 });
 

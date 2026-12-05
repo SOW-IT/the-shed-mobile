@@ -42,6 +42,12 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 1.05,
   },
+  "giant-snail": {
+    source: require("../../../assets/images/plains/giant-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/giant-snail-dying.png") as ImageSourcePropType,
+    aspect: 490 / 512,
+    width: 1.9,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;

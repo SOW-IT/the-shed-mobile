@@ -1,6 +1,24 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR } from "../../../shared/plainsGear";
-import type { Effect } from "./usePlainsRoom";
+import type { CastSkill, Job } from "../../../shared/plainsJobs";
+import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
+
+const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "fanofknives", "cleave"] satisfies ZoneSkill[];
+const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill);
+const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
+const ZONE_MS = 600;
+export const ZONE_FADE_MS = 300;
+
+export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" ? lasts + ZONE_FADE_MS : lasts);
+
+export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : otherwise);
+
+const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | null => {
+  if (skill === "twinclaw" || (skill === undefined && job === "mage")) return "claw";
+  if (skill === "doubleshot" || skill === "rollshot" || (skill === undefined && job === "archer")) return "arrow";
+  return null;
+};
 
 /**
  * What the room's events show. Damage numbers, HP and deaths come only from
@@ -8,17 +26,26 @@ import type { Effect } from "./usePlainsRoom";
  * its damage (Daniel, 4 Dec: "only show the number and health reduction when
  * the server calculates the dmg, but show the knockback on the client first").
  */
-export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number } | null, id: () => number, at: number): Effect[] =>
-  events.flatMap((event): Effect[] => {
+type ShownTimeline = { stamp: number; behind: number };
+
+export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number; job?: Job } | null, id: () => number, at: number, shown: ShownTimeline = { stamp: at, behind: 0 }): Effect[] => {
+  const stompShownAt = shown.stamp + shown.behind;
+  const hurtAt = events.some((event) => event.kind === "stomp") ? stompShownAt : at;
+  return events.flatMap((event): Effect[] => {
     if (event.kind === "kill") {
       const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }];
       const mine = event.exp[me] ?? 0;
       return mine > 0 ? [...corpse, { id: id(), kind: "exp", amount: mine, x: event.x, z: event.z, at }] : corpse;
     }
-    if (event.kind === "hit") return [{ id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false }];
+    if (event.kind === "hit") {
+      const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false, ...(event.crit ? { crit: true } : {}) };
+      const shot = event.from ? shotOf(event.skill, where(event.by)?.job) : null;
+      return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, at }, damage] : [damage];
+    }
+    if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
-      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text: `${event.damage}`, at, mine: event.fighter === me }] : [];
+      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text: `${event.damage}`, at: hurtAt, mine: event.fighter === me }] : [];
     }
     if (event.kind === "spoil" && event.to === me) {
       return [
@@ -29,6 +56,13 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
     if (event.kind === "gear" && Object.hasOwn(GEAR, event.item)) return [{ id: id(), kind: "drop", item: event.item, to: event.to, x: event.x, z: event.z, at }];
     if (event.kind === "drink" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
-    if (event.kind === "cast" && event.fighter !== me && event.to && event.skill !== "heavy") return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at }];
+    if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
+      const spot = event.spot ?? { x: event.x, z: event.z };
+      return [{ id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts: event.lasts ?? ZONE_MS, at: event.skill === "arrowrain" ? event.at : at }];
+    }
+    if (event.kind === "cast" && event.fighter !== me && event.to && isTrail(event.skill)) return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at }];
+    if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
+    if (event.kind === "stomp") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
     return [];
   });
+};

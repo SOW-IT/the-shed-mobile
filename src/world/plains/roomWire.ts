@@ -20,7 +20,7 @@ export const firstCopy = (instance: number | undefined) => (instance !== undefin
 /** Fills in each fighter's name and look, which the room sends a phone only the first time it sees them (or when they change). */
 export const withProfiles = (fighters: readonly SentFighter[], profiles: Map<string, Profile>): SeenFighter[] =>
   fighters.flatMap((f) => {
-    if (f.name !== undefined && f.look !== undefined) profiles.set(f.id, { name: f.name, look: f.look, gear: f.gear });
+    if (f.name !== undefined && f.look !== undefined) profiles.set(f.id, { name: f.name, look: f.look, gear: f.gear, ...(f.job ? { job: f.job } : {}) });
     const profile = profiles.get(f.id);
     return profile ? [{ ...f, ...profile }] : [];
   });

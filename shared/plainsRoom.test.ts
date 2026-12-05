@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { acceptClaim, advance, arrivalSpot, AWAY_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
+import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { BROADCAST_EVERY, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
@@ -74,10 +75,10 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
   });
   const talking = new Set<Conn>();
   const quiet = new Set<Conn>();
-  const join = async (conn: Conn, userId = conn) => {
+  const join = async (conn: Conn, userId = conn, appVersion?: string) => {
     room.open(conn);
     talking.add(conn);
-    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}` }));
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, ...(appVersion ? { appVersion } : {}) }));
   };
   // Phones ping every second; these keep everyone joined talking unless a test hushes them.
   const step = (n = 1) => {
@@ -101,6 +102,21 @@ const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
 };
 
 describe("the map room", () => {
+  test("a phone older than 2.16.0 sees a class weapon as the starter sword, and a 2.16.0 phone sees the weapon", async () => {
+    const { join, step, to } = setup({
+      joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, ...(id === "archer" ? { job: "archer" as const, equipped: { sword: "apprentice-bow" as const, helmet: "iron-helmet" as const, body: null } } : {}) }),
+    });
+    await join("archer", "archer", "2.16.0");
+    await join("old", "old", "2.15.6");
+    await join("missing");
+    await join("fresh", "fresh", "2.16.0");
+    step(BROADCAST_EVERY);
+    const gearSeenBy = (conn: Conn) => to(conn).flatMap((m) => (m.t === "state" ? m.fighters : [])).find((f) => f.id === "archer" && f.gear !== undefined)?.gear;
+    expect(gearSeenBy("old")).toEqual({ sword: "starter-sword", helmet: "iron-helmet", body: null });
+    expect(gearSeenBy("missing")).toEqual({ sword: "starter-sword", helmet: "iron-helmet", body: null });
+    expect(gearSeenBy("fresh")).toEqual({ sword: "apprentice-bow", helmet: "iron-helmet", body: null });
+  });
+
   test("a bad token or a missing profile is turned away", async () => {
     const { room, sent, closed, join, timers } = setup({ joined: (id) => (id === "ghost" ? null : { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {} }) });
     room.open("a");
@@ -941,6 +957,117 @@ describe("the map room", () => {
     expect(to("a").filter((m) => m.t === "skills")).toHaveLength(0);
   });
 
+  test("a classed player's class skills come with the join, beginner skills fizzle, and a charged Group Heal heals another player", async () => {
+    const { room, join, step, to, field } = setup({
+      joined: (id) =>
+        id === "mage"
+          ? { name: "Sweep mage", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 3 }], job: "mage", jobSkills: [{ id: "groupheal", level: 2 }, { id: "fireball", level: 1 }] }
+          : { name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} },
+    });
+    await join("mage", "mage", CLASS_MIN_APP_VERSION);
+    await join("friend", "friend", CLASS_MIN_APP_VERSION);
+    expect(to("mage")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 3 }], jobSkills: [{ id: "groupheal", level: 2 }] });
+    expect(to("friend")[0]).not.toHaveProperty("jobSkills");
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    const mage = field().fighters.mage;
+    const friend = field().fighters.friend;
+    friend.x = mage.x + 1.5;
+    friend.z = mage.z;
+    mage.hp = 20;
+    friend.hp = 30;
+    await room.message("mage", JSON.stringify({ t: "skill", skill: "dash", phase: "cast", aim: { x: 1, z: 0 } }));
+    await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "charge" }));
+    step(BROADCAST_EVERY);
+    const charging = to("friend").flatMap((m) => (m.t === "state" ? m.fighters : [])).find((f) => f.id === "mage" && f.charging !== null);
+    expect(charging).toMatchObject({ charged: "groupheal", chargedRank: 2 });
+    step(1600 / STEP_MS);
+    await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "release" }));
+    step(BROADCAST_EVERY);
+    const events = to("friend").flatMap((m) => (m.t === "state" ? m.events : []));
+    expect(events.filter((e) => e.kind === "fizzle")).toMatchObject([{ fighter: "mage", skill: "dash" }]);
+    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ fighter: "mage", skill: "groupheal", size: 2.6 }]);
+    expect(events.filter((e) => e.kind === "heal")).toEqual([
+      { kind: "heal", fighter: "mage", by: "mage", healed: 23 },
+      { kind: "heal", fighter: "friend", by: "mage", healed: 23 },
+    ]);
+    expect(friend.hp).toBe(53);
+  });
+
+  test("an unknown class skill or phase from a phone fizzles or is dropped, and the room carries on", async () => {
+    const { room, join, step, to, field } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior", jobSkills: [{ id: "ironwall", level: 1 }] }) });
+    await join("a", "a", CLASS_MIN_APP_VERSION);
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    await room.message("a", JSON.stringify({ t: "skill", skill: "meteor", phase: "cast" }));
+    await room.message("a", JSON.stringify({ t: "skill", skill: "blink", phase: "cast", aim: { x: 1, z: 0 } }));
+    await room.message("a", JSON.stringify({ t: "skill", skill: "ironwall", phase: "release" }));
+    step(BROADCAST_EVERY);
+    await room.message("a", JSON.stringify({ t: "skill", skill: "ironwall", phase: "cast" }));
+    step(BROADCAST_EVERY);
+    const events = to("a").flatMap((m) => (m.t === "state" ? m.events : []));
+    expect(events.filter((e) => e.kind === "fizzle").map((e) => e.kind === "fizzle" && e.skill)).toEqual(["blink", "ironwall"]);
+    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ skill: "ironwall", lasts: 6000 }]);
+    const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).at(-1);
+    expect(seen?.wallUntil).toBe(field().fighters.a.wall?.until);
+    expect(room.ticking).toBe(true);
+  });
+
+  test("phones older than 2.16.0 never see class skill ids, class fields or heals, while 2.16.0 phones see them all", async () => {
+    const { room, join, step, to, field } = setup({
+      joined: (id) => {
+        const base = { name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} };
+        if (id === "archer") return { ...base, job: "archer", jobSkills: [{ id: "doubleshot", level: 1 }, { id: "arrowrain", level: 1 }] };
+        if (id === "warrior") return { ...base, job: "warrior", jobSkills: [{ id: "ironwall", level: 1 }] };
+        if (id === "mage") return { ...base, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] };
+        if (id === "old") return { ...base, job: "rogue", jobSkills: [{ id: "dodge", level: 1 }] };
+        return base;
+      },
+    });
+    for (const id of ["archer", "warrior", "mage", "fresh"]) await join(id, id, CLASS_MIN_APP_VERSION);
+    await join("old", "old", "2.15.6");
+    expect(to("old")[0]).not.toHaveProperty("jobSkills");
+    expect(to("mage")[0]).toMatchObject({ jobSkills: [{ id: "groupheal", level: 1 }] });
+    const spots = { archer: { x: 0, z: 0 }, mage: { x: 0, z: 3 }, warrior: { x: 0, z: -3 }, old: { x: -3, z: 0 }, fresh: { x: -3, z: 1 } };
+    for (const [id, at] of Object.entries(spots)) Object.assign(field().fighters[id], at, { heading: 0 });
+    field().fighters.mage.hp = 20;
+    field().monsters = [{ id: 300, kind: "slime", x: 3, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity }];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    await room.message("archer", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(1);
+    await room.message("archer", JSON.stringify({ t: "input", stick: null, attack: false }));
+    await room.message("warrior", JSON.stringify({ t: "skill", skill: "ironwall", phase: "cast" }));
+    await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "charge" }));
+    step(1200 / STEP_MS);
+    await room.message("archer", JSON.stringify({ t: "skill", skill: "doubleshot", phase: "cast" }));
+    step(800 / STEP_MS);
+    await room.message("archer", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+    step(1600 / STEP_MS);
+    await room.message("mage", JSON.stringify({ t: "skill", skill: "groupheal", phase: "release" }));
+    await room.message("archer", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release" }));
+    step(2600 / STEP_MS);
+    const seenBy = (conn: Conn) => {
+      const states = to(conn).flatMap((m) => (m.t === "state" ? [m] : []));
+      return { events: states.flatMap((m) => m.events), fighters: states.flatMap((m) => m.fighters), wire: JSON.stringify(states) };
+    };
+    const old = seenBy("old");
+    const fresh = seenBy("fresh");
+    const classSkillOnWire = /"(skill|charged)":"(twinclaw|blink|groupheal|doubleshot|rollshot|arrowrain|twinstab|dodge|fanofknives|cleave|rush|ironwall)"/;
+    expect(old.wire).not.toMatch(classSkillOnWire);
+    expect(old.wire).not.toMatch(/"(wallUntil|charged|chargedRank|from|spot)":/);
+    expect(old.events.some((e) => e.kind === "heal")).toBe(false);
+    expect(old.fighters.some((f) => f.id === "mage" && f.charging !== null && f.charging !== undefined)).toBe(false);
+    expect(old.events.filter((e) => e.kind === "hit" && e.by === "archer").length).toBeGreaterThanOrEqual(3);
+    expect(fresh.wire).toMatch(classSkillOnWire);
+    expect(fresh.events.filter((e) => e.kind === "hit" && e.by === "archer" && e.from !== undefined).length).toBeGreaterThanOrEqual(3);
+    expect(fresh.events.filter((e) => e.kind === "hit" && e.skill === "doubleshot")).toHaveLength(2);
+    expect(fresh.events.filter((e) => e.kind === "cast").map((e) => e.kind === "cast" && e.skill)).toEqual(expect.arrayContaining(["ironwall", "doubleshot", "groupheal", "arrowrain"]));
+    expect(fresh.events.find((e) => e.kind === "cast" && e.skill === "arrowrain")).toHaveProperty("spot");
+    expect(fresh.events.filter((e) => e.kind === "heal")).toMatchObject([{ fighter: "mage", by: "mage" }]);
+    expect(fresh.fighters.some((f) => f.id === "mage" && f.charged === "groupheal")).toBe(true);
+    expect(fresh.fighters.some((f) => f.id === "warrior" && f.wallUntil !== undefined)).toBe(true);
+  });
+
   describe("the phone and the room stay in step (Daniel, 5 Dec)", () => {
     const press = (attack: boolean) => JSON.stringify({ t: "input", stick: null, attack });
     const swingsOf = (messages: ServerMessage[], id: string) =>
@@ -1370,6 +1497,108 @@ describe("the map room", () => {
       const seenAfter = afterSwing?.fighters.find((f) => f.id === "a");
       expect(seenAfter?.swingAt).toBeNull();
       expect(seenAfter?.heading).toBeCloseTo(-Math.PI / 2, 1);
+    });
+  });
+
+  describe("classes in the room", () => {
+    test("join accepts Joined with and without job, and SentFighter carries job", async () => {
+      const { join, step, field, to } = setup({
+        joined: (id) =>
+          id === "a"
+            ? { name: "Warrior A", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {}, job: "warrior", jobSkills: [], jobSince: 900_000 }
+            : { name: "Beginner B", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {} },
+      });
+      await join("a");
+      await join("b");
+      expect(field().fighters.a.job).toBe("warrior");
+      expect(field().fighters.a.hp).toBe(maxHp(10, "warrior"));
+      expect(field().fighters.b.job).toBeUndefined();
+      expect(field().fighters.b.hp).toBe(maxHp(10));
+      step(BROADCAST_EVERY);
+      const stateForB = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const seenA = stateForB?.fighters.find((f) => f.id === "a");
+      const seenB = stateForB?.fighters.find((f) => f.id === "b");
+      expect(seenA?.job).toBe("warrior");
+      expect(seenB?.job).toBeUndefined();
+      expect("job" in (seenB ?? {})).toBe(false);
+    });
+
+    test("relearn after job reset clears job, updates gear and clamps HP to the new cap", async () => {
+      let current: Joined = {
+        name: "Warrior A",
+        look: LOOK,
+        level: 10,
+        exp: 0,
+        batch: 1,
+        spoils: {},
+        equipped: { sword: "steel-sword", helmet: "steel-helmet", body: null },
+        job: "warrior",
+        jobSkills: [],
+        jobSince: 900_000,
+      };
+      const { room, join, step, field, to } = setup({
+        joined: (id) => (id === "a" ? current : { name: "Observer B", look: LOOK, level: 10, exp: 0, batch: 1, spoils: {} }),
+      });
+      await join("a");
+      await join("b");
+      expect(field().fighters.a.hp).toBe(175);
+      step(BROADCAST_EVERY);
+      const before = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      expect(before?.fighters.find((f) => f.id === "a")?.job).toBe("warrior");
+
+      current = {
+        name: "Warrior A",
+        look: LOOK,
+        level: 10,
+        exp: 0,
+        batch: 1,
+        spoils: {},
+        equipped: { sword: "starter-sword", helmet: null, body: null },
+      };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await room.message("a", JSON.stringify({ t: "skills" }));
+      expect(field().fighters.a.job).toBeUndefined();
+      expect(field().fighters.a.hp).toBe(140);
+      expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+      step(BROADCAST_EVERY);
+      const after = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const refreshedA = after?.fighters.find((f) => f.id === "a");
+      expect(refreshedA?.name).toBe("Warrior A");
+      expect(refreshedA?.job).toBeUndefined();
+      expect("job" in (refreshedA ?? {})).toBe(false);
+      expect(refreshedA?.hp).toBe(140);
+      expect(refreshedA?.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    });
+
+    test("relearn with the same job keeps the fighter's in-map gear", async () => {
+      let current: Joined = {
+        name: "Warrior A",
+        look: LOOK,
+        level: 10,
+        exp: 0,
+        batch: 1,
+        spoils: {},
+        equipped: { sword: "steel-sword", helmet: "steel-helmet", body: null },
+        skills: [{ id: "dash", level: 1 }],
+        job: "warrior",
+        jobSkills: [],
+        jobSince: 900_000,
+      };
+      const { room, join, step, field } = setup({
+        joined: () => current,
+      });
+      await join("a");
+      expect(field().fighters.a.gear).toEqual({ sword: "steel-sword", helmet: "steel-helmet", body: null });
+
+      current = {
+        ...current,
+        equipped: { sword: "bronze-sword", helmet: null, body: "padded-tunic" },
+        skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }],
+      };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await room.message("a", JSON.stringify({ t: "skills" }));
+      expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
+      expect(field().fighters.a.gear).toEqual({ sword: "steel-sword", helmet: "steel-helmet", body: null });
     });
   });
 });

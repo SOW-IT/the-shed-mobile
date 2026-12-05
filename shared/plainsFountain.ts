@@ -43,3 +43,14 @@ export const restAfter = (rest: Rest, most: number, resting: boolean, now: numbe
 };
 
 export const hpToKeep = (hp: number, most: number) => (Number.isFinite(hp) && hp < most ? Math.max(1, Math.floor(hp)) : undefined);
+
+export const restForCap = (rest: Rest, oldMost: number, newMost: number, now: number): Required<Record<keyof Rest, number | undefined>> => {
+  if (rest.hp === undefined) return { hp: undefined, restSince: undefined };
+  const current = hpNow(rest, oldMost, now);
+  if (current >= oldMost) return { hp: undefined, restSince: undefined };
+  const kept = hpToKeep(current, newMost);
+  if (kept === undefined) return { hp: undefined, restSince: undefined };
+  const since = rest.restSince;
+  const restSince = since === undefined ? undefined : since + ticksSince(since, now) * FOUNTAIN_EVERY_MS;
+  return { hp: kept, restSince };
+};

@@ -6,9 +6,11 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { maxHp } from "@shared/plains";
 import { BARE, GEAR, GEAR_SLOTS, statOf, type Equipped, type GearSlot } from "@shared/plainsGear";
 import { learnedOf, SKILLS } from "@shared/plainsSkills";
+import { JOBS } from "@shared/plainsJobs";
 import type { SeenFighter } from "@shared/plainsRoom";
 import { garden, hud, plains as plainsColours } from "../palette";
 import { GearThumb } from "./GearThumb";
+import { JobBadge } from "./JobBadge";
 import { SKILL_ICONS } from "./skillIcons";
 import { TapBox } from "./TapBox";
 
@@ -16,7 +18,7 @@ const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet",
 
 type Props = {
   /** The tapped fighter as the room last showed them: name, level, HP and gear come from here at once. */
-  fighter: Pick<SeenFighter, "id" | "name" | "level" | "hp" | "gear" | "dead">;
+  fighter: Pick<SeenFighter, "id" | "name" | "level" | "hp" | "gear" | "dead" | "job">;
   onProfile: (memberId: Id<"worldMembers">, name: string) => void;
   onClose: () => void;
 };
@@ -29,7 +31,7 @@ type Props = {
 export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
   const card = useQuery(api.plains.fighterCard, { fighter: fighter.id });
   const gear: Equipped = fighter.gear ?? BARE;
-  const top = maxHp(fighter.level);
+  const top = maxHp(fighter.level, fighter.job);
   const hp = fighter.dead ? 0 : Math.max(0, Math.min(top, fighter.hp));
   const skills = learnedOf(card?.skills);
   // A phone on its side is about 390 tall: gear on the left, the rest on the right, so nothing is cut off.
@@ -85,9 +87,11 @@ export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
       <View style={styles.card}>
         <View style={styles.header}>
+          {fighter.job ? <JobBadge job={fighter.job} size={20} /> : null}
           <Text style={styles.title} accessibilityRole="header" numberOfLines={1} testID="fighter-card-name">
             {fighter.name}
           </Text>
+          {fighter.job ? <Text style={styles.jobTag} testID="fighter-card-job">{JOBS[fighter.job].name}</Text> : null}
           <Text style={styles.level} testID="fighter-card-level">{`Lv. ${fighter.level}`}</Text>
           <TapBox box={styles.close} look={styles.closeIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="fighter-card-close">
             <Ionicons name="close" size={20} color={garden.ink} />
@@ -116,6 +120,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8, width: "100%", maxWidth: 560, maxHeight: "92%" },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800", flexShrink: 1 },
+  jobTag: { color: garden.ink, backgroundColor: hud.primarySoft, fontSize: 11, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   level: { color: hud.onAccent, backgroundColor: hud.accent, fontSize: 12, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   close: { marginLeft: "auto", marginRight: -10, marginTop: -8, marginBottom: -8 },
   closeIcon: { alignItems: "center", justifyContent: "center" },

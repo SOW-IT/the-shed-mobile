@@ -21,6 +21,10 @@ import {
   type Field,
   type Pending,
 } from "../shared/plains";
+import { GEAR, type GearCatalogue } from "../shared/plainsGear";
+import { FOUNTAIN_EVERY_MS, healPerTick } from "../shared/plainsFountain";
+import { JOB_RESET_COINS, jobPoints } from "../shared/plainsJobs";
+import { equippedAfterJobReset } from "./plains";
 
 const ANNA = "anna@sow.org.au";
 
@@ -274,6 +278,44 @@ describe("skills", () => {
     later(60_000);
     await save(claim(2, { exp: 2, kills: 1 }));
     expect((await profileRow(t))?.skills).toEqual([{ id: "pierce", level: 3 }, { id: "heavy", level: 1 }]);
+  });
+});
+
+describe("class skills", () => {
+  test("learnJobSkill refuses without a class, refuses another class's skill and spends class points in the order learned", async () => {
+    const { t, anna, save, userId } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "meteor" })).rejects.toThrow("There's no such class skill.");
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "blink" })).rejects.toThrow("Choose a class first.");
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10 });
+    });
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "cleave" })).rejects.toThrow("Cleave is a Warrior skill.");
+    expect(await anna.mutation(api.plains.learnJobSkill, { skill: "blink" })).toEqual([{ id: "blink", level: 1 }]);
+    await anna.mutation(api.plains.learnJobSkill, { skill: "twinclaw" });
+    await anna.mutation(api.plains.learnJobSkill, { skill: "blink" });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "groupheal" })).rejects.toThrow("You have no class points left");
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ job: "mage", jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
+    await expect(t.mutation(api.plains.learnJobSkill, { skill: "blink" })).rejects.toThrow();
+  });
+
+  test("a class skill stops at rank 10", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 15, job: "rogue", jobSkills: [{ id: "dodge", level: 7 }] });
+    });
+    expect(await anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).toEqual([{ id: "dodge", level: 8 }]);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "dodge", level: 10 }] });
+    });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).rejects.toThrow("Dodge is already at its top level.");
+    expect((await profileRow(t))?.jobSkills).toEqual([{ id: "dodge", level: 10 }]);
   });
 });
 
@@ -828,5 +870,213 @@ describe("another fighter's card", () => {
     await ben.mutation(api.world.travel, { to: "plains1" });
     expect(await ben.query(api.plains.fighterCard, { fighter: "not-a-user" })).toBeNull();
     expect(await t.query(api.plains.fighterCard, { fighter: annaId })).toBeNull();
+  });
+});
+
+describe("classes: setJobFor and resetJob", () => {
+  const BEN = "ben@sow.org.au";
+
+  test("setJobFor refuses below Lv. 10, sets job/jobSince/jobSkills at Lv. 10+, and refuses once classed", async () => {
+    const { t, anna, save, userId: annaId } = await inThePlains();
+    await expect(t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" })).rejects.toThrow(/Lv\. 10/);
+    await saveOrThrow(save, claim(1, { exp: 2, kills: 1 }));
+    await expect(t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" })).rejects.toThrow(/Lv\. 10/);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 50 });
+    });
+    const beforeSet = Date.now();
+    const set = await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "warrior" });
+    expect(set.job).toBe("warrior");
+    expect(set.jobSince).toBeGreaterThanOrEqual(beforeSet);
+    await expect(t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" })).rejects.toThrow(/already have a job/);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 10, exp: 50, job: "warrior", jobSkills: [], jobSince: set.jobSince });
+    expect(await t.query(internal.plains.joinFor, { userId: annaId, map: "plains1" })).toMatchObject({
+      level: 10,
+      job: "warrior",
+      jobSkills: [],
+      jobSince: set.jobSince,
+      hp: maxHp(10, "warrior"),
+    });
+    expect(await t.mutation(internal.plains.admitFor, { userId: annaId, map: "plains1" })).toMatchObject({
+      level: 10,
+      job: "warrior",
+      jobSkills: [],
+      jobSince: set.jobSince,
+      hp: maxHp(10, "warrior"),
+    });
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    await ben.mutation(api.world.travel, { to: "plains1" });
+    expect(await ben.query(api.plains.fighterCard, { fighter: annaId })).toMatchObject({
+      level: 10,
+      job: "warrior",
+      jobSkills: [],
+      jobSince: set.jobSince,
+    });
+  });
+
+  test("resetJob refuses away from Wilfred, without a class, or with too few coins", async () => {
+    const { t, anna, save } = await inThePlains();
+    await saveOrThrow(save, claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0 });
+    });
+    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(/Wilfred/);
+    await anna.mutation(api.world.travel, { to: "garden" });
+    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(/don't have a job/);
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "rogue" });
+    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(`You need ${JOB_RESET_COINS - 100} more coins.`);
+  });
+
+  test("equippedAfterJobReset strips class-only gear back to starter sword / empty slots and keeps shared gear", () => {
+    const catalogue: GearCatalogue = {
+      ...GEAR,
+      "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
+      "archer-hood": { slot: "helmet", name: "Archer hood", level: 10, price: 40, tier: 3, defence: 4, job: "archer" },
+    };
+    const owned = { "oak-bow": 1, "archer-hood": 1, "steel-plate": 1 };
+    expect(equippedAfterJobReset({ sword: "oak-bow", helmet: "archer-hood", body: "steel-plate" }, owned, 12, catalogue)).toEqual({
+      sword: "starter-sword",
+      body: "steel-plate",
+    });
+    expect(owned).toEqual({ "oak-bow": 1, "archer-hood": 1, "steel-plate": 1 });
+    expect(equippedAfterJobReset(undefined, owned, 12, catalogue)).toBeUndefined();
+  });
+
+  test("resetJob keeps level/EXP, clears job fields, keeps shared gear, clamps HP and logs job-reset", async () => {
+    const { t, anna, save } = await inThePlains();
+    await saveOrThrow(save, claim(1, { exp: 2, kills: 1 }));
+    await anna.mutation(api.world.travel, { to: "garden" });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) {
+        await ctx.db.patch("plainsProfiles", row._id, {
+          level: 12,
+          exp: 345,
+          gear: { "steel-sword": 1, "steel-plate": 1 },
+        });
+      }
+    });
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "archer" });
+    await anna.mutation(api.plains.equip, { slot: "sword", item: "steel-sword" });
+    await anna.mutation(api.plains.equip, { slot: "body", item: "steel-plate" });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "phantom-arrow", level: 3 }], hp: 100 });
+      const wallet = await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", ANNA)).unique();
+      if (wallet) await ctx.db.patch("worldWallets", wallet._id, { balance: 450 });
+      else await ctx.db.insert("worldWallets", { email: ANNA, balance: 450, earnedDay: "2026-12-05", earnedToday: 0, items: {}, wallpapers: [] });
+    });
+
+    const res = await anna.mutation(api.plains.resetJob, {});
+    expect(res).toEqual({ balance: 250, coins: -JOB_RESET_COINS });
+    const afterRow = await profileRow(t);
+    expect(afterRow).toMatchObject({
+      level: 12,
+      exp: 345,
+      gear: { "steel-sword": 1, "steel-plate": 1 },
+      equipped: { sword: "steel-sword", body: "steel-plate" },
+      hp: 100,
+    });
+    expect(afterRow?.job).toBeUndefined();
+    expect(afterRow?.jobSkills).toBeUndefined();
+    expect(afterRow?.jobSince).toBeUndefined();
+    expect(jobPoints(afterRow?.level ?? 0)).toBe(5);
+    const mine = await anna.query(api.plains.mine, {});
+    expect(mine?.job).toBeUndefined();
+    expect(mine?.jobSkills).toBeUndefined();
+    expect(mine?.equipped).toEqual({ sword: "steel-sword", helmet: null, body: "steel-plate" });
+
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "warrior" });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { hp: 190 });
+    });
+    await anna.mutation(api.plains.resetJob, {});
+    expect((await profileRow(t))?.hp).toBeUndefined();
+
+    const ledger = await t.run(async (ctx) =>
+      (await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", ANNA)).collect()).filter((r) => r.kind === "job-reset"),
+    );
+    expect(ledger).toMatchObject([
+      { email: ANNA, delta: -JOB_RESET_COINS, kind: "job-reset", item: "archer" },
+      { email: ANNA, delta: -JOB_RESET_COINS, kind: "job-reset", item: "warrior" },
+    ]);
+  });
+
+  test("resetJob and setJobFor keep full HP full, preserve fountain ticks in progress, and keep future restSince", async () => {
+    const { t, anna, save } = await inThePlains();
+    await saveOrThrow(save, claim(1, { exp: 2, kills: 1 }));
+    await anna.mutation(api.world.travel, { to: "garden" });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0 });
+      const wallet = await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", ANNA)).unique();
+      if (wallet) await ctx.db.patch("worldWallets", wallet._id, { balance: 2000 });
+      else await ctx.db.insert("worldWallets", { email: ANNA, balance: 2000, earnedDay: "2026-12-05", earnedToday: 0, items: {}, wallpapers: [] });
+    });
+
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" });
+    expect((await profileRow(t))?.hp).toBeUndefined();
+    await anna.mutation(api.plains.resetJob, {});
+    const afterFullMageReset = await profileRow(t);
+    expect(afterFullMageReset?.hp).toBeUndefined();
+    expect(afterFullMageReset?.restSince).toBeUndefined();
+
+    const now = Date.now();
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { hp: 130, restSince: now - FOUNTAIN_EVERY_MS });
+    });
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "warrior" });
+    const afterHealedToFull = await profileRow(t);
+    expect(afterHealedToFull?.hp).toBeUndefined();
+    expect(afterHealedToFull?.restSince).toBeUndefined();
+
+    const midTick = Date.now() - 4000;
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { hp: 60, restSince: midTick - FOUNTAIN_EVERY_MS });
+    });
+    await anna.mutation(api.plains.resetJob, {});
+    const afterResetMidTick = await profileRow(t);
+    expect(afterResetMidTick?.hp).toBe(60 + healPerTick(maxHp(10, "warrior")));
+    expect(afterResetMidTick?.restSince).toBe(midTick);
+
+    const walkingArrival = Date.now() + 5000;
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { hp: 80, restSince: walkingArrival });
+    });
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "warrior" });
+    const afterSetWalking = await profileRow(t);
+    expect(afterSetWalking?.hp).toBe(80);
+    expect(afterSetWalking?.restSince).toBe(walkingArrival);
+
+    await anna.mutation(api.plains.resetJob, {});
+    const afterResetWalking = await profileRow(t);
+    expect(afterResetWalking?.hp).toBe(80);
+    expect(afterResetWalking?.restSince).toBe(walkingArrival);
+
+    const setMidTick = Date.now() - 3000;
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { hp: 80, restSince: setMidTick });
+    });
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" });
+    const afterSetMidTick = await profileRow(t);
+    expect(afterSetMidTick?.hp).toBe(80);
+    expect(afterSetMidTick?.restSince).toBe(setMidTick);
+
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { hp: 100, restSince: Date.now() - 2 * FOUNTAIN_EVERY_MS });
+    });
+    await anna.mutation(api.plains.resetJob, {});
+    const afterMageHealedReset = await profileRow(t);
+    expect(afterMageHealedReset?.hp).toBeUndefined();
+    expect(afterMageHealedReset?.restSince).toBeUndefined();
   });
 });

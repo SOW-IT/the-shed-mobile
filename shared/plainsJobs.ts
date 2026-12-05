@@ -1,0 +1,262 @@
+import { compareVersions, isAppVersion } from "./appLinks";
+import { cooldownOf, isSkillId, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
+
+export type WeaponKind = "bow" | "dagger" | "greatsword" | "staff";
+
+type JobSpec = {
+  name: string;
+  npc: string;
+  weapon: WeaponKind;
+  hpMultiplier: number;
+  critChance: number;
+  critMultiplier: number;
+  swingSpeed: number;
+  walkMultiplier: number;
+};
+
+export const JOB_MIN_LEVEL = 10;
+export const JOB_RESET_COINS = 200;
+export const CLASS_QUEST_COINS = 25;
+export const CLASS_QUEST_LEDGER_ITEM = "class-quest";
+export const CLASS_MIN_APP_VERSION = "2.16.0";
+
+export const canChooseClassVersion = (version: string | undefined): boolean =>
+  typeof version === "string" && isAppVersion(version) && compareVersions(version, CLASS_MIN_APP_VERSION) >= 0;
+
+export const JOBS = {
+  mage: { name: "Mage", npc: "npc:sijin", weapon: "staff", hpMultiplier: 0.8, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
+  archer: { name: "Archer", npc: "npc:josh", weapon: "bow", hpMultiplier: 0.85, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
+  rogue: { name: "Rogue", npc: "npc:wilfred", weapon: "dagger", hpMultiplier: 0.85, critChance: 0.15, critMultiplier: 1.5, swingSpeed: 1.3, walkMultiplier: 1.15 },
+  warrior: { name: "Warrior", npc: "npc:joshq", weapon: "greatsword", hpMultiplier: 1.25, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
+} as const satisfies Record<string, JobSpec>;
+
+export type Job = keyof typeof JOBS;
+export const JOB_IDS = Object.keys(JOBS) as Job[];
+export const isJob = (id: unknown): id is Job => typeof id === "string" && Object.hasOwn(JOBS, id);
+export const jobOf = (raw: unknown): Job | undefined => (isJob(raw) ? raw : undefined);
+
+export const hpMultiplier = (job?: Job) => (job ? JOBS[job].hpMultiplier : 1);
+export const critChanceOf = (job?: Job) => (job ? JOBS[job].critChance : 0);
+export const critMultiplierOf = (job?: Job) => (job ? JOBS[job].critMultiplier : 1);
+export const swingSpeedOf = (job?: Job) => (job ? JOBS[job].swingSpeed : 1);
+export const walkMultiplier = (job?: Job) => (job ? JOBS[job].walkMultiplier : 1);
+
+export const jobPoints = (level: number) => {
+  const at = Math.floor(level);
+  return at >= JOB_MIN_LEVEL ? 3 + (at - JOB_MIN_LEVEL) : 0;
+};
+
+export const JOB_SKILL_MAX = 10;
+const JOB_SKILL_SLOTS = 4;
+
+type Scale = readonly [number, number];
+type BasicShape = "ranged" | "stab" | "arc";
+type BasicSpec = { name: string; shape: BasicShape; ms: number; hitAtMs: number; reach: number };
+
+export const JOB_BASICS = {
+  mage: { name: "Arcane Claw", shape: "ranged", ms: 800, hitAtMs: 350, reach: 5 },
+  archer: { name: "Arrow", shape: "ranged", ms: 1000, hitAtMs: 500, reach: 6.5 },
+  rogue: { name: "Stab", shape: "stab", ms: 800, hitAtMs: 350, reach: 1.5 },
+  warrior: { name: "Greatsword arc", shape: "arc", ms: 1100, hitAtMs: 500, reach: 2 },
+} as const satisfies Record<Job, BasicSpec>;
+
+type JobSkillRow = {
+  job: Job;
+  name: string;
+  blurb: string;
+  charge: boolean;
+  cooldownMs: Scale;
+  lastsMs: number;
+  hitsAtMs?: readonly number[];
+  damage?: Scale;
+  heal?: Scale;
+  radius?: Scale;
+  reach?: Scale;
+  distance?: Scale;
+  safeMs?: Scale;
+  cut?: Scale;
+  wallMs?: Scale;
+  fullMs?: number;
+  minHoldMs?: number;
+  smallest?: number;
+  weakest?: number;
+  moveMs?: number;
+  knockback?: number;
+};
+
+export const JOB_SKILL_TABLE = {
+  twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [0.9, 0.05], reach: [5, 0], knockback: 0.3 },
+  blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
+  groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you and everyone else inside it.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [20, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
+  doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [0.8, 0.05], reach: [6.5, 0], knockback: 0.3 },
+  rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target.", charge: false, cooldownMs: [8000, -300], lastsMs: 300, hitsAtMs: [120], damage: [1, 0.05], reach: [6.5, 0], distance: [2.5, 0], moveMs: 300, knockback: 0.3 },
+  arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.45, 0.03], radius: [1.6, 0.05], reach: [6.5, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.15 },
+  twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice.", charge: true, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
+  dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
+  fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
+  cleave: { job: "warrior", name: "Cleave", blurb: "Hold to widen a great swing in front of you, let go to hit everything in it.", charge: true, cooldownMs: [10000, -300], lastsMs: 500, hitsAtMs: [150], damage: [1.6, 0.06], reach: [2.8, 0.08], fullMs: 1200, minHoldMs: 300, smallest: 1.8, weakest: 0.6, knockback: 0.75 },
+  rush: { job: "warrior", name: "Charge", blurb: "Rush ahead into the first monster in your way, knocking it and those beside it back.", charge: false, cooldownMs: [9000, -300], lastsMs: 250, damage: [1, 0.05], distance: [3.5, 0], radius: [1.2, 0], moveMs: 250, knockback: 1.6 },
+  ironwall: { job: "warrior", name: "Iron Wall", blurb: "Brace yourself: take less damage for a while.", charge: false, cooldownMs: [20000, -500], lastsMs: 300, cut: [0.3, 0.01], wallMs: [6000, 300] },
+} as const satisfies Record<string, JobSkillRow>;
+
+export type JobSkillId = keyof typeof JOB_SKILL_TABLE;
+export const JOB_SKILL_IDS = Object.keys(JOB_SKILL_TABLE) as JobSkillId[];
+export const isJobSkillId = (id: unknown): id is JobSkillId => typeof id === "string" && Object.hasOwn(JOB_SKILL_TABLE, id);
+export const jobSkillRow = (id: JobSkillId): JobSkillRow => JOB_SKILL_TABLE[id];
+export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job);
+
+const rankOf = (rank: number) => Math.min(JOB_SKILL_MAX, Math.max(1, Math.floor(rank)));
+export const atRank = (scale: Scale | undefined, rank: number) => (scale ? Math.round((scale[0] + scale[1] * (rankOf(rank) - 1)) * 10000) / 10000 : 0);
+
+export const jobCooldownOf = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).cooldownMs, rank);
+export const jobDamageShare = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).damage, rank);
+export const jobDistance = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).distance, rank);
+export const jobReach = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).reach, rank);
+export const jobRadius = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).radius, rank);
+export const dodgeSafeMs = (rank: number) => atRank(JOB_SKILL_TABLE.dodge.safeMs, rank);
+export const ironWallOf = (rank: number) => ({ cut: atRank(JOB_SKILL_TABLE.ironwall.cut, rank), ms: atRank(JOB_SKILL_TABLE.ironwall.wallMs, rank) });
+
+export const chargeGrowth = (id: JobSkillId, heldMs: number) => {
+  const full = jobSkillRow(id).fullMs ?? 1;
+  return Math.min(1, Math.max(0, heldMs / full));
+};
+
+const between = (low: number, high: number, share: number) => Math.round((low + (high - low) * share) * 10000) / 10000;
+
+export const healCircle = (rank: number, heldMs: number) => {
+  const row = JOB_SKILL_TABLE.groupheal;
+  const grown = chargeGrowth("groupheal", heldMs);
+  const most = atRank(row.heal, rank);
+  return { radius: between(row.smallest, atRank(row.radius, rank), grown), amount: Math.round(between(most * row.weakest, most, grown)) };
+};
+
+const RAIN_FIRST_MS = 300;
+const RAIN_EVERY_MS = 400;
+const RAIN_LEAST_TICKS = 2;
+const RAIN_MORE_TICKS = 4;
+export const RAIN_AHEAD = 4;
+
+export const rainVolley = (rank: number, heldMs: number) => {
+  const ticks = RAIN_LEAST_TICKS + Math.round(chargeGrowth("arrowrain", heldMs) * RAIN_MORE_TICKS);
+  return { ticks, radius: jobRadius("arrowrain", rank), share: jobDamageShare("arrowrain", rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (ticks - 1) * RAIN_EVERY_MS };
+};
+
+export const cleaveArea = (rank: number, heldMs: number) => {
+  const row = JOB_SKILL_TABLE.cleave;
+  const grown = chargeGrowth("cleave", heldMs);
+  const most = atRank(row.damage, rank);
+  return { reach: between(row.smallest, atRank(row.reach, rank), grown), share: between(most * row.weakest, most, grown) };
+};
+
+export type CastSkill = SkillId | JobSkillId;
+export const isCastSkill = (id: unknown): id is CastSkill => isSkillId(id) || isJobSkillId(id);
+export const castCooldownOf = (skill: CastSkill, level: number) => (isJobSkillId(skill) ? jobCooldownOf(skill, level) : cooldownOf(skill, level));
+export const castName = (skill: CastSkill) => (isJobSkillId(skill) ? JOB_SKILL_TABLE[skill].name : SKILLS[skill].name);
+export const isChargeSkill = (id: CastSkill) => id === "pierce" || (isJobSkillId(id) && jobSkillRow(id).charge);
+
+export const castLevelOf = (f: { job?: Job; skills: Learned; jobSkills?: LearnedJobSkills }, skill: CastSkill) => {
+  if (isJobSkillId(skill)) return f.job && JOB_SKILL_TABLE[skill].job === f.job ? jobSkillLevel(f.jobSkills ?? [], skill) : 0;
+  return f.job ? 0 : skillLevel(f.skills, skill);
+};
+
+export type JobSkillSpec = { job: Job; maxLevel: number };
+const JOB_SKILLS: Readonly<Record<string, JobSkillSpec>> = Object.fromEntries(JOB_SKILL_IDS.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel: JOB_SKILL_MAX }]));
+export type LearnedJobSkills = { id: string; level: number }[];
+
+export const learnedJobSkillsOf = (
+  raw: unknown,
+  job: Job | undefined,
+  catalogue: Readonly<Record<string, JobSkillSpec>> = JOB_SKILLS,
+): LearnedJobSkills => {
+  if (!job || !Array.isArray(raw)) return [];
+  const out: LearnedJobSkills = [];
+  for (const entry of raw as unknown[]) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { id, level } = entry as { id?: unknown; level?: unknown };
+    if (typeof id !== "string" || !Object.hasOwn(catalogue, id) || catalogue[id].job !== job) continue;
+    if (typeof level !== "number" || !Number.isFinite(level) || out.some((s) => s.id === id)) continue;
+    const kept = Math.min(catalogue[id].maxLevel, Math.floor(level));
+    if (kept >= 1) out.push({ id, level: kept });
+  }
+  return out;
+};
+
+export const jobPointsSpent = (learned: LearnedJobSkills) => learned.reduce((sum, s) => sum + s.level, 0);
+export const jobPointsLeft = (level: number, learned: LearnedJobSkills) => Math.max(0, jobPoints(level) - jobPointsSpent(learned));
+
+export const JOB_INITIALS: Record<Job, string> = {
+  mage: "M",
+  archer: "A",
+  rogue: "R",
+  warrior: "W",
+};
+
+export const JOB_DESCRIPTIONS: Record<Job, string> = {
+  mage: "A spellcaster wielding a staff. Lower max HP (80%) with magic skills on the way.",
+  archer: "A sharpshooter wielding a bow. Agile fighter with 85% max HP and ranged skills on the way.",
+  rogue: "A swift fighter wielding a dagger. Swings 30% faster, moves 15% faster, and lands 15% critical hits (85% max HP).",
+  warrior: "A stalwart fighter wielding a greatsword. High max HP (125%) built to stand firm in battle.",
+};
+
+type ClassQuestState = {
+  accepted?: Partial<Record<string, number>>;
+  killedAt?: number;
+  doneAt?: number;
+};
+
+type ClassNpcStatus = "too-low" | "offer" | "accepted" | "ready" | "has-class";
+type ClassNpcMark = "gold" | "ready" | "grey" | null;
+
+const classQuestReadyFor = (quest: ClassQuestState | undefined, job: Job): boolean => {
+  if (!quest) return false;
+  if (quest.doneAt !== undefined) return true;
+  const acceptedAt = quest.accepted?.[job];
+  return acceptedAt !== undefined && quest.killedAt !== undefined && quest.killedAt >= acceptedAt;
+};
+
+export const classNpcStatus = (
+  profile: { level?: number; job?: unknown; classQuest?: ClassQuestState } | null | undefined,
+  job: Job,
+): ClassNpcStatus => {
+  if (jobOf(profile?.job) !== undefined) return "has-class";
+  const level = profile?.level ?? 1;
+  if (level < JOB_MIN_LEVEL) return "too-low";
+  const quest = profile?.classQuest;
+  if (classQuestReadyFor(quest, job)) return "ready";
+  if (quest?.accepted?.[job] !== undefined) return "accepted";
+  return "offer";
+};
+
+export const classNpcMark = (
+  profile: { level?: number; job?: unknown; classQuest?: ClassQuestState } | null | undefined,
+  job: Job,
+): ClassNpcMark => {
+  const status = classNpcStatus(profile, job);
+  if (status === "offer") return "gold";
+  if (status === "accepted") return "grey";
+  if (status === "ready") return "ready";
+  return null;
+};
+
+export const jobArticle = (job: Job) => (job === "archer" ? `an ${JOBS[job].name}` : `a ${JOBS[job].name}`);
+
+export const jobSkillLevel = (learned: LearnedJobSkills, id: JobSkillId) => learned.find((s) => s.id === id)?.level ?? 0;
+export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: JobSkillId) =>
+  job !== undefined && JOB_SKILL_TABLE[id].job === job && jobSkillLevel(learned, id) < JOB_SKILL_MAX && jobPointsLeft(level, learned) > 0;
+export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
+  learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
+export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] => learned.map((s) => s.id).filter(isJobSkillId).slice(0, JOB_SKILL_SLOTS);
+
+export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
+  const cooldown = `${jobCooldownOf(id, rank) / 1000} s cooldown`;
+  const percent = (share: number) => `${Math.round(share * 100)}%`;
+  if (id === "groupheal") return `Heals up to ${healCircle(rank, Infinity).amount} HP in ${healCircle(rank, Infinity).radius.toFixed(1)} units, ${cooldown}`;
+  if (id === "blink") return `${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
+  if (id === "dodge") return `${dodgeSafeMs(rank) / 1000} s untouchable, ${cooldown}`;
+  if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
+  if (id === "twinclaw" || id === "doubleshot" || id === "twinstab") return `2 x ${percent(jobDamageShare(id, rank))} damage, ${cooldown}`;
+  if (id === "arrowrain") return `${percent(jobDamageShare(id, rank))} damage a volley, up to 6, ${cooldown}`;
+  if (id === "cleave") return `Up to ${percent(cleaveArea(rank, Infinity).share)} damage, ${cooldown}`;
+  if (id === "fanofknives") return `${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units, ${cooldown}`;
+  return `${percent(jobDamageShare(id, rank))} damage, ${cooldown}`;
+};

@@ -77,6 +77,7 @@ import {
   MAX_SAY_LENGTH,
   OBSTACLES,
   WILFRED,
+  JOSH_QUEK,
   posAt,
   SPAWN,
   spawnFor,
@@ -149,6 +150,17 @@ describe("clampTarget", () => {
 
   test("nobody walks into Wilfred: his obstacle stands where he does", () => {
     expect(OBSTACLES.find((o) => o.id === "wilfred")).toMatchObject({ x: WILFRED.x, z: WILFRED.z });
+  });
+
+  test("Josh Quek stands in the Cafe to Sijin's right, clear of the counter and tables", () => {
+    expect(JOSH_QUEK.place).toBe("cafe");
+    expect(JOSH_QUEK.x).toBeGreaterThan(NPC.x);
+    expect(PLACE_OBSTACLES.cafe.find((o) => o.id === "joshq")).toMatchObject({ x: JOSH_QUEK.x, z: JOSH_QUEK.z });
+    const other = PLACE_OBSTACLES.cafe.filter((o) => o.id !== "joshq");
+    for (const o of other) {
+      expect(Math.hypot((JOSH_QUEK.x - o.x) / o.rx, (JOSH_QUEK.z - o.z) / o.rz), o.id).toBeGreaterThan(1.2);
+    }
+    expect(findPath("cafe", { x: 0.4, z: 7 }, { x: JOSH_QUEK.x, z: JOSH_QUEK.z + 0.8 })).not.toBeNull();
   });
 
   test("pushes a spot out of an obstacle", () => {

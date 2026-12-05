@@ -287,25 +287,63 @@ Reaching the next level, from a fight or a quest. Everyone in the map room
 sees a burst of light around you and "Level up!" with your new level.
 
 **Skill**:
-Something you use from a skill slot in a map, beside the sword's basic
-swing: Heavy attack, Dash and Pierce for now. Each has a skill level from 1
-to 3 and a cooldown before it can be used again.
+Something you use from a skill slot in a map, beside the basic attack:
+Heavy attack, Dash and Pierce for beginners, each with a skill level from 1
+to 3, or your job's three class skills once you have one. Each has a cooldown
+before it can be used again.
 _Avoid_: ability, spell, move (in copy)
 
 **Skill point**:
-What you spend in the Skills window to learn a skill or raise its level. You
-get one each level, so a Lv. N player has N. Points left over once every
-skill is maxed are saved for jobs.
+What you spend in the Skills window to learn a skill or raise its level. Beginner
+points come one a level from Lv. 1 to Lv. 10 (capped at 10). Separate job skill
+points start at 3 at Lv. 10 plus 1 each level after, and bank while you stay a
+beginner.
 _Avoid_: SP (in copy)
 
 **Skill slot**:
 One of the four rings by the sword button. Learned skills fill them in the
-order you learned them; on the web they're Q, E and R (the fourth ring, F, waits for job skills).
+order you learned them; on the web they're Q, E, R and F. With a job, your
+class skills take the slots instead, in the order learned.
 
 **Job**:
-A path chosen later, from Lv. 10, using the unassigned skill points. Not
-built yet.
-_Avoid_: class (in copy, until it's built)
+A path chosen from Lv. 10: Mage (Sijin Yang, staff), Archer (Josh Kim, bow),
+Rogue (Wilfred Teh, dagger) or Warrior (Josh Quek, greatsword). Stored on
+`plainsProfiles` as optional `job`, `jobSkills` and `jobSince`, and resettable
+at Wilfred Teh for 200 SOW coins. Shown as a colour-coded initial badge next to
+names in the World and in the fields.
+_Avoid_: class (in backend identifiers; "Class" is used in player-facing copy)
+
+**Class quest**:
+The Lv. 10 quest "Beat the Giant Snail", offered on the Class tab of any of the
+four trainers (Josh Kim and Wilfred Teh in the Garden; Sijin Yang and Josh Quek
+in the Café). A player may accept copies from any or all four trainers, then
+turn in at one accepted trainer after defeating the Giant Snail in The Plains 3
+to choose that class and receive 1,065 EXP, 25 SOW coins and its Lv. 10
+apprentice weapon. Resetting a class at Wilfred keeps the quest done so a new
+class can be chosen straight away.
+
+**Giant Snail**:
+A Lv. 10 mini boss exclusive to The Plains 3 (840 HP, slow telegraphed stomp,
+at most one alive per room, spawning 3 to 5 minutes after the room opens or
+after dying with a room banner). Every living fighter who damages it gets kill
+credit for the Class quest, and it has a 1 in 50 chance to drop a Steel helmet
+or Steel plate.
+
+**Class skill**:
+One of a job's three skills, each with ranks 1 to 10 bought with class points
+(3 at Lv. 10, one a level after). Mage: Twin Claw, Blink, Group Heal. Archer:
+Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
+Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
+Pierce no longer work.
+
+**Basic attack**:
+What the attack button does: the sword swing for beginners, or your job's own
+attack: Arcane Claw (Mage), an arrow (Archer), a quick stab (Rogue) or a wide
+greatsword arc (Warrior).
+
+**Class weapon**:
+A weapon only one job can equip, drawn in the hand by its kind: bow, dagger,
+greatsword or staff.
 
 **Milestone**:
 A lasting change to someone's progress in the fields: EXP gained, a level, a

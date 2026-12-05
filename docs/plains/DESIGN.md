@@ -1028,8 +1028,100 @@ Decisions settled with Daniel on 5 Dec 2026, as built:
 
 - **Quests are claimed at the quest's own signpost.** Reaching a quest's kill goal no longer pays out inside `saveMilestone`. Kills cap at the goal and the quest stays ready (no `doneAt`, waiting across leaving the map and logging out) until you stand within `SIGNPOST_REACH` (2 tiles) of that map's signpost and claim it. The client sends `{ t: "claim", quest }` to the map room; the room checks signpost reach, map ownership and readiness (flushing pending kills first so a freshly finished quest claims at once), then calls Convex's signed `/plains/claim` (`plains.claimQuestFor`), which re-checks readiness and `doneAt === undefined` idempotently, pays `awardQuest` coins and `gainExp` EXP, sets `doneAt` and refills saved HP on a level up. The room updates the live fighter's level, EXP and HP and broadcasts any level-up event. Follow-up quests (`after`) unlock only once the earlier quest is claimed (`doneAt`). On claim, gold "+N coins" (with `GoldCoin`) and "+N EXP" rise over your fighter, with any level-up burst playing after. `QuestCard` shows "Ready, return to the signpost" away from the signpost, a "Claim" button at it, and "Claimed" once paid; the signpost shows a bouncing "?" (`questMark` `"ready"`) while any quest on that map is ready, and the gold "!" again once the next quest opens (Daniel, 5 Dec).
 - **Forest quest coins (Daniel, 5 Dec):** "Into the woods", "Deeper into the woods" and "Lost in the woods" pay 20, 25 and 30 SOW coins (were 20, 60 and 120), so no quest pays more than 30.
+- **Mixed quests (Daniel, 5 Dec: "not just one mob, but 20 of this and 20 of another"):** each map's first quest stays one monster, the two follow-ups ask for both of the map's monsters: Still feeling blue 20 blue + 10 red snails, Deep blue 30 + 20, Still stumped 20 stumps + 10 red snails, Stumped for good 25 + 20. The Plains 1 stays green snails only (its one monster). A quest saved before it mixed keeps its count for its first monster, capped at that goal. New maps follow the same shape: about 15 of one, then about 20 + 20, then 30 + 30.
 - **Auto-lock facing holds through the swing after a kill.** When a locked monster dies mid-swing (basic sword swing, Heavy attack or Pierce), the fighter keeps facing where that target was until the animation ends, even if the stick is held another way, and turns to the movement or stick heading once the animation finishes. Movement itself is never delayed. Both the phone (`nextAttackFacing` in `predict.ts` and `usePlainsRoom.ts`) and the room (`facingHold` in `shared/plains.ts`) apply the same rule so other players see the same swing.
 - **Skill circles 25% bigger.** The four HUD skill rings grow from 40 pt to 50 pt (`SKILL_RING_SIZE`, 54 pt touch box, 22 pt icons, 50 pt cooldown pie) and `SKILL_RINGS` is re-spaced in `hudLayout.ts` so the rings stay clear of each other, the attack button, the potion slot and the Bag on both narrow (667x375) and wide (932x430) landscape phones.
+
+## Class system PR 2: class data as built (5 Dec 2026)
+
+Data layer only (shared rules, Convex and the map room); no NPC dialog, class quests, class skills, new art or HUD changes yet, so players see no change until later PRs open job quests. Decisions settled with Daniel on 5 Dec 2026:
+
+- **Classes (`shared/plainsJobs.ts`):** `Job` is `"mage" | "archer" | "rogue" | "warrior"`, with `JOBS` holding each job's name, granting NPC (Archer: Josh Kim `npc:josh`, Rogue: Wilfred Teh `npc:wilfred`, Warrior: Josh Quek `npc:joshq`, Mage: Sijin Yang `npc:sijin`), weapon kind (bow, dagger, greatsword, staff) and stat multipliers. Choosing a job requires Lv. 10 (`JOB_MIN_LEVEL`).
+- **Class stats in the shared sim (`shared/plains.ts`, `predict.ts`, `usePlainsRoom.ts`, `PlainsView.tsx`):**
+  - `maxHp(level, job?)` multiplies the base HP by 1.25 (warrior), 0.8 (mage), 0.85 (archer and rogue) or 1 (beginner), rounded to a whole number, and is used everywhere HP is computed (sim, Convex joining, saves, `hpToKeep`, fountain `hpNow`/`restAt`, and client bars).
+  - Rogue gets a 15% chance of a x1.5 critical hit on basic swings and skill hits, decided by a deterministic hash (`isCrit`, using `crit:<prefix>:<fighter>:<monster>:<hp>`) so phone and room agree, emitting an optional `crit: true` flag on the `hit` event.
+  - Rogue swings 30% faster (`swingMs` and `hitAtMs` scale `SWING_MS` and `HIT_AT_MS` by 1/1.3, rounded to ms) and walks 15% faster (`walkSpeed`, `walkStep`, `moveOwn`).
+- **Skill points (`shared/plainsSkills.ts`, `shared/plainsJobs.ts`, `SkillsCard.tsx`):** beginner skill points come only from levels 1 to 10 (`beginnerPoints(level) = min(10, max(1, floor(level)))`, replacing `skillPoints`). Class skill points are separate (`jobPoints(level) = level >= 10 ? 3 + (level - 10) : 0`) and never spendable on beginner skills; staying a beginner banks them (taking a class at Lv. 18 gives 11 points at once). Class skill ranks are stored separately in `plainsProfiles.jobSkills`, validated by `learnedJobSkillsOf` so only skills belonging to the profile's class survive. `SkillsCard` reads "N points saved for jobs" from `jobPointsLeft`.
+- **Profile storage (additive schema):** `plainsProfiles` gains optional `job`, `jobSkills` and `jobSince`, returned by `plains.mine`, `plains.fighterCard`, `joinFor`/`admitFor` (`Joined`), stored on the room fighter and carried in `SentFighter` (via `Profile` and `withProfiles`) so other players see your class.
+- **Job assignment and reset (`convex/plains.ts`, `shared/plainsRoom.ts`):** internal mutation `plains.setJobFor({ email, job })` requires Lv. 10+ and no existing job, sets `job`, `jobSince` and empty `jobSkills`. Public mutation `plains.resetJob` requires standing at Wilfred (`atWilfred`), having a job and 200 SOW coins (`JOB_RESET_COINS`), keeps level and EXP, clears `job`, `jobSkills` and `jobSince`, unequips any class-restricted gear back to the Bag (falling back to the Starter sword / empty armour slots per `equippedFor`), clamps saved HP to the beginner cap and writes a `coinLedger` row with kind `"job-reset"`. A live map room picks up job changes on `{ t: "skills" }` (`relearn` -> `setJob`), updating stats and gear and clamping HP to the new cap.
+- **Class-restricted gear (`shared/plainsGear.ts`):** `GearSpec` gains an optional `job` field and `canEquip(id, level, job?)` refuses items for another class; `gearSeen` still keeps known slot items regardless of job so the room and other clients draw them. No class weapons are in `GEAR` yet (tests use `setTestGear`).
+- **Deploy safety:** all new fields are optional, rooms accept `Joined` without `job`, and a fixed beginner fight replay verifies byte-identical positions, stats and events against the pre-change sim.
+
+## Class system PR 3: class NPCs, class quest and the Giant Snail as built (5 Dec 2026)
+
+Builds on PR 2's data layer so players at Lv. 10+ can take the class quest, fight the Giant Snail in The Plains 3, choose a class, equip Lv. 10 class weapons and show class badges in the World and The Plains. Settled decisions (Daniel, 5 Dec 2026):
+
+- **Josh Quek in the Café (`shared/world.ts`, `src/world/Garden.tsx`, `src/world/WorldScreen.tsx`):** `JOSH_QUEK` (`npc:joshq`) stands in `"cafe"` at `(3.5, -9.7)` (heading `-0.35`), at the right end of the counter across from Sijin Yang, clear of the counter, tables and pathing grid, with a matching `"joshq"` obstacle in `PLACE_OBSTACLES.cafe`. Tappable like Sijin; opens a shop panel containing only the Class tab (`SHOP_TABS.joshq`, `KEEPERS.joshq`).
+- **Class quest and NPC marks (`shared/plainsJobs.ts`, `convex/plains.ts`, `src/world/plains/ClassTab.tsx`, `src/world/Shop.tsx`):**
+  - All four class NPCs (Josh Kim / Archer and Wilfred Teh / Rogue in the Garden; Josh Quek / Warrior and Sijin Yang / Mage in the Café) gain a "Class" tab in `SHOP_TABS`.
+  - Below Lv. 10, the Class tab describes the class and says "Come back at Lv. 10", with no mark over the NPC.
+  - At Lv. 10+ with no class, `classNpcMark` shows a gold `"!"` over unaccepted NPCs, grey `"!"` over accepted NPCs awaiting a kill, and bouncing gold `"?"` over every NPC whose copy was accepted before a Giant Snail kill (or over all four NPCs after a class reset).
+  - `plains.acceptClassQuest({ job })` checks server-side location (`atJobNpc`, covering both Garden and Café), Lv. 10+ and no existing class, and records `accepted[job]` on `plainsProfiles.classQuest`. Players may accept copies from any or all four NPCs.
+  - `plains.chooseClass({ job, appVersion })` enforces the app version gate (`CLASS_MIN_APP_VERSION = "2.16.0"`, refusing older or missing versions with `"Update the app to choose a class"`), location (`atJobNpc`), Lv. 10+, no existing class, and either a completed quest (`doneAt`) or a Giant Snail kill at or after `accepted[job]`. First-time completion applies `setJobFor` logic, pays `round(expToNext(10) / 2)` (1,065) EXP and 25 SOW coins (`coinLedger` kind `"quest"`, item `"class-quest"`), grants that class's Lv. 10 weapon, clears all other NPCs' copies and sets `doneAt`.
+  - With a class, the Class tab shows the player's current class; at Wilfred, it also offers "Reset class (200 coins)" with confirmation calling `plains.resetJob`. Reset keeps `classQuest.doneAt`, so any trainer's Class tab offers "Become a <Class>" straight away without paying the first-time quest rewards again.
+- **Giant Snail (`shared/plains.ts`, `shared/plainsRoom.ts`, `src/world/plains/plainsArt.ts`, `PlainsView.tsx`, `usePlainsRoom.ts`, `fieldEffects.ts`):**
+  - Monster kind `"giant-snail"`, exclusive to `plains3` (`PLAINS.plains3.boss`), Lv. 10, 840 HP (12x red snail), touch 22-27, 15 EXP, slow wander/chase, red snail shell spoil (20% chance).
+  - At most one alive per `plains3` room; first spawn and subsequent respawns occur 3 to 5 minutes (`BOSS_RESPAWN_MIN_MS` to `BOSS_RESPAWN_MAX_MS`) after room open / death at a random spot clear of portals (`spawnSpot`), emitting a `boss` event with banner `"Something big stirs in The Plains 3..."` drawn for 5 s (`BANNER_MS`).
+  - Slow telegraphed stomp: when chasing within `STOMP_TRIGGER_RANGE` (2.6) off cooldown (`STOMP_COOLDOWN_MS` 5.5 s), sets `stompAt`, holds position for `STOMP_WINDUP_MS` (1.2 s) while clients render an expanding red telegraph ellipse of `STOMP_RADIUS` (2.4), then lands for 34-42 base damage and 1.4 knockback against any living fighter still inside.
+  - Credit: everyone who damaged it and is still in the map, alive or dead, receives EXP share and a `kill` entry (`killsBy["giant-snail"]`, `killedAt["giant-snail"]`), flushed immediately by `saveDue` and recorded on `plainsProfiles.classQuest.killedAt` in `saveMilestone` (boss kills are counted first in `killsByOf` so the per-minute cap cannot drop them). Players who already left the map get no credit.
+  - Drops: deterministic 1 in 50 roll via `hashShare` (`bossDropFor`) for either `steel-helmet` or `steel-plate`, accepted by `acceptClaim` on `plains3`.
+  - Art copied to `docs/plains/art/` and `assets/images/plains/` (`giant-snail.png`, `giant-snail-dying.png`, 512x490) and drawn at width 1.9 units with a gold-rimmed minimap dot.
+- **Lv. 10 class weapons (`shared/plainsGear.ts`, `WilfredShop.tsx`, `FieldsBag.tsx`):** `apprentice-bow` (archer), `apprentice-dagger` (rogue), `apprentice-greatsword` (warrior) and `apprentice-staff` (mage) in slot `"sword"`, damage 24-30, Lv. 10, price 80, tier 3 (drawn with existing sword art until the weapon-art branch ships). Sold by Wilfred and equippable only by matching class.
+- **Class badges (`src/world/plains/JobBadge.tsx`, `Person.tsx`, `Garden.tsx`, `PlainsView.tsx`, `FighterCard.tsx`, `convex/world.ts`):** colour-coded initial badge (`M`, `A`, `R`, `W`) shown beside names in The Plains (others, yourself when classed, HUD bar and FighterCard) and in the World (via optional `worldMembers.job` populated on join and synced on class pick/reset, returned on `world.roster` with zero extra reads).
+- **Schema and old-phone safety:** additive optional fields only (`plainsProfiles.classQuest`, `worldMembers.job`, `SeenMonster.stompAt`, new `FieldEvent` variants); phones send `appVersion` in the room `hello` handshake (a missing version counts as old), and a per-connection filter in `shared/plainsRoom.ts` checks `supports(version, capability)` against the version table next to `MONSTERS` in `shared/plains.ts` to drop unsupported monsters (`"giant-snail"`) and events referencing them (`hit`, `kill`, `boss`, `stomp`, plus `lockedOn` and `cast.target` references) from state sent to older phones. Older apps are also blocked from choosing a class by `CLASS_MIN_APP_VERSION`.
+
+## Class system PR 4: class skills, basic attacks and class weapons as built (5 Dec 2026)
+
+Decisions settled with Daniel on 5 Dec 2026, as built:
+
+- **Beginner skills stop once classed.** With a job, Heavy attack, Dash and Pierce fizzle in the room (`castLevelOf` gives them level 0) and the slots hold class skills in the order learned (`jobSlotsOf`, up to the 4 rings). With no job nothing changes; the beginner replay test is byte-identical.
+- **One table** (`shared/plainsJobs.ts`, `JOB_SKILL_TABLE` and `JOB_BASICS`) holds every number. A rank-scaled value is `[rank 1, change a rank]`, so rank r is `rank1 + step * (r - 1)`. No MP: cooldowns only.
+- **Class points** buy ranks: `plains.learnJobSkill({ skill })` refuses an unknown skill, no class, another class's skill, rank 10, or no points left, and writes `plainsProfiles.jobSkills` once. Lv. 15 gives 8 points, so rank 10 waits for a higher level cap. The room hears it on `{ t: "skills" }` like beginner skills; `welcome` and `skills` carry `jobSkills` for a classed player.
+- **The Skills card** shows the class's three skills, ranks out of 10, class points unassigned and the basic attack's name when classed; the HUD and Garden badges count class points.
+
+Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogue as in PR 2):
+
+| Class | Basic attack | Swing | Lands at | Reach | Targets |
+| --- | --- | --- | --- | --- | --- |
+| Mage | Arcane Claw | 800 ms | 350 ms | 5 | locked monster if in reach, else the closest in reach, any direction |
+| Archer | Arrow | 1000 ms | 500 ms | 6.5 | as Arcane Claw |
+| Rogue | Stab | 800 / 1.3 = 615 ms | 269 ms | 1.5 | as the sword swing |
+| Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | every monster in a wide arc in front |
+
+Class skills (rank 1 to rank 10; "x2" is two hits):
+
+| Skill | Class | Kind | Cooldown | Numbers |
+| --- | --- | --- | --- | --- |
+| Twin Claw | Mage | cast | 6 s to 4.2 s | x2 at 200 and 420 ms, 90% to 135% each, reach 5; fizzles with no target |
+| Blink | Mage | cast (escape) | 8 s to 5.3 s | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
+| Group Heal | Mage | charge | 15 s to 10.5 s | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 20..47 HP; heals you and every other living player inside, never monsters |
+| Double Shot | Archer | cast | 6 s to 4.2 s | x2 at 250 and 450 ms, 80% to 125% each, reach 6.5; fizzles with no target |
+| Roll Shot | Archer | cast (escape) | 8 s to 5.3 s | rolls 2.5 units away from the target (or from where you aim) in 300 ms, arrow at 120 ms for 100% to 145% |
+| Arrow Rain | Archer | charge | 14 s to 9.5 s | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 45% to 72% a volley, on the target's spot (reach 6.5) or 4 units ahead |
+| Twin Stab | Rogue | charge | 8 s to 5.3 s | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge |
+| Dodge | Rogue | cast (escape) | 2 s to 1.55 s | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
+| Fan of Knives | Rogue | cast | 9 s to 6.3 s | every monster within 2.2 to 3.1 units at 150 ms, 80% to 125% |
+| Cleave | Warrior | charge | 10 s to 7.3 s | full at 1.2 s, least 0.3 s; reach 1.8 growing to 2.8..3.52 in the Heavy attack's arc, damage 60% growing to 160%..214%, lands 150 ms after release |
+| Charge | Warrior | cast | 9 s to 6.3 s | rush up to 3.5 units in 250 ms, stopping at the first monster; it and others within 1.2 of the stop take 100% to 145%, knocked back 1.6; not an escape (no shield) |
+| Iron Wall | Warrior | cast | 20 s to 15.5 s | 30% to 39% less damage taken (never below 1) for 6 s to 8.7 s |
+
+Choices the brief didn't fix (5 Dec 2026):
+
+- Twin Claw and Double Shot with nothing in reach fizzle without spending the cooldown; Roll Shot still rolls.
+- Charge skills root you while held (as Pierce). Twin Claw, Double Shot and Cleave root you for their short cast; the others don't.
+- Hits from ranged attacks carry `from` (the shooter's spot) so phones draw the claw or arrow; Arrow Rain's spot is `spot` on the cast event, not `to`, so older phones don't draw it as a dash trail.
+- Iron Wall and Dodge state are on the room fighter (`wall`, `safe`); others see the wall from `wallUntil` and a charge's skill from `charged` on the state message (both optional, left out for beginners).
+- Ranks scale damage, heal, area, Dodge's window and Iron Wall's cut and time; distances (Roll Shot, Twin Stab, Charge, Dodge) don't, except Blink.
+- The phone predicts a class skill's cooldown, charge and movement (Blink, Dodge, Roll Shot, Twin Stab, Charge) with the same shared `jobMotion`; damage, heals and areas show on the room's word.
+- Twin Stab's second stab checks its 1.5 reach from where the lunge ends (`pushEnd(f, f.push)`), so a phone leading by 250 to 300 ms, whose follow-up the room lands mid-lunge, still gets both stabs.
+- The phone keeps Dodge's bump-proof window in its own `safeUntil` (from `dodgeSafeMs`, cleared on a Dodge fizzle and on disconnect), not on the local cast, which is cleared after 200 ms or replaced by the next cast.
+- Area effects stay on screen for `zoneLasts` (an Arrow Rain's volley plus its fade), not the 1.6 s other effects get.
+
+Old phones (rebased onto PR 3's `supports(version, capability)`): capability `"class-skills"` is known since 2.16.0 (`CLASS_MIN_APP_VERSION`). For an older or missing `appVersion` the per-connection filter (`filterStateFor` in `shared/plainsRoom.ts`) shows a classed fighter's basic attack as a plain swing and hit (no `from`), drops class casts and fizzles (so no Arrow Rain `spot`), drops `heal` events, strips class skill ids from hits, drops `charged` and `wallUntil` and clears `cast` and `charging` for class skills on fighters, and leaves `jobSkills` out of the welcome and skills messages.
+
+Class weapons (`shared/plainsGear.ts`, Wilfred's sword list sells them; rare drops later): Lv. 20 Hunter bow, Shadow dagger, Knight greatsword, Sage staff (damage 30-37, 120 coins); Lv. 30 Ranger bow, Phantom dagger, Champion greatsword, Archmage staff (38-46, 180 coins), after steel (18-23, 60) and PR 3's Lv. 10 apprentice weapons (24-30, 80), so the list reads apprentice, then Lv. 20, then Lv. 30. The avatar draws any equipped weapon by its kind (`weaponKindOf`: the gear's `job`, then `JOBS[job].weapon`), never by id, so the apprentice weapons draw as a bow, dagger, greatsword or staff too. Every class weapon carries `job`, so PR 3's `"class-weapons"` filter shows the Lv. 20 and Lv. 30 ones to phones older than 2.16.0 as the starter sword too, and Arrow Rain, like every other attack, passes over a monster kind the archer's phone can't draw (`unseen`).
+
+VFX (`ClassFx.tsx`, Views only): claw swipes and arrow streaks on ranged hits, the heal circle and the cleave wedge on the ground while holding, a heal ring, an arrow-rain zone with falling arrows, a fan of knives, the cleave arc, an Iron Wall glow, Blink, Dodge, Roll Shot, Twin Stab and Charge trails, and a crit drawn bigger and gold with a spark. Icons are Ionicons (`skillIcons.ts`).
 
 ## Next agent: start here
 

@@ -461,6 +461,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
     { id: "couch", x: -2.4, z: 4.6, rx: 1.2, rz: 0.6 },
     { id: "plant", x: 3.3, z: -7.4, rx: 0.4, rz: 0.4 },
     { id: "sijin", x: -3.35, z: -9.7, rx: 0.4, rz: 0.3 },
+    { id: "joshq", x: 3.5, z: -9.7, rx: 0.4, rz: 0.3 },
     { id: "mahjong-a", x: 2.5, z: 0.6, rx: 0.95, rz: 0.95 },
     { id: "mahjong-b", x: 2.5, z: 4.1, rx: 0.95, rz: 0.95 },
   ],
@@ -1333,6 +1334,10 @@ export const WILFRED = {
 export const JOSH_QUEK = {
   id: "npc:joshq",
   name: "Josh Quek",
+  place: "cafe",
+  x: 3.5,
+  z: -9.7,
+  heading: -0.35,
   // Spiky black hair, headphones and a teal hoodie, navy shorts and white
   // shoes.
   look: {
