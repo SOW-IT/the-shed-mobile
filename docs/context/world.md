@@ -279,7 +279,7 @@ _Avoid_: mission, task (in copy)
 **Signpost**:
 The post near where you arrive in a map that holds that map's quests. A gold
 "!" over it means a quest there can be accepted; a grey one, that you have one
-going; a bouncing gold "!", that a quest there is ready to claim.
+going; a bouncing gold "?", that a quest there is ready to claim.
 _Avoid_: notice, quest board
 
 **Level up**:
