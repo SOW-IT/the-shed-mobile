@@ -364,7 +364,7 @@
         "src/components/games/{GamesMenu,CoinCounter}.tsx",
         "src/world/**",
         "src/hooks/useWorldOnline.ts",
-        "convex/{world,worldData,worldHome,worldNotices,coins,coinsBackfill,cafeGames,cafeGamesData,farm,farmData,animals,versus,plains,plainsRest,plainsServer}.ts",
+        "convex/{world,worldData,worldHome,worldNotices,coins,coinsBackfill,coinsGift,cafeGames,cafeGamesData,farm,farmData,animals,versus,plains,plainsRest,plainsServer}.ts",
         "plains-server/**",
         "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals,nap,plains,plainsFountain,plainsGear,plainsPotions,plainsRoom,plainsSkills,plainsSignature,plainsToken,plainsVisits}.ts"
       ],

@@ -280,9 +280,9 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
     // the clock, so they stay in the app for the whole run.
     appPresence: PLAYING.map(({ i }) => ({ email: person(i).email, appSeenAt: now })),
     // The admin's home, furnished with one of each seat, and a second chair
-    // still in the tray to drag out. Bought, so the wallet has the 100 coins
+    // still in the tray to drag out. Bought, so the wallet has the 150 coins
     // every new player starts with.
-    worldWallets: [{ email: admin, balance: 100, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] }],
+    worldWallets: [{ email: admin, balance: 150, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] }],
     worldHomes: [seededHome(admin, now)],
     devotionals: devotionalRows(now),
     // The admin's games against the leader, for the profile's head to head:
