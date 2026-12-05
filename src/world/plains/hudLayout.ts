@@ -67,6 +67,12 @@ export const LABEL_HEIGHT = 44;
 export const HUD_GRID = 16;
 const HUD_GAP = 4;
 const HUD_TOP_CLEAR = 72;
+export const BARS_CLEAR = 60;
+export const BAG_FROM_CENTRE = 148;
+export const BAG_BOTTOM = 4;
+const BAG_WIDTH = 56;
+const BAG_HEIGHT = 28;
+const BARS_HALF_WIDTH = 140;
 export const HUD_PIECES = [0, 1, 2, 3, "potion"] as const;
 
 export type HudPiece = (typeof HUD_PIECES)[number];
@@ -112,12 +118,23 @@ const ringAt = (piece: HudPiece, spot: HudSpot): Ring => {
 };
 const attackRing = (screen: HudScreen): Ring => ({ x: screen.rightEdge + ATTACK_SIZE / 2, y: ATTACK_BOTTOM + screen.insets.bottom + ATTACK_SIZE / 2, r: ATTACK_SIZE / 2 });
 const touching = (a: Ring, b: Ring) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + HUD_GAP;
+type Box = { right: { from: number; to: number }; bottom: { from: number; to: number } };
+const fixedBoxes = (screen: HudScreen): Box[] => [
+  { right: { from: screen.width / 2 - BARS_HALF_WIDTH, to: screen.width / 2 + BARS_HALF_WIDTH }, bottom: { from: 0, to: screen.insets.bottom + BARS_CLEAR } },
+  { right: { from: screen.width / 2 - BAG_FROM_CENTRE - BAG_WIDTH, to: screen.width / 2 - BAG_FROM_CENTRE }, bottom: { from: 0, to: screen.insets.bottom + BAG_BOTTOM + BAG_HEIGHT } },
+];
+const overBox = (ring: Ring, box: Box) => {
+  const dx = Math.max(box.right.from - ring.x, 0, ring.x - box.right.to);
+  const dy = Math.max(box.bottom.from - ring.y, 0, ring.y - box.bottom.to);
+  return Math.hypot(dx, dy) < ring.r;
+};
+const overFixed = (ring: Ring, screen: HudScreen) => fixedBoxes(screen).some((box) => overBox(ring, box));
 
 type Placed = { piece: HudPiece; spot: HudSpot }[];
 
 export const clashes = (piece: HudPiece, spot: HudSpot, others: Placed, screen: HudScreen) => {
   const ring = ringAt(piece, spot);
-  return touching(ring, attackRing(screen)) || others.some((other) => other.piece !== piece && touching(ring, ringAt(other.piece, other.spot)));
+  return touching(ring, attackRing(screen)) || overFixed(ring, screen) || others.some((other) => other.piece !== piece && touching(ring, ringAt(other.piece, other.spot)));
 };
 
 const nearestFree = (piece: HudPiece, want: HudSpot, others: Placed, screen: HudScreen): HudSpot | null => {

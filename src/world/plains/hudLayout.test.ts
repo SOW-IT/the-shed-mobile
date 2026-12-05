@@ -134,10 +134,19 @@ describe("the HUD editor's layout", () => {
       const onSlot = placeSpot(spots, 3, spots.skills[0], screen);
       valid(onSlot, screen);
       expect(onSlot.skills[3]).not.toEqual(spots.skills[3]);
-      expect(Math.abs(onSlot.skills[3].right - spots.skills[0].right) + Math.abs(onSlot.skills[3].bottom - spots.skills[0].bottom)).toBeLessThanOrEqual(8 * HUD_GRID);
+      expect(Math.abs(onSlot.skills[3].right - spots.skills[0].right) + Math.abs(onSlot.skills[3].bottom - spots.skills[0].bottom)).toBeLessThanOrEqual(10 * HUD_GRID);
       const onAttack = placeSpot(spots, "potion", { right: screen.rightEdge + 20, bottom: ATTACK_BOTTOM + screen.insets.bottom + 20 }, screen);
       valid(onAttack, screen);
     }
+  });
+
+  test("slots stay off the HP bars and the Bag", () => {
+    const moved = placeSpot(defaultSpots(wide), 0, { right: 256, bottom: 32 }, wide);
+    expect(moved.skills[0]).not.toEqual({ right: 256, bottom: 32 });
+    valid(moved, wide);
+    expect(clashes(0, { right: 256, bottom: 32 }, [], wide)).toBe(true);
+    expect(clashes(0, { right: 400, bottom: 32 }, [], wide)).toBe(true);
+    expect(clashes(0, { right: 256, bottom: 112 }, [], wide)).toBe(false);
   });
 
   test("with no free cell left, the drop is refused and the slot stays put", () => {

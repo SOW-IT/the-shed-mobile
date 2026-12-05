@@ -29,7 +29,7 @@ import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
-import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, BARS_CLEAR, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
@@ -69,7 +69,6 @@ const MINIMAP_LABEL = 20;
 const OVERLAY_NEAR = 1.5;
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 /** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
-const BARS_CLEAR = 60;
 const CORPSE_MS = 700;
 const MONSTER_REACH = 1;
 const MONSTER_TALL = 2.2;
@@ -285,7 +284,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         heldSkills.delete(key);
         setSkillHeld((was) => (was === key ? null : was));
         const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
-        if (skill) releaseSkill(skill);
+        if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
       held.delete(key);
@@ -600,7 +599,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         </View>
       </View>
       <TapBox
-        box={[styles.bagBox, { bottom: 4 + insets.bottom, left: size.width / 2 + 148 }]}
+        box={[styles.bagBox, { bottom: BAG_BOTTOM + insets.bottom, left: size.width / 2 + BAG_FROM_CENTRE }]}
         look={styles.bag}
         accessibilityRole="button"
         accessibilityLabel={`Bag, ${bag} spoils`}
