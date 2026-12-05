@@ -897,20 +897,34 @@ describe("quests", () => {
     expect(isQuestId(5)).toBe(false);
   });
 
-  test("every map has a first quest, then a follow-up for twice the kills and more coins, never over 30", () => {
+  test("every map has three quests; follow-ups mix both monsters where a map has two, grow, and pay more, never over 30", () => {
     for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
-      const [first, next] = questsOn(map);
+      const [first, next, last] = questsOn(map);
       expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
-      expect(questTargets(next)).toEqual(questTargets(first).map(([kind, count]) => [kind, 2 * count]));
-      expect(questCount(next)).toBe(2 * questCount(first));
+      expect(questBefore(last)).toBe(next);
+      const kinds = new Set(PLAINS[map].monsters);
+      for (const id of [next, last]) expect(questTargets(id)).toHaveLength(Math.min(2, kinds.size));
+      expect(questCount(next)).toBeGreaterThan(questCount(first));
+      expect(questCount(last)).toBeGreaterThan(questCount(next));
       expect(QUESTS[next].coins).toBeGreaterThan(QUESTS[first].coins);
-      for (const id of questsOn(map)) expect(QUESTS[id].coins).toBeLessThanOrEqual(30);
-      for (const [kind] of questTargets(first)) expect(PLAINS[map].monsters).toContain(kind);
+      expect(QUESTS[last].coins).toBeGreaterThan(QUESTS[next].coins);
+      for (const id of questsOn(map)) {
+        expect(QUESTS[id].coins).toBeLessThanOrEqual(30);
+        for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters).toContain(kind);
+      }
     }
     expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 9 });
+    expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 20, "red-snail": 10 } });
+    expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { stump: 25, "red-snail": 20 } });
     expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
-    expect(questGoal("stumped")).toBe("Beat 10 stumps in The Plains 3");
+    expect(questGoal("still-stumped")).toBe("Beat 20 stumps and 10 red snails in The Plains 3");
+  });
+
+  test("a quest saved before it mixed in a second monster keeps its kills for its first monster, capped at that goal", () => {
+    expect(questProgress("still-feeling-blue", { kills: 15, acceptedAt: 0 }, {})).toEqual({ "blue-snail": 15, "red-snail": 0 });
+    expect(questProgress("still-feeling-blue", { kills: 24, acceptedAt: 0 }, {})).toEqual({ "blue-snail": 20, "red-snail": 0 });
+    expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
   test("quest EXP is a tenth (first) or a fifth (follow-up) of the bar at the map's lowest recommended level", () => {

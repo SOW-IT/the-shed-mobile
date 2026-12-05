@@ -1402,15 +1402,15 @@ export const QUESTS = {
   "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 3 },
   "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 9, after: "snail-trouble" },
   "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 4 },
-  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 24 }, coins: 12, after: "feeling-blue" },
+  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 12, after: "feeling-blue" },
   stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 5 },
-  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20 }, coins: 15, after: "stumped" },
+  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 15, after: "stumped" },
   "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 20 },
   "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 25, after: "into-the-woods" },
   // A third on every signpost (Daniel, 5 Dec: "have 3 quests per sign post"), after the second, about twice its size.
   "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 18, after: "more-snail-trouble" },
-  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 40 }, coins: 24, after: "still-feeling-blue" },
-  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 32 }, coins: 30, after: "still-stumped" },
+  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 24, after: "still-feeling-blue" },
+  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 30, after: "still-stumped" },
   "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 30, after: "deeper-into-the-woods" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
@@ -1470,7 +1470,7 @@ export const questMark = (quests: Quests, map: PlainsMap, unsaved: Kills = {}): 
 const questKillsOf = (id: QuestId, quest: Pick<QuestState, "kills" | "killsBy">): Kills => {
   const targets = questTargets(id);
   if (quest.killsBy) return quest.killsBy;
-  return targets.length === 1 ? { [targets[0][0]]: quest.kills } : {};
+  return targets.length === 0 ? {} : { [targets[0][0]]: Math.min(quest.kills, targets[0][1]) };
 };
 
 export const questProgress = (id: QuestId, saved: QuestState | undefined, unsaved: Kills): Kills | null => {
