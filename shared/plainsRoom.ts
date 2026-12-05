@@ -49,7 +49,7 @@ import {
   type QuestId,
   type QuestState,
 } from "./plains";
-import { gearSeen, type Equipped } from "./plainsGear";
+import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
 import { jobOf, learnedJobSkillsOf, type Job } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
@@ -756,11 +756,19 @@ export const filterStateFor = (
     }
     events.push(event);
   }
-  const fighters = hidden.size === 0
+  const unlocked = hidden.size === 0
     ? state.fighters
     : state.fighters.map((f) => (f.lockedOn !== null && hidden.has(f.lockedOn) ? { ...f, lockedOn: null } : f));
+  const fighters = can(version, "class-weapons") ? unlocked : unlocked.map(withoutClassWeapon);
   return { ...state, fighters, monsters, events };
 };
+
+const isClassWeapon = (id: Equipped["sword"]) => {
+  const spec: GearSpec = GEAR[id];
+  return spec.job !== undefined;
+};
+
+const withoutClassWeapon = (f: SentFighter): SentFighter => (f.gear && isClassWeapon(f.gear.sword) ? { ...f, gear: { ...f.gear, sword: STARTER_SWORD } } : f);
 
 export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;
 

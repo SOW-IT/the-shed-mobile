@@ -74,10 +74,10 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
   });
   const talking = new Set<Conn>();
   const quiet = new Set<Conn>();
-  const join = async (conn: Conn, userId = conn) => {
+  const join = async (conn: Conn, userId = conn, appVersion?: string) => {
     room.open(conn);
     talking.add(conn);
-    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}` }));
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, ...(appVersion ? { appVersion } : {}) }));
   };
   // Phones ping every second; these keep everyone joined talking unless a test hushes them.
   const step = (n = 1) => {
@@ -101,6 +101,21 @@ const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
 };
 
 describe("the map room", () => {
+  test("a phone older than 2.16.0 sees a class weapon as the starter sword, and a 2.16.0 phone sees the weapon", async () => {
+    const { join, step, to } = setup({
+      joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, ...(id === "archer" ? { job: "archer" as const, equipped: { sword: "apprentice-bow" as const, helmet: "iron-helmet" as const, body: null } } : {}) }),
+    });
+    await join("archer", "archer", "2.16.0");
+    await join("old", "old", "2.15.6");
+    await join("missing");
+    await join("fresh", "fresh", "2.16.0");
+    step(BROADCAST_EVERY);
+    const gearSeenBy = (conn: Conn) => to(conn).flatMap((m) => (m.t === "state" ? m.fighters : [])).find((f) => f.id === "archer" && f.gear !== undefined)?.gear;
+    expect(gearSeenBy("old")).toEqual({ sword: "starter-sword", helmet: "iron-helmet", body: null });
+    expect(gearSeenBy("missing")).toEqual({ sword: "starter-sword", helmet: "iron-helmet", body: null });
+    expect(gearSeenBy("fresh")).toEqual({ sword: "apprentice-bow", helmet: "iron-helmet", body: null });
+  });
+
   test("a bad token or a missing profile is turned away", async () => {
     const { room, sent, closed, join, timers } = setup({ joined: (id) => (id === "ghost" ? null : { name: "A", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {} }) });
     room.open("a");
