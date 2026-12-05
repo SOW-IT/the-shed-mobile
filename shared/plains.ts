@@ -113,6 +113,10 @@ export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * M
 export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const isBossKind = (kind: MonsterKind) => kind === GIANT_SNAIL_KIND;
+/** The first boss of a room comes 1 to 2 minutes after it opens (Daniel, 5 Dec: "make it spawn 1-2 minutes after instead after room opens"). */
+export const BOSS_FIRST_MIN_MS = 60_000;
+export const BOSS_FIRST_MAX_MS = 2 * 60_000;
+/** After each kill, the next comes 3 to 5 minutes later. */
 export const BOSS_RESPAWN_MIN_MS = 3 * 60_000;
 export const BOSS_RESPAWN_MAX_MS = 5 * 60_000;
 export const GIANT_SNAIL_BANNER = "Something big stirs in The Plains 3...";
@@ -851,6 +855,7 @@ const spawn = (field: Field) => {
 };
 
 const nextBossAt = (field: Field) => field.now + Math.round(between(field, BOSS_RESPAWN_MIN_MS, BOSS_RESPAWN_MAX_MS));
+const firstBossAt = (field: Field) => field.now + Math.round(between(field, BOSS_FIRST_MIN_MS, BOSS_FIRST_MAX_MS));
 
 const spawnBoss = (field: Field, events: FieldEvent[]) => {
   const boss = PLAINS[field.map].boss;
@@ -882,7 +887,7 @@ const spawnBoss = (field: Field, events: FieldEvent[]) => {
 
 export const newField = (map: PlainsMap, now: number, seed: number): Field => {
   const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [], refused: [] };
-  if (PLAINS[map].boss) field.bossAt = nextBossAt(field);
+  if (PLAINS[map].boss) field.bossAt = firstBossAt(field);
   return field;
 };
 

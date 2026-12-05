@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -154,6 +154,22 @@ describe("the map room", () => {
     const before = sent.length;
     room.tick();
     expect(sent.length).toBe(before);
+  });
+
+  test("in The Plains 3, an emptied room forgets its Giant Snail timer: the next arrival waits 1 to 2 minutes again", async () => {
+    const { room, join, step, field } = setup({ map: "plains3" });
+    await join("a");
+    const first = field();
+    expect((first.bossAt ?? 0) - first.now).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
+    step(90_000 / STEP_MS);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(room.current).toBeNull();
+    await join("b");
+    const next = field();
+    expect(next).not.toBe(first);
+    expect((next.bossAt ?? 0) - next.now).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
+    expect((next.bossAt ?? 0) - next.now).toBeLessThanOrEqual(BOSS_FIRST_MAX_MS);
   });
 
   test("the stick moves you, and messages from anyone not joined are ignored", async () => {
