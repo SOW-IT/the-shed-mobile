@@ -27,6 +27,7 @@ import {
   PIERCE_MS,
   rainSpot,
   skillAim,
+  stickPushed,
   portalAt,
   spawning,
   swingMs,
@@ -140,7 +141,7 @@ const chargeAim = (skill: CastSkill, stick: Stick | null, me: { x: number; z: nu
   const aim = skillAim(skill, stick, me, locked);
   const heading = Math.atan2(aim.x, aim.z);
   const landsOn = locked && !spawning({ now }, locked) ? locked : undefined;
-  return { heading, spot: skill === "arrowrain" ? rainSpot(me, heading, landsOn, jobReach("arrowrain", jobSkillLevel(jobLearned, "arrowrain"))) : null };
+  return { heading, spot: skill === "arrowrain" ? rainSpot(me, heading, landsOn, jobReach("arrowrain", jobSkillLevel(jobLearned, "arrowrain")), stickPushed(stick)) : null };
 };
 
 const sameStick = (a: Stick | null, b: Stick | null) => (a === null || b === null ? a === b : a.x === b.x && a.z === b.z);
@@ -543,7 +544,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
             effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge), at: now }];
           }
-          put(ws0, { t: "skill", skill, phase: "release", aim, ...timing(), at: Date.now() });
+          put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...timing(), at: Date.now() });
           continue;
         }
         const swingBusy = localSwing.at !== null && now < localSwing.at + hitAt;

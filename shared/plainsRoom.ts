@@ -122,7 +122,7 @@ export type ClientMessage =
   | { t: "lock"; monster: number | null; at?: number }
   | { t: "auto"; on: boolean }
   | { t: "drink"; potion: string }
-  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; rewind?: number; lead?: number; at?: number }
+  | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; steered?: boolean; rewind?: number; lead?: number; at?: number }
   | { t: "skills" }
   | { t: "claim"; quest: string }
   | { t: "leave"; fled: boolean }
@@ -324,7 +324,7 @@ export class PlainsRoom<Conn> {
     else if (message.t === "drink") {
       if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
     } else if (message.t === "skill") {
-      if (isCastSkill(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim));
+      if (isCastSkill(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim), message.steered === true);
     } else if (message.t === "skills") await this.relearn(conn, player);
     else if (message.t === "claim") await this.claimQuest(conn, player, message.quest);
     else if (message.t === "teleport") {

@@ -1129,6 +1129,31 @@ describe("the map room", () => {
     expect(fresh.fighters.some((f) => f.id === "warrior" && f.wallUntil !== undefined)).toBe(true);
   });
 
+  test("an Arrow Rain released with the stick pushed falls where the stick aims; a phone that doesn't say so keeps its lock", async () => {
+    const { room, join, step, to, field } = setup({
+      joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "archer", jobSkills: [{ id: "arrowrain", level: 1 }] }),
+    });
+    await join("new", "new", CLASS_MIN_APP_VERSION);
+    await join("old", "old", CLASS_MIN_APP_VERSION);
+    Object.assign(field().fighters.new, { x: 0, z: 0, heading: 0 });
+    Object.assign(field().fighters.old, { x: 0, z: -4, heading: 0 });
+    field().monsters = [{ id: 300, kind: "slime", x: 3, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity }];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    for (const id of ["new", "old"]) {
+      await room.message(id, JSON.stringify({ t: "lock", monster: 300 }));
+      await room.message(id, JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+    }
+    step(400 / STEP_MS);
+    await room.message("new", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", aim: { x: -0.5, z: 0 }, steered: true }));
+    await room.message("old", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", aim: { x: 3, z: 4 } }));
+    step(1);
+    const casts = to("new").flatMap((m) => (m.t === "state" ? m.events : [])).flatMap((e) => (e.kind === "cast" && e.skill === "arrowrain" ? [e] : []));
+    const spotOf = (fighter: string) => casts.find((e) => e.fighter === fighter)?.spot;
+    expect(spotOf("new")?.x).toBeCloseTo(-6.5, 5);
+    expect(spotOf("new")?.z).toBeCloseTo(0, 5);
+    expect(spotOf("old")).toEqual({ x: 3, z: 0 });
+  });
+
   test("a phone older than classes sees an archer's arrow with no target as a plain miss, and no loosed shots", () => {
     const miss = { kind: "miss" as const, fighter: "a", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
     const shot = { kind: "shot" as const, fighter: "a", skill: "doubleshot" as const, from: { x: 0, z: 0 }, to: { x: 6.5, z: 0 } };

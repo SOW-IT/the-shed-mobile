@@ -20,6 +20,7 @@ import {
   steer,
   swingMs,
   swordRoll,
+  TREES,
   wallTaken,
   type Field,
   type FieldEvent,
@@ -410,6 +411,46 @@ describe("Archer skills", () => {
     expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 3, z: 1 }, 6.5)).toEqual({ x: 3, z: 1 });
     expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 7, z: 0 }, 6.5).x).toBeCloseTo(6.5, 5);
     expect(rainSpot({ x: 0, z: 0 }, 0, undefined, 6.5).z).toBeCloseTo(6.5, 5);
+  });
+
+  test("a steered Arrow Rain follows the stick at full reach past a lock in reach; unsteered it keeps the lock", () => {
+    const cast = (steered: boolean) => {
+      const field = classed("archer", [{ id: "arrowrain", level: 1 }]);
+      const [near] = slimes(field, [{ x: 3, z: 0 }]);
+      lockOn(field, "me", near.id);
+      askCast(field, "me", "arrowrain", "charge", null);
+      run(field, 400);
+      askCast(field, "me", "arrowrain", "release", { x: 0, z: 0.5 }, steered);
+      return ofKind(run(field, STEP_MS), "cast")[0].spot;
+    };
+    expect(cast(false)).toEqual({ x: 3, z: 0 });
+    const steered = cast(true);
+    expect(steered?.x).toBeCloseTo(0, 5);
+    expect(steered?.z).toBeCloseTo(6.5, 5);
+    expect(rainSpot({ x: 0, z: 0 }, 0, { x: 3, z: 1 }, 6.5, true).z).toBeCloseTo(6.5, 5);
+  });
+
+  test("Arrow Rain's spot is kept inside the map but never pushed out of a tree trunk past its reach", () => {
+    const from = { x: -8.5, z: 2.6 };
+    for (const tree of TREES) {
+      const heading = Math.atan2(tree.x - from.x, tree.z - from.z);
+      const spot = rainSpot(from, heading, undefined, Math.hypot(tree.x - from.x, tree.z - from.z));
+      expect(spot.x).toBeCloseTo(tree.x, 5);
+      expect(spot.z).toBeCloseTo(tree.z, 5);
+    }
+    const east = rainSpot(from, Math.PI / 2, undefined, 6.5);
+    expect(Math.hypot(east.x - from.x, east.z - from.z)).toBeLessThanOrEqual(6.5 + 1e-9);
+    expect(rainSpot({ x: 10, z: 0 }, Math.PI / 2, undefined, 6.5).x).toBeCloseTo(11.4, 5);
+  });
+
+  test("a line shot never hits a monster farther than its reach, even inside the line's width", () => {
+    const field = classed("archer", [{ id: "doubleshot", level: 1 }]);
+    const [corner] = slimes(field, [{ x: 0.45, z: 6.5 }]);
+    askCast(field, "me", "doubleshot", "cast", { x: 0, z: 1 });
+    const events = run(field, 700);
+    expect(ofKind(events, "hit")).toHaveLength(0);
+    expect(ofKind(events, "shot")).toHaveLength(2);
+    expect(corner.hp).toBe(2000);
   });
 
   test("Double Shot with nothing in reach looses both arrows along your facing to full reach", () => {

@@ -494,7 +494,7 @@ export type Fighter = {
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
 export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number };
-type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; at: number };
+type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; at: number };
 export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number };
 
 export type Push = { x: number; z: number; speed: number; left: number; wait: number };
@@ -587,7 +587,9 @@ const outOfTrees = (at: Spot): Spot => {
 };
 
 /** Inside the field and out of the trees: every move, push and spawn goes through here, in the room and on the phone alike. */
-export const inBounds = (at: Spot): Spot => outOfTrees({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
+const inMap = (at: Spot): Spot => ({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
+
+export const inBounds = (at: Spot): Spot => outOfTrees(inMap(at));
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;
@@ -668,8 +670,10 @@ export const chargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkil
 
 export const aimHeading = (aim: Spot | null, heading: number) => (aim && Math.hypot(aim.x, aim.z) > 1e-6 ? Math.atan2(aim.x, aim.z) : heading);
 
+export const stickPushed = (stick: Spot | null): stick is Spot => stick !== null && Math.hypot(stick.x, stick.z) > 0.15;
+
 export const skillAim = (skill: CastSkill, stick: Spot | null, me: Spot & { heading: number }, locked: Spot | undefined): Spot => {
-  if (stick && Math.hypot(stick.x, stick.z) > 0.15) return stick;
+  if (stickPushed(stick)) return stick;
   if (skill === "dodge") return facing(me.heading + Math.PI / 2);
   const toLock = locked && skill !== "dash" && skill !== "blink" ? { x: locked.x - me.x, z: locked.z - me.z } : null;
   if (toLock && Math.hypot(toLock.x, toLock.z) > 1e-6 && Math.hypot(toLock.x, toLock.z) <= LOCK_RANGE) return toLock;
@@ -730,7 +734,7 @@ const lineTarget = <M extends Targetable>(now: number, from: Spot, heading: numb
     const dx = m.x - from.x;
     const dz = m.z - from.z;
     const along = dx * dir.x + dz * dir.z;
-    if (along < 0 || along > reach || along >= nearest || Math.abs(dx * dir.z - dz * dir.x) > LINE_WIDTH) continue;
+    if (along < 0 || along >= nearest || Math.hypot(dx, dz) > reach || Math.abs(dx * dir.z - dz * dir.x) > LINE_WIDTH) continue;
     target = m;
     nearest = along;
   }
@@ -739,8 +743,8 @@ const lineTarget = <M extends Targetable>(now: number, from: Spot, heading: numb
 
 const shotEnd = (from: Spot, heading: number, reach: number): Spot => ({ x: from.x + Math.sin(heading) * reach, z: from.z + Math.cos(heading) * reach });
 
-export const rainSpot = (from: Spot, heading: number, locked: Spot | undefined, reach: number): Spot =>
-  locked && Math.hypot(locked.x - from.x, locked.z - from.z) <= reach ? { x: locked.x, z: locked.z } : inBounds(shotEnd(from, heading, reach));
+export const rainSpot = (from: Spot, heading: number, locked: Spot | undefined, reach: number, steered = false): Spot =>
+  !steered && locked && Math.hypot(locked.x - from.x, locked.z - from.z) <= reach ? { x: locked.x, z: locked.z } : inMap(shotEnd(from, heading, reach));
 
 const skillPush = (heading: number, full: number, ms: number, distance = full): Push | null =>
   distance > 1e-6 ? { ...facing(heading), speed: full / (ms / 1000), left: distance, wait: 0 } : null;
@@ -975,9 +979,9 @@ export const askDrink = (field: Field, id: string, potion: PotionId) => {
   if (f && !f.dead) f.drinking = potion;
 };
 
-export const askCast = (field: Field, id: string, skill: CastSkill, phase: CastPhase, aim: Spot | null) => {
+export const askCast = (field: Field, id: string, skill: CastSkill, phase: CastPhase, aim: Spot | null, steered = false) => {
   const f = field.fighters[id];
-  if (f && !f.dead) f.asks = [...f.asks, { skill, phase, aim, at: field.now }].slice(-CAST_ASKS);
+  if (f && !f.dead) f.asks = [...f.asks, { skill, phase, aim, steered, at: field.now }].slice(-CAST_ASKS);
 };
 
 export const setSkills = (field: Field, id: string, skills: Learned) => {
@@ -1435,7 +1439,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   if (skill === "arrowrain") {
     const volley = rainVolley(level, held);
     const locked = seen.find((m) => m.id === f.lockedOn && !spawning(field, m));
-    const spot = rainSpot(from, heading, locked, jobReach(skill, level));
+    const spot = rainSpot(from, heading, locked, jobReach(skill, level), ask.steered);
     f.volley = { ...spot, at: at + volley.firstMs, every: volley.everyMs, ticks: volley.ticks, landed: 0, radius: volley.radius, share: volley.share };
     events.push(castEvent(f, cast, from, { spot, size: volley.radius, lasts: volley.lastsMs }));
     return true;
