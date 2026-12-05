@@ -219,7 +219,8 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
         <Text style={styles.title} numberOfLines={1}>
           Edit HUD
         </Text>
-        <View pointerEvents="none" style={styles.chipRow} />
+        {/* Room for the skill chips, drawn over it (chipAt); a classed player has none, so no gap. */}
+        {classSlots ? null : <View pointerEvents="none" style={styles.chipRow} />}
         <Text style={styles.hint}>
           {classSlots ? "Your class skills fill the rings in the order you learned them. " : learned.length === 0 ? "Learn skills in the Skills window to place them. " : "Drag a skill onto a ring, or tap a skill then a ring. "}
           Drag the rings to move them.
