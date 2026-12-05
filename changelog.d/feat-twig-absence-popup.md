@@ -6,3 +6,7 @@
 ### Added
 
 - Insights → TWIG lists **Absences at each TWIG**, newest first: each TWIG opens to the names of the campus leaders who were away, grouped as approved absence, not approved (declined, or waiting for HR) and no request. It replaces the "Absent without leave" and "Other absences" lists.
+
+### Fixed
+
+- On iOS, withdrawing a TWIG absence request did nothing: its confirmation couldn't open over the request.
