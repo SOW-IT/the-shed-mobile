@@ -6,9 +6,9 @@ import { Image, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { WILFRED } from "@shared/world";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
-import { jobOf, type Job } from "@shared/plainsJobs";
+import { jobOf, JOBS, type Job } from "@shared/plainsJobs";
 import { SPOIL_ART } from "./plainsArt";
-import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot } from "@shared/plainsGear";
+import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
 import { POTION_IDS, POTIONS, potionsOf, type Potions } from "@shared/plainsPotions";
@@ -130,25 +130,28 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
         gearOfSlot(slot)
           .filter((id) => ownedCount(owned, id) > 0)
           .map((id) => {
+            const spec: GearSpec = GEAR[id];
             const wearing = worn[slot] === id;
             const ready = canEquip(id, level, job);
+            const blockedLabel = level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? `${JOBS[spec.job].name} only` : "Can't equip";
             const count = ownedCount(owned, id);
             return (
               <View key={id} style={[styles.row, wearing && styles.rowOn]} testID={`fields-gear-${id}`}>
                 <GearThumb item={id} size={40} />
                 <View style={styles.rowText}>
                   <Text style={styles.name} numberOfLines={1}>
-                    {GEAR[id].name}
+                    {spec.name}
                     {count > 1 ? ` ×${count}` : ""}
                   </Text>
                   <View style={styles.facts}>
-                    <Text style={styles.detail}>{`Lv. ${GEAR[id].level}`}</Text>
+                    <Text style={styles.detail}>{`Lv. ${spec.level}`}</Text>
+                    {spec.job ? <Text style={styles.detail}>{JOBS[spec.job].name}</Text> : null}
                     <Text style={styles.detail}>{statOf(id)}</Text>
                   </View>
                 </View>
                 {wearing ? (
                   slot !== "sword" && !locked ? (
-                    <TapBox onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${GEAR[id].name}`} testID={`fields-unequip-${id}`} look={[styles.chip, styles.chipOn]}>
+                    <TapBox onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${spec.name}`} testID={`fields-unequip-${id}`} look={[styles.chip, styles.chipOn]}>
                       <Text style={styles.chipOnText}>Equipped</Text>
                     </TapBox>
                   ) : (
@@ -161,12 +164,12 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
                     onPress={() => void send(slot, id)}
                     disabled={busy || locked || !ready}
                     accessibilityRole="button"
-                    accessibilityLabel={ready ? `Equip the ${GEAR[id].name}` : `Lv. ${GEAR[id].level} to equip`}
+                    accessibilityLabel={ready ? `Equip the ${spec.name}` : blockedLabel}
                     testID={`fields-equip-${id}`}
                     look={styles.chip}
                     dim={busy || locked || !ready}
                   >
-                    <Text style={styles.chipText}>{ready ? "Equip" : `Lv. ${GEAR[id].level} to equip`}</Text>
+                    <Text style={styles.chipText}>{ready ? "Equip" : blockedLabel}</Text>
                   </TapBox>
                 )}
               </View>

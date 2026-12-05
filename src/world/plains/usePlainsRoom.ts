@@ -52,6 +52,7 @@ import { effectsOf } from "./fieldEffects";
 import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
+export const BANNER_MS = 5000;
 const LEAVE_WAIT_MS = 2000;
 const CLAIM_WAIT_MS = 5000;
 const CLAIM_LEVEL_DELAY_MS = 600;
@@ -80,7 +81,9 @@ export type Effect =
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
-  | { id: number; kind: "trail"; skill: "dash" | "pierce"; from: { x: number; z: number }; to: { x: number; z: number }; at: number };
+  | { id: number; kind: "trail"; skill: "dash" | "pierce"; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
+  | { id: number; kind: "banner"; text: string; at: number }
+  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number };
 
 export type SkillsView = { learned: Learned; readyAt: Partial<Record<SkillId, number>>; charging: number | null };
 
@@ -404,7 +407,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const placed = strike ? struck(m, strike, now) : m;
         const known = hpKnown.get(m.id);
         const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, moving: stalled ? false : placed.moving };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), moving: stalled ? false : placed.moving };
       });
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;
@@ -521,7 +524,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }
       }
-      effects = effects.filter((e) => now - e.at < EFFECT_MS);
+      effects = effects.filter((e) => now - e.at < (e.kind === "banner" ? BANNER_MS : EFFECT_MS));
       const frame = {
         now,
         shownAt,

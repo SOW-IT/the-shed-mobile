@@ -187,6 +187,7 @@ export default defineSchema({
     visits: v.optional(v.number()),
     ping: v.optional(v.number()),
     pingAt: v.optional(v.number()),
+    job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
   })
     .index("by_roomId", ["roomId"])
     .index("by_email", ["email"])
@@ -624,6 +625,13 @@ export default defineSchema({
     job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
     jobSkills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
     jobSince: v.optional(v.number()),
+    classQuest: v.optional(
+      v.object({
+        accepted: v.optional(v.record(v.string(), v.number())),
+        killedAt: v.optional(v.number()),
+        doneAt: v.optional(v.number()),
+      }),
+    ),
   }).index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind

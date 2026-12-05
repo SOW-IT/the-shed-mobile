@@ -81,7 +81,21 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail";
+export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
+export const isBossKind = (kind: MonsterKind) => kind === GIANT_SNAIL_KIND;
+export const BOSS_RESPAWN_MIN_MS = 3 * 60_000;
+export const BOSS_RESPAWN_MAX_MS = 5 * 60_000;
+export const GIANT_SNAIL_BANNER = "Something big stirs in The Plains 3...";
+const GIANT_SNAIL_DROP_CHANCE = 1 / 50;
+export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
+export const STOMP_COOLDOWN_MS = 5500;
+export const STOMP_WINDUP_MS = 1200;
+export const STOMP_RADIUS = 2.4;
+const STOMP_TRIGGER_RANGE = 2.6;
+const STOMP_DAMAGE = { min: 34, max: 42 } as const;
+const STOMP_KNOCKBACK = 1.4;
+export const classQuestExp = () => Math.round(expToNext(10) / 2);
 export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel";
 type Gait = "glide" | "hop" | "bounce";
 
@@ -171,6 +185,18 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "slime-gel", chance: 0.025 },
     gait: "bounce",
   },
+  "giant-snail": {
+    name: "Giant Snail",
+    plural: "giant snails",
+    level: 10,
+    hp: 840,
+    touch: { min: 22, max: 27 },
+    exp: 15,
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.42,
+    spoil: { id: "red-snail-shell", chance: 0.2 },
+    gait: "glide",
+  },
 };
 
 const HOP_MS = 900;
@@ -210,6 +236,13 @@ type Spot = { x: number; z: number };
 type Portal = Spot & { to: "garden" | PlainsMap; title: string };
 export type Signpost = Spot & { quests: PlainsMap };
 
+type BossSpec = {
+  kind: MonsterKind;
+  banner: string;
+  drops: readonly GearId[];
+  dropChance: number;
+};
+
 type MapSpec = {
   title: string;
   recommended: readonly [number, number | null];
@@ -219,6 +252,7 @@ type MapSpec = {
   signpost?: Signpost;
   maxKillsPerMinute: number;
   gearDrop: { id: GearId; chance: number } | null;
+  boss?: BossSpec;
 };
 
 const SWORD_DROP = 1 / 3000;
@@ -270,6 +304,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
     maxKillsPerMinute: 30,
     gearDrop: { id: "steel-sword", chance: SWORD_DROP },
+    boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: GIANT_SNAIL_DROP_CHANCE },
   },
   forest1: {
     title: "The Forest 1",
@@ -416,6 +451,8 @@ export type Monster = {
   stunUntil: number;
   push: Push | null;
   bornAt: number;
+  stompAt?: number | null;
+  nextStompAt?: number;
 };
 
 export type FieldEvent =
@@ -431,7 +468,9 @@ export type FieldEvent =
   | { kind: "drink"; fighter: string; potion: PotionId; healed: number; left: number }
   | { kind: "level"; fighter: string; level: number }
   | { kind: "died"; fighter: string; lost: number }
-  | { kind: "portal"; fighter: string; to: Portal["to"] };
+  | { kind: "portal"; fighter: string; to: Portal["to"] }
+  | { kind: "boss"; monsterKind: MonsterKind; message: string }
+  | { kind: "stomp"; monster: number; x: number; z: number; radius: number };
 
 export type Field = {
   map: PlainsMap;
@@ -444,6 +483,7 @@ export type Field = {
   trail: Trail[];
   /** Swings the room didn't land, and why, for the dev room's log. */
   refused: string[];
+  bossAt?: number | null;
 };
 
 type Trail = { at: number; monsters: Map<number, Spot>; fighters: Map<string, Spot> };
@@ -532,6 +572,19 @@ export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed,
   const spec = MONSTERS[monster.kind];
   const roll = rollBetween(hashShare(`touch:${fighter.id}:${monster.id}:${fighter.hp}`), spec.touch.min, spec.touch.max);
   return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
+};
+
+const stompRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
+  const spec = MONSTERS[monster.kind];
+  const roll = rollBetween(hashShare(`stomp:${fighter.id}:${monster.id}:${fighter.hp}`), STOMP_DAMAGE.min, STOMP_DAMAGE.max);
+  return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
+};
+
+export const bossDropFor = (kind: MonsterKind, monsterId: number, to: string, at: number): GearId | null => {
+  if (kind !== GIANT_SNAIL_KIND) return null;
+  if (hashShare(`boss-drop:${kind}:${monsterId}:${to}:${at}`) >= GIANT_SNAIL_DROP_CHANCE) return null;
+  const pick = Math.floor(hashShare(`boss-pick:${kind}:${monsterId}:${to}:${at}`) * GIANT_SNAIL_DROPS.length);
+  return GIANT_SNAIL_DROPS[pick] ?? GIANT_SNAIL_DROPS[0];
 };
 
 export const skillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, skill: SkillId, level: number) =>
@@ -675,7 +728,41 @@ const spawn = (field: Field) => {
   });
 };
 
-export const newField = (map: PlainsMap, now: number, seed: number): Field => ({ map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [], refused: [] });
+const nextBossAt = (field: Field) => field.now + Math.round(between(field, BOSS_RESPAWN_MIN_MS, BOSS_RESPAWN_MAX_MS));
+
+const spawnBoss = (field: Field, events: FieldEvent[]) => {
+  const boss = PLAINS[field.map].boss;
+  if (!boss) return;
+  const at = spawnSpot(field);
+  field.monsters.push({
+    id: field.nextId++,
+    kind: boss.kind,
+    x: at.x,
+    z: at.z,
+    heading: between(field, -Math.PI, Math.PI),
+    moving: false,
+    hp: MONSTERS[boss.kind].hp,
+    chasing: null,
+    farSince: null,
+    wanderTo: null,
+    restUntil: field.now + between(field, 0, 2000),
+    damage: {},
+    hitAt: 0,
+    stunUntil: 0,
+    push: null,
+    bornAt: field.now,
+    stompAt: null,
+    nextStompAt: field.now + SPAWN_MS,
+  });
+  field.bossAt = null;
+  events.push({ kind: "boss", monsterKind: boss.kind, message: boss.banner });
+};
+
+export const newField = (map: PlainsMap, now: number, seed: number): Field => {
+  const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [], refused: [] };
+  if (PLAINS[map].boss) field.bossAt = nextBossAt(field);
+  return field;
+};
 
 export const addFighter = (field: Field, fighter: Fighter) => {
   field.fighters[fighter.id] = fighter;
@@ -788,9 +875,11 @@ export const removeFighter = (field: Field, id: string) => {
   for (const m of field.monsters) if (m.chasing === id) stopChasing(m);
 };
 
+const regularMonsterCount = (field: Field) => field.monsters.filter((m) => !isBossKind(m.kind)).length;
+
 const fillMonsters = (field: Field) => {
   const want = monsterCount(Object.keys(field.fighters).length);
-  while (field.monsters.length + field.respawns.length < want) spawn(field);
+  while (regularMonsterCount(field) + field.respawns.length < want) spawn(field);
 };
 
 const stopChasing = (m: Monster) => {
@@ -991,10 +1080,14 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
 
 const strike = (field: Field, f: Fighter, target: Monster, damage: number, push: Push, events: FieldEvent[], skill?: SkillId, crit = false) => {
   const spec = MONSTERS[target.kind];
+  const boss = isBossKind(target.kind);
+  const stomping = boss && target.stompAt !== undefined && target.stompAt !== null;
   target.hp -= damage;
   target.hitAt = field.now;
-  target.stunUntil = field.now + HIT_STUN_MS;
-  target.push = push;
+  if (!stomping) {
+    target.stunUntil = field.now + HIT_STUN_MS;
+    target.push = push;
+  }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
   if (f.autoLock && f.lockedOn === null) f.lockedOn = target.id;
   target.chasing = f.id;
@@ -1007,10 +1100,16 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, push), wait: push.wait });
   const top = topDamage(target, living);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
-  const drop = PLAINS[field.map].gearDrop;
-  if (top && drop && random(field) < drop.chance) events.push({ kind: "gear", item: drop.id, to: top, x: target.x, z: target.z });
+  if (boss) {
+    const bossGear = top ? bossDropFor(target.kind, target.id, top, field.now) : null;
+    if (top && bossGear) events.push({ kind: "gear", item: bossGear, to: top, x: target.x, z: target.z });
+  } else {
+    const drop = PLAINS[field.map].gearDrop;
+    if (top && drop && random(field) < drop.chance) events.push({ kind: "gear", item: drop.id, to: top, x: target.x, z: target.z });
+  }
   field.monsters = field.monsters.filter((m) => m !== target);
-  field.respawns.push(field.now + RESPAWN_MS);
+  if (boss) field.bossAt = nextBossAt(field);
+  else field.respawns.push(field.now + RESPAWN_MS);
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
@@ -1184,17 +1283,20 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   for (const m of field.monsters) if (m.chasing === f.id) stopChasing(m);
 };
 
-const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
-  const damage = touchRoll(f, m);
+const hurtWith = (field: Field, f: Fighter, m: Monster, damage: number, knockback: number, events: FieldEvent[]) => {
   f.hp = Math.max(0, f.hp - damage);
   f.guardUntil = field.now + BUMP_GUARD_MS;
   f.hurtAt = field.now;
   f.contactSince = null;
   f.input.walkTo = null;
-  f.push = knockFor(m, f, m.heading, KNOCKBACK);
+  f.push = knockFor(m, f, m.heading, knockback);
   if (f.portalSince !== null) f.portalSince = field.now;
   events.push({ kind: "hurt", fighter: f.id, damage });
   if (f.hp <= 0) die(field, f, events);
+};
+
+const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
+  hurtWith(field, f, m, touchRoll(f, m), KNOCKBACK, events);
 };
 
 /**
@@ -1245,10 +1347,25 @@ const touches = (field: Field, events: FieldEvent[]) => {
   }
 };
 
-const moveMonster = (field: Field, m: Monster, dt: number) => {
+const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
   const spec = MONSTERS[m.kind];
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
+  if (isBossKind(m.kind) && m.stompAt !== undefined && m.stompAt !== null) {
+    m.moving = false;
+    if (field.now >= m.stompAt + STOMP_WINDUP_MS) {
+      m.stompAt = null;
+      m.nextStompAt = field.now + STOMP_COOLDOWN_MS;
+      events.push({ kind: "stomp", monster: m.id, x: m.x, z: m.z, radius: STOMP_RADIUS });
+      for (const f of Object.values(field.fighters)) {
+        if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f)) continue;
+        if (Math.hypot(f.x - m.x, f.z - m.z) <= STOMP_RADIUS) {
+          hurtWith(field, f, m, stompRoll(f, m), STOMP_KNOCKBACK, events);
+        }
+      }
+    }
+    return;
+  }
   if (slide(m, dt)) {
     m.moving = false;
     return;
@@ -1263,6 +1380,11 @@ const moveMonster = (field: Field, m: Monster, dt: number) => {
   }
   if (target && !target.dead && m.chasing) {
     const distance = Math.hypot(target.x - m.x, target.z - m.z);
+    if (isBossKind(m.kind) && distance <= STOMP_TRIGGER_RANGE && field.now >= (m.nextStompAt ?? 0)) {
+      m.stompAt = field.now;
+      m.moving = false;
+      return;
+    }
     if (distance > GIVE_UP_DISTANCE) {
       m.farSince ??= field.now;
       if (field.now - m.farSince >= GIVE_UP_MS) {
@@ -1310,9 +1432,13 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   if (due.length > 0) {
     field.respawns = field.respawns.filter((at) => at > field.now);
     const want = monsterCount(Object.keys(field.fighters).length);
-    for (let i = 0; i < due.length && field.monsters.length < want; i++) spawn(field);
+    for (let i = 0; i < due.length && regularMonsterCount(field) < want; i++) spawn(field);
   }
   fillMonsters(field);
+  const boss = PLAINS[field.map].boss;
+  if (boss && field.bossAt !== undefined && field.bossAt !== null && field.now >= field.bossAt && !field.monsters.some((m) => m.kind === boss.kind)) {
+    spawnBoss(field, events);
+  }
   for (const f of Object.values(field.fighters)) {
     if (f.dead) continue;
     if (f.away) {
@@ -1326,7 +1452,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     swing(field, f, events);
     drink(field, f, events);
   }
-  for (const m of field.monsters) moveMonster(field, m, dt);
+  for (const m of field.monsters) moveMonster(field, m, dt, events);
   touches(field, events);
   for (const f of Object.values(field.fighters)) if (!f.dead && !f.away) standOnPortal(field, f, events);
   keepTrail(field);
@@ -1355,11 +1481,15 @@ type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;
 export const START_CREDIT_MINUTES = 1;
-const maxExpPerKill = (map: PlainsMap) => Math.max(...PLAINS[map].monsters.map((kind) => MONSTERS[kind].exp));
+const mapMonsterKinds = (map: PlainsMap) => {
+  const boss = PLAINS[map].boss;
+  return boss ? [...PLAINS[map].monsters, boss.kind] : PLAINS[map].monsters;
+};
+const maxExpPerKill = (map: PlainsMap) => Math.max(...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
-  const lives = new Set<string>(PLAINS[map].monsters);
+  const lives = new Set<string>(mapMonsterKinds(map));
   if (claim.killsBy === undefined) return lives.size === 1 && kills > 0 ? { [PLAINS[map].monsters[0]]: kills } : {};
   const counted: Kills = {};
   let room = kills;
@@ -1391,8 +1521,9 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
   }
   const gear: Partial<Record<GearId, number>> = {};
   let gearRoom = kills;
+  const bossDrops = PLAINS[map].boss?.drops ?? [];
   for (const [id, count] of Object.entries(claim.gear ?? {})) {
-    if (!isGearId(id) || id !== PLAINS[map].gearDrop?.id) continue;
+    if (!isGearId(id) || (id !== PLAINS[map].gearDrop?.id && !bossDrops.includes(id))) continue;
     const taken = Math.max(0, Math.min(Math.floor(count ?? 0), gearRoom));
     if (taken > 0) gear[id] = taken;
     gearRoom -= taken;
@@ -1433,7 +1564,7 @@ export const killTimesAfter = (times: KillTimes, events: readonly FieldEvent[], 
 };
 
 export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
-  pending.died || pending.fled || pending.levelled || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
+  pending.died || pending.fled || pending.levelled || (pending.killsBy[GIANT_SNAIL_KIND] ?? 0) > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 

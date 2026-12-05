@@ -1030,7 +1030,7 @@ describe("The Plains 2 and 3", () => {
   test("a map's EXP cap follows its own monsters, and only its own sword drops", () => {
     const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(4);
-    expect(acceptClaim("plains3", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(24);
+    expect(acceptClaim("plains3", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(30);
     expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
   });
 

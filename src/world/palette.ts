@@ -912,4 +912,15 @@ export const plains = {
   charge: "#FFE58A",
   cooldown: "rgba(16, 28, 24, 0.62)",
   skillLit: "rgba(127, 203, 255, 0.35)",
+  jobBadges: {
+    mage: "#4E6CD4",
+    archer: "#2E8B57",
+    rogue: "#7D4E8C",
+    warrior: "#C8433A",
+  },
+  stompRing: "#E0514F",
+  stompFill: "rgba(224, 81, 79, 0.28)",
+  bossBannerBg: "rgba(24, 34, 30, 0.88)",
+  bossBannerRim: "#F6D365",
+  bossDot: "#F6D365",
 } as const;

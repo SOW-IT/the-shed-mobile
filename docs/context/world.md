@@ -307,8 +307,25 @@ order you learned them; on the web they're Q, E and R (the fourth ring, F, waits
 A path chosen from Lv. 10: Mage (Sijin Yang, staff), Archer (Josh Kim, bow),
 Rogue (Wilfred Teh, dagger) or Warrior (Josh Quek, greatsword). Stored on
 `plainsProfiles` as optional `job`, `jobSkills` and `jobSince`, and resettable
-at Wilfred Teh for 200 SOW coins. Job quests and skills are not open to players yet.
-_Avoid_: class (in copy, until it's built)
+at Wilfred Teh for 200 SOW coins. Shown as a colour-coded initial badge next to
+names in the World and in the fields.
+_Avoid_: class (in backend identifiers; "Class" is used in player-facing copy)
+
+**Class quest**:
+The Lv. 10 quest "Beat the Giant Snail", offered on the Class tab of any of the
+four trainers (Josh Kim and Wilfred Teh in the Garden; Sijin Yang and Josh Quek
+in the Café). A player may accept copies from any or all four trainers, then
+turn in at one accepted trainer after defeating the Giant Snail in The Plains 3
+to choose that class and receive 1,065 EXP, 25 SOW coins and its Lv. 10
+apprentice weapon. Resetting a class at Wilfred keeps the quest done so a new
+class can be chosen straight away.
+
+**Giant Snail**:
+A Lv. 10 mini boss exclusive to The Plains 3 (840 HP, slow telegraphed stomp,
+at most one alive per room, spawning 3 to 5 minutes after the room opens or
+after dying with a room banner). Every living fighter who damages it gets kill
+credit for the Class quest, and it has a 1 in 50 chance to drop a Steel helmet
+or Steel plate.
 
 **Milestone**:
 A lasting change to someone's progress in the fields: EXP gained, a level, a

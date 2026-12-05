@@ -12,6 +12,10 @@ export const GEAR = {
   "bronze-sword": { slot: "sword", name: "Bronze sword", level: 3, price: 20, tier: 1, damage: { min: 9, max: 12 } },
   "iron-sword": { slot: "sword", name: "Iron sword", level: 6, price: 40, tier: 2, damage: { min: 13, max: 17 } },
   "steel-sword": { slot: "sword", name: "Steel sword", level: 9, price: 60, tier: 3, damage: { min: 18, max: 23 } },
+  "apprentice-bow": { slot: "sword", name: "Apprentice bow", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "archer" },
+  "apprentice-dagger": { slot: "sword", name: "Apprentice dagger", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "rogue" },
+  "apprentice-greatsword": { slot: "sword", name: "Apprentice greatsword", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "warrior" },
+  "apprentice-staff": { slot: "sword", name: "Apprentice staff", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "mage" },
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
@@ -26,6 +30,13 @@ export type GearId = keyof typeof GEAR;
 export const GEAR_IDS = Object.keys(GEAR) as GearId[];
 export const isGearId = (id: unknown): id is GearId => typeof id === "string" && Object.hasOwn(GEAR, id);
 export const STARTER_SWORD = "starter-sword" satisfies GearId;
+const CLASS_WEAPONS: Record<Job, GearId> = {
+  archer: "apprentice-bow",
+  rogue: "apprentice-dagger",
+  warrior: "apprentice-greatsword",
+  mage: "apprentice-staff",
+};
+export const classWeaponOf = (job: Job): GearId => CLASS_WEAPONS[job];
 
 export const gearOfSlot = (slot: GearSlot) => GEAR_IDS.filter((id) => GEAR[id].slot === slot);
 

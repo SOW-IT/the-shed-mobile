@@ -24,6 +24,7 @@ import {
   NPC,
   FARMER,
   WILFRED,
+  JOSH_QUEK,
   WORLD_PLACE,
   DUEL_PICKS,
   type Place,
@@ -35,6 +36,8 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type LayoutChangeEvent } from "react-native";
 import { isPlainsMap, type QuestMark } from "@shared/plains";
+import type { Job } from "@shared/plainsJobs";
+import type { Keeper } from "./shopTabs";
 import { SignpostMark } from "./plains/SignpostMark";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
@@ -81,6 +84,7 @@ type GardenPerson = {
   name: string;
   look: Look;
   me: boolean;
+  job?: Job;
   walk: Walk | null;
   gait?: Gait;
   say?: { text: string; at: number };
@@ -217,6 +221,8 @@ export const Garden = ({
   onTapNpc,
   onTapFarmer,
   onTapWilfred,
+  onTapJoshq,
+  npcMarks,
   decor = null,
   ball = null,
   onKick,
@@ -264,6 +270,8 @@ export const Garden = ({
   onTapNpc?: () => void;
   onTapFarmer?: () => void;
   onTapWilfred?: () => void;
+  onTapJoshq?: () => void;
+  npcMarks?: Partial<Record<Keeper, QuestMark>>;
   decor?: {
     selected: string | null;
     onItem: (key: string) => void;
@@ -368,6 +376,7 @@ export const Garden = ({
   const farmerHere = place === FARMER.place;
   // Wilfred keeps The Plains' shop, so he is away while The Plains is closed (agy on #764).
   const wilfredHere = place === WILFRED.place;
+  const joshqHere = place === JOSH_QUEK.place;
 
   const saver = useBatterySaver();
   const [tagMode] = useWorldSetting("nameTags");
@@ -602,6 +611,10 @@ export const Garden = ({
       const box = hitBox(figureFor(cam, WILFRED_POSE), WILFRED.look);
       if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return { kind: "wilfred" };
     }
+    if (joshqHere) {
+      const box = hitBox(figureFor(cam, JOSH_QUEK_POSE), JOSH_QUEK.look);
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return { kind: "joshq" };
+    }
     if (yard && pens && place === BACKYARD) {
       const hit = yardAtScreen(cam, pens, yard, x, y, !paused && !saver);
       if (hit) return hit;
@@ -703,6 +716,7 @@ export const Garden = ({
     else if (p.hit.kind === "npc") onTapNpc?.();
     else if (p.hit.kind === "farmer") onTapFarmer?.();
     else if (p.hit.kind === "wilfred") onTapWilfred?.();
+    else if (p.hit.kind === "joshq") onTapJoshq?.();
     else if (p.hit.kind === "plot") farm?.onTapPlot(p.hit.index);
     else if (p.hit.kind === "animal") yard?.onTapAnimal(p.hit.id);
     else if (p.hit.kind === "egg") yard?.onTapEgg(p.hit.id);
@@ -750,6 +764,12 @@ export const Garden = ({
   if (!cam || !scene) return <View style={styles.fill} onLayout={onLayout} />;
 
   const actors: { depth: number; key: string; node: ReactNode; tag?: boolean }[] = [...propActors];
+  const markNow = saver ? 0 : t * 1000;
+  const npcMarkNode = (keeper: Keeper, head: { x: number; y: number }, scale: number) => {
+    const mark = npcMarks?.[keeper] ?? null;
+    if (!mark) return null;
+    return <SignpostMark mark={mark} now={markNow} left={head.x} bottom={head.y - 28} size={Math.max(18, Math.min(26, scale * 0.36))} />;
+  };
   if (npcHere) {
     const figure = figureFor(cam, NPC_POSE);
     actors.push({
@@ -763,18 +783,32 @@ export const Garden = ({
     });
     const head = cam.project([NPC.x, headTop(NPC.look), NPC.z]);
     actors.push({ depth: figure.foot.depth, key: `${NPC.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={NPC_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("sijin", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${NPC.id}:mark`, tag: true, node: mark });
+  }
+  if (joshqHere) {
+    const figure = figureFor(cam, JOSH_QUEK_POSE);
+    actors.push({ depth: figure.foot.depth, key: JOSH_QUEK.id, node: <Avatar figure={figure} pose={JOSH_QUEK_POSE} look={JOSH_QUEK.look} t={0} seed={9} /> });
+    const head = cam.project([JOSH_QUEK.x, headTop(JOSH_QUEK.look), JOSH_QUEK.z]);
+    actors.push({ depth: figure.foot.depth, key: `${JOSH_QUEK.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={JOSH_QUEK_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("joshq", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${JOSH_QUEK.id}:mark`, tag: true, node: mark });
   }
   if (farmerHere) {
     const figure = figureFor(cam, FARMER_POSE);
     actors.push({ depth: figure.foot.depth, key: FARMER.id, node: <Avatar figure={figure} pose={FARMER_POSE} look={FARMER.look} t={0} seed={5} doing={FARMER_CHEER} /> });
     const head = cam.project([FARMER.x, headTop(FARMER.look), FARMER.z]);
     actors.push({ depth: figure.foot.depth, key: `${FARMER.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={FARMER_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("josh", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${FARMER.id}:mark`, tag: true, node: mark });
   }
   if (wilfredHere) {
     const figure = figureFor(cam, WILFRED_POSE);
     actors.push({ depth: figure.foot.depth, key: WILFRED.id, node: <Avatar figure={figure} pose={WILFRED_POSE} look={WILFRED.look} t={0} seed={7} /> });
     const head = cam.project([WILFRED.x, headTop(WILFRED.look), WILFRED.z]);
     actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={WILFRED_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("wilfred", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:mark`, tag: true, node: mark });
   }
   if (place === WORLD_PLACE) {
     // The fountain's healing area: a faint ring, brighter while you rest in it.
@@ -1093,6 +1127,7 @@ export const Garden = ({
           napping={p.napping && !emote}
           shout={chant !== undefined && SHOUTS.has(chant)}
           calm={saver}
+          job={p.job}
         />
       ),
     });
@@ -1145,6 +1180,10 @@ export const Garden = ({
   if (wilfredHere && onTapWilfred) {
     const at = cam.project([WILFRED.x, 0.8, WILFRED.z]);
     targets.push({ key: "a11y-wilfred", label: `${WILFRED.name}, gear shop`, x: at.x, y: at.y, onActivate: onTapWilfred });
+  }
+  if (joshqHere && onTapJoshq) {
+    const at = cam.project([JOSH_QUEK.x, 0.8, JOSH_QUEK.z]);
+    targets.push({ key: "a11y-joshq", label: `${JOSH_QUEK.name}, warrior trainer`, x: at.x, y: at.y, onActivate: onTapJoshq });
   }
   const propTaps: [string, string, (() => void) | undefined][] = [
     ["arcade", "Arcade", onTapArcade],
@@ -1408,6 +1447,7 @@ type Hit =
   | { kind: "npc" }
   | { kind: "farmer" }
   | { kind: "wilfred" }
+  | { kind: "joshq" }
   | { kind: "ball" }
   | { kind: "item"; key: string }
   | { kind: "plot"; index: number }
@@ -1522,6 +1562,8 @@ const FARMER_POSE = { x: FARMER.x, z: FARMER.z, heading: FARMER.heading, walking
 const FARMER_TAG = "🌱 Josh K.";
 const WILFRED_POSE = { x: WILFRED.x, z: WILFRED.z, heading: WILFRED.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
 const WILFRED_TAG = `⚔️ ${WILFRED.name}`;
+const JOSH_QUEK_POSE = { x: JOSH_QUEK.x, z: JOSH_QUEK.z, heading: JOSH_QUEK.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
+const JOSH_QUEK_TAG = "🛡️ Josh Q.";
 const FARMER_CHEER: Doing = { kind: "emote", id: "cheer", p: 0.5 };
 const SEATED_WITHIN = 0.25;
 const SHOUTS = new Set<string>(Object.values(DUEL_PICKS).map((pick) => pick.icon));

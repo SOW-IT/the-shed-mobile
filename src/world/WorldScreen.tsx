@@ -83,7 +83,7 @@ import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
 import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
-import { KEEPERS, type Keeper } from "./shopTabs";
+import { KEEPER_JOB, KEEPERS, type Keeper } from "./shopTabs";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
@@ -100,7 +100,7 @@ import { SkillsCard } from "./plains/SkillsCard";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
-import { jobOf } from "@shared/plainsJobs";
+import { classNpcMark, jobOf } from "@shared/plainsJobs";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -371,7 +371,16 @@ export const WorldScreen = ({
   const [knockTries, setKnockTries] = useState(0);
   // The caller's invites and requests to visit, for the door buttons, and the requests this phone is waiting on.
   const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
-  const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && world.place === WORLD_PLACE ? {} : "skip");
+  const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && (world.place === WORLD_PLACE || world.place === "cafe") ? {} : "skip");
+  const npcMarks = useMemo(
+    () => ({
+      sijin: classNpcMark(fieldsProgress, KEEPER_JOB.sijin),
+      josh: classNpcMark(fieldsProgress, KEEPER_JOB.josh),
+      wilfred: classNpcMark(fieldsProgress, KEEPER_JOB.wilfred),
+      joshq: classNpcMark(fieldsProgress, KEEPER_JOB.joshq),
+    }),
+    [fieldsProgress]
+  );
   const fountainRest = useMemo(
     () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level, jobOf(fieldsProgress.job)), clock: world.serverNow } : null),
     [fieldsProgress, world.serverNow]
@@ -2195,6 +2204,7 @@ export const WorldScreen = ({
             name: p.name,
             look: p.look,
             me: p.isMe,
+            job: p.job,
             walk: p.walk,
             gait: p.gait,
             say: p.say,
@@ -2295,6 +2305,13 @@ export const WorldScreen = ({
           setShopKeeper("wilfred");
           setShopOpen(true);
         }}
+        onTapJoshq={() => {
+          setPerson(null);
+          setTray(false);
+          setShopKeeper("joshq");
+          setShopOpen(true);
+        }}
+        npcMarks={npcMarks}
         decor={
           decorating
             ? { selected: chosenItem, onItem: chooseItem, onFloor: moveChosen, onDrop: dropItem, actions: itemActions, hudTop: insets.top + (coinsBeside ? 66 : 104) + 8 }

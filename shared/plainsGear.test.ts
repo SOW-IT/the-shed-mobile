@@ -3,10 +3,19 @@ import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, 
 
 describe("Wilfred's catalogue", () => {
   test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
-    expect(gearOfSlot("sword").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 0], [3, 20], [6, 40], [9, 60]]);
+    expect(gearOfSlot("sword").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([
+      [1, 0],
+      [3, 20],
+      [6, 40],
+      [9, 60],
+      [10, 80],
+      [10, 80],
+      [10, 80],
+      [10, 80],
+    ]);
     expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35]]);
     expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45]]);
-    expect(GEAR_IDS).toHaveLength(12);
+    expect(GEAR_IDS).toHaveLength(16);
   });
 
   test("gear sells back for half its price, rounded down", () => {
@@ -75,7 +84,7 @@ describe("what you can wear", () => {
       "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
       "mage-hat": { slot: "helmet", name: "Mage hat", level: 10, price: 50, tier: 3, defence: 4, job: "mage" },
     };
-    expect(GEAR_IDS).toHaveLength(12);
+    expect(GEAR_IDS).toHaveLength(16);
     expect(isGearId("oak-bow")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer", catalogue)).toBe(true);

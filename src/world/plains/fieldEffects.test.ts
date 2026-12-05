@@ -26,3 +26,12 @@ test("a kill from a newer room carries its knockback, so the snail is knocked ba
   const [old] = shown([{ kind: "kill", monster: 7, monsterKind: "green-snail", x: 1, z: 2, exp: {} }]);
   expect(old).not.toHaveProperty("to");
 });
+
+test("boss spawn and stomp events map to banner and stomp effects", () => {
+  expect(shown([{ kind: "boss", monsterKind: "giant-snail", message: "Something big stirs in The Plains 3..." }])).toEqual([
+    expect.objectContaining({ kind: "banner", text: "Something big stirs in The Plains 3..." }),
+  ]);
+  expect(shown([{ kind: "stomp", monster: 9, x: 2, z: -1, radius: 2.4 }])).toEqual([
+    expect.objectContaining({ kind: "stomp", x: 2, z: -1, radius: 2.4 }),
+  ]);
+});
