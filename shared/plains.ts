@@ -1,5 +1,6 @@
+import { compareVersions, isAppVersion } from "./appLinks";
 import { BARE, defenceOf, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
-import { critChanceOf, critMultiplierOf, hpMultiplier, swingSpeedOf, walkMultiplier, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { CLASS_MIN_APP_VERSION, critChanceOf, critMultiplierOf, hpMultiplier, swingSpeedOf, walkMultiplier, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { cooldownOf, damageShare, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 import { WALK_SPEED } from "./world";
@@ -197,6 +198,18 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "red-snail-shell", chance: 0.2 },
     gait: "glide",
   },
+};
+
+export type PlainsCapability = MonsterKind;
+
+const KNOWN_SINCE: Partial<Record<PlainsCapability, string>> = {
+  "giant-snail": CLASS_MIN_APP_VERSION,
+};
+
+export const supports = (version: string | undefined, capability: PlainsCapability): boolean => {
+  const since = KNOWN_SINCE[capability];
+  if (since === undefined) return true;
+  return typeof version === "string" && isAppVersion(version) && compareVersions(version, since) >= 0;
 };
 
 const HOP_MS = 900;
@@ -1073,7 +1086,7 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
   f.exp = next.exp;
   if (next.levels > 0) {
     f.level = next.level;
-    f.hp = maxHp(f.level, f.job);
+    if (!f.dead) f.hp = maxHp(f.level, f.job);
     events.push({ kind: "level", fighter: f.id, level: f.level });
   }
 };
@@ -1095,10 +1108,10 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   target.wanderTo = null;
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}) });
   if (target.hp > 0) return;
-  const living = (id: string) => field.fighters[id]?.dead === false;
-  const exp = shareExp(target, living);
+  const eligible = boss ? (id: string) => field.fighters[id] !== undefined : (id: string) => field.fighters[id]?.dead === false;
+  const exp = shareExp(target, eligible);
   events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, push), wait: push.wait });
-  const top = topDamage(target, living);
+  const top = topDamage(target, eligible);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
   if (boss) {
     const bossGear = top ? bossDropFor(target.kind, target.id, top, field.now) : null;
@@ -1491,9 +1504,10 @@ const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONST
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
   const lives = new Set<string>(mapMonsterKinds(map));
   if (claim.killsBy === undefined) return lives.size === 1 && kills > 0 ? { [PLAINS[map].monsters[0]]: kills } : {};
+  const entries = Object.entries(claim.killsBy).sort(([a], [b]) => Number(isMonsterKind(b) && isBossKind(b)) - Number(isMonsterKind(a) && isBossKind(a)));
   const counted: Kills = {};
   let room = kills;
-  for (const [kind, count] of Object.entries(claim.killsBy)) {
+  for (const [kind, count] of entries) {
     if (!isMonsterKind(kind) || !lives.has(kind)) continue;
     const taken = Math.max(0, Math.min(Math.floor(count ?? 0), room));
     if (taken > 0) counted[kind] = taken;

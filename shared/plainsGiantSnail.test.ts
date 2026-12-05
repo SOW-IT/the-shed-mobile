@@ -6,6 +6,7 @@ import {
   BOSS_RESPAWN_MAX_MS,
   BOSS_RESPAWN_MIN_MS,
   bossDropFor,
+  expToNext,
   GIANT_SNAIL_BANNER,
   GIANT_SNAIL_DROPS,
   GIANT_SNAIL_KIND,
@@ -19,8 +20,10 @@ import {
   STOMP_COOLDOWN_MS,
   STOMP_RADIUS,
   STOMP_WINDUP_MS,
+  supports,
   type Claim,
   type FieldEvent,
+  type MonsterKind,
 } from "./plains";
 import { BARE } from "./plainsGear";
 import { PlainsRoom, type ServerMessage } from "./plainsRoom";
@@ -271,5 +274,335 @@ describe("Giant Snail in The Plains 3", () => {
     expect(savedB?.claim.killsBy?.[GIANT_SNAIL_KIND]).toBe(1);
     expect(savedA?.claim.killedAt?.[GIANT_SNAIL_KIND]).toHaveLength(1);
     expect(savedB?.claim.killedAt?.[GIANT_SNAIL_KIND]).toHaveLength(1);
+  });
+
+  test("supports gates giant-snail on 2.16.0+ while 2.15.6 monster kinds stay supported on every version", () => {
+    const legacyKinds: MonsterKind[] = ["green-snail", "blue-snail", "red-snail", "stump", "mushroom", "slime"];
+    for (const kind of legacyKinds) {
+      for (const version of [undefined, "", "not-a-version", "2.15.0", "2.15.6", "2.16.0"]) {
+        expect(supports(version, kind)).toBe(true);
+      }
+    }
+    for (const oldVersion of [undefined, "", "not-a-version", "2.15.0", "2.15.6", "2.15.9"]) {
+      expect(supports(oldVersion, GIANT_SNAIL_KIND)).toBe(false);
+    }
+    for (const newVersion of ["2.16.0", "2.16.1", "3.0.0"]) {
+      expect(supports(newVersion, GIANT_SNAIL_KIND)).toBe(true);
+    }
+  });
+
+  test("old connections never receive giant-snail in state or events while new connections do", async () => {
+    let clock = 1_000_000;
+    const timers = new Map<number, () => void>();
+    let nextTimer = 1;
+    const sent: { conn: string; message: ServerMessage }[] = [];
+    const look = randomLook(() => 0.4);
+    const room = new PlainsRoom<string>("plains3", {
+      now: () => clock,
+      every: (_ms, run) => {
+        const id = nextTimer++;
+        timers.set(id, run);
+        return id;
+      },
+      stop: (timer) => timers.delete(timer as number),
+      send: (conn, message) => sent.push({ conn, message }),
+      close: () => undefined,
+      verify: async (token) => token.slice(3),
+      join: async (userId) => ({ name: userId, look, level: 10, exp: 0, batch: 0, spoils: {}, equipped: BARE }),
+      save: async (_userId, _map, claim) => ({ level: 10, exp: claim.exp, batch: claim.batch, lost: 0, spoils: {} }),
+      seed: () => 17,
+    });
+
+    const step = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        clock += STEP_MS;
+        if (clock % 1000 === 0) {
+          for (const id of ["missing", "old", "fresh"]) void room.message(id, JSON.stringify({ t: "ping", at: clock }));
+        }
+        for (const run of [...timers.values()]) run();
+      }
+    };
+
+    room.open("missing");
+    await room.message("missing", JSON.stringify({ t: "hello", token: "ok:missing" }));
+    room.open("old");
+    await room.message("old", JSON.stringify({ t: "hello", token: "ok:old", appVersion: "2.15.6" }));
+    room.open("fresh");
+    await room.message("fresh", JSON.stringify({ t: "hello", token: "ok:fresh", appVersion: "2.16.0" }));
+
+    const field = room.current;
+    if (!field) throw new Error("expected field");
+    field.fighters.missing.x = -8;
+    field.fighters.missing.z = -8;
+    field.fighters.old.x = -7;
+    field.fighters.old.z = -8;
+    field.fighters.old.heading = 0;
+    field.fighters.fresh.x = 0;
+    field.fighters.fresh.z = 0;
+    field.fighters.fresh.heading = 0;
+    field.monsters = [
+      {
+        id: 201,
+        kind: "red-snail",
+        x: -7,
+        z: -7,
+        heading: 0,
+        moving: false,
+        hp: 1,
+        chasing: null,
+        farSince: null,
+        wanderTo: null,
+        restUntil: Infinity,
+        damage: {},
+        hitAt: 0,
+        stunUntil: 0,
+        push: null,
+        bornAt: clock - 5000,
+      },
+    ];
+    field.respawns = [];
+    field.bossAt = clock + STEP_MS;
+
+    step(2);
+    const boss = field.monsters.find((m) => m.kind === GIANT_SNAIL_KIND);
+    if (!boss) throw new Error("expected boss to spawn");
+    const bossId = boss.id;
+
+    boss.bornAt = clock - 5000;
+    boss.x = 0;
+    boss.z = 1.2;
+    boss.hp = 840;
+    boss.chasing = "fresh";
+    boss.nextStompAt = clock + STEP_MS;
+
+    await room.message("fresh", JSON.stringify({ t: "lock", monster: bossId }));
+    await room.message("fresh", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(2);
+    await room.message("fresh", JSON.stringify({ t: "input", stick: null, attack: false }));
+    step(Math.ceil((STOMP_WINDUP_MS + 1000) / STEP_MS));
+
+    boss.x = 0;
+    boss.z = 1;
+    boss.hp = 1;
+    field.fighters.fresh.x = 0;
+    field.fighters.fresh.z = 0;
+    field.fighters.fresh.heading = 0;
+    field.fighters.fresh.hp = 140;
+    field.fighters.fresh.dead = false;
+    field.fighters.fresh.push = null;
+
+    await room.message("old", JSON.stringify({ t: "lock", monster: 201 }));
+    await room.message("old", JSON.stringify({ t: "input", stick: null, attack: true }));
+    await room.message("fresh", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(20);
+
+    const statesOf = (conn: string) =>
+      sent.filter((s): s is { conn: string; message: Extract<ServerMessage, { t: "state" }> } => s.conn === conn && s.message.t === "state").map((s) => s.message);
+
+    const freshStates = statesOf("fresh");
+    expect(freshStates.some((s) => s.monsters.some((m) => m.kind === GIANT_SNAIL_KIND))).toBe(true);
+    expect(freshStates.some((s) => s.events.some((e) => e.kind === "boss" && e.monsterKind === GIANT_SNAIL_KIND))).toBe(true);
+    expect(freshStates.some((s) => s.events.some((e) => e.kind === "hit" && e.monster === bossId))).toBe(true);
+    expect(freshStates.some((s) => s.events.some((e) => e.kind === "stomp" && e.monster === bossId))).toBe(true);
+    expect(freshStates.some((s) => s.events.some((e) => e.kind === "kill" && e.monsterKind === GIANT_SNAIL_KIND))).toBe(true);
+    expect(freshStates.some((s) => s.fighters.some((f) => f.id === "fresh" && f.lockedOn === bossId))).toBe(true);
+
+    for (const oldConn of ["missing", "old"]) {
+      const states = statesOf(oldConn);
+      expect(states.length).toBeGreaterThan(0);
+      expect(states.some((s) => s.monsters.some((m) => m.kind === "red-snail"))).toBe(true);
+      expect(states.some((s) => s.events.some((e) => e.kind === "hit" && e.monster === 201))).toBe(true);
+      expect(states.some((s) => s.events.some((e) => e.kind === "kill" && e.monsterKind === "red-snail"))).toBe(true);
+      for (const s of states) {
+        expect(s.monsters.some((m) => m.kind === GIANT_SNAIL_KIND || m.id === bossId)).toBe(false);
+        expect(s.fighters.some((f) => f.lockedOn === bossId)).toBe(false);
+        for (const e of s.events) {
+          if (e.kind === "boss" || e.kind === "kill") expect(e.monsterKind).not.toBe(GIANT_SNAIL_KIND);
+          if (e.kind === "hit" || e.kind === "stomp") expect(e.monster).not.toBe(bossId);
+          if (e.kind === "cast") expect(e.target).not.toBe(bossId);
+        }
+      }
+    }
+
+    room.open("fresh-rejoin");
+    await room.message("fresh-rejoin", JSON.stringify({ t: "hello", token: "ok:fresh" }));
+    field.bossAt = clock + STEP_MS;
+    step(2);
+    const rejoinStates = statesOf("fresh-rejoin");
+    expect(rejoinStates.length).toBeGreaterThan(0);
+    for (const s of rejoinStates) {
+      expect(s.monsters.some((m) => m.kind === GIANT_SNAIL_KIND)).toBe(false);
+      expect(s.events.some((e) => e.kind === "boss" && e.monsterKind === GIANT_SNAIL_KIND)).toBe(false);
+    }
+  });
+
+  test("boss credits damagers still in the map dead or alive, but not players who already left", async () => {
+    let clock = 1_000_000;
+    const timers = new Map<number, () => void>();
+    let nextTimer = 1;
+    const sent: { conn: string; message: ServerMessage }[] = [];
+    const saves: { userId: string; claim: Claim }[] = [];
+    const look = randomLook(() => 0.4);
+    const room = new PlainsRoom<string>("plains3", {
+      now: () => clock,
+      every: (_ms, run) => {
+        const id = nextTimer++;
+        timers.set(id, run);
+        return id;
+      },
+      stop: (timer) => timers.delete(timer as number),
+      send: (conn, message) => sent.push({ conn, message }),
+      close: () => undefined,
+      verify: async (token) => token.slice(3),
+      join: async (userId) => ({ name: userId, look, level: 10, exp: userId === "deadInMap" ? expToNext(10) - 1 : 0, batch: 0, spoils: {}, equipped: BARE }),
+      save: async (userId, _map, claim) => {
+        saves.push({ userId, claim });
+        return { level: 10, exp: claim.exp, batch: claim.batch, lost: 0, spoils: {} };
+      },
+      seed: () => 23,
+    });
+
+    for (const id of ["alive", "deadInMap", "leftMap"]) {
+      room.open(id);
+      await room.message(id, JSON.stringify({ t: "hello", token: `ok:${id}`, appVersion: "2.16.0" }));
+    }
+    const field = room.current;
+    if (!field) throw new Error("expected field");
+    field.bossAt = null;
+    field.fighters.alive.x = 0;
+    field.fighters.alive.z = 0;
+    field.fighters.alive.heading = 0;
+    field.fighters.deadInMap.x = 3;
+    field.fighters.deadInMap.z = 3;
+    field.fighters.deadInMap.dead = true;
+    field.fighters.deadInMap.hp = 0;
+    field.monsters = [
+      {
+        id: 600,
+        kind: GIANT_SNAIL_KIND,
+        x: 0,
+        z: 1,
+        heading: 0,
+        moving: false,
+        hp: 5,
+        chasing: "alive",
+        farSince: null,
+        wanderTo: null,
+        restUntil: Infinity,
+        damage: { deadInMap: 500, alive: 200, leftMap: 135 },
+        hitAt: 0,
+        stunUntil: 0,
+        push: null,
+        bornAt: clock - 5000,
+      },
+    ];
+    field.respawns = [];
+
+    await room.message("leftMap", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    saves.length = 0;
+
+    await room.message("alive", JSON.stringify({ t: "input", stick: null, attack: true }));
+    for (let i = 0; i < 20; i++) {
+      clock += STEP_MS;
+      for (const run of [...timers.values()]) run();
+    }
+    await room.settled;
+
+    const killEvents = sent
+      .filter((s) => s.conn === "alive" && s.message.t === "state")
+      .flatMap((s) => (s.message.t === "state" ? s.message.events : []))
+      .filter((e): e is Extract<FieldEvent, { kind: "kill" }> => e.kind === "kill" && e.monsterKind === GIANT_SNAIL_KIND);
+    expect(killEvents).toHaveLength(1);
+    expect(Object.keys(killEvents[0].exp).sort()).toEqual(["alive", "deadInMap"]);
+    expect(killEvents[0].exp.deadInMap).toBeGreaterThan(killEvents[0].exp.alive);
+    expect(killEvents[0].exp.deadInMap + killEvents[0].exp.alive).toBe(MONSTERS[GIANT_SNAIL_KIND].exp);
+    expect(killEvents[0].exp.leftMap).toBeUndefined();
+
+    expect(field.fighters.deadInMap.dead).toBe(true);
+    expect(field.fighters.deadInMap.hp).toBe(0);
+
+    const aliveSave = saves.find((s) => s.userId === "alive" && (s.claim.killsBy?.[GIANT_SNAIL_KIND] ?? 0) > 0);
+    const deadSave = saves.find((s) => s.userId === "deadInMap" && (s.claim.killsBy?.[GIANT_SNAIL_KIND] ?? 0) > 0);
+    const leftSave = saves.find((s) => s.userId === "leftMap" && (s.claim.killsBy?.[GIANT_SNAIL_KIND] ?? 0) > 0);
+    expect(aliveSave?.claim.killsBy?.[GIANT_SNAIL_KIND]).toBe(1);
+    expect(aliveSave?.claim.killedAt?.[GIANT_SNAIL_KIND]).toHaveLength(1);
+    expect(aliveSave?.claim.exp).toBe(killEvents[0].exp.alive);
+    expect(deadSave?.claim.killsBy?.[GIANT_SNAIL_KIND]).toBe(1);
+    expect(deadSave?.claim.killedAt?.[GIANT_SNAIL_KIND]).toHaveLength(1);
+    expect(deadSave?.claim.exp).toBe(killEvents[0].exp.deadInMap);
+    expect(leftSave).toBeUndefined();
+
+    const regularField = newField("plains3", 10_000, 3);
+    const livingHero = newFighter("alive", { level: 10, exp: 0 }, { x: 0, z: 0 }, 10_000);
+    const deadHero = newFighter("dead", { level: 10, exp: 0 }, { x: 3, z: 3 }, 10_000);
+    deadHero.dead = true;
+    deadHero.hp = 0;
+    addFighter(regularField, livingHero);
+    addFighter(regularField, deadHero);
+    regularField.bossAt = null;
+    regularField.monsters = [
+      {
+        id: 601,
+        kind: "red-snail",
+        x: 0,
+        z: 1,
+        heading: 0,
+        moving: false,
+        hp: 1,
+        chasing: null,
+        farSince: null,
+        wanderTo: null,
+        restUntil: Infinity,
+        damage: { dead: 60, alive: 9 },
+        hitAt: 0,
+        stunUntil: 0,
+        push: null,
+        bornAt: 5000,
+      },
+    ];
+    regularField.respawns = [];
+    steer(regularField, "alive", { attack: true });
+    const regularKills = ofKind(advance(regularField, 11_000), "kill");
+    expect(regularKills).toHaveLength(1);
+    expect(regularKills[0].exp).toEqual({ alive: MONSTERS["red-snail"].exp });
+  });
+
+  test("killsByOf counts boss kinds first when capping against per-minute kill credit", () => {
+    const saved = { level: 10, exp: 0, credit: 30, creditAt: 1_000_000, batch: 0 };
+    const overCap = acceptClaim(
+      "plains3",
+      saved,
+      { batch: 1, exp: 300, kills: 31, killsBy: { stump: 20, "red-snail": 10, [GIANT_SNAIL_KIND]: 1 }, spoils: {}, died: false },
+      1_000_000,
+    );
+    expect(overCap.kills).toBe(30);
+    expect(overCap.killsBy).toEqual({ [GIANT_SNAIL_KIND]: 1, stump: 20, "red-snail": 9 });
+
+    const tightCap = acceptClaim(
+      "plains3",
+      { ...saved, credit: 1 },
+      { batch: 2, exp: 50, kills: 5, killsBy: { stump: 4, [GIANT_SNAIL_KIND]: 1 }, spoils: {}, died: false },
+      1_000_000,
+    );
+    expect(tightCap.kills).toBe(1);
+    expect(tightCap.killsBy).toEqual({ [GIANT_SNAIL_KIND]: 1 });
+
+    const zeroCap = acceptClaim(
+      "plains3",
+      { ...saved, credit: 0 },
+      { batch: 3, exp: 15, kills: 1, killsBy: { [GIANT_SNAIL_KIND]: 1 }, spoils: {}, died: false },
+      1_000_000,
+    );
+    expect(zeroCap.kills).toBe(0);
+    expect(zeroCap.killsBy).toEqual({});
+
+    const wrongMap = acceptClaim(
+      "plains1",
+      { ...saved, credit: 2 },
+      { batch: 4, exp: 4, kills: 3, killsBy: { [GIANT_SNAIL_KIND]: 1, "green-snail": 2 }, spoils: {}, died: false },
+      1_000_000,
+    );
+    expect(wrongMap.killsBy).toEqual({ "green-snail": 2 });
   });
 });

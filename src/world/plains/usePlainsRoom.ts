@@ -2,6 +2,7 @@ import { useAuthToken } from "@convex-dev/auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { PLAINS_ROOM_URL } from "@/env";
+import { appVersion } from "@/hooks/useReportAppVersion";
 import { newFrames, type Frames } from "./frames";
 import {
   AWAY_MS,
@@ -554,7 +555,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       socket.current = ws;
       ws.onopen = () => {
         if (away) ws.close();
-        else put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}) });
+        else {
+          const version = appVersion();
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}) });
+        }
       };
       ws.onmessage = (event) => {
         if (typeof event.data !== "string") return;

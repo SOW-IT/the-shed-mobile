@@ -31,6 +31,7 @@ import {
   setRewind,
   setSkills,
   steer,
+  supports,
   claimAim,
   STEP_MS,
   type Cast,
@@ -43,6 +44,7 @@ import {
   type Monster,
   type MonsterKind,
   type Pending,
+  type PlainsCapability,
   type PlainsMap,
   type QuestId,
   type QuestState,
@@ -109,7 +111,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -178,6 +180,7 @@ type Player = {
   known: Map<string, string>;
   /** The smallest gap lately between this phone's clock on a message and the room's when it came (STALE_PRESS_MS). */
   usual: number | null;
+  appVersion: string | undefined;
 };
 
 /** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
@@ -283,7 +286,7 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true);
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined);
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
@@ -347,7 +350,7 @@ export class PlainsRoom<Conn> {
     this.drop(conn, true);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -391,7 +394,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
@@ -557,6 +560,9 @@ export class PlainsRoom<Conn> {
     if (this.steps % BROADCAST_EVERY !== 0 && this.events.length === 0) return;
     const fighters = this.seenFighters(field);
     const monsters = field.monsters.map(seenMonster);
+    const monsterKinds = new Map<number, MonsterKind>();
+    for (const m of field.monsters) monsterKinds.set(m.id, m.kind);
+    for (const e of this.events) if (e.kind === "kill") monsterKinds.set(e.monster, e.monsterKind);
     for (const [conn, to] of this.players) {
       const sent = fighters.map(({ fighter, profile, key }): SentFighter => {
         if (to.known.get(fighter.id) === key) return fighter;
@@ -566,7 +572,12 @@ export class PlainsRoom<Conn> {
       // The position sent is at field.now; the phone's own walk at the same
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
-      this.deps.send(conn, { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) });
+      const state = filterStateFor(
+        to.appVersion,
+        { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) },
+        monsterKinds,
+      );
+      this.deps.send(conn, state);
     }
     this.events = [];
   }
@@ -717,6 +728,39 @@ export class PlainsRoom<Conn> {
 }
 
 const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}) });
+
+type StateMessage = Extract<ServerMessage, { t: "state" }>;
+
+const filterStateFor = (
+  version: string | undefined,
+  state: StateMessage,
+  monsterKinds: ReadonlyMap<number, MonsterKind>,
+  can: (version: string | undefined, capability: PlainsCapability) => boolean = supports,
+): StateMessage => {
+  const hidden = new Set<number>();
+  for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
+  for (const m of state.monsters) if (!can(version, m.kind)) hidden.add(m.id);
+  const monsters = hidden.size === 0 ? state.monsters : state.monsters.filter((m) => can(version, m.kind));
+  const events: FieldEvent[] = [];
+  for (const event of state.events) {
+    if (event.kind === "kill" || event.kind === "boss") {
+      if (!can(version, event.monsterKind)) continue;
+    } else if (event.kind === "hit") {
+      if (hidden.has(event.monster)) continue;
+    } else if (event.kind === "stomp") {
+      const kind = monsterKinds.get(event.monster);
+      if (kind === undefined || !can(version, kind)) continue;
+    } else if (event.kind === "cast" && event.target !== undefined && event.target !== null && hidden.has(event.target)) {
+      events.push({ ...event, target: null });
+      continue;
+    }
+    events.push(event);
+  }
+  const fighters = hidden.size === 0
+    ? state.fighters
+    : state.fighters.map((f) => (f.lockedOn !== null && hidden.has(f.lockedOn) ? { ...f, lockedOn: null } : f));
+  return { ...state, fighters, monsters, events };
+};
 
 export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;
 
