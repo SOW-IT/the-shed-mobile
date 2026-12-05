@@ -12,14 +12,15 @@ import { useWorldName } from "./settings";
 import type { WorldMember } from "./useWorld";
 import { CafeStats, HeadToHead } from "./CafeGames";
 import { Bust } from "./Overlays";
+import { PlainsFighter } from "./plains/FighterGear";
 import type { VisitButton } from "./visitAsk";
 
 export const problem = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't work. Try again.");
 
 /**
  * Someone's profile in the World, from More or the People list: their
- * character drawn large, where they are, your games against them and their
- * Café record; then asking to visit their home, inviting them to yours,
+ * character drawn large, where they are, their Plains fighter, your games
+ * against them and their Café record; then asking to visit their home, inviting them to yours,
  * playing, and muting, blocking or reporting them.
  */
 export const PersonSheet = ({
@@ -133,6 +134,7 @@ export const PersonSheet = ({
               ) : null}
             </View>
           ) : null}
+          {person ? <PlainsFighter who={{ memberId: person.memberId }} name={name} /> : null}
           {person ? <HeadToHead who={{ memberId: person.memberId }} name={name} testID="world-person-h2h" /> : null}
           {person ? <CafeStats who={{ memberId: person.memberId }} name={name} testID="world-person-record" /> : null}
           {onSpectate ? (
@@ -206,7 +208,7 @@ export type AwayPerson = { profileId: Id<"staffProfiles">; name: string; look: L
 
 /**
  * The profile of someone who isn't in the World: their character, where they
- * are instead, your head to head and their Café record. Visiting, inviting,
+ * are instead, their Plains fighter, your head to head and their Café record. Visiting, inviting,
  * playing and the rest need them in a room; People's own Poke and invite
  * buttons call them in.
  */
@@ -228,6 +230,7 @@ export const AwayProfileSheet = ({ person, onClose }: { person: AwayPerson | nul
             </View>
             {person.seen ? <Muted>{person.seen}</Muted> : null}
           </View>
+          <PlainsFighter who={{ profileId: person.profileId }} name={name} />
           <HeadToHead who={{ profileId: person.profileId }} name={name} testID="world-person-h2h" />
           <CafeStats who={{ profileId: person.profileId }} name={name} testID="world-person-record" />
         </View>

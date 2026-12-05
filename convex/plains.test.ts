@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { currentStaffYear } from "./model";
 import {
   addFighter,
   advance,
@@ -796,5 +797,60 @@ describe("another fighter's card", () => {
     await ben.mutation(api.world.travel, { to: "plains1" });
     expect(await ben.query(api.plains.fighterCard, { fighter: "not-a-user" })).toBeNull();
     expect(await t.query(api.plains.fighterCard, { fighter: annaId })).toBeNull();
+  });
+});
+
+describe("someone's fighter on their World profile", () => {
+  const BEN = "ben@sow.org.au";
+  const bensRow = (extra: Partial<Doc<"plainsProfiles">> = {}) => ({
+    email: BEN, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 0, creditAt: PINNED_NOW, savedAt: PINNED_NOW, ...extra,
+  });
+
+  test("someone offline, by staff profile: their saved level and what they wear, only what they own and may wear", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const ben = await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", bensRow({ level: 6, exp: 10, gear: { "iron-sword": 1, "bronze-mail": 1 }, equipped: { sword: "iron-sword", body: "bronze-mail", helmet: "steel-helmet" } }));
+      return await ctx.db.insert("staffProfiles", { email: BEN, name: "Ben", year: currentStaffYear() });
+    });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben })).toEqual({ entered: true, level: 6, equipped: { sword: "iron-sword", helmet: null, body: "bronze-mail" } });
+  });
+
+  test("someone in the World by member id; someone who has never been in the fields says so, even with a quest taken", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    const benMember = await t.run(async (ctx) => (await ctx.db.query("worldMembers").withIndex("by_email", (q) => q.eq("email", BEN)).first())?._id);
+    if (!benMember) throw new Error("Ben isn't in the World");
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toEqual({ entered: false });
+    await t.run(async (ctx) => await ctx.db.insert("plainsProfiles", bensRow({ quests: { "snail-trouble": { kills: 0, acceptedAt: PINNED_NOW } } })));
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toEqual({ entered: false });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", BEN)).unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { visits: [{ visit: 1, batch: 0, map: "plains1", at: PINNED_NOW }] });
+    });
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toEqual({ entered: true, level: 1, equipped: { sword: "starter-sword", helmet: null, body: null } });
+  });
+
+  test("nothing for yourself, signed out, no one named, or across a block", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const ben = asUser(t, BEN);
+    await ben.mutation(api.world.join, {});
+    const members = await t.run(async (ctx) => await ctx.db.query("worldMembers").collect());
+    const annaMember = members.find((m) => m.email === ANNA)?._id;
+    const benMember = members.find((m) => m.email === BEN)?._id;
+    if (!annaMember || !benMember) throw new Error("both should be in the World");
+    await t.run(async (ctx) => await ctx.db.insert("plainsProfiles", bensRow({ kills: 3 })));
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toMatchObject({ entered: true });
+    expect(await anna.query(api.plains.fighterOf, { memberId: annaMember })).toBeNull();
+    expect(await t.query(api.plains.fighterOf, { memberId: benMember })).toBeNull();
+    expect(await anna.query(api.plains.fighterOf, {})).toBeNull();
+    await ben.mutation(api.world.block, { memberId: annaMember });
+    expect(await anna.query(api.plains.fighterOf, { memberId: benMember })).toBeNull();
   });
 });

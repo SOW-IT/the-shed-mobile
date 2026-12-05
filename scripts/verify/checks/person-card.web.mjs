@@ -4,7 +4,8 @@
 // More opens their profile (no games against them yet); the People list
 // opens the same profile, here for someone with games seeded against the
 // admin (scripts/lib/sweepSeedData.mjs, worldVersus and cafeVersus), and for
-// someone in the app and someone not here, who aren't in the World.
+// someone in the app and someone not here, who aren't in the World. Each
+// profile shows their Plains fighter, or says they've never been.
 // Screenshots of each, on both phones. The World's accessible targets don't
 // take clicks themselves (the stage above them does), so a click lands at a
 // target's middle, as a finger would.
@@ -98,6 +99,25 @@ const tapPerson = async (page, email) => {
   await page.getByTestId("world-person-hud").waitFor();
   await settled(page.getByTestId("world-person-hud"));
 };
+// The profile's Plains fighter (PlainsFighter in src/world/plains/FighterGear.tsx), from what Convex saved: the
+// leader and the people not here have been to the fields (scripts/lib/sweepSeedData.mjs); the admin, the staff
+// member and the three in the app haven't. A screenshot of the box as `name`, and what it says.
+const fighterOf = async (page, name) => {
+  const box = page.getByTestId("world-profile-fighter");
+  await box.waitFor({ timeout: 15_000 });
+  await box.scrollIntoViewIfNeeded();
+  await box.screenshot({ path: `${OUT}/${name}.png` });
+  const level = page.getByTestId("world-profile-fighter-level");
+  const said = {
+    level: (await level.count()) ? await level.innerText() : null,
+    none: (await page.getByTestId("world-profile-fighter-none").count()) > 0,
+    sword: (await box.getByTestId("fighter-card-sword").count()) ? await box.getByTestId("fighter-card-sword").innerText() : null,
+    helmet: (await box.getByTestId("fighter-card-helmet").count()) ? await box.getByTestId("fighter-card-helmet").innerText() : null,
+    body: (await box.getByTestId("fighter-card-body").count()) ? await box.getByTestId("fighter-card-body").innerText() : null,
+  };
+  console.log(`${name}: ${JSON.stringify(said)}`);
+  return said;
+};
 const closeSheet = async (page) => {
   await page.getByTestId("sheet-close").last().click();
   await page.getByTestId("world-profile").waitFor({ state: "hidden", timeout: 10_000 });
@@ -169,6 +189,9 @@ try {
   await asker.getByTestId("world-h2h-none").waitFor({ timeout: 15_000 });
   await settled(asker.getByTestId("world-profile"));
   await asker.screenshot({ path: `${OUT}/profile-more-no-games.png` });
+  const ownerFighter = await fighterOf(asker, "fighter-more");
+  if (ownerRole === "leader") await expect(asker, `the leader's profile shows Lv. 6 (got ${ownerFighter.level})`, ownerFighter.level === "Lv. 6");
+  else await expect(asker, `the ${ownerRole}, never in the fields, says so in one line`, ownerFighter.none && ownerFighter.level === null && ownerFighter.sword === null);
   const visit = asker.getByTestId("world-profile-visit");
   await expect(asker, "holding their invite, the profile's door says Go", (await visit.innerText()).includes("Go"));
   await closeSheet(asker);
@@ -185,6 +208,11 @@ try {
   await admin.getByTestId("world-h2h-mahjong").waitFor({ timeout: 15_000 });
   await settled(admin.getByTestId("world-profile"));
   await admin.screenshot({ path: `${OUT}/profile-people-games.png` });
+  const leaderFighter = await fighterOf(admin, "fighter-leader");
+  await expect(admin, `the leader's fighter is Lv. 6 (got ${leaderFighter.level})`, leaderFighter.level === "Lv. 6");
+  await expect(admin, `the leader holds an Iron sword (got ${leaderFighter.sword})`, /^Iron sword/.test(leaderFighter.sword ?? ""));
+  await expect(admin, `the leader wears a Bronze helmet (got ${leaderFighter.helmet})`, /^Bronze helmet/.test(leaderFighter.helmet ?? ""));
+  await expect(admin, `the leader wears Iron mail (got ${leaderFighter.body})`, /^Iron mail/.test(leaderFighter.body ?? ""));
   const mahjong = await admin.getByTestId("world-h2h-mahjong").getAttribute("aria-label");
   await expect(admin, `mahjong reads 5 played, 1 won, 2 lost, 1 drawn (got "${mahjong}")`, mahjong === `Mahjong: 5 played, you won 1, ${worldNameOf(seed.people.leader)} won 2, 1 drawn`);
   await expect(admin, "older Café games show as one row", (await admin.getByTestId("world-h2h-earlier").count()) === 1);
@@ -211,14 +239,20 @@ try {
   const inAppWhere = await admin.getByTestId("world-profile-away").innerText();
   await expect(admin, `the in-app profile says where they are (got "${inAppWhere}")`, /In the app|🕹️/.test(inAppWhere));
   await noRoomActions("an in-app person");
+  const inAppFighter = await fighterOf(admin, "fighter-in-app");
+  await expect(admin, "someone in the app who has never been to the Plains: one line, no empty gear", inAppFighter.none && inAppFighter.sword === null);
   await closeSheet(admin);
 
   // Someone not here at all: Poke on their row opens the message, not the
   // profile; tapping their name opens the profile.
   await openPeople();
   await admin.getByTestId("world-offline-toggle").click();
-  const offline = admin.locator('[data-testid^="world-offline-"]').filter({ has: admin.locator('[data-testid^="world-away-"]') }).first();
-  await offline.waitFor({ timeout: 30_000 });
+  const offlineRows = admin.locator('[data-testid^="world-offline-"]').filter({ has: admin.locator('[data-testid^="world-away-"]') });
+  await offlineRows.first().waitFor({ timeout: 30_000 });
+  // Ari (person 26) has a seeded fighter and is first by name among those not here; people seen lately come first.
+  const ari = offlineRows.filter({ hasText: /Ari S/ });
+  const seededFighter = (await ari.count()) > 0;
+  const offline = seededFighter ? ari.first() : offlineRows.first();
   const poke = offline.getByRole("button", { name: /^Poke / });
   if ((await poke.isEnabled()) === true) {
     await poke.click();
@@ -233,6 +267,9 @@ try {
   const offlineWhere = await admin.getByTestId("world-profile-away").innerText();
   await expect(admin, `the offline profile says they're not here (got "${offlineWhere}")`, offlineWhere.includes("Not here right now"));
   await noRoomActions("an offline person");
+  const offlineFighter = await fighterOf(admin, "fighter-offline");
+  if (seededFighter) await expect(admin, `someone offline shows their saved level and sword (got ${JSON.stringify(offlineFighter)})`, /^Lv\. \d+$/.test(offlineFighter.level ?? "") && offlineFighter.sword !== null);
+  else await expect(admin, `someone offline shows a fighter or says they've never been (got ${JSON.stringify(offlineFighter)})`, offlineFighter.level !== null || offlineFighter.none);
   await closeSheet(admin);
 } catch (error) {
   failures.push(failureLine(error));
@@ -245,7 +282,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Person card: the door asked for an invite, the owner invited from the request card, the asker got the invite, More and the People list opened the profile with and without games, and so did someone in the app and someone not here."
+    ? "Person card: the door asked for an invite, the owner invited from the request card, the asker got the invite, More and the People list opened the profile with and without games, and so did someone in the app and someone not here, each with their Plains fighter or a line saying they've never been."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
