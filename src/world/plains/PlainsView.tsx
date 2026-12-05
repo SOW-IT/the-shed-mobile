@@ -26,8 +26,8 @@ import { thrustPose } from "./thrust";
 import { FighterCard } from "./FighterCard";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
-import { Bow, CleaveCharge, CritSpark, HealCharge, IronWallGlow, RainCharge, RushAura, SHOT_MS, ShotFx, Weapon, ZoneFx } from "./ClassFx";
-import { AT_REST, bowPose, mixPose, motionOf, stompDrop, type BowDraw, type Pose } from "./classPoses";
+import { ArrowShot, Bow, bowTipReach, ClawShot, CleaveCharge, CritSpark, HealCharge, IronWallGlow, RainCharge, RushAura, SHOT_MS, StompDust, Weapon, ZoneFx } from "./ClassFx";
+import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
@@ -1000,6 +1000,11 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
             </View>
           ) : null
         )}
+        {view.effects.map((e) => {
+          if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
+          const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
+          return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} />;
+        })}
         {view.monsters.map((m) => (inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
@@ -1211,6 +1216,32 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
   );
 };
 
+const LOOSED = bowPose({ raise: 1, draw: 1, nocked: true, sky: false });
+
+const OPEN_SHOT_RISE = 0.76;
+
+const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
+  const kind = monster === undefined ? undefined : (view.monsters.find((m) => m.id === monster)?.kind ?? view.effects.find((e): e is Extract<Effect, { kind: "corpse" }> => e.kind === "corpse" && e.of === monster)?.monster);
+  return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
+};
+
+const FlyingArrow = ({ cam, from, to, rise, age, look, size }: { cam: PlainsCamera; from: { x: number; z: number }; to: { x: number; z: number }; rise: number; age: number; look: Look | null; size: number }) => {
+  const heading = Math.atan2(to.x - from.x, to.z - from.z);
+  const side = Math.sin(heading) < -0.2 ? -1 : 1;
+  const figure = figureFor(cam, { ...from, walking: false, heading, arrivesAt: 0, stridePhase: 0, strideAmp: 0 });
+  const hand = look ? bodyPoint(figure, look, side * LOOSED.hand[0], LOOSED.hand[1], side * LOOSED.lean) : { x: figure.foot.x + side * LOOSED.hand[0] * figure.s, y: figure.foot.y - LOOSED.hand[1] * figure.up };
+  const ahead = cam.project([from.x + Math.sin(heading), 0, from.z + Math.cos(heading)]);
+  const aim = Math.hypot(ahead.x - figure.foot.x, ahead.y - figure.foot.y) || 1;
+  const reach = bowTipReach(cam.k, size);
+  const start = { x: hand.x + side * LOOSED.lunge * cam.k + ((ahead.x - figure.foot.x) / aim) * reach, y: hand.y + ((ahead.y - figure.foot.y) / aim) * reach };
+  const away = Math.cos(heading) < 0;
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: away ? depthOf(from.z) - 1 : depthOf(Math.max(from.z, to.z)) + 1 }]}>
+      <ArrowShot cam={cam} start={start} to={to} rise={rise} age={age} />
+    </View>
+  );
+};
+
 type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number };
 
 const artClock = (fighter: SeenFighter, now: number) => {
@@ -1302,7 +1333,9 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const previewHeading = aim ?? fighter.heading;
   const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
   const drop = (swinging?.stomp ? stompDrop(now - swinging.at, swinging.hitShare * swinging.ms, swinging.ms) : roll ? roll.tuck * ROLL_DROP : 0) * cam.k;
-  const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : NO_TRANSFORM;
+  const stomp = swinging?.stomp ? { age: now - swinging.at, hitMs: swinging.hitShare * swinging.ms } : null;
+  const squash = stomp ? stompSquash(stomp.age, stomp.hitMs) : 0;
+  const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : squash > 0 ? [{ scaleX: 1 + STOMP_WIDEN * squash }, { scaleY: 1 - STOMP_SQUASH * squash }] : NO_TRANSFORM;
   const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
@@ -1314,6 +1347,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
       {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
+      {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
           {towardCamera ? null : sword}
@@ -1329,6 +1363,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
           </View>
         ) : null}
       </View>
+      {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front /> : null}
       {portal !== null ? <PortalRing cam={cam} since={portal} now={now} /> : null}
       {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={swinging?.big ?? false} /> : null}
     </View>
@@ -1342,6 +1377,8 @@ const ROLL_HIP = 0.5;
 const NO_TRANSFORM: never[] = [];
 const ROLL_DROP = 0.2;
 const ROLL_SQUASH = 0.3;
+const STOMP_SQUASH = 0.14;
+const STOMP_WIDEN = 0.08;
 
 const screenAim = (cam: PlainsCamera, heading: number) => {
   const from = cam.project([0, 0, 0]);
@@ -1561,7 +1598,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           const h = w * TILT;
           return <View key={e.id} style={[styles.stompWave, { left: at.x - w / 2, top: at.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
         }
-        if (e.kind === "shot") return age < 0 || age > SHOT_MS ? null : <ShotFx key={e.id} cam={cam} from={e.from} to={e.to} age={age} shot={e.shot} />;
+        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || e.skill === "cleave" ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);

@@ -937,9 +937,11 @@ export const plains = {
   healFill: "rgba(155, 232, 157, 0.22)",
   rainZone: "rgba(255, 236, 170, 0.22)",
   rainEdge: "rgba(255, 220, 130, 0.85)",
+  rainShade: "rgba(104, 72, 18, 0.75)",
   knife: "#E4ECF2",
   cleaveFill: "rgba(255, 194, 122, 0.3)",
   cleaveEdge: "#FFC27A",
+  shockEdge: "rgba(120, 54, 24, 0.85)",
   wallGlow: "rgba(170, 205, 240, 0.35)",
   wallEdge: "#BFD8F0",
   crit: "#FFD43B",
@@ -948,7 +950,7 @@ export const plains = {
   blinkCore: "#F1E4FF",
   dodge: "#9FE8B8",
   dodgeCore: "#E9FFF0",
-  rollDust: "rgba(176, 138, 98, 0.85)",
+  dust: "rgba(176, 138, 98, 0.85)",
   bowString: "#F4EBDD",
   /**
    * Each class weapon's look, Lv. 10, 20 and 30 (Daniel, 5 Dec: "why do all the weapons look the same?"): `main` is

@@ -231,7 +231,7 @@ export const CooldownPie = ({ size, share, seconds }: { size: number; share: num
 const styles = StyleSheet.create({
   ghost: { position: "absolute" },
   blinkRing: { position: "absolute" },
-  dust: { position: "absolute", backgroundColor: colours.rollDust },
+  dust: { position: "absolute", backgroundColor: colours.dust },
   portalGround: { position: "absolute", backgroundColor: colours.portalGlow, borderWidth: 2, borderColor: colours.portal },
   portalColumn: { position: "absolute", backgroundColor: colours.portalGlow },
   portalRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.portalCore },

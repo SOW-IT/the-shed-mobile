@@ -18,15 +18,15 @@ const KNIVES = 12;
 const RAIN_DROPS = 7;
 const RAIN_FALL_MS = 400;
 
-const GroundRing = ({ cam, at, radius, fill, edge, opacity, testID }: { cam: PlainsCamera; at: Spot; radius: number; fill: string; edge: string; opacity: number; testID?: string }) => {
+const GroundRing = ({ cam, at, radius, fill, edge, opacity, testID, width = 2 }: { cam: PlainsCamera; at: Spot; radius: number; fill: string; edge: string; opacity: number; testID?: string; width?: number }) => {
   const centre = cam.project([at.x, 0.02, at.z]);
-  const width = 2 * radius * cam.k;
-  const height = width * TILT;
+  const across = 2 * radius * cam.k;
+  const height = across * TILT;
   return (
     <View
       pointerEvents="none"
       testID={testID}
-      style={[styles.ring, { left: centre.x - width / 2, top: centre.y - height / 2, width, height, borderRadius: width / 2, backgroundColor: fill, borderColor: edge, opacity }]}
+      style={[styles.ring, { left: centre.x - across / 2, top: centre.y - height / 2, width: across, height, borderRadius: across / 2, borderWidth: width, backgroundColor: fill, borderColor: edge, opacity }]}
     />
   );
 };
@@ -65,41 +65,75 @@ const Streak = ({ a, b, thick, colour, opacity }: { a: { x: number; y: number };
   );
 };
 
-export const ShotFx = ({ cam, from, to, age, shot }: { cam: PlainsCamera; from: Spot; to: Spot; age: number; shot: "claw" | "arrow" }) => {
+const ARROW_TAIL = 0.7;
+
+const groundUnder = (cam: PlainsCamera, to: Spot, rise: number) => {
+  const foot = cam.project([to.x, 0, to.z]);
+  return { x: foot.x, y: foot.y - rise };
+};
+
+export const ArrowShot = ({ cam, start, to, rise, age }: { cam: PlainsCamera; start: { x: number; y: number }; to: Spot; rise: number; age: number }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - ARROW_FLIGHT_MS) / (SHOT_MS - ARROW_FLIGHT_MS));
-  if (shot === "arrow") {
-    const flown = Math.min(1, age / ARROW_FLIGHT_MS);
-    const length = Math.hypot(to.x - from.x, to.z - from.z) || 1;
-    const back = Math.min(0.7, length) / length;
-    const head = cam.project([from.x + (to.x - from.x) * flown, 0.8, from.z + (to.z - from.z) * flown]);
-    const tail = cam.project([from.x + (to.x - from.x) * Math.max(0, flown - back), 0.8, from.z + (to.z - from.z) * Math.max(0, flown - back)]);
-    return (
-      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shot-arrow">
-        <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k)} colour={colours.arrowGlow} opacity={0.6 * fade} />
-        <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.arrowShaft} opacity={fade} />
-      </View>
-    );
-  }
-  const grow = Math.min(1, age / CLAW_IN_MS);
-  const centre = cam.project([to.x, 0.8, to.z]);
-  const size = 0.55 * cam.k * grow;
+  const end = groundUnder(cam, to, rise);
+  const flown = Math.min(1, age / ARROW_FLIGHT_MS);
+  const length = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+  const back = Math.max(0, flown - (ARROW_TAIL * cam.k) / length);
+  const head = { x: start.x + (end.x - start.x) * flown, y: start.y + (end.y - start.y) * flown };
+  const tail = { x: start.x + (end.x - start.x) * back, y: start.y + (end.y - start.y) * back };
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shot-claw">
-      {[-1, 0, 1].map((n) => {
-        const offset = n * 0.16 * cam.k;
-        const a = { x: centre.x - size + offset, y: centre.y - size };
-        const b = { x: centre.x + size + offset, y: centre.y + size };
-        return (
-          <View key={n}>
-            <Streak a={a} b={b} thick={Math.max(3, 0.14 * cam.k)} colour={colours.claw} opacity={0.7 * fade} />
-            <Streak a={a} b={b} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.clawCore} opacity={fade} />
-          </View>
-        );
-      })}
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shot-arrow">
+      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k)} colour={colours.arrowGlow} opacity={0.6 * fade} />
+      <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.arrowShaft} opacity={fade} />
     </View>
   );
 };
 
+const CLAW_FROM = { x: -1, y: -0.9 };
+const CLAW_BEND = { x: 0.65, y: -0.75 };
+const CLAW_TO = { x: 0.9, y: 1 };
+const CLAW_SEGMENTS = 5;
+const CLAW_GAP = 0.3;
+
+const clawPoint = (t: number, offset: number, mirror: number) => {
+  const u = 1 - t;
+  const x = u * u * CLAW_FROM.x + 2 * u * t * CLAW_BEND.x + t * t * CLAW_TO.x;
+  const y = u * u * CLAW_FROM.y + 2 * u * t * CLAW_BEND.y + t * t * CLAW_TO.y;
+  return { x: mirror * (x - offset * Math.SQRT1_2), y: y + offset * Math.SQRT1_2 };
+};
+
+export const ClawShot = ({ cam, to, rise, age, crossed }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean }) => {
+  const fade = Math.max(0, 1 - Math.max(0, age - CLAW_IN_MS) / (SHOT_MS - CLAW_IN_MS));
+  const drawn = Math.min(1, age / CLAW_IN_MS);
+  const centre = groundUnder(cam, to, rise);
+  const size = 0.5 * cam.k;
+  const mirror = crossed ? -1 : 1;
+  const at = (t: number, offset: number) => {
+    const p = clawPoint(t, offset, mirror);
+    return { x: centre.x + p.x * size, y: centre.y + p.y * size };
+  };
+  const glow = Math.max(3, 0.14 * cam.k);
+  const core = Math.max(1.5, 0.05 * cam.k);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
+      {[-1, 0, 1].map((n) =>
+        Array.from({ length: CLAW_SEGMENTS }, (_, step) => {
+          const from = step / CLAW_SEGMENTS;
+          if (from >= drawn) return null;
+          const until = Math.min(drawn, (step + 1) / CLAW_SEGMENTS);
+          const taper = 0.55 + 0.45 * Math.sin(Math.PI * ((from + until) / 2));
+          const a = at(from, n * CLAW_GAP);
+          const b = at(until, n * CLAW_GAP);
+          return (
+            <View key={`${n}-${step}`}>
+              <Streak a={a} b={b} thick={glow * taper} colour={colours.claw} opacity={0.7 * fade} />
+              <Streak a={a} b={b} thick={core * taper} colour={colours.clawCore} opacity={fade} />
+            </View>
+          );
+        })
+      )}
+    </View>
+  );
+};
 
 export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: PlainsCamera; skill: ZoneSkill; at: Spot; heading: number; size: number; lasts: number; age: number }) => {
   const fade = Math.max(0, Math.min(1, (zoneLasts(skill, lasts) - age) / ZONE_FADE_MS));
@@ -150,14 +184,19 @@ export const HealCharge = ({ cam, at, radius, full, now }: { cam: PlainsCamera; 
   <GroundRing cam={cam} at={at} radius={radius * (full ? 1 + 0.03 * Math.sin(now / 80) : 1)} fill={colours.healFill} edge={colours.healRing} opacity={full ? 0.95 : 0.7} testID={full ? "plains-heal-circle-full" : "plains-heal-circle"} />
 );
 
+const SHADE_OUT = 2;
+const SHADE_WIDTH = 5;
+
 export const RainCharge = ({ cam, at, radius, share, now }: { cam: PlainsCamera; at: Spot; radius: number; share: number; now: number }) => {
   const full = share >= 1;
   const centre = cam.project([at.x, 0.02, at.z]);
   const cross = 0.36 * cam.k;
+  const grown = radius * (0.35 + 0.65 * share) * (full ? 1 + 0.03 * Math.sin(now / 80) : 1);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={full ? "plains-rain-circle-full" : "plains-rain-circle"}>
-      <GroundRing cam={cam} at={at} radius={radius} fill="transparent" edge={colours.rainEdge} opacity={full ? 0 : 0.35} />
-      <GroundRing cam={cam} at={at} radius={radius * (0.35 + 0.65 * share) * (full ? 1 + 0.03 * Math.sin(now / 80) : 1)} fill={colours.rainZone} edge={full ? colours.charge : colours.rainEdge} opacity={full ? 0.95 : 0.55 + 0.35 * share} />
+      <GroundRing cam={cam} at={at} radius={radius} fill="transparent" edge={colours.rainShade} opacity={full ? 0 : 0.45} width={1.5} />
+      <GroundRing cam={cam} at={at} radius={grown + SHADE_OUT / cam.k} fill="transparent" edge={colours.rainShade} opacity={full ? 0.9 : 0.6 + 0.3 * share} width={SHADE_WIDTH} />
+      <GroundRing cam={cam} at={at} radius={grown} fill={colours.rainZone} edge={full ? colours.charge : colours.rainEdge} opacity={full ? 0.95 : 0.55 + 0.35 * share} />
       <View style={[styles.cross, { left: centre.x - cross / 2, top: centre.y - 1, width: cross, height: 2, backgroundColor: full ? colours.arrowGlow : colours.rainEdge }]} />
       <View style={[styles.cross, { left: centre.x - 1, top: centre.y - (cross * TILT) / 2, width: 2, height: cross * TILT, backgroundColor: full ? colours.arrowGlow : colours.rainEdge }]} />
     </View>
@@ -172,6 +211,7 @@ const Shockwave = ({ cam, at, age, reach }: { cam: PlainsCamera; at: Spot; age: 
   const radius = 0.35 + (Math.max(1.8, reach * 0.85) - 0.35) * (1 - (1 - u) * (1 - u));
   return (
     <>
+      <GroundRing cam={cam} at={at} radius={radius + SHADE_OUT / cam.k} fill="transparent" edge={colours.shockEdge} opacity={0.9 * (1 - u)} width={SHADE_WIDTH} />
       <GroundRing cam={cam} at={at} radius={radius} fill={colours.cleaveFill} edge={colours.cleaveEdge} opacity={0.95 * (1 - u)} testID="plains-cleave-shockwave" />
       <GroundRing cam={cam} at={at} radius={radius * 0.72} fill="transparent" edge={colours.pierceCore} opacity={0.85 * Math.max(0, 1 - u * 1.25)} />
     </>
@@ -179,6 +219,27 @@ const Shockwave = ({ cam, at, age, reach }: { cam: PlainsCamera; at: Spot; age: 
 };
 
 const CLEAVE_HIT_MS = JOB_SKILL_TABLE.cleave.hitsAtMs[0];
+
+const STOMP_DUST_MS = 420;
+const STOMP_PUFFS = 7;
+
+export const StompDust = ({ cam, at, age, front }: { cam: PlainsCamera; at: Spot; age: number; front: boolean }) => {
+  if (age < 0 || age > STOMP_DUST_MS) return null;
+  const u = age / STOMP_DUST_MS;
+  const spread = 1 - (1 - u) * (1 - u);
+  const reach = 0.3 + 0.45 * spread;
+  const across = (0.22 + 0.3 * spread) * cam.k;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={front ? "plains-stomp-dust" : undefined}>
+      {Array.from({ length: STOMP_PUFFS }, (_, n) => {
+        const angle = (n / STOMP_PUFFS) * Math.PI * 2 + 0.4;
+        if (Math.cos(angle) >= 0 ? !front : front) return null;
+        const centre = cam.project([at.x + Math.sin(angle) * reach, 0.05 + 0.2 * spread, at.z + Math.cos(angle) * reach]);
+        return <View key={n} style={[styles.dust, { left: centre.x - across / 2, top: centre.y - (across * 0.7) / 2, width: across, height: across * 0.7, borderRadius: across / 2, opacity: 0.9 * (1 - u * u) }]} />;
+      })}
+    </View>
+  );
+};
 
 export const RushAura = ({ cam, share, now, side }: { cam: PlainsCamera; share: number; now: number; side: number }) => {
   const centre = cam.project([0, 0.78, 0]);
@@ -285,22 +346,28 @@ export const Weapon = ({ cam, hand, angle, kind, look }: { cam: PlainsCamera; ha
 
 const BOW_PULL = 0.36;
 const ARROW_LONG = 0.72;
+const ARROW_HEAD = 0.045;
+const BOW_THICK = 0.06;
+const STRING_INSET = 0.02;
+const HEAD_SINK = 0.02;
+
+export const bowTipReach = (k: number, size: number) => STRING_INSET * k + (ARROW_LONG - HEAD_SINK + ARROW_HEAD * 2.4 - BOW_PULL - WEAPONS.bow.width + BOW_THICK / 2) * k * size;
 
 export const Bow = ({ cam, hand, angle, look, draw, nocked }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; look: WeaponLook; draw: number; nocked: boolean }) => {
   const k = cam.k;
   const s = look.size;
   const tall = WEAPONS.bow.length * k * s;
   const wide = WEAPONS.bow.width * k * s;
-  const thick = 0.06 * k * s;
+  const thick = BOW_THICK * k * s;
   const grip = { x: wide - thick / 2, y: tall / 2 };
   const flex = Math.max(0, draw) * 0.05 * k * s;
-  const tipX = 0.02 * k - flex;
-  const nock = { x: 0.02 * k - draw * BOW_PULL * k * s, y: tall / 2 };
+  const tipX = STRING_INSET * k - flex;
+  const nock = { x: STRING_INSET * k - draw * BOW_PULL * k * s, y: tall / 2 };
   const strung = Math.abs(draw) > 0.01;
   const string = Math.max(1, 0.022 * k);
   const shaft = Math.max(1.5, 0.035 * k);
   const arrow = ARROW_LONG * k * s;
-  const head = 0.045 * k * s;
+  const head = ARROW_HEAD * k * s;
   return (
     <View
       testID="plains-weapon-bow"
@@ -320,7 +387,7 @@ export const Bow = ({ cam, hand, angle, look, draw, nocked }: { cam: PlainsCamer
         <View testID="plains-bow-arrow" style={{ position: "absolute", left: nock.x, top: nock.y - head, width: arrow + head * 2.4, height: head * 2 }}>
           {draw > 0.6 ? <View style={{ position: "absolute", left: 0, top: head - shaft * 1.2, width: arrow, height: shaft * 2.4, borderRadius: shaft, backgroundColor: colours.arrowGlow, opacity: ((draw - 0.6) / 0.4) * 0.55 }} /> : null}
           <View style={{ position: "absolute", left: 0, top: head - shaft / 2, width: arrow, height: shaft, borderRadius: shaft / 2, backgroundColor: colours.arrowShaft }} />
-          <View style={{ position: "absolute", left: arrow - 0.02 * k * s, top: 0, width: 0, height: 0, borderLeftWidth: head * 2.4, borderTopWidth: head, borderBottomWidth: head, borderLeftColor: colours.knife, borderTopColor: "transparent", borderBottomColor: "transparent" }} />
+          <View style={{ position: "absolute", left: arrow - HEAD_SINK * k * s, top: 0, width: 0, height: 0, borderLeftWidth: head * 2.4, borderTopWidth: head, borderBottomWidth: head, borderLeftColor: colours.knife, borderTopColor: "transparent", borderBottomColor: "transparent" }} />
         </View>
       ) : null}
       <View style={{ position: "absolute", left: wide - thick * 1.3, top: tall / 2 - 0.06 * k, width: thick * 1.6, height: 0.12 * k, backgroundColor: look.guard, alignItems: "center", justifyContent: "center" }}>
@@ -331,8 +398,9 @@ export const Bow = ({ cam, hand, angle, look, draw, nocked }: { cam: PlainsCamer
 };
 
 const styles = StyleSheet.create({
-  ring: { position: "absolute", borderWidth: 2 },
+  ring: { position: "absolute" },
   cross: { position: "absolute", borderRadius: 1 },
+  dust: { position: "absolute", backgroundColor: colours.dust },
   aura: { position: "absolute", borderWidth: 2 },
   wall: { position: "absolute", borderWidth: 2, borderColor: colours.wallEdge, backgroundColor: colours.wallGlow },
   spark: { position: "absolute" },

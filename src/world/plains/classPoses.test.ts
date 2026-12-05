@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { hitAtMs, swingMs } from "../../../shared/plains";
 import { JOB_SKILL_TABLE } from "../../../shared/plainsJobs";
-import { AT_REST, bowDraw, bowPose, keyed, motionOf, rollOf, stabKeys, staffKeys, stompDrop } from "./classPoses";
+import { AT_REST, bowDraw, bowPose, keyed, motionOf, rollOf, stabKeys, staffKeys, stompDrop, stompSquash } from "./classPoses";
 
 describe("the bow (Daniel, 6 Dec: draw the string, loose at the hit, recover)", () => {
   const ms = swingMs("archer");
@@ -142,4 +142,13 @@ describe("which motion a fighter is in", () => {
     expect(early?.kind === "bow" && full?.kind === "bow" && early.bow.draw < full.bow.draw).toBe(true);
     expect(motionOf({ swingAt: null, charging: at, charged: "cleave" }, at + 300)).toBeNull();
   });
+});
+
+test("Cleave's stomp squashes the warrior for a moment at the hit, then lets go", () => {
+  const hitMs = JOB_SKILL_TABLE.cleave.hitsAtMs[0];
+  expect(stompSquash(hitMs - 10, hitMs)).toBe(0);
+  expect(stompSquash(hitMs + 25, hitMs)).toBeGreaterThan(0);
+  expect(stompSquash(hitMs + 50, hitMs)).toBe(1);
+  expect(stompSquash(hitMs + 120, hitMs)).toBeLessThan(1);
+  expect(stompSquash(hitMs + 400, hitMs)).toBe(0);
 });

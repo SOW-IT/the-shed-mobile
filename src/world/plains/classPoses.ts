@@ -25,6 +25,8 @@ const RECOIL = 0.06;
 const STOMP_DROP = 0.14;
 const STOMP_IN_MS = 60;
 const STOMP_HOLD_MS = 80;
+const SQUASH_IN_MS = 50;
+const SQUASH_OUT_MS = 170;
 const STAB_LEAST_MS = 70;
 const ROLL_TUCK_MS = 60;
 const ROLL_SPIN_MS = 190;
@@ -115,6 +117,12 @@ export const stompDrop = (age: number, hitMs: number, ms: number) => {
   if (age < hitMs) return -STOMP_DROP * 0.4 * Math.sin(((age - hitMs + STOMP_IN_MS) / STOMP_IN_MS) * Math.PI);
   if (age < hitMs + STOMP_HOLD_MS) return STOMP_DROP;
   return STOMP_DROP * (1 - ease(clamp01((age - hitMs - STOMP_HOLD_MS) / (ms * 0.8 - hitMs - STOMP_HOLD_MS))));
+};
+
+export const stompSquash = (age: number, hitMs: number) => {
+  if (age < hitMs) return 0;
+  if (age < hitMs + SQUASH_IN_MS) return ease((age - hitMs) / SQUASH_IN_MS);
+  return 1 - ease(clamp01((age - hitMs - SQUASH_IN_MS) / SQUASH_OUT_MS));
 };
 
 export const rollOf = (age: number, ms: number, release: number): Roll => {
