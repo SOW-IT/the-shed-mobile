@@ -611,7 +611,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         <Text style={styles.bagCount}>{bag}</Text>
       </TapBox>
 
-      <View pointerEvents="box-none" style={[styles.potions, { right: spots.potion.right, bottom: spots.potion.bottom }]} testID="plains-potions">
+      <View pointerEvents="box-none" style={[styles.potions, { right: spots.potion.right, bottom: spots.potion.bottom }, editingHud ? styles.hiddenWhileEditing : null]} testID="plains-potions">
         {/* A gesture beside the joystick's, like the attack button, so you can drink while walking (Daniel, 4 Dec). */}
         <GestureDetector gesture={potionTap}>
           <View
@@ -635,7 +635,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         return (
           <GestureDetector key={spot.key} gesture={skillGestures[slot]}>
             <View
-              style={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }]}
+              style={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }, editingHud ? styles.hiddenWhileEditing : null]}
               accessible
               accessibilityRole="button"
               accessibilityLabel={skill ? SKILLS[skill].name : "Empty skill slot"}
@@ -1622,6 +1622,7 @@ const styles = StyleSheet.create({
   drinkRing: { position: "absolute", borderWidth: 3, borderColor: colours.potions["red-potion"], backgroundColor: colours.drinkGlow },
   drinkSpark: { position: "absolute", backgroundColor: colours.potions["red-potion"] },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
+  hiddenWhileEditing: { opacity: 0 },
   skillBox: { position: "absolute", width: SKILL_BOX_SIZE, height: SKILL_BOX_SIZE, alignItems: "center", justifyContent: "center" },
   // A filled ring's key sits in a pill outside its top-left edge, readable at 1x (Plains QA on #762).
   skillKeyCorner: { position: "absolute", left: -7, top: -7, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, fontSize: 11, textAlign: "center", opacity: 1 },
