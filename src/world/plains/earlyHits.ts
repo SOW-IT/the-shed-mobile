@@ -14,16 +14,17 @@ const holdWith = (events: readonly FieldEvent[], me: string, picked: (event: Fie
   const shown: FieldEvent[] = [];
   const held: FieldEvent[] = [];
   const struck = new Set<number>();
-  let killed = false;
+  let rewardsHeld = false;
   for (const event of events) {
+    const reward = event.kind === "spoil" || event.kind === "gear" || event.kind === "level";
     if (picked(event)) {
       if (event.kind === "hit") struck.add(event.monster);
       held.push(event);
-    } else if (event.kind === "kill" && struck.has(event.monster)) {
-      killed = true;
-      held.push(event);
-    } else if (killed && (((event.kind === "spoil" || event.kind === "gear") && event.to === me) || (event.kind === "level" && event.fighter === me))) held.push(event);
+    } else if (event.kind === "kill" && struck.has(event.monster)) held.push(event);
+    else if (rewardsHeld && (((event.kind === "spoil" || event.kind === "gear") && event.to === me) || (event.kind === "level" && event.fighter === me))) held.push(event);
     else shown.push(event);
+    if (event.kind === "kill") rewardsHeld = held.at(-1) === event;
+    else if (!reward) rewardsHeld = false;
   }
   return { shown, held };
 };
@@ -40,9 +41,16 @@ export const splitEarly = (events: readonly FieldEvent[], me: string, unlanded: 
   return { shown, held, waits };
 };
 
-export const splitFlights = (events: readonly FieldEvent[], me: string, flies: (event: Extract<FieldEvent, { kind: "hit" }>) => boolean) => {
-  const { shown, held } = holdWith(events, me, (event) => event.kind === "hit" && flies(event));
-  return { shown, flying: held };
+export const splitLandings = (events: readonly FieldEvent[], me: string, landsIn: (event: Extract<FieldEvent, { kind: "hit" }>) => number) => {
+  const waits = [...new Set(events.flatMap((event) => (event.kind === "hit" ? [landsIn(event)] : [])))].filter((wait) => wait > 0).sort((a, b) => b - a);
+  let shown: readonly FieldEvent[] = events;
+  const landing: { wait: number; events: FieldEvent[] }[] = [];
+  for (const wait of waits) {
+    const split = holdWith(shown, me, (event) => event.kind === "hit" && landsIn(event) === wait);
+    landing.push({ wait, events: split.held });
+    shown = split.shown;
+  }
+  return { shown: [...shown], landing };
 };
 
 export const holdOver = (waits: Unlanded, unlanded: Unlanded, heldFor: number) => heldFor >= HOLD_MAX_MS || !((waits.sword && unlanded.sword) || (waits.heavy && unlanded.heavy));

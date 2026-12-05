@@ -41,7 +41,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { holdOver, keptWhileHeld, leadFor, splitEarly, splitFlights, type Unlanded } from "./earlyHits";
+import { holdOver, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -355,19 +355,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       };
       const jobOf = (fighter: string) => fighters.find((f) => f.id === fighter)?.job;
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
-      const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (shotTimes.get(hit)?.wait ?? 0) + (fliesAsArrow(hit, jobOf(hit.by)) ? ARROW_FLIGHT_MS : 0);
-      const waits = [...new Set(events.flatMap((event) => (event.kind === "hit" ? [landsIn(event)] : [])))].filter((wait) => wait > 0).sort((a, b) => b - a);
-      let rest: readonly FieldEvent[] = events;
-      for (const wait of waits) {
-        const split = splitFlights(rest, me, (hit) => landsIn(hit) === wait);
-        hold(split.flying, local + wait);
-        effects = [...effects, ...effectsOf(split.flying.filter((event) => event.kind === "hit"), me, where, id, effectAt, undefined, (event) => shotTimes.get(event)).filter((e) => e.kind === "shot")];
-        rest = split.shown;
-      }
       const lungeLeft = lungeUntil - effectAt;
-      const lunges = lungeLeft > 0 ? splitFlights(rest, me, (hit) => hit.by === me && (hit.skill === "pierce" || hit.skill === "twinstab" || hit.skill === "rush")) : { shown: rest, flying: [] };
-      if (lunges.flying.length > 0) hold(lunges.flying, local + lungeLeft);
-      applyEvents(lunges.shown, stamp, fighters, effectAt, stale);
+      const lunging = (hit: Extract<FieldEvent, { kind: "hit" }>) => lungeLeft > 0 && hit.by === me && (hit.skill === "pierce" || hit.skill === "twinstab" || hit.skill === "rush");
+      const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (lunging(hit) ? lungeLeft : (shotTimes.get(hit)?.wait ?? 0) + (fliesAsArrow(hit, jobOf(hit.by)) ? ARROW_FLIGHT_MS : 0));
+      const { shown, landing } = splitLandings(events, me, landsIn);
+      for (const { wait, events: held } of landing) {
+        hold(held, local + wait);
+        effects = [...effects, ...effectsOf(held.filter((event) => event.kind === "hit"), me, where, id, effectAt, undefined, (event) => shotTimes.get(event)).filter((e) => e.kind === "shot")];
+      }
+      applyEvents(shown, stamp, fighters, effectAt, stale);
     };
     /**
      * EXP, kills and spoils count the moment the room's message arrives, held

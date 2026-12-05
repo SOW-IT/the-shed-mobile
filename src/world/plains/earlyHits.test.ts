@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitFlights } from "./earlyHits";
+import { holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitLandings } from "./earlyHits";
 
 const hit = (monster: number, by = "me", skill?: "heavy" | "pierce"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
@@ -46,6 +46,13 @@ describe("answers that arrive before the hit frame", () => {
     expect(split.waits).toEqual({ sword: false, heavy: true });
   });
 
+  test("your spoils from someone else's kill in the same message show with that kill, not with your held one", () => {
+    const events = [hit(3, "me", "heavy"), kill(3), spoil("me"), hit(4, "them"), kill(4), spoil("me")];
+    const split = splitEarly(events, "me", { sword: false, heavy: true });
+    expect(split.held).toEqual([hit(3, "me", "heavy"), kill(3), spoil("me")]);
+    expect(split.shown).toEqual([hit(4, "them"), kill(4), spoil("me")]);
+  });
+
   test("someone else's kill of another snail, and their level, are never held", () => {
     const split = splitEarly([hit(7), kill(8), level("them")], "me", { sword: true, heavy: false });
     expect(split.held).toEqual([hit(7)]);
@@ -65,19 +72,37 @@ describe("answers that arrive before the hit frame", () => {
 
 describe("arrows in flight (Daniel, 6 Dec: the number and the death show when the arrow arrives)", () => {
   const arrow = (monster: number, by = "me"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, from: { x: 0, z: -4 }, skill: "doubleshot" });
-  const flies = (event: Extract<FieldEvent, { kind: "hit" }>) => event.from !== undefined;
+  const flies = (event: Extract<FieldEvent, { kind: "hit" }>) => (event.from !== undefined ? 160 : 0);
 
   test("an arrow's hit, its kill and what the kill gave you fly; everything else shows now", () => {
     const sword = hit(2);
     const events = [arrow(7, "them"), kill(7), spoil("me"), level("me"), sword, kill(2), hurt];
-    const split = splitFlights(events, "me", flies);
-    expect(split.flying).toEqual([arrow(7, "them"), kill(7), spoil("me"), level("me")]);
+    const split = splitLandings(events, "me", flies);
+    expect(split.landing).toEqual([{ wait: 160, events: [arrow(7, "them"), kill(7), spoil("me"), level("me")] }]);
     expect(split.shown).toEqual([sword, kill(2), hurt]);
   });
 
   test("with no arrow in the air nothing waits", () => {
     const events = [hit(7), kill(7), spoil("me")];
-    expect(splitFlights(events, "me", flies)).toEqual({ shown: events, flying: [] });
+    expect(splitLandings(events, "me", flies)).toEqual({ shown: events, landing: [] });
+  });
+
+  test("a kill lands with the last hit on its snail, so a quicker arrow doesn't take it ahead of your lunge", () => {
+    const rush: FieldEvent = { kind: "hit", monster: 5, by: "me", damage: 40, x: 0, z: 1, at: 1000, skill: "rush" };
+    const events = [arrow(5, "them"), rush, kill(5), spoil("me")];
+    const split = splitLandings(events, "me", (event) => (event.skill === "rush" ? 250 : 160));
+    expect(split.landing).toEqual([
+      { wait: 250, events: [rush, kill(5), spoil("me")] },
+      { wait: 160, events: [arrow(5, "them")] },
+    ]);
+    expect(split.shown).toEqual([]);
+  });
+
+  test("what a kill gave you lands with that kill: a held arrow's spoils wait, a shown sword kill's don't", () => {
+    const events = [arrow(1), kill(1), spoil("me"), spoil("them"), level("me"), hit(2), kill(2), spoil("me"), level("me"), hurt];
+    const split = splitLandings(events, "me", flies);
+    expect(split.landing).toEqual([{ wait: 160, events: [arrow(1), kill(1), spoil("me"), level("me")] }]);
+    expect(split.shown).toEqual([spoil("them"), hit(2), kill(2), spoil("me"), level("me"), hurt]);
   });
 });
 
