@@ -42,12 +42,12 @@ import {
 import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { behindFor, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { castCooldownOf, castLevelOf, dodgeSafeMs, isChargeSkill, isJobSkillId, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
@@ -233,6 +233,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let jobLearned: LearnedJobSkills = [];
     let readyAt: Partial<Record<CastSkill, number>> = {};
     let localCast: Cast | null = null;
+    let safeUntil = 0;
     let localCharge: number | null = null;
     let localCharged: CastSkill | null = null;
     const charge = (skill: CastSkill | null, at: number | null) => {
@@ -286,6 +287,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
+          if (event.skill === "dodge") safeUntil = 0;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
           awaiting.shift();
@@ -512,6 +514,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: skill !== "heavy" };
+        safeUntil = safeAfterCast(skill, level, now, safeUntil);
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push) {
           own = pushOwn(own, push);
@@ -538,7 +541,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }
       const ws = socket.current;
       // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
-      const lunging = localCast !== null && (((localCast.skill === "pierce" || localCast.skill === "twinstab") && now < localCast.at + PIERCE_MS) || (localCast.skill === "dodge" && now < localCast.at + dodgeSafeMs(localCast.level)));
+      const lunging = bumpProof(localCast, safeUntil, now);
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
         const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
@@ -715,6 +718,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         localSwing = { at: null, lastEnd: 0 };
         readyAt = {};
         localCast = null;
+        safeUntil = 0;
         charge(null, null);
         attackFacing = null;
         claimLevelAfter = 0;

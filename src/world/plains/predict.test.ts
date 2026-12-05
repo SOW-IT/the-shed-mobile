@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, TREES } from "../../../shared/plains";
+import { dodgeSafeMs } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
+import { bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -318,5 +319,27 @@ describe("auto-lock facing after a kill", () => {
     expect(pierce.heading).toBeCloseTo(0.8);
     const after = nextAttackFacing(pierce.held, null, null, -1.5);
     expect(after.heading).toBeCloseTo(-1.5);
+  });
+});
+
+describe("Dodge's bump-proof window on the phone", () => {
+  test("lasts the full dodgeSafeMs after the cast is cleared or another cast follows", () => {
+    const at = 10_000;
+    for (const level of [1, 10]) {
+      const safeUntil = safeAfterCast("dodge", level, at, 0);
+      expect(safeUntil).toBe(at + dodgeSafeMs(level));
+      expect(bumpProof(null, safeUntil, at + 250)).toBe(true);
+      const next = safeAfterCast("fanofknives", level, at + 200, safeUntil);
+      expect(next).toBe(safeUntil);
+      expect(bumpProof({ skill: "fanofknives", at: at + 200 }, next, safeUntil - 1)).toBe(true);
+      expect(bumpProof({ skill: "fanofknives", at: at + 200 }, next, safeUntil)).toBe(false);
+    }
+  });
+
+  test("lunges stay bump-proof for their own window, and a cleared window is not", () => {
+    expect(bumpProof({ skill: "twinstab", at: 0 }, 0, 100)).toBe(true);
+    expect(bumpProof({ skill: "pierce", at: 0 }, 0, 100)).toBe(true);
+    expect(bumpProof({ skill: "dodge", at: 0 }, 0, 100)).toBe(false);
+    expect(bumpProof(null, 0, 100)).toBe(false);
   });
 });

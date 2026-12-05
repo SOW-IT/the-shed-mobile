@@ -1,5 +1,5 @@
-import { inBounds, maxHp, moveToward, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Push } from "../../../shared/plains";
-import type { Job } from "../../../shared/plainsJobs";
+import { inBounds, maxHp, moveToward, PIERCE_MS, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type Push } from "../../../shared/plains";
+import { dodgeSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 
@@ -140,3 +140,8 @@ export const nextAttackFacing = (
   if (held && held.key === attack.key) return { held, heading: held.heading };
   return { held: null, heading: fallback };
 };
+
+export const safeAfterCast = (skill: CastSkill, level: number, now: number, safeUntil: number) => (skill === "dodge" ? now + dodgeSafeMs(level) : safeUntil);
+
+export const bumpProof = (cast: Pick<Cast, "skill" | "at"> | null, safeUntil: number, now: number) =>
+  now < safeUntil || (cast !== null && (cast.skill === "pierce" || cast.skill === "twinstab") && now < cast.at + PIERCE_MS);
