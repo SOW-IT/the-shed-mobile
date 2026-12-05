@@ -163,6 +163,7 @@ type Player = {
   lastSaveAt: number;
   bag: number;
   hpSaved: number | null;
+  refills?: number;
   visitFrom: number;
   skillsAt: number;
   skillsDue?: boolean;
@@ -241,6 +242,7 @@ export class PlainsRoom<Conn> {
   // player's join and leave, not everyone else's (agy on #764).
   private readonly saving = new Map<string, Promise<unknown>>();
   private saves = new Map<string, { flying: number; landed: number }>();
+  private hpAsOf = new WeakMap<Claim, number>();
 
   constructor(map: PlainsMap, deps: RoomDeps<Conn>) {
     this.map = map;
@@ -449,6 +451,7 @@ export class PlainsRoom<Conn> {
         return;
       }
       const claimed = await claimFn(player.id, this.map, quest).catch(() => null);
+      if (claimed?.levelled) player.refills = (player.refills ?? 0) + 1;
       if (this.players.get(conn) !== player || !this.field) return;
       if (!claimed) {
         this.deps.send(conn, { t: "claimed", quest, ok: false });
@@ -629,8 +632,17 @@ export class PlainsRoom<Conn> {
       ...(hp === undefined || claim.died ? {} : { hp }),
     };
     if (hp !== undefined && !claim.died) player.hpSaved = hp;
+    this.hpAsOf.set(sent, player.refills ?? 0);
     player.unsavedExp += sent.exp;
     this.send(player, sent);
+  }
+
+  private withCurrentHp(player: Player, sent: Claim): Claim {
+    const asOf = this.hpAsOf.get(sent);
+    if (sent.hp === undefined || asOf === undefined || asOf === (player.refills ?? 0)) return sent;
+    const fighter = this.field?.fighters[player.id];
+    const { hp: _stale, ...rest } = sent;
+    return fighter && !fighter.dead ? { ...rest, hp: fighter.hp } : rest;
   }
 
   private saveCount(userId: string) {
@@ -656,7 +668,7 @@ export class PlainsRoom<Conn> {
     const count = this.saveCount(player.id);
     count.flying += 1;
     const chain = this.savingOf(player.id)
-      .then(() => (player.unsent.length > 0 ? null : this.persist(player.id, sent)))
+      .then(() => (player.unsent.length > 0 ? null : this.persist(player.id, this.withCurrentHp(player, sent))))
       .then((saved) => {
         count.flying -= 1;
         if (saved && saved !== "rejected") count.landed += 1;
