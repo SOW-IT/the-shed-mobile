@@ -115,7 +115,7 @@ describe("the map room", () => {
   test("joining starts the tick and the room sends everyone's state", async () => {
     const { room, join, step, to } = setup();
     await join("a");
-    expect(to("a")[0]).toEqual({ t: "welcome", you: "a", now: 1_000_000, bag: 2, potions: {}, skills: [] });
+    expect(to("a")[0]).toEqual({ t: "welcome", you: "a", now: 1_000_000, bag: 2, potions: {}, skills: [], slots: [null, null, null, null] });
     expect(room.ticking).toBe(true);
     step(BROADCAST_EVERY);
     const state = to("a").find((m) => m.t === "state");
@@ -918,8 +918,28 @@ describe("the map room", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     step(SKILLS_GAP_MS / STEP_MS);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(to("a").filter((m) => m.t === "skills")).toEqual([{ t: "skills", skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }] }]);
+    expect(to("a").filter((m) => m.t === "skills")).toEqual([{ t: "skills", skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }], slots: ["dash", "heavy", null, null] }]);
     expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
+  });
+
+  test("a saved HUD decides which skill each slot fires, and reaches the room the way a learned skill does", async () => {
+    const skills = [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }];
+    let hud: unknown;
+    const { room, join, step, to, field } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills, hud }) });
+    await join("a");
+    expect(to("a")[0]).toMatchObject({ t: "welcome", slots: ["dash", "heavy", null, null] });
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    hud = { slots: ["heavy", null, "dash", "pierce"] };
+    step(SKILLS_GAP_MS / STEP_MS);
+    await room.message("a", JSON.stringify({ t: "skills" }));
+    const told = to("a").filter((m) => m.t === "skills");
+    expect(told).toEqual([{ t: "skills", skills, slots: ["heavy", null, "dash", null] }]);
+    const firstSlot = told[0]?.t === "skills" ? told[0].slots?.[0] : undefined;
+    await room.message("a", JSON.stringify({ t: "skill", skill: firstSlot, phase: "cast", aim: { x: 1, z: 0 } }));
+    step(BROADCAST_EVERY);
+    const casts = to("a").flatMap((m) => (m.t === "state" ? m.events : [])).filter((e) => e.kind === "cast");
+    expect(casts).toMatchObject([{ fighter: "a", skill: "heavy" }]);
   });
 
   test("a skills refresh that Convex can't answer, or that lands after you've gone, changes nothing", async () => {

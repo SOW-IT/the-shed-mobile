@@ -50,6 +50,7 @@ import { gearSeen, type Equipped } from "./plainsGear";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { isSkillId, learnedOf, type Learned } from "./plainsSkills";
+import { slotsFor, type Slots } from "./plainsHud";
 import type { Look } from "./world";
 
 export const ROOM_CAP = 20;
@@ -76,7 +77,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
 
@@ -133,13 +134,13 @@ export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt">;
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; slots?: Slots }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned }
+  | { t: "skills"; skills: Learned; slots?: Slots }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   | { t: "teleport"; to: string; ok: boolean };
 
@@ -390,7 +391,7 @@ export class PlainsRoom<Conn> {
     const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud) });
     this.start();
   }
 
@@ -415,7 +416,7 @@ export class PlainsRoom<Conn> {
     if (!joined || this.players.get(conn) !== player || !this.field) return;
     const skills = learnedOf(joined.skills);
     setSkills(this.field, player.id, skills);
-    this.deps.send(conn, { t: "skills", skills });
+    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud) });
   }
 
   private async claimQuest(conn: Conn, player: Player, raw: unknown) {

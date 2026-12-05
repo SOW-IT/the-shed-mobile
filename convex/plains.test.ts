@@ -277,6 +277,42 @@ describe("skills", () => {
   });
 });
 
+describe("the HUD editor's saveHud", () => {
+  const spot = { right: 96, bottom: 32 };
+  const spots = { skills: [spot, spot, spot, spot], potion: spot };
+
+  test("keeps only skills you've learned, at most four slots, and finite, clamped positions", async () => {
+    const { t, anna, userId } = await inThePlains();
+    await expect(t.mutation(api.plains.saveHud, { slots: [] })).rejects.toThrow();
+    expect(await anna.mutation(api.plains.saveHud, { slots: ["dash"] })).toEqual({ slots: [null, null, null, null] });
+    await anna.mutation(api.plains.learnSkill, { skill: "dash" });
+    await expect(anna.mutation(api.plains.saveHud, { slots: [null, null, null, null, "dash"] })).rejects.toThrow("A HUD has at most 4 skill slots.");
+    await expect(anna.mutation(api.plains.saveHud, { slots: [], spots: { ...spots, potion: { right: Number.NaN, bottom: 0 } } })).rejects.toThrow("That HUD layout doesn't add up.");
+    await expect(anna.mutation(api.plains.saveHud, { slots: [], spots: { skills: [spot], potion: spot } })).rejects.toThrow("That HUD layout doesn't add up.");
+    const saved = await anna.mutation(api.plains.saveHud, { slots: ["heavy", null, "dash", "fly"], spots: { ...spots, potion: { right: -40, bottom: 1e9 } } });
+    expect(saved).toEqual({ slots: [null, null, "dash", null], spots: { ...spots, potion: { right: 0, bottom: 4096 } } });
+    expect((await profileRow(t))?.hud).toEqual(saved);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ hud: saved });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hud: saved });
+  });
+
+  test("a player who never saved one gets no hud, and a skill learned after saving fills the first empty slot", async () => {
+    const { t, anna, userId } = await inThePlains();
+    await anna.mutation(api.plains.learnSkill, { skill: "dash" });
+    expect(await anna.query(api.plains.mine, {})).not.toHaveProperty("hud");
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).not.toHaveProperty("hud");
+    await anna.mutation(api.plains.saveHud, { slots: [null, "dash"] });
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 5 });
+    });
+    await anna.mutation(api.plains.learnSkill, { skill: "dash" });
+    expect((await profileRow(t))?.hud?.slots).toEqual([null, "dash", null, null]);
+    await anna.mutation(api.plains.learnSkill, { skill: "pierce" });
+    expect((await profileRow(t))?.hud?.slots).toEqual(["pierce", "dash", null, null]);
+  });
+});
+
 describe("potions drunk in a map", () => {
   test("a save takes them from what you hold and never below none, and the room hears what you hold", async () => {
     const { t, save, userId } = await inThePlains();

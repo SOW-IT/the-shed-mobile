@@ -7,6 +7,7 @@ import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK,
 import { hpNow, hpToKeep } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
+import { cleanHud, slotsAfterLearning } from "../shared/plainsHud";
 import { WILFRED } from "../shared/world";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
@@ -14,6 +15,7 @@ import { Ctx, optionalEmail, requireEmail } from "./model";
 import { fountainArrival, memberByEmail, placeOf, requireMe } from "./world";
 import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
+import { plainsHudValidator } from "./plainsHudData";
 
 
 const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
@@ -31,6 +33,7 @@ const shown = v.object({
   hp: v.optional(v.number()),
   restSince: v.optional(v.number()),
   skills: v.optional(skillsShown),
+  hud: v.optional(plainsHudValidator),
 });
 
 const FRESH = { level: 1, exp: 0, batch: 0, spoils: {} };
@@ -80,6 +83,7 @@ export const mine = query({
     const { level, exp } = settledProgress(row);
     const sameLevel = level === row.level;
     return { level, exp, batch: row.batch, spoils: row.spoils, quests, gear, equipped: equippedFor(row.equipped, level, gear), potions: potionsOf(row.potions), skills: learnedOf(row.skills),
+      ...(row.hud === undefined ? {} : { hud: row.hud }),
       ...(row.hp === undefined || !sameLevel ? {} : { hp: row.hp }),
       ...(row.restSince === undefined || !sameLevel ? {} : { restSince: row.restSince }) };
   },
@@ -223,6 +227,7 @@ const joinedFields = {
   potions: v.record(v.string(), v.number()),
   hp: v.number(),
   skills: skillsShown,
+  hud: v.optional(plainsHudValidator),
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
 };
@@ -237,7 +242,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {});
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level), now) : maxHp(progress.level);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
 };
 
 export const joinFor = internalQuery({
@@ -281,9 +286,24 @@ export const learnSkill = mutation({
     if (skillLevel(learned, skill) >= SKILL_MAX) throw new ConvexError(`${SKILLS[skill].name} is already at its top level.`);
     if (!canRaise(level, learned, skill)) throw new ConvexError("You have no skill points left. You get one each level.");
     const skills = raised(learned, skill);
-    if (row) await ctx.db.patch("plainsProfiles", row._id, { skills });
+    const slots = row?.hud && skillLevel(learned, skill) === 0 ? slotsAfterLearning(row.hud, skill) : null;
+    if (row) await ctx.db.patch("plainsProfiles", row._id, { skills, ...(slots && row.hud ? { hud: { ...row.hud, slots } } : {}) });
     else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), skills });
     return skills;
+  },
+});
+
+export const saveHud = mutation({
+  args: plainsHudValidator.fields,
+  returns: plainsHudValidator,
+  handler: async (ctx, sent) => {
+    const email = await requireEmail(ctx);
+    const row = await profileOf(ctx, email);
+    const hud = cleanHud(sent, learnedOf(row?.skills));
+    if (typeof hud === "string") throw new ConvexError(hud);
+    if (row) await ctx.db.patch("plainsProfiles", row._id, { hud });
+    else await ctx.db.insert("plainsProfiles", { ...freshRow(email, Date.now()), hud });
+    return hud;
   },
 });
 
