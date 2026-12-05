@@ -3,6 +3,7 @@ import { isJobSkillId, jobSkillRow, type CastSkill, type Job } from "../../../sh
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
+type Roll = { spin: number; tuck: number };
 type Key = readonly [number, Pose];
 
 export const AT_REST: Pose = { hand: [0.42, 0.42], angle: 18, lean: 0, lunge: 0 };
@@ -24,6 +25,11 @@ const RECOIL = 0.06;
 const STOMP_DROP = 0.14;
 const STOMP_IN_MS = 60;
 const STOMP_HOLD_MS = 80;
+const STAB_LEAST_MS = 70;
+const ROLL_TUCK_MS = 60;
+const ROLL_SPIN_MS = 190;
+const ROLL_OPEN_MS = 140;
+const ROLL_KNEEL = 0.45;
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 const ease = (k: number) => k * k * (3 - 2 * k);
@@ -110,32 +116,44 @@ export const stompDrop = (age: number, hitMs: number, ms: number) => {
   return STOMP_DROP * (1 - ease(clamp01((age - hitMs - STOMP_HOLD_MS) / (ms * 0.8 - hitMs - STOMP_HOLD_MS))));
 };
 
+export const rollOf = (age: number, ms: number, release: number): Roll => {
+  const spin = ease(clamp01(age / ROLL_SPIN_MS));
+  if (age < ROLL_TUCK_MS) return { spin, tuck: ease(clamp01(age / ROLL_TUCK_MS)) };
+  if (age < ROLL_OPEN_MS) return { spin, tuck: 1 };
+  if (age < release) return { spin, tuck: 1 - (1 - ROLL_KNEEL) * ease((age - ROLL_OPEN_MS) / (release - ROLL_OPEN_MS)) };
+  return { spin, tuck: ROLL_KNEEL * (1 - ease(clamp01((age - release) / (ms - release)))) };
+};
+
 type Motion =
   | { kind: "swing"; at: number; ms: number; hitShare: number; big: boolean; stomp: boolean }
   | { kind: "pose"; pose: Pose }
-  | { kind: "bow"; bow: BowDraw }
+  | { kind: "bow"; bow: BowDraw; roll?: Roll }
   | null;
 
-type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at: number } | null; charging?: number | null; charged?: CastSkill | null };
+type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at: number; moveMs?: number } | null; charging?: number | null; charged?: CastSkill | null };
 
-const castMotion = (skill: CastSkill, at: number, now: number): Motion => {
+const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | undefined): Motion => {
   const age = now - at;
   if (skill === "heavy") return age < HEAVY_MS ? { kind: "swing", at, ms: HEAVY_MS, hitShare: HEAVY_HIT_MS / HEAVY_MS, big: true, stomp: false } : null;
   if (!isJobSkillId(skill) || age >= castLasts(skill)) return null;
   const row = jobSkillRow(skill);
   const hits = row.hitsAtMs ?? [];
   if (skill === "cleave") return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
-  if (skill === "doubleshot" || skill === "rollshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
+  if (skill === "doubleshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
+  if (skill === "rollshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
   if (skill === "twinclaw") return { kind: "pose", pose: keyed(age, staffKeys(row.lastsMs, hits)) };
-  const moveMs = row.moveMs ?? 0;
-  if (skill === "twinstab") return { kind: "pose", pose: keyed(age, stabKeys(row.lastsMs, [moveMs, ...hits.map((ms) => moveMs + ms)])) };
+  const moveMs = lunged ?? row.moveMs ?? 0;
+  if (skill === "twinstab") {
+    const first = Math.max(STAB_LEAST_MS, moveMs);
+    return { kind: "pose", pose: keyed(age, stabKeys(row.lastsMs, [first, ...hits.map((ms) => moveMs + ms)])) };
+  }
   if (skill === "rush") return { kind: "pose", pose: keyed(age, rushKeys(row.lastsMs, moveMs)) };
   return null;
 };
 
 export const motionOf = (fighter: Moving, now: number): Motion => {
   if (fighter.cast) {
-    const cast = castMotion(fighter.cast.skill, fighter.cast.at, now);
+    const cast = castMotion(fighter.cast.skill, fighter.cast.at, now, fighter.cast.moveMs);
     if (cast) return cast;
   }
   if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "arrowrain") {

@@ -40,7 +40,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { holdOver, keptWhileHeld, leadFor, splitEarly, type Unlanded } from "./earlyHits";
+import { holdOver, keptWhileHeld, leadFor, splitEarly, splitFlights, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -52,7 +52,7 @@ import { castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobReach, job
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
-import { effectsOf, keptFor } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
 import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
@@ -72,6 +72,7 @@ const STRIKE_KEEP_MS = 1000;
 const DIM_MS = 250;
 const AWAIT_MS = 2000;
 const GONE_MS = 3000;
+const NOTHING_UNLANDED: Unlanded = { sword: false, heavy: false };
 const FLASH_KEEP_MS = 2000;
 
 
@@ -261,14 +262,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const timing = () => ({ rewind: rewind(), lead: leadFor(roundTrip()) });
     /** `kept`: each struck snail as it was before the held hits, shown until they're released, so its bar doesn't drop and a killed one doesn't vanish before its number (Greptile and CodeRabbit on #765). */
     /** `stale`: from a state skipped after a stall (`afterStall`), so its hits play no knockback (Greptile on #774). */
-    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; kept: SeenMonster[]; stale: boolean }[] = [];
+    let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; landsAt: number | null; kept: SeenMonster[]; stale: boolean }[] = [];
     let hpKnown = new Map<number, { hp: number; at: number }>();
     const unlanded = (): Unlanded => ({
       sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
       heavy: localCast !== null && localCast.skill === "heavy" && !localCast.landed,
     });
     /** `stale`: these events come from a backlog the field skipped, so a hit in them keeps its number and rewards but plays no knockback or flash from where the snail was drawn seconds ago (Greptile on #774). */
-    const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number, stale = false) => {
+    const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number, stale = false, flown = false) => {
       const me = you;
       if (!me || events.length === 0) return;
       const local = Date.now();
@@ -304,7 +305,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           awaiting.shift();
           if (event.kind === "hit") {
             land(event.monster);
-            if (localSwing.at !== null) stopFrom = { swing: localSwing.at, at: now };
+            if (localSwing.at !== null && !flown) stopFrom = { swing: localSwing.at, at: now };
           }
         }
         if (event.kind === "kill") {
@@ -319,10 +320,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
       effects = [
         ...effects,
-        ...effectsOf(events, me, where, id, effectAt, { stamp, behind: shownBehind ?? 0 }).map((e) => {
-          if (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of)) return { ...e, ...midKnock.get(e.of) };
-          if (e.kind === "levelup" && e.fighter === me && claimLevelAfter > effectAt) return { ...e, at: claimLevelAfter };
-          return e;
+        ...effectsOf(events, me, where, id, effectAt, { stamp, behind: shownBehind ?? 0 }).flatMap((e): Effect[] => {
+          if (flown && e.kind === "shot") return [];
+          if (e.kind === "corpse" && e.of !== undefined && midKnock.has(e.of)) return [{ ...e, ...midKnock.get(e.of) }];
+          if (e.kind === "levelup" && e.fighter === me && claimLevelAfter > effectAt) return [{ ...e, at: claimLevelAfter }];
+          return [e];
         }),
       ];
       midKnock.clear();
@@ -339,6 +341,18 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const here = event.kind === "portal" && event.fighter === me ? where(me) : null;
         if (event.kind === "portal" && here && portalAt(map, here)) portalRef.current(event.to);
       }
+    };
+    const loose = (events: readonly FieldEvent[], stamp: number, fighters: SeenFighter[], kept: readonly SeenMonster[], effectAt: number, local: number, stale: boolean) => {
+      const me = you;
+      const jobOf = (fighter: string) => fighters.find((f) => f.id === fighter)?.job;
+      const { shown, flying } = me ? splitFlights(events, me, (hit) => fliesAsArrow(hit, jobOf(hit.by))) : { shown: events, flying: [] };
+      if (me && flying.length > 0) {
+        const struck = new Set(flying.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
+        heldBack = [...heldBack, { events: flying, stamp, fighters, waits: NOTHING_UNLANDED, at: local, landsAt: local + ARROW_FLIGHT_MS, kept: kept.filter((m) => struck.has(m.id)), stale }];
+        const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
+        effects = [...effects, ...effectsOf(flying.filter((event) => event.kind === "hit"), me, where, id, effectAt).filter((e) => e.kind === "shot")];
+      }
+      applyEvents(shown, stamp, fighters, effectAt, stale);
     };
     /**
      * EXP, kills and spoils count the moment the room's message arrives, held
@@ -472,7 +486,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const hp = hpWhileDrinking(shown, sipping?.potion ?? null);
       hpRef.current = { hp, top: maxHp(shown.level, shown.job), dead: shown.dead };
       const castShown = castNow ?? classNow;
-      const shownCast = castShown ? { skill: castShown.skill, at: castShown.at, heading: castShown.heading } : null;
+      const shownCast = castShown ? { skill: castShown.skill, at: castShown.at, heading: castShown.heading, ...(castShown.moveMs === undefined ? {} : { moveMs: castShown.moveMs }) } : null;
       const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge, ...(localCharge !== null && localCharged !== null && localCharged !== "pierce" ? { charged: localCharged } : { charged: undefined }) };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
@@ -507,11 +521,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             continue;
           }
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
-          localCast = { skill, at: now, heading, level, landed: true };
+          const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
+          localCast = { skill, at: now, heading, level, landed: true, ...(stab ? { moveMs: stab.moveMs } : {}) };
           if (skill === "pierce" || skill === "twinstab") {
-            const lunge = skill === "pierce" ? lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance) : jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters).push;
+            const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance);
             if (lunge) own = pushOwn(own, lunge);
-            lungeUntil = now + (skill === "pierce" ? lungeMs(lunge?.left ?? 0) : jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters).moveMs);
+            lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
             effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge), at: now }];
           }
           put(ws0, { t: "skill", skill, phase: "release", aim, ...timing(), at: Date.now() });
@@ -534,7 +549,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
-        localCast = { skill, at: now, heading: castHeading, level, landed: skill !== "heavy" };
+        localCast = { skill, at: now, heading: castHeading, level, landed: skill !== "heavy", ...(motion && skill === "rush" ? { moveMs: motion.moveMs } : {}) };
         safeUntil = safeAfterCast(skill, level, now, safeUntil);
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && skill === "blink") {
@@ -559,10 +574,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         awaiting = [...awaiting, local];
       }
       const waiting = unlanded();
-      const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at));
+      const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at) && local >= (batch.landsAt ?? local));
       if (due.length > 0) {
         heldBack = heldBack.filter((batch) => !due.includes(batch));
-        for (const batch of due) applyEvents(batch.events, batch.stamp, batch.fighters, now, batch.stale);
+        for (const batch of due) {
+          if (batch.landsAt === null) loose(batch.events, batch.stamp, batch.fighters, batch.kept, now, local, batch.stale);
+          else applyEvents(batch.events, batch.stamp, batch.fighters, now, batch.stale, true);
+        }
       }
       const ws = socket.current;
       // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
@@ -700,10 +718,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           if (early.held.length > 0) {
             const struck = new Set(early.held.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
             const kept = before ? before.monsters.filter((m) => struck.has(m.id)) : [];
-            heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, kept, stale: step === "wait" }];
+            heldBack = [...heldBack, { events: early.held, stamp: message.now, fighters, waits: early.waits, at: local, landsAt: null, kept, stale: step === "wait" }];
           }
           // Effects start when they arrive, so a late kill still plays its knockback (CodeRabbit on #771).
-          applyEvents(early.shown, message.now, fighters, local + (ahead ?? 0), step === "wait");
+          loose(early.shown, message.now, fighters, before ? before.monsters : [], local + (ahead ?? 0), local, step === "wait");
         }
       };
       const lost = (reason: string) => {

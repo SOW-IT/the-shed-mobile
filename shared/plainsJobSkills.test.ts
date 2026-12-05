@@ -482,6 +482,18 @@ describe("Rogue skills", () => {
     expect(field.fighters.me.z).toBeGreaterThan(1.5);
   });
 
+  test("a short lunge carries its own time, so phones pose the stabs when they land", () => {
+    const field = classed("rogue", [{ id: "twinstab", level: 1 }]);
+    slimes(field, [{ x: 0, z: 1.2 }]);
+    askCast(field, "me", "twinstab", "charge", null);
+    run(field, 400);
+    askCast(field, "me", "twinstab", "release", { x: 0, z: 1 });
+    run(field, STEP_MS);
+    const moveMs = field.fighters.me.cast?.moveMs ?? 0;
+    expect(moveMs).toBeGreaterThan(0);
+    expect(moveMs).toBeLessThan(JOB_SKILL_TABLE.twinstab.moveMs);
+  });
+
   test("Twin Stab's second stab still lands when the phone leads the room by 300 ms", () => {
     for (const lead of [250, 300]) {
       const field = classed("rogue", [{ id: "twinstab", level: 1 }]);

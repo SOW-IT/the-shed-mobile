@@ -1243,7 +1243,8 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.job === b.fighter.job &&
   a.fighter.cast?.at === b.fighter.cast?.at &&
   a.fighter.cast?.skill === b.fighter.cast?.skill &&
-  a.fighter.cast?.heading === b.fighter.cast?.heading;
+  a.fighter.cast?.heading === b.fighter.cast?.heading &&
+  a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
 const FighterView = ({ cam, fighter, look, now, name, rank, aim }: FighterArtProps) => {
   const foot = cam.project([fighter.x, 0, fighter.z]);
@@ -1299,7 +1300,9 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
   const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
   const previewHeading = aim ?? fighter.heading;
-  const drop = swinging?.stomp ? stompDrop(now - swinging.at, swinging.hitShare * swinging.ms, swinging.ms) * cam.k : 0;
+  const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
+  const drop = (swinging?.stomp ? stompDrop(now - swinging.at, swinging.hitShare * swinging.ms, swinging.ms) : roll ? roll.tuck * ROLL_DROP : 0) * cam.k;
+  const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : [];
   const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
@@ -1311,7 +1314,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
       {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
-      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
+      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }, ...body] }]}>
         {towardCamera ? null : sword}
         {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
         {towardCamera ? sword : null}
@@ -1333,6 +1336,9 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
 type SwordPose = Pose;
 
 const HIT_SHARE = HIT_AT_MS / SWING_MS;
+const ROLL_HIP = 0.5;
+const ROLL_DROP = 0.2;
+const ROLL_SQUASH = 0.3;
 
 const screenAim = (cam: PlainsCamera, heading: number) => {
   const from = cam.project([0, 0, 0]);

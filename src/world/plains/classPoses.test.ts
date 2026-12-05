@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { hitAtMs, swingMs } from "../../../shared/plains";
 import { JOB_SKILL_TABLE } from "../../../shared/plainsJobs";
-import { AT_REST, bowDraw, bowPose, keyed, motionOf, stabKeys, staffKeys, stompDrop } from "./classPoses";
+import { AT_REST, bowDraw, bowPose, keyed, motionOf, rollOf, stabKeys, staffKeys, stompDrop } from "./classPoses";
 
 describe("the bow (Daniel, 6 Dec: draw the string, loose at the hit, recover)", () => {
   const ms = swingMs("archer");
@@ -103,6 +103,34 @@ describe("which motion a fighter is in", () => {
     expect(cast("dodge")).toBeNull();
     expect(cast("pierce")).toBeNull();
     expect(motionOf({ swingAt: null, cast: { skill: "cleave", at } }, at + 600)).toBeNull();
+  });
+
+  test("Twin Stab's stabs follow the lunge the room made, not the longest one", () => {
+    const outAt = (moveMs: number | undefined) => {
+      let best = { t: 0, reach: -Infinity };
+      for (let t = 0; t <= 250; t += 5) {
+        const motion = motionOf({ swingAt: null, cast: { skill: "twinstab", at, ...(moveMs === undefined ? {} : { moveMs }) } }, at + t);
+        const reach = motion?.kind === "pose" ? motion.pose.hand[0] : -Infinity;
+        if (reach > best.reach + 1e-9) best = { t, reach };
+      }
+      return best.t;
+    };
+    expect(outAt(undefined)).toBe(JOB_SKILL_TABLE.twinstab.moveMs);
+    expect(outAt(120)).toBe(120);
+    expect(outAt(0)).toBeGreaterThan(40);
+    expect(outAt(0)).toBeLessThan(100);
+  });
+
+  test("Roll Shot tucks into a backward roll, comes up on a knee for the arrow, then stands", () => {
+    const { lastsMs, hitsAtMs } = JOB_SKILL_TABLE.rollshot;
+    expect(rollOf(0, lastsMs, hitsAtMs[0])).toEqual({ spin: 0, tuck: 0 });
+    expect(rollOf(100, lastsMs, hitsAtMs[0]).tuck).toBe(1);
+    expect(rollOf(hitsAtMs[0], lastsMs, hitsAtMs[0])).toMatchObject({ spin: 1 });
+    expect(rollOf(hitsAtMs[0], lastsMs, hitsAtMs[0]).tuck).toBeCloseTo(0.45, 5);
+    expect(rollOf(170, lastsMs, hitsAtMs[0]).tuck).toBeLessThan(1);
+    expect(rollOf(lastsMs, lastsMs, hitsAtMs[0])).toEqual({ spin: 1, tuck: 0 });
+    expect(motionOf({ swingAt: null, cast: { skill: "rollshot", at } }, at + 100)).toMatchObject({ kind: "bow", roll: { tuck: 1 } });
+    expect(motionOf({ swingAt: null, cast: { skill: "doubleshot", at } }, at + 100)).not.toHaveProperty("roll");
   });
 
   test("holding Arrow Rain raises the bow to the sky and draws it with the hold", () => {

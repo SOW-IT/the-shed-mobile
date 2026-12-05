@@ -131,7 +131,7 @@ export type ClientMessage =
 
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> &
   Profile & {
-    cast?: Pick<Cast, "skill" | "at" | "heading"> | null;
+    cast?: Pick<Cast, "skill" | "at" | "heading" | "moveMs"> | null;
     charging?: number | null;
     charged?: CastSkill;
     chargedRank?: number;
@@ -641,7 +641,7 @@ export class PlainsRoom<Conn> {
         lockedOn: f.lockedOn,
         portalSince: f.portalSince,
         dead: f.dead,
-        cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading } : null,
+        cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading, ...(f.cast.moveMs === undefined ? {} : { moveMs: f.cast.moveMs }) } : null,
         charging: f.charging,
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),

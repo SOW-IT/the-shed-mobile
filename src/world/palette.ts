@@ -948,6 +948,7 @@ export const plains = {
   blinkCore: "#F1E4FF",
   dodge: "#9FE8B8",
   dodgeCore: "#E9FFF0",
+  rollDust: "rgba(199, 163, 126, 0.8)",
   bowString: "#F4EBDD",
   /**
    * Each class weapon's look, Lv. 10, 20 and 30 (Daniel, 5 Dec: "why do all the weapons look the same?"): `main` is

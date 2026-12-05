@@ -9,6 +9,7 @@ const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
+export const ARROW_FLIGHT_MS = 160;
 
 export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" ? lasts + ZONE_FADE_MS : lasts);
 
@@ -19,6 +20,8 @@ const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "a
   if (skill === "doubleshot" || skill === "rollshot" || (skill === undefined && job === "archer")) return "arrow";
   return null;
 };
+
+export const fliesAsArrow = (event: Extract<FieldEvent, { kind: "hit" }>, job: Job | undefined) => event.from !== undefined && shotOf(event.skill, job) === "arrow";
 
 /**
  * What the room's events show. Damage numbers, HP and deaths come only from

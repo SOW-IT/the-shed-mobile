@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly } from "./earlyHits";
+import { holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitFlights } from "./earlyHits";
 
 const hit = (monster: number, by = "me", skill?: "heavy" | "pierce"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
@@ -60,6 +60,24 @@ describe("answers that arrive before the hit frame", () => {
     expect(holdOver(sword, { sword: false, heavy: true }, 40)).toBe(true);
     expect(holdOver(heavy, { sword: false, heavy: true }, 149)).toBe(false);
     expect(holdOver(heavy, { sword: false, heavy: true }, 150)).toBe(true);
+  });
+});
+
+describe("arrows in flight (Daniel, 6 Dec: the number and the death show when the arrow arrives)", () => {
+  const arrow = (monster: number, by = "me"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, from: { x: 0, z: -4 }, skill: "doubleshot" });
+  const flies = (event: Extract<FieldEvent, { kind: "hit" }>) => event.from !== undefined;
+
+  test("an arrow's hit, its kill and what the kill gave you fly; everything else shows now", () => {
+    const sword = hit(2);
+    const events = [arrow(7, "them"), kill(7), spoil("me"), level("me"), sword, kill(2), hurt];
+    const split = splitFlights(events, "me", flies);
+    expect(split.flying).toEqual([arrow(7, "them"), kill(7), spoil("me"), level("me")]);
+    expect(split.shown).toEqual([sword, kill(2), hurt]);
+  });
+
+  test("with no arrow in the air nothing waits", () => {
+    const events = [hit(7), kill(7), spoil("me")];
+    expect(splitFlights(events, "me", flies)).toEqual({ shown: events, flying: [] });
   });
 });
 

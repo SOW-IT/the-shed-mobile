@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { effectsOf, keptFor, zoneLasts } from "./fieldEffects";
+import { effectsOf, fliesAsArrow, keptFor, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -102,4 +102,14 @@ test("an arrow loosed with nothing hit still flies to full reach; a plain miss d
   expect(shown([{ kind: "miss", fighter: "a", from, to: { x: 0, z: 6.5 } }])).toEqual([expect.objectContaining({ kind: "shot", shot: "arrow", from, to: { x: 0, z: 6.5 } })]);
   expect(shown([{ kind: "shot", fighter: "a", skill: "rollshot", from, to: { x: 6.5, z: 0 } }])).toEqual([expect.objectContaining({ kind: "shot", shot: "arrow", to: { x: 6.5, z: 0 } })]);
   expect(shown([{ kind: "miss", fighter: "a" }])).toEqual([]);
+});
+
+test("only an archer's arrows fly: a claw lands where it's cast, and a hit with no start is a sword's", () => {
+  const hit = (skill?: "doubleshot" | "rollshot" | "twinclaw", from: { x: number; z: number } | null = { x: 0, z: 0 }): Extract<FieldEvent, { kind: "hit" }> => ({ kind: "hit", monster: 1, by: "a", damage: 3, x: 3, z: 0, at: 900, ...(from ? { from } : {}), ...(skill ? { skill } : {}) });
+  expect(fliesAsArrow(hit(), "archer")).toBe(true);
+  expect(fliesAsArrow(hit("doubleshot"), undefined)).toBe(true);
+  expect(fliesAsArrow(hit("rollshot"), "archer")).toBe(true);
+  expect(fliesAsArrow(hit(), "mage")).toBe(false);
+  expect(fliesAsArrow(hit("twinclaw"), "mage")).toBe(false);
+  expect(fliesAsArrow(hit(undefined, null), "archer")).toBe(false);
 });

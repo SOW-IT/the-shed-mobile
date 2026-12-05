@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { JOB_SKILL_TABLE, type WeaponKind } from "@shared/plainsJobs";
 import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
-import { ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
@@ -11,7 +11,6 @@ import type { ZoneSkill } from "./usePlainsRoom";
 type Spot = { x: number; z: number };
 
 export const SHOT_MS = 340;
-const ARROW_FLIGHT_MS = 160;
 const CLAW_IN_MS = 120;
 const ARC_HALF = Math.acos(-0.25);
 const ARC_STEPS = 8;

@@ -493,7 +493,7 @@ export type Fighter = {
 
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
-export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number };
+export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number };
 type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; at: number };
 export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number };
 
@@ -1450,6 +1450,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const size = skill === "fanofknives" ? { size: jobRadius(skill, level) } : {};
   events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || skill === "twinstab" || skill === "rush" || skill === "rollshot" ? { target: motion.target?.id ?? null } : {}) }));
   if (skill === "twinstab" || skill === "rush") {
+    cast.moveMs = motion.moveMs;
     f.lungedAt = skill === "twinstab" ? at : f.lungedAt;
     if (skill === "twinstab") cast.hitsAt = (row.hitsAtMs ?? []).map((ms) => at + motion.moveMs + ms);
     const target = motion.target;

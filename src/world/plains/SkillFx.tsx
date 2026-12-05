@@ -4,7 +4,7 @@ import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plai
 import { flatQuad } from "../Shapes";
 import { hud, plains as colours } from "../palette";
 import { TILT, type PlainsCamera } from "./plainsCamera";
-import { wakeOf } from "./trailWake";
+import { trailMoveMs, wakeOf } from "./trailWake";
 import type { TrailSkill } from "./usePlainsRoom";
 
 const TRAIL_COLOURS: Record<TrailSkill, { glow: string; core: string }> = {
@@ -44,10 +44,39 @@ const BlinkRings = ({ cam, from, to, age }: { cam: PlainsCamera; from: Spot; to:
   );
 };
 
+const DUST_MS = 420;
+const PUFFS = [-1, 0, 1] as const;
+
+const DustPuff = ({ cam, at, away, age, size }: { cam: PlainsCamera; at: Spot; away: Spot; age: number; size: number }) => {
+  if (age < 0 || age > DUST_MS) return null;
+  const u = age / DUST_MS;
+  const spread = 1 - (1 - u) * (1 - u);
+  const length = Math.hypot(away.x, away.z) || 1;
+  const back = { x: away.x / length, z: away.z / length };
+  return (
+    <>
+      {PUFFS.map((n) => {
+        const spot = { x: at.x + (back.x * 0.18 + back.z * n * 0.28) * spread, z: at.z + (back.z * 0.18 - back.x * n * 0.28) * spread };
+        const centre = cam.project([spot.x, 0.08 + 0.18 * spread, spot.z]);
+        const w = (0.16 + 0.22 * spread) * size * cam.k * (n === 0 ? 1.2 : 1);
+        return <View key={n} style={[styles.dust, { left: centre.x - w / 2, top: centre.y - (w * 0.7) / 2, width: w, height: w * 0.7, borderRadius: w / 2, opacity: 0.85 * (1 - u) }]} />;
+      })}
+    </>
+  );
+};
+
 export const SkillTrail = ({ cam, from, to, age, skill }: { cam: PlainsCamera; from: Spot; to: Spot; age: number; skill: TrailSkill }) => {
   if (skill === "blink") return <BlinkRings cam={cam} from={from} to={to} age={age} />;
-  const wake = wakeOf(skill, Math.hypot(to.x - from.x, to.z - from.z), age, GHOSTS);
-  if (!wake) return null;
+  const length = Math.hypot(to.x - from.x, to.z - from.z);
+  const dust =
+    skill === "rollshot" ? (
+      <>
+        <DustPuff cam={cam} at={from} away={{ x: from.x - to.x, z: from.z - to.z }} age={age} size={1} />
+        <DustPuff cam={cam} at={to} away={{ x: to.x - from.x, z: to.z - from.z }} age={age - trailMoveMs(skill, length) * 0.75} size={0.8} />
+      </>
+    ) : null;
+  const wake = wakeOf(skill, length, age, GHOSTS);
+  if (!wake) return dust;
   const { glow, core } = TRAIL_COLOURS[skill];
   const point = (share: number) => {
     const at = lerp(from, to, share);
@@ -60,6 +89,7 @@ export const SkillTrail = ({ cam, from, to, age, skill }: { cam: PlainsCamera; f
   const size = 0.56 * cam.k;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`plains-trail-${skill}`}>
+      {dust}
       {span > 1 ? (
         <View
           style={{
@@ -201,6 +231,7 @@ export const CooldownPie = ({ size, share, seconds }: { size: number; share: num
 const styles = StyleSheet.create({
   ghost: { position: "absolute" },
   blinkRing: { position: "absolute" },
+  dust: { position: "absolute", backgroundColor: colours.rollDust },
   portalGround: { position: "absolute", backgroundColor: colours.portalGlow, borderWidth: 2, borderColor: colours.portal },
   portalColumn: { position: "absolute", backgroundColor: colours.portalGlow },
   portalRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.portalCore },
