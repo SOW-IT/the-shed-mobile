@@ -26,7 +26,7 @@ const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "a
  * its damage (Daniel, 4 Dec: "only show the number and health reduction when
  * the server calculates the dmg, but show the knockback on the client first").
  */
-export type ShownTimeline = { stamp: number; behind: number };
+type ShownTimeline = { stamp: number; behind: number };
 
 export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number; job?: Job } | null, id: () => number, at: number, shown: ShownTimeline = { stamp: at, behind: 0 }): Effect[] => {
   const stompShownAt = shown.stamp + shown.behind;
