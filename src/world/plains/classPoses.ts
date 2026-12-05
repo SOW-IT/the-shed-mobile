@@ -31,7 +31,7 @@ const STAB_LEAST_MS = 70;
 const ROLL_TUCK_MS = 60;
 const ROLL_SPIN_MS = 190;
 const ROLL_OPEN_MS = 140;
-const ROLL_KNEEL = 0.55;
+export const ROLL_KNEEL = 0.55;
 const ROLL_KNEEL_MS = 120;
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));

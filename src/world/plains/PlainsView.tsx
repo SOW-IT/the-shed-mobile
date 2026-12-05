@@ -27,7 +27,7 @@ import { FighterCard } from "./FighterCard";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ArrowShot, Bow, bowTipReach, ClawShot, CleaveCharge, CritSpark, HealCharge, IronWallGlow, RainCharge, RushAura, SHOT_MS, StompDust, Weapon, ZoneFx } from "./ClassFx";
-import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
+import { AT_REST, bowPose, mixPose, motionOf, ROLL_KNEEL, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
@@ -1003,7 +1003,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         {view.effects.map((e) => {
           if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
           const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
-          return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} />;
+          return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} />;
         })}
         {view.monsters.map((m) => (inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
         {view.others.map((other) => (
@@ -1225,11 +1225,13 @@ const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
 };
 
-const FlyingArrow = ({ cam, from, to, rise, age, look, size }: { cam: PlainsCamera; from: { x: number; z: number }; to: { x: number; z: number }; rise: number; age: number; look: Look | null; size: number }) => {
+const FlyingArrow = ({ cam, from, to, rise, age, look, size, kneel }: { cam: PlainsCamera; from: { x: number; z: number }; to: { x: number; z: number }; rise: number; age: number; look: Look | null; size: number; kneel: number }) => {
   const heading = Math.atan2(to.x - from.x, to.z - from.z);
   const side = Math.sin(heading) < -0.2 ? -1 : 1;
   const figure = figureFor(cam, { ...from, walking: false, heading, arrivesAt: 0, stridePhase: 0, strideAmp: 0 });
-  const hand = look ? bodyPoint(figure, look, side * LOOSED.hand[0], LOOSED.hand[1], side * LOOSED.lean) : { x: figure.foot.x + side * LOOSED.hand[0] * figure.s, y: figure.foot.y - LOOSED.hand[1] * figure.up };
+  const upright = look ? bodyPoint(figure, look, side * LOOSED.hand[0], LOOSED.hand[1], side * LOOSED.lean) : { x: figure.foot.x + side * LOOSED.hand[0] * figure.s, y: figure.foot.y - LOOSED.hand[1] * figure.up };
+  const hip = figure.foot.y - ROLL_HIP * cam.k;
+  const hand = { x: upright.x, y: hip + (upright.y - hip) * (1 - ROLL_SQUASH * kneel) + kneel * ROLL_DROP * cam.k };
   const ahead = cam.project([from.x + Math.sin(heading), 0, from.z + Math.cos(heading)]);
   const aim = Math.hypot(ahead.x - figure.foot.x, ahead.y - figure.foot.y) || 1;
   const reach = bowTipReach(cam.k, size);

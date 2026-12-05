@@ -151,3 +151,13 @@ test("an arrow carries its shooter, waits for its loose, and Twin Claw's second 
   expect(effects[1]).toMatchObject({ by: "you", at: 1040, nth: 1 });
   expect(effects[2]).toMatchObject({ by: "you", at: 1090, shot: "arrow" });
 });
+
+test("a Roll Shot arrow says it leaves from the kneel", () => {
+  let next = 1;
+  const where = () => ({ x: 0, z: 0, job: "archer" as const });
+  const rolled: FieldEvent = { kind: "hit", monster: 1, by: "you", damage: 9, x: 3, z: 0, at: 900, from: { x: 0, z: 0 }, skill: "rollshot" };
+  const sent: FieldEvent = { kind: "shot", fighter: "you", skill: "rollshot", from: { x: 0, z: 0 }, to: { x: 0, z: 6 } };
+  const plain: FieldEvent = { ...rolled, skill: "doubleshot" };
+  const shots = effectsOf([rolled, sent, plain], "me", where, () => next++, 1000).filter((e) => e.kind === "shot");
+  expect(shots.map((e) => e.kind === "shot" && e.rolled === true)).toEqual([true, true, false]);
+});

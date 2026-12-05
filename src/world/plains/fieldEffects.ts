@@ -44,7 +44,8 @@ export const effectsOf = (
   const stompShownAt = shown.stamp + shown.behind;
   const shotAt = (event: FieldEvent, by: string) => {
     const time = timed(event);
-    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}) };
+    const rolled = (event.kind === "hit" || event.kind === "shot") && event.skill === "rollshot";
+    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}) };
   };
   const hurtAt = events.some((event) => event.kind === "stomp") ? stompShownAt : at;
   return events.flatMap((event): Effect[] => {

@@ -21,12 +21,11 @@ const RAIN_FALL_MS = 400;
 const GroundRing = ({ cam, at, radius, fill, edge, opacity, testID, width = 2 }: { cam: PlainsCamera; at: Spot; radius: number; fill: string; edge: string; opacity: number; testID?: string; width?: number }) => {
   const centre = cam.project([at.x, 0.02, at.z]);
   const across = 2 * radius * cam.k;
-  const height = across * TILT;
   return (
     <View
       pointerEvents="none"
       testID={testID}
-      style={[styles.ring, { left: centre.x - across / 2, top: centre.y - height / 2, width: across, height, borderRadius: across / 2, borderWidth: width, backgroundColor: fill, borderColor: edge, opacity }]}
+      style={[styles.ring, { left: centre.x - across / 2, top: centre.y - across / 2, width: across, height: across, borderRadius: across / 2, borderWidth: width / TILT, backgroundColor: fill, borderColor: edge, opacity, transform: [{ scaleY: TILT }] }]}
     />
   );
 };
@@ -220,7 +219,7 @@ const Shockwave = ({ cam, at, age, reach }: { cam: PlainsCamera; at: Spot; age: 
 
 const CLEAVE_HIT_MS = JOB_SKILL_TABLE.cleave.hitsAtMs[0];
 
-const STOMP_DUST_MS = 420;
+const STOMP_DUST_MS = JOB_SKILL_TABLE.cleave.lastsMs - CLEAVE_HIT_MS;
 const STOMP_PUFFS = 7;
 
 export const StompDust = ({ cam, at, age, front }: { cam: PlainsCamera; at: Spot; age: number; front: boolean }) => {
