@@ -25,7 +25,7 @@ import {
 } from "../shared/plains";
 import { GEAR, type GearCatalogue } from "../shared/plainsGear";
 import { FOUNTAIN_EVERY_MS, healPerTick } from "../shared/plainsFountain";
-import { JOB_RESET_COINS, jobPoints } from "../shared/plainsJobs";
+import { CLASS_MIN_APP_VERSION, JOB_RESET_COINS, jobPoints } from "../shared/plainsJobs";
 import { equippedAfterJobReset } from "./plains";
 
 const ANNA = "anna@sow.org.au";
@@ -1135,6 +1135,19 @@ describe("someone's fighter on their World profile", () => {
       return await ctx.db.insert("staffProfiles", { email: BEN, name: "Ben", year: currentStaffYear() });
     });
     expect(await anna.query(api.plains.fighterOf, { profileId: ben })).toEqual({ entered: true, level: 6, equipped: { sword: "iron-sword", helmet: null, body: "bronze-mail" } });
+  });
+
+  test("a class weapon shows only to an app that knows classes; older apps see the Starter sword", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const ben = await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", bensRow({ level: 12, job: "archer", gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" } }));
+      return await ctx.db.insert("staffProfiles", { email: BEN, name: "Ben", year: currentStaffYear() });
+    });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben, appVersion: CLASS_MIN_APP_VERSION })).toMatchObject({ equipped: { sword: "apprentice-bow" } });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben, appVersion: "2.15.9" })).toMatchObject({ equipped: { sword: "starter-sword" } });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben })).toMatchObject({ equipped: { sword: "starter-sword" } });
   });
 
   test("someone in the World by member id; someone who has never been in the fields says so, even with a quest taken", async () => {

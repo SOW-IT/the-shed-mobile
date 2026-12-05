@@ -111,7 +111,7 @@ const hasEntered = (row: Doc<"plainsProfiles">) => (row.visits?.length ?? 0) > 0
  * Null when you aren't signed in, it's you, or either of you has blocked the other.
  */
 export const fighterOf = query({
-  args: personArgs,
+  args: { ...personArgs, appVersion: v.optional(v.string()) },
   returns: v.union(
     v.null(),
     v.object({ entered: v.literal(false) }),
@@ -119,12 +119,14 @@ export const fighterOf = query({
   ),
   handler: async (ctx, args) => {
     const email = await optionalEmail(ctx);
-    const other = await personEmail(ctx, args);
+    const { appVersion, ...person } = args;
+    const other = await personEmail(ctx, person);
     if (!email || !other || other === email || (await blockedEither(ctx, email, other))) return null;
     const row = await profileOf(ctx, other);
     if (!row || !hasEntered(row)) return { entered: false as const };
     const { level } = settledProgress(row);
-    return { entered: true as const, level, equipped: equippedFor(row.equipped, level, row.gear ?? {}) };
+    const job = canChooseClassVersion(appVersion) ? jobOf(row.job) : undefined;
+    return { entered: true as const, level, equipped: equippedFor(row.equipped, level, row.gear ?? {}, job) };
   },
 });
 
