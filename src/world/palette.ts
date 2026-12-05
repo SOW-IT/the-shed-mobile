@@ -958,11 +958,11 @@ export const plains = {
     bow: [
       { main: "#B07A43", guard: "#6B4A2B", gem: null, glow: null },
       { main: "#55703A", guard: "#A3ADB5", gem: "#7DD87F", glow: null },
-      { main: "#3F2A1C", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
+      { main: "#7A4A22", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
     ],
     dagger: [
       { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
-      { main: "#4B3F6B", guard: "#22202E", gem: "#B57CFF", glow: null },
+      { main: "#7B69BD", guard: "#2E2A3E", gem: "#D3A8FF", glow: null },
       { main: "#DCD0FF", guard: "#F4F9FC", gem: "#8EF0FF", glow: "#C6A8FF" },
     ],
     greatsword: [
