@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { effectsOf } from "./fieldEffects";
+import { effectsOf, keptFor, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -84,4 +84,13 @@ test("area skills draw their zone for everyone, motion skills a trail for others
     expect.objectContaining({ kind: "trail", skill: "dodge" }),
     expect.objectContaining({ kind: "heal", fighter: "you", amount: 20 }),
   ]);
+});
+
+test("an Arrow Rain zone stays for its whole volley and fade, while other effects keep the usual time", () => {
+  const rain = { id: 1, kind: "zone", skill: "arrowrain", x: 0, z: 0, heading: 0, size: 1.6, lasts: 2300, at: 0 } as const;
+  const heal = { ...rain, skill: "groupheal", lasts: 600 } as const;
+  expect(keptFor(rain, 1600)).toBe(zoneLasts("arrowrain", 2300));
+  expect(keptFor(rain, 1600)).toBeGreaterThan(2300);
+  expect(keptFor(heal, 1600)).toBe(1600);
+  expect(keptFor({ id: 2, kind: "damage", x: 0, z: 0, text: "9", at: 0, mine: true }, 1600)).toBe(1600);
 });

@@ -51,7 +51,7 @@ import { castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, type CastSkil
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
-import { effectsOf } from "./fieldEffects";
+import { effectsOf, keptFor } from "./fieldEffects";
 import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
@@ -550,7 +550,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }
       }
-      effects = effects.filter((e) => now - e.at < (e.kind === "banner" ? BANNER_MS : EFFECT_MS));
+      effects = effects.filter((e) => now - e.at < (e.kind === "banner" ? BANNER_MS : keptFor(e, EFFECT_MS)));
       const frame = {
         now,
         shownAt,

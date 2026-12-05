@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import type { WeaponKind } from "@shared/plainsJobs";
 import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
+import { ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
 
@@ -11,7 +12,6 @@ type Spot = { x: number; z: number };
 export const SHOT_MS = 340;
 const ARROW_FLIGHT_MS = 160;
 const CLAW_IN_MS = 120;
-const ZONE_FADE_MS = 300;
 const ARC_HALF = Math.acos(-0.25);
 const ARC_STEPS = 8;
 const KNIVES = 12;
@@ -100,7 +100,6 @@ export const ShotFx = ({ cam, from, to, age, shot }: { cam: PlainsCamera; from: 
   );
 };
 
-export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" ? lasts + ZONE_FADE_MS : lasts);
 
 export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: PlainsCamera; skill: ZoneSkill; at: Spot; heading: number; size: number; lasts: number; age: number }) => {
   const fade = Math.max(0, Math.min(1, (zoneLasts(skill, lasts) - age) / ZONE_FADE_MS));

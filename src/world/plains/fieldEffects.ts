@@ -8,6 +8,11 @@ const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "fanofknives", "c
 const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill);
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 const ZONE_MS = 600;
+export const ZONE_FADE_MS = 300;
+
+export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" ? lasts + ZONE_FADE_MS : lasts);
+
+export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : otherwise);
 
 const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | null => {
   if (skill === "twinclaw" || (skill === undefined && job === "mage")) return "claw";
