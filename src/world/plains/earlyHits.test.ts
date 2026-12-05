@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { flashedBy, holdOver, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitLandings } from "./earlyHits";
+import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitLandings } from "./earlyHits";
 
 const hit = (monster: number, by = "me", skill?: "heavy" | "pierce"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
@@ -141,9 +141,15 @@ describe("a snail while its hits are held back", () => {
     expect(keptWhileHeld([melee], [{ stamp: 1000, kept: [{ ...snail(1, 100, 1), hitAt: 500 }] }], new Map([[1, 1200]]))).toEqual([melee]);
   });
 
-  test("a hit shown in the same message as a held arrow is not older than it", () => {
-    const melee = { ...snail(1, 80, 3), hitAt: 1000 };
-    expect(keptWhileHeld([melee], [{ stamp: 1000, kept: [snail(1, 100)] }], new Map([[1, 1000]]))).toEqual([melee]);
+  test("a melee hit shown in the same message as a held arrow: the bar shows the melee's HP, not the arrow's", () => {
+    const kept = keptAfterShown([snail(1, 100)], [hit(1)].map((e) => ({ ...e, left: 80 })), 1000);
+    const afterBoth = { ...snail(1, 60, 3), hitAt: 1000 };
+    expect(keptWhileHeld([afterBoth], [{ stamp: 1000, kept }], new Map([[1, 1000]]))).toEqual([{ ...afterBoth, hp: 80 }]);
+  });
+
+  test("a melee hit and a lethal arrow in one message: the snail stays, at the melee's HP, until the arrow lands", () => {
+    const kept = keptAfterShown([snail(1, 100, 2)], [hit(1)].map((e) => ({ ...e, left: 30 })), 1000);
+    expect(keptWhileHeld([snail(2, 50)], [{ stamp: 1000, kept }], new Map([[1, 1000]]))).toEqual([snail(2, 50), { ...snail(1, 30, 2), hitAt: 1000 }]);
   });
 
   test("a held arrow newer than the shown hit still holds the bar, from its own copy", () => {
@@ -161,6 +167,19 @@ describe("a snail while its hits are held back", () => {
       { stamp: 1000, kept: [snail(1, 100)] },
     ];
     expect(keptWhileHeld([snail(1, 60)], held, new Map([[1, 900]]))).toEqual([snail(1, 100)]);
+  });
+});
+
+describe("a held arrow's copy of its snail", () => {
+  const snail = (id: number, hp: number): SeenMonster => ({ id, kind: "green-snail", x: 0, z: 0, heading: 0, moving: false, hp, hitAt: 0, bornAt: 0 });
+
+  test("takes the HP and hit time of the last hit shown on it in the same message", () => {
+    const shown = [hit(1), hit(1), hit(2)].map((e, i) => ({ ...e, left: [80, 70, 40][i] }));
+    expect(keptAfterShown([snail(1, 100), snail(3, 50)], shown, 1000)).toEqual([{ ...snail(1, 70), hitAt: 1000 }, snail(3, 50)]);
+  });
+
+  test("a shown hit with no HP left on it changes nothing", () => {
+    expect(keptAfterShown([snail(1, 100)], [hit(1)], 1000)).toEqual([snail(1, 100)]);
   });
 });
 

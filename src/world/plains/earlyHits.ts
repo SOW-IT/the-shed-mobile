@@ -63,7 +63,7 @@ const keptBefore = (held: readonly HeldCopies[], shownHits: ReadonlyMap<number, 
     for (const was of batch.kept) {
       const after = shownHits.get(was.id);
       const older = picked.get(was.id);
-      if ((after === undefined || batch.stamp > after) && (!older || batch.stamp < older.stamp)) picked.set(was.id, { stamp: batch.stamp, was });
+      if ((after === undefined || batch.stamp >= after) && (!older || batch.stamp < older.stamp)) picked.set(was.id, { stamp: batch.stamp, was });
     }
   return new Map([...picked].map(([id, { was }]) => [id, was]));
 };
@@ -85,5 +85,11 @@ export const keptWhileHeld = (sampled: readonly SeenMonster[], held: readonly He
   });
   return [...shown, ...[...kept.values()].filter((m) => !here.has(m.id))];
 };
+
+export const keptAfterShown = (kept: readonly SeenMonster[], shown: readonly FieldEvent[], stamp: number): SeenMonster[] =>
+  kept.map((m) => {
+    const left = shown.flatMap((event) => (event.kind === "hit" && event.monster === m.id && event.left !== undefined ? [event.left] : [])).at(-1);
+    return left === undefined ? m : { ...m, hp: left, hitAt: stamp };
+  });
 
 export const flashedBy = (events: readonly FieldEvent[], me: string, flown: boolean) => events.flatMap((event) => (event.kind === "hit" && (event.by === me || flown) ? [event.monster] : []));

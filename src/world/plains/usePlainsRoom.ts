@@ -41,7 +41,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { flashedBy, holdOver, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -352,9 +352,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const loose = (events: readonly FieldEvent[], stamp: number, fighters: SeenFighter[], kept: readonly SeenMonster[], effectAt: number, local: number, stale: boolean) => {
       const me = you;
       if (!me) return;
-      const hold = (held: FieldEvent[], landsAt: number) => {
+      const hold = (held: FieldEvent[], landsAt: number, shownFirst: readonly FieldEvent[]) => {
         const struck = new Set(held.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
-        heldBack = [...heldBack, { events: held, stamp, fighters, waits: NOTHING_UNLANDED, at: local, landsAt, kept: kept.filter((m) => struck.has(m.id)), stale }];
+        heldBack = [...heldBack, { events: held, stamp, fighters, waits: NOTHING_UNLANDED, at: local, landsAt, kept: keptAfterShown(kept.filter((m) => struck.has(m.id)), shownFirst, stamp), stale }];
       };
       const jobOf = (fighter: string) => fighters.find((f) => f.id === fighter)?.job;
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
@@ -363,7 +363,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (lunging(hit) ? lungeLeft : (shotTimes.get(hit)?.wait ?? 0) + (fliesAsArrow(hit, jobOf(hit.by)) ? ARROW_FLIGHT_MS : 0));
       const { shown, landing } = splitLandings(events, me, landsIn);
       for (const { wait, events: held } of landing) {
-        hold(held, local + wait);
+        hold(held, local + wait, shown);
         effects = [...effects, ...effectsOf(held.filter((event) => event.kind === "hit"), me, where, id, effectAt, undefined, (event) => shotTimes.get(event)).filter((e) => e.kind === "shot")];
       }
       applyEvents(shown, stamp, fighters, effectAt, stale);
