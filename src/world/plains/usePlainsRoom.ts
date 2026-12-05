@@ -427,7 +427,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const placed = strike ? struck(m, strike, now) : m;
         const known = hpKnown.get(m.id);
         const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), moving: stalled ? false : placed.moving };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind } } : {}), moving: stalled ? false : placed.moving };
       });
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;
@@ -553,7 +553,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
       const lunging = bumpProof(localCast, safeUntil, now);
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
-        const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        // A monster mid-move doesn't hurt on touch in the room, so it doesn't bump you here either.
+        const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && !m.move && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
           own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));

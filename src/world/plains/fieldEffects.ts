@@ -30,7 +30,8 @@ type ShownTimeline = { stamp: number; behind: number };
 
 export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id: string) => { x: number; z: number; job?: Job } | null, id: () => number, at: number, shown: ShownTimeline = { stamp: at, behind: 0 }): Effect[] => {
   const stompShownAt = shown.stamp + shown.behind;
-  const hurtAt = events.some((event) => event.kind === "stomp") ? stompShownAt : at;
+  // A stomp's or a special move's hurt shows when the landing is shown, not when the batch arrives.
+  const hurtAt = events.some((event) => event.kind === "stomp" || event.kind === "landed") ? stompShownAt : at;
   return events.flatMap((event): Effect[] => {
     if (event.kind === "kill") {
       const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }];
@@ -62,7 +63,7 @@ export const effectsOf = (events: readonly FieldEvent[], me: string, where: (id:
     }
     if (event.kind === "cast" && event.fighter !== me && event.to && isTrail(event.skill)) return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at }];
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
-    if (event.kind === "stomp") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
+    if (event.kind === "stomp" || event.kind === "landed") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
     return [];
   });
 };

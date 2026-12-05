@@ -50,6 +50,15 @@ test("a stomp's wave lands on the telegraph's own timeline: the event's stamp pl
   expect(hit.at).toBe(arrival);
 });
 
+test("a special move's landing shows the stomp's wave where it lands, and its hurt with it, on the shown timeline", () => {
+  const behind = 300;
+  const stamp = 60_000;
+  let next = 1;
+  const [wave, hurt] = effectsOf([{ kind: "landed", monster: 4, move: "throw", x: 1, z: 3, radius: 0.85 }, { kind: "hurt", fighter: "me", damage: 22 }], "me", () => ({ x: 0, z: 0 }), () => next++, stamp + 80, { stamp, behind });
+  expect(wave).toMatchObject({ kind: "stomp", x: 1, z: 3, radius: 0.85, at: stamp + behind });
+  expect(hurt).toMatchObject({ kind: "damage", text: "22", at: stamp + behind });
+});
+
 test("class hits from afar draw a claw or an arrow, and a crit is marked", () => {
   let next = 1;
   const where = (id: string) => (id === "mage" ? { x: 0, z: 0, job: "mage" as const } : { x: 0, z: 0, job: "archer" as const });
