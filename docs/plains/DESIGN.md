@@ -1070,6 +1070,54 @@ Builds on PR 2's data layer so players at Lv. 10+ can take the class quest, figh
 - **Class badges (`src/world/plains/JobBadge.tsx`, `Person.tsx`, `Garden.tsx`, `PlainsView.tsx`, `FighterCard.tsx`, `convex/world.ts`):** colour-coded initial badge (`M`, `A`, `R`, `W`) shown beside names in The Plains (others, yourself when classed, HUD bar and FighterCard) and in the World (via optional `worldMembers.job` populated on join and synced on class pick/reset, returned on `world.roster` with zero extra reads).
 - **Schema and old-phone safety:** additive optional fields only (`plainsProfiles.classQuest`, `worldMembers.job`, `SeenMonster.stompAt`, new `FieldEvent` variants); phones send `appVersion` in the room `hello` handshake (a missing version counts as old), and a per-connection filter in `shared/plainsRoom.ts` checks `supports(version, capability)` against the version table next to `MONSTERS` in `shared/plains.ts` to drop unsupported monsters (`"giant-snail"`) and events referencing them (`hit`, `kill`, `boss`, `stomp`, plus `lockedOn` and `cast.target` references) from state sent to older phones. Older apps are also blocked from choosing a class by `CLASS_MIN_APP_VERSION`.
 
+## Class system PR 4: class skills, basic attacks and class weapons as built (5 Dec 2026)
+
+Decisions settled with Daniel on 5 Dec 2026, as built:
+
+- **Beginner skills stop once classed.** With a job, Heavy attack, Dash and Pierce fizzle in the room (`castLevelOf` gives them level 0) and the slots hold class skills in the order learned (`jobSlotsOf`, up to the 4 rings). With no job nothing changes; the beginner replay test is byte-identical.
+- **One table** (`shared/plainsJobs.ts`, `JOB_SKILL_TABLE` and `JOB_BASICS`) holds every number. A rank-scaled value is `[rank 1, change a rank]`, so rank r is `rank1 + step * (r - 1)`. No MP: cooldowns only.
+- **Class points** buy ranks: `plains.learnJobSkill({ skill })` refuses an unknown skill, no class, another class's skill, rank 10, or no points left, and writes `plainsProfiles.jobSkills` once. Lv. 15 gives 8 points, so rank 10 waits for a higher level cap. The room hears it on `{ t: "skills" }` like beginner skills; `welcome` and `skills` carry `jobSkills` for a classed player.
+- **The Skills card** shows the class's three skills, ranks out of 10, class points unassigned and the basic attack's name when classed; the HUD and Garden badges count class points.
+
+Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogue as in PR 2):
+
+| Class | Basic attack | Swing | Lands at | Reach | Targets |
+| --- | --- | --- | --- | --- | --- |
+| Mage | Arcane Claw | 800 ms | 350 ms | 5 | locked monster if in reach, else the closest in reach, any direction |
+| Archer | Arrow | 1000 ms | 500 ms | 6.5 | as Arcane Claw |
+| Rogue | Stab | 800 / 1.3 = 615 ms | 269 ms | 1.5 | as the sword swing |
+| Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | every monster in a wide arc in front |
+
+Class skills (rank 1 to rank 10; "x2" is two hits):
+
+| Skill | Class | Kind | Cooldown | Numbers |
+| --- | --- | --- | --- | --- |
+| Twin Claw | Mage | cast | 6 s to 4.2 s | x2 at 200 and 420 ms, 90% to 135% each, reach 5; fizzles with no target |
+| Blink | Mage | cast (escape) | 8 s to 5.3 s | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
+| Group Heal | Mage | charge | 15 s to 10.5 s | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 20..47 HP; heals you and every other living player inside, never monsters |
+| Double Shot | Archer | cast | 6 s to 4.2 s | x2 at 250 and 450 ms, 80% to 125% each, reach 6.5; fizzles with no target |
+| Roll Shot | Archer | cast (escape) | 8 s to 5.3 s | rolls 2.5 units away from the target (or from where you aim) in 300 ms, arrow at 120 ms for 100% to 145% |
+| Arrow Rain | Archer | charge | 14 s to 9.5 s | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 45% to 72% a volley, on the target's spot (reach 6.5) or 4 units ahead |
+| Twin Stab | Rogue | charge | 8 s to 5.3 s | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge |
+| Dodge | Rogue | cast (escape) | 2 s to 1.55 s | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
+| Fan of Knives | Rogue | cast | 9 s to 6.3 s | every monster within 2.2 to 3.1 units at 150 ms, 80% to 125% |
+| Cleave | Warrior | charge | 10 s to 7.3 s | full at 1.2 s, least 0.3 s; reach 1.8 growing to 2.8..3.52 in the Heavy attack's arc, damage 60% growing to 160%..214%, lands 150 ms after release |
+| Charge | Warrior | cast | 9 s to 6.3 s | rush up to 3.5 units in 250 ms, stopping at the first monster; it and others within 1.2 of the stop take 100% to 145%, knocked back 1.6; not an escape (no shield) |
+| Iron Wall | Warrior | cast | 20 s to 15.5 s | 30% to 39% less damage taken (never below 1) for 6 s to 8.7 s |
+
+Choices the brief didn't fix (5 Dec 2026):
+
+- Twin Claw and Double Shot with nothing in reach fizzle without spending the cooldown; Roll Shot still rolls.
+- Charge skills root you while held (as Pierce). Twin Claw, Double Shot and Cleave root you for their short cast; the others don't.
+- Hits from ranged attacks carry `from` (the shooter's spot) so phones draw the claw or arrow; Arrow Rain's spot is `spot` on the cast event, not `to`, so older phones don't draw it as a dash trail.
+- Iron Wall and Dodge state are on the room fighter (`wall`, `safe`); others see the wall from `wallUntil` and a charge's skill from `charged` on the state message (both optional, left out for beginners).
+- Ranks scale damage, heal, area, Dodge's window and Iron Wall's cut and time; distances (Roll Shot, Twin Stab, Charge, Dodge) don't, except Blink.
+- The phone predicts a class skill's cooldown, charge and movement (Blink, Dodge, Roll Shot, Twin Stab, Charge) with the same shared `jobMotion`; damage, heals and areas show on the room's word.
+
+Class weapons (`shared/plainsGear.ts`, Wilfred's sword list sells them; rare drops later): Lv. 20 Hunter bow, Shadow dagger, Knight greatsword, Sage staff (damage 30-37, 120 coins); Lv. 30 Ranger bow, Phantom dagger, Champion greatsword, Archmage staff (38-46, 180 coins), continuing steel (18-23, 60) and the Lv. 10 apprentice weapons from the class quest branch. The avatar draws any equipped weapon by its kind (`weaponKindOf`: the gear's `job`, then `JOBS[job].weapon`), never by id, so the apprentice weapons draw too once both branches merge.
+
+VFX (`ClassFx.tsx`, Views only): claw swipes and arrow streaks on ranged hits, the heal circle and the cleave wedge on the ground while holding, a heal ring, an arrow-rain zone with falling arrows, a fan of knives, the cleave arc, an Iron Wall glow, Blink, Dodge, Roll Shot, Twin Stab and Charge trails, and a crit drawn bigger and gold with a spark. Icons are Ionicons (`skillIcons.ts`).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
