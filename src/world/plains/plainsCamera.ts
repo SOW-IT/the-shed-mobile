@@ -68,3 +68,19 @@ export const sightAround = (width: number, height: number, cell: { x: number; z:
 
 export const inSight = (sight: Sight, at: { x: number; z: number }, reach: number, tall: number) =>
   at.x > sight.minX - reach && at.x < sight.maxX + reach && at.z > sight.minZ - reach / TILT && at.z < sight.maxZ + (tall * RISE) / TILT;
+
+type ScreenSpot = { x: number; y: number };
+
+/**
+ * A ground lane `radius` wide each side of the segment from `a` to `b` (both projected), as a rotated rounded box on
+ * screen: the ground squashes by TILT front to back, so the lane's thickness and its end caps follow the screen
+ * direction of the lane (CodeRabbit on #787). `long` is the box's length, end caps included.
+ */
+export const laneOnScreen = (a: ScreenSpot, b: ScreenSpot, radius: number, k: number) => {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const ux = length ? (b.x - a.x) / length : 0;
+  const uy = length ? (b.y - a.y) / length : 1;
+  const thick = 2 * radius * k * Math.hypot(uy, TILT * ux);
+  const cap = radius * k * Math.hypot(ux, TILT * uy);
+  return { long: length + 2 * cap, thick, angle: Math.atan2(b.y - a.y, b.x - a.x) };
+};

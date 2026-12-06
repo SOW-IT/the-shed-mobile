@@ -337,7 +337,8 @@ Something a monster does besides walking at you, with a 0.6 s wind-up and a red
 ring for a throw (the monkey's coconut). Whoever is still in the mark when it
 lands is hit; walking or dashing out of it dodges it. A monster making one isn't
 stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
-stomp came first and works the same way.
+stomp came first and works much the same, but with a 1.2 s wind-up, and its
+body still hurts on touch while it stomps.
 _Avoid_: attack, skill (those are yours)
 
 **Giant Snail**:

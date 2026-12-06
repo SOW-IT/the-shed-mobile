@@ -1,7 +1,7 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { MONSTERS, type Move } from "@shared/plains";
 import { plains as colours } from "../palette";
-import { depthOf, TILT, type PlainsCamera } from "./plainsCamera";
+import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 
 const COCONUT = require("../../../assets/images/plains/coconut.png") as ImageSourcePropType;
 const COCONUT_SIZE = 0.5;
@@ -37,15 +37,14 @@ export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: ke
   }
   const a = cam.project([move.from.x, 0, move.from.z]);
   const b = cam.project([move.to.x, 0, move.to.z]);
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  const thick = spec.radius * 2 * cam.k * (TILT + (1 - TILT) * Math.abs((b.x - a.x) / (length || 1)));
+  const { long, thick, angle } = laneOnScreen(a, b, spec.radius, cam.k);
   return (
     <View
       pointerEvents="none"
-      style={[styles.lane, { left: (a.x + b.x) / 2 - (length + thick) / 2, top: (a.y + b.y) / 2 - thick / 2, width: length + thick, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }] }]}
+      style={[styles.lane, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
       testID="plains-move-mark"
     >
-      <View style={{ width: (length + thick) * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.stompFill }} />
+      <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.stompFill }} />
     </View>
   );
 };

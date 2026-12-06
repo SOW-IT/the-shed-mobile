@@ -1881,13 +1881,32 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   }
 };
 
-/** Starts a move at whoever it chases: a lunge runs `reach` units their way, a throw lands where they stand. */
+/**
+ * How far along a straight line from `from` (heading `dx`, `dz`, a unit vector) you get before a tree trunk stops
+ * you, up to `reach`: a lunge stops at the first trunk in its way rather than running through it (CodeRabbit on #787).
+ */
+export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number) => {
+  let clear = reach;
+  for (const tree of TREES) {
+    const cx = tree.x - from.x;
+    const cz = tree.z - from.z;
+    const along = cx * dx + cz * dz;
+    const gap = along * along - (cx * cx + cz * cz - TREE_TRUNK * TREE_TRUNK);
+    if (along <= 0 || gap < 0) continue;
+    const enters = along - Math.sqrt(gap);
+    if (enters >= 0 && enters < clear) clear = enters;
+  }
+  return clear;
+};
+
+/** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk), a throw lands where they stand. */
 const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot) => {
   const dx = target.x - m.x;
   const dz = target.z - m.z;
   const distance = Math.hypot(dx, dz) || 1;
   m.heading = Math.atan2(dx, dz);
-  const to = spec.kind === "lunge" ? inBounds({ x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach }) : inBounds({ x: target.x, z: target.z });
+  const reach = spec.kind === "lunge" ? reachPastTrees(m, dx / distance, dz / distance, spec.reach) : 0;
+  const to = spec.kind === "lunge" ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }) : inBounds({ x: target.x, z: target.z });
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to };
   m.moving = false;
 };

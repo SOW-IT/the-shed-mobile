@@ -45,7 +45,7 @@ import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
-import { behindFor, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { behindFor, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
@@ -461,7 +461,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const flash = flashes.get(m.id);
         const hitAt = flash && flash.server === m.hitAt ? flash.local : m.hitAt + behind;
         const strike = strikes.get(m.id);
-        const placed = strike ? struck(m, strike, now) : m;
+        const placed = placedFor(m, strike, now);
         const known = hpKnown.get(m.id);
         const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
         return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind } } : {}), moving: stalled ? false : placed.moving };

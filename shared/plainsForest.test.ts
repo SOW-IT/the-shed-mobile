@@ -5,6 +5,8 @@ import {
   inMoveMark,
   maxHp,
   MONSTERS,
+  reachPastTrees,
+  TREE_TRUNK,
   MOVE_WINDUP_MS,
   newField,
   newFighter,
@@ -128,6 +130,31 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
     expect(m.z).toBeCloseTo(2);
     expect(field.fighters.target.hp).toBeLessThan(maxHp(16));
     expect(field.fighters.side.hp).toBe(maxHp(16));
+  });
+
+  test("a snake's lunge stops at a trunk in its way instead of running through it (CodeRabbit on #787)", () => {
+    // The north tree stands at (2.5, -6.8), 0.45 wide.
+    const m = monster("snake", { x: 2.5, z: -7.8 }, "target");
+    const field = fieldWith("forest3", [{ id: "target", at: { x: 2.5, z: -5.9 } }], m);
+    const spec = moveOf("snake");
+    advance(field, START + STEP_MS);
+    expect(m.move?.to.x).toBeCloseTo(2.5);
+    expect(m.move?.to.z).toBeCloseTo(-6.8 - TREE_TRUNK);
+    for (let at = START + 2 * STEP_MS; at <= START + STEP_MS + spec.windupMs + spec.flightMs; at += STEP_MS) {
+      advance(field, at);
+      expect(Math.hypot(m.x - 2.5, m.z + 6.8)).toBeGreaterThanOrEqual(TREE_TRUNK - 1e-9);
+    }
+  });
+
+  test("reachPastTrees: full reach with nothing in the way, short of the first trunk otherwise", () => {
+    expect(reachPastTrees({ x: 0, z: 0 }, 0, 1, 2)).toBe(2);
+    expect(reachPastTrees({ x: 2.5, z: -7.8 }, 0, 1, 2)).toBeCloseTo(1 - TREE_TRUNK);
+    // Heading away from the tree, or passing beside it, or stopping short of it: no change.
+    expect(reachPastTrees({ x: 2.5, z: -7.8 }, 0, -1, 2)).toBe(2);
+    expect(reachPastTrees({ x: 3.5, z: -7.8 }, 0, 1, 2)).toBe(2);
+    expect(reachPastTrees({ x: 2.5, z: -7.8 }, 0, 1, 0.4)).toBe(0.4);
+    // Starting inside a trunk (never happens: every spot goes through inBounds) doesn't stop it.
+    expect(reachPastTrees({ x: 2.5, z: -6.9 }, 0, 1, 2)).toBe(2);
   });
 
   test("a monster mid-move isn't knocked back or stunned by a hit, though the hit lands", () => {
