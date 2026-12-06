@@ -16,6 +16,7 @@ const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 8_000;
 const MAX_STEPS = 80;
 const MAX_TELEPORT_TRIES = 4;
+const LEAVE_TRY_MS = 10_000;
 const DEAD_ZONE_PX = 2;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
@@ -87,10 +88,15 @@ const walkOnto = async (page, dotId, arrived) => {
 
 const toGarden = async (page) => {
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) > 0) {
-    await page.getByTestId("plains-leave").click();
+  for (let attempt = 1; (await page.getByTestId("plains-me").count()) > 0; attempt++) {
+    if ((await page.getByTestId("plains-leave-garden").count()) === 0) await page.getByTestId("plains-leave").click();
     await page.getByTestId("plains-leave-garden").click();
-    await page.getByTestId("world-me").waitFor({ state: "attached" });
+    const last = attempt === MAX_TELEPORT_TRIES;
+    try {
+      await page.getByTestId("world-me").waitFor({ state: "attached", timeout: last ? TIMEOUT_MS : LEAVE_TRY_MS });
+    } catch (error) {
+      if (last) throw error;
+    }
   }
 };
 
