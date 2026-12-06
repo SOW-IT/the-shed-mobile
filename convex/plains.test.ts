@@ -171,8 +171,8 @@ describe("your progress", () => {
       kills: PLAINS.plains1.maxKillsPerMinute,
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
       // 60 green snails at 3 EXP: the Lv. 1 bar (92) and 88 into Lv. 2's.
-      level: 2,
-      exp: 88,
+      level: 3,
+      exp: 29,
     });
   });
 
@@ -971,7 +971,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
     expect(claimed).toMatchObject({ coins: 25, expGained: questExp("pinch-and-oink") });
-    expect(questExp("pinch-and-oink")).toBe(1346);
+    expect(questExp("pinch-and-oink")).toBe(1010);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 25);
   });
 
@@ -1028,6 +1028,11 @@ describe("Convex budget in the Plains", () => {
     let pending: Pending = NOTHING_PENDING;
     let lastSaveAt = start;
     let batch = 0;
+    const STUCK_MS = 4000;
+    const DETOUR_MS = 1500;
+    let closest = Infinity;
+    let closerAt = start;
+    let detourUntil = 0;
     let level = 1;
     let exp = 0;
     const tick = STEP_MS;
@@ -1037,7 +1042,16 @@ describe("Convex budget in the Plains", () => {
       const target = nearest(field);
       const gap = target ? Math.hypot(target.x - me.x, target.z - me.z) : 0;
       if (me.hp < 24) askDrink(field, "me", "red-potion");
-      const stopAt = target && gap > 1.4 ? { x: target.x + ((me.x - target.x) / gap) * 1.2, z: target.z + ((me.z - target.z) / gap) * 1.2 } : null;
+      if (gap <= 1.4 || gap < closest - 0.05) {
+        closest = gap <= 1.4 ? Infinity : gap;
+        closerAt = at;
+      }
+      if (at - closerAt > STUCK_MS) {
+        detourUntil = at + DETOUR_MS;
+        closest = Infinity;
+        closerAt = at;
+      }
+      const stopAt = at < detourUntil ? { x: 0, z: 0 } : target && gap > 1.4 ? { x: target.x + ((me.x - target.x) / gap) * 1.2, z: target.z + ((me.z - target.z) / gap) * 1.2 } : null;
       if (target && !stopAt) me.heading = Math.atan2(target.x - me.x, target.z - me.z);
       me.input = { stick: null, walkTo: stopAt, attack: !stopAt };
       pending = pendingAfter(pending, advance(field, at), "me");

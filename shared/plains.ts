@@ -195,10 +195,10 @@ export const MOVE_WINDUP_MS = 600;
  * no bonus or penalty for the player's level). 3 at Lv. 1, about 23% more a level (rounded) to 20 at Lv. 10, then
  * 10% more a level. Every monster in MONSTERS takes its EXP from this, the Giant Snail included.
  */
-const MONSTER_EXP_AT_1 = 3;
-const MONSTER_EXP_AT_10 = 20;
+const MONSTER_EXP_AT_1 = 3.75;
+const MONSTER_EXP_AT_10 = 25;
 const MONSTER_EXP_LATE_GROWTH = 1.1;
-const GIANT_SNAIL_EXP = 150;
+const GIANT_SNAIL_EXP = 188;
 export const monsterExp = (level: number) =>
   Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
 
@@ -2366,12 +2366,13 @@ export const questLevel = (map: PlainsMap) => {
   const [low, high] = PLAINS[map].recommended;
   return Math.floor((low + (high ?? low)) / 2);
 };
-const SHARE_HIGH = 0.5;
-const SHARE_LOW = 0.25;
+const SHARE_EARLY = 0.5;
+const SHARE_HIGH = 0.375;
+const SHARE_LOW = 0.1875;
 const EASE_FROM = 10;
 const EASE_TO = 25;
 export const questBarShare = (level: number) =>
-  level <= EASE_FROM ? SHARE_HIGH : level >= EASE_TO ? SHARE_LOW : SHARE_HIGH - ((SHARE_HIGH - SHARE_LOW) * (level - EASE_FROM)) / (EASE_TO - EASE_FROM);
+  level < EASE_FROM ? SHARE_EARLY : level >= EASE_TO ? SHARE_LOW : SHARE_HIGH - ((SHARE_HIGH - SHARE_LOW) * (level - EASE_FROM)) / (EASE_TO - EASE_FROM);
 const NEXT_QUEST = 1.2;
 const questStep = (id: QuestId): number => {
   const before = questBefore(id);

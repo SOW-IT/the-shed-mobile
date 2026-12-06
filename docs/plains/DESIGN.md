@@ -1378,6 +1378,17 @@ Built from the plan in `docs/plains/plans/beaches.md` (draft #794) on top of the
 - **Tests**: `shared/plainsBeach.test.ts` (maps, gate, trees, levels, monsters, spawns, gaits, quests, spoils, claims, room paths); updated `shared/plains.test.ts`, `shared/world.test.ts`, `shared/plainsPace.test.ts`, `convex/plains.test.ts` (branch gate walk at Lv. 6, teleports from Lv. 13 and 15, Pinch and oink pays 25 coins and 1,346 EXP), `convex/world.test.ts`, `src/world/plains/hudLayout.test.ts`. Web check `plains-beach` (seeded Lv. 15 Warrior, person 29): the World map on a 667x375 window, The Plains 3's branch gate walked by the minimap's dots into The Beach 1, "You are here" on The Beach 1, and a teleport from the Garden to The Beach 2.
 - **Schema**: none.
 
+## Monster and quest EXP rebalance (7 Dec 2026, `feat/plains-exp-rebalance`)
+
+Daniel, 7 Dec: "make mobs give more exp and quests give less, currently quests give like most of a lvl and around 50x what a mob gives, maybe reduce it to around 30x a mob, but make each mob give a bit more exp overall so it becomes around 40x overall (125%)".
+
+- **Monsters give 25% more** (`monsterExp`): 4 at Lv. 1 (was 3) and 25 at Lv. 10 (was 20), the same curve. Green snail 4, blue snail 6, red snail 9, stump 13, mushroom 20, slime 28, horned mushroom 30, crab 33, blue slime 37, pig 37, ribboned pig 40, monkey 44, lobster 44, snake 54. The Giant Snail pays 188 (was 150).
+- **Quests from Lv. 10 maps pay 25% less** (`questBarShare`): three eighths of the bar at Lv. 10 (was a half) easing to three sixteenths at Lv. 25 (was a quarter). The Forest 1 799 / 959 / 1,150, The Forest 2 and The Beach 1 1,010 / 1,212 / 1,454, The Forest 3 1,261 / 1,513 / 1,816, The Beach 2 1,173 / 1,408 / 1,689. A first quest is now 26 to 35 times its map's average kill (was 45 to 59), about 36 times the old kill.
+- **The Plains 1 to 3 quests are unchanged** (still a half of the bar below Lv. 10, and The Plains 3's 200 / 240 / 288 from 6 Dec): they were already 15 to 23 times a kill, and the same cut would have taken them to 11 to 14 times. `classQuestExp()` is unchanged.
+- **Pace**, hunting only: Lv. 1 2.4 minutes (was 3.2), Lv. 10 14 (was 18), Lv. 1 to 10 53 minutes (was 65), Lv. 10 to 30 9.8 hours (was 12.3).
+- **Claim ceilings** follow each map's best kill, so they rose with it; Convex deploys before the room and a higher ceiling needs no `LEGACY_EXP_PER_KILL` entry.
+- **Tests**: the Convex budget test's bot got stuck against an edge tree with the new kill timings (bot and snail pinned at the top edge); it now walks back towards the middle for 1.5 s when it hasn't closed in for 4 s. The beginner replay starts at 88 EXP (was 89) so it levels to exactly 0 EXP as before, with the kill now worth 4.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
