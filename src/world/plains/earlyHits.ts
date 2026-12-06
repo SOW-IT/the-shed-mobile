@@ -10,7 +10,9 @@ type Split = { shown: FieldEvent[]; held: FieldEvent[]; waits: Unlanded };
 
 export const leadFor = (roundTrip: number) => Math.round(roundTrip + LEAD_MARGIN_MS);
 
-export const leadTrip = (roundTrips: readonly number[], fallback: number) => (roundTrips.length === 0 ? fallback : [...roundTrips].sort((a, b) => a - b)[Math.floor((roundTrips.length * 3) / 4)]);
+export const leadTrip = (roundTrips: readonly number[], fallback: number) => (roundTrips.length === 0 ? fallback : [...roundTrips].sort((a, b) => a - b)[Math.floor(((roundTrips.length - 1) * 3) / 4)]);
+
+export const leadOf = (roundTrips: readonly number[], fallback: number, rewind: number) => Math.min(leadFor(leadTrip(roundTrips, fallback)), rewind);
 
 const holdWith = (events: readonly FieldEvent[], me: string, picked: (event: FieldEvent) => boolean) => {
   const shown: FieldEvent[] = [];
