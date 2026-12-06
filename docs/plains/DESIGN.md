@@ -1228,7 +1228,7 @@ Daniel, 6 Dec 2026: "for the skills, don't add numbers in the middle that show t
 - **Screen readers**: the ring reads "Dash, ready" or "Dash, cooling down"; an empty slot is still "Empty skill slot". No announcement when a skill comes back, and the ring isn't marked disabled while cooling.
 - **The potion slot**: its icon fades to 35% during the 0.5 s drink gap as well as its border dulling. No flash.
 - **No haptic** (Q100).
-- **Web check**: `plains-skill-ready` takes the classed Archer into The Plains 1, presses Q (Double Shot) and checks the ring reads "Double Shot, cooling down" with its icon at 35%, the sweep and no digits, then waits for "Double Shot, ready" with the halo showing and the icon back at full strength, and for the halo and gold border to settle.
+- **Web check**: `plains-skill-ready` takes the classed Archer into The Plains 1, presses Q (Double Shot) and checks the ring reads "Double Shot, cooling down" with its icon at 35%, the sweep and no digits, then waits for "Double Shot, ready" with the halo showing and the icon back at full strength, and for the halo and gold border to settle. A second page with Reduce Motion checks the icon fades at once, then that the ring turns gold with no halo when ready. The still flash's timer passes `ReduceMotion.Never`, or Reanimated would skip it under the system setting and nothing would light up.
 
 ## Next agent: start here
 

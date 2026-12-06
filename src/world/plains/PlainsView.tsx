@@ -655,7 +655,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         const skill = slots[slot] ?? null;
         return (
           <SkillRing
-            key={spot.key}
+            key={`${spot.key}-${skill ?? "empty"}`}
             spotKey={spot.key}
             skill={skill}
             frames={frames}
@@ -816,7 +816,7 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccess
     (view) => ({ cooling: skill !== null && view !== null && skillLevel(view, skill) >= 1 && cooldownLeft(view.skills.readyAt[skill], view.now) > 0, rejoins: view?.skills.rejoins ?? 0 }),
     sameEntries
   );
-  const { flash, fade } = useReadyFlash(state.cooling, skill, state.rejoins, still);
+  const { flash, fade } = useReadyFlash(state.cooling, state.rejoins, still);
   return (
     <GestureDetector gesture={gesture}>
       <View

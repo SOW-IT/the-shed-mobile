@@ -107,6 +107,38 @@ try {
   console.log(`rest: ${JSON.stringify(rest)}`);
   await page.screenshot({ path: `${OUT}/plains-skill-rest.png` });
   await expect(page, "the sweep is gone once ready", !rest.sweep);
+  await page.close();
+
+  const still = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: "reduce" })).newPage();
+  still.setDefaultTimeout(TIMEOUT_MS);
+  await still.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await still.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await still.goto(`${BASE}/world`);
+  await still.getByTestId("plains-me").waitFor({ state: "attached" });
+  await still.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await still.waitForFunction((ring) => document.querySelector(`[data-testid="${ring}"]`)?.getAttribute("aria-label") === "Double Shot, ready", RING);
+  await still.keyboard.down("q");
+  await still.keyboard.up("q");
+  await still.waitForFunction((ring) => document.querySelector(`[data-testid="${ring}"]`)?.getAttribute("aria-label") === "Double Shot, cooling down", RING);
+  const stillCooling = await still.evaluate(ringState, RING);
+  console.log(`reduce motion, cooling: ${JSON.stringify(stillCooling)}`);
+  await expect(still, `with Reduce Motion the icon fades at once (got ${stillCooling.icon})`, stillCooling.icon !== null && Math.abs(stillCooling.icon - 0.35) < 0.02);
+  await still.waitForFunction(
+    (ring) => {
+      const box = document.querySelector(`[data-testid="${ring}"]`);
+      const border = box?.querySelector('[data-testid="plains-skill-ready-border"]');
+      return box?.getAttribute("aria-label") === "Double Shot, ready" && border !== null && border !== undefined && Number(getComputedStyle(border).opacity) === 1;
+    },
+    RING
+  );
+  await still.screenshot({ path: `${OUT}/plains-skill-flash-still.png` });
+  const stillFlash = await still.evaluate(ringState, RING);
+  console.log(`reduce motion, flash: ${JSON.stringify(stillFlash)}`);
+  await expect(still, "with Reduce Motion there's no halo", stillFlash.halo === null);
+  await still.waitForFunction((ring) => {
+    const border = document.querySelector(`[data-testid="${ring}"] [data-testid="plains-skill-ready-border"]`);
+    return border && Number(getComputedStyle(border).opacity) === 0;
+  }, RING);
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
@@ -116,5 +148,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains skill ready: a ring fades with its sweep and no seconds while cooling, then lights up with a halo when ready." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains skill ready: a ring fades with its sweep and no seconds while cooling, then lights up with a halo when ready, or only a gold border with Reduce Motion." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
