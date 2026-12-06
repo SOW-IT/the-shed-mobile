@@ -15,7 +15,10 @@ export const useReadyFlash = (cooling: boolean, rejoins: number, still: boolean)
     const was = last.current;
     last.current = { cooling, rejoins };
     if (cooling) {
-      if (!was.cooling) fade.value = still ? COOLING_ICON_OPACITY : withTiming(COOLING_ICON_OPACITY, { duration: FADE_MS });
+      if (was.cooling) return;
+      cancelAnimation(flash);
+      flash.value = 1;
+      fade.value = still ? COOLING_ICON_OPACITY : withTiming(COOLING_ICON_OPACITY, { duration: FADE_MS, reduceMotion: ReduceMotion.Never });
       return;
     }
     if (!was.cooling) return;
