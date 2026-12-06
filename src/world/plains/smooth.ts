@@ -1,4 +1,4 @@
-import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, slideStep, STEP_MS, type Push } from "../../../shared/plains";
+import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, slideStep, STEP_MS, type PlainsMap, type Push } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
@@ -119,11 +119,11 @@ export const startStrike = (
   settle: push.wait + KNOCK_MS + STEP_MS,
 });
 
-export const stepStrike = (strike: Strike, seen: { x: number; z: number } | undefined, shownAt: number, now: number, dt: number): Strike | null => {
+export const stepStrike = (strike: Strike, seen: { x: number; z: number } | undefined, shownAt: number, now: number, dt: number, map: PlainsMap): Strike | null => {
   if (!seen) return null;
   let next = strike;
   if (next.push) {
-    const slid = slideStep(next, next.push, dt);
+    const slid = slideStep(next, next.push, dt, map);
     next = { ...next, x: slid.at.x, z: slid.at.z, push: slid.push };
   }
   if (next.release) return now - next.release.at >= BLEND_MS ? null : next;

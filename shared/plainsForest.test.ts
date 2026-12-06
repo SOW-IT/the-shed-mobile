@@ -2,10 +2,12 @@ import { describe, expect, test } from "vitest";
 import {
   addFighter,
   advance,
+  inBounds,
   inMoveMark,
   maxHp,
   MONSTERS,
   reachPastTrees,
+  treesOf,
   TREE_TRUNK,
   MOVE_WINDUP_MS,
   newField,
@@ -133,28 +135,66 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
   });
 
   test("a snake's lunge stops at a trunk in its way instead of running through it (CodeRabbit on #787)", () => {
-    // The north tree stands at (2.5, -6.8), 0.45 wide.
-    const m = monster("snake", { x: 2.5, z: -7.8 }, "target");
-    const field = fieldWith("forest3", [{ id: "target", at: { x: 2.5, z: -5.9 } }], m);
+    const tree = treesOf("forest3")[22];
+    const m = monster("snake", { x: tree.x, z: tree.z - 1 }, "target");
+    const field = fieldWith("forest3", [{ id: "target", at: { x: tree.x, z: tree.z + 0.9 } }], m);
     const spec = moveOf("snake");
     advance(field, START + STEP_MS);
-    expect(m.move?.to.x).toBeCloseTo(2.5);
-    expect(m.move?.to.z).toBeCloseTo(-6.8 - TREE_TRUNK);
+    expect(m.move?.to.x).toBeCloseTo(tree.x);
+    expect(m.move?.to.z).toBeCloseTo(tree.z - TREE_TRUNK);
     for (let at = START + 2 * STEP_MS; at <= START + STEP_MS + spec.windupMs + spec.flightMs; at += STEP_MS) {
       advance(field, at);
-      expect(Math.hypot(m.x - 2.5, m.z + 6.8)).toBeGreaterThanOrEqual(TREE_TRUNK - 1e-9);
+      expect(Math.hypot(m.x - tree.x, m.z - tree.z)).toBeGreaterThanOrEqual(TREE_TRUNK - 1e-9);
     }
   });
 
+  test("a snake by the edge lunges straight at you and stops at the edge, rather than sliding along it (CodeRabbit on #798)", () => {
+    const from = { x: 2, z: -8.7 };
+    const at = { x: 3.5, z: -9.2 };
+    const m = monster("snake", from, "target");
+    const field = fieldWith("forest3", [{ id: "target", at }], m);
+    advance(field, START + STEP_MS);
+    const to = m.move?.to ?? from;
+    expect((to.x - from.x) * (at.z - from.z) - (to.z - from.z) * (at.x - from.x)).toBeCloseTo(0, 9);
+    expect(to.x).toBeCloseTo(at.x);
+    expect(to.z).toBeCloseTo(at.z);
+  });
+
+  test("inBounds keeps every spot inside the map and out of every trunk, even by a tree that stands over the edge (CodeRabbit on #798)", () => {
+    const edge = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 };
+    const maps = Object.keys(PLAINS) as PlainsMap[];
+    for (const map of maps) {
+      for (const tree of treesOf(map)) {
+        for (let r = 0; r < TREE_TRUNK; r += 0.05) {
+          for (let turn = 0; turn < 24; turn++) {
+            const spot = { x: tree.x + r * Math.sin((turn * Math.PI) / 12), z: tree.z + r * Math.cos((turn * Math.PI) / 12) };
+            const kept = inBounds(spot, map);
+            expect(kept.x).toBeGreaterThanOrEqual(edge.minX);
+            expect(kept.x).toBeLessThanOrEqual(edge.maxX);
+            expect(kept.z).toBeGreaterThanOrEqual(edge.minZ);
+            expect(kept.z).toBeLessThanOrEqual(edge.maxZ);
+            for (const other of treesOf(map)) expect(Math.hypot(kept.x - other.x, kept.z - other.z)).toBeGreaterThanOrEqual(TREE_TRUNK - 1e-9);
+          }
+        }
+      }
+    }
+    const tree = treesOf("plains1").find((t) => t.x === 11.1 && t.z === 2.5);
+    expect(tree).toBeDefined();
+    const kept = inBounds({ x: 11.3, z: 2.5 }, "plains1");
+    expect(kept.x).toBe(edge.maxX);
+    expect(Math.hypot(kept.x - 11.1, kept.z - 2.5)).toBeCloseTo(TREE_TRUNK);
+  });
+
   test("reachPastTrees: full reach with nothing in the way, short of the first trunk otherwise", () => {
-    expect(reachPastTrees({ x: 0, z: 0 }, 0, 1, 2)).toBe(2);
-    expect(reachPastTrees({ x: 2.5, z: -7.8 }, 0, 1, 2)).toBeCloseTo(1 - TREE_TRUNK);
-    // Heading away from the tree, or passing beside it, or stopping short of it: no change.
-    expect(reachPastTrees({ x: 2.5, z: -7.8 }, 0, -1, 2)).toBe(2);
-    expect(reachPastTrees({ x: 3.5, z: -7.8 }, 0, 1, 2)).toBe(2);
-    expect(reachPastTrees({ x: 2.5, z: -7.8 }, 0, 1, 0.4)).toBe(0.4);
-    // Starting inside a trunk (never happens: every spot goes through inBounds) doesn't stop it.
-    expect(reachPastTrees({ x: 2.5, z: -6.9 }, 0, 1, 2)).toBe(2);
+    const tree = treesOf("forest3")[22];
+    const below = { x: tree.x, z: tree.z - 1 };
+    expect(reachPastTrees({ x: 0, z: 0 }, 0, 1, 2, "forest3")).toBe(2);
+    expect(reachPastTrees(below, 0, 1, 2, "forest3")).toBeCloseTo(1 - TREE_TRUNK);
+    expect(reachPastTrees(below, 0, 1, 2, "plains1")).toBe(2);
+    expect(reachPastTrees({ x: tree.x, z: tree.z + 1 }, 0, 1, 2, "forest3")).toBe(2);
+    expect(reachPastTrees({ x: tree.x + 1, z: tree.z - 1 }, 0, 1, 2, "forest3")).toBe(2);
+    expect(reachPastTrees(below, 0, 1, 0.4, "forest3")).toBe(0.4);
+    expect(reachPastTrees({ x: tree.x, z: tree.z - 0.1 }, 0, 1, 2, "forest3")).toBe(2);
   });
 
   test("a monster mid-move isn't knocked back or stunned by a hit, though the hit lands", () => {

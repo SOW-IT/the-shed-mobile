@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
+import { compareImages } from "../../lib/imageDiff.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -99,8 +100,10 @@ const scene = async (page, move) => {
   return page.screenshot({ clip: { x: box.x + BOX_EDGE, y: box.y + BOX_EDGE, width: box.width - 2 * BOX_EDGE, height: box.height - 2 * BOX_EDGE } });
 };
 
+const sameScene = (before, after) => compareImages(before, after).changed === 0;
+
 const drawnUnlike = async (page, move, before) => {
-  for (let tries = 0; tries < FRAME_TRIES; tries++) if (!(await scene(page, move)).equals(before)) return true;
+  for (let tries = 0; tries < FRAME_TRIES; tries++) if (!sameScene(before, await scene(page, move))) return true;
   return false;
 };
 
@@ -133,8 +136,8 @@ try {
   expect(`Roll Shot stopped being the row playing within ${STEP_MS} ms (${await playingRows(page)})`, (await playingRows(page)).join() === "rollshot");
   expect(`the Roll Shot preview didn't move in ${STEP_MS} ms`, await drawnUnlike(page, "rollshot", rollshotBefore));
   const basicAfter = await scene(page, "basic");
-  expect("the Basic preview moved while Roll Shot played", basicAfter.equals(basicBefore));
-  if (!basicAfter.equals(basicBefore)) for (const [name, shot] of Object.entries({ before: basicBefore, after: basicAfter })) writeFileSync(`${OUT}/plains-class-moves-basic-${name}.png`, shot);
+  expect("the Basic preview moved while Roll Shot played", sameScene(basicBefore, basicAfter));
+  if (!sameScene(basicBefore, basicAfter)) for (const [name, shot] of Object.entries({ before: basicBefore, after: basicAfter })) writeFileSync(`${OUT}/plains-class-moves-basic-${name}.png`, shot);
   writeFileSync(`${OUT}/plains-class-moves-rollshot-2.png`, await scene(page, "rollshot"));
   await card.screenshot({ path: `${OUT}/plains-class-moves-rollshot-card.png` });
   await page.clock.resume();

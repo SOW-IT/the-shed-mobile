@@ -25,6 +25,7 @@ import {
   POKED_GAP_MS,
   arrivalSpot,
   canTravel,
+  canTeleport,
   listedPlace,
   clearSpot,
   coversPadLabel,
@@ -841,7 +842,7 @@ export const sit = mutation({
 const done = v.union(v.object({ ok: v.literal(true), serverNow: v.number() }), turnedAway);
 
 export const travel = mutation({
-  args: { to: v.string(), invite: v.optional(v.string()), door: v.optional(v.boolean()) },
+  args: { to: v.string(), invite: v.optional(v.string()), door: v.optional(v.boolean()), teleport: v.optional(v.boolean()) },
   returns: v.union(
     v.object({
       ok: v.literal(true),
@@ -860,7 +861,9 @@ export const travel = mutation({
     const now = Date.now();
     const from = placeOf(member);
     const homeExit = from === HOME ? await homeBackTo(ctx, email) : WORLD_PLACE;
-    if (!canTravel(from, to, homeExit)) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
+    const byPad = canTravel(from, to, homeExit);
+    const teleport = from !== to && (args.teleport === true || (!byPad && canTeleport(from, to)));
+    if (teleport ? !canTeleport(from, to) : !byPad) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
     const here = (await ctx.db.get("worldRooms", member.roomId))!;
     let owner: string | undefined;
     if (isPrivatePlace(to)) {
@@ -891,7 +894,7 @@ export const travel = mutation({
       };
     }
     // A map above your level is shut to you, from anywhere (world map, portal, any trip); being in one already is fine.
-    if (isPlainsMap(to)) {
+    if (teleport && isPlainsMap(to)) {
       const profile = await profileOf(ctx, email);
       if (tooLowFor(profile ? settledProgress(profile).level : 1, to)) throw new ConvexError(tooLowNotice(to));
     }

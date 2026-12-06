@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import type { MonsterKind, PlainsMap, SpoilId } from "@shared/plains";
+import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
 
 type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number };
 
@@ -96,4 +96,13 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   forest1: require("../../../assets/images/plains/field-forest-1.jpg") as ImageSourcePropType,
   forest2: require("../../../assets/images/plains/field-forest-2.jpg") as ImageSourcePropType,
   forest3: require("../../../assets/images/plains/field-forest-3.jpg") as ImageSourcePropType,
+};
+
+type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };
+
+export const TREE_ART: Record<TreeKind, TreeArt> = {
+  round: { source: require("../../../assets/images/plains/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
+  autumn: { source: require("../../../assets/images/plains/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
+  pine: { source: require("../../../assets/images/plains/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
+  palm: { source: require("../../../assets/images/plains/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
 };
