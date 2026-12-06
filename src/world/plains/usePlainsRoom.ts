@@ -44,7 +44,7 @@ import {
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
 import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
-import { addGuess, answeredAhead, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
+import { addGuess, answeredAhead, notStruck, ownsStrike, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -205,6 +205,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let strikes = new Map<number, Strike>();
     let guesses: Guess[] = [];
     let pending: Pending[] = [];
+    // Which guess set each snail's strike: an older guess on the same snail mustn't confirm or undo a newer one's.
+    let owners = new Map<number, Guess>();
+    // The Heavy attack (its cast time) whose result the room already showed before the phone's hit frame.
+    let heavyShown: number | null = null;
     // When each swing of yours passed its impact frame with no word from the room yet.
     let awaiting: number[] = [];
     // When the room's word on a swing of yours came before the phone's impact frame for it.
@@ -299,13 +303,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (stale) return;
         const target = lastShown.get(monster);
         if (target && aimFrom) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
+        owners.delete(monster);
       };
       /** True when this hit was guessed: it keeps the knockback already shown, now confirmed. */
       const confirm = (monster: number, skill: CastSkill | null) => {
         const guess = guesses.find((g) => g.monster === monster && g.skill === skill);
         if (!guess) return false;
         guesses = guesses.filter((g) => g !== guess);
-        if (stale) return true;
+        if (stale || !ownsStrike(owners, guess)) return true;
         const strike = strikes.get(monster);
         if (strike) strikes.set(monster, { ...strike, ackAt: stamp });
         flashes.set(monster, { server: stamp, local: strike?.at ?? now, at: local });
@@ -313,6 +318,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       };
       const unpush = (wrong: readonly Guess[]) => {
         for (const guess of wrong) {
+          if (!ownsStrike(owners, guess)) continue;
+          owners.delete(guess.monster);
           const strike = strikes.get(guess.monster);
           if (strike && strike.ackAt === null) strikes.set(guess.monster, { ...strike, expires: 0 });
         }
@@ -320,6 +327,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       };
       // The swing the room's word in these events answers (its impact frame here); undefined if it came first.
       let answered: number | undefined | null = null;
+      // The snails each of your skills struck in these events: its other guesses were wrong (CodeRabbit on #788).
+      const struckBy = new Map<CastSkill, Set<number>>();
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
       for (const event of events) {
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
@@ -330,6 +339,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const target = lastShown.get(event.monster);
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || event.skill === "twinstab" || event.skill === "rush";
+          struckBy.set(event.skill, (struckBy.get(event.skill) ?? new Set()).add(event.monster));
+          if (event.skill === "heavy" && localCast?.skill === "heavy" && !localCast.landed) heavyShown = localCast.at;
           if (confirm(event.monster, event.skill)) continue;
           pending = pending.filter((p) => p.monster !== event.monster || p.skill !== event.skill);
           if (!target || !aimFrom) land(event.monster);
@@ -355,9 +366,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const strike = strikes.get(event.monster);
           if (strike) midKnock.set(event.monster, { x: strike.x, z: strike.z, to: pushEnd(strike, strike.push), wait: strike.push?.wait ?? 0 });
           strikes.delete(event.monster);
+          owners.delete(event.monster);
           hpKnown.delete(event.monster);
           hitShown.delete(event.monster);
         }
+      }
+      for (const event of events) if (event.kind === "cast" && event.fighter === me && event.skill === "pierce" && event.target !== undefined) struckBy.set("pierce", new Set(event.target === null ? [] : [event.target]));
+      for (const [skill, struck] of struckBy) {
+        unpush(notStruck(guesses, skill, struck));
+        const missed = notStruck(pending, skill, struck);
+        pending = pending.filter((p) => !missed.includes(p));
       }
       if (answered !== null) {
         unpush(ruledOut(guesses, answered));
@@ -546,7 +564,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
       const guess = (skill: CastSkill | null, target: SeenMonster, push: Push, at = local) => {
-        guesses = addGuess(guesses, { at, monster: target.id, skill });
+        const made = { at, monster: target.id, skill };
+        guesses = addGuess(guesses, made);
+        owners.set(target.id, made);
         strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
       };
       // While the room is quiet no cast starts, and a charge you let go of is dropped, not thrust.
@@ -628,7 +648,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) {
         localCast = { ...localCast, landed: true };
         const cast = localCast;
-        if (cast.skill === "heavy") for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) guess("heavy", target, knockFor(me, target, cast.heading, castKnockback("heavy"), HIT_STOP_MS));
+        // An early result the room already showed for this Heavy attack is its knockback: nothing to guess (CodeRabbit on #788).
+        if (cast.skill === "heavy" && heavyShown !== cast.at) for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) guess("heavy", target, knockFor(me, target, cast.heading, castKnockback("heavy"), HIT_STOP_MS));
       }
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const swingStart = localSwing.at;
@@ -836,6 +857,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         strikes = new Map();
         guesses = [];
         pending = [];
+        owners = new Map();
+        heavyShown = null;
         awaiting = [];
         wordAhead = null;
         gone = new Map();

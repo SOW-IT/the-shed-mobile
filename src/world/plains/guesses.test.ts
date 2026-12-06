@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addGuess, answeredAhead, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
+import { addGuess, answeredAhead, notStruck, ownsStrike, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
 
 const g = (at: number, monster: number, skill: Guess["skill"] = null): Guess => ({ at, monster, skill });
 
@@ -38,5 +38,21 @@ describe("knockback the phone shows before the room's word", () => {
     const pending = [p(1160, 1000, 1), p(2160, 2000, 1), p(1300, null, 2, "pierce")];
     expect(pendingAfter(pending, 1000)).toEqual([p(2160, 2000, 1), p(1300, null, 2, "pierce")]);
     expect(pendingAfter(pending, undefined)).toEqual([p(1300, null, 2, "pierce")]);
+  });
+
+  test("a skill's result rules out that skill's guesses on snails it didn't strike, and nothing of other attacks", () => {
+    const guesses = [g(100, 1, "heavy"), g(100, 2, "heavy"), g(90, 3), g(80, 3, "pierce")];
+    expect(notStruck(guesses, "heavy", new Set([2]))).toEqual([g(100, 1, "heavy")]);
+    expect(notStruck([p(1300, null, 4, "pierce"), p(1160, 1000, 4)], "pierce", new Set())).toEqual([p(1300, null, 4, "pierce")]);
+    expect(notStruck([p(1300, null, 4, "pierce")], "pierce", new Set([4]))).toEqual([]);
+  });
+
+  test("a snail's strike belongs to the guess that set it last, not an older guess on the same snail", () => {
+    const swing = g(100, 1);
+    const heavy = g(150, 1, "heavy");
+    const owners = new Map([[1, heavy]]);
+    expect(ownsStrike(owners, heavy)).toBe(true);
+    expect(ownsStrike(owners, swing)).toBe(false);
+    expect(ownsStrike(new Map(), swing)).toBe(false);
   });
 });

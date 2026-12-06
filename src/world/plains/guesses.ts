@@ -32,3 +32,13 @@ export const splitDue = (pending: readonly Pending[], local: number) => ({ due: 
 
 /** The pending basic-attack guesses the room's word on a swing leaves to land: those of later swings. The word's own swing is already shown, hit or miss. */
 export const pendingAfter = (pending: readonly Pending[], answered: number | undefined) => pending.filter((p) => p.swing === null || (answered !== undefined && p.swing > answered));
+
+/**
+ * The guesses (or pending ones) for `skill` that the room's result leaves out: it struck only `struck` (CodeRabbit
+ * on #788). A Heavy attack's hits, Pierce's hit, or Pierce's cast naming its target (none: nothing in reach).
+ */
+export const notStruck = <T extends { monster: number; skill: CastSkill | null }>(list: readonly T[], skill: CastSkill, struck: ReadonlySet<number>): T[] =>
+  list.filter((g) => g.skill === skill && !struck.has(g.monster));
+
+/** Whether the snail's strike is still this guess's: a later guess (Heavy after a swing) or the room's hit replaces it (CodeRabbit on #788). */
+export const ownsStrike = (owners: ReadonlyMap<number, Guess>, guess: Guess) => owners.get(guess.monster) === guess;
