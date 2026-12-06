@@ -129,6 +129,11 @@ Greptile reviews), so check that yourself.
    minutes when the notice has no number. Wait until then in real time,
    using one scheduled wakeup or a single sleep (never a poll every few
    seconds). Then comment `@coderabbitai review` and continue from step 2.
+   A Greptile review covers a big PR as well (AGENTS.md, Greptile reviews), and
+   isn't rate limited: when the wait is long, ask Greptile instead of waiting.
+   #801 waited an hour on a rate-limited CodeRabbit before Greptile was asked
+   and found the PR's one real bug. When the orchestrator runs the agents, it
+   is the one that asks; an agent says it is ready for review and waits.
 
 Stop after two honest attempts at the same failure. Write the blocker at the
 top of the report and hand over. Don't keep pushing guesses.
