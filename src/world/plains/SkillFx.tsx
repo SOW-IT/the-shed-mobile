@@ -1,8 +1,8 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plains";
 import { flatQuad } from "../Shapes";
-import { hud, plains as colours } from "../palette";
+import { plains as colours } from "../palette";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import { blinkOf, trailMoveMs, wakeOf } from "./trailWake";
 import type { TrailSkill } from "./usePlainsRoom";
@@ -206,7 +206,7 @@ export const PierceAim = ({ cam, at, heading, since, now, fullMs = PIERCE_CHARGE
   );
 };
 
-export const CooldownPie = ({ size, share, seconds }: { size: number; share: number; seconds: number | null }) => {
+export const CooldownPie = ({ size, share }: { size: number; share: number }) => {
   const turn = 360 * Math.min(1, Math.max(0, share));
   const half = size / 2;
   const disc = { width: half, height: size, backgroundColor: colours.cooldown };
@@ -222,7 +222,6 @@ export const CooldownPie = ({ size, share, seconds }: { size: number; share: num
           <View style={[disc, { marginLeft: half, borderTopRightRadius: half, borderBottomRightRadius: half }]} />
         </View>
       </View>
-      {seconds === null ? null : <Text style={styles.seconds}>{seconds}</Text>}
     </View>
   );
 };
@@ -237,5 +236,4 @@ const styles = StyleSheet.create({
   spark: { position: "absolute", backgroundColor: colours.portalCore },
   charge: { position: "absolute", borderColor: colours.charge, backgroundColor: colours.burstGlow },
   pie: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  seconds: { color: hud.card, fontSize: 13, fontWeight: "900" },
 });
