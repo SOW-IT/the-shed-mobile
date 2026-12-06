@@ -269,6 +269,15 @@ is a broken check. Verify treats it as one:
   game) fails its own second run. `--check <a,b>` narrows a run to some of
   the planned areas' checks, so measuring one check stays short. A new or
   changed check passes `--repeat 3` before it counts as verified.
+- When a check fails on a PR, find out whose it is before fixing anything.
+  Run it together with the checks that share its backend
+  (`--check a,b,c --repeat n`) on the branch and on `main`, and compare the
+  failure rates: #798's red Verify web came from #800's `plains-player-hp`,
+  which failed 10 of 40 runs on `main`. Open the screenshot of the run
+  before the failing one, since a check can fail on what the previous run
+  left behind. Three passes say little about a check in a live room with
+  random monsters: one that fails 1 run in 4 passes three in a row about
+  four times in ten, so measure such a check over many runs.
 - A pass that takes 80% or more of the 300 s limit is named in the summary
   as near the limit: the next slow run times it out (backyard-chat on iOS
   ran 287 to 294 s on 28 Nov). A check that hits the limit says it timed out.

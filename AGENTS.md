@@ -36,7 +36,10 @@ rule on that line with a reason after `--`. Hits older than a rule sit in
 `scripts/lib/eslintSuppressions.test.mjs`.
 
 Review (CodeRabbit, Greptile, you on someone else's diff) applies
-`CODING_STANDARDS.md`: the judgement calls no check can make.
+`CODING_STANDARDS.md`: the judgement calls no check can make. Apply its
+"Checks that can't pass by accident" to your own new or changed verify
+checks before you open the PR: in the Plains PRs #796 to #805, a third of
+the review threads were on new checks, each breaking a rule already there.
 
 No formatter runs on this code, and `.prettierignore` turns Prettier off so an
 editor's format-on-save can't rewrite a whole file (the music-form merge

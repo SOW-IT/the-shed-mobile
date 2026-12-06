@@ -97,6 +97,11 @@ Greptile reviews), so check that yourself.
 1. **CI.** `gh pr checks <number> --watch`. For each failure, read
    `gh run view <run-id> --log-failed`, reproduce it locally, and fix the
    cause. Don't retry a flaky step hoping it passes, and don't skip a check.
+   When a flaky check's cause is game behaviour a real player could hit,
+   fix the check and also name the behaviour in your report as a question
+   for the user. #800's watcher was pushed through a portal by snails, and
+   only the check was fixed, though any idle player can be pushed the same
+   way.
 2. **CodeRabbit.** Read every open thread in full
    (`gh api repos/{owner}/{repo}/pulls/<number>/comments --paginate`), and
    the review bodies (`gh api repos/{owner}/{repo}/pulls/<number>/reviews --paginate`)
