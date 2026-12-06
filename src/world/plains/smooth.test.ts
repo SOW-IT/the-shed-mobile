@@ -94,6 +94,13 @@ describe("a special move between the room's updates (CodeRabbit on #787)", () =>
     expect(placedFor(snail(4, 0, 1), undefined, 1050)).toMatchObject({ x: 0, z: 1 });
     expect(placedFor(snail(4, 0, 2), strike, 1050)).toMatchObject({ x: strike.x, z: strike.z, moving: false });
   });
+
+  test("your strike doesn't knock a boss back while it winds up a stomp, as the room doesn't", () => {
+    const strike = startStrike({ x: 0, z: 0, heading: 0 }, snail(4, 0, 1), 1000, 500);
+    const stomping = { ...snail(4, 0, 1), stompAt: 900 };
+    expect(placedFor(stomping, strike, 1050)).toBe(stomping);
+    expect(placedFor({ ...snail(4, 0, 1), stompAt: null }, strike, 1050)).toMatchObject({ x: strike.x, z: strike.z, moving: false });
+  });
 });
 
 describe("hits shown before the room confirms them", () => {
