@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  basicTargets,
   arrivalSpot,
   atSignpost,
   claimAim,
@@ -287,6 +288,23 @@ describe("fighting", () => {
     for (const hit of hits) expect(hit.damage).toBeLessThanOrEqual(9);
     expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id, exp: { me: 2 } }]);
     expect(me.exp).toBe(2);
+  });
+
+  test("a basic attack's targets, for the room and the phone's first knockback: the sword's one, an arc's all, a ranged one's nearest", () => {
+    const at = (id: number, x: number, z: number) => ({ id, x, z, bornAt: -60_000 });
+    const near = at(1, 0, 1);
+    const side = at(2, 0.9, 0.9);
+    const behind = at(3, 0, -1.2);
+    const far = at(4, 0, 4);
+    const monsters = [far, behind, side, near];
+    const aimer = { x: 0, z: 0, heading: 0, lockedOn: null };
+    expect(basicTargets(0, aimer, monsters)).toEqual({ targets: [near], knock: HIT_KNOCKBACK });
+    expect(basicTargets(0, aimer, monsters, "warrior").targets).toEqual(expect.arrayContaining([near, side]));
+    expect(basicTargets(0, aimer, monsters, "warrior").targets).not.toContain(behind);
+    expect(basicTargets(0, aimer, monsters, "mage")).toMatchObject({ targets: [near] });
+    expect(basicTargets(0, aimer, monsters, "mage").knock).toBeLessThan(HIT_KNOCKBACK);
+    expect(basicTargets(0, { ...aimer, lockedOn: far.id }, monsters, "archer").targets).toEqual([far]);
+    expect(basicTargets(0, aimer, [behind, far], "rogue").targets).toEqual([]);
   });
 
   test("nothing behind you or out of reach is hit", () => {

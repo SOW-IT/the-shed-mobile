@@ -1418,12 +1418,25 @@ const swingFromAim = (field: Field, f: Fighter): Fighter["swingFrom"] => {
 
 const RANGED_KNOCKBACK = 0.3;
 
+/**
+ * Who a basic attack hits and how far it knocks them, for the room landing it and the phone showing it first
+ * (Daniel, 4 Dec: "show the knockback on the client first"). No class: the sword's one target.
+ */
+export const basicTargets = <M extends SwingTargetable>(now: number, aimer: Spot & { heading: number; lockedOn: number | null }, monsters: readonly M[], job?: Job): { targets: M[]; knock: number } => {
+  if (!job) {
+    const one = pickSwingTarget(now, aimer, monsters);
+    return { targets: one ? [one] : [], knock: HIT_KNOCKBACK };
+  }
+  const basic = JOB_BASICS[job];
+  const one = basic.shape === "ranged" ? rangedTarget(now, aimer, monsters, basic.reach) : basic.shape === "stab" ? pickSwingTarget(now, aimer, monsters, basic.reach) : null;
+  return { targets: basic.shape === "arc" ? arcTargets(now, aimer, monsters, basic.reach) : one ? [one] : [], knock: basic.shape === "ranged" ? RANGED_KNOCKBACK : HIT_KNOCKBACK };
+};
+
 const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: number; lockedOn: number | null }, events: FieldEvent[]) => {
   const basic = JOB_BASICS[job];
   const rewind = ledRewind(f);
   const seen = seenBy(field, f, rewind);
-  const one = basic.shape === "ranged" ? rangedTarget(field.now, aimer, seen, basic.reach) : basic.shape === "stab" ? pickSwingTarget(field.now, aimer, seen, basic.reach) : null;
-  const targets = basic.shape === "arc" ? arcTargets(field.now, aimer, seen, basic.reach) : one ? [one] : [];
+  const { targets, knock } = basicTargets(field.now, aimer, seen, job);
   const ranged = basic.shape === "ranged";
   if (targets.length === 0) {
     field.refused.push(`${f.id} swung at nothing in reach from (${aimer.x.toFixed(2)}, ${aimer.z.toFixed(2)})`);
@@ -1434,7 +1447,7 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = weaponHit(f, hit.real, "sword", basic.share);
-    strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, ranged ? RANGED_KNOCKBACK : HIT_KNOCKBACK, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined);
+    strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined);
   }
 };
 
