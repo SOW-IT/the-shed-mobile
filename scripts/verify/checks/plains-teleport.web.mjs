@@ -42,9 +42,7 @@ try {
     await page.getByTestId("world-me").waitFor({ state: "attached" });
   }
 
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  await page.getByTestId("world-menu-world-map").click();
+  await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
   await expect(page, "The Forest 1 (Lv. 9) is locked for a Lv. 7 player", (await page.getByTestId("world-map-locked-forest1").count()) === 1);
   await expect(page, "The Plains 3 (Lv. 6) is open to a Lv. 7 player", (await page.getByTestId("world-map-locked-plains3").count()) === 0);

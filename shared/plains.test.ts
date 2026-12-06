@@ -188,7 +188,7 @@ describe("levels and EXP", () => {
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
-  test("every monster's EXP is monsterExp of its level but the Giant Snail's, which pays 180 (Daniel, 6 Dec)", () => {
+  test("every monster's EXP is monsterExp of its level but the Giant Snail's, which pays 150 (Daniel, 6 Dec)", () => {
     for (const [kind, spec] of Object.entries(MONSTERS)) if (kind !== GIANT_SNAIL_KIND) expect(spec.exp, kind).toBe(monsterExp(spec.level));
     expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 3,
@@ -201,9 +201,9 @@ describe("levels and EXP", () => {
       "blue-slime": 29,
       monkey: 35,
       snake: 43,
-      "giant-snail": 180,
+      "giant-snail": 150,
     });
-    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(8 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
+    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(7 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
 
   test("HP is 50 at level 1 and 10 more a level", () => {

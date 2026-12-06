@@ -97,9 +97,7 @@ try {
     await page.getByTestId("world-me").waitFor({ state: "attached" });
   }
 
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  await page.getByTestId("world-menu-world-map").click();
+  await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
   await expect(page, "The Plains 2 (Lv. 3) is locked on the World map for a Lv. 2 player", (await page.getByTestId("world-map-locked-plains2").count()) === 1);
   await page.getByTestId("world-map-spot-plains1").click();

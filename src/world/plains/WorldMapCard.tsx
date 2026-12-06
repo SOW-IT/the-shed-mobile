@@ -4,7 +4,7 @@ import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWi
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
-import { CARD_PADDING, mapWindowWidth } from "./hudLayout";
+import { CARD_PADDING, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 type Place = "garden" | PlainsMap;
 type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
@@ -16,7 +16,7 @@ const HEIGHT = 208;
  * Plains and the Forest; branches (the Beach off The Plains 3, Q80) hang below it.
  */
 const SPOTS: Record<Place, { x: number; y: number }> = {
-  garden: { x: 44, y: 114 },
+  garden: { x: 52, y: 114 },
   plains1: { x: 112, y: 70 },
   plains2: { x: 182, y: 158 },
   plains3: { x: 252, y: 70 },
@@ -37,12 +37,13 @@ const REGIONS = [
   { title: "The Plains", from: 0, to: 287, ground: null },
   { title: "The Forest", from: 287, to: 520, ground: "forest" },
 ] as const;
-const WIDTH = REGIONS[REGIONS.length - 1].to;
+const LEAST_WIDTH = REGIONS[REGIONS.length - 1].to;
 const inForest = (id: Place) => id.startsWith("forest");
 
-const spots = (): Spot[] => [
-  { id: "garden", title: "The Garden", level: null, ...SPOTS.garden },
-  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...SPOTS[map] })),
+const spread = (at: { x: number; y: number }, stretch: number, zoom: number) => ({ x: at.x * stretch, y: at.y * zoom });
+const spots = (stretch: number, zoom: number): Spot[] => [
+  { id: "garden", title: "The Garden", level: null, ...spread(SPOTS.garden, stretch, zoom) },
+  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...spread(SPOTS[map], stretch, zoom) })),
 ];
 
 const ATTACKED_NOTICE = "You're being attacked: you can't teleport right now";
@@ -62,15 +63,21 @@ export type Teleport = {
  * not spots within a map, and not the minimap, which opens this card.
  */
 export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport }) => {
-  const windowWidth = mapWindowWidth(useWindowDimensions().width, WIDTH);
-  const all = spots();
+  const screen = useWindowDimensions();
+  const zoom = worldMapZoom(screen.height, HEIGHT);
+  const boardWidth = worldBoardWidth(screen.width, LEAST_WIDTH * zoom);
+  const boardHeight = HEIGHT * zoom;
+  const stretch = boardWidth / LEAST_WIDTH;
+  const windowWidth = mapWindowWidth(screen.width, boardWidth);
+  const sized = sizesFor(zoom);
+  const all = spots(stretch, zoom);
   const byId = new Map(all.map((spot) => [spot.id, spot]));
   const scroller = useRef<ScrollViewInstance>(null);
   // Opens on where you are: the board is wider than most screens.
-  const hereX = here ? SPOTS[here].x : 0;
+  const hereX = here ? SPOTS[here].x * stretch : 0;
   useEffect(() => {
-    scroller.current?.scrollTo({ x: Math.max(0, Math.min(WIDTH - windowWidth, hereX - windowWidth / 2)), animated: false });
-  }, [hereX, windowWidth]);
+    scroller.current?.scrollTo({ x: Math.max(0, Math.min(boardWidth - windowWidth, hereX - windowWidth / 2)), animated: false });
+  }, [hereX, windowWidth, boardWidth]);
   const [asking, setAsking] = useState<Spot | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
@@ -112,12 +119,12 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
         </View>
-        <ScrollView ref={scroller} horizontal style={[styles.board, { width: windowWidth }]} contentContainerStyle={{ width: WIDTH, height: HEIGHT }} showsHorizontalScrollIndicator={false} testID="world-map-board">
+        <ScrollView ref={scroller} horizontal style={[styles.board, { width: windowWidth, height: boardHeight }]} contentContainerStyle={{ width: boardWidth, height: boardHeight }} showsHorizontalScrollIndicator={false} testID="world-map-board">
           {REGIONS.map((region) =>
-            region.ground ? <View key={`ground-${region.title}`} style={[styles.forestGround, { left: region.from, width: region.to - region.from }]} /> : null,
+            region.ground ? <View key={`ground-${region.title}`} style={[styles.forestGround, { left: region.from * stretch, width: (region.to - region.from) * stretch }]} /> : null,
           )}
           {REGIONS.map((region) => (
-            <Text key={region.title} style={[styles.fieldLabel, { left: (region.from + region.to) / 2 - 50, top: 8 }]} numberOfLines={1}>
+            <Text key={region.title} style={[styles.fieldLabel, sized.fieldLabel, { left: ((region.from + region.to) / 2) * stretch - sized.fieldLabel.width / 2, top: 8 * zoom }]} numberOfLines={1}>
               {region.title}
             </Text>
           ))}
@@ -131,7 +138,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             return (
               <View
                 key={`path-${a}-${b}`}
-                style={[styles.path, { left: (from.x + spot.x) / 2 - length / 2, top: (from.y + spot.y) / 2 - 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
+                style={[styles.path, sized.path, { left: (from.x + spot.x) / 2 - length / 2, top: (from.y + spot.y) / 2 - sized.path.height / 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
               />
             );
           })}
@@ -142,7 +149,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             return (
               <Pressable
                 key={spot.id}
-                style={[styles.spotWrap, { left: spot.x - 60, top: spot.y - 14 }]}
+                style={[styles.spotWrap, sized.spotWrap, { left: spot.x - sized.spotWrap.width / 2, top: spot.y - sized.dot.height / 2 }]}
                 accessibilityRole={teleport && !mine ? "button" : undefined}
                 accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
                 accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
@@ -151,19 +158,19 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
                 testID={`world-map-spot-${spot.id}`}
               >
                 {mine ? (
-                  <View style={styles.here}>
-                    <Ionicons name="location" size={12} color={hud.onAccent} />
-                    <Text style={styles.hereText}>You are here</Text>
+                  <View style={[styles.here, sized.here]}>
+                    <Ionicons name="location" size={12 * zoom} color={hud.onAccent} />
+                    <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
                   </View>
                 ) : null}
-                <View style={[styles.dot, spot.id === "garden" ? styles.gardenDot : inForest(spot.id) ? styles.forestDot : styles.fieldDot, mine ? styles.mineDot : null]} />
-                <Text style={styles.spotTitle} numberOfLines={1}>
+                <View style={[styles.dot, sized.dot, spot.id === "garden" ? styles.gardenDot : inForest(spot.id) ? styles.forestDot : styles.fieldDot, mine ? styles.mineDot : null]} />
+                <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
                   {spot.title}
                 </Text>
                 {spot.level ? (
                   <View style={styles.levelRow}>
-                    {shut ? <Ionicons name="lock-closed" size={10} color={colours.tooLow} /> : null}
-                    <Text style={[styles.level, shut ? styles.levelLocked : null]} testID={shut ? `world-map-locked-${spot.id}` : undefined}>
+                    {shut ? <Ionicons name="lock-closed" size={10 * zoom} color={colours.tooLow} /> : null}
+                    <Text style={[styles.level, sized.level, shut ? styles.levelLocked : null]} testID={shut ? `world-map-locked-${spot.id}` : undefined}>
                       {spot.level}
                     </Text>
                   </View>
@@ -196,6 +203,17 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
     </View>
   );
 };
+
+const sizesFor = (zoom: number) => ({
+  dot: { width: 28 * zoom, height: 28 * zoom, borderRadius: 14 * zoom },
+  spotWrap: { width: 120 * zoom },
+  spotTitle: { fontSize: 12 * zoom, marginTop: 4 * zoom },
+  level: { fontSize: 11 * zoom },
+  fieldLabel: { width: 100 * zoom, fontSize: 10 * zoom },
+  here: { top: -26 * zoom, paddingHorizontal: 8 * zoom },
+  hereText: { fontSize: 10 * zoom },
+  path: { height: 4 * zoom, borderRadius: 2 * zoom },
+});
 
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },

@@ -2049,17 +2049,29 @@ export const WorldScreen = ({
     ...(world.place === WORLD_PLACE
       ? []
       : [{ id: "garden", label: "Garden", icon: "leaf" as const, group: "place" as const, place: WORLD_PLACE as Place, accessibilityLabel: "Go to the Garden", onPress: () => go(WORLD_PLACE) }]),
-    {
-      id: "world-map",
-      label: "World map",
-      icon: "map-outline" as const,
-      group: "action" as const,
-      accessibilityLabel: "World map",
-      onPress: () => {
-        setPlacesOpen(false);
-        setWorldMapOpen(true);
-      },
-    },
+    world.place === WORLD_PLACE
+      ? {
+          id: "skills",
+          label: skillsWaiting > 0 ? `Skills (${skillsWaiting})` : "Skills",
+          icon: "sparkles-outline" as const,
+          group: "action" as const,
+          accessibilityLabel: skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills",
+          onPress: () => {
+            setPlacesOpen(false);
+            setSkillsOpen(true);
+          },
+        }
+      : {
+          id: "world-map",
+          label: "World map",
+          icon: "map-outline" as const,
+          group: "action" as const,
+          accessibilityLabel: "World map",
+          onPress: () => {
+            setPlacesOpen(false);
+            setWorldMapOpen(true);
+          },
+        },
     {
       id: "settings",
       label: "Settings",
@@ -2355,21 +2367,16 @@ export const WorldScreen = ({
             <TapBox
               look={styles.round}
               accessibilityRole="button"
-              accessibilityLabel={skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills"}
+              accessibilityLabel="World map"
               onPress={() => {
                 setPlacesOpen(false);
                 setPeopleOpen(false);
                 setSettingsOpen(false);
-                setSkillsOpen(true);
+                setWorldMapOpen(true);
               }}
-              testID="world-skills"
+              testID="world-map-open"
             >
-              <Ionicons name="sparkles-outline" size={20} color={hud.forest} />
-              {skillsWaiting > 0 ? (
-                <View style={styles.badge} testID="world-skills-badge">
-                  <Text style={styles.badgeText}>{skillsWaiting}</Text>
-                </View>
-              ) : null}
+              <Ionicons name="map-outline" size={20} color={hud.forest} />
             </TapBox>
           ) : null}
           <PingBars

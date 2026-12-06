@@ -41,9 +41,7 @@ try {
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("world-me").count()) > 0) {
-    await page.getByTestId("world-title").click();
-    await page.getByTestId("world-menu").waitFor();
-    await page.getByTestId("world-menu-world-map").click();
+    await page.getByTestId("world-map-open").click();
     await page.getByTestId("world-map-spot-plains1").click();
     await page.getByTestId("teleport-yes").click();
   }

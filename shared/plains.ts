@@ -195,7 +195,7 @@ export const MOVE_WINDUP_MS = 600;
 const MONSTER_EXP_AT_1 = 3;
 const MONSTER_EXP_AT_10 = 20;
 const MONSTER_EXP_LATE_GROWTH = 1.1;
-const GIANT_SNAIL_EXP = 180;
+const GIANT_SNAIL_EXP = 150;
 export const monsterExp = (level: number) =>
   Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
 
