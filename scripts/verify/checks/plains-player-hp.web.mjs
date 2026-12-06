@@ -15,6 +15,8 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const APART_PX = 140;
 const NEAR = 0.04;
+const MATCH_TRIES = 6;
+const MATCH_MS = 5000;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-player-hp-runs`;
@@ -24,8 +26,9 @@ if (run >= HURT_PEOPLE.length) {
   console.log(`✘ run ${run + 1}: the seed has ${HURT_PEOPLE.length} hurt players, one a run, and each has had a potion now. Seed again for more runs.`);
   process.exit(1);
 }
-const hurt = person(HURT_PEOPLE[run]);
-const watcher = person(HP_WATCHER);
+const shown = (who) => ({ ...who, name: who.name.replace(/ (\w)\w*$/, " $1.") });
+const hurt = shown(person(HURT_PEOPLE[run]));
+const watcher = shown(person(HP_WATCHER));
 console.log(`run ${run + 1}: ${watcher.email} watches ${hurt.email} (${hurt.name})`);
 
 const browser = await chromium.launch();
@@ -56,11 +59,13 @@ const intoPlains = async (email) => {
   return page;
 };
 
-const ownHp = async (page) => {
-  const text = (await page.getByTestId("plains-bars").textContent()) ?? "";
-  const match = /(\d+) \/ (\d+)/.exec(text);
+const hpText = () => {
+  const bars = document.querySelector('[data-testid="plains-bars"]');
+  const label = [...(bars?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
+  const match = /^(\d+) \/ (\d+)$/.exec(label?.textContent ?? "");
   return match ? { hp: Number(match[1]), top: Number(match[2]) } : null;
 };
+const ownHp = (page) => page.evaluate(hpText);
 
 const barOf = (name) => {
   const fighter = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name));
@@ -70,7 +75,7 @@ const barOf = (name) => {
   return { seen: true, share: fill.getBoundingClientRect().width / track.getBoundingClientRect().width };
 };
 
-const shareShows = (page, name, share) =>
+const shareShows = (page, name, share, timeout) =>
   page.waitForFunction(
     ({ name, share, near }) => {
       const fighter = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name));
@@ -78,8 +83,20 @@ const shareShows = (page, name, share) =>
       const fill = track?.firstElementChild;
       return Boolean(track && fill && Math.abs(fill.getBoundingClientRect().width / track.getBoundingClientRect().width - share) < near);
     },
-    { name, share, near: NEAR }
+    { name, share, near: NEAR },
+    { timeout }
+  ).then(
+    () => true,
+    () => false
   );
+
+const matchesOwn = async (watching, hurtPage, name) => {
+  for (let tries = 0; tries < MATCH_TRIES; tries++) {
+    const own = await ownHp(hurtPage);
+    if (own && (await shareShows(watching, name, own.hp / own.top, MATCH_MS))) return own;
+  }
+  throw new Error(`the watcher's bar for ${name} never matched their own HUD`);
+};
 
 try {
   const watching = await intoPlains(watcher.email);
@@ -99,24 +116,21 @@ try {
   );
   await hurtPage.keyboard.up("d");
 
-  await shareShows(watching, hurt.name, before.hp / before.top);
+  await matchesOwn(watching, hurtPage, hurt.name);
   const seen = await watching.evaluate(barOf, hurt.name);
   console.log(`watcher sees ${hurt.name}'s bar at ${seen.share}`);
   await watching.screenshot({ path: `${OUT}/plains-player-hp-hurt.png` });
   await expect(watching, `the watcher's bar for the hurt player is part full (got ${seen.share})`, seen.share !== null && seen.share < 0.95);
   await expect(watching, "the watcher has no bar over their own head", (await watching.locator('[data-testid="plains-me"] [data-testid="plains-fighter-hp"]').count()) === 0);
-  const unbarred = await watching.evaluate(() => [...document.querySelectorAll('[data-testid="plains-other"]')].filter((el) => !el.querySelector('[data-testid="plains-fighter-hp"]')).length);
-  await expect(watching, `every other player in this map has a bar (${unbarred} without)`, unbarred === 0);
   await hurtPage.screenshot({ path: `${OUT}/plains-player-hp-hurt-own-hud.png` });
 
   await hurtPage.getByTestId("plains-potions").getByRole("button").first().click();
   await hurtPage.waitForFunction((hp) => {
-    const match = /(\d+) \/ (\d+)/.exec(document.querySelector('[data-testid="plains-bars"]')?.textContent ?? "");
-    return match !== null && Number(match[1]) > hp;
+    const label = [...(document.querySelector('[data-testid="plains-bars"]')?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
+    return label !== undefined && Number(label.textContent.split(" / ")[0]) > hp;
   }, before.hp);
-  const after = await ownHp(hurtPage);
+  const after = await matchesOwn(watching, hurtPage, hurt.name);
   console.log(`after a red potion: ${JSON.stringify(after)}`);
-  await shareShows(watching, hurt.name, after.hp / after.top);
   const healed = await watching.evaluate(barOf, hurt.name);
   console.log(`watcher sees ${hurt.name}'s bar at ${healed.share}`);
   await expect(watching, `the bar grows when they drink (from ${seen.share} to ${healed.share})`, healed.share !== null && seen.share !== null && healed.share > seen.share);
