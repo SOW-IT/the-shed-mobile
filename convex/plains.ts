@@ -548,7 +548,6 @@ export const equip = mutation({
   returns: equippedShown,
   handler: async (ctx, { slot, item }) => {
     const me = await requireMe(ctx);
-    if (isPlainsMap(me.member.place)) throw new ConvexError("Change your gear once you're back in the Garden.");
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);
     const gear = row.gear ?? {};

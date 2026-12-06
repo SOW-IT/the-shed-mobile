@@ -1313,6 +1313,18 @@ skills and attacks." The plan is [`docs/plains/plans/class-previews.md`](plans/c
   `useBatterySaver` (`src/world/settings.ts`) now follows the system setting through `src/world/reduceMotion.ts`
   (read again on change and on coming back to the foreground). Every World surface on the battery saver gets this.
 
+## Equipping from the Bag in a map as built (7 Dec 2026, `feat/plains-bag-equip`)
+
+Daniel, 7 Dec 2026: "allow equipping equipment from the bag inside the plains/fighting area". This replaces Q52's read-only in-map Bag for gear (the potion choice was already writable since #796).
+
+- **The Bag in a map** equips, swaps and takes off gear like the Garden's Bag: the same rows, buttons and `plains.equip` mutation, which no longer refuses a player whose place is a map. Ownership, level and class checks are unchanged and stay in Convex.
+- **The room picks it up from Convex, not the phone**: once `plains.equip` succeeds the phone sends `{ t: "gear" }`. The room treats it like `skills`: it reads the profile again (`joinFor`) and sets the fighter's gear from `equipped` (`gearSeen`), so damage (`swordDamage`), defence and the look all change, and the profile key sends the new look to everyone in the map. The message carries nothing the room trusts. Refreshes share `relearn`'s 2 s gap (`SKILLS_GAP_MS`): a second one inside it waits for the tick, so a burst of taps is one read. A read that fails (network or Convex error) is tried again after the same gap; a profile Convex refuses isn't asked for again. Max HP doesn't depend on gear, so HP is untouched.
+- **Any time, mid-fight too**: you can equip while fighting or while down. Opening the Bag doesn't pause the fight. A change made while down is saved and the room has applied it by the time you get up.
+- **Gear that just dropped**: its row shows "Saving" (disabled) until the room has saved it to Convex. A gear drop now makes the next tick save at once (`saveDue`), so that is about a second, not the usual batch wait.
+- **Level for the check** is the saved level. A level up saves at once, so a sword that needs the new level is equippable a moment after the level up lands.
+- **Older apps** keep their read-only in-map Bag with its "Change your gear back in the Garden." note. An older room (before this worker deploys) ignores `gear`, so the new look waits for the next map; the mutation still saves it.
+- **Web check**: `plains-bag-equip` takes a seeded Lv. 4 fighter (`BAG_EQUIP_PERSON`, wearing the Bronze sword) into The Plains 1, equips the Starter sword from the Bag, waits for the fighter's sword marker (`plains-me-sword-<id>`, drawn from the room's state) to change, then puts the Bronze sword back.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

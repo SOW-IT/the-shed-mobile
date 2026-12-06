@@ -209,6 +209,7 @@ const HOP_CROWD = [3, 4, 5, 6, 7];
 export const FOUNTAIN_PEOPLE = [37, 38, 39];
 export const CLASSED_PERSON = 36;
 export const POTION_PERSON = 35;
+export const BAG_EQUIP_PERSON = 28;
 export const POTION_PERSON_HOLDS = { "red-potion": 20, "greater-potion": 8, "mega-potion": 4 };
 export const HURT_PEOPLE = [30, 31, 32];
 export const HP_WATCHER = 34;

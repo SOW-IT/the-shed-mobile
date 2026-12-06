@@ -65,6 +65,7 @@ export const FighterView = ({ cam, fighter, look, now, name, rank, aim }: Fighte
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(fighter.z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID={name ? "plains-other" : "plains-me"}>
       <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} rank={rank} aim={aim} />
+      {name ? null : <View pointerEvents="none" testID={`plains-me-sword-${gearSeen(fighter.gear).sword}`} />}
     </View>
   );
 };

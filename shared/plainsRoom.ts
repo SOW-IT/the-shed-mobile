@@ -125,6 +125,7 @@ export type ClientMessage =
   | { t: "drink"; potion: string }
   | { t: "skill"; skill: string; phase: CastPhase; aim?: Stick | null; steered?: boolean; rewind?: number; lead?: number; at?: number }
   | { t: "skills" }
+  | { t: "gear" }
   | { t: "claim"; quest: string }
   | { t: "leave"; fled: boolean }
   | { t: "teleport"; to: string }
@@ -326,7 +327,7 @@ export class PlainsRoom<Conn> {
       if (isPotionId(message.potion)) askDrink(field, player.id, message.potion);
     } else if (message.t === "skill") {
       if (isCastSkill(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim), message.steered === true);
-    } else if (message.t === "skills") await this.relearn(conn, player);
+    } else if (message.t === "skills" || message.t === "gear") await this.relearn(conn, player);
     else if (message.t === "claim") await this.claimQuest(conn, player, message.quest);
     else if (message.t === "teleport") {
       // The room decides, not the phone: refused while a snail hurt you in the last TELEPORT_CALM_MS.
@@ -441,15 +442,15 @@ export class PlainsRoom<Conn> {
     }
     player.skillsDue = false;
     player.skillsAt = now;
-    const joined = await this.deps.join(player.id).catch(() => null);
-    if (!joined || this.players.get(conn) !== player || player.skillsAt !== now || !this.field) return;
+    const joined = await this.deps.join(player.id).catch(() => undefined);
+    if (this.players.get(conn) !== player || player.skillsAt !== now || !this.field) return;
+    if (joined === undefined) player.skillsDue = true;
+    if (!joined) return;
     const skills = learnedOf(joined.skills);
     const job = classFor(player.appVersion, joined.job);
     const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
-    const fighter = this.field.fighters[player.id];
-    const jobChanged = fighter !== undefined && fighter.job !== job;
     setSkills(this.field, player.id, skills);
-    setJob(this.field, player.id, job, jobSkills, jobChanged && joined.equipped !== undefined ? gearSeen(joined.equipped) : undefined);
+    setJob(this.field, player.id, job, jobSkills, joined.equipped === undefined ? undefined : gearSeen(joined.equipped));
     this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
   }
 

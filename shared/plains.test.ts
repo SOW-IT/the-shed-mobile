@@ -1281,6 +1281,7 @@ describe("potions", () => {
     const mixed = pendingAfter(drank, [{ kind: "drink", fighter: "me", potion: "greater-potion", healed: 75, left: 3 }, { kind: "drink", fighter: "me", potion: "mega-potion", healed: 150, left: 1 }, { kind: "drink", fighter: "me", potion: "greater-potion", healed: 75, left: 2 }], "me");
     expect(mixed.potions).toEqual({ "red-potion": 1, "greater-potion": 2, "mega-potion": 1 });
     expect(saveDue(drank, T0, T0 + CHECKPOINT_MS - 1)).toBe(false);
+    expect(saveDue({ ...drank, kills: 1, gear: { "iron-sword": 1 } }, T0, T0 + 1)).toBe(true);
     expect(saveDue(drank, T0, T0 + CHECKPOINT_MS)).toBe(true);
   });
 
