@@ -11,7 +11,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
 
   room [--seconds 120]          the real PlainsRoom in Node: bytes a second to each phone, states a second
                                 and step cost, whole states against changes only, 1 and 4 players
-  latency [--samples 200000]    the hit-timing model: share of your basic hits shown on the impact frame,
+  latency [--samples 40000]     the hit-timing model: share of your basic hits shown on the impact frame,
                                 per class and link, the old lead (median + 60) against the new one
   stack --port <first> [--web]  a throwaway local stack on <first> and the next four ports: Convex backend
                                 with the sweep seed, the Plains room, and with --web a production web export
@@ -91,7 +91,7 @@ const roomBench = async () => {
       clock += STEP_MS;
       if (clock % 1000 === 0)
         for (const [n, conn] of conns.entries()) {
-          await say(conn, { t: "ping", at: clock, rewind: 150, lead: 210 });
+          await say(conn, { t: "ping", at: clock, rewind: 260, lead: 210 });
           const angle = (clock / 1000 + n) * 0.7;
           await say(conn, { t: "input", stick: { x: Math.round(Math.cos(angle) * 8) / 8, z: Math.round(Math.sin(angle) * 8) / 8 }, attack: true, rewind: 260, lead: 210, at: clock });
         }
@@ -108,7 +108,7 @@ const roomBench = async () => {
 };
 
 const latencyModel = async () => {
-  const samples = Number(option("samples", 200_000));
+  const samples = Number(option("samples", 40_000));
   const { STEP_MS, MAX_LEAD_MS, hitAtMs } = await shared("shared/plains.ts");
   const { JOBS } = await shared("shared/plainsJobs.ts");
   const { leadOf } = await shared("src/world/plains/earlyHits.ts");
@@ -186,7 +186,13 @@ const sh = (cmd, rest, options = {}) => execFileSync(cmd, rest, { encoding: "utf
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ttf": "font/ttf", ".ico": "image/x-icon", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const serveStatic = (dir, port) =>
   createServer((request, response) => {
-    const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
+    } catch {
+      response.writeHead(400).end();
+      return;
+    }
     const tries = [join(dir, path), join(dir, `${path}.html`), join(dir, path, "index.html"), join(dir, "index.html")];
     const file = tries.find((candidate) => (candidate === dir || candidate.startsWith(`${dir}${sep}`)) && existsSync(candidate) && statSync(candidate).isFile());
     if (!file) {
@@ -231,7 +237,7 @@ const stack = async () => {
   try {
     sh("npx", ["convex", "dev", "--env-file", envFile, "--once", "--typecheck", "disable", "--codegen", "disable"], { cwd: tree });
   } finally {
-    undos.splice(undos.indexOf(restoreEnvLocal), 1);
+    if (undos.includes(restoreEnvLocal)) undos.splice(undos.indexOf(restoreEnvLocal), 1);
     restoreEnvLocal();
   }
   sh("node", [join(tree, "scripts/generate-auth-keys.mjs")], { cwd: join(work, "convex") });
@@ -403,11 +409,14 @@ const iosCpu = async () => {
   const cpuSeconds = () => sh("ps", ["-o", "time=", "-p", pid]).split(":").reduce((total, part) => total * 60 + Number(part), 0);
   const readings = [];
   let last = cpuSeconds();
+  let lastAt = performance.now();
   for (let n = 0; n < seconds; n++) {
     await new Promise((done) => setTimeout(done, 1000));
     const now = cpuSeconds();
-    readings.push(+(100 * (now - last)).toFixed(1));
+    const nowAt = performance.now();
+    readings.push(+((100 * (now - last) * 1000) / (nowAt - lastAt)).toFixed(1));
     last = now;
+    lastAt = nowAt;
   }
   const sorted = [...readings].sort((a, b) => a - b);
   console.log(JSON.stringify({ pid: Number(pid), seconds, macLoad: +loadavg()[0].toFixed(1), meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
