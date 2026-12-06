@@ -294,7 +294,8 @@ A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
 claimed, asking for more kills for better coins and EXP. A first quest pays a
 share of the EXP bar at the map's middle level (a half up to Lv. 10, easing to a
-quarter at Lv. 25), and each follow-up 20% more. Reaching the kill goal
+quarter at Lv. 25), unless the map sets its own (The Plains 3: 200), and each
+follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.
 _Avoid_: mission, task (in copy)

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   basicTargets,
+  GIANT_SNAIL_KIND,
   arrivalSpot,
   atSignpost,
   claimAim,
@@ -187,8 +188,8 @@ describe("levels and EXP", () => {
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
-  test("every monster's EXP is monsterExp of its level, the Giant Snail too: none is tuned by hand", () => {
-    for (const spec of Object.values(MONSTERS)) expect(spec.exp).toBe(monsterExp(spec.level));
+  test("every monster's EXP is monsterExp of its level but the Giant Snail's, which pays 180 (Daniel, 6 Dec)", () => {
+    for (const [kind, spec] of Object.entries(MONSTERS)) if (kind !== GIANT_SNAIL_KIND) expect(spec.exp, kind).toBe(monsterExp(spec.level));
     expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 3,
       "blue-snail": 5,
@@ -200,8 +201,9 @@ describe("levels and EXP", () => {
       "blue-slime": 29,
       monkey: 35,
       snake: 43,
-      "giant-snail": 20,
+      "giant-snail": 180,
     });
+    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(8 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
 
   test("HP is 50 at level 1 and 10 more a level", () => {
@@ -1046,11 +1048,11 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
-  test("quest EXP is a share of the bar at the map's middle level: a half to Lv. 10, a quarter from Lv. 25, 20% more for each follow-up (Daniel, 6 Dec, Q92)", () => {
+  test("quest EXP is a share of the bar at the map's middle level: a half to Lv. 10, a quarter from Lv. 25, 20% more for each follow-up (Daniel, 6 Dec, Q92); The Plains 3's are 200 to 300 (Daniel, 6 Dec)", () => {
     const table: Record<PlainsMap, [number, number, number]> = {
       plains1: [60, 71, 86],
       plains2: [132, 158, 189],
-      plains3: [375, 449, 539],
+      plains3: [200, 240, 288],
       forest1: [1065, 1278, 1534],
       forest2: [1346, 1616, 1939],
       forest3: [1682, 2018, 2422],
@@ -1161,7 +1163,7 @@ describe("The Plains 2 and 3", () => {
     const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(6);
     // The Plains 3's best kill is its Giant Snail (20).
-    expect(acceptClaim("plains3", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(40);
+    expect(acceptClaim("plains3", saved, { batch: 1, exp: 1000, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS[GIANT_SNAIL_KIND].exp);
     expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
   });
 

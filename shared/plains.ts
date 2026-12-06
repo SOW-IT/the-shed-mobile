@@ -195,6 +195,7 @@ export const MOVE_WINDUP_MS = 600;
 const MONSTER_EXP_AT_1 = 3;
 const MONSTER_EXP_AT_10 = 20;
 const MONSTER_EXP_LATE_GROWTH = 1.1;
+const GIANT_SNAIL_EXP = 180;
 export const monsterExp = (level: number) =>
   Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
 
@@ -331,7 +332,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 10,
     hp: 840,
     touch: { min: 22, max: 27 },
-    exp: monsterExp(10),
+    exp: GIANT_SNAIL_EXP,
     wanderSpeed: WALK_SPEED * 0.25,
     chaseSpeed: WALK_SPEED * 0.42,
     spoil: { id: "red-snail-shell", chance: 0.2 },
@@ -427,6 +428,7 @@ type MapSpec = {
   gearDrop: { id: GearId; chance: number } | null;
   boss?: BossSpec;
   trees: readonly FieldTree[];
+  firstQuestExp?: number;
 };
 
 export type TreeKind = "round" | "autumn" | "pine" | "palm";
@@ -444,6 +446,7 @@ const edgeTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (
 
 const SWORD_DROP = 1 / 3000;
 const NEAR_GATE = { x: -10.6, z: 7.6 };
+const PLAINS_3_FIRST_QUEST_EXP = 200;
 const FAR_GATE = { x: 10.6, z: -8.0 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
@@ -493,6 +496,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
+    firstQuestExp: PLAINS_3_FIRST_QUEST_EXP,
     trees: edgeTrees("plains3", ["autumn"], [[-11, -8.8], [-8, -8.9], [-5.5, -8.9], [-2.3, -8.8], [0.1, -8.9], [3.2, -8.7], [5.8, -8.9], [-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
     maxKillsPerMinute: 30,
     gearDrop: { id: "steel-sword", chance: SWORD_DROP },
@@ -2253,10 +2257,11 @@ const questStep = (id: QuestId): number => {
   const before = questBefore(id);
   return before ? 1 + questStep(before) : 0;
 };
-export const questExp = (id: QuestId) => {
-  const level = questLevel(QUESTS[id].map);
-  return Math.round(expToNext(level) * questBarShare(level) * NEXT_QUEST ** questStep(id));
+const firstQuestOf = (map: PlainsMap) => {
+  const level = questLevel(map);
+  return PLAINS[map].firstQuestExp ?? expToNext(level) * questBarShare(level);
 };
+export const questExp = (id: QuestId) => Math.round(firstQuestOf(QUESTS[id].map) * NEXT_QUEST ** questStep(id));
 
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
