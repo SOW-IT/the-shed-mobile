@@ -1552,7 +1552,6 @@ const castOk = (f: Fighter, ask: CastAsk, now: number) => {
   return now >= (f.readyAt[ask.skill] ?? 0) - CAST_SLACK_MS;
 };
 
-const RAIN_KNOCKBACK = 0.15;
 const TWIN_STAB_REACH = 1.5;
 const RANGED_SLACK = 1.5;
 
@@ -1693,7 +1692,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
     for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
       const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share);
-      strike(field, f, m, damage, knockFor(volley, m, 0, RAIN_KNOCKBACK, HIT_STOP_MS), events, "arrowrain", crit);
+      strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback("arrowrain"), HIT_STOP_MS), events, "arrowrain", crit);
     }
   }
   if (volley.landed >= volley.ticks) f.volley = null;
