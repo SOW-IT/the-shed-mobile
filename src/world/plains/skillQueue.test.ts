@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CAST_WAIT_MS } from "../../../shared/plains";
+import { CAST_WAIT_MS, castWaitMs } from "../../../shared/plains";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 
 describe("queued skill presses", () => {
@@ -14,6 +14,14 @@ describe("queued skill presses", () => {
     ];
     expect(freshAsks(asks, now)).toEqual([asks[2], asks[3], asks[4]]);
     expect(freshAsks([], now)).toEqual([]);
+  });
+
+  test("a Mage's or Archer's press waits out its class's longer wind-up", () => {
+    const now = 10_000;
+    const press: SkillAsk = { skill: "twinclaw", phase: "press", at: now - 500 };
+    expect(freshAsks([press], now)).toEqual([]);
+    expect(freshAsks([press], now, castWaitMs("mage"))).toEqual([press]);
+    expect(freshAsks([{ ...press, at: now - castWaitMs("mage") }], now, castWaitMs("mage"))).toEqual([]);
   });
 
   test("leaving the foreground drops pending presses but keeps releases, and ends any Pierce charge", () => {

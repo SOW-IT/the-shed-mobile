@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { hitAtMs, swingMs } from "../../../shared/plains";
-import { cleaveArea, healCircle, JOB_IDS, jobSkillRow, rainVolley, skillsOfJob, type Job } from "../../../shared/plainsJobs";
+import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, swingMs } from "../../../shared/plains";
+import { basicKnockbackOf, cleaveArea, healCircle, JOB_IDS, jobSkillRow, rainVolley, skillsOfJob, type Job } from "../../../shared/plainsJobs";
 import { ARROW_FLIGHT_MS } from "./fieldEffects";
 import {
   LEAD_MS,
@@ -93,6 +93,22 @@ describe("the preview's timeline follows the room's tables", () => {
     };
     expect(size("mage", "groupheal")).toBe(healCircle(1, jobSkillRow("groupheal").fullMs ?? 0).radius);
     expect(size("warrior", "cleave")).toBe(cleaveArea(1, jobSkillRow("cleave").fullMs ?? 0).reach);
+  });
+
+  test("a Mage's or an Archer's basic pushes the snail back less than a Warrior's, by the class's knockback", () => {
+    const pushed = (job: Job, move: MoveId) => {
+      const settled = hitTimes(job, move).reduce((most, at) => Math.max(most, at), 0) + KNOCK_MS;
+      return previewFrame(job, move, settled).snail.x - previewFrame(job, move, 0).snail.x;
+    };
+    const sword = pushed("warrior", "basic");
+    expect(sword).toBeGreaterThan(0);
+    for (const job of ["mage", "archer"] as const) {
+      expect(basicKnockbackOf(job)).toBeLessThan(HIT_KNOCKBACK);
+      expect(pushed(job, "basic") / sword).toBeCloseTo((basicKnockbackOf(job) ?? HIT_KNOCKBACK) / HIT_KNOCKBACK, 5);
+    }
+    expect(pushed("rogue", "basic") / sword).toBeCloseTo(2, 5);
+    expect(pushed("mage", "twinclaw") / sword).toBeCloseTo((2 * castKnockback("twinclaw")) / HIT_KNOCKBACK, 5);
+    expect(pushed("archer", "doubleshot") / sword).toBeCloseTo((2 * castKnockback("doubleshot")) / HIT_KNOCKBACK, 5);
   });
 
   test("Iron Wall glows and Charge rushes with its aura", () => {

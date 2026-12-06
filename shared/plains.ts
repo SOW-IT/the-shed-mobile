@@ -1,6 +1,7 @@
 import { compareVersions, isAppVersion } from "./appLinks";
 import { BARE, defenceOf, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import {
+  basicKnockbackOf,
   basicShareOf,
   castLevelOf,
   CLASS_MIN_APP_VERSION,
@@ -9,6 +10,7 @@ import {
   critMultiplierOf,
   dodgeSafeMs,
   healCircle,
+  hitStunOf,
   hpMultiplier,
   ironWallOf,
   isChargeSkill,
@@ -131,6 +133,7 @@ const PIERCE_KNOCKBACK = 1.2;
 export const CAST_SLACK_MS = 250;
 const CHARGE_SLACK_MS = 150;
 export const CAST_WAIT_MS = 400;
+export const castWaitMs = (job?: Job) => (job && JOB_BASICS[job].shape === "ranged" ? Math.max(CAST_WAIT_MS, hitAtMs(job) + CAST_WAIT_MS / 4) : CAST_WAIT_MS);
 const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
@@ -1420,7 +1423,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
-    target.stunUntil = field.now + HIT_STUN_MS;
+    target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
     target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
@@ -1459,8 +1462,6 @@ const swingFromAim = (field: Field, f: Fighter): Fighter["swingFrom"] => {
   return null;
 };
 
-const RANGED_KNOCKBACK = 0.3;
-
 /**
  * Who a basic attack hits and how far it knocks them, for the room landing it and the phone showing it first
  * (Daniel, 4 Dec: "show the knockback on the client first"). No class: the sword's one target.
@@ -1472,7 +1473,7 @@ export const basicTargets = <M extends SwingTargetable>(now: number, aimer: Spot
   }
   const basic = JOB_BASICS[job];
   const one = basic.shape === "ranged" ? rangedTarget(now, aimer, monsters, basic.reach) : basic.shape === "stab" ? pickSwingTarget(now, aimer, monsters, basic.reach) : null;
-  return { targets: basic.shape === "arc" ? arcTargets(now, aimer, monsters, basic.reach) : one ? [one] : [], knock: basic.shape === "ranged" ? RANGED_KNOCKBACK : HIT_KNOCKBACK };
+  return { targets: basic.shape === "arc" ? arcTargets(now, aimer, monsters, basic.reach) : one ? [one] : [], knock: basicKnockbackOf(job) ?? HIT_KNOCKBACK };
 };
 
 const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: number; lockedOn: number | null }, events: FieldEvent[]) => {
@@ -1569,7 +1570,6 @@ const castOk = (f: Fighter, ask: CastAsk, now: number) => {
   return now >= (f.readyAt[ask.skill] ?? 0) - CAST_SLACK_MS;
 };
 
-const RAIN_KNOCKBACK = 0.15;
 const TWIN_STAB_REACH = 1.5;
 const RANGED_SLACK = 1.5;
 
@@ -1710,7 +1710,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
     for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
       const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share);
-      strike(field, f, m, damage, knockFor(volley, m, 0, RAIN_KNOCKBACK, HIT_STOP_MS), events, "arrowrain", crit);
+      strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback("arrowrain"), HIT_STOP_MS), events, "arrowrain", crit);
     }
   }
   if (volley.landed >= volley.ticks) f.volley = null;
@@ -1748,7 +1748,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     }
     const level = castLevelOf(f, ask.skill);
     const busy = ask.phase === "release" ? f.cast !== null : skillBusy(f, field.now);
-    if (busy && level > 0 && field.now - ask.at < CAST_WAIT_MS) {
+    if (busy && level > 0 && field.now - ask.at < castWaitMs(f.job)) {
       waiting.push(ask);
       continue;
     }

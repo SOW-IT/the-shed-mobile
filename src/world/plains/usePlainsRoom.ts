@@ -11,6 +11,7 @@ import {
   castKnockback,
   castLasts,
   castRoots,
+  castWaitMs,
   chargeNeeds,
   dashPush,
   HEAVY_HIT_MS,
@@ -575,8 +576,27 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         owners.set(target.id, made);
         strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
       };
+      const swingStart = localSwing.at;
+      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
+        // The impact frame: the snails this swing reaches here are knocked back now, and whatever the room has said
+        // about it (the held events below) confirms them or sends them back.
+        landedSwing = swingStart;
+        // The room's word on this swing came first and is already shown: there is nothing to guess or wait for.
+        if (!answeredAhead(wordAhead, local, swingDuration)) {
+          awaiting = [...awaiting, local];
+          const { targets, knock } = basicTargets(now, me, shownMonsters, myJob);
+          // An arrow pushes its snail when it arrives, as the room's hit is shown (#786); the bow doesn't hit-stop.
+          const flies = shotOf(undefined, myJob) === "arrow";
+          for (const target of targets) {
+            if (flies) pending = [...pending, { due: local + ARROW_FLIGHT_MS, swing: local, monster: target.id, skill: null, heading: me.heading, knock, wait: HIT_STOP_MS }];
+            else guess(null, target, knockFor(me, target, me.heading, knock, HIT_STOP_MS));
+          }
+          if (targets.length > 0 && !flies) stopFrom = { swing: swingStart, at: now };
+        }
+        wordAhead = null;
+      }
       // While the room is quiet no cast starts, and a charge you let go of is dropped, not thrust.
-      const asks = freshAsks(asksRef.current, Date.now()).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
+      const asks = freshAsks(asksRef.current, Date.now(), castWaitMs(myJob)).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
       asksRef.current = [];
       let kept: typeof asks = [];
       for (const ask of asks) {
@@ -658,25 +678,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (cast.skill === "heavy" && heavyShown !== cast.at) for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) guess("heavy", target, knockFor(me, target, cast.heading, castKnockback("heavy"), HIT_STOP_MS));
       }
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
-      const swingStart = localSwing.at;
-      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
-        // The impact frame: the snails this swing reaches here are knocked back now, and whatever the room has said
-        // about it (the held events below) confirms them or sends them back.
-        landedSwing = swingStart;
-        // The room's word on this swing came first and is already shown: there is nothing to guess or wait for.
-        if (!answeredAhead(wordAhead, local, swingDuration)) {
-          awaiting = [...awaiting, local];
-          const { targets, knock } = basicTargets(now, me, shownMonsters, myJob);
-          // An arrow pushes its snail when it arrives, as the room's hit is shown (#786); the bow doesn't hit-stop.
-          const flies = shotOf(undefined, myJob) === "arrow";
-          for (const target of targets) {
-            if (flies) pending = [...pending, { due: local + ARROW_FLIGHT_MS, swing: local, monster: target.id, skill: null, heading: me.heading, knock, wait: HIT_STOP_MS }];
-            else guess(null, target, knockFor(me, target, me.heading, knock, HIT_STOP_MS));
-          }
-          if (targets.length > 0 && !flies) stopFrom = { swing: swingStart, at: now };
-        }
-        wordAhead = null;
-      }
       const landing = splitDue(pending, local);
       pending = landing.rest;
       for (const arrived of landing.due) {

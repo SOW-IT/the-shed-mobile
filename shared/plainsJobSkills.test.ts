@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
+  basicTargets,
+  CAST_WAIT_MS,
   castKnockback,
+  castWaitMs,
   addFighter,
+  HIT_KNOCKBACK,
+  HIT_STUN_MS,
   setJob,
   advance,
   askCast,
@@ -25,18 +30,21 @@ import {
   type Field,
   type FieldEvent,
   type Monster,
+  type MonsterKind,
 } from "./plains";
 import {
   castCooldownOf,
   castName,
   isChargeSkill,
   atRank,
+  basicKnockbackOf,
   canRaiseJobSkill,
   castLevelOf,
   chargeGrowth,
   cleaveArea,
   dodgeSafeMs,
   healCircle,
+  hitStunOf,
   ironWallOf,
   isCastSkill,
   JOB_BASICS,
@@ -47,12 +55,14 @@ import {
   jobDamageShare,
   jobReach,
   jobSkillNumbers,
+  jobSkillRow,
   jobSlotsOf,
   rainVolley,
   raisedJobSkill,
   skillsOfJob,
   sustainedDps,
   type Job,
+  type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
 import type { Learned } from "./plainsSkills";
@@ -168,10 +178,10 @@ describe("beginner skills once classed", () => {
 
 describe("class basic attacks", () => {
   test("each class swings on its own beat, with a wind-up before it lands", () => {
-    expect(swingMs("mage")).toBe(800);
-    expect(hitAtMs("mage")).toBe(350);
-    expect(swingMs("archer")).toBe(1000);
-    expect(hitAtMs("archer")).toBe(500);
+    expect(swingMs("mage")).toBe(1050);
+    expect(hitAtMs("mage")).toBe(450);
+    expect(swingMs("archer")).toBe(1300);
+    expect(hitAtMs("archer")).toBe(650);
     expect(swingMs("warrior")).toBe(1100);
     expect(swingMs("rogue")).toBe(550);
     expect(hitAtMs("rogue")).toBe(241);
@@ -678,7 +688,7 @@ describe("cast names, charging and knockback", () => {
     expect(isChargeSkill("heavy")).toBe(false);
     expect(castCooldownOf("twinclaw", 1)).toBe(6000);
     expect(castCooldownOf("pierce", 1)).toBe(12000);
-    expect(castKnockback("twinclaw")).toBe(0.3);
+    expect(castKnockback("twinclaw")).toBe(0.1);
     expect(castKnockback("pierce")).toBe(1.2);
     expect(castKnockback("heavy")).toBe(0.75);
   });
@@ -709,17 +719,29 @@ describe("class damage and reach", () => {
     expect(sustainedDps("warrior", 1)).toBeCloseTo(warriorBasic + 2.2 / 11.2 + 1.5 / 9, 9);
     const rogueBasic = (1 * (1 - 0.75 / 8.35 - 0.4 / 9) * 1.3) / 0.715;
     expect(sustainedDps("rogue", 1)).toBeCloseTo((rogueBasic + (2 * 0.9) / 8.35 + 0.8 / 9) * 1.075, 9);
-    const archerBasic = 0.9 * (1 - 0.65 / 6 - 0.5 / 8 - 1.8 / 15.5);
+    const archerBasic = (1 * (1 - 0.65 / 6 - 0.5 / 8 - 1.8 / 15.5)) / 1.3;
     expect(sustainedDps("archer", 1)).toBeCloseTo(archerBasic + (2 * 0.7) / 6 + 0.9 / 8 + (6 * 0.4) / 15.5, 9);
-    expect(sustainedDps("mage", 1)).toBeCloseTo((0.85 * (1 - 0.6 / 6)) / 0.8 + (2 * 0.75) / 6, 9);
+    expect(sustainedDps("mage", 1)).toBeCloseTo((1 * (1 - 0.6 / 6)) / 1.05 + (2 * 0.75) / 6, 9);
   });
 
-  test("a Warrior's swing hits harder than a beginner's sword, a Mage's and an Archer's softer", () => {
+  test("a Warrior's swing hits harder than a beginner's sword; a Mage's and an Archer's hit as hard but slower, so softer a second", () => {
     const snail = { id: 1, kind: "green-snail" as const, hp: 40 };
     const sword = swordRoll({ id: "a", level: 20 }, snail);
     expect(swordRoll({ id: "a", level: 20, job: "warrior" }, snail)).toBeGreaterThan(sword);
-    expect(swordRoll({ id: "a", level: 20, job: "mage" }, snail)).toBeLessThan(sword);
-    expect(swordRoll({ id: "a", level: 20, job: "archer" }, snail)).toBeLessThan(sword);
+    for (const job of ["mage", "archer"] as const) {
+      expect(swordRoll({ id: "a", level: 20, job }, snail)).toBe(sword);
+      expect(swordRoll({ id: "a", level: 20, job }, snail) / swingMs(job)).toBeLessThan(sword / swingMs());
+    }
+  });
+
+  test.each([
+    ["mage", [1.206, 1.275, 1.396]],
+    ["archer", [1.142, 1.256, 1.46]],
+  ] as const)("the %s's slower attacks hit harder, for 5 to 10%% less damage a second than before at ranks 1, 5 and 10 (Daniel, 7 Dec: \"maybe a bit weaker\")", (job, before) => {
+    [1, 5, 10].forEach((rank, n) => {
+      expect(sustainedDps(job, rank)).toBeLessThan(before[n] * 0.95);
+      expect(sustainedDps(job, rank)).toBeGreaterThan(before[n] * 0.9);
+    });
   });
 
   test("no ranged skill reaches farther than its class's basic attack, at any rank", () => {
@@ -747,5 +769,110 @@ describe("class damage and reach", () => {
     askCast(field, "me", "twinclaw", "cast", null);
     expect(ofKind(run(field, 700), "fizzle")).toHaveLength(1);
     expect(far.hp).toBe(2000);
+  });
+});
+
+describe("a Mage or an Archer slows a monster but can't hold it back (Daniel, 7 Dec)", () => {
+  const CREEP_MS = 6000;
+  const KINDS = ["green-snail", "stump", "horned-mushroom"] as const satisfies readonly MonsterKind[];
+
+  const creep = (job: Job, rank: number, kind: MonsterKind, skills: boolean) => {
+    const start = job === "mage" || job === "archer" ? JOB_BASICS[job].reach - 0.1 : 1.4;
+    const field = classed(job, skills ? skillsOfJob(job).map((id) => ({ id, level: rank })) : []);
+    const [monster] = slimes(field, [{ x: 0, z: start }], { kind, chasing: "me", restUntil: 0, hp: 1e9 });
+    const me = field.fighters.me;
+    lockOn(field, "me", monster.id);
+    steer(field, "me", { attack: true });
+    const using = skills ? skillsOfJob(job).filter((id) => jobSkillRow(id).damage !== undefined && jobSkillRow(id).distance === undefined) : [];
+    let charged: JobSkillId | null = null;
+    let asked: JobSkillId | null = null;
+    const end = field.now + CREEP_MS;
+    while (field.now < end) {
+      if (charged && me.charging !== null && field.now - me.charging >= (jobSkillRow(charged).fullMs ?? 0)) {
+        askCast(field, "me", charged, "release", null);
+        charged = null;
+      } else if (!charged && asked === null) {
+        asked = using.find((id) => field.now >= (me.readyAt[id] ?? 0)) ?? null;
+        if (asked && jobSkillRow(asked).charge) charged = asked;
+        if (asked) askCast(field, "me", asked, jobSkillRow(asked).charge ? "charge" : "cast", null);
+      }
+      const events = run(field, STEP_MS);
+      expect(ofKind(events, "fizzle")).toEqual([]);
+      if (asked && (field.now < (me.readyAt[asked] ?? 0) || me.charging !== null)) asked = null;
+    }
+    if (job === "mage" || job === "archer") expect(me.hp).toBe(maxHp(me.level, job));
+    const closed = start - Math.hypot(monster.x - me.x, monster.z - me.z);
+    return closed / (CREEP_MS / 1000) / MONSTERS[kind].chaseSpeed;
+  };
+
+  test.each(["mage", "archer"] as const)("the %s's basic attack alone lets a monster close at a quarter to two fifths of its chase speed", (job) => {
+    for (const kind of KINDS) {
+      const pace = creep(job, 1, kind, false);
+      expect(pace).toBeGreaterThan(0.25);
+      expect(pace).toBeLessThan(0.4);
+    }
+  });
+
+  test.each([
+    ["mage", 1],
+    ["mage", 10],
+    ["archer", 1],
+    ["archer", 10],
+  ] as const)("a %s with every damaging skill at rank %i still lets a monster close the distance", (job, rank) => {
+    for (const kind of KINDS) {
+      const pace = creep(job, rank, kind, true);
+      expect(pace).toBeGreaterThan(0.15);
+      expect(pace).toBeLessThan(0.6);
+    }
+  });
+
+  test.each(["warrior", "rogue"] as const)("a %s's attacks still hold a monster where it is", (job) => {
+    for (const kind of KINDS) {
+      expect(creep(job, 1, kind, false)).toBeLessThan(0.05);
+      expect(creep(job, 10, kind, true)).toBeLessThan(0.12);
+    }
+  });
+
+  test("ranged hits knock back and stun for less; the Warrior's, the Rogue's and a beginner's are as they were", () => {
+    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "doubleshot", "rollshot", "twinclaw"]);
+    expect([hitStunOf("mage", undefined), hitStunOf("archer", undefined)]).toEqual([600, 750]);
+    expect(hitStunOf("mage", "twinclaw")).toBe(300);
+    expect(hitStunOf("archer", "arrowrain")).toBe(200);
+    for (const job of ["warrior", "rogue", undefined] as const) expect(hitStunOf(job, undefined)).toBeUndefined();
+    expect(hitStunOf(undefined, "heavy")).toBeUndefined();
+    expect([basicKnockbackOf("mage"), basicKnockbackOf("archer"), basicKnockbackOf("warrior"), basicKnockbackOf("rogue")]).toEqual([0.15, 0.15, undefined, undefined]);
+    expect(["twinclaw", "doubleshot", "rollshot", "arrowrain", "twinstab", "fanofknives", "cleave", "rush"].map((id) => castKnockback(id as JobSkillId))).toEqual([0.1, 0.1, 0.15, 0.1, 0.6, 0.6, 0.75, 1.6]);
+    for (const job of ["warrior", "rogue"] as const) {
+      const field = classed(job, []);
+      const [monster] = slimes(field, [{ x: 0, z: 1 }]);
+      steer(field, "me", { attack: true });
+      const [hit] = ofKind(run(field, hitAtMs(job) + 2 * STEP_MS), "hit");
+      expect(monster.stunUntil).toBe(hit.at + HIT_STUN_MS);
+      expect(basicTargets(field.now, { ...field.fighters.me, lockedOn: null }, [{ ...monster, z: 1 }], job).knock).toBe(HIT_KNOCKBACK);
+    }
+  });
+
+  test("a skill pressed as a Mage's or an Archer's swing starts waits out the longer wind-up instead of fizzling", () => {
+    expect([castWaitMs("mage"), castWaitMs("archer"), castWaitMs("warrior"), castWaitMs("rogue"), castWaitMs()]).toEqual([550, 750, CAST_WAIT_MS, CAST_WAIT_MS, CAST_WAIT_MS]);
+    for (const [job, skill] of [["mage", "twinclaw"], ["archer", "doubleshot"]] as const) {
+      const field = classed(job, [{ id: skill, level: 1 }]);
+      const [monster] = slimes(field, [{ x: 0, z: 3 }]);
+      lockOn(field, "me", monster.id);
+      steer(field, "me", { attack: true });
+      run(field, STEP_MS);
+      expect(field.fighters.me.swingAt).toBe(field.now);
+      askCast(field, "me", skill, "cast", null);
+      const events = run(field, hitAtMs(job) + 2 * STEP_MS);
+      expect(ofKind(events, "fizzle")).toEqual([]);
+      expect(ofKind(events, "cast")).toMatchObject([{ skill }]);
+    }
+  });
+
+  test("a light ranged hit doesn't cut short a longer stun already on the monster", () => {
+    const field = classed("mage", []);
+    const [monster] = slimes(field, [{ x: 0, z: 3 }], { stunUntil: T0 + 5000 });
+    steer(field, "me", { attack: true });
+    expect(ofKind(run(field, hitAtMs("mage") + STEP_MS), "hit")).toHaveLength(1);
+    expect(monster.stunUntil).toBe(T0 + 5000);
   });
 });

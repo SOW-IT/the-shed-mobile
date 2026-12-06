@@ -8,6 +8,7 @@ import {
   BAG_EQUIP_PERSON,
   bulkRows,
   CLASSED_PERSON,
+  CREEP_ARCHER,
   DEVOTIONAL_DAYS,
   DEVOTIONAL_GROUP,
   devotionalGroupRows,
@@ -156,8 +157,15 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, CLASSED_PERSON, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE];
+    const fighters = [BAG_EQUIP_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE];
     expect(new Set(fighters).size).toBe(fighters.length);
+  });
+
+  test("the ranged creep check's Archer is Lv. 1 with the Starter sword, so a green snail lives through a few arrows", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(CREEP_ARCHER).email);
+    expect(row).toMatchObject({ level: 1, job: "archer" });
+    expect(row.gear).toBeUndefined();
+    expect(row.equipped).toBeUndefined();
   });
 
   test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {
