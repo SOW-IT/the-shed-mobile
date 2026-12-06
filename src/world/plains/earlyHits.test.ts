@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, LEAD_MARGIN_MS, leadFor, leadOf, leadTrip, splitEarly, splitLandings } from "./earlyHits";
+import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, LEAD_MARGIN_MS, leadFor, leadOf, leadTrip, splitEarly, splitLandings } from "./earlyHits";
 
-const hit = (monster: number, by = "me", skill?: "heavy" | "pierce"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
+const hit = (monster: number, by = "me", skill?: "heavy" | "pierce" | "fanofknives" | "cleave"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
 const spoil = (to: string): FieldEvent => ({ kind: "spoil", item: "green-snail-shell", to, x: 0, z: 1 });
 const level = (fighter: string): FieldEvent => ({ kind: "level", fighter, level: 2 });
@@ -31,6 +31,26 @@ describe("answers that arrive before the hit frame", () => {
     expect(leadTrip([90, 400, 100, 110], 150)).toBe(110);
   });
 
+  test("a fast melee skill's hits wait for its own impact frame, like the Heavy attack's", () => {
+    const events = [hit(3, "me", "fanofknives"), kill(3), hit(4, "me", "cleave"), hit(5)];
+    const split = splitEarly(events, "me", { sword: false, cast: "fanofknives" });
+    expect(split.held).toEqual([hit(3, "me", "fanofknives"), kill(3)]);
+    expect(split.waits).toEqual({ sword: false, cast: "fanofknives" });
+    expect(holdOver(split.waits, { sword: false, cast: "fanofknives" }, 100)).toBe(false);
+    expect(holdOver(split.waits, { sword: false, cast: null }, 100)).toBe(true);
+  });
+
+  test("a skill's impact frame: the Heavy attack's, a melee skill's first hit, after a Twin Stab's lunge; shots and moves without a hit have none", () => {
+    expect(firstHitMs("heavy")).toBe(525);
+    expect(firstHitMs("fanofknives")).toBe(150);
+    expect(firstHitMs("cleave")).toBe(150);
+    expect(firstHitMs("twinstab", 200)).toBe(350);
+    expect(firstHitMs("doubleshot")).toBeNull();
+    expect(firstHitMs("twinclaw")).toBeNull();
+    expect(firstHitMs("pierce")).toBeNull();
+    expect(firstHitMs("dash")).toBeNull();
+  });
+
   test("the lead never passes the rewind, so the room still looks back at the snails you saw", () => {
     expect(leadOf([100, 100, 100, 100, 100], 150, 260)).toBe(200);
     expect(leadOf([100, 100, 100, 100, 180], 150, 150)).toBe(150);
@@ -40,55 +60,55 @@ describe("answers that arrive before the hit frame", () => {
   test("your own sword hit, its kill and what the kill gave you wait; everything else shows now", () => {
     const theirs = hit(4, "them");
     const events = [theirs, hit(7), kill(7), spoil("me"), level("me"), hurt, spoil("them")];
-    const split = splitEarly(events, "me", { sword: true, heavy: false });
+    const split = splitEarly(events, "me", { sword: true, cast: null });
     expect(split.held).toEqual([hit(7), kill(7), spoil("me"), level("me")]);
     expect(split.shown).toEqual([theirs, hurt, spoil("them")]);
-    expect(split.waits).toEqual({ sword: true, heavy: false });
+    expect(split.waits).toEqual({ sword: true, cast: null });
   });
 
   test("a miss waits for the hit frame too, so the phone's guess is taken back in step", () => {
     const miss: FieldEvent = { kind: "miss", fighter: "me" };
-    expect(splitEarly([miss], "me", { sword: true, heavy: false }).held).toEqual([miss]);
-    expect(splitEarly([{ kind: "miss", fighter: "them" }], "me", { sword: true, heavy: false }).held).toEqual([]);
+    expect(splitEarly([miss], "me", { sword: true, cast: null }).held).toEqual([miss]);
+    expect(splitEarly([{ kind: "miss", fighter: "them" }], "me", { sword: true, cast: null }).held).toEqual([]);
   });
 
   test("with no swing still to land, nothing waits", () => {
     const events = [hit(7), kill(7), spoil("me")];
-    const split = splitEarly(events, "me", { sword: false, heavy: false });
+    const split = splitEarly(events, "me", { sword: false, cast: null });
     expect(split.held).toEqual([]);
     expect(split.shown).toEqual(events);
-    expect(split.waits).toEqual({ sword: false, heavy: false });
+    expect(split.waits).toEqual({ sword: false, cast: null });
   });
 
   test("a heavy attack's hits wait only for the heavy attack, and a pierce never waits", () => {
     const events = [hit(3, "me", "heavy"), hit(5, "me", "heavy"), kill(5), hit(9, "me", "pierce"), hit(2)];
-    const split = splitEarly(events, "me", { sword: false, heavy: true });
+    const split = splitEarly(events, "me", { sword: false, cast: "heavy" });
     expect(split.held).toEqual([hit(3, "me", "heavy"), hit(5, "me", "heavy"), kill(5)]);
     expect(split.shown).toEqual([hit(9, "me", "pierce"), hit(2)]);
-    expect(split.waits).toEqual({ sword: false, heavy: true });
+    expect(split.waits).toEqual({ sword: false, cast: "heavy" });
   });
 
   test("your spoils from someone else's kill in the same message show with that kill, not with your held one", () => {
     const events = [hit(3, "me", "heavy"), kill(3), spoil("me"), hit(4, "them"), kill(4), spoil("me")];
-    const split = splitEarly(events, "me", { sword: false, heavy: true });
+    const split = splitEarly(events, "me", { sword: false, cast: "heavy" });
     expect(split.held).toEqual([hit(3, "me", "heavy"), kill(3), spoil("me")]);
     expect(split.shown).toEqual([hit(4, "them"), kill(4), spoil("me")]);
   });
 
   test("someone else's kill of another snail, and their level, are never held", () => {
-    const split = splitEarly([hit(7), kill(8), level("them")], "me", { sword: true, heavy: false });
+    const split = splitEarly([hit(7), kill(8), level("them")], "me", { sword: true, cast: null });
     expect(split.held).toEqual([hit(7)]);
     expect(split.shown).toEqual([kill(8), level("them")]);
   });
 
   test("held answers are let go once the swing they wait for has landed, or after 150 ms whatever happens", () => {
-    const sword = { sword: true, heavy: false };
-    const heavy = { sword: false, heavy: true };
-    expect(holdOver(sword, { sword: true, heavy: false }, 40)).toBe(false);
-    expect(holdOver(sword, { sword: false, heavy: false }, 40)).toBe(true);
-    expect(holdOver(sword, { sword: false, heavy: true }, 40)).toBe(true);
-    expect(holdOver(heavy, { sword: false, heavy: true }, 149)).toBe(false);
-    expect(holdOver(heavy, { sword: false, heavy: true }, 150)).toBe(true);
+    const sword = { sword: true, cast: null };
+    const heavy = { sword: false, cast: "heavy" as const };
+    expect(holdOver(sword, { sword: true, cast: null }, 40)).toBe(false);
+    expect(holdOver(sword, { sword: false, cast: null }, 40)).toBe(true);
+    expect(holdOver(sword, { sword: false, cast: "heavy" }, 40)).toBe(true);
+    expect(holdOver(heavy, { sword: false, cast: "heavy" }, 149)).toBe(false);
+    expect(holdOver(heavy, { sword: false, cast: "heavy" }, 150)).toBe(true);
   });
 });
 
