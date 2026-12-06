@@ -708,7 +708,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
           setKills((was) => killsAfterSave(was, message.batchKills, message.batchKillsBy));
           setLoot((was) => lootSaved(was, message));
-        } else if (you) {
+        } else if (message.t === "state" && you) {
           seen.stateAt = local;
           const sample = message.now - local;
           const lateness = (ahead ?? sample) - sample;
