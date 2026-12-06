@@ -3,7 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, loadavg } from "node:os";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,7 +19,8 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
                                 another checkout (main, for a before number)
   web --base <url> [--out dir]  Playwright against a stack's web export: frame rate, script time, React
                                 commits and socket traffic, standing and fighting, with Reduce Motion off and on
-  ios-cpu --process <name>      the CPU share of a simulator app process, sampled every second
+  ios-cpu --process <name>      the CPU share of a simulator app process (its executable's name, e.g.
+                                TheSHED), sampled every second
           [--seconds 20]        (the app open in The Plains first, by hand or baguette)
 `;
 
@@ -92,7 +93,7 @@ const roomBench = async () => {
         for (const [n, conn] of conns.entries()) {
           await say(conn, { t: "ping", at: clock, rewind: 150, lead: 210 });
           const angle = (clock / 1000 + n) * 0.7;
-          await say(conn, { t: "input", stick: { x: Math.round(Math.cos(angle) * 8) / 8, z: Math.round(Math.sin(angle) * 8) / 8 }, attack: true, rewind: 150, lead: 210, at: clock });
+          await say(conn, { t: "input", stick: { x: Math.round(Math.cos(angle) * 8) / 8, z: Math.round(Math.sin(angle) * 8) / 8 }, attack: true, rewind: 260, lead: 210, at: clock });
         }
       const started = performance.now();
       for (const fn of [...timers.values()]) fn();
@@ -110,6 +111,8 @@ const latencyModel = async () => {
   const samples = Number(option("samples", 200_000));
   const { STEP_MS, MAX_LEAD_MS, hitAtMs } = await shared("shared/plains.ts");
   const { JOBS } = await shared("shared/plainsJobs.ts");
+  const { leadOf } = await shared("src/world/plains/earlyHits.ts");
+  const { behindFor } = await shared("src/world/plains/smooth.ts");
   const HOLD_MS = 150;
   const FRAME_MS = 16;
   let seed = 12345;
@@ -118,7 +121,7 @@ const latencyModel = async () => {
   const sorted = (trips) => [...trips].sort((a, b) => a - b);
   const leads = {
     "median + 60 (main)": (trips) => sorted(trips)[2] + 60,
-    "4th of 5 + 100, under the rewind (this PR)": (trips) => Math.min(sorted(trips)[3] + 100, sorted(trips)[2] + 100),
+    "4th of 5 + 100, under the rewind (this PR)": (trips, rewind) => leadOf(trips, 150, rewind),
   };
   const links = [
     { name: "25 ms each way, +-8", base: 25, jitter: 8, spike: 0 },
@@ -135,7 +138,10 @@ const latencyModel = async () => {
         let early = 0;
         for (let n = 0; n < samples; n++) {
           const trips = Array.from({ length: 5 }, () => way(link) + way(link));
-          const asked = Math.max(0, Math.min(MAX_LEAD_MS, Math.round(lead(trips))));
+          const arrivals = Array.from({ length: 50 }, () => way(link));
+          const soonest = Math.min(...arrivals);
+          const rewind = Math.round(sorted(trips)[2] + behindFor(arrivals.map((arrival) => arrival - soonest)));
+          const asked = Math.max(0, Math.min(MAX_LEAD_MS, Math.round(lead(trips, rewind))));
           const phase = random() * STEP_MS;
           const heard = Math.ceil((way(link) - phase) / STEP_MS) * STEP_MS + phase;
           const landed = heard + Math.max(0, Math.ceil((hitAt - asked) / STEP_MS)) * STEP_MS;
@@ -150,7 +156,9 @@ const latencyModel = async () => {
 };
 
 const children = [];
+const undos = [];
 const stopAll = () => {
+  for (const undo of undos.splice(0)) undo();
   for (const child of children.reverse()) if (child.exitCode === null) child.kill("SIGTERM");
 };
 const startChild = (name, cmd, rest, options) => {
@@ -180,7 +188,7 @@ const serveStatic = (dir, port) =>
   createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
     const tries = [join(dir, path), join(dir, `${path}.html`), join(dir, path, "index.html"), join(dir, "index.html")];
-    const file = tries.find((candidate) => candidate.startsWith(dir) && existsSync(candidate) && statSync(candidate).isFile());
+    const file = tries.find((candidate) => (candidate === dir || candidate.startsWith(`${dir}${sep}`)) && existsSync(candidate) && statSync(candidate).isFile());
     if (!file) {
       response.writeHead(404).end();
       return;
@@ -215,11 +223,16 @@ const stack = async () => {
   writeFileSync(envFile, `CONVEX_SELF_HOSTED_URL=http://127.0.0.1:${ports.convex}\nCONVEX_SELF_HOSTED_ADMIN_KEY=${adminKey}\n`);
   const envLocal = join(tree, ".env.local");
   const envLocalBefore = existsSync(envLocal) ? readFileSync(envLocal) : null;
+  const restoreEnvLocal = () => {
+    if (envLocalBefore) writeFileSync(envLocal, envLocalBefore);
+    else rmSync(envLocal, { force: true });
+  };
+  undos.push(restoreEnvLocal);
   try {
     sh("npx", ["convex", "dev", "--env-file", envFile, "--once", "--typecheck", "disable", "--codegen", "disable"], { cwd: tree });
   } finally {
-    if (envLocalBefore) writeFileSync(envLocal, envLocalBefore);
-    else rmSync(envLocal, { force: true });
+    undos.splice(undos.indexOf(restoreEnvLocal), 1);
+    restoreEnvLocal();
   }
   sh("node", [join(tree, "scripts/generate-auth-keys.mjs")], { cwd: join(work, "convex") });
   const roomSecret = "plains-perf-room-secret";
@@ -347,7 +360,7 @@ const webRun = async () => {
         const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
         results[`${motion}/${name}`] = {
           fps: +(deltas.length / seconds).toFixed(1),
-          frameP95Ms: +frames[Math.floor(frames.length * 0.95)].toFixed(1),
+          frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
           framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
           commitsPerSec: +(commits / seconds).toFixed(1),
           scriptMsPerSec: per("ScriptDuration"),
@@ -380,7 +393,13 @@ const iosCpu = async () => {
   const name = option("process");
   if (!name) throw new Error("--process <name> is required");
   const seconds = Number(option("seconds", 20));
-  const pid = sh("pgrep", ["-n", "-f", name]);
+  const pid = sh("ps", ["-axo", "pid=,comm="])
+    .split("\n")
+    .map((line) => line.trim().split(/\s+(.*)/))
+    .filter(([, comm]) => comm === name || comm?.endsWith(`/${name}`))
+    .map(([found]) => found)
+    .at(-1);
+  if (!pid) throw new Error(`no process named ${name}`);
   const cpuSeconds = () => sh("ps", ["-o", "time=", "-p", pid]).split(":").reduce((total, part) => total * 60 + Number(part), 0);
   const readings = [];
   let last = cpuSeconds();
