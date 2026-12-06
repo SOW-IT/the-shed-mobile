@@ -1,5 +1,11 @@
 # Plan: skill slots fade while cooling down and light up when ready
 
+## Decided (Daniel, 6 Dec 2026, grill round 2: Q97 to Q106)
+
+These answers settle this plan's open questions; where they differ from "Open questions" below, this section wins. Q106: "just put them as drafts with implementation guide for other agent to use": this stays a plan for another agent to build.
+
+- **Q100: yes to all of this plan's recommendations**: keep the dark sweep without the number, fade the button while cooling, a 450 ms gold flash with a halo when ready, the potion slot fades during its gap with no flash, the World's own Motion setting quiets the flash, no haptic.
+
 A plan only. Nothing here is built. It is written so an agent who has never seen this conversation can build it
 without asking. Where it says "Daniel's answer", that is settled; everything under "Open questions" is a
 recommendation waiting for him.
