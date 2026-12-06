@@ -17,7 +17,7 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "person", text: "Tap another player to see their level, gear and skills." },
   { icon: "trending-up", text: "Beat monsters for EXP, level up, and pick up what they drop." },
   { icon: "storefront", text: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." },
-  { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the red potion to drink one (Wilfred sells 5 for 1 coin), or rest by the Garden fountain." },
+  { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the potion slot to drink, or rest by the Garden fountain. Choose which potion it drinks in your Bag. Wilfred sells red potions 10 for 1 coin, greater 4 and mega 2." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
   { icon: "alert-circle", text: "Each map has a signpost near where you arrive, with that map's quests. A gold ! means a quest is waiting, grey means in progress, and a bouncing ? means a reward is waiting: claim it at the signpost." },
   { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills from the Skills button, then use them with Q, E and R." : "You get a skill point each level. Learn skills from the Skills button, then use them from the rings by the sword button." },
