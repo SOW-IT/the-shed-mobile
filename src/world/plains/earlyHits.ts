@@ -8,11 +8,12 @@ const HOLD_MAX_MS = 150;
 
 export type Unlanded = { sword: boolean; cast: CastSkill | null };
 
-export const firstHitMs = (skill: CastSkill, moveMs = 0): number | null => {
+const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "rush"];
+
+export const firstHitMs = (skill: CastSkill): number | null => {
   if (skill === "heavy") return HEAVY_HIT_MS;
-  if (!isJobSkillId(skill) || shotOf(skill, jobSkillRow(skill).job) !== null) return null;
-  const first = jobSkillRow(skill).hitsAtMs?.[0];
-  return first === undefined ? null : first + (skill === "twinstab" ? moveMs : 0);
+  if (!isJobSkillId(skill) || LUNGES.includes(skill) || shotOf(skill, jobSkillRow(skill).job) !== null) return null;
+  return jobSkillRow(skill).hitsAtMs?.[0] ?? null;
 };
 
 type Split = { shown: FieldEvent[]; held: FieldEvent[]; waits: Unlanded };

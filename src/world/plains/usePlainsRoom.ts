@@ -556,7 +556,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           }
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
-          localCast = { skill, at: now, heading, level, landed: firstHitMs(skill, stab?.moveMs) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
+          localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
           if (skill === "pierce" || skill === "twinstab") {
             const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance);
             if (lunge) own = pushOwn(own, lunge);
@@ -598,7 +598,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
       asksRef.current = [...kept, ...asksRef.current];
-      if (localCast && !localCast.landed && now >= localCast.at + (firstHitMs(localCast.skill, localCast.moveMs) ?? 0)) localCast = { ...localCast, landed: true };
+      if (localCast && !localCast.landed && now >= localCast.at + (firstHitMs(localCast.skill) ?? 0)) localCast = { ...localCast, landed: true };
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const waiting = unlanded();
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at) && local >= (batch.landsAt ?? local));

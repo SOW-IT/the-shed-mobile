@@ -40,11 +40,12 @@ describe("answers that arrive before the hit frame", () => {
     expect(holdOver(split.waits, { sword: false, cast: null }, 100)).toBe(true);
   });
 
-  test("a skill's impact frame: the Heavy attack's, a melee skill's first hit, after a Twin Stab's lunge; shots and moves without a hit have none", () => {
+  test("a skill's impact frame: the Heavy attack's, a melee skill's first hit; shots and lunges, which the lunge hold already times, have none", () => {
     expect(firstHitMs("heavy")).toBe(525);
     expect(firstHitMs("fanofknives")).toBe(150);
     expect(firstHitMs("cleave")).toBe(150);
-    expect(firstHitMs("twinstab", 200)).toBe(350);
+    expect(firstHitMs("twinstab")).toBeNull();
+    expect(firstHitMs("rush")).toBeNull();
     expect(firstHitMs("doubleshot")).toBeNull();
     expect(firstHitMs("twinclaw")).toBeNull();
     expect(firstHitMs("pierce")).toBeNull();
