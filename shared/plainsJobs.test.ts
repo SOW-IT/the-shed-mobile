@@ -280,7 +280,8 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
   test("a fighter with no job produces identical positions, stats and events", () => {
     const start = 10_000;
     const field = newField("plains1", start, 42);
-    const me = newFighter("me", { level: 1, exp: 78 }, { x: 0, z: 0 }, start, BARE, { "red-potion": 2 }, [
+    // One green snail short of Lv. 2 (92 since the levelling review, a snail 3 EXP; was 80 and 2).
+    const me = newFighter("me", { level: 1, exp: 89 }, { x: 0, z: 0 }, start, BARE, { "red-potion": 2 }, [
       { id: "heavy", level: 2 },
       { id: "dash", level: 1 },
       { id: "pierce", level: 1 },
@@ -345,7 +346,7 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
         { kind: "hit", monster: 2, by: "me", damage: 8, x: 0.4, z: 1.3, at: 12800, left: 16 },
         { kind: "hit", monster: 1, by: "me", damage: 8, x: 6.48669632365281e-19, z: 0.9791999999999988, at: 13600, left: 2 },
         { kind: "hit", monster: 1, by: "me", damage: 7, x: -1.494435037641502e-17, z: 1.479199999999999, at: 14400, left: 0 },
-        { kind: "kill", monster: 1, monsterKind: "green-snail", x: -1.494435037641502e-17, z: 1.479199999999999, exp: { me: 2 }, to: { x: -3.053737038519532e-17, z: 1.979199999999999 }, wait: 70 },
+        { kind: "kill", monster: 1, monsterKind: "green-snail", x: -1.494435037641502e-17, z: 1.479199999999999, exp: { me: 3 }, to: { x: -3.053737038519532e-17, z: 1.979199999999999 }, wait: 70 },
         { kind: "level", fighter: "me", level: 2 },
         { kind: "hurt", fighter: "me", damage: 10 },
         { kind: "cast", fighter: "me", skill: "heavy", at: 14450, x: -0.07965409642776376, z: -0.12697093687259728, heading: 0.2984989315861793 },
