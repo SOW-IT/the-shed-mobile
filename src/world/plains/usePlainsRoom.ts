@@ -43,7 +43,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, leadTrip, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -268,7 +268,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const outbound = laggedLine();
     const inbound = laggedLine();
     const rewind = () => Math.round(roundTrip() + (shownBehind ?? 0));
-    const timing = () => ({ rewind: rewind(), lead: leadFor(leadTrip(roundTrips, ROUND_TRIP_MS)) });
+    const timing = () => {
+      const back = rewind();
+      return { rewind: back, lead: leadOf(roundTrips, ROUND_TRIP_MS, back) };
+    };
     /** `kept`: each struck snail as it was before the held hits, shown until they're released, so its bar doesn't drop and a killed one doesn't vanish before its number (Greptile and CodeRabbit on #765). */
     /** `stale`: from a state skipped after a stall (`afterStall`), so its hits play no knockback (Greptile on #774). */
     let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; landsAt: number | null; kept: SeenMonster[]; stale: boolean }[] = [];
