@@ -188,7 +188,7 @@ describe("levels and EXP", () => {
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
-  test("every monster's EXP is monsterExp of its level but the Giant Snail's, which pays 188 (Daniel, 6 Dec: 150; 25% more on 7 Dec)", () => {
+  test("every monster's EXP is monsterExp of its level but the Giant Snail's, which pays 150 (Daniel, 6 Dec)", () => {
     for (const [kind, spec] of Object.entries(MONSTERS)) if (kind !== GIANT_SNAIL_KIND) expect(spec.exp, kind).toBe(monsterExp(spec.level));
     expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 4,
@@ -205,9 +205,9 @@ describe("levels and EXP", () => {
       pig: 37,
       "ribboned-pig": 40,
       lobster: 44,
-      "giant-snail": 188,
+      "giant-snail": 150,
     });
-    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(7 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
+    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
 
   test("HP is 50 at level 1 and 10 more a level", () => {
@@ -1052,24 +1052,29 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
-  test("quest EXP is a share of the bar at the map's middle level: a half below Lv. 10, then three eighths easing to three sixteenths from Lv. 25, 20% more for each follow-up (Daniel, 6 Dec, Q92; about 30 monsters' EXP from Lv. 10, 7 Dec); The Plains 3's are 200 to 300 (Daniel, 6 Dec)", () => {
+  test("quest EXP is a share of the bar at the map's middle level on every map: 30% to Lv. 10 easing to 20% from Lv. 25, 20% more for each follow-up, a bump on top of 8 to 30 kills' worth (Daniel, 6 Dec, Q92; 7 Dec: all maps by level); The Plains 3's land in 200 to 330", () => {
     const table: Record<PlainsMap, [number, number, number]> = {
-      plains1: [60, 71, 86],
-      plains2: [132, 158, 189],
-      plains3: [200, 240, 288],
-      forest1: [799, 959, 1150],
-      forest2: [1010, 1212, 1454],
-      forest3: [1261, 1513, 1816],
-      beach1: [1010, 1212, 1454],
-      beach2: [1173, 1408, 1689],
+      plains1: [36, 43, 51],
+      plains2: [79, 95, 114],
+      plains3: [225, 270, 324],
+      forest1: [639, 767, 920],
+      forest2: [838, 1005, 1206],
+      forest3: [1093, 1312, 1574],
+      beach1: [838, 1005, 1206],
+      beach2: [1001, 1201, 1442],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
-    expect(questBarShare(1)).toBe(0.5);
-    expect(questBarShare(9)).toBe(0.5);
-    expect(questBarShare(10)).toBe(0.375);
-    expect(questBarShare(20)).toBe(0.25);
-    expect(questBarShare(25)).toBe(0.1875);
-    expect(questBarShare(30)).toBe(0.1875);
+    expect(questBarShare(1)).toBe(0.3);
+    expect(questBarShare(10)).toBe(0.3);
+    expect(questBarShare(20)).toBeCloseTo(0.2333, 3);
+    expect(questBarShare(25)).toBe(0.2);
+    expect(questBarShare(30)).toBe(0.2);
+    for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
+    for (const map of PLAINS_MAPS) {
+      const kills = questExp(questsOn(map)[0]) / (PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length);
+      expect(kills, map).toBeGreaterThan(8);
+      expect(kills, map).toBeLessThan(30);
+    }
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);

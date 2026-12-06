@@ -70,6 +70,8 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(minutes[9]).toBeLessThan(16);
     expect(total(1, 10)).toBeGreaterThan(45);
     expect(total(1, 10)).toBeLessThan(60);
+    expect(total(10, 30) / 60).toBeGreaterThan(9);
+    expect(total(10, 30) / 60).toBeLessThan(11);
   });
 
   test("no level is quicker than the one before, but Lv. 20 with its new weapon", () => {
