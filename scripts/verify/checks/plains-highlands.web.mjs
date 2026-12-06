@@ -162,12 +162,15 @@ try {
   await page.screenshot({ path: `${OUT}/plains-highlands-3.png` });
 
   await toGarden(page);
-  await teleportFromGarden(page, "forest3", "The Forest 3");
-  await page.getByTestId("plains-minimap-portal-highlands1").waitFor({ state: "attached" });
-  await expect(page, "walked onto The Forest 3's far gate to The Highlands 1", walkOnto(page, "plains-minimap-portal-highlands1", "plains-portal-timer"));
-  await arriveIn(page, "The Highlands 1");
+  await teleportFromGarden(page, "highlands1", "The Highlands 1");
+  await page.getByTestId("plains-minimap-portal-forest3").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-highlands-1.png` });
+  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkOnto(page, "plains-minimap-portal-forest3", "plains-portal-timer"));
+  await arriveIn(page, "The Forest 3");
+  await page.getByTestId("plains-minimap-portal-highlands1").waitFor({ state: "attached" });
+  await page.getByTestId("plains-portal-highlands1").waitFor({ state: "attached" });
+  await page.screenshot({ path: `${OUT}/plains-highlands-forest3-gate.png` });
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
@@ -177,5 +180,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains highlands: the World map shows The Highlands and the shut Ruins, the Ruins gate in The Highlands 2 takes no one, and The Forest 3's far gate walks into The Highlands 1." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains highlands: the World map shows The Highlands and the shut Ruins, the Ruins gate in The Highlands 2 takes no one, and The Highlands 1's gate walks back to The Forest 3, beside its new far gate." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
