@@ -143,7 +143,7 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null; aloftSince?: number | null; lowUntil?: number };
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
@@ -782,7 +782,7 @@ export class PlainsRoom<Conn> {
   }
 }
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}), ...(m.move ? { move: { kind: m.move.kind, at: m.move.at, from: spot2(m.move.from), to: spot2(m.move.to) } } : {}) });
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}), ...(m.move ? { move: { kind: m.move.kind, at: m.move.at, from: spot2(m.move.from), to: spot2(m.move.to) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}) });
 const spot2 = (at: { x: number; z: number }) => ({ x: round2(at.x), z: round2(at.z) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {

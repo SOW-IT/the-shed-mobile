@@ -205,6 +205,10 @@ describe("levels and EXP", () => {
       pig: 29,
       "ribboned-pig": 32,
       lobster: 35,
+      deer: 47,
+      boar: 57,
+      hawk: 69,
+      bull: 92,
       "giant-snail": 150,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(7 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
@@ -949,7 +953,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1062,6 +1066,9 @@ describe("quests", () => {
       forest3: [1682, 2018, 2422],
       beach1: [1346, 1616, 1939],
       beach2: [1564, 1877, 2252],
+      highlands1: [2067, 2481, 2977],
+      highlands2: [2489, 2987, 3585],
+      highlands3: [2915, 3498, 4197],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBe(0.5);

@@ -1,11 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
 import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
+import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, RUINS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
-import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
 
 type Place = MapPlace;
 type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
@@ -108,7 +108,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
         <ScrollView ref={scroller} horizontal style={{ width: windowWidth, height: boardHeight }} contentContainerStyle={{ width: boardWidth, height: boardHeight }} nestedScrollEnabled showsHorizontalScrollIndicator={false} testID="world-map-board">
           {REGIONS.map((region) =>
             region.ground ? (
-              <View key={`ground-${region.title}`} style={[styles.ground, region.ground === "beach" ? styles.beachGround : styles.forestGround, { left: region.from * stretch, width: (region.to - region.from) * stretch, top: (region.top ?? 0) * zoom }]} />
+              <View key={`ground-${region.title}`} style={[styles.ground, GROUND_STYLES[region.ground], { left: region.from * stretch, width: (region.to - region.from) * stretch, top: (region.top ?? 0) * zoom }]} />
             ) : null,
           )}
           {REGIONS.map((region) => (
@@ -128,6 +128,45 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
                 key={`path-${a}-${b}`}
                 style={[styles.path, sized.path, { left: (from.x + spot.x) / 2 - length / 2, top: (from.y + spot.y) / 2 - sized.path.height / 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
               />
+            );
+          })}
+          {LOCKED_SPOTS.map((locked) => {
+            const from = byId.get(locked.from);
+            if (!from) return null;
+            const to = spread(locked, stretch, zoom);
+            const dx = to.x - from.x;
+            const dy = to.y - from.y;
+            const length = Math.hypot(dx, dy);
+            return (
+              <View
+                key={`path-${locked.from}-${locked.id}`}
+                style={[styles.shutPath, { borderTopWidth: 3 * zoom, left: (from.x + to.x) / 2 - length / 2, top: (from.y + to.y) / 2 - (3 * zoom) / 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
+              />
+            );
+          })}
+          {LOCKED_SPOTS.map((locked) => {
+            const at = spread(locked, stretch, zoom);
+            return (
+              <Pressable
+                key={locked.id}
+                style={[styles.spotWrap, sized.spotWrap, { left: at.x - sized.spotWrap.width / 2, top: at.y - sized.dot.height / 2 }]}
+                accessibilityRole={teleport ? "button" : undefined}
+                accessibilityLabel={`${locked.title}, coming soon, locked`}
+                disabled={!teleport}
+                onPress={() => {
+                  setAsking(null);
+                  setNotice(`${RUINS.closed}.`);
+                }}
+                testID={`world-map-spot-${locked.id}`}
+              >
+                <View style={[styles.dot, sized.dot, styles.ruinsDot, styles.shutDot]}>
+                  <Ionicons name="lock-closed" size={13 * zoom} color={garden.ink} />
+                </View>
+                <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
+                  {locked.title}
+                </Text>
+                <Text style={[styles.level, sized.level]}>{locked.note}</Text>
+              </Pressable>
             );
           })}
           {all.map((spot) => {
@@ -222,6 +261,12 @@ const styles = StyleSheet.create({
   forestGround: { backgroundColor: colours.forestGround },
   beachGround: { backgroundColor: colours.beachGround },
   beachDot: { backgroundColor: colours.beachSpot },
+  highlandsGround: { backgroundColor: colours.highlandsGround },
+  highlandsDot: { backgroundColor: colours.highlandsSpot },
+  ruinsGround: { backgroundColor: colours.ruinsGround },
+  ruinsDot: { backgroundColor: colours.ruinsSpot },
+  shutDot: { alignItems: "center", justifyContent: "center" },
+  shutPath: { position: "absolute", height: 0, borderStyle: "dashed", borderColor: colours.ruinsSpot },
   fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
@@ -240,4 +285,5 @@ const styles = StyleSheet.create({
   askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
 });
 
-const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot } as const;
+const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot } as const;
+const GROUND_STYLES = { forest: styles.forestGround, beach: styles.beachGround, highlands: styles.highlandsGround, ruins: styles.ruinsGround } as const;

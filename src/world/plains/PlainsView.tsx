@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -23,7 +23,7 @@ import { QuestCard } from "./QuestCard";
 import { FighterCard } from "./FighterCard";
 import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
-import { ClawShot, CritSpark, RainCharge, SHOT_MS, ZoneFx } from "./ClassFx";
+import { ClawShot, CritSpark, RainCharge, SHOT_MS, StompDust, ZoneFx } from "./ClassFx";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
@@ -1012,6 +1012,31 @@ const PortalView = memo(function PortalView({ cam, portal, labelLeft, labelTop }
   );
 });
 
+const ShutGateView = memo(function ShutGateView({ cam, gate, labelLeft, labelTop }: { cam: PlainsCamera; gate: ShutGate; labelLeft: number | null; labelTop: number | null }) {
+  const at = cam.project([gate.x, 0, gate.z]);
+  const width = 1.7 * cam.k;
+  const height = width * (223 / 320);
+  const lock = 0.5 * cam.k;
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(gate.z - 0.5) }]}>
+      <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - height * 0.8, width, height, opacity: 0.45 }} />
+      <View style={{ position: "absolute", left: at.x - lock / 2, top: at.y - height * 0.8 + height / 2 - lock / 2 }}>
+        <Ionicons name="lock-closed" size={lock} color={garden.ink} />
+      </View>
+      {labelLeft !== null && labelTop !== null ? (
+        <View style={[styles.portalLabel, { left: labelLeft, top: labelTop }]} testID="plains-portal-ruins">
+          <Text style={styles.portalText} numberOfLines={1}>
+            {gate.title}
+          </Text>
+          <Text style={[styles.portalText, styles.portalLevel]} numberOfLines={1}>
+            {gate.note}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+});
+
 const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark; buttons: ButtonRow }) => {
   const { now } = view;
   const flat = useMemo(() => originCamera(cam.width, cam.height), [cam.width, cam.height]);
@@ -1020,6 +1045,9 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
   const shift = cam.project([0, 0, 0]);
   const standing = view.me.portalSince;
   const onPortal = portalAt(map, view.me);
+  const shut = PLAINS[map].shut;
+  const onShut = shutGateAt(map, view.me);
+  const shutLabel = shut && portalInView(cam.project([shut.x, 0, shut.z]), 1.7 * cam.k, cam) ? portalLabelAt(cam, shut, buttons) : null;
   const sign = PLAINS[map].signpost;
   const near = fieldPoints(flat, view);
   const rainAim = view.me.charged === "arrowrain" ? (view.skills.aim?.spot ?? null) : null;
@@ -1038,6 +1066,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
           const label = portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam) ? portalLabelAt(cam, portal, buttons) : null;
           return <PortalView key={`portal-${portal.to}`} cam={flat} portal={portal} labelLeft={label ? grained(label.left - shift.x) : null} labelTop={label ? grained(label.top - shift.y) : null} />;
         })}
+        {shut ? <ShutGateView cam={flat} gate={shut} labelLeft={shutLabel ? grained(shutLabel.left - shift.x) : null} labelTop={shutLabel ? grained(shutLabel.top - shift.y) : null} /> : null}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(now, ART_STEP_MS) : 0} /> : null}
         {treesOf(map).map((tree) => (inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind)) ? <Tree key={tree.id} cam={flat} at={tree} kind={tree.kind} fade={treeFade(flat, tree, near, tree.kind)} /> : null))}
         <Plants cam={flat} sight={sight} now={now} />
@@ -1086,6 +1115,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         })}
       </View>
       {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} buttons={buttons} /> : null}
+      {onShut ? <ShutNote cam={cam} gate={onShut} buttons={buttons} /> : null}
       <Birds width={cam.width} height={cam.height} now={stepped(now, ART_STEP_MS)} />
     </View>
   );
@@ -1093,11 +1123,12 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
 
 const TOO_LOW_WIDTH = 240;
 type Portal = (typeof PLAINS)[PlainsMap]["portals"][number];
+type ShutGate = NonNullable<(typeof PLAINS)[PlainsMap]["shut"]>;
 
 /** Over the portal, kept on screen and clear of the top-right buttons (Plains QA on #760). */
-const portalLabelAt = (cam: PlainsCamera, portal: Portal, buttons: ButtonRow) => {
+const portalLabelAt = (cam: PlainsCamera, portal: Portal | ShutGate, buttons: ButtonRow) => {
   const at = cam.project([portal.x, 0, portal.z]);
-  return labelSpot({ left: at.x - LABEL_WIDTH / 2, top: at.y - 1.7 * cam.k * 0.85 - (portal.to === "garden" ? 24 : 40) }, cam, buttons);
+  return labelSpot({ left: at.x - LABEL_WIDTH / 2, top: at.y - 1.7 * cam.k * 0.85 - ("to" in portal && portal.to === "garden" ? 24 : 40) }, cam, buttons);
 };
 
 /** Just under the portal's label, so it is never under the top-right buttons either (Plains QA on #761). */
@@ -1107,6 +1138,16 @@ const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; b
   return (
     <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
       Your level is too low for this area
+    </Text>
+  );
+};
+
+const ShutNote = ({ cam, gate, buttons }: { cam: PlainsCamera; gate: ShutGate; buttons: ButtonRow }) => {
+  const label = portalLabelAt(cam, gate, buttons);
+  const { left, top } = labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
+  return (
+    <Text style={[styles.tooLow, styles.shutNote, { left, top }]} testID="plains-shut-note">
+      {RUINS.closed}
     </Text>
   );
 };
@@ -1183,6 +1224,9 @@ const PlainsQuestCard = ({
 /** How far a snail fades while the room is quiet: still there, plainly not live. */
 const STALLED_FADE = 0.55;
 
+const FOOT = { x: 0, z: 0 };
+const CHARGE_PUFF_MS = 200;
+
 const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsCamera; monster: SeenMonster; now: number; shownAt: number; locked: boolean; dim: number }) => {
   const spec = MONSTERS[monster.kind];
   const foot = cam.project([monster.x, 0, monster.z]);
@@ -1194,13 +1238,18 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
   const glide = (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
   const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
+  const aloft = spec.move?.kind === "dive" && (monster.move !== undefined && monster.move !== null ? true : monster.aloftSince !== undefined && monster.aloftSince !== null);
+  const hover = aloft && monster.move && windup !== null && windup < 1 ? 0.12 * Math.sin(tick / 110) : 0;
+  const high = hawkHeight(monster, tick) + hover;
+  const charging = monster.move?.kind === "charge";
   return (
     <View
       pointerEvents="none"
       style={[styles.origin, { zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * dim), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}
       testID={locked ? "plains-monster-locked" : "plains-monster"}
     >
-      <MonsterArt k={cam.k} kind={monster.kind} right={!facesCamera(monster.kind) && Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} tilt={tilt} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={windup} />
+      <MonsterArt k={cam.k} kind={monster.kind} right={!facesCamera(monster.kind) && Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} tilt={tilt} high={high} flap={aloft ? tick / 45 : null} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={aloft ? null : windup} />
+      {charging && monster.move ? <StompDust cam={cam} at={FOOT} age={(tick - monster.move.at) % CHARGE_PUFF_MS} front /> : null}
     </View>
   );
 };
@@ -1381,6 +1430,8 @@ const MinimapArt = ({ map, cam, view, size, top, left, onPress }: { map: PlainsM
   const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
   const sightAt = dot(cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
   const opacity = useEased(overlayFade(cam, view, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL }));
+  const shut = PLAINS[map].shut;
+  const shutDot = shut ? dot(shut.x, shut.z) : null;
   return (
     <AnimatedPressable style={[styles.minimapRow, { top, left, opacity }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
       <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>
@@ -1390,6 +1441,7 @@ const MinimapArt = ({ map, cam, view, size, top, left, onPress }: { map: PlainsM
           const at = dot(p.x, p.z);
           return <View key={p.to} style={[styles.dotPortal, { left: at.left - 4.5, top: at.top - 4.5 }]} testID={`plains-minimap-portal-${p.to}`} />;
         })}
+        {shutDot ? <View style={[styles.dotPortal, styles.dotShut, { left: shutDot.left - 4.5, top: shutDot.top - 4.5 }]} testID="plains-minimap-shut" /> : null}
         {view.monsters.map((m) => {
           const at = dot(m.x, m.z);
           return isBossKind(m.kind) ? <View key={m.id} style={[styles.dotBoss, { left: at.left - 5, top: at.top - 5 }]} /> : <View key={m.id} style={[styles.dotMonster, { left: at.left - 3, top: at.top - 3 }]} />;
@@ -1480,6 +1532,8 @@ const styles = StyleSheet.create({
   origin: { position: "absolute", left: 0, top: 0 },
   portalLabel: { position: "absolute", width: LABEL_WIDTH, alignItems: "center" },
   portalLevel: { marginTop: 2, color: colours.exp },
+  shutNote: { backgroundColor: colours.ruinsSpot },
+  dotShut: { opacity: 0.45 },
   tooLow: { position: "absolute", width: TOO_LOW_WIDTH, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.tooLow, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },
   signBoard: { position: "absolute", backgroundColor: colours.signBoard, borderWidth: 1.5, borderColor: garden.ink, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },

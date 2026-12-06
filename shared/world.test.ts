@@ -460,7 +460,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);
@@ -500,9 +500,12 @@ describe("places and the pads between them", () => {
       plains3: ["beach1", "forest1", "plains2"],
       forest1: ["forest2", "plains3"],
       forest2: ["forest1", "forest3"],
-      forest3: ["forest2"],
+      forest3: ["forest2", "highlands1"],
       beach1: ["beach2", "plains3"],
       beach2: ["beach1"],
+      highlands1: ["forest3", "highlands2"],
+      highlands2: ["highlands1", "highlands3"],
+      highlands3: ["highlands2"],
     });
     for (const place of PLACES.filter((p) => p !== "beach")) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
@@ -568,6 +571,13 @@ describe("places and the pads between them", () => {
     expect(canTravel("garden", "beach1", "garden")).toBe(false);
     expect(canTravel("beach1", "beach", "garden")).toBe(true);
     expect(canTravel("beach", "beach1", "garden")).toBe(false);
+    expect(canTravel("forest3", "highlands1", "garden")).toBe(true);
+    expect(canTravel("highlands1", "forest3", "garden")).toBe(true);
+    expect(canTravel("highlands1", "highlands2", "garden")).toBe(true);
+    expect(canTravel("highlands2", "highlands3", "garden")).toBe(true);
+    expect(canTravel("highlands3", "highlands2", "garden")).toBe(true);
+    expect(canTravel("forest2", "highlands1", "garden")).toBe(false);
+    expect(canTravel("highlands1", "highlands3", "garden")).toBe(false);
   });
 
   test("you arrive on the pad that leads back, facing into the room", () => {
@@ -593,7 +603,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(26);
+    expect(pairs).toBe(32);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {

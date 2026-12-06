@@ -781,6 +781,31 @@ describe("The Plains 2 and 3", () => {
     expect(await anna.mutation(api.world.travel, { to: "forest3", teleport: true })).toMatchObject({ ok: true, place: "forest3" });
   });
 
+  test("The Forest 3's far gate walks to The Highlands 1 at any level, and on through 2 and 3; the World map takes you to each from Lv. 18, 21 and 24", async () => {
+    const { t, anna } = await inThePlains();
+    await reachLevel(t, ANNA, 15);
+    expect(await anna.mutation(api.world.travel, { to: "forest3", teleport: true })).toMatchObject({ ok: true, place: "forest3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "highlands1" })).toMatchObject({ ok: true, place: "highlands1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "highlands2" })).toMatchObject({ ok: true, place: "highlands2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "highlands3" })).toMatchObject({ ok: true, place: "highlands3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "highlands2" })).toMatchObject({ ok: true, place: "highlands2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "highlands1", teleport: true })).rejects.toThrow("Reach Lv. 18 to go to The Highlands 1.");
+    await reachLevel(t, ANNA, 18);
+    expect(await anna.mutation(api.world.travel, { to: "highlands1", teleport: true })).toMatchObject({ ok: true, place: "highlands1" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "highlands2", teleport: true })).rejects.toThrow("Reach Lv. 21 to go to The Highlands 2.");
+    await reachLevel(t, ANNA, 24);
+    expect(await anna.mutation(api.world.travel, { to: "highlands3", teleport: true })).toMatchObject({ ok: true, place: "highlands3" });
+    await expect(anna.mutation(api.world.travel, { to: "ruins", teleport: true })).rejects.toThrow();
+  });
+
   test("The Plains 3's branch gate walks to The Beach 1 at any level; the World map takes you there from Lv. 13 and to The Beach 2 from Lv. 15", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 6);
@@ -958,6 +983,21 @@ describe("quests", () => {
     later(60_000);
     await save({ map: "plains2", batch: 1, exp: 23, kills: 4, killsBy: { "blue-snail": 3, "red-snail": 1 }, spoils: {}, died: false });
     expect((await anna.query(api.plains.mine, {}))?.quests["feeling-blue"]).toMatchObject({ kills: 3 });
+  });
+
+  test("Oh deer in The Highlands 1 counts deer and boars, not hawks, and pays 35 coins and its quest EXP at the signpost", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await reachLevel(t, ANNA, 18);
+    expect(await anna.mutation(api.world.travel, { to: "highlands1", teleport: true })).toMatchObject({ ok: true, place: "highlands1" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "oh-deer" });
+    later(60_000);
+    await save({ map: "highlands1", batch: 1, exp: 500, kills: 16, killsBy: { deer: 10, boar: 5, hawk: 1 }, spoils: { antler: 1 }, died: false });
+    expect((await anna.query(api.plains.mine, {}))?.quests["oh-deer"]).toMatchObject({ killsBy: { deer: 10, boar: 5 } });
+    const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
+    const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "highlands1", quest: "oh-deer" });
+    expect(claimed).toMatchObject({ coins: 35, expGained: questExp("oh-deer") });
+    expect(questExp("oh-deer")).toBe(2067);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 35);
   });
 
   test("Pinch and oink in The Beach 1 counts crabs and pigs, not lobsters, and pays 25 coins and its quest EXP at the signpost", async () => {

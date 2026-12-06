@@ -180,8 +180,8 @@ Teh becomes a Shop that sells gear and buys spoils.
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden), The Forest
-(through the far portal of The Plains 3) and The Beach (through The Plains 3's
-branch gate).
+(through the far portal of The Plains 3), The Beach (through The Plains 3's
+branch gate) and The Highlands (through the far portal of The Forest 3).
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
@@ -199,6 +199,20 @@ crabs that scuttle sideways and trotting pigs) and The Beach 2 (Lv. 15-16,
 pigs with ribbons and lobsters). Not the Garden-side Beach older apps reach,
 which is a place of its own and keeps its name.
 _Avoid_: Beach (alone, for these maps), coast
+
+**The Highlands**:
+The third field on the main road, for levels 18 to 27, after The Forest 3: The
+Highlands 1 (Lv. 18-21, deer that bound and boars), The Highlands 2 (Lv.
+21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
+bulls that charge), each reached through the far portal of the one before.
+_Avoid_: hills, mountains
+
+**The Ruins**:
+Three maps for levels 23 to 32 that branch off The Highlands 2, not open yet.
+For now The Highlands 2 has a **shut gate** where its branch gate would be: it
+looks like a greyed portal with a lock, says "The Ruins / Coming soon", and
+takes no one ("The Ruins aren't open yet"). The World map shows it as a
+locked spot that can't be teleported to. The Ruins are not a map or a place.
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -378,12 +392,20 @@ class can be chosen straight away.
 **Special move**:
 Something a monster does besides walking at you, with a 0.6 s wind-up and a red
 **mark** on the ground where it will land: a lane for a lunge (the snake), a
-ring for a throw (the monkey's coconut). Whoever is still in the mark when it
+ring for a throw (the monkey's coconut) or a dive (the hawk), a longer, wider
+lane for a charge (the bull). A charge hurts everyone it runs over on the
+way, once each, and leaves the bull winded for 0.6 s. Whoever is still in the mark when it
 lands is hit; walking or dashing out of it dodges it. A monster making one isn't
 stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
 stomp came first and works much the same, but with a 1.2 s wind-up, and its
 body still hurts on touch while it stomps.
 _Avoid_: attack, skill (those are yours)
+
+**Out of reach**:
+A hawk in the air: from the moment it takes off, through circling you and its
+dive, until it lands. No attack or skill can hit it and it can't hurt you by
+touch. After a dive it sits on the ground for 3 s, in reach, then takes off
+again.
 
 **Giant Snail**:
 A Lv. 10 mini boss exclusive to The Plains 3 (840 HP, slow telegraphed stomp,

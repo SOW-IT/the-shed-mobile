@@ -20,6 +20,7 @@ import {
   hitAtMs,
   HIT_STOP_MS,
   jobMotion,
+  outOfReach,
   KNOCKBACK,
   knockFor,
   lungeMs,
@@ -528,13 +529,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const placed = placedFor(m, strike, now);
         const known = hpKnown.get(m.id);
         const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind } } : {}), moving: stalled ? false : placed.moving };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), moving: stalled ? false : placed.moving };
       });
+      const reachable = shownMonsters.filter((m) => !outOfReach(m, now));
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;
       if (asked && (asked.monster === seenMe.lockedOn || local - asked.at > LOCK_WAIT_MS)) lockRef.current = null;
       const lockedOn = lockRef.current ? lockRef.current.monster : seenMe.lockedOn;
       const lockTarget = lockedOn === null || seenMe.dead ? undefined : shownMonsters.find((m) => m.id === lockedOn);
+      const aimLock = lockTarget && !outOfReach(lockTarget, now) ? lockTarget : undefined;
       const shown = shownOwn(own, seenMe);
       // Your own heavy blow and Pierce draw from the phone's cast, so the thrust shows for you at once too (Greptile on #771).
       const pierceNow = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS ? localCast : null;
@@ -584,7 +587,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         // The room's word on this swing came first and is already shown: there is nothing to guess or wait for.
         if (!answeredAhead(wordAhead, local, swingDuration)) {
           awaiting = [...awaiting, local];
-          const { targets, knock } = basicTargets(now, me, shownMonsters, myJob);
+          const { targets, knock } = basicTargets(now, me, reachable, myJob);
           // An arrow pushes its snail when it arrives, as the room's hit is shown (#786); the bow doesn't hit-stop.
           const flies = shotOf(undefined, myJob) === "arrow";
           for (const target of targets) {
@@ -609,7 +612,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         if (level < 1 || seenMe.dead || !ws0) continue;
         const stick = sentStick.current;
-        const aim = skillAim(ask.skill, stick, me, lockTarget);
+        const aim = skillAim(ask.skill, stick, me, aimLock);
         const heading = Math.atan2(aim.x, aim.z);
         const skill = ask.skill;
         if (ask.phase !== "press") {
@@ -625,8 +628,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             continue;
           }
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
-          const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
-          const pierce = skill === "pierce" ? pierceTarget(now, me, heading, shownMonsters) : null;
+          const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, reachable) : null;
+          const pierce = skill === "pierce" ? pierceTarget(now, me, heading, reachable) : null;
           localCast = { skill, at: now, heading, level, landed: true, ...(stab ? { moveMs: stab.moveMs } : {}) };
           if (skill === "pierce" || skill === "twinstab") {
             const lunge = stab ? stab.push : lungePush(heading, pierce?.distance ?? 0);
@@ -651,7 +654,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           put(ws0, { t: "skill", skill, phase: "charge", ...timing(), at: Date.now() });
           continue;
         }
-        const motion = isJobSkillId(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
+        const motion = isJobSkillId(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, reachable) : null;
         if (skill === "twinclaw" && !motion?.target) continue;
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
@@ -675,7 +678,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         localCast = { ...localCast, landed: true };
         const cast = localCast;
         // An early result the room already showed for this Heavy attack is its knockback: nothing to guess (CodeRabbit on #788).
-        if (cast.skill === "heavy" && heavyShown !== cast.at) for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) guess("heavy", target, knockFor(me, target, cast.heading, castKnockback("heavy"), HIT_STOP_MS));
+        if (cast.skill === "heavy" && heavyShown !== cast.at) for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, reachable)) guess("heavy", target, knockFor(me, target, cast.heading, castKnockback("heavy"), HIT_STOP_MS));
       }
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const landing = splitDue(pending, local);
@@ -698,7 +701,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const lunging = bumpProof(localCast, safeUntil, now);
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
         // A monster mid-move doesn't hurt on touch in the room, so it doesn't bump you here either.
-        const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && !m.move && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        const touching = reachable.find((m) => !gone.has(m.id) && !spawning({ now }, m) && !m.move && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
           own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
@@ -719,7 +722,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
-        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, lockTarget, jobLearned, now) },
+        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, aimLock, jobLearned, now) },
       };
       frames.set(frame);
       traceFrame(frame);

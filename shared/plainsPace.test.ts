@@ -60,7 +60,7 @@ const WEAPON_LEVEL = 20;
 describe("the levelling pace, hunting on the right map", () => {
   test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20 one; and the right map for each level", () => {
     expect([1, 3, 6, 9, 10, 19, 20].map((level) => bestSword(level).id)).toEqual(["starter-sword", "bronze-sword", "iron-sword", "steel-sword", "apprentice-greatsword", "apprentice-greatsword", "knight-greatsword"]);
-    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 29].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3"]);
+    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 24, 29].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands3", "highlands3"]);
   });
 
   test("Lv. 1 takes 3 to 4 minutes, Lv. 10 about 18, and Lv. 1 to 10 about an hour (Daniel, Q97: keep Lv. 1 quick)", () => {
