@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addGuess, answeredAhead, ruledOut, type Guess } from "./guesses";
+import { addGuess, answeredAhead, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
 
 const g = (at: number, monster: number, skill: Guess["skill"] = null): Guess => ({ at, monster, skill });
 
@@ -24,5 +24,19 @@ describe("knockback the phone shows before the room's word", () => {
     expect(answeredAhead(950, 1000, 600)).toBe(true);
     expect(answeredAhead(401, 1000, 600)).toBe(true);
     expect(answeredAhead(400, 1000, 600)).toBe(false);
+  });
+
+  const p = (due: number, swing: number | null, monster: number, skill: Pending["skill"] = null): Pending => ({ due, swing, monster, skill, heading: 0, knock: 0.3, wait: 70 });
+
+  test("an arrow or a lunge lands its guess once its time has come", () => {
+    const pending = [p(1160, 1000, 1), p(1300, null, 2, "pierce")];
+    expect(splitDue(pending, 1160)).toEqual({ due: [p(1160, 1000, 1)], rest: [p(1300, null, 2, "pierce")] });
+    expect(splitDue(pending, 1100)).toEqual({ due: [], rest: pending });
+  });
+
+  test("the room's word on a swing drops that swing's and older arrows still in flight, not later ones or Pierce", () => {
+    const pending = [p(1160, 1000, 1), p(2160, 2000, 1), p(1300, null, 2, "pierce")];
+    expect(pendingAfter(pending, 1000)).toEqual([p(2160, 2000, 1), p(1300, null, 2, "pierce")]);
+    expect(pendingAfter(pending, undefined)).toEqual([p(1300, null, 2, "pierce")]);
   });
 });

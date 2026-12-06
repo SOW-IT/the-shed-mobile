@@ -19,3 +19,16 @@ export const ruledOut = (guesses: readonly Guess[], answered: number | undefined
  * landing now (`local`): one swing's time at most. That swing is then already shown and the phone guesses nothing.
  */
 export const answeredAhead = (wordAt: number | null, local: number, swingMs: number) => wordAt !== null && local - wordAt < swingMs;
+
+/**
+ * A guess still on its way: an arrow in flight (`ARROW_FLIGHT_MS`) or Pierce's lunge, shown when it lands so the
+ * snail isn't pushed before the arrow or the blade reaches it. `swing`: a basic attack's impact frame here, null
+ * for Pierce. `knock` and `wait` are the push it gets.
+ */
+export type Pending = { due: number; swing: number | null; monster: number; skill: CastSkill | null; heading: number; knock: number; wait: number };
+
+/** The pending guesses that land by `local`, and the rest. */
+export const splitDue = (pending: readonly Pending[], local: number) => ({ due: pending.filter((p) => p.due <= local), rest: pending.filter((p) => p.due > local) });
+
+/** The pending basic-attack guesses the room's word on a swing leaves to land: those of later swings. The word's own swing is already shown, hit or miss. */
+export const pendingAfter = (pending: readonly Pending[], answered: number | undefined) => pending.filter((p) => p.swing === null || (answered !== undefined && p.swing > answered));

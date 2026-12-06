@@ -403,9 +403,12 @@ Everything a run starts lives under `.verify/`, which ignores itself
    data (`scripts/sweep-seed.mjs`, "What the seed loads" above). Everything
    is seeded around the top of the next hour, the same instant for both
    phases, so times read the same in before and after and in a rerun within
-   the hour.
+   the hour. It also sets `PLAINS_SERVER_SECRET` and starts the Plains map
+   room (`plains-server/`, `npx wrangler@4.164.0 dev`, so the first run
+   fetches wrangler) on 8794 or the next free port, pointed at the local
+   backend's site, with its state in the same work folder.
 4. Serves the web app on 8192 and Metro for iOS on 8092 (or the next free
-   ports), both pointed at the local backend. Both Expo servers get a
+   ports), both pointed at the local backend and the local Plains room. Both Expo servers get a
    `$TMPDIR` of their own for the checkout (`theshed-verify-tmp-<hash>`), because
    Metro caches there and `--clear` empties the whole folder.
 5. Boots the simulator `iPhone 17 Pro` (`--device` to change it) and waits
@@ -505,14 +508,16 @@ another run's iOS steps may go in between; each phase resets the app first.
   lock.
 
 **Ports** are picked per run (`scripts/lib/verifyPorts.mjs`). For each of
-Convex (3270), the Convex site (3271), web (8192) and, with iOS, Metro (8092),
+Convex (3270), the Convex site (3271), the Plains room (8794) and its
+inspector (9329), web (8192) and, with iOS, Metro (8092),
 the run takes the first port from the default up that nothing listens on and
 no live run has reserved. A reservation is a lock file per port in
 `~/.cache/theshed-verify/ports/`, taken like the simulator lock and given back
 the same way, so a port stays this run's between its before and after
 phases. 8081 and ports Node's `fetch` refuses are never picked. The `ports`
 step lists what it got. To fix a port, set `VERIFY_CONVEX_PORT`,
-`VERIFY_CONVEX_SITE_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`; the run
+`VERIFY_CONVEX_SITE_PORT`, `VERIFY_PLAINS_ROOM_PORT`,
+`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`; the run
 fails if another run has reserved it.
 
 Everything else a run writes is per worktree: `.verify/` (pids, work folders,

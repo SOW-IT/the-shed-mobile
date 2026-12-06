@@ -57,6 +57,20 @@ const blend = <T extends Placed>(from: T | undefined, to: T, share: number): T =
   return { ...to, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
 };
 
+const DRAWN_STEP_MS = 10;
+
+export const drawnBehind = (behind: number) => Math.round(behind / DRAWN_STEP_MS) * DRAWN_STEP_MS;
+
+export const drawnLater = (fighter: SeenFighter, by: number): SeenFighter => ({
+  ...fighter,
+  swingAt: fighter.swingAt === null ? null : fighter.swingAt + by,
+  guardUntil: fighter.guardUntil + by,
+  portalSince: fighter.portalSince === null ? null : fighter.portalSince + by,
+  ...(fighter.cast ? { cast: { ...fighter.cast, at: fighter.cast.at + by } } : {}),
+  ...(fighter.charging === null || fighter.charging === undefined ? {} : { charging: fighter.charging + by }),
+  ...(fighter.wallUntil === undefined ? {} : { wallUntil: fighter.wallUntil + by }),
+});
+
 export const sampleAt = <T extends Placed>(buffer: readonly Snapshot[], pick: (s: Snapshot) => T[], at: number): T[] => {
   const last = buffer.at(-1);
   if (!last) return [];

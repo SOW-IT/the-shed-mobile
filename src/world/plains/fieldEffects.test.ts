@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { effectsOf, keptFor, zoneLasts } from "./fieldEffects";
+import { effectsOf, fliesAsArrow, keptFor, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -69,19 +69,21 @@ test("class hits from afar draw a claw or an arrow, and a crit is marked", () =>
   expect(effects[4]).not.toHaveProperty("crit");
 });
 
-test("area skills draw their zone for everyone, motion skills a trail for others, and heals a number", () => {
+test("area skills draw their zone for everyone (Arrow Rain and Cleave on the cast's own clock), motion skills a trail for others, and heals a number", () => {
   const effects = shown([
     { kind: "cast", fighter: "me", skill: "groupheal", at: 900, x: 1, z: 1, heading: 0, size: 2.5 },
     { kind: "cast", fighter: "you", skill: "arrowrain", at: 900, x: 0, z: 0, heading: 0, spot: { x: 4, z: 0 }, size: 1.6, lasts: 1500 },
     { kind: "cast", fighter: "you", skill: "dodge", at: 900, x: 0, z: 0, heading: 0, to: { x: 1.8, z: 0 } },
     { kind: "cast", fighter: "me", skill: "blink", at: 900, x: 0, z: 0, heading: 0, to: { x: 4, z: 0 } },
     { kind: "cast", fighter: "you", skill: "ironwall", at: 900, x: 0, z: 0, heading: 0, lasts: 6000 },
+    { kind: "cast", fighter: "you", skill: "cleave", at: 900, x: 0, z: 0, heading: 0, size: 2.8 },
     { kind: "heal", fighter: "you", by: "me", healed: 20 },
   ]);
   expect(effects).toEqual([
     expect.objectContaining({ kind: "zone", skill: "groupheal", x: 1, z: 1, size: 2.5, at: 1000 }),
     expect.objectContaining({ kind: "zone", skill: "arrowrain", x: 4, z: 0, lasts: 1500, at: 900 }),
     expect.objectContaining({ kind: "trail", skill: "dodge" }),
+    expect.objectContaining({ kind: "zone", skill: "cleave", size: 2.8, at: 900 }),
     expect.objectContaining({ kind: "heal", fighter: "you", amount: 20 }),
   ]);
 });
@@ -93,4 +95,69 @@ test("an Arrow Rain zone stays for its whole volley and fade, while other effect
   expect(keptFor(rain, 1600)).toBeGreaterThan(2300);
   expect(keptFor(heal, 1600)).toBe(1600);
   expect(keptFor({ id: 2, kind: "damage", x: 0, z: 0, text: "9", at: 0, mine: true }, 1600)).toBe(1600);
+});
+
+test("an arrow loosed with nothing hit still flies to full reach; a plain miss draws nothing", () => {
+  const from = { x: 0, z: 0 };
+  expect(shown([{ kind: "miss", fighter: "a", from, to: { x: 0, z: 6.5 } }])).toEqual([expect.objectContaining({ kind: "shot", shot: "arrow", from, to: { x: 0, z: 6.5 } })]);
+  expect(shown([{ kind: "shot", fighter: "a", skill: "rollshot", from, to: { x: 6.5, z: 0 } }])).toEqual([expect.objectContaining({ kind: "shot", shot: "arrow", to: { x: 6.5, z: 0 } })]);
+  expect(shown([{ kind: "miss", fighter: "a" }])).toEqual([]);
+});
+
+test("only an archer's arrows fly: a claw lands where it's cast, and a hit with no start is a sword's", () => {
+  const hit = (skill?: "doubleshot" | "rollshot" | "twinclaw", from: { x: number; z: number } | null = { x: 0, z: 0 }): Extract<FieldEvent, { kind: "hit" }> => ({ kind: "hit", monster: 1, by: "a", damage: 3, x: 3, z: 0, at: 900, ...(from ? { from } : {}), ...(skill ? { skill } : {}) });
+  expect(fliesAsArrow(hit(), "archer")).toBe(true);
+  expect(fliesAsArrow(hit("doubleshot"), undefined)).toBe(true);
+  expect(fliesAsArrow(hit("rollshot"), "archer")).toBe(true);
+  expect(fliesAsArrow(hit(), "mage")).toBe(false);
+  expect(fliesAsArrow(hit("twinclaw"), "mage")).toBe(false);
+  expect(fliesAsArrow(hit(undefined, null), "archer")).toBe(false);
+});
+
+test("another player's trail and zone play on the clock their fighter is drawn with, yours on your own", () => {
+  let next = 1;
+  const behind = 160;
+  const effects = effectsOf(
+    [
+      { kind: "cast", fighter: "you", skill: "dodge", at: 900, x: 0, z: 0, heading: 0, to: { x: 1.8, z: 0 } },
+      { kind: "cast", fighter: "you", skill: "cleave", at: 900, x: 0, z: 0, heading: 0, size: 2.8 },
+      { kind: "cast", fighter: "you", skill: "fanofknives", at: 900, x: 0, z: 0, heading: 0, size: 2.2 },
+      { kind: "cast", fighter: "me", skill: "cleave", at: 900, x: 0, z: 0, heading: 0, size: 2.8 },
+      { kind: "cast", fighter: "me", skill: "fanofknives", at: 900, x: 0, z: 0, heading: 0, size: 2.2 },
+    ],
+    "me",
+    () => null,
+    () => next++,
+    1000,
+    { stamp: 950, behind },
+  );
+  expect(effects.map((e) => e.at)).toEqual([900 + behind, 900 + behind, 900 + behind, 900, 1000]);
+});
+
+test("an arrow carries its shooter, waits for its loose, and Twin Claw's second claw is numbered", () => {
+  let next = 1;
+  const where = () => ({ x: 0, z: 0, job: "mage" as const });
+  const first: FieldEvent = { kind: "hit", monster: 1, by: "you", damage: 9, x: 3, z: 0, at: 900, from: { x: 0, z: 0 }, skill: "twinclaw" };
+  const second: FieldEvent = { ...first, at: 1120 };
+  const miss: FieldEvent = { kind: "miss", fighter: "you", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
+  const timed = new Map<FieldEvent, { wait: number; nth: number }>([
+    [first, { wait: 0, nth: 0 }],
+    [second, { wait: 40, nth: 1 }],
+    [miss, { wait: 90, nth: 0 }],
+  ]);
+  const effects = effectsOf([first, second, miss], "me", where, () => next++, 1000, undefined, (event) => timed.get(event)).filter((e) => e.kind === "shot");
+  expect(effects[0]).toMatchObject({ by: "you", at: 1000 });
+  expect(effects[0]).not.toHaveProperty("nth");
+  expect(effects[1]).toMatchObject({ by: "you", at: 1040, nth: 1 });
+  expect(effects[2]).toMatchObject({ by: "you", at: 1090, shot: "arrow" });
+});
+
+test("a Roll Shot arrow says it leaves from the kneel", () => {
+  let next = 1;
+  const where = () => ({ x: 0, z: 0, job: "archer" as const });
+  const rolled: FieldEvent = { kind: "hit", monster: 1, by: "you", damage: 9, x: 3, z: 0, at: 900, from: { x: 0, z: 0 }, skill: "rollshot" };
+  const sent: FieldEvent = { kind: "shot", fighter: "you", skill: "rollshot", from: { x: 0, z: 0 }, to: { x: 0, z: 6 } };
+  const plain: FieldEvent = { ...rolled, skill: "doubleshot" };
+  const shots = effectsOf([rolled, sent, plain], "me", where, () => next++, 1000).filter((e) => e.kind === "shot");
+  expect(shots.map((e) => e.kind === "shot" && e.rolled === true)).toEqual([true, true, false]);
 });
