@@ -1,5 +1,12 @@
 # Plan: cheaper red potions, and greater and mega potions
 
+## Decided (Daniel, 6 Dec 2026, grill round 2: Q97 to Q106)
+
+These answers settle this plan's open questions; where they differ from "Open questions" below, this section wins. Q106: "just put them as drafts with implementation guide for other agent to use": this stays a plan for another agent to build.
+
+- **Q99, potions: yes, with one change: "you can choose which one from the bag, it looks different".** Packs for 1 coin each (10 red, 4 greater, 2 mega), no level requirement, 100 of each type at most, the same 0.5 s gap, a "buy 5 packs" button under the 10-coin confirm, old apps see only red. But **no auto-pick**: the player chooses in the Bag which potion the HUD's potion slot drinks (tap a potion in the Bag to put it in the slot; save the choice per account, additively; default red), and each potion looks clearly different (its own bottle shape and colour, in the slot, the Bag and the shop). If the chosen type runs out, the slot shows it empty (don't silently switch).
+- The other open questions: as recommended in this plan.
+
 A plan only. Nothing here is built. It is written so an agent who has never seen this conversation can build it
 without asking. Where it says "Daniel's answer", that is settled; everything under "Open questions" is a
 recommendation waiting for him.
