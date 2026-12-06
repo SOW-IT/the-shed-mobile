@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  basicTargets,
   arrivalSpot,
   atSignpost,
   claimAim,
@@ -112,19 +113,20 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("the EXP bar grows 1.44 times a level from 80, 4,658 EXP to level 10, 29,789 to 15, then on to 30, where it stops (Daniel, 5 Dec)", () => {
+  test("the EXP bar grows 1.44 times a level from 80 to Lv. 10, then 1.12 times a level to 30, where it stops (Daniel, 6 Dec: each level longer, not by a crazy amount)", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
     expect(MAX_LEVEL).toBe(30);
-    expect(bars.slice(0, 14)).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130, 3067, 4416, 6360, 9158]);
-    expect(bars.slice(14)).toEqual([13188, 18990, 27346, 39378, 56704, 81654, 117582, 169318, 243817, 351097, 505580, 728035, 1048370, 1509653, 2173901]);
-    for (let i = 1; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(1.44, 2);
+    expect(bars.slice(0, 10)).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479, 2130]);
+    expect(bars.slice(10)).toEqual([2386, 2672, 2992, 3352, 3754, 4204, 4709, 5274, 5907, 6615, 7409, 8298, 9294, 10410, 11659, 13058, 14625, 16380, 18345]);
+    for (let i = 1; i < 10; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(1.44, 2);
+    for (let i = 10; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(1.12, 2);
     expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(4658);
-    expect(bars.slice(0, 14).reduce((a, b) => a + b, 0)).toBe(29789);
+    expect(bars.slice(9).reduce((a, b) => a + b, 0)).toBe(153473);
     expect(expToNext(30)).toBe(0);
     expect(gainExp({ level: 1, exp: 0 }, 4658)).toEqual({ level: 10, exp: 0, levels: 9 });
-    expect(gainExp({ level: 1, exp: 0 }, 29789)).toEqual({ level: 15, exp: 0, levels: 14 });
-    expect(gainExp({ level: 15, exp: 0 }, 13188 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
-    expect(gainExp({ level: 29, exp: 0 }, 2173901)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
+    expect(gainExp({ level: 1, exp: 0 }, 18190)).toEqual({ level: 15, exp: 0, levels: 14 });
+    expect(gainExp({ level: 15, exp: 0 }, 3754 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
+    expect(gainExp({ level: 29, exp: 0 }, 18345)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
     expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 0, levels: 0 });
   });
 
@@ -139,7 +141,9 @@ describe("levels and EXP", () => {
     // The 4 Dec curve (Daniel: about 20% easier) moves someone up a level on what they already had, never down.
     expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 10, exp: 21 });
     expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
-    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 18, exp: 31317 });
+    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 27, exp: 6056 });
+    // The 6 Dec curve's smaller bars from Lv. 11 move someone at Lv. 13 with 5,000 EXP (of 6,360 then) up to 14.
+    expect(settledProgress({ level: 13, exp: 5000 })).toEqual({ level: 14, exp: 2008 });
     // Lv. 15 under the old cap saved no EXP, so the cap going up leaves them at 15 with an empty bar.
     expect(settledProgress({ level: 15, exp: 0 })).toEqual({ level: 15, exp: 0 });
     expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 20, exp: 5 });
@@ -167,12 +171,18 @@ describe("levels and EXP", () => {
 
   test("the portal shows the map's recommended levels", () => {
     expect(recommendedLabel("plains1")).toBe("Lv. 1-3");
-    expect(recommendedLabel("forest1")).toBe("Lv. 10-15");
+    expect(recommendedLabel("forest1")).toBe("Lv. 9-12");
+    expect(recommendedLabel("forest2")).toBe("Lv. 12-15");
+    expect(recommendedLabel("forest3")).toBe("Lv. 15-18");
   });
 
   test("a portal warns you when its map's lowest recommended level is above yours", () => {
-    expect(tooLowFor(9, "forest1")).toBe(true);
-    expect(tooLowFor(10, "forest1")).toBe(false);
+    expect(tooLowFor(8, "forest1")).toBe(true);
+    expect(tooLowFor(9, "forest1")).toBe(false);
+    expect(tooLowFor(11, "forest2")).toBe(true);
+    expect(tooLowFor(12, "forest2")).toBe(false);
+    expect(tooLowFor(14, "forest3")).toBe(true);
+    expect(tooLowFor(15, "forest3")).toBe(false);
     expect(tooLowFor(5, "plains3")).toBe(true);
     expect(tooLowFor(6, "plains3")).toBe(false);
     expect(tooLowFor(1, "plains1")).toBe(false);
@@ -278,6 +288,23 @@ describe("fighting", () => {
     for (const hit of hits) expect(hit.damage).toBeLessThanOrEqual(9);
     expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id, exp: { me: 2 } }]);
     expect(me.exp).toBe(2);
+  });
+
+  test("a basic attack's targets, for the room and the phone's first knockback: the sword's one, an arc's all, a ranged one's nearest", () => {
+    const at = (id: number, x: number, z: number) => ({ id, x, z, bornAt: -60_000 });
+    const near = at(1, 0, 1);
+    const side = at(2, 0.9, 0.9);
+    const behind = at(3, 0, -1.2);
+    const far = at(4, 0, 4);
+    const monsters = [far, behind, side, near];
+    const aimer = { x: 0, z: 0, heading: 0, lockedOn: null };
+    expect(basicTargets(0, aimer, monsters)).toEqual({ targets: [near], knock: HIT_KNOCKBACK });
+    expect(basicTargets(0, aimer, monsters, "warrior").targets).toEqual(expect.arrayContaining([near, side]));
+    expect(basicTargets(0, aimer, monsters, "warrior").targets).not.toContain(behind);
+    expect(basicTargets(0, aimer, monsters, "mage")).toMatchObject({ targets: [near] });
+    expect(basicTargets(0, aimer, monsters, "mage").knock).toBeLessThan(HIT_KNOCKBACK);
+    expect(basicTargets(0, { ...aimer, lockedOn: far.id }, monsters, "archer").targets).toEqual([far]);
+    expect(basicTargets(0, aimer, [behind, far], "rogue").targets).toEqual([]);
   });
 
   test("nothing behind you or out of reach is hit", () => {
@@ -965,8 +992,11 @@ describe("quests", () => {
     expect(questExp("still-feeling-blue")).toBe(Math.round(expToNext(3) / 5));
     expect(questExp("stumped")).toBe(50);
     expect(questExp("still-stumped")).toBe(99);
-    expect(questExp("into-the-woods")).toBe(213);
-    expect(questExp("deeper-into-the-woods")).toBe(426);
+    // The Forest 1 opens at Lv. 9 since 6 Dec (was 10), so its quests are shares of the Lv. 9 bar.
+    expect(questExp("into-the-woods")).toBe(148);
+    expect(questExp("deeper-into-the-woods")).toBe(296);
+    expect(questExp("horns-and-goo")).toBe(Math.round(expToNext(12) / 10));
+    expect(questExp("monkey-business")).toBe(Math.round(expToNext(15) / 10));
     for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
   });
 
@@ -1172,10 +1202,10 @@ describe("The Forest 1", () => {
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
   });
 
-  test("it is reached from The Plains 3's far portal, recommends Lv. 10-15 and drops no sword", () => {
+  test("it is reached from The Plains 3's far portal, leads on to The Forest 2, recommends Lv. 9-12 and drops no sword", () => {
     expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
-    expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3"]);
-    expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [10, 15], gearDrop: null });
+    expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2"]);
+    expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12], gearDrop: null });
     expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
     expect(PLAINS.forest1.signpost?.quests).toBe("forest1");
     expect(isPlainsMap("forest1")).toBe(true);
@@ -1232,6 +1262,17 @@ describe("The Forest 1", () => {
     expect(Math.max(...lifts)).toBeGreaterThan(0.99);
     expect(Math.min(...lifts)).toBeLessThan(0.01);
     expect(gaitLift("stump", 2, 300)).toBe(0);
+  });
+
+  test("a monkey leaps: longer, higher hops with a rest between, as far on average; a snake slithers along the ground", () => {
+    const paces = Array.from({ length: 1200 }, (_, t) => gaitPace("monkey", 3, t));
+    expect(paces.some((pace) => pace === 0)).toBe(true);
+    expect(paces.reduce((a, b) => a + b, 0) / paces.length).toBeCloseTo(1, 1);
+    const lifts = Array.from({ length: 1200 }, (_, t) => gaitLift("monkey", 3, t));
+    expect(Math.max(...lifts)).toBeGreaterThan(1.3);
+    expect(lifts.filter((lift) => lift === 0).length).toBeGreaterThan(500);
+    expect(gaitPace("snake", 3, 123)).toBe(1);
+    expect(gaitLift("snake", 3, 123)).toBe(0);
   });
 
   test("a chasing mushroom stops between hops and still catches up", () => {

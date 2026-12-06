@@ -6,6 +6,7 @@ import { appVersion } from "@/hooks/useReportAppVersion";
 import { newFrames, type Frames } from "./frames";
 import {
   AWAY_MS,
+  basicTargets,
   BUMP_GUARD_MS,
   castKnockback,
   castLasts,
@@ -14,6 +15,7 @@ import {
   dashPush,
   HEAVY_HIT_MS,
   HEAVY_MS,
+  heavyTargets,
   hitAtMs,
   HIT_STOP_MS,
   jobMotion,
@@ -42,10 +44,11 @@ import {
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
 import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { addGuess, answeredAhead, holdsGround, notStruck, ownsStrike, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
-import { behindFor, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { behindFor, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
@@ -53,7 +56,7 @@ import { castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobReach, job
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
-import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor, shotOf } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
 
@@ -71,6 +74,8 @@ const ROUND_TRIPS = 5;
 const DRINK_WAIT_MS = 1000;
 /** The longest a knockback is drawn here before the snapshots that carry it are: past this the snail goes back to where the room has it. */
 const STRIKE_KEEP_MS = 1000;
+/** How much longer than a round trip a guessed hit waits for the room's word before the snail goes back. */
+const ACK_SLACK_MS = 300;
 const DIM_MS = 250;
 const AWAIT_MS = 2000;
 const GONE_MS = 3000;
@@ -198,8 +203,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let snapshots: Snapshot[] = [];
     let ahead: number | null = null;
     let strikes = new Map<number, Strike>();
+    let guesses: Guess[] = [];
+    let pending: Pending[] = [];
+    // Which guess set each snail's strike: an older guess on the same snail mustn't confirm or undo a newer one's.
+    let owners = new Map<number, Guess>();
+    // The Heavy attack (its cast time) whose result the room already showed before the phone's hit frame.
+    let heavyShown: number | null = null;
     // When each swing of yours passed its impact frame with no word from the room yet.
     let awaiting: number[] = [];
+    // When the room's word on a swing of yours came before the phone's impact frame for it.
+    let wordAhead: number | null = null;
     // The snails as last drawn: a hit the room reports is played from where you see the snail.
     let lastShown = new Map<number, SeenMonster>();
     let lungeUntil = 0;
@@ -280,16 +293,42 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const local = Date.now();
       const now = local + (shownAhead ?? ahead ?? 0);
       /**
-       * A hit the room reports knocks the snail back and flashes it here. Nothing else does: the phone used to play
-       * both for every swing of its own and take them back if the room disagreed, so a swing the room never made
-       * (a quick tap, a stalled link) still looked like a hit (Daniel, 5 Dec: "the hits don't register"). The room
-       * lands your swing early by your lag (`lead`), so its word is normally here by the impact frame.
+       * Your own swing, Heavy attack and Pierce knock the snail back here first, when they land on the phone: the
+       * impact frame, an arrow's arrival or the end of Pierce's lunge (Daniel, 4 Dec: "show the knockback on the client
+       * first"; #774 had made them wait for the room). The room's hit confirms the guess and flashes it from when it
+       * was shown; its word on a swing sends back what it didn't confirm (a miss, or another snail), and a fizzle
+       * does the same for a skill. A hit with no guess (a class skill, or one the phone didn't see) knocks back now.
        */
       const land = (monster: number, push?: Push) => {
         if (stale) return;
         const target = lastShown.get(monster);
         if (target && aimFrom) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
+        owners.delete(monster);
       };
+      /** True when this hit was guessed: it keeps the knockback already shown, now confirmed. */
+      const confirm = (monster: number, skill: CastSkill | null) => {
+        const guess = guesses.find((g) => g.monster === monster && g.skill === skill);
+        if (!guess) return false;
+        guesses = guesses.filter((g) => g !== guess);
+        if (stale || !ownsStrike(owners, guess)) return true;
+        const strike = strikes.get(monster);
+        if (strike) strikes.set(monster, { ...strike, ackAt: stamp });
+        flashes.set(monster, { server: stamp, local: strike?.at ?? now, at: local });
+        return true;
+      };
+      const unpush = (wrong: readonly Guess[]) => {
+        for (const guess of wrong) {
+          if (!ownsStrike(owners, guess)) continue;
+          owners.delete(guess.monster);
+          const strike = strikes.get(guess.monster);
+          if (strike && strike.ackAt === null) strikes.set(guess.monster, { ...strike, expires: 0 });
+        }
+        guesses = guesses.filter((g) => !wrong.includes(g));
+      };
+      // The swing the room's word in these events answers (its impact frame here); undefined if it came first.
+      let answered: number | undefined | null = null;
+      // The snails each of your skills struck in these events: its other guesses were wrong (CodeRabbit on #788).
+      const struckBy = new Map<CastSkill, Set<number>>();
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
       for (const event of events) {
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
@@ -300,16 +339,23 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const target = lastShown.get(event.monster);
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || event.skill === "twinstab" || event.skill === "rush";
+          struckBy.set(event.skill, (struckBy.get(event.skill) ?? new Set()).add(event.monster));
+          if (event.skill === "heavy" && localCast?.skill === "heavy" && !localCast.landed) heavyShown = localCast.at;
+          if (confirm(event.monster, event.skill)) continue;
+          pending = pending.filter((p) => p.monster !== event.monster || p.skill !== event.skill);
           if (!target || !aimFrom) land(event.monster);
           else land(event.monster, knockFor(aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS));
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
+          unpush(guesses.filter((g) => g.skill === event.skill));
+          pending = pending.filter((p) => p.skill !== event.skill);
           if (localCast?.skill === event.skill) localCast = null;
           if (event.skill === "dodge") safeUntil = 0;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
-          awaiting.shift();
-          if (event.kind === "hit") {
+          // One swing's word can be several hits (the warrior's arc), all in one state: it answers one swing.
+          if (answered === null) answered = awaiting.shift();
+          if (event.kind === "hit" && !confirm(event.monster, null)) {
             land(event.monster);
             if (localSwing.at !== null && !flown) stopFrom = { swing: localSwing.at, at: now };
           }
@@ -320,9 +366,21 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const strike = strikes.get(event.monster);
           if (strike) midKnock.set(event.monster, { x: strike.x, z: strike.z, to: pushEnd(strike, strike.push), wait: strike.push?.wait ?? 0 });
           strikes.delete(event.monster);
+          owners.delete(event.monster);
           hpKnown.delete(event.monster);
           hitShown.delete(event.monster);
         }
+      }
+      for (const event of events) if (event.kind === "cast" && event.fighter === me && event.skill === "pierce" && event.target !== undefined) struckBy.set("pierce", new Set(event.target === null ? [] : [event.target]));
+      for (const [skill, struck] of struckBy) {
+        unpush(notStruck(guesses, skill, struck));
+        const missed = notStruck(pending, skill, struck);
+        pending = pending.filter((p) => !missed.includes(p));
+      }
+      if (answered !== null) {
+        unpush(ruledOut(guesses, answered));
+        pending = pendingAfter(pending, answered);
+        if (answered === undefined) wordAhead = local;
       }
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
       effects = [
@@ -448,6 +506,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
       for (const [monster, known] of hpKnown) if (shownAt >= known.at) hpKnown.delete(monster);
       awaiting = awaiting.filter((at) => local - at < AWAIT_MS);
+      guesses = guesses.filter((g) => local - g.at < AWAIT_MS);
       const behind = now - shownAt;
       if (heldBack.length === 0) hitShown.clear();
       const seenMonsters = keptWhileHeld(sampleAt(snapshots, (s) => s.monsters, shownAt), heldBack, hitShown).filter((m) => !gone.has(m.id));
@@ -461,10 +520,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const flash = flashes.get(m.id);
         const hitAt = flash && flash.server === m.hitAt ? flash.local : m.hitAt + behind;
         const strike = strikes.get(m.id);
-        const placed = strike ? struck(m, strike, now) : m;
+        const placed = placedFor(m, strike, now);
         const known = hpKnown.get(m.id);
         const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), moving: stalled ? false : placed.moving };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind } } : {}), moving: stalled ? false : placed.moving };
       });
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;
@@ -504,6 +563,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
+      const guess = (skill: CastSkill | null, target: SeenMonster, push: Push, at = local) => {
+        // The room won't push a monster mid-move or a boss mid-stomp, so neither does the phone (#787).
+        if (holdsGround(target)) return;
+        const made = { at, monster: target.id, skill };
+        guesses = addGuess(guesses, made);
+        owners.set(target.id, made);
+        strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
+      };
       // While the room is quiet no cast starts, and a charge you let go of is dropped, not thrust.
       const asks = freshAsks(asksRef.current, Date.now()).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
       asksRef.current = [];
@@ -535,13 +602,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           }
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
+          const pierce = skill === "pierce" ? pierceTarget(now, me, heading, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: true, ...(stab ? { moveMs: stab.moveMs } : {}) };
           if (skill === "pierce" || skill === "twinstab") {
-            const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance);
+            const lunge = stab ? stab.push : lungePush(heading, pierce?.distance ?? 0);
             if (lunge) own = pushOwn(own, lunge);
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
             effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge), at: now }];
           }
+          // Pierce's snail is pushed when your lunge reaches it, when the room's hit is shown too (#786).
+          if (pierce?.target) pending = [...pending, { due: local + Math.max(0, lungeUntil - now), swing: null, monster: pierce.target.id, skill: "pierce", heading, knock: castKnockback("pierce"), wait: 0 }];
           put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...timing(), at: Date.now() });
           continue;
         }
@@ -577,14 +647,37 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
       asksRef.current = [...kept, ...asksRef.current];
-      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) localCast = { ...localCast, landed: true };
+      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) {
+        localCast = { ...localCast, landed: true };
+        const cast = localCast;
+        // An early result the room already showed for this Heavy attack is its knockback: nothing to guess (CodeRabbit on #788).
+        if (cast.skill === "heavy" && heavyShown !== cast.at) for (const target of heavyTargets(now, { x: me.x, z: me.z, heading: cast.heading }, shownMonsters)) guess("heavy", target, knockFor(me, target, cast.heading, castKnockback("heavy"), HIT_STOP_MS));
+      }
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const swingStart = localSwing.at;
       if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
-        // The impact frame: whatever the room has said about this swing is shown now (the held events below); if it
-        // hasn't said yet, the swing shows nothing until it does.
+        // The impact frame: the snails this swing reaches here are knocked back now, and whatever the room has said
+        // about it (the held events below) confirms them or sends them back.
         landedSwing = swingStart;
-        awaiting = [...awaiting, local];
+        // The room's word on this swing came first and is already shown: there is nothing to guess or wait for.
+        if (!answeredAhead(wordAhead, local, swingDuration)) {
+          awaiting = [...awaiting, local];
+          const { targets, knock } = basicTargets(now, me, shownMonsters, myJob);
+          // An arrow pushes its snail when it arrives, as the room's hit is shown (#786); the bow doesn't hit-stop.
+          const flies = shotOf(undefined, myJob) === "arrow";
+          for (const target of targets) {
+            if (flies) pending = [...pending, { due: local + ARROW_FLIGHT_MS, swing: local, monster: target.id, skill: null, heading: me.heading, knock, wait: HIT_STOP_MS }];
+            else guess(null, target, knockFor(me, target, me.heading, knock, HIT_STOP_MS));
+          }
+          if (targets.length > 0 && !flies) stopFrom = { swing: swingStart, at: now };
+        }
+        wordAhead = null;
+      }
+      const landing = splitDue(pending, local);
+      pending = landing.rest;
+      for (const arrived of landing.due) {
+        const target = shownMonsters.find((m) => m.id === arrived.monster);
+        if (target) guess(arrived.skill, target, knockFor(me, target, arrived.heading, arrived.knock, arrived.wait), arrived.swing ?? local);
       }
       const waiting = unlanded();
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at) && local >= (batch.landsAt ?? local));
@@ -599,7 +692,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
       const lunging = bumpProof(localCast, safeUntil, now);
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
-        const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        // A monster mid-move doesn't hurt on touch in the room, so it doesn't bump you here either.
+        const touching = shownMonsters.find((m) => !gone.has(m.id) && !spawning({ now }, m) && !m.move && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
           own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
@@ -764,7 +858,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         snapshots = [];
         ahead = null;
         strikes = new Map();
+        guesses = [];
+        pending = [];
+        owners = new Map();
+        heavyShown = null;
         awaiting = [];
+        wordAhead = null;
         gone = new Map();
         flashes = new Map();
         heldBack = [];

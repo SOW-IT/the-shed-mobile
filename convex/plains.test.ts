@@ -694,14 +694,22 @@ describe("The Plains 2 and 3", () => {
   test("travel refuses a map above your level, from a portal or the World map, and lets you in once you reach it (Daniel, 5 Dec)", async () => {
     const { t, anna } = await inThePlains();
     await expect(anna.mutation(api.world.travel, { to: "plains2" })).rejects.toThrow("Reach Lv. 3 to go to The Plains 2.");
-    await reachLevel(t, ANNA, 9);
+    await reachLevel(t, ANNA, 8);
     expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
     later(10_000);
-    await expect(anna.mutation(api.world.travel, { to: "forest1" })).rejects.toThrow("Reach Lv. 10 to go to The Forest 1.");
-    await reachLevel(t, ANNA, 10);
+    await expect(anna.mutation(api.world.travel, { to: "forest1" })).rejects.toThrow("Reach Lv. 9 to go to The Forest 1.");
+    await reachLevel(t, ANNA, 9);
     expect(await anna.mutation(api.world.travel, { to: "forest1" })).toMatchObject({ ok: true, place: "forest1" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "forest2" })).rejects.toThrow("Reach Lv. 12 to go to The Forest 2.");
+    await reachLevel(t, ANNA, 12);
+    expect(await anna.mutation(api.world.travel, { to: "forest2" })).toMatchObject({ ok: true, place: "forest2" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "forest3" })).rejects.toThrow("Reach Lv. 15 to go to The Forest 3.");
+    await reachLevel(t, ANNA, 15);
+    expect(await anna.mutation(api.world.travel, { to: "forest3" })).toMatchObject({ ok: true, place: "forest3" });
   });
 
   test("someone already in a map above their level isn't thrown out, and can still leave it", async () => {

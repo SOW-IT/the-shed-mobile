@@ -46,6 +46,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { MoveMark, MoveShot, moveProgress } from "./MoveFx";
 import { SignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { ChargeGlow, CooldownPie, PierceAim, PortalAura, PortalRing, SkillTrail, TRAIL_MS } from "./SkillFx";
@@ -978,6 +979,10 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
           <Ground cam={flat} now={stepped(now, CLOUD_STEP_MS)} />
         </View>
+        <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+          {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
+        </View>
+        {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
         {PLAINS[map].portals.map((portal) => {
           const label = portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam) ? portalLabelAt(cam, portal, buttons) : null;
           return <PortalView key={`portal-${portal.to}`} cam={flat} portal={portal} labelLeft={label ? grained(label.left - shift.x) : null} labelTop={label ? grained(label.top - shift.y) : null} />;
@@ -1126,15 +1131,17 @@ const PlainsQuestCard = ({
   return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
 };
 
-const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, hp, ring, stomp }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; hp: number; ring: number | null; stomp: number | null }) {
+const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, hp, ring, stomp, windup = null }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; hp: number; ring: number | null; stomp: number | null; windup?: number | null }) {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const boss = isBossKind(kind);
   const width = art.width * k;
   const height = width * art.aspect;
   const windLift = stomp !== null ? Math.sin(Math.min(1, stomp) * Math.PI * 0.85) * 0.28 * k : 0;
-  const bob = (spec.gait === "glide" ? glide * k : lift * (spec.gait === "hop" ? 0.45 : 0.16) * k) + windLift;
-  const squash = spec.gait === "bounce" ? 0.14 * (1 - lift) : 0;
+  const bob = (spec.gait === "glide" || spec.gait === "slither" ? glide * k : lift * (spec.gait === "hop" || spec.gait === "leap" ? 0.45 : 0.16) * k) + windLift;
+  // A special move's wind-up: it crouches and shakes, faster as the move nears (Q84).
+  const squash = spec.gait === "bounce" ? 0.14 * (1 - lift) : windup !== null && windup < 1 ? 0.1 * windup : 0;
+  const shake = windup !== null && windup < 1 ? Math.sin(windup * 38) * 0.05 * k * windup : 0;
   const stompWidth = STOMP_RADIUS * 2 * k;
   const stompHeight = stompWidth * TILT;
   const trackWidth = (boss ? 1.3 : 0.7) * k;
@@ -1178,7 +1185,7 @@ const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, 
         source={art.source}
         style={{
           position: "absolute",
-          left: -width / 2,
+          left: -width / 2 + shake,
           top: -height - bob + (height * squash) / 2,
           width,
           height,
@@ -1202,16 +1209,17 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const lift = spec.gait === "hop" && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS));
-  const glide = spec.gait === "glide" && monster.moving ? Math.abs(Math.sin(tick / 140 + monster.id)) * 0.04 : 0;
+  const lift = (spec.gait === "hop" || spec.gait === "leap") && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS));
+  const glide = (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
+  const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
   return (
     <View
       pointerEvents="none"
       style={[styles.origin, { zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * dim), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}
       testID={locked ? "plains-monster-locked" : "plains-monster"}
     >
-      <MonsterArt k={cam.k} kind={monster.kind} right={Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} />
+      <MonsterArt k={cam.k} kind={monster.kind} right={Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={windup} />
     </View>
   );
 };
