@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { inBounds } from "../../../shared/plains";
-import { depthOf, inSight, inView, laneOnScreen, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
+import { depthOf, fixedCamera, inSight, inView, laneOnScreen, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
 
 const bottomEdge = inBounds({ x: 0, z: 99 });
 
@@ -85,4 +85,13 @@ test("a lunge's lane on screen is as wide as the ground it hits, whichever way i
   expect(across.long).toBeCloseTo((2 + 1.1) * cam.k);
   // No length: a round spot.
   expect(laneOnScreen({ x: 5, y: 5 }, { x: 5, y: 5 }, 0.55, 10)).toMatchObject({ long: 0.55 * 10 * 2 * TILT, thick: 1.1 * 10 });
+});
+
+test("a fixed camera draws its focus in the middle of its box at the scale it was given", () => {
+  const cam = fixedCamera(112, 72, 18, { x: 1.5, z: -0.4 });
+  const middle = cam.project([1.5, 0, -0.4]);
+  expect(middle.x).toBe(56);
+  expect(middle.y).toBe(36);
+  expect(cam.k).toBe(18);
+  expect(cam.project([2.5, 0, -0.4]).x).toBe(56 + 18);
 });

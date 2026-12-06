@@ -24,7 +24,9 @@ import {
 } from "./plains";
 import { BARE } from "./plainsGear";
 import {
+  basicNumbers,
   jobArticle,
+  JOB_BASIC_BLURBS,
   critChanceOf,
   critMultiplierOf,
   hpMultiplier,
@@ -361,5 +363,18 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
   test("class names take the right article", () => {
     expect(jobArticle("archer")).toBe("an Archer");
     expect(jobArticle("mage")).toBe("a Mage");
+  });
+});
+
+describe("the Class tab's Moves card copy", () => {
+  test("each class's basic attack reads its rank-1 numbers from the tables", () => {
+    expect(basicNumbers("mage")).toBe("85% damage, 4.5 units away, every 0.8 s");
+    expect(basicNumbers("archer")).toBe("90% damage, 5.5 units away, every 1 s");
+    expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.55 s");
+    expect(basicNumbers("warrior")).toBe("150% damage, 2 units, every 1.1 s");
+  });
+
+  test("every class has a line on what its basic attack does", () => {
+    for (const job of JOB_IDS) expect(JOB_BASIC_BLURBS[job].length).toBeGreaterThan(10);
   });
 });

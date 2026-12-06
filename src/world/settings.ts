@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useReducedMotion } from "react-native-reanimated";
 import { readStored, removeStored, storedValue, tryWriteStored } from "../lib/deviceStorage";
+import { reduceMotionNow, subscribeReduceMotion } from "./reduceMotion";
 import { NAME_STYLES, NAMES_SETTING_KEY, styledName, type NameStyle } from "../../shared/names";
 
 const choice = <T extends string>(key: string, values: readonly T[], initial: T, save?: (key: string, value: string) => Promise<unknown>) => {
@@ -89,7 +90,9 @@ export const saverOn = (motion: WorldSettingValue<"motion">, systemReduce: boole
 
 export const useBatterySaver = () => {
   const [motion] = useWorldSetting("motion");
-  return saverOn(motion, useReducedMotion());
+  const atStart = useReducedMotion();
+  const live = useSyncExternalStore(subscribeReduceMotion, reduceMotionNow, reduceMotionNow);
+  return saverOn(motion, live ?? atStart);
 };
 
 export const useWorldName = () => {
