@@ -97,6 +97,22 @@ test("area skills draw their zone for everyone (Arrow Rain and Cleave on the cas
   ]);
 });
 
+test("a potion's heal carries which potion was drunk, for its aura's colour; a Group Heal's or a potion this app doesn't know carries none", () => {
+  const effects = shown([
+    { kind: "drink", fighter: "you", potion: "mega-potion", healed: 150, left: 1 },
+    { kind: "drink", fighter: "me", potion: "greater-potion", healed: 0, left: 3 },
+    { kind: "heal", fighter: "me", by: "you", healed: 20 },
+    { kind: "drink", fighter: "you", potion: JSON.parse('"giant-potion"') as "red-potion", healed: 300, left: 1 },
+  ]);
+  expect(effects).toEqual([
+    expect.objectContaining({ kind: "heal", fighter: "you", amount: 150, potion: "mega-potion" }),
+    expect.objectContaining({ kind: "heal", fighter: "me", amount: 20 }),
+    expect.objectContaining({ kind: "heal", fighter: "you", amount: 300 }),
+  ]);
+  expect(effects[1]).not.toHaveProperty("potion");
+  expect(effects[2]).not.toHaveProperty("potion");
+});
+
 test("an Arrow Rain zone stays for its whole volley and fade, while other effects keep the usual time", () => {
   const rain = { id: 1, kind: "zone", skill: "arrowrain", x: 0, z: 0, heading: 0, size: 1.6, lasts: 2300, at: 0 } as const;
   const heal = { ...rain, skill: "groupheal", lasts: 600 } as const;
