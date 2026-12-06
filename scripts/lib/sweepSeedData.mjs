@@ -208,6 +208,9 @@ const HOP_CROWD = [3, 4, 5, 6, 7];
 // their 50, so the fountain heals them for two ticks and then they're full.
 export const FOUNTAIN_PEOPLE = [37, 38, 39];
 export const CLASSED_PERSON = 36;
+export const HURT_PEOPLE = [30, 31, 32];
+export const HP_WATCHER = 34;
+export const HURT_HP = 24;
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
@@ -219,7 +222,7 @@ const plainsRows = (now) => [
   plainsRow(SWEEP_PEOPLE.leader, now, { level: 6, kills: 120, gear: { "iron-sword": 1, "bronze-helmet": 1, "iron-mail": 1 }, equipped: { sword: "iron-sword", helmet: "bronze-helmet", body: "iron-mail" } }),
   ...POKE_LIST.map((_, i) => i)
     .filter((i) => i >= 3 && i !== CLASSED_PERSON && !FOUNTAIN_PEOPLE.includes(i))
-    .map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...FIGHTER_GEAR[i % FIGHTER_GEAR.length] })),
+    .map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...FIGHTER_GEAR[i % FIGHTER_GEAR.length], ...(HURT_PEOPLE.includes(i) ? { hp: HURT_HP, potions: { "red-potion": 2 } } : {}) })),
   ...FOUNTAIN_PEOPLE.map((i) => plainsRow(person(i).email, now, { hp: 38 })),
   plainsRow(person(CLASSED_PERSON).email, now, { ...CLASSED, jobSince: now - DAY }),
 ];

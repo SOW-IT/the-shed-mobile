@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
+import { HP_WATCHER, HURT_HP, HURT_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-player-hp";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const APART_PX = 140;
+const NEAR = 0.04;
+
+mkdirSync(OUT, { recursive: true });
+const RUNS = `${OUT}/.plains-player-hp-runs`;
+const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
+writeFileSync(RUNS, String(run + 1));
+if (run >= HURT_PEOPLE.length) {
+  console.log(`✘ run ${run + 1}: the seed has ${HURT_PEOPLE.length} hurt players, one a run, and each has had a potion now. Seed again for more runs.`);
+  process.exit(1);
+}
+const hurt = person(HURT_PEOPLE[run]);
+const watcher = person(HP_WATCHER);
+console.log(`run ${run + 1}: ${watcher.email} watches ${hurt.email} (${hurt.name})`);
+
+const browser = await chromium.launch();
+const failures = [];
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
+
+const intoPlains = async (email) => {
+  const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 })).newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) === 0) {
+    await page.getByTestId("world-title").click();
+    await page.getByTestId("world-menu").waitFor();
+    await page.getByTestId("world-menu-world-map").click();
+    await page.getByTestId("world-map-spot-plains1").click();
+    await page.getByTestId("teleport-yes").click();
+    await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  }
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  return page;
+};
+
+const ownHp = async (page) => {
+  const text = (await page.getByTestId("plains-bars").textContent()) ?? "";
+  const match = /(\d+) \/ (\d+)/.exec(text);
+  return match ? { hp: Number(match[1]), top: Number(match[2]) } : null;
+};
+
+const barOf = (name) => {
+  const fighter = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name));
+  const track = fighter?.querySelector('[data-testid="plains-fighter-hp"]');
+  const fill = track?.firstElementChild;
+  if (!fighter || !track || !fill) return { seen: Boolean(fighter), share: null };
+  return { seen: true, share: fill.getBoundingClientRect().width / track.getBoundingClientRect().width };
+};
+
+const shareShows = (page, name, share) =>
+  page.waitForFunction(
+    ({ name, share, near }) => {
+      const fighter = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name));
+      const track = fighter?.querySelector('[data-testid="plains-fighter-hp"]');
+      const fill = track?.firstElementChild;
+      return Boolean(track && fill && Math.abs(fill.getBoundingClientRect().width / track.getBoundingClientRect().width - share) < near);
+    },
+    { name, share, near: NEAR }
+  );
+
+try {
+  const watching = await intoPlains(watcher.email);
+  const hurtPage = await intoPlains(hurt.email);
+  const before = await ownHp(hurtPage);
+  console.log(`hurt player's own HUD: ${JSON.stringify(before)}`);
+  await expect(hurtPage, `the hurt player starts short of full HP (got ${JSON.stringify(before)})`, before !== null && before.hp <= HURT_HP && before.hp < before.top);
+
+  await hurtPage.keyboard.down("d");
+  await watching.waitForFunction(
+    ({ name, apart }) => {
+      const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
+      const other = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name))?.getBoundingClientRect();
+      return Boolean(me && other && Math.abs(other.x - me.x) > apart);
+    },
+    { name: hurt.name, apart: APART_PX }
+  );
+  await hurtPage.keyboard.up("d");
+
+  await shareShows(watching, hurt.name, before.hp / before.top);
+  const seen = await watching.evaluate(barOf, hurt.name);
+  console.log(`watcher sees ${hurt.name}'s bar at ${seen.share}`);
+  await watching.screenshot({ path: `${OUT}/plains-player-hp-hurt.png` });
+  await expect(watching, `the watcher's bar for the hurt player is part full (got ${seen.share})`, seen.share !== null && seen.share < 0.95);
+  await expect(watching, "the watcher has no bar over their own head", (await watching.locator('[data-testid="plains-me"] [data-testid="plains-fighter-hp"]').count()) === 0);
+  const unbarred = await watching.evaluate(() => [...document.querySelectorAll('[data-testid="plains-other"]')].filter((el) => !el.querySelector('[data-testid="plains-fighter-hp"]')).length);
+  await expect(watching, `every other player in this map has a bar (${unbarred} without)`, unbarred === 0);
+  await hurtPage.screenshot({ path: `${OUT}/plains-player-hp-hurt-own-hud.png` });
+
+  await hurtPage.getByTestId("plains-potions").getByRole("button").first().click();
+  await hurtPage.waitForFunction((hp) => {
+    const match = /(\d+) \/ (\d+)/.exec(document.querySelector('[data-testid="plains-bars"]')?.textContent ?? "");
+    return match !== null && Number(match[1]) > hp;
+  }, before.hp);
+  const after = await ownHp(hurtPage);
+  console.log(`after a red potion: ${JSON.stringify(after)}`);
+  await shareShows(watching, hurt.name, after.hp / after.top);
+  const healed = await watching.evaluate(barOf, hurt.name);
+  console.log(`watcher sees ${hurt.name}'s bar at ${healed.share}`);
+  await expect(watching, `the bar grows when they drink (from ${seen.share} to ${healed.share})`, healed.share !== null && seen.share !== null && healed.share > seen.share);
+  await watching.screenshot({ path: `${OUT}/plains-player-hp-drank.png` });
+
+  await hurtPage.getByTestId("plains-leave").click();
+  await hurtPage.getByTestId("plains-leave-garden").click();
+  await watching.waitForFunction((name) => ![...document.querySelectorAll('[data-testid="plains-other"]')].some((el) => el.textContent?.includes(name)), hurt.name);
+  await expect(watching, "no bar is left behind for a player who went to the Garden", !(await watching.evaluate(barOf, hurt.name)).seen);
+  await watching.screenshot({ path: `${OUT}/plains-player-hp-left.png` });
+} catch (error) {
+  failures.push(failureLine(error));
+  for (const [i, context] of browser.contexts().entries())
+    for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-player-hp-failed-${i + 1}.png` }).catch(() => {});
+} finally {
+  await browser.close();
+}
+
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains player HP: another player's bar shows their HP, grows when they drink, and goes when they leave the map; none over your own head." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

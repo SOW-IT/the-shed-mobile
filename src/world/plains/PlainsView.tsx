@@ -30,6 +30,8 @@ import { ArrowShot, Bow, bowTipReach, ClawShot, CleaveCharge, CritSpark, HealCha
 import { AT_REST, bowPose, mixPose, motionOf, ROLL_KNEEL, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
+import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
+import { fighterHpShare, hpShare } from "./overheadHp";
 import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
@@ -1188,7 +1190,6 @@ const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, 
   const shake = windup !== null && windup < 1 ? Math.sin(windup * 38) * 0.05 * k * windup : 0;
   const stompWidth = STOMP_RADIUS * 2 * k;
   const stompHeight = stompWidth * TILT;
-  const trackWidth = (boss ? 1.3 : 0.7) * k;
   return (
     <>
       {stomp !== null ? (
@@ -1238,9 +1239,7 @@ const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, 
         }}
       />
       <Text style={[styles.monsterLevel, boss && styles.bossLevel, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
-      <View style={[styles.monsterTrack, { left: -trackWidth / 2, top: -height - 12, width: trackWidth }]}>
-        <View style={[styles.monsterFill, { width: `${(100 * Math.max(0, hp)) / spec.hp}%` }]} />
-      </View>
+      <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, spec.hp)} boss={boss} />
     </>
   );
 });
@@ -1315,6 +1314,8 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.heading === b.fighter.heading &&
   a.fighter.walking === b.fighter.walking &&
   a.fighter.dead === b.fighter.dead &&
+  a.fighter.hp === b.fighter.hp &&
+  a.fighter.level === b.fighter.level &&
   a.fighter.swingAt === b.fighter.swingAt &&
   a.fighter.guardUntil === b.fighter.guardUntil &&
   a.fighter.charging === b.fighter.charging &&
@@ -1390,6 +1391,7 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
   const stomp = swinging?.stomp ? { age: now - swinging.at, hitMs: swinging.hitShare * swinging.ms } : null;
   const squash = stomp ? stompSquash(stomp.age, stomp.hitMs) : 0;
   const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : squash > 0 ? [{ scaleX: 1 + STOMP_WIDEN * squash }, { scaleY: 1 - STOMP_SQUASH * squash }] : NO_TRANSFORM;
+  const hpLeft = name ? fighterHpShare(fighter) : null;
   const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
@@ -1415,6 +1417,9 @@ const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now
               {name ?? fighter.name}
             </Text>
           </View>
+        ) : null}
+        {hpLeft !== null ? (
+          <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} testID="plains-fighter-hp" />
         ) : null}
       </View>
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front /> : null}
@@ -1919,8 +1924,6 @@ const styles = StyleSheet.create({
   stompWave: { position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
-  monsterTrack: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.monsterTrack, overflow: "hidden" },
-  monsterFill: { height: "100%", backgroundColor: colours.hp },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   damageMine: { color: colours.hurt },
   damageCrit: { width: 100, fontSize: 32, color: colours.crit },
