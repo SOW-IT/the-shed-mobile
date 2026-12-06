@@ -14,6 +14,8 @@ import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { JobBadge } from "./JobBadge";
+import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
+import { fighterHpShare } from "./overheadHp";
 import { ChargeGlow, PierceAim, PortalAura, PortalRing } from "./SkillFx";
 
 const FALL_MS = 700;
@@ -39,6 +41,8 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.heading === b.fighter.heading &&
   a.fighter.walking === b.fighter.walking &&
   a.fighter.dead === b.fighter.dead &&
+  a.fighter.hp === b.fighter.hp &&
+  a.fighter.level === b.fighter.level &&
   a.fighter.swingAt === b.fighter.swingAt &&
   a.fighter.guardUntil === b.fighter.guardUntil &&
   a.fighter.charging === b.fighter.charging &&
@@ -115,6 +119,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const stomp = swinging?.stomp ? { age: now - swinging.at, hitMs: swinging.hitShare * swinging.ms } : null;
   const squash = stomp ? stompSquash(stomp.age, stomp.hitMs) : 0;
   const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : squash > 0 ? [{ scaleX: 1 + STOMP_WIDEN * squash }, { scaleY: 1 - STOMP_SQUASH * squash }] : NO_TRANSFORM;
+  const hpLeft = !bare && name ? fighterHpShare(fighter) : null;
   const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
@@ -140,6 +145,9 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
               {name ?? fighter.name}
             </Text>
           </View>
+        ) : null}
+        {hpLeft !== null ? (
+          <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} testID="plains-fighter-hp" />
         ) : null}
       </View>
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front /> : null}

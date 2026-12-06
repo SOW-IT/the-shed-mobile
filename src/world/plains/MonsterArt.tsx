@@ -5,6 +5,8 @@ import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, plains as colours } from "../palette";
 import { MONSTER_ART as ART } from "./plainsArt";
 import { TILT } from "./plainsCamera";
+import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
+import { hpShare } from "./overheadHp";
 
 export const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, hp, ring, stomp, windup = null, bare = false }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; hp: number; ring: number | null; stomp: number | null; windup?: number | null; bare?: boolean }) {
   const spec = MONSTERS[kind];
@@ -19,7 +21,6 @@ export const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, 
   const shake = windup !== null && windup < 1 ? Math.sin(windup * 38) * 0.05 * k * windup : 0;
   const stompWidth = STOMP_RADIUS * 2 * k;
   const stompHeight = stompWidth * TILT;
-  const trackWidth = (boss ? 1.3 : 0.7) * k;
   return (
     <>
       {stomp !== null ? (
@@ -71,9 +72,7 @@ export const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, 
       {bare ? null : (
         <>
           <Text style={[styles.monsterLevel, boss && styles.bossLevel, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
-          <View style={[styles.monsterTrack, { left: -trackWidth / 2, top: -height - 12, width: trackWidth }]}>
-            <View style={[styles.monsterFill, { width: `${(100 * Math.max(0, hp)) / spec.hp}%` }]} />
-          </View>
+          <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, spec.hp)} boss={boss} />
         </>
       )}
     </>
@@ -87,7 +86,5 @@ const styles = StyleSheet.create({
   lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800" },
   bossLevel: { width: 140, fontSize: 11 },
-  monsterTrack: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.monsterTrack, overflow: "hidden" },
-  monsterFill: { height: "100%", backgroundColor: colours.hp },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
 });
