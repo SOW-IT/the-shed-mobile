@@ -1841,14 +1841,16 @@ describe("the map room", () => {
 });
 
 describe("a phone that asks for changes only", () => {
-  test("puts together the same states a phone sent them whole sees, through a fight", async () => {
+  test("puts together the same states a phone sent them whole sees, through a fight and a player coming and going", async () => {
     const { room, sent, join, step } = setup();
     await join("fighter");
     for (const [conn, delta] of [["whole", false], ["changes", true]] as const) {
       room.open(conn);
       await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, delta }));
     }
-    for (let second = 0; second < 6; second++) {
+    for (let second = 0; second < 8; second++) {
+      if (second === 2) await join("visitor");
+      if (second === 5) room.closed("visitor");
       await room.message("fighter", JSON.stringify({ t: "input", stick: { x: Math.cos(second), z: Math.sin(second) }, attack: true }));
       for (const conn of ["whole", "changes"]) await room.message(conn, JSON.stringify({ t: "ping", at: second }));
       step(1000 / STEP_MS);
@@ -1860,14 +1862,15 @@ describe("a phone that asks for changes only", () => {
     expect(changes.length).toBeGreaterThan(50);
     expect(changes.every((m) => "d" in m)).toBe(true);
     expect(whole.some((m) => "d" in m)).toBe(false);
-    const strip = (fighters: readonly object[]) => fighters.map((f) => ({ ...f, name: undefined, look: undefined, gear: undefined, job: undefined }));
+    const counts = whole.map((m) => (m.t === "state" ? m.fighters.length : 0));
+    expect(Math.max(...counts)).toBeGreaterThan(counts.at(-1) ?? 0);
     let smaller = 0;
     for (const [n, m] of changes.entries()) {
       const w = whole[n];
       if (m.t !== "state" || w.t !== "state" || !("d" in m) || "d" in w) throw new Error("expected a state each");
       const merged = { fighters: mergeDelta<object>(known.fighters, m.fighters, PROFILE_KEYS), monsters: mergeDelta<object>(known.monsters, m.monsters, NO_KEYS) };
       expect(merged.monsters).toEqual(w.monsters);
-      expect(strip(merged.fighters)).toEqual(strip(w.fighters));
+      expect(merged.fighters).toEqual(w.fighters);
       expect(m.events).toEqual(w.events);
       if (JSON.stringify(m).length < JSON.stringify(w).length) smaller += 1;
     }
