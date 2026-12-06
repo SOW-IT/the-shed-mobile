@@ -744,7 +744,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         />
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
-      {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={potions} hpNow={joined ? hp : undefined} /> : null}
+      {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={potions} hpNow={joined ? hp : undefined} onEquipped={game.regear} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
       {fighterOpen ? <TappedFighter frames={frames} id={fighterOpen} onProfile={(memberId, name) => { setFighterOpen(null); onProfile?.(memberId, name); }} onClose={() => setFighterOpen(null)} /> : null}
       {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
@@ -1341,6 +1341,7 @@ const FighterView = ({ cam, fighter, look, now, name, rank, aim }: FighterArtPro
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(fighter.z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID={name ? "plains-other" : "plains-me"}>
       <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} rank={rank} aim={aim} />
+      {name ? null : <View pointerEvents="none" testID={`plains-me-sword-${gearSeen(fighter.gear).sword}`} />}
     </View>
   );
 };

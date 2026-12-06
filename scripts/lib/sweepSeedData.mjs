@@ -209,6 +209,7 @@ const HOP_CROWD = [3, 4, 5, 6, 7];
 export const FOUNTAIN_PEOPLE = [37, 38, 39];
 export const CLASSED_PERSON = 36;
 export const POTION_PERSON = 35;
+export const BAG_EQUIP_PERSON = 34;
 export const POTION_PERSON_HOLDS = { "red-potion": 20, "greater-potion": 8, "mega-potion": 4 };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
 const FIGHTER_GEAR = [

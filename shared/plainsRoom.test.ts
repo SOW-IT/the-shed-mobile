@@ -1745,7 +1745,7 @@ describe("the map room", () => {
       expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
     });
 
-    test("relearn with the same job keeps the fighter's in-map gear", async () => {
+    test("gear equipped from the Bag mid-visit reaches the fighter and everyone's view on the phone's word, read from the profile", async () => {
       let current: Joined = {
         name: "Warrior A",
         look: LOOK,
@@ -1759,20 +1759,28 @@ describe("the map room", () => {
         jobSkills: [],
         jobSince: 900_000,
       };
-      const { room, join, step, field } = setup({
+      const { room, join, step, field, to } = setup({
         joined: () => current,
       });
       await join("a");
+      await join("b");
       expect(field().fighters.a.gear).toEqual({ sword: "steel-sword", helmet: "steel-helmet", body: null });
 
-      current = {
-        ...current,
-        equipped: { sword: "bronze-sword", helmet: null, body: "padded-tunic" },
-        skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }],
-      };
+      current = { ...current, equipped: { sword: "bronze-sword", helmet: null, body: "padded-tunic" } };
       step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
-      await room.message("a", JSON.stringify({ t: "skills" }));
-      expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
+      await room.message("a", JSON.stringify({ t: "gear", equipped: { sword: "mithril-sword" } }));
+      expect(field().fighters.a.gear).toEqual({ sword: "bronze-sword", helmet: null, body: "padded-tunic" });
+      expect(field().fighters.a.job).toBe("warrior");
+      expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }]);
+      step(BROADCAST_EVERY);
+      const after = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      expect(after?.fighters.find((f) => f.id === "a")?.gear).toEqual({ sword: "bronze-sword", helmet: null, body: "padded-tunic" });
+
+      current = { ...current, equipped: { sword: "steel-sword", helmet: "steel-helmet", body: null } };
+      await room.message("a", JSON.stringify({ t: "gear" }));
+      expect(field().fighters.a.gear).toEqual({ sword: "bronze-sword", helmet: null, body: "padded-tunic" });
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await new Promise((resolve) => setTimeout(resolve, 0));
       expect(field().fighters.a.gear).toEqual({ sword: "steel-sword", helmet: "steel-helmet", body: null });
     });
   });
