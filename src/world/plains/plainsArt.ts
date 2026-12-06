@@ -1,7 +1,7 @@
 import type { ImageSourcePropType } from "react-native";
 import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
 
-type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType };
+type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number };
 
 const SNAIL_ASPECT = 229 / 256;
 
@@ -108,6 +108,7 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 0.9,
     flying: require("../../../assets/images/plains/hawk-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.3,
   },
   bull: {
     source: require("../../../assets/images/plains/bull.png") as ImageSourcePropType,

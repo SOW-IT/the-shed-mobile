@@ -94,6 +94,14 @@ describe("a special move between the room's updates (CodeRabbit on #787)", () =>
     expect(placedFor(snail(4, 0, 1), undefined, 1050)).toMatchObject({ x: 0, z: 1 });
     expect(placedFor(snail(4, 0, 2), strike, 1050)).toMatchObject({ x: strike.x, z: strike.z, moving: false });
   });
+
+  test("a hawk's dive kept past the landing update keeps it out of reach until the dive ends, and a hawk in the air is never knocked back", () => {
+    const dive = { kind: "dive" as const, at: 900, from: { x: 0, z: 0 }, to: { x: 0, z: 3 } };
+    const hawk = (diving: boolean): SeenMonster => ({ ...snail(5, 0), kind: "hawk", ...(diving ? { move: dive, aloftSince: 400 } : { lowUntil: 4100 }) });
+    expect(sampleAt([snap(1000, [hawk(true)]), snap(1100, [hawk(false)])], monsters, 1050)[0]).toMatchObject({ move: dive, aloftSince: 400 });
+    const flying = { ...snail(5, 0, 1), kind: "hawk" as const, aloftSince: 400 };
+    expect(placedFor(flying, startStrike({ x: 0, z: 0, heading: 0 }, flying, 1000, 500), 1050)).toBe(flying);
+  });
 });
 
 describe("hits shown before the room confirms them", () => {

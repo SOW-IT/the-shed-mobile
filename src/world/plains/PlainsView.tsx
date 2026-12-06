@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -23,7 +23,7 @@ import { QuestCard } from "./QuestCard";
 import { FighterCard } from "./FighterCard";
 import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
-import { ClawShot, CritSpark, RainCharge, SHOT_MS, StompDust, ZoneFx } from "./ClassFx";
+import { ClawShot, CritSpark, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
@@ -337,10 +337,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (!view) return null;
     let best: SeenMonster | null = null;
     let bestGap = Infinity;
-    for (const m of frames.get()?.monsters ?? []) {
+    const frame = frames.get();
+    for (const m of frame?.monsters ?? []) {
       const limit = Math.max(0.9, ART[m.kind].width * 0.65) * view.k;
       const foot = view.project([m.x, 0, m.z]);
-      const gap = Math.hypot(foot.x - x, foot.y - 0.4 * view.k - y);
+      const raised = frame ? hawkHeight(m, frame.now) : 0;
+      const gap = Math.hypot(foot.x - x, foot.y - (0.4 + raised) * view.k - y);
       if (gap < limit && gap < bestGap) {
         best = m;
         bestGap = gap;
@@ -1090,7 +1092,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
           const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
           return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} />;
         })}
-        {view.monsters.map((m) => (inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
+        {view.monsters.map((m) => (inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTERS[m.kind].move?.kind === "dive" ? MONSTER_TALL + HAWK_HIGH : MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
         {view.others.map((other) => (
           <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
         ))}
@@ -1225,31 +1227,30 @@ const PlainsQuestCard = ({
 const STALLED_FADE = 0.55;
 
 const FOOT = { x: 0, z: 0 };
-const CHARGE_PUFF_MS = 200;
 
 const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsCamera; monster: SeenMonster; now: number; shownAt: number; locked: boolean; dim: number }) => {
   const spec = MONSTERS[monster.kind];
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "trot" || spec.gait === "wiggle";
-  const lift = stillWhenIdle && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS));
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle";
+  const aloft = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
+  const lift = aloft || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS));
   const tilt = monster.moving ? gaitTilt(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS)) : 0;
   const glide = (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
   const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
-  const aloft = spec.move?.kind === "dive" && (monster.move !== undefined && monster.move !== null ? true : monster.aloftSince !== undefined && monster.aloftSince !== null);
   const hover = aloft && monster.move && windup !== null && windup < 1 ? 0.12 * Math.sin(tick / 110) : 0;
   const high = hawkHeight(monster, tick) + hover;
-  const charging = monster.move?.kind === "charge";
+  const charging = monster.move?.kind === "charge" && spec.move !== undefined && tick < monster.move.at + spec.move.windupMs + spec.move.flightMs;
   return (
     <View
       pointerEvents="none"
       style={[styles.origin, { zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * dim), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}
       testID={locked ? "plains-monster-locked" : "plains-monster"}
     >
-      <MonsterArt k={cam.k} kind={monster.kind} right={!facesCamera(monster.kind) && Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} tilt={tilt} high={high} flap={aloft ? tick / 45 : null} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={aloft ? null : windup} />
-      {charging && monster.move ? <StompDust cam={cam} at={FOOT} age={(tick - monster.move.at) % CHARGE_PUFF_MS} front /> : null}
+      <MonsterArt k={cam.k} kind={monster.kind} right={!facesCamera(monster.kind) && Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} tilt={tilt} high={high} flap={aloft ? tick / 45 : null} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={windup} />
+      {charging && monster.move ? <StompDust cam={cam} at={FOOT} age={(tick - monster.move.at) % STOMP_DUST_MS} front /> : null}
     </View>
   );
 };
@@ -1405,7 +1406,10 @@ type Box = { left: number; top: number; width: number; height: number };
 
 /** Whether you or a monster (feet, middle or head) is under a box of the HUD, which then fades so they show through. */
 /** You and the snails, as points on screen (feet, middle, head), for fading what's over them. */
-const fieldPoints = (cam: PlainsCamera, view: FieldView) => [view.me, ...view.monsters].flatMap((thing) => [0, 0.8, 1.5].map((y) => cam.project([thing.x, y, thing.z])));
+const fieldPoints = (cam: PlainsCamera, view: FieldView) => [view.me, ...view.monsters].flatMap((thing) => {
+  const raised = "kind" in thing ? hawkHeight(thing, view.now) : 0;
+  return [0, 0.8, 1.5].map((y) => cam.project([thing.x, y + raised, thing.z]));
+});
 
 /** An overlay's opacity: faded over you or a snail, clear from a tile and a half away, gradual between (Daniel, 4 Dec). */
 const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => fadeFor(fieldPoints(cam, view), box, OVERLAY_NEAR * cam.k);

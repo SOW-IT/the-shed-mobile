@@ -17,7 +17,7 @@ const STARVE_SLEW = 0.5;
 
 export type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
 
-type Placed = { id: string | number; x: number; z: number; move?: unknown };
+type Placed = { id: string | number; x: number; z: number; move?: unknown; aloftSince?: number | null };
 
 export const keepSnapshot = (buffer: readonly Snapshot[], snapshot: Snapshot): Snapshot[] =>
   [...buffer.filter((s) => s.at < snapshot.at), snapshot].filter((s) => s.at >= snapshot.at - KEEP_MS);
@@ -56,7 +56,7 @@ const blend = <T extends Placed>(from: T | undefined, to: T, share: number): T =
   // The room clears a special move when it lands, so the later snapshot may have none while the shown time is still
   // before the landing: keep the earlier snapshot's move, and let the mark and the coconut end it on their own clock
   // (CodeRabbit on #787).
-  const kept = from?.move && !to.move ? { ...to, move: from.move } : to;
+  const kept = from?.move && !to.move ? { ...to, move: from.move, ...(from.aloftSince === undefined ? {} : { aloftSince: from.aloftSince }) } : to;
   if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return kept;
   return { ...kept, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
 };
@@ -133,7 +133,7 @@ export const stepStrike = (strike: Strike, seen: { x: number; z: number } | unde
 };
 
 /** Where a struck monster shows: knocked back by your strike, except mid-move, when the room doesn't push it either (CodeRabbit on #787). */
-export const placedFor = (monster: SeenMonster, strike: Strike | undefined, now: number): SeenMonster => (strike && !monster.move ? struck(monster, strike, now) : monster);
+export const placedFor = (monster: SeenMonster, strike: Strike | undefined, now: number): SeenMonster => (strike && !monster.move && (monster.aloftSince ?? null) === null ? struck(monster, strike, now) : monster);
 
 export const struck = (monster: SeenMonster, strike: Strike, now: number): SeenMonster => {
   if (!strike.release) return { ...monster, x: strike.x, z: strike.z, moving: false };

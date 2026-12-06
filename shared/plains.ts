@@ -710,7 +710,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: edgeTrees("beach2", ["palm"], [[-11, -8.9], [-8.2, -8.7], [-5.6, -8.8], [-3.3, -8.6], [-0.4, -8.8], [2, -8.7], [4.9, -8.9], [7.2, -8.8], [-10.7, -6.4], [-10.7, -3.6], [11, -3.6], [-11.1, -1.1], [10.8, -0.8], [-11.1, 1.8], [10.7, 1.7], [-10.8, 4.1], [10.7, 4.2], [11, 6.8]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
-  },  highlands1: {
+  },
+  highlands1: {
     title: "The Highlands 1",
     recommended: [18, 21],
     monsters: ["deer", "deer", "boar"],
@@ -750,7 +751,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
-
 };
 
 export const recommendedLabel = (map: PlainsMap) => {
@@ -1641,7 +1641,7 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
 const strike = (field: Field, f: Fighter, target: Monster, damage: number, push: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot) => {
   const spec = MONSTERS[target.kind];
   const boss = isBossKind(target.kind);
-  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target);
+  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || outOfReach(target, field.now);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
@@ -1906,9 +1906,14 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
       return;
     }
     const target = field.monsters.find((m) => m.id === cast.target);
+    const flownOff = target !== undefined && outOfReach(target, field.now - ledRewind(f));
+    if (flownOff && (skill === "doubleshot" || skill === "rollshot")) {
+      landLineShot(field, f, cast, skill, prefix, events);
+      return;
+    }
     const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
     const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
-    if (!target || spawning(field, target) || outOfReach(target, field.now) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
+    if (!target || spawning(field, target) || flownOff || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f);
     return;
@@ -2059,14 +2064,14 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   for (const m of field.monsters) if (m.chasing === f.id) stopChasing(m);
 };
 
-const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[]) => {
+const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading) => {
   const damage = wallTaken(rolled, f.wall, field.now);
   f.hp = Math.max(0, f.hp - damage);
   f.guardUntil = field.now + BUMP_GUARD_MS;
   f.hurtAt = field.now;
   f.contactSince = null;
   f.input.walkTo = null;
-  f.push = knockFor(m, f, m.heading, knockback);
+  f.push = knockFor(knockFrom, f, fallback, knockback);
   if (f.portalSince !== null) f.portalSince = field.now;
   events.push({ kind: "hurt", fighter: f.id, damage });
   if (f.hp <= 0) die(field, f, events);
@@ -2128,12 +2133,18 @@ const touches = (field: Field, events: FieldEvent[]) => {
 const moving = (m: Pick<Monster, "move">) => m.move !== undefined && m.move !== null;
 
 /** Distance from `p` to the segment a-b. */
-const toSegment = (p: Spot, a: Spot, b: Spot) => {
+const nearestOn = (p: Spot, a: Spot, b: Spot, clamp: boolean): Spot => {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const length2 = dx * dx + dz * dz;
-  const t = length2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / length2));
-  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
+  const along = length2 === 0 ? 0 : ((p.x - a.x) * dx + (p.z - a.z) * dz) / length2;
+  const t = clamp ? Math.max(0, Math.min(1, along)) : along;
+  return { x: a.x + dx * t, z: a.z + dz * t };
+};
+
+const toSegment = (p: Spot, a: Spot, b: Spot) => {
+  const nearest = nearestOn(p, a, b, true);
+  return Math.hypot(p.x - nearest.x, p.z - nearest.z);
 };
 
 /** Whether `p` stands in a move's red mark: the lunge's lane, or the throw's ring. */
@@ -2148,7 +2159,7 @@ const trample = (field: Field, m: Monster, from: Spot, spec: MoveSpec, events: F
   for (const f of Object.values(field.fighters)) {
     if (trampled.includes(f.id) || !hurtByMove(field, f, m) || toSegment(f, from, m) > spec.radius) continue;
     trampled.push(f.id);
-    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
+    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, nearestOn(f, from, m, false), m.heading + Math.PI / 2);
   }
 };
 
@@ -2243,6 +2254,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     m.moving = false;
     return true;
   }
+  delete m.lowUntil;
   const aloft = m.aloftSince !== undefined && m.aloftSince !== null;
   if (!m.chasing || !target || target.dead) {
     if (!aloft) return false;
@@ -2252,6 +2264,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   if (!aloft) {
     if (spawning(field, m)) return false;
     m.aloftSince = now;
+    m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, now + spec.cooldownMs - (spec.lowMs ?? 0));
     m.push = null;
     m.moving = false;
     return true;

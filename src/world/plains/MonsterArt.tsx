@@ -12,15 +12,16 @@ export const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, 
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const source = flap !== null && art.flying ? art.flying : art.source;
+  const flying = source !== art.source;
   const raised = high * k;
   const flapScale = flap === null ? 1 : 0.925 + 0.075 * Math.sin(flap);
   const boss = isBossKind(kind);
-  const width = art.width * k;
+  const width = (flying ? (art.flyingWidth ?? art.width) : art.width) * k;
   const height = width * art.aspect;
   const windLift = stomp !== null ? Math.sin(Math.min(1, stomp) * Math.PI * 0.85) * 0.28 * k : 0;
-  const bob = raised + (spec.gait === "glide" || spec.gait === "slither" ? glide * k : lift * (spec.gait === "hop" || spec.gait === "leap" ? 0.45 : 0.16) * k) + windLift;
+  const bob = raised + (spec.gait === "glide" || spec.gait === "slither" ? glide * k : lift * (spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" ? 0.45 : 0.16) * k) + windLift;
   // A special move's wind-up: it crouches and shakes, faster as the move nears (Q84).
-  const squash = spec.gait === "bounce" ? 0.14 * (1 - lift) : windup !== null && windup < 1 ? 0.1 * windup : 0;
+  const squash = spec.gait === "bounce" ? 0.14 * (1 - lift) : windup !== null && windup < 1 && high === 0 ? 0.1 * windup : 0;
   const shake = windup !== null && windup < 1 ? Math.sin(windup * 38) * 0.05 * k * windup : 0;
   const stompWidth = STOMP_RADIUS * 2 * k;
   const stompHeight = stompWidth * TILT;

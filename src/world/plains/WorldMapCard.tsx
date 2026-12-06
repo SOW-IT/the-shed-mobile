@@ -136,12 +136,21 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             const to = spread(locked, stretch, zoom);
             const dx = to.x - from.x;
             const dy = to.y - from.y;
-            const length = Math.hypot(dx, dy);
+            const full = Math.hypot(dx, dy) || 1;
+            const startAt = SHUT_ROAD_CLEAR * zoom;
+            const endAt = full - (sized.dot.height / 2) * 1.2;
+            const length = Math.max(0, endAt - startAt);
+            const middle = (startAt + endAt) / 2 / full;
+            const every = SHUT_DASH_EVERY * zoom;
             return (
               <View
                 key={`path-${locked.from}-${locked.id}`}
-                style={[styles.shutPath, { borderTopWidth: 3 * zoom, left: (from.x + to.x) / 2 - length / 2, top: (from.y + to.y) / 2 - (3 * zoom) / 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
-              />
+                style={[styles.shutPath, { height: 3 * zoom, left: from.x + dx * middle - length / 2, top: from.y + dy * middle - (3 * zoom) / 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
+              >
+                {Array.from({ length: Math.floor(length / every) + 1 }, (_, i) => (
+                  <View key={`dash-${i}`} style={[styles.shutDash, { left: i * every, width: every / 2, height: 3 * zoom }]} />
+                ))}
+              </View>
             );
           })}
           {LOCKED_SPOTS.map((locked) => {
@@ -232,6 +241,9 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
   );
 };
 
+const SHUT_ROAD_CLEAR = 47;
+const SHUT_DASH_EVERY = 10;
+
 const sizesFor = (zoom: number) => ({
   dot: { width: 28 * zoom, height: 28 * zoom, borderRadius: 14 * zoom },
   spotWrap: { width: 120 * zoom },
@@ -266,7 +278,8 @@ const styles = StyleSheet.create({
   ruinsGround: { backgroundColor: colours.ruinsGround },
   ruinsDot: { backgroundColor: colours.ruinsSpot },
   shutDot: { alignItems: "center", justifyContent: "center" },
-  shutPath: { position: "absolute", height: 0, borderStyle: "dashed", borderColor: colours.ruinsSpot },
+  shutPath: { position: "absolute" },
+  shutDash: { position: "absolute", top: 0, backgroundColor: colours.ruinsSpot },
   fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
