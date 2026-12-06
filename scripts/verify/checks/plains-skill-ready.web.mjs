@@ -70,7 +70,7 @@ try {
     (ring) => {
       const box = document.querySelector(`[data-testid="${ring}"]`);
       const icon = box?.querySelector('[data-testid="plains-skill-icon"]');
-      return box?.getAttribute("aria-label") === "Double Shot, cooling down" && icon !== null && icon !== undefined && Number(getComputedStyle(icon).opacity) < 0.4;
+      return box?.getAttribute("aria-label") === "Double Shot, cooling down" && icon !== null && icon !== undefined && Number(getComputedStyle(icon).opacity) < 0.36;
     },
     RING
   );
