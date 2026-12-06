@@ -868,7 +868,7 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 - **Q71 Skill points:** 1 a level (a Lv. 1 player has 1). Spent in a Skills screen with a confirmation each time. Every beginner skill is maxed at Lv. 9; Lv. 10 to 15's 6 points wait for jobs.
 - **Q72:** hide the blue potion slot.
 - **Q73:** standing on a portal to a map above your level shows a red line: "Your level is too low for this area".
-- **Q74:** level cap **Lv. 15**; jobs from Lv. 10 later, using the unassigned points. **Raised to Lv. 30 on 5 Dec 2026** (Daniel: "lvl cap is now 30"): `MAX_LEVEL` is 30 and the EXP curve carries on unchanged (80 × 1.44^(level − 1)): Lv. 15 to 16 takes 13,188 EXP, 19 to 20 takes 56,704, and 29 to 30 takes 2,173,901, about 7.08 million from 15 to 30. Class points keep growing one a level (23 at Lv. 30), so rank 10 skills come into reach. The Lv. 20 and 30 class weapons equip at their level. Older apps clamp a level above 15 to 15 in their own Bag and show a full EXP bar; the room and Convex use the real level.
+- **Q74:** level cap **Lv. 15**; jobs from Lv. 10 later, using the unassigned points. **Raised to Lv. 30 on 5 Dec 2026** (Daniel: "lvl cap is now 30"): `MAX_LEVEL` is 30 and the EXP curve carries on unchanged (80 × 1.44^(level − 1)): Lv. 15 to 16 takes 13,188 EXP, 19 to 20 takes 56,704, and 29 to 30 takes 2,173,901, about 7.08 million from 15 to 30. Class points keep growing one a level (23 at Lv. 30), so rank 10 skills come into reach. The Lv. 20 and 30 class weapons equip at their level. Older apps clamp a level above 15 to 15 in their own Bag and show a full EXP bar; the room and Convex use the real level. **The curve was replaced** from Lv. 10 by #787 and below Lv. 10 by the levelling review: see "The levelling review as built".
 - **PR order:** 4 Potions and the fountain; 5 The Plains 2 and 3, their quests and the "!" signposts; 6 Forest 1, the Lv. 15 cap, the low-level warning and its quest; 7 Skills and skill points; 8 Convex batch allocator.
 
 ### Round 10 (final)
@@ -909,7 +909,7 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 Built from Daniel's answers, rounds 8 to 10 (4 Dec 2026, above), which replace the round 8 recommendations for this PR:
 
 - **Q64 and Q74, level cap:** ✅ **Daniel's answer (4 Dec 2026)**: first "don't raise the cap, make Forest 1 really hard", then **raise it to Lv. 15** (round 9). Jobs come later, from Lv. 10. `MAX_LEVEL` is 15.
-- **Q79, EXP curve:** ✅ **Daniel's answer (4 Dec 2026)**: a smooth exponential from Lv. 1, `expToNext(L) = round(100 * 1.44^(L-1))`, kept as given: 100, 144, 207, 299, 430, 619, 892, 1,284, 1,849 (5,824 to reach Lv. 10, against the old curve's 5,850), then 2,662, 3,834, 5,521, 7,950 and 11,448 to Lv. 15 (37,239 in all). Pinned in `shared/plains.test.ts`. HP is still 50 plus 10 a level. **Lowered by 20% the same day**: see "Daniel's feedback after PR 8".
+- **Q79, EXP curve:** ✅ **Daniel's answer (4 Dec 2026)**: a smooth exponential from Lv. 1, `expToNext(L) = round(100 * 1.44^(L-1))`, kept as given: 100, 144, 207, 299, 430, 619, 892, 1,284, 1,849 (5,824 to reach Lv. 10, against the old curve's 5,850), then 2,662, 3,834, 5,521, 7,950 and 11,448 to Lv. 15 (37,239 in all). Pinned in `shared/plains.test.ts`. HP is still 50 plus 10 a level. **Lowered by 20% the same day**: see "Daniel's feedback after PR 8". **Superseded below Lv. 10 by the levelling review (6 Dec 2026)**: see "The levelling review as built".
 - **Q65, Forest monsters:** ✅ **Daniel's answer (4 Dec 2026)**: slimes **don't split**, they just bounce. Mushroom Lv. 13, 220 HP, touch 28-33, hops at you. Slime Lv. 15, 300 HP, touch 34-40, bounces.
 - **Q73, low-level warning:** ✅ **Daniel's answer (4 Dec 2026)**: standing on a portal to a map whose lowest recommended level is above yours shows a red line above it: "Your level is too low for this area" (`tooLowFor`). Nothing is locked (Q18). **Replaced on 5 Dec 2026** (Daniel: "only being able to tp to places your level or under"): a map is now shut to anyone below its lowest recommended level (`levelToEnter`). Convex's `world.travel` refuses the trip ("Reach Lv. 10 to go to The Forest 1."), the room never counts down on that map's portal and refuses a World map teleport to it (`why: "level"`), and the World map marks it with a lock and its level. Someone already in such a map stays in it. The line on the portal reads "Reach Lv. 3 to go through"; older apps keep their old line, and the room and Convex refuse them the same way.
 - **Forest 1's portal** shows "Lv. 10-15" (Q79). No new sword drop: postponed.
@@ -969,7 +969,7 @@ What was built (decision and trade-offs in [ADR 0025](../adr/0025-plains-newest-
 
 From playing the staging build, as built in #764:
 
-- **EXP curve, 20% easier**: "a bit easier (maybe overall 20% easier) to level up but still exponential". `expToNext(L) = round(80 * 1.44^(L-1))`:
+- **EXP curve, 20% easier**: "a bit easier (maybe overall 20% easier) to level up but still exponential". `expToNext(L) = round(80 * 1.44^(L-1))` (**superseded** below Lv. 10 by the levelling review, 6 Dec 2026: see "The levelling review as built"):
 
   | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
   | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1178,7 +1178,7 @@ Daniel's notes on 6 Dec 2026, as built. A patch: no version gate, and 2.16 phone
 Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of levels, with horned mushrooms and blue slime that are harder, and monkeys and snakes for harder areas … forest should be 9-12, 12-15 and 15-18. beach branches off plains 3 and there are 2 beaches, just lv 13-14 and lvl 15-16 and there are crabs, pigs, pigs with ribbons, and lobsters. highlands 1-3 is next … bulls, hawks, boars and deer … 18-21, 21-24 and 24-27. ruins 1-3 … branches off highlands but it is locked for now and don't implement any monsters or assets, just a portal that isn't able to go through. it starts from lvl 23-26 for 1, then 26-29 and 29-32. implement these by pr (beaches would be 1 pr) highlands would be another. make it feel more like the levelling system of maplestory, every level is harder and longer than previous but not by a crazy amount." Then, asked in two rounds the same day:
 
 - **Q80, map levels:** ✅ The Plains 1 to 3 stay 1-3, 3-6, 6-9. **The Forest 1 becomes 9-12** (was 10-15), The Forest 2 12-15, The Forest 3 15-18. The Beach 1 is 13-14 and The Beach 2 15-16, reached from The Plains 3. The Highlands 1 to 3 are 18-21, 21-24 and 24-27, after The Forest 3. The Ruins 1 to 3 (23-26, 26-29, 29-32) are locked for now: a portal that doesn't take you, no monsters or art.
-- **Q81, the pace:** ✅ **Daniel's answer: +6% a level.** Lv. 1 to 10 stay as they are (`80 * 1.44^(L-1)`, about 20 minutes for Lv. 10 to 11 on the right map). From Lv. 10 each level takes about 6% longer than the one before: about 27 minutes at Lv. 15, 36 at Lv. 20, 48 at Lv. 25 and an hour at Lv. 29, about 12 hours from Lv. 10 to 30. The bar grows faster than that and each map's monsters give more EXP, as MapleStory's do. Options offered: +6%, +10% (recommended, about 19 hours) and +14% (about 30 hours).
+- **Q81, the pace:** ✅ **Daniel's answer: +6% a level.** Lv. 1 to 10 stay as they are (`80 * 1.44^(L-1)`, about 20 minutes for Lv. 10 to 11 on the right map). From Lv. 10 each level takes about 6% longer than the one before: about 27 minutes at Lv. 15, 36 at Lv. 20, 48 at Lv. 25 and an hour at Lv. 29, about 12 hours from Lv. 10 to 30. The bar grows faster than that and each map's monsters give more EXP, as MapleStory's do. Options offered: +6%, +10% (recommended, about 19 hours) and +14% (about 30 hours). Lv. 1 to 10 changed after all in the levelling review (same day): see "The levelling review as built".
 - **Q82, which monsters where:** ✅ **Two kinds a map**, the harder one two levels above the easier, both inside the map's range: The Forest 2, horned mushroom 12 and blue slime 14; The Forest 3, monkey 16 and snake 18; The Beach 1, crab 13 and pig 14; The Beach 2, ribboned pig 15 and lobster 16; The Highlands 1, deer 19 and boar 21; The Highlands 2, boar 21 and hawk 23; The Highlands 3, hawk 23 and bull 26.
 - **Q83, special moves:** ✅ **Daniel's answer: a few special moves**, and all four offered: the **bull charges** (stops, paws the ground, rushes about 5 units in a straight line, a big hit and knockback), the **hawk dives** (circles out of reach, dives at you, and can only be hit while low just after a dive), the **monkey throws** (keeps a few steps away and throws a coconut you can walk out of the way of, for less than its touch) and the **snake lunges** (coils, then strikes 2 units forward fast, short range and high damage). Everything else walks at you with its own gait.
 - **Q84, the warning:** ✅ **A 0.6 s wind-up and a red mark on the ground** where the move will land or run. Walk or Dash out of it to dodge.
@@ -1191,7 +1191,7 @@ Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of le
 ## The Forest 2 and 3 as built (6 Dec 2026, round 11's PR 2)
 
 - **Maps** (`PLAINS`): The Forest 1 is now **Lv. 9-12** (was 10-15) and gains a far portal to The Forest 2 (Lv. 12-15), whose far portal leads to The Forest 3 (Lv. 15-18). Each opens at its lowest level (`levelToEnter`), as since #785. Two of the easier monster spawn for each harder one, 20 kills a minute at most, no sword drop. Older apps see both as the Garden (`OLD_APPS_SEE`), so they never meet the new monsters.
-- **The EXP curve** (Q81, `expToNext`): Lv. 1 to 10 unchanged (`80 * 1.44^(L-1)`); from Lv. 10 the bar is `2,130 * 1.12^(L-10)`: 2,130, 2,386, 2,672, 2,992, 3,352, 3,754 at Lv. 15, 6,615 at Lv. 20, 11,659 at Lv. 25, 18,345 at Lv. 29 (153,473 from Lv. 10 to 30; it was 7.08 million on the 1.44 curve). Saved EXP past the new, smaller bars from Lv. 11 carries over on read (`settledProgress`), so a few players go up a level or more; nobody goes down. Quest EXP follows the bar at the map's lowest level, so The Forest 1's quests now give a share of the Lv. 9 bar (148 and 296, were 213 and 426).
+- **The EXP curve** (Q81, `expToNext`): Lv. 1 to 10 unchanged (`80 * 1.44^(L-1)`); from Lv. 10 the bar is `2,130 * 1.12^(L-10)`: 2,130, 2,386, 2,672, 2,992, 3,352, 3,754 at Lv. 15, 6,615 at Lv. 20, 11,659 at Lv. 25, 18,345 at Lv. 29 (153,473 from Lv. 10 to 30; it was 7.08 million on the 1.44 curve). Saved EXP past the new, smaller bars from Lv. 11 carries over on read (`settledProgress`), so a few players go up a level or more; nobody goes down. Quest EXP follows the bar at the map's lowest level, so The Forest 1's quests now give a share of the Lv. 9 bar (148 and 296, were 213 and 426). The Lv. 10 to 30 bars are still these; Lv. 1 to 9 and every monster's EXP (the table below included) changed in the levelling review: see "The levelling review as built".
 - **Monsters** (Q82), two levels apart as before, tuned with a model of a classed player's basic attacks (1 s a swing, 3 s walking a kill) so each level from 10 takes a little longer than the last, about 18 minutes at Lv. 10 to 28 at Lv. 18:
 
 | Monster | Map | Level | HP | Touch | EXP | Gait | Move | Spoil (2 coins) |
@@ -1209,6 +1209,31 @@ Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of le
 - **Art, finished the same day**: Gemini's quota ran out before the defeated monkey, the defeated snake and the snake skin; they shipped in the first push as stand-ins and were redrawn through agy once it reset, in the same style. The Blue slime gel is the Slime gel recoloured to the blue slime's colours, and stays.
 - **After CodeRabbit's review**: a snake's lunge stops at the first tree trunk in its way (`reachPastTrees`) instead of running through it, and the mark ends there too; the phone keeps a move from the earlier of two room updates when the later one no longer has it, so the mark and the coconut last until the shown landing; your strike doesn't knock a monster back on the phone while it makes a move, since the room doesn't; and a lunge's lane is drawn as wide as the ground it hits whichever way it runs (`laneOnScreen`; a lane running down the screen was drawn 38% too thin).
 - **Schema**: none. Map ids are strings in the schema already; `killsBy` and `quests` are records.
+
+## The levelling review as built (6 Dec 2026)
+
+Daniel's brief (6 Dec 2026): "review the levelling system. levelling up should become harder per level (assuming
+they are hunting mobs around their level), a bit harder than previous level but not out of hand. increase exp
+received by mobs that are higher level according to this increase as well". The plan, the model, every table and the
+alternatives are in `docs/plains/plans/levelling-review.md`; built in #789.
+
+- **The bar** (`expToNext`): below Lv. 10 it counts down from 2,130, 1.29 times a level and 1.71 times on the first
+  level of a new map (Lv. 3, 6, 9): 92, 119, 204, 263, 339, 580, 749, 966, 1,651, then 2,130. From Lv. 10 #787's
+  `2,130 × 1.12^(L − 10)`, unchanged. 4,963 EXP to Lv. 10 (was 4,658).
+- **Monster EXP** (`monsterExp`, Q98): by the monster's level only, never the player's: 3 at Lv. 1, evenly up to 20 at
+  Lv. 10, then 10% more a level. Green snail 3, blue snail 5, red snail 7, stump 11, mushroom 16, Giant Snail 20,
+  slime 22, horned mushroom 24, blue slime 29, monkey 35, snake 43. Every monster takes its EXP from it.
+- **Pace**, hunting on the right map: Lv. 1 about 3 minutes, then each level 13% to 27% longer than the last to
+  about 18 minutes at Lv. 10 (no more drop on reaching a new map); from Lv. 11 +2% to +9% a level in the forest.
+  Exceptions: Lv. 20 −1% (the class weapon), +5% to +12% a level once you out-level The Forest 3 (from Lv. 19, until
+  The Highlands), Lv. 9 and 10 +25% and +27%. About an hour to Lv. 10 and 12.3 hours from 10 to 30.
+- **Existing players**: Lv. 1 to 9 keep their level and EXP. Lv. 5 (344 to 339) and Lv. 8 (1,027 to 966) got smaller
+  bars, and EXP past them carries over (`settledProgress`): a level up for anyone within 2% or 6% of it. Elsewhere at
+  most about 1.5 minutes more play. Quest EXP follows the bar; `LEGACY_EXP_PER_KILL` is empty (no map's best kill
+  went down).
+- **Tests**: `shared/plainsPace.test.ts` runs the model on the real monsters, maps and swords and fails if any level
+  is quicker than the one before (Lv. 20 excepted); `shared/plains.test.ts` pins the bars and checks every monster is
+  on `monsterExp`.
 
 ## Next agent: start here
 

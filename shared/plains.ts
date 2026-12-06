@@ -40,23 +40,36 @@ export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS 
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
-/** Lv. 30 since Daniel, 5 Dec ("lvl cap is now 30"); the EXP curve carries on unchanged past 15. */
+/** Lv. 30 since Daniel, 5 Dec ("lvl cap is now 30"). */
 export const MAX_LEVEL = 30;
-// 80 since Daniel, 4 Dec ("a bit easier (maybe overall 20% easier) to level up but still exponential"): every level needs 20% less EXP than at 100.
-const EXP_BASE = 80;
-const EXP_GROWTH = 1.44;
 /**
- * From Lv. 10 the bar grows 12% a level (Daniel, 6 Dec: "every level is harder and longer than previous but not by a
- * crazy amount", +6% a level in time, Q81). Each map's monsters give more EXP too, so a level takes about 6% longer
- * than the one before: about 20 minutes at Lv. 10 and an hour at Lv. 29.
+ * The EXP bar, from the levelling review (Daniel, 6 Dec 2026: "levelling up should become harder per level … a bit
+ * harder than previous level but not out of hand"; docs/plains/plans/levelling-review.md). Hunting on the right map,
+ * every level takes longer than the one before.
+ *
+ * Below Lv. 10 the bar counts down from Lv. 10's 2,130: each bar is 1.29 times the one before, and 1.71 times on the
+ * first level of a new map (Lv. 3, 6 and 9), where the monsters' EXP jumps. That makes each level about 20% longer
+ * than the last, from about 3 minutes at Lv. 1 (92 EXP) to 18 at Lv. 10. It replaced 80 × 1.44^(L − 1) (4 Dec), whose
+ * levels took about 35% longer each inside a map and up to 25% less on reaching the next one.
+ *
+ * From Lv. 10 the bar grows 12% a level (#787, Q81: "every level is harder and longer than previous but not by a
+ * crazy amount"), so a level takes about 6% longer than the last: an hour by Lv. 29.
  */
+const LEVEL_10_BAR = 2130;
+const EARLY_GROWTH = 1.29;
+const NEW_MAP_GROWTH = 1.71;
+const NEW_MAP_LEVELS: readonly number[] = [3, 6, 9];
 const LATE_FROM = 10;
 const LATE_GROWTH = 1.12;
-const LATE_BASE = Math.round(EXP_BASE * EXP_GROWTH ** (LATE_FROM - 1));
+const earlyBar = (level: number) => {
+  let bar = LEVEL_10_BAR;
+  for (let at = LATE_FROM - 1; at >= level; at--) bar /= NEW_MAP_LEVELS.includes(at + 1) ? NEW_MAP_GROWTH : EARLY_GROWTH;
+  return Math.round(bar);
+};
 export const expToNext = (level: number) => {
   if (level >= MAX_LEVEL) return 0;
   const at = Math.max(1, level);
-  return at < LATE_FROM ? Math.round(EXP_BASE * EXP_GROWTH ** (at - 1)) : Math.round(LATE_BASE * LATE_GROWTH ** (at - LATE_FROM));
+  return at < LATE_FROM ? earlyBar(at) : Math.round(LEVEL_10_BAR * LATE_GROWTH ** (at - LATE_FROM));
 };
 export const maxHp = (level: number, job?: Job) => Math.round((50 + 10 * (level - 1)) * hpMultiplier(job));
 
@@ -173,6 +186,18 @@ type MonsterSpec = {
 
 export const MOVE_WINDUP_MS = 600;
 
+/**
+ * A monster's EXP, set by its level alone (the levelling review, Daniel 6 Dec 2026: "increase exp received by mobs
+ * that are higher level according to this increase"; and "monster exp doesnt change based on your lvl", so there is
+ * no bonus or penalty for the player's level). 3 at Lv. 1, rising evenly (about 23% a level) to 20 at Lv. 10, then
+ * 10% more a level. Every monster in MONSTERS takes its EXP from this, the Giant Snail included.
+ */
+const MONSTER_EXP_AT_1 = 3;
+const MONSTER_EXP_AT_10 = 20;
+const MONSTER_EXP_LATE_GROWTH = 1.1;
+export const monsterExp = (level: number) =>
+  Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
+
 export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   "green-snail": {
     name: "Green snail",
@@ -180,7 +205,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 1,
     hp: 24,
     touch: { min: 8, max: 10 },
-    exp: 2,
+    exp: monsterExp(1),
     wanderSpeed: WALK_SPEED * 0.42,
     chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "green-snail-shell", chance: 0.015 },
@@ -192,7 +217,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 3,
     hp: 45,
     touch: { min: 11, max: 13 },
-    exp: 4,
+    exp: monsterExp(3),
     wanderSpeed: WALK_SPEED * 0.42,
     chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "blue-snail-shell", chance: 0.0125 },
@@ -204,7 +229,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 5,
     hp: 70,
     touch: { min: 15, max: 18 },
-    exp: 7,
+    exp: monsterExp(5),
     wanderSpeed: WALK_SPEED * 0.42,
     chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "red-snail-shell", chance: 0.016 },
@@ -216,7 +241,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 7,
     hp: 110,
     touch: { min: 20, max: 24 },
-    exp: 12,
+    exp: monsterExp(7),
     wanderSpeed: WALK_SPEED * 0.3,
     chaseSpeed: WALK_SPEED * 0.42,
     spoil: { id: "tree-branch", chance: 0.02 },
@@ -226,11 +251,11 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     name: "Mushroom",
     plural: "mushrooms",
     // Lv. 9 since Daniel, 5 Dec ("the gap between lv 7 stump and lv 11 mushroom is too much"): two levels a step, as
-    // green 1, blue 3, red 5, stump 7 (was Lv. 13, 220 HP, touch 28-33, 18 EXP).
+    // green 1, blue 3, red 5, stump 7 (was Lv. 13, 220 HP, touch 28-33).
     level: 9,
     hp: 160,
     touch: { min: 24, max: 28 },
-    exp: 15,
+    exp: monsterExp(9),
     wanderSpeed: WALK_SPEED * 0.4,
     chaseSpeed: WALK_SPEED * 0.62,
     spoil: { id: "mushroom-cap", chance: 0.02 },
@@ -239,11 +264,11 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   slime: {
     name: "Slime",
     plural: "slimes",
-    // Lv. 11 with the mushroom's retune (was Lv. 15, 300 HP, touch 34-40, 30 EXP).
+    // Lv. 11 with the mushroom's retune (was Lv. 15, 300 HP, touch 34-40).
     level: 11,
     hp: 230,
     touch: { min: 29, max: 34 },
-    exp: 22,
+    exp: monsterExp(11),
     wanderSpeed: WALK_SPEED * 0.36,
     chaseSpeed: WALK_SPEED * 0.55,
     spoil: { id: "slime-gel", chance: 0.025 },
@@ -255,7 +280,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 12,
     hp: 250,
     touch: { min: 33, max: 38 },
-    exp: 23,
+    exp: monsterExp(12),
     wanderSpeed: WALK_SPEED * 0.4,
     chaseSpeed: WALK_SPEED * 0.64,
     spoil: { id: "mushroom-horn", chance: 0.02 },
@@ -267,7 +292,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 14,
     hp: 310,
     touch: { min: 37, max: 43 },
-    exp: 28,
+    exp: monsterExp(14),
     wanderSpeed: WALK_SPEED * 0.36,
     chaseSpeed: WALK_SPEED * 0.57,
     spoil: { id: "blue-slime-gel", chance: 0.025 },
@@ -279,7 +304,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 16,
     hp: 350,
     touch: { min: 40, max: 46 },
-    exp: 34,
+    exp: monsterExp(16),
     wanderSpeed: WALK_SPEED * 0.42,
     chaseSpeed: WALK_SPEED * 0.62,
     spoil: { id: "banana", chance: 0.025 },
@@ -293,7 +318,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 18,
     hp: 420,
     touch: { min: 43, max: 49 },
-    exp: 40,
+    exp: monsterExp(18),
     wanderSpeed: WALK_SPEED * 0.34,
     chaseSpeed: WALK_SPEED * 0.56,
     spoil: { id: "snake-skin", chance: 0.025 },
@@ -306,7 +331,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     level: 10,
     hp: 840,
     touch: { min: 22, max: 27 },
-    exp: 15,
+    exp: monsterExp(10),
     wanderSpeed: WALK_SPEED * 0.25,
     chaseSpeed: WALK_SPEED * 0.42,
     spoil: { id: "red-snail-shell", chance: 0.2 },
@@ -2073,11 +2098,11 @@ const mapMonsterKinds = (map: PlainsMap) => {
   return boss ? [...PLAINS[map].monsters, boss.kind] : PLAINS[map].monsters;
 };
 /**
- * The most EXP a kill on each map earned before the Forest 1 retune (#785): slimes gave 30, now 22. A room still
- * running the old numbers can send its claim after Convex has the new ones, so the ceiling stays at the old value
- * until every room has the new one; drop this with the next change to these monsters.
+ * A map's old best EXP a kill, kept as its claim ceiling while rooms on the old numbers finish (Convex deploys before
+ * the room). Needed only when a change lowers a map's best: the levelling review lowered none (Forest 1 stays at 22,
+ * The Plains 3's rises to the Giant Snail's 20), so #785's `forest1: 30` is gone and this is empty until the next one.
  */
-const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = { forest1: 30 };
+const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {};
 const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
