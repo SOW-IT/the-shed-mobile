@@ -17,6 +17,8 @@ const APART_PX = 140;
 const NEAR = 0.04;
 const MATCH_TRIES = 6;
 const MATCH_MS = 5000;
+const MAP_SPAN = 24;
+const CLEAR_OF_GATE = 4;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-player-hp-runs`;
@@ -88,6 +90,23 @@ const shareShows = (page, name, share, timeout) =>
     () => false
   );
 
+const gateCleared = ({ span, clear }) => {
+  const me = document.querySelector('[data-testid="plains-minimap-me"]');
+  const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
+  const board = me?.parentElement?.getBoundingClientRect();
+  const dot = me?.getBoundingClientRect();
+  if (!gate || !board || !dot) return false;
+  return ((dot.x + dot.width / 2 - (gate.x + gate.width / 2)) / board.width) * span >= clear;
+};
+
+const walkClearOfGate = async (page) => {
+  await page.getByTestId("plains-minimap-me").waitFor({ state: "attached" });
+  if (await page.evaluate(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE })) return;
+  await page.keyboard.down("d");
+  await page.waitForFunction(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE });
+  await page.keyboard.up("d");
+};
+
 const matchesOwn = async (watching, hurtPage, name) => {
   for (let tries = 0; tries < MATCH_TRIES; tries++) {
     const own = await ownHp(hurtPage);
@@ -98,6 +117,7 @@ const matchesOwn = async (watching, hurtPage, name) => {
 
 try {
   const watching = await intoPlains(watcher.email);
+  await walkClearOfGate(watching);
   const hurtPage = await intoPlains(hurt.email);
   const before = await ownHp(hurtPage);
   console.log(`hurt player's own HUD: ${JSON.stringify(before)}`);
