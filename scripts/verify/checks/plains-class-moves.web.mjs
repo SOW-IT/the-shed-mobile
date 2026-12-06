@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -14,9 +15,18 @@ const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const MOVES = ["basic", "doubleshot", "rollshot", "arrowrain"];
-const MOVED_WITHIN_MS = 4000;
+const PAUSE_AHEAD_MS = 200;
+const STEP_MS = 300;
 const STILL_FOR_MS = 1500;
+const BOX_EDGE = 3;
+const FRAME_TRIES = 20;
 const CLEAR = "rgba(0, 0, 0, 0)";
+const RANK_ONE = {
+  basic: /90% damage, 5\.5 units away, every 1 s/,
+  doubleshot: /2 x 70% damage, 5\.5 units away, 6 s cooldown/,
+  rollshot: /90% damage, 5\.5 units away, 8 s cooldown/,
+  arrowrain: /40% damage a volley, up to 6, 5\.5 units away, 14 s cooldown/,
+};
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -84,38 +94,50 @@ const playingRows = (page) =>
     [MOVES, CLEAR]
   );
 
-const changesWithin = async (locator, ms) => {
-  const first = await locator.screenshot();
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    const next = await locator.screenshot();
-    if (!next.equals(first)) return true;
-  }
+const scene = async (page, move) => {
+  const box = await page.getByTestId(`class-move-preview-${move}`).boundingBox();
+  return page.screenshot({ clip: { x: box.x + BOX_EDGE, y: box.y + BOX_EDGE, width: box.width - 2 * BOX_EDGE, height: box.height - 2 * BOX_EDGE } });
+};
+
+const drawnUnlike = async (page, move, before) => {
+  for (let tries = 0; tries < FRAME_TRIES; tries++) if (!(await scene(page, move)).equals(before)) return true;
   return false;
 };
 
-try {
-  const page = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 } })).newPage();
+const newPage = async (options = {}) => {
+  const page = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, ...options })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
+  await page.clock.install();
+  return page;
+};
+
+try {
+  const page = await newPage();
   await signIn(page);
   const card = await openClassTab(page, "Josh Kim, farm shop", "archer");
   for (const move of MOVES) expect(`the Moves card has no ${move} row`, (await page.getByTestId(`class-move-${move}`).count()) === 1);
   const labels = await Promise.all(MOVES.map((move) => page.getByTestId(`class-move-${move}`).getAttribute("aria-label")));
   console.log(labels.join("\n"));
-  expect(`the Arrow row doesn't give its rank-1 numbers (${labels[0]})`, /90% damage, 5\.5 units away, every 1 s/.test(labels[0] ?? ""));
-  expect(`the Roll Shot row doesn't give its rank-1 numbers (${labels[2]})`, /90% damage, 5\.5 units away, 8 s cooldown/.test(labels[2] ?? ""));
+  for (const [i, move] of MOVES.entries()) expect(`the ${move} row doesn't give its rank-1 numbers (${labels[i]})`, RANK_ONE[move].test(labels[i] ?? ""));
   await page.screenshot({ path: `${OUT}/plains-class-moves-card.png` });
   await card.screenshot({ path: `${OUT}/plains-class-moves-card-only.png` });
 
   await page.getByTestId("class-move-rollshot").click();
   await page.waitForFunction(([clear]) => getComputedStyle(document.querySelector('[data-testid="class-move-preview-rollshot"]')).borderTopColor !== clear, [CLEAR]);
   expect(`tapping Roll Shot didn't make it the only row playing (${await playingRows(page)})`, (await playingRows(page)).join() === "rollshot");
-  const rollshot = page.getByTestId("class-move-preview-rollshot");
-  await rollshot.screenshot({ path: `${OUT}/plains-class-moves-rollshot-1.png` });
-  expect("the Roll Shot preview didn't move", await changesWithin(rollshot, MOVED_WITHIN_MS));
-  await rollshot.screenshot({ path: `${OUT}/plains-class-moves-rollshot-2.png` });
-  expect("a row that isn't playing moved", !(await changesWithin(page.getByTestId("class-move-preview-basic"), STILL_FOR_MS)));
+  await pauseClock(page, PAUSE_AHEAD_MS);
+  const rollshotBefore = await scene(page, "rollshot");
+  const basicBefore = await scene(page, "basic");
+  writeFileSync(`${OUT}/plains-class-moves-rollshot-1.png`, rollshotBefore);
+  await page.clock.runFor(STEP_MS);
+  expect(`Roll Shot stopped being the row playing within ${STEP_MS} ms (${await playingRows(page)})`, (await playingRows(page)).join() === "rollshot");
+  expect(`the Roll Shot preview didn't move in ${STEP_MS} ms`, await drawnUnlike(page, "rollshot", rollshotBefore));
+  const basicAfter = await scene(page, "basic");
+  expect("the Basic preview moved while Roll Shot played", basicAfter.equals(basicBefore));
+  if (!basicAfter.equals(basicBefore)) for (const [name, shot] of Object.entries({ before: basicBefore, after: basicAfter })) writeFileSync(`${OUT}/plains-class-moves-basic-${name}.png`, shot);
+  writeFileSync(`${OUT}/plains-class-moves-rollshot-2.png`, await scene(page, "rollshot"));
   await card.screenshot({ path: `${OUT}/plains-class-moves-rollshot-card.png` });
+  await page.clock.resume();
   await closeShop(page);
 
   const rogue = await openClassTab(page, "Wilfred Teh, gear shop", "rogue");
@@ -123,21 +145,27 @@ try {
   await rogue.screenshot({ path: `${OUT}/plains-class-moves-rogue.png` });
   await closeShop(page);
 
-
-  const still = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" })).newPage();
-  still.setDefaultTimeout(TIMEOUT_MS);
+  const still = await newPage({ reducedMotion: "reduce" });
   await signIn(still);
   const stillCard = await openClassTab(still, "Josh Kim, farm shop", "archer");
   await still.getByTestId("class-move-arrowrain").click();
+  await pauseClock(still, PAUSE_AHEAD_MS);
   expect(`with Reduce Motion a row still plays (${await playingRows(still)})`, (await playingRows(still)).length === 0);
-  expect("with Reduce Motion the Arrow Rain preview still moves", !(await changesWithin(still.getByTestId("class-move-preview-arrowrain"), STILL_FOR_MS)));
+  const rainBefore = await scene(still, "arrowrain");
+  await still.clock.runFor(STILL_FOR_MS);
+  expect(`with Reduce Motion the Arrow Rain preview moved in ${STILL_FOR_MS} ms`, !(await drawnUnlike(still, "arrowrain", rainBefore)));
   await stillCard.screenshot({ path: `${OUT}/plains-class-moves-reduce-motion.png` });
+  await still.clock.resume();
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
     for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-class-moves-failed-${i + 1}.png` }).catch(() => {});
 } finally {
-  for (const context of browser.contexts()) for (const page of context.pages()) await toGarden(page).catch(() => {});
+  for (const context of browser.contexts())
+    for (const page of context.pages()) {
+      await page.clock.resume().catch(() => {});
+      await toGarden(page).catch(() => {});
+    }
   await browser.close();
 }
 

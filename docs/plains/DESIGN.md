@@ -1305,8 +1305,13 @@ skills and attacks." The plan is [`docs/plains/plans/class-previews.md`](plans/c
   props, which the field never passes.
 - **Tests**: `moveTimeline.test.ts` (rows, hit times against the tables, charge lengths, loops that join, everything
   inside the box, still frames, the cycle), `shared/plainsJobs.test.ts` (`basicNumbers`), `plainsCamera.test.ts`
-  (`fixedCamera`). Web check `plains-class-moves` opens Josh's Class tab, taps Roll Shot and checks it is the one row
-  that moves, then checks Reduce Motion keeps every preview still.
+  (`fixedCamera`), `src/world/reduceMotion.test.ts`. Web check `plains-class-moves` runs on Playwright's page clock:
+  it opens Josh's Class tab and checks the four Archer rows' rank-1 numbers, taps Roll Shot, stops the clock and checks
+  that 300 ms later Roll Shot is still the row playing and its scene (inside the border) has changed while Basic's
+  hasn't, checks the four Rogue rows at Wilfred, then checks Reduce Motion keeps Arrow Rain still over 1.5 s.
+- **Reduce Motion while the app runs**: reanimated's `useReducedMotion()` keeps the value it read at start, so
+  `useBatterySaver` (`src/world/settings.ts`) now follows the system setting through `src/world/reduceMotion.ts`
+  (read again on change and on coming back to the foreground). Every World surface on the battery saver gets this.
 
 ## Next agent: start here
 
