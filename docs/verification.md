@@ -354,6 +354,14 @@ A check that changes seeded data puts it back before it ends (the invite
 check cancels the invitation it sends, the home check restores the room), so
 `--repeat` and the checks after it start from the seed.
 
+Each Plains check signs in as its own seeded fighter (a `*_PERSON` constant in
+`scripts/lib/sweepSeedData.mjs`), and `sweepSeedData.test.mjs` fails when two
+checks share one. That test only sees one branch: two PRs open at once can
+each pick the same free person and both pass until the second merges (#800
+and #801 both took person 34). Before picking, look at what open PRs add to
+`sweepSeedData.mjs` (the `sweepSeedData.mjs` hunk of `gh pr diff <n>`), and
+when briefing agents in parallel, give each one its person.
+
 The seed refuses any backend that isn't on this machine
 (`scripts/lib/seedTarget.mjs`): it reads the same settings the Convex CLI
 would, and stops unless they name a local backend. It can't empty the shared

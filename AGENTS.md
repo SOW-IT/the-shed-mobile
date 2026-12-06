@@ -55,8 +55,10 @@ Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only
 ## Feature workflow
 
 1. **Clarify first** — ask the user about anything unclear (scope, UX, edge
-   cases, permissions, data) before implementing. Then follow
-   `.claude/skills/create-feature/SKILL.md`.
+   cases, permissions, data) before implementing. A line that reads two ways
+   is unclear: "around 200-300 exp for the 3rd the plains 3 signpost" was
+   briefed as one quest when it meant all three, and cost a rework (#798).
+   Then follow `.claude/skills/create-feature/SKILL.md`.
 2. **Verify** — `node scripts/verify.mjs` (the `verify` skill,
    `docs/verification.md`): lint, typecheck and unit tests, then the screens
    of the areas the diff touches, on web, and on the iOS Simulator when an
@@ -208,7 +210,9 @@ is the Convex usage this app goes over first (3.25 GB on production from 4 to
   (`successful-lynx-56`). Don't use `CONVEX_AGENT_MODE=anonymous` unless the
   user wants an isolated empty backend — it replaces `.env.local`.
 - Metro on `http://localhost:8081` — confirm it serves the **current
-  worktree**. Worktrees live under `~/GitHub/worktrees/`.
+  worktree**. Never check anything out in the main clone
+  (`~/GitHub/the-shed-mobile`): read `main` with `git show origin/main:<path>`
+  or from your own worktree. Worktrees live under `~/GitHub/worktrees/`.
 - iOS Simulator app `au.org.sow.theshed`: drive with **baguette** (not `idb`).
 - `NETLIFY_AUTH_TOKEN` is in `~/.hermes/.env`.
 - Sign-in: Google OAuth, or the dev-only `e2e-auth` bypass when
