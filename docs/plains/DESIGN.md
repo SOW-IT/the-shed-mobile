@@ -1275,7 +1275,7 @@ alternatives are in `docs/plains/plans/levelling-review.md`; built in #789.
 ## The Class tab's Moves card as built (round 12, 6 Dec 2026)
 
 Daniel's brief (6 Dec 2026): "for the classes tab for the 4 classes, show animations or previews in the tab of the
-skills and attacks." The plan is `docs/plains/plans/class-previews.md` (draft #793); Q93 to Q95 and Q102 decided it.
+skills and attacks." The plan is [`docs/plains/plans/class-previews.md`](plans/class-previews.md) (from draft #793); Q93 to Q95 and Q102 decided it.
 
 - **Where**: `src/world/plains/MovesCard.tsx`, right under the class card on every trainer's Class tab, above the
   quest or status card, at every status and for every player (Q95). testIDs `class-moves-<job>`, `class-move-<id>`
