@@ -745,6 +745,15 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 export const TREE_TRUNK = 0.45;
 export const treesOf = (map: PlainsMap) => PLAINS[map].trees;
 
+const insideMap = (at: Spot) => at.x >= MAP_BOUNDS.minX && at.x <= MAP_BOUNDS.maxX && at.z >= MAP_BOUNDS.minZ && at.z <= MAP_BOUNDS.maxZ;
+
+const trunkMeetsWalls = (tree: Spot): Spot[] => {
+  const across = (offset: number) => TREE_TRUNK * TREE_TRUNK - offset * offset;
+  const onXWalls = [MAP_BOUNDS.minX, MAP_BOUNDS.maxX].filter((x) => across(x - tree.x) >= 0).flatMap((x) => [-1, 1].map((side) => ({ x, z: tree.z + side * Math.sqrt(across(x - tree.x)) })));
+  const onZWalls = [MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ].filter((z) => across(z - tree.z) >= 0).flatMap((z) => [-1, 1].map((side) => ({ x: tree.x + side * Math.sqrt(across(z - tree.z)), z })));
+  return [...onXWalls, ...onZWalls];
+};
+
 /** Out of any trunk you'd be inside, to its edge: walking into a tree stops you, and walking past it slides you round. */
 const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
   for (const tree of PLAINS[map].trees) {
@@ -752,7 +761,9 @@ const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
     const dz = at.z - tree.z;
     const gap = Math.hypot(dx, dz);
     if (gap >= TREE_TRUNK) continue;
-    return gap < 1e-6 ? { x: tree.x + TREE_TRUNK, z: tree.z } : { x: tree.x + (dx / gap) * TREE_TRUNK, z: tree.z + (dz / gap) * TREE_TRUNK };
+    const outward = gap < 1e-6 ? { x: tree.x + TREE_TRUNK, z: tree.z } : { x: tree.x + (dx / gap) * TREE_TRUNK, z: tree.z + (dz / gap) * TREE_TRUNK };
+    const [nearest] = [outward, ...trunkMeetsWalls(tree)].filter(insideMap).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z));
+    return nearest ?? inMap(outward);
   }
   return at;
 };
@@ -1955,13 +1966,18 @@ export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number
   return clear;
 };
 
+const reachInMap = (from: Spot, dx: number, dz: number, reach: number) => {
+  const toWall = (at: number, step: number, low: number, high: number) => (step > 0 ? (high - at) / step : step < 0 ? (low - at) / step : Infinity);
+  return Math.max(0, Math.min(reach, toWall(from.x, dx, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), toWall(from.z, dz, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ)));
+};
+
 /** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk), a throw lands where they stand. */
 const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot) => {
   const dx = target.x - m.x;
   const dz = target.z - m.z;
   const distance = Math.hypot(dx, dz) || 1;
   m.heading = Math.atan2(dx, dz);
-  const reach = spec.kind === "lunge" ? reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map) : 0;
+  const reach = spec.kind === "lunge" ? Math.min(reachInMap(m, dx / distance, dz / distance, spec.reach), reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map)) : 0;
   const to = spec.kind === "lunge" ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds({ x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to };
   m.moving = false;

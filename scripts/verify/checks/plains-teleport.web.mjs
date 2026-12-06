@@ -57,6 +57,9 @@ try {
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("world-me").waitFor({ state: "detached" });
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await page.getByTestId("plains-minimap").getByText("The Plains 3", { exact: true }).waitFor();
+  await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-teleport-plains3.png` });
 } catch (error) {
   failures.push(failureLine(error));

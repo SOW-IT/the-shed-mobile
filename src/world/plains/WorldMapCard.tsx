@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
@@ -64,11 +64,17 @@ export type Teleport = {
  */
 export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport }) => {
   const screen = useWindowDimensions();
-  const zoom = worldMapZoom(screen.height, HEIGHT);
-  const boardWidth = worldBoardWidth(screen.width, LEAST_WIDTH * zoom);
+  const [laidOut, setLaidOut] = useState<{ width: number; height: number } | null>(null);
+  const room = laidOut ?? screen;
+  const zoom = worldMapZoom(room.height, HEIGHT);
+  const boardWidth = worldBoardWidth(room.width, LEAST_WIDTH * zoom);
   const boardHeight = HEIGHT * zoom;
   const stretch = boardWidth / LEAST_WIDTH;
-  const windowWidth = mapWindowWidth(screen.width, boardWidth);
+  const windowWidth = mapWindowWidth(room.width, boardWidth);
+  const measure = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setLaidOut((was) => (was && was.width === width && was.height === height ? was : { width, height }));
+  };
   const sized = sizesFor(zoom);
   const all = spots(stretch, zoom);
   const byId = new Map(all.map((spot) => [spot.id, spot]));
@@ -84,6 +90,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
   const locked = (id: Spot["id"]) => teleport?.level != null && id !== "garden" && tooLowFor(teleport.level, id);
   const pick = (spot: Spot) => {
     if (!teleport || spot.id === here || going) return;
+    if (spot.id !== "garden" && teleport.level === null) return;
     if (spot.id !== "garden" && locked(spot.id)) {
       setAsking(null);
       setNotice(tooLowNotice(spot.id));
@@ -108,7 +115,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
     });
   };
   return (
-    <View style={styles.scrim} testID="world-map">
+    <View style={styles.scrim} testID="world-map" onLayout={measure}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
       <View style={styles.card} accessibilityViewIsModal>
         <View style={styles.header}>

@@ -373,7 +373,8 @@ export const WorldScreen = ({
   const [knockTries, setKnockTries] = useState(0);
   // The caller's invites and requests to visit, for the door buttons, and the requests this phone is waiting on.
   const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
-  const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && (world.place === WORLD_PLACE || world.place === "cafe") ? {} : "skip");
+  const [worldMapOpen, setWorldMapOpen] = useState(false);
+  const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && (world.place === WORLD_PLACE || world.place === "cafe" || worldMapOpen) ? {} : "skip");
   const npcMarks = useMemo(
     () => ({
       sijin: classNpcMark(fieldsProgress, KEEPER_JOB.sijin),
@@ -590,7 +591,6 @@ export const WorldScreen = ({
   useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
   const inPlains = isPlainsMap(world.place) && active && awayKind === null;
   useLandscape(inPlains);
-  const [worldMapOpen, setWorldMapOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
