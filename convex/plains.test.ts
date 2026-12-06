@@ -131,7 +131,7 @@ describe("your progress", () => {
 
   test("a batch is saved once, and a resent one changes nothing", async () => {
     const { t, anna, save } = await inThePlains();
-    const saved = await save(claim(1, { exp: 90, kills: 55, spoils: { "green-snail-shell": 1 } }));
+    const saved = await save(claim(1, { exp: 102, kills: 55, spoils: { "green-snail-shell": 1 } }));
     expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 } });
     const row = await profileRow(t);
     expect(row).toMatchObject({ level: 2, exp: 10, kills: 55, deaths: 0, batch: 1 });
@@ -155,7 +155,7 @@ describe("your progress", () => {
     later(30_000);
     expect(await save({ ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 70, lost: 0 });
     later(30_000);
-    expect(await save({ ...claim(3, { exp: 30, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
+    expect(await save({ ...claim(3, { exp: 42, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
     later(30_000);
     expect(await save({ ...claim(4, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 11, lost: 11 });
     expect(await profileRow(t)).toMatchObject({ exp: 11, deaths: 1 });
@@ -167,8 +167,9 @@ describe("your progress", () => {
     expect(await profileRow(t)).toMatchObject({
       kills: PLAINS.plains1.maxKillsPerMinute,
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
+      // 60 green snails at 3 EXP: the Lv. 1 bar (92) and 88 into Lv. 2's.
       level: 2,
-      exp: 40,
+      exp: 88,
     });
   });
 
@@ -190,7 +191,7 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId: "nobody", map: "plains1" })).toBeNull();
     const stranger = await userFor(t, "stranger@sow.org.au");
     expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
-    await saver(t, userId)(claim(1, { exp: 90, kills: 55 }));
+    await saver(t, userId)(claim(1, { exp: 102, kills: 55 }));
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
   });
 
@@ -215,19 +216,20 @@ describe("your progress", () => {
   test("EXP saved under the old curve past your level's new bar carries over: shown, joined and saved", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await save(claim(1, { exp: 2, kills: 1 }));
+    // The levelling review made the Lv. 8 bar smaller (1,027 to 966): 1,000 saved under the old one is Lv. 9 with 34.
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 7, exp: 979, hp: 40, restSince: Date.now() });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 8, exp: 1000, hp: 40, restSince: Date.now() });
     });
     const shownCarried = await anna.query(api.plains.mine, {});
-    expect(shownCarried).toMatchObject({ level: 8, exp: 266 });
+    expect(shownCarried).toMatchObject({ level: 9, exp: 34 });
     expect(shownCarried).not.toHaveProperty("hp");
     expect(shownCarried).not.toHaveProperty("restSince");
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 8, exp: 266, hp: 120 });
-    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 8, exp: 266, batch: 1 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 9, exp: 34, hp: 130 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 34, batch: 1 });
     later(60_000);
-    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 8, exp: 268 });
-    expect(await profileRow(t)).toMatchObject({ level: 8, exp: 268 });
+    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 36 });
+    expect(await profileRow(t)).toMatchObject({ level: 9, exp: 36 });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0, hp: 40, restSince: undefined });
