@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, LEAD_MARGIN_MS, leadFor, splitEarly, splitLandings } from "./earlyHits";
+import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, LEAD_MARGIN_MS, leadFor, leadTrip, splitEarly, splitLandings } from "./earlyHits";
 
 const hit = (monster: number, by = "me", skill?: "heavy" | "pierce"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
@@ -13,6 +13,17 @@ describe("answers that arrive before the hit frame", () => {
   test("the lead asked for is the round trip plus a margin, in whole milliseconds", () => {
     expect(leadFor(82.4)).toBe(82 + LEAD_MARGIN_MS);
     expect(leadFor(0)).toBe(LEAD_MARGIN_MS);
+  });
+
+  test("the margin covers the room's two waits for a step: one to hear the press, one to land the hit", () => {
+    expect(LEAD_MARGIN_MS).toBe(100);
+  });
+
+  test("the lead is taken from a slow round trip, the fourth of the last five, so one quick ping doesn't make the hit late", () => {
+    expect(leadTrip([310, 120, 260, 300, 280], 150)).toBe(300);
+    expect(leadTrip([200], 150)).toBe(200);
+    expect(leadTrip([90, 400], 150)).toBe(400);
+    expect(leadTrip([], 150)).toBe(150);
   });
 
   test("your own sword hit, its kill and what the kill gave you wait; everything else shows now", () => {
