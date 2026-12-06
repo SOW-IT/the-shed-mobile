@@ -125,13 +125,21 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
         <Text style={styles.empty}>{`No potions. ${WILFRED_FIRST} sells them in the Garden.`}</Text>
       ) : (
         <>
-          {readOnly ? null : <Text style={styles.note}>Tap a potion to put it in your potion slot.</Text>}
+          <Text style={styles.note}>Tap a potion to put it in your potion slot.</Text>
           <View style={styles.spoils}>
             {potions.map((id) => {
               const inSlot = id === slotPotion;
               const count = held[id] ?? 0;
-              const body = (
-                <>
+              return (
+                <TapBox
+                  key={id}
+                  onPress={() => putInSlot(id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: inSlot }}
+                  accessibilityLabel={`${POTIONS[id].name}, ${count}, heals ${POTIONS[id].amount}${inSlot ? ", in your potion slot" : ", put it in your potion slot"}`}
+                  testID={`fields-potion-${id}`}
+                  look={[styles.potion, inSlot && styles.potionOn]}
+                >
                   <PotionIcon potion={id} size={28} />
                   <Text style={styles.name} numberOfLines={1}>
                     {POTIONS[id].name}
@@ -142,23 +150,6 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
                       In slot
                     </Text>
                   ) : null}
-                </>
-              );
-              return readOnly ? (
-                <View key={id} style={[styles.potion, inSlot && styles.potionOn]} accessible accessibilityLabel={`${POTIONS[id].name}, ${count}`} testID={`fields-potion-${id}`}>
-                  {body}
-                </View>
-              ) : (
-                <TapBox
-                  key={id}
-                  onPress={() => putInSlot(id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: inSlot }}
-                  accessibilityLabel={`${POTIONS[id].name}, ${count}, heals ${POTIONS[id].amount}${inSlot ? ", in your potion slot" : ", put it in your potion slot"}`}
-                  testID={`fields-potion-${id}`}
-                  look={[styles.potion, inSlot && styles.potionOn]}
-                >
-                  {body}
                 </TapBox>
               );
             })}

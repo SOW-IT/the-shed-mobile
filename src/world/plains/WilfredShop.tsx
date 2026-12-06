@@ -111,7 +111,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                     <Text style={styles.name} numberOfLines={1}>
                       {spec.name}
                     </Text>
-                    <Text style={styles.detail} numberOfLines={1}>{`Heals ${spec.amount} ${EFFECT_TEXT[spec.restores]}, ${spec.pack} for ${PACK_PRICE} coin`}</Text>
+                    <Text style={styles.detail} numberOfLines={1}>{`Heals ${spec.amount} ${EFFECT_TEXT[spec.restores]}`}</Text>
                     <Text style={styles.detail} numberOfLines={1} testID={`wilfred-held-${id}`}>{`You have ${held[id] ?? 0} / ${POTION_CARRY_MAX}`}</Text>
                   </View>
                   {BUY_PACKS.map((packs) => buyButton(id, packs))}

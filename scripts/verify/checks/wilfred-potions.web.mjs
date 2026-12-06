@@ -40,40 +40,15 @@ try {
 
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) > 0) {
-    await page.getByTestId("plains-leave").click();
-    await page.getByTestId("plains-leave-garden").click();
-    await page.getByTestId("world-me").waitFor({ state: "attached" });
+  if ((await page.getByTestId("world-me").count()) > 0) {
+    await page.getByTestId("world-title").click();
+    await page.getByTestId("world-menu").waitFor();
+    await page.getByTestId("world-menu-world-map").click();
+    await page.getByTestId("world-map-spot-plains1").click();
+    await page.getByTestId("teleport-yes").click();
   }
-
-  await page.getByLabel("Wilfred Teh, gear shop", { exact: true }).first().click();
-  await page.getByTestId("world-shop").waitFor();
-  await page.getByTestId("world-shop-tab-potions").click();
-  await page.getByTestId("wilfred-item-mega-potion").waitFor();
-  for (const row of ROWS) {
-    const text = (await page.getByTestId(`wilfred-item-${row.id}`).textContent()) ?? "";
-    await expect(page, `the ${row.id} row says it heals ${row.heals} HP, ${row.pack} for 1 coin (got "${text}")`, text.includes(`Heals ${row.heals} HP, ${row.pack} for 1 coin`));
-    const held = await page.getByTestId(`wilfred-held-${row.id}`).textContent();
-    await expect(page, `the ${row.id} row counts ${POTION_PERSON_HOLDS[row.id]} held (got "${held}")`, held === `You have ${POTION_PERSON_HOLDS[row.id]} / 100`);
-    for (const packs of [1, 5]) {
-      const count = row.pack * packs;
-      const label = await page.getByTestId(`wilfred-buy-${row.id}-${count}`).textContent();
-      await expect(page, `the ${row.id} row has a Buy ${count} button for ${packs} coin(s) (got "${label}")`, label === `Buy ${count}${packs}`);
-    }
-  }
-  await expect(page, "Wilfred doesn't sell blue potions", (await page.getByTestId("wilfred-item-blue-potion").count()) === 0);
-  await page.screenshot({ path: `${OUT}/wilfred-potions.png` });
-  await page.getByTestId("world-shop-close").click();
-  await page.getByTestId("world-shop").waitFor({ state: "detached" });
-
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  await page.getByTestId("world-menu-world-map").click();
-  await page.getByTestId("world-map-spot-plains1").click();
-  await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-
   const choose = async (id) => {
     await page.getByTestId("plains-bag").click();
     await page.getByTestId("plains-fields-card").waitFor();
@@ -109,6 +84,32 @@ try {
   await expect(page, `the slot counts ${POTION_PERSON_HOLDS["red-potion"]} red potions (got "${red.count}")`, red.count === `${POTION_PERSON_HOLDS["red-potion"]}`);
   await page.getByTestId("plains-potions").screenshot({ path: `${OUT}/slot-red.png` });
   await page.screenshot({ path: `${OUT}/plains-slot-red.png` });
+
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+  const wilfred = page.getByLabel("Wilfred Teh, gear shop", { exact: true }).first();
+  await wilfred.waitFor({ state: "attached" });
+  const box = await wilfred.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.getByTestId("world-shop").waitFor();
+  await page.getByTestId("world-shop-tab-potions").click();
+  await page.getByTestId("wilfred-item-mega-potion").waitFor();
+  for (const row of ROWS) {
+    const text = (await page.getByTestId(`wilfred-item-${row.id}`).textContent()) ?? "";
+    await expect(page, `the ${row.id} row says it heals ${row.heals} HP (got "${text}")`, text.includes(`Heals ${row.heals} HP`));
+    const held = await page.getByTestId(`wilfred-held-${row.id}`).textContent();
+    await expect(page, `the ${row.id} row counts ${POTION_PERSON_HOLDS[row.id]} held (got "${held}")`, held === `You have ${POTION_PERSON_HOLDS[row.id]} / 100`);
+    for (const packs of [1, 5]) {
+      const count = row.pack * packs;
+      const label = await page.getByTestId(`wilfred-buy-${row.id}-${count}`).textContent();
+      await expect(page, `the ${row.id} row has a Buy ${count} button for ${packs} coin(s) (got "${label}")`, label === `Buy ${count}${packs}`);
+    }
+  }
+  await expect(page, "Wilfred doesn't sell blue potions", (await page.getByTestId("wilfred-item-blue-potion").count()) === 0);
+  await page.screenshot({ path: `${OUT}/wilfred-potions.png` });
+  await page.getByTestId("world-shop-close").click();
+  await page.getByTestId("world-shop").waitFor({ state: "detached" });
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())

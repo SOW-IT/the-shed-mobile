@@ -23,9 +23,7 @@ export const PotionIcon = memo(function PotionIcon({ potion, size, testID }: { p
   return (
     <View pointerEvents="none" testID={testID} style={{ width: size, height: size, alignItems: "center", justifyContent: "flex-end", paddingBottom: size * 0.04 }}>
       <View style={{ width: size * 0.24, height: size * 0.14, backgroundColor: look.cork, borderColor: garden.ink, borderWidth: ink, borderRadius: size * 0.04 }} />
-      <View style={{ width: size * 0.2, height: size * 0.12, marginTop: -ink, backgroundColor: fill, borderColor: garden.ink, borderLeftWidth: ink, borderRightWidth: ink, justifyContent: "center" }}>
-        {look.band ? <View style={{ height: size * 0.06, marginHorizontal: -ink * 1.5, backgroundColor: colours.goldCork, borderColor: garden.ink, borderWidth: ink / 2, borderRadius: size * 0.02 }} /> : null}
-      </View>
+      <View style={{ width: size * (look.band ? 0.26 : 0.2), height: size * 0.12, marginTop: -ink, backgroundColor: look.band ? colours.goldCork : fill, borderColor: garden.ink, borderLeftWidth: ink, borderRightWidth: ink, borderTopWidth: look.band ? ink : 0, borderBottomWidth: look.band ? ink : 0 }} />
       <View style={{ width: bulbWidth, height: bulbHeight, marginTop: -ink, borderRadius: Math.min(bulbWidth, bulbHeight) / 2, backgroundColor: fill, borderColor: garden.ink, borderWidth: ink }}>
         <View style={{ position: "absolute", left: bulbWidth * 0.16, top: bulbHeight * 0.14, width: size * 0.12, height: size * 0.18, borderRadius: size * 0.06, backgroundColor: colours.glassShine }} />
       </View>
