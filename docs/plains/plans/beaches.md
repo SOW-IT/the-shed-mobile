@@ -1,5 +1,13 @@
 # Plan: The Beach 1 and 2
 
+## Decided (Daniel, 6 Dec 2026, grill round 2: Q97 to Q106)
+
+These answers settle this plan's open questions; where they differ from "Open questions" below, this section wins. Q106: "just put them as drafts with implementation guide for other agent to use": this stays a plan for another agent to build.
+
+- **Q103, quest coins: yes, +5 a map** past The Forest 3's 40 (no cap at 30).
+- **Q104: yes to all of this plan's recommendations**: keep its quest and spoil names; the lobster glides; the third gate at the middle of The Plains 3's bottom edge; older phones on that gate are sent to the Garden.
+- **Q98** (monster EXP is fixed per kind, never by the player's level) and **Q97** (the levelling plan, #789): tune this plan's monster EXP against #789 if it has been built by then.
+
 A plan only. Nothing here is built yet. It is written so another agent can build it without asking anything;
 where something is still open it is listed under "Open questions" with a recommended answer.
 
