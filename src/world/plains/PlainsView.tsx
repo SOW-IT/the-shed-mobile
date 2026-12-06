@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
@@ -16,7 +16,7 @@ import { bodyLean, headLean, leanShift } from "./lean";
 import { garden, hud, plains as colours } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
-import { useWorldSetting, WORLD_SETTINGS } from "../settings";
+import { useBatterySaver, useWorldSetting, WORLD_SETTINGS } from "../settings";
 import { zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Birds, Butterflies, Ground, Plants } from "./Scenery";
@@ -52,6 +52,8 @@ import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { ChargeGlow, CooldownPie, PierceAim, PortalAura, PortalRing, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
 import { SKILL_ICONS } from "./skillIcons";
+import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
+import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
@@ -165,6 +167,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const bag = useFrame(frames, (view) => view?.bag ?? 0);
   const potions = useFrame(frames, (view) => view?.potions, sameEntries);
   const drinkReady = useFrame(frames, (view) => view?.drinkReady ?? false);
+  const stillFlash = useBatterySaver();
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const learned = learnedOf(progress?.skills);
@@ -639,7 +642,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             testID="plains-potion-red"
             style={[styles.potionRing, !drinkReady && styles.potionWait, redPotions === 0 && styles.dimmed]}
           >
-            <PotionIcon potion="red-potion" size={28} />
+            <View style={drinkReady ? null : styles.potionResting}>
+              <PotionIcon potion="red-potion" size={28} />
+            </View>
             <Text style={styles.potionCount} testID="plains-potion-red-count">
               {redPotions}
             </Text>
@@ -649,33 +654,27 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {SKILL_RINGS.map((spot, slot) => {
         const skill = slots[slot] ?? null;
         return (
-          <GestureDetector key={spot.key} gesture={skillGestures[slot]}>
-            <View
-              style={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }, editingHud ? styles.hiddenWhileEditing : null]}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={skill ? castName(skill) : "Empty skill slot"}
-              accessibilityHint={skill && isChargeSkill(skill) ? "Activate to start charging, and again to let go" : undefined}
-              onAccessibilityTap={() => {
-                if (!skill) return;
-                if (!isChargeSkill(skill)) {
-                  pressSkill(skill);
-                  return;
-                }
-                const held = frames.get()?.skills.charging;
-                const charging = held !== null && held !== undefined;
-                if (charging) releaseSkill(skill);
-                else pressSkill(skill);
-              }}
-              testID={`plains-skill-${spot.key}`}
-            >
-              <View style={[styles.skillRing, skillHeld === spot.key ? styles.skillRingHeld : null]}>
-                {skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
-                {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
-                {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spot.key.toUpperCase()}</Text> : null}
-              </View>
-            </View>
-          </GestureDetector>
+          <SkillRing
+            key={spot.key}
+            spotKey={spot.key}
+            skill={skill}
+            frames={frames}
+            gesture={skillGestures[slot]}
+            box={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }, editingHud ? styles.hiddenWhileEditing : null]}
+            held={skillHeld === spot.key}
+            still={stillFlash}
+            onAccessibilityTap={() => {
+              if (!skill) return;
+              if (!isChargeSkill(skill)) {
+                pressSkill(skill);
+                return;
+              }
+              const held = frames.get()?.skills.charging;
+              const charging = held !== null && held !== undefined;
+              if (charging) releaseSkill(skill);
+              else pressSkill(skill);
+            }}
+          />
         );
       })}
       <GestureDetector gesture={attack}>
@@ -791,13 +790,58 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
 
 const SKILL_KEYS: readonly string[] = SKILL_RINGS.map((spot) => spot.key);
 
-const COOLDOWN_STEP_MS = 50;
+const skillLevel = (view: FieldView | null, skill: CastSkill) => (view ? castLevelOf({ job: view.me.job, skills: view.skills.learned, jobSkills: view.skills.jobLearned }, skill) : 0);
 
 const SkillCooldown = ({ skill, frames }: { skill: CastSkill; frames: Frames<FieldView> }) => {
-  const level = useFrame(frames, (view) => (view ? castLevelOf({ job: view.me.job, skills: view.skills.learned, jobSkills: view.skills.jobLearned }, skill) : 0));
-  const left = useFrame(frames, (view) => (view ? Math.max(0, Math.ceil(((view.skills.readyAt[skill] ?? 0) - view.now) / COOLDOWN_STEP_MS) * COOLDOWN_STEP_MS) : 0));
+  const level = useFrame(frames, (view) => skillLevel(view, skill));
+  const left = useFrame(frames, (view) => (view ? cooldownLeft(view.skills.readyAt[skill], view.now) : 0));
   if (level < 1 || left <= 0) return null;
-  return <CooldownPie size={SKILL_RING_SIZE} share={left / castCooldownOf(skill, level)} seconds={Math.ceil(left / 1000)} />;
+  return <CooldownPie size={SKILL_RING_SIZE} share={left / castCooldownOf(skill, level)} />;
+};
+
+type SkillRingProps = {
+  spotKey: string;
+  skill: CastSkill | null;
+  frames: Frames<FieldView>;
+  gesture: ReturnType<typeof Gesture.Manual>;
+  box: StyleProp<ViewStyle>;
+  held: boolean;
+  still: boolean;
+  onAccessibilityTap: () => void;
+};
+
+const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccessibilityTap }: SkillRingProps) => {
+  const state = useFrame(
+    frames,
+    (view) => ({ cooling: skill !== null && view !== null && skillLevel(view, skill) >= 1 && cooldownLeft(view.skills.readyAt[skill], view.now) > 0, rejoins: view?.skills.rejoins ?? 0 }),
+    sameEntries
+  );
+  const { flash, fade } = useReadyFlash(state.cooling, skill, state.rejoins, still);
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        style={box}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={skill ? `${castName(skill)}, ${state.cooling ? "cooling down" : "ready"}` : "Empty skill slot"}
+        accessibilityHint={skill && isChargeSkill(skill) ? "Activate to start charging, and again to let go" : undefined}
+        onAccessibilityTap={onAccessibilityTap}
+        testID={`plains-skill-${spotKey}`}
+      >
+        {skill ? <ReadyHalo flash={flash} still={still} /> : null}
+        <View style={[styles.skillRing, state.cooling ? styles.skillRingCooling : null, held ? styles.skillRingHeld : null]}>
+          {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
+          {skill ? (
+            <ReadyIcon flash={flash} fade={fade} still={still}>
+              <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} />
+            </ReadyIcon>
+          ) : null}
+          {skill ? <ReadyBorder flash={flash} still={still} /> : null}
+          {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+        </View>
+      </View>
+    </GestureDetector>
+  );
 };
 const TRACKER_MS = 6000;
 const TRACKER_STEP_MS = 250;
@@ -1817,6 +1861,7 @@ const styles = StyleSheet.create({
   potionRing: { width: POTION_RING_SIZE, height: POTION_RING_SIZE, borderRadius: POTION_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   dimmed: { opacity: 0.45 },
   potionWait: { borderColor: colours.well },
+  potionResting: { opacity: COOLING_ICON_OPACITY },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   drinkRing: { position: "absolute", borderWidth: 3, borderColor: colours.potions["red-potion"], backgroundColor: colours.drinkGlow },
   drinkSpark: { position: "absolute", backgroundColor: colours.potions["red-potion"] },
@@ -1827,6 +1872,7 @@ const styles = StyleSheet.create({
   skillKeyCorner: { position: "absolute", left: -7, top: -7, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, fontSize: 11, textAlign: "center", opacity: 1 },
   badge: { position: "absolute", top: -4, right: -4, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, overflow: "hidden", backgroundColor: colours.hp, color: hud.card, fontSize: 11, fontWeight: "900", textAlign: "center" },
   skillRing: { width: SKILL_RING_SIZE, height: SKILL_RING_SIZE, borderRadius: SKILL_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  skillRingCooling: { borderColor: colours.well },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
   skillKey: { color: hud.card, fontSize: 15, fontWeight: "800", opacity: 0.85 },
   tracker: { position: "absolute", gap: 6, padding: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, minWidth: 160 },

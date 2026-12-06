@@ -306,7 +306,9 @@ _Avoid_: SP (in copy)
 One of the four rings by the sword button. Learned skills fill them in the
 order you learned them until you choose otherwise in the **HUD editor**; on
 the web they're Q, E, R and F, and the key follows the slot. With a job,
-your class skills take the slots instead, in the order learned.
+your class skills take the slots instead, in the order learned. A slot
+fades while its skill cools down and lights up when it's ready again;
+there's no countdown number.
 
 **HUD editor**:
 Opened from Edit HUD in a map's Settings: move the skill slots and the
