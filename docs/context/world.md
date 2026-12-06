@@ -187,16 +187,18 @@ _Avoid_: dungeon, RPG (in copy), zone
 The first field, made of The Plains 1, 2 and 3.
 
 **The Forest**:
-The second field, for levels 10 to 15. For now one map, The Forest 1, with
-mushrooms that hop at you and slimes that bounce.
+The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
+hop at you and slimes that bounce), The Forest 2 (Lv. 12-15, horned mushrooms
+and blue slimes) and The Forest 3 (Lv. 15-18, monkeys that throw coconuts and
+snakes that lunge), each reached through the far portal of the one before.
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
 place of its own, bigger than other places, with the view following you.
 Portals join neighbouring maps, and each portal shows its map's
-**recommended level**. Anyone can go through; nothing is locked by level,
-but standing on a portal to a map whose lowest recommended level is above
-yours shows "Your level is too low for this area" in red.
+**recommended level**. A map is shut to anyone below its lowest recommended
+level (since 5 Dec): its portal says "Reach Lv. N to go through", the World
+map shows a lock, and travel there is refused. Someone already in it stays.
 _Avoid_: level, stage, zone
 
 **Level**:
@@ -328,6 +330,16 @@ turn in at one accepted trainer after defeating the Giant Snail in The Plains 3
 to choose that class and receive 1,065 EXP, 25 SOW coins and its Lv. 10
 apprentice weapon. Resetting a class at Wilfred keeps the quest done so a new
 class can be chosen straight away.
+
+**Special move**:
+Something a monster does besides walking at you, with a 0.6 s wind-up and a red
+**mark** on the ground where it will land: a lane for a lunge (the snake), a
+ring for a throw (the monkey's coconut). Whoever is still in the mark when it
+lands is hit; walking or dashing out of it dodges it. A monster making one isn't
+stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
+stomp came first and works much the same, but with a 1.2 s wind-up, and its
+body still hurts on touch while it stomps.
+_Avoid_: attack, skill (those are yours)
 
 **Giant Snail**:
 A Lv. 10 mini boss exclusive to The Plains 3 (840 HP, slow telegraphed stomp,

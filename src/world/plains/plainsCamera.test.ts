@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { inBounds } from "../../../shared/plains";
-import { depthOf, inSight, inView, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
+import { depthOf, inSight, inView, laneOnScreen, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
 
 const bottomEdge = inBounds({ x: 0, z: 99 });
 
@@ -69,4 +69,20 @@ test("things further down the field are drawn over things further up", () => {
   expect(depthOf(2.01)).toBeGreaterThan(depthOf(2));
   expect(depthOf(-3)).toBeLessThan(depthOf(-2.99));
   expect(Number.isInteger(depthOf(1.23456))).toBe(true);
+});
+
+test("a lunge's lane on screen is as wide as the ground it hits, whichever way it runs (CodeRabbit on #787)", () => {
+  const cam = plainsCamera(932, 430, { x: 0, z: 0 }, 0);
+  const lane = (to: { x: number; z: number }) => laneOnScreen(cam.project([0, 0, 0]), cam.project([to.x, 0, to.z]), 0.55, cam.k);
+  // Running down the screen (along z), its width runs across the screen: not squashed.
+  const down = lane({ x: 0, z: 2 });
+  expect(down.thick).toBeCloseTo(1.1 * cam.k);
+  expect(down.long).toBeCloseTo((2 + 1.1) * cam.k * TILT);
+  expect(down.angle).toBeCloseTo(Math.PI / 2);
+  // Running across the screen (along x), its width runs down the screen: squashed by TILT.
+  const across = lane({ x: 2, z: 0 });
+  expect(across.thick).toBeCloseTo(1.1 * cam.k * TILT);
+  expect(across.long).toBeCloseTo((2 + 1.1) * cam.k);
+  // No length: a round spot.
+  expect(laneOnScreen({ x: 5, y: 5 }, { x: 5, y: 5 }, 0.55, 10)).toMatchObject({ long: 0.55 * 10 * 2 * TILT, thick: 1.1 * 10 });
 });

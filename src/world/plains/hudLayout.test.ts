@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { HudSpots } from "@shared/plainsHud";
-import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapBoardScale, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -21,11 +21,12 @@ test("a portal label stays on screen and below the top-right buttons", () => {
   expect(labelSpot({ left: -50, top: -30 }, screen, buttons)).toEqual({ left: 8, top: 8 });
 });
 
-test("the World map's board shrinks to fit a narrow screen, and never grows", () => {
-  expect(mapBoardScale(1280)).toBe(1);
-  expect(mapBoardScale(396)).toBe(1);
-  expect(mapBoardScale(360)).toBeCloseTo(304 / 340);
-  expect(mapBoardScale(320) * 340 + 2 * 28).toBeCloseTo(320);
+test("the World map's window shows the whole board when it fits, else as much as the screen allows, to scroll", () => {
+  expect(mapWindowWidth(1280, 520)).toBe(520);
+  expect(mapWindowWidth(576, 520)).toBe(520);
+  expect(mapWindowWidth(400, 520)).toBe(344);
+  expect(mapWindowWidth(400, 520) + 2 * 28).toBe(400);
+  expect(mapWindowWidth(20, 520)).toBe(0);
 });
 
 test("a portal's label shows only while some of the portal is on screen", () => {

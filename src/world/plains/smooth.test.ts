@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -73,6 +73,28 @@ const pushed = (strike: Strike) => {
   if (!strike.push) throw new Error("the hit has no push");
   return strike.push;
 };
+
+describe("a special move between the room's updates (CodeRabbit on #787)", () => {
+  const move = { kind: "throw" as const, at: 900, from: { x: 0, z: 0 }, to: { x: 0, z: 3 } };
+  const monkey = (x: number, moving: boolean): SeenMonster => ({ ...snail(4, x), kind: "monkey", ...(moving ? { move } : {}) });
+
+  test("a move the later update no longer has stays shown until the shown time passes that update", () => {
+    const buffer = [snap(1000, [monkey(0, true)]), snap(1100, [monkey(0, false)])];
+    expect(sampleAt(buffer, monsters, 1050)[0].move).toEqual(move);
+    expect(sampleAt([snap(1000, [monkey(0, false)]), snap(1100, [monkey(0, false)])], monsters, 1050)[0].move).toBeUndefined();
+    expect(sampleAt([snap(1000, [monkey(0, false)]), snap(1100, [monkey(0, true)])], monsters, 1050)[0].move).toEqual(move);
+    // Across a jump too: the move is kept, the spot is the later one.
+    expect(sampleAt([snap(1000, [monkey(0, true)]), snap(1100, [monkey(5, false)])], monsters, 1050)[0]).toMatchObject({ x: 5, move });
+  });
+
+  test("your strike doesn't knock a monster back while it makes a move, as the room doesn't", () => {
+    const strike = startStrike({ x: 0, z: 0, heading: 0 }, snail(4, 0, 1), 1000, 500);
+    const making = { ...snail(4, 0, 1), move };
+    expect(placedFor(making, strike, 1050)).toBe(making);
+    expect(placedFor(snail(4, 0, 1), undefined, 1050)).toMatchObject({ x: 0, z: 1 });
+    expect(placedFor(snail(4, 0, 2), strike, 1050)).toMatchObject({ x: strike.x, z: strike.z, moving: false });
+  });
+});
 
 describe("hits shown before the room confirms them", () => {
   const me = { x: 0, z: 0, heading: 0 };

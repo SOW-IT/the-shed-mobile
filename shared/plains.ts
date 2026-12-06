@@ -32,7 +32,7 @@ import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Po
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
 import { WALK_SPEED } from "./world";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -45,7 +45,19 @@ export const MAX_LEVEL = 30;
 // 80 since Daniel, 4 Dec ("a bit easier (maybe overall 20% easier) to level up but still exponential"): every level needs 20% less EXP than at 100.
 const EXP_BASE = 80;
 const EXP_GROWTH = 1.44;
-export const expToNext = (level: number) => (level >= MAX_LEVEL ? 0 : Math.round(EXP_BASE * EXP_GROWTH ** (Math.max(1, level) - 1)));
+/**
+ * From Lv. 10 the bar grows 12% a level (Daniel, 6 Dec: "every level is harder and longer than previous but not by a
+ * crazy amount", +6% a level in time, Q81). Each map's monsters give more EXP too, so a level takes about 6% longer
+ * than the one before: about 20 minutes at Lv. 10 and an hour at Lv. 29.
+ */
+const LATE_FROM = 10;
+const LATE_GROWTH = 1.12;
+const LATE_BASE = Math.round(EXP_BASE * EXP_GROWTH ** (LATE_FROM - 1));
+export const expToNext = (level: number) => {
+  if (level >= MAX_LEVEL) return 0;
+  const at = Math.max(1, level);
+  return at < LATE_FROM ? Math.round(EXP_BASE * EXP_GROWTH ** (at - 1)) : Math.round(LATE_BASE * LATE_GROWTH ** (at - LATE_FROM));
+};
 export const maxHp = (level: number, job?: Job) => Math.round((50 + 10 * (level - 1)) * hpMultiplier(job));
 
 export const SWING_MS = 800;
@@ -110,7 +122,7 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const isBossKind = (kind: MonsterKind) => kind === GIANT_SNAIL_KIND;
 /** The first boss of a room comes 1 to 2 minutes after it opens (Daniel, 5 Dec: "make it spawn 1-2 minutes after instead after room opens"). */
@@ -129,8 +141,19 @@ const STOMP_TRIGGER_RANGE = 2.6;
 const STOMP_DAMAGE = { min: 34, max: 42 } as const;
 const STOMP_KNOCKBACK = 1.4;
 export const classQuestExp = () => Math.round(expToNext(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel";
-type Gait = "glide" | "hop" | "bounce";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither";
+
+/**
+ * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
+ * the move lands, then the move takes `flightMs`; whoever is still in the mark when it lands is hit. A lunge runs
+ * the monster `reach` units at you along a lane `radius` wide; a throw lands a projectile in a ring `radius` wide
+ * where you stood. Walk or Dash out of the mark to dodge it.
+ */
+export type MoveKind = "lunge" | "throw";
+type MoveSpec = { kind: MoveKind; windupMs: number; flightMs: number; cooldownMs: number; triggerRange: number; reach: number; radius: number; damage: { min: number; max: number }; knockback: number };
+/** The move a monster is making: started at `at` (its wind-up), from where it stood to where it lands. */
+export type Move = { kind: MoveKind; at: number; from: Spot; to: Spot };
 
 type MonsterSpec = {
   name: string;
@@ -143,7 +166,12 @@ type MonsterSpec = {
   chaseSpeed: number;
   spoil: { id: SpoilId; chance: number };
   gait: Gait;
+  move?: MoveSpec;
+  /** Stops closing in this far from whoever it chases (the monkey throws from a few steps away). */
+  keepAway?: number;
 };
+
+export const MOVE_WINDUP_MS = 600;
 
 export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   "green-snail": {
@@ -221,6 +249,57 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "slime-gel", chance: 0.025 },
     gait: "bounce",
   },
+  "horned-mushroom": {
+    name: "Horned mushroom",
+    plural: "horned mushrooms",
+    level: 12,
+    hp: 250,
+    touch: { min: 33, max: 38 },
+    exp: 23,
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.64,
+    spoil: { id: "mushroom-horn", chance: 0.02 },
+    gait: "hop",
+  },
+  "blue-slime": {
+    name: "Blue slime",
+    plural: "blue slimes",
+    level: 14,
+    hp: 310,
+    touch: { min: 37, max: 43 },
+    exp: 28,
+    wanderSpeed: WALK_SPEED * 0.36,
+    chaseSpeed: WALK_SPEED * 0.57,
+    spoil: { id: "blue-slime-gel", chance: 0.025 },
+    gait: "bounce",
+  },
+  monkey: {
+    name: "Monkey",
+    plural: "monkeys",
+    level: 16,
+    hp: 350,
+    touch: { min: 40, max: 46 },
+    exp: 34,
+    wanderSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.62,
+    spoil: { id: "banana", chance: 0.025 },
+    gait: "leap",
+    keepAway: 2.6,
+    move: { kind: "throw", windupMs: MOVE_WINDUP_MS, flightMs: 550, cooldownMs: 3800, triggerRange: 4.2, reach: 4.2, radius: 0.85, damage: { min: 30, max: 35 }, knockback: 0.6 },
+  },
+  snake: {
+    name: "Snake",
+    plural: "snakes",
+    level: 18,
+    hp: 420,
+    touch: { min: 43, max: 49 },
+    exp: 40,
+    wanderSpeed: WALK_SPEED * 0.34,
+    chaseSpeed: WALK_SPEED * 0.56,
+    spoil: { id: "snake-skin", chance: 0.025 },
+    gait: "slither",
+    move: { kind: "lunge", windupMs: MOVE_WINDUP_MS, flightMs: 220, cooldownMs: 4500, triggerRange: 2.4, reach: 2, radius: 0.55, damage: { min: 52, max: 60 }, knockback: 1.1 },
+  },
   "giant-snail": {
     name: "Giant Snail",
     plural: "giant snails",
@@ -258,12 +337,17 @@ const fightsWith = (f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind">) => !f.
 const HOP_MS = 900;
 const HOP_AIR = 0.55;
 const BOUNCE_MS = 640;
+/** A leap: a longer, higher hop with a longer rest between (the monkey). */
+const LEAP_MS = 1200;
+const LEAP_AIR = 0.5;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
 export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
-  if (MONSTERS[kind].gait !== "hop") return 1;
-  return gaitPhase(HOP_MS, id, now) < HOP_AIR ? 1 / HOP_AIR : 0;
+  const gait = MONSTERS[kind].gait;
+  if (gait === "hop") return gaitPhase(HOP_MS, id, now) < HOP_AIR ? 1 / HOP_AIR : 0;
+  if (gait === "leap") return gaitPhase(LEAP_MS, id, now) < LEAP_AIR ? 1 / LEAP_AIR : 0;
+  return 1;
 };
 
 export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
@@ -271,6 +355,10 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "hop") {
     const phase = gaitPhase(HOP_MS, id, now);
     return phase < HOP_AIR ? Math.sin((Math.PI * phase) / HOP_AIR) : 0;
+  }
+  if (gait === "leap") {
+    const phase = gaitPhase(LEAP_MS, id, now);
+    return phase < LEAP_AIR ? 1.4 * Math.sin((Math.PI * phase) / LEAP_AIR) : 0;
   }
   if (gait === "bounce") return Math.abs(Math.sin(Math.PI * gaitPhase(BOUNCE_MS, id, now)));
   return 0;
@@ -283,6 +371,10 @@ export const SPOILS: Record<SpoilId, { name: string; price: number }> = {
   "tree-branch": { name: "Tree branch", price: 2 },
   "mushroom-cap": { name: "Mushroom cap", price: 2 },
   "slime-gel": { name: "Slime gel", price: 2 },
+  "mushroom-horn": { name: "Mushroom horn", price: 2 },
+  "blue-slime-gel": { name: "Blue slime gel", price: 2 },
+  banana: { name: "Banana", price: 2 },
+  "snake-skin": { name: "Snake skin", price: 2 },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
@@ -364,11 +456,38 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   forest1: {
     title: "The Forest 1",
-    recommended: [10, 15],
+    // 9-12 since Daniel, 6 Dec (Q80: "forest should be 9-12, 12-15 and 15-18"); was 10-15.
+    recommended: [9, 12],
     monsters: ["mushroom", "mushroom", "slime"],
     start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "plains3", ...NEAR_GATE, title: "The Plains 3" }],
+    portals: [
+      { to: "plains3", ...NEAR_GATE, title: "The Plains 3" },
+      { to: "forest2", ...FAR_GATE, title: "The Forest 2" },
+    ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
+    maxKillsPerMinute: 20,
+    gearDrop: null,
+  },
+  forest2: {
+    title: "The Forest 2",
+    recommended: [12, 15],
+    monsters: ["horned-mushroom", "horned-mushroom", "blue-slime"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "forest1", ...NEAR_GATE, title: "The Forest 1" },
+      { to: "forest3", ...FAR_GATE, title: "The Forest 3" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "forest2" },
+    maxKillsPerMinute: 20,
+    gearDrop: null,
+  },
+  forest3: {
+    title: "The Forest 3",
+    recommended: [15, 18],
+    monsters: ["monkey", "monkey", "snake"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [{ to: "forest2", ...NEAR_GATE, title: "The Forest 2" }],
+    signpost: { ...SIGNPOST_SPOT, quests: "forest3" },
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -519,6 +638,9 @@ export type Monster = {
   bornAt: number;
   stompAt?: number | null;
   nextStompAt?: number;
+  /** The special move it's making (MoveSpec), and when it may start the next. */
+  move?: Move | null;
+  nextMoveAt?: number;
 };
 
 export type FieldEvent =
@@ -538,7 +660,9 @@ export type FieldEvent =
   | { kind: "died"; fighter: string; lost: number }
   | { kind: "portal"; fighter: string; to: Portal["to"] }
   | { kind: "boss"; monsterKind: MonsterKind; message: string }
-  | { kind: "stomp"; monster: number; x: number; z: number; radius: number };
+  | { kind: "stomp"; monster: number; x: number; z: number; radius: number }
+  /** A monster's special move landed at (x, z): a coconut, or a snake's lunge ending there. */
+  | { kind: "landed"; monster: number; move: MoveKind; x: number; z: number; radius: number };
 
 export type Field = {
   map: PlainsMap;
@@ -647,6 +771,12 @@ export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed,
 const stompRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
   const roll = rollBetween(hashShare(`stomp:${fighter.id}:${monster.id}:${fighter.hp}`), STOMP_DAMAGE.min, STOMP_DAMAGE.max);
+  return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
+};
+
+const moveRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">, damage: { min: number; max: number }) => {
+  const spec = MONSTERS[monster.kind];
+  const roll = rollBetween(hashShare(`move:${fighter.id}:${monster.id}:${fighter.hp}`), damage.min, damage.max);
   return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
 };
 
@@ -1243,7 +1373,7 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
 const strike = (field: Field, f: Fighter, target: Monster, damage: number, push: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot) => {
   const spec = MONSTERS[target.kind];
   const boss = isBossKind(target.kind);
-  const stomping = boss && target.stompAt !== undefined && target.stompAt !== null;
+  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
@@ -1711,11 +1841,11 @@ const touches = (field: Field, events: FieldEvent[]) => {
       f.contactSince = null;
       continue;
     }
-    if (reported && !spawning(field, reported) && touchedLately(field, f, reported)) {
+    if (reported && !spawning(field, reported) && !moving(reported) && touchedLately(field, f, reported)) {
       hurt(field, f, reported, events);
       continue;
     }
-    const near = field.monsters.find((m) => !spawning(field, m) && fightsWith(f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
+    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && fightsWith(f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
     if (!near) {
       f.contactSince = null;
       continue;
@@ -1729,10 +1859,79 @@ const touches = (field: Field, events: FieldEvent[]) => {
   }
 };
 
+/** Mid-move (wind-up and flight): not stunned or pushed by a hit, and its body doesn't hurt on touch. */
+const moving = (m: Pick<Monster, "move">) => m.move !== undefined && m.move !== null;
+
+/** Distance from `p` to the segment a-b. */
+const toSegment = (p: Spot, a: Spot, b: Spot) => {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const length2 = dx * dx + dz * dz;
+  const t = length2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / length2));
+  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
+};
+
+/** Whether `p` stands in a move's red mark: the lunge's lane, or the throw's ring. */
+export const inMoveMark = (move: Pick<Move, "kind" | "from" | "to">, radius: number, p: Spot) =>
+  move.kind === "lunge" ? toSegment(p, move.from, move.to) <= radius : Math.hypot(p.x - move.to.x, p.z - move.to.z) <= radius;
+
+/** The move's wind-up and flight: a lunge carries the monster along its lane; whoever is in the mark when it lands is hit. */
+const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
+  m.moving = false;
+  const flyFrom = move.at + spec.windupMs;
+  if (spec.kind === "lunge" && field.now >= flyFrom) {
+    const t = Math.min(1, (field.now - flyFrom) / spec.flightMs);
+    m.x = move.from.x + (move.to.x - move.from.x) * t;
+    m.z = move.from.z + (move.to.z - move.from.z) * t;
+  }
+  if (field.now < flyFrom + spec.flightMs) return;
+  m.move = null;
+  m.nextMoveAt = field.now + spec.cooldownMs;
+  events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.radius });
+  for (const f of Object.values(field.fighters)) {
+    if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m)) continue;
+    if (inMoveMark(move, spec.radius, f)) hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
+  }
+};
+
+/**
+ * How far along a straight line from `from` (heading `dx`, `dz`, a unit vector) you get before a tree trunk stops
+ * you, up to `reach`: a lunge stops at the first trunk in its way rather than running through it (CodeRabbit on #787).
+ */
+export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number) => {
+  let clear = reach;
+  for (const tree of TREES) {
+    const cx = tree.x - from.x;
+    const cz = tree.z - from.z;
+    const along = cx * dx + cz * dz;
+    const gap = along * along - (cx * cx + cz * cz - TREE_TRUNK * TREE_TRUNK);
+    if (along <= 0 || gap < 0) continue;
+    const enters = along - Math.sqrt(gap);
+    if (enters >= 0 && enters < clear) clear = enters;
+  }
+  return clear;
+};
+
+/** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk), a throw lands where they stand. */
+const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot) => {
+  const dx = target.x - m.x;
+  const dz = target.z - m.z;
+  const distance = Math.hypot(dx, dz) || 1;
+  m.heading = Math.atan2(dx, dz);
+  const reach = spec.kind === "lunge" ? reachPastTrees(m, dx / distance, dz / distance, spec.reach) : 0;
+  const to = spec.kind === "lunge" ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }) : inBounds({ x: target.x, z: target.z });
+  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to };
+  m.moving = false;
+};
+
 const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
   const spec = MONSTERS[m.kind];
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
+  if (spec.move && m.move) {
+    stepMove(field, m, m.move, spec.move, events);
+    return;
+  }
   if (isBossKind(m.kind) && m.stompAt !== undefined && m.stompAt !== null) {
     m.moving = false;
     if (field.now >= m.stompAt + STOMP_WINDUP_MS) {
@@ -1767,6 +1966,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.moving = false;
       return;
     }
+    if (spec.move && distance <= spec.move.triggerRange && field.now >= (m.nextMoveAt ?? 0)) {
+      startMove(field, m, spec.move, target);
+      return;
+    }
     if (distance > GIVE_UP_DISTANCE) {
       m.farSince ??= field.now;
       if (field.now - m.farSince >= GIVE_UP_MS) {
@@ -1776,7 +1979,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
         return;
       }
     } else m.farSince = null;
-    m.moving = distance > TOUCH_RANGE * 0.6;
+    m.moving = distance > Math.max(TOUCH_RANGE * 0.6, spec.keepAway ?? 0);
     if (m.moving) moveToward(m, target, spec.chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt);
     return;
   }
@@ -1974,6 +2177,12 @@ export const QUESTS = {
   "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 24, after: "still-feeling-blue" },
   "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 30, after: "still-stumped" },
   "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 30, after: "deeper-into-the-woods" },
+  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 25 },
+  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 30, after: "horns-and-goo" },
+  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 35, after: "more-horns-and-goo" },
+  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 30 },
+  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 35, after: "monkey-business" },
+  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 40, after: "snakes-in-the-grass" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
