@@ -1377,6 +1377,14 @@ Built from the plan in `docs/plains/plans/beaches.md` (draft #794) on top of the
 - **Tests**: `shared/plainsBeach.test.ts` (maps, gate, trees, levels, monsters, spawns, gaits, quests, spoils, claims, room paths); updated `shared/plains.test.ts`, `shared/world.test.ts`, `shared/plainsPace.test.ts`, `convex/plains.test.ts` (branch gate walk at Lv. 6, teleports from Lv. 13 and 15, Pinch and oink pays 25 coins and 1,346 EXP), `convex/world.test.ts`, `src/world/plains/hudLayout.test.ts`. Web check `plains-beach` (seeded Lv. 15 Warrior, person 29): the World map on a 667x375 window, The Plains 3's branch gate walked by the minimap's dots into The Beach 1, "You are here" on The Beach 1, and a teleport from the Garden to The Beach 2.
 - **Schema**: none.
 
+## Mushroom and slime pace (7 Dec 2026, `fix/plains-mushroom-slime-speed`)
+
+Daniel, 7 Dec: "mushrooms shouldn't be as fast, and slime should be same speed and bounce as mushrooms".
+
+- **Mushroom** wanders at `WALK_SPEED * 0.3` and chases at `0.46` (was 0.4 and 0.62, the fastest chaser below the monkey), a little slower than a red snail's chase (0.58) and quicker than a stump's (0.42).
+- **Slime** takes the same 0.3 / 0.46 (was 0.36 / 0.55) and the mushroom's `hop` gait (was `bounce`): it moves only in the air and rests on the ground between hops, like the mushroom. The blue slime keeps `bounce` and the horned mushroom keeps its speed.
+- Tests: the slime's pace and lift equal the mushroom's frame for frame, the two share speeds, and the mushroom chases slower than a red snail.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
