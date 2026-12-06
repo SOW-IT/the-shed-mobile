@@ -25,7 +25,25 @@ const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
 
-const openClassTab = async (page, what) => {
+const tapMiddle = async (page, label) => {
+  const target = page.getByLabel(label, { exact: true }).first();
+  await target.waitFor({ state: "attached" });
+  const box = await target.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+};
+
+const titled = (page, pattern) => page.waitForFunction((source) => new RegExp(source, "i").test(document.querySelector('[data-testid="world-title"]')?.textContent ?? ""), pattern.source, { timeout: 30_000 });
+
+const toGarden = async (page) => {
+  const id = (testId) => page.getByTestId(testId);
+  await id("world-title").waitFor();
+  if (/Garden/i.test((await id("world-title").textContent()) ?? "")) return;
+  await id("world-title").click();
+  await id("world-menu-garden").click();
+  await titled(page, /Garden/);
+};
+
+const signIn = async (page) => {
   const id = (testId) => page.getByTestId(testId);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -36,22 +54,28 @@ const openClassTab = async (page, what) => {
     await id("plains-leave-garden").click();
     await id("world-me").waitFor({ state: "attached" });
   }
-  await id("world-title").waitFor();
-  if (!/Garden/i.test((await id("world-title").textContent()) ?? "")) {
-    await id("world-title").click();
-    await id("world-menu-garden").click();
-    await page.waitForFunction(() => /Garden/i.test(document.querySelector('[data-testid="world-title"]')?.textContent ?? ""), null, { timeout: 30_000 });
-  }
-  const josh = page.getByLabel("Josh Kim, farm shop", { exact: true }).first();
-  await josh.waitFor({ state: "attached" });
-  const box = await josh.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await toGarden(page);
+};
+
+const openClassTab = async (page, trainer, job) => {
+  const id = (testId) => page.getByTestId(testId);
+  await tapMiddle(page, trainer);
   await id("world-shop").waitFor({ timeout: 20_000 });
   await id("world-shop-tab-class").click();
-  const card = id("class-moves-archer");
+  const card = id(`class-moves-${job}`);
   const shown = await card.waitFor({ timeout: 20_000 }).then(() => true, () => false);
-  expect(`${what}: Josh's Class tab has no Moves card`, shown);
+  expect(`${trainer}: the Class tab has no ${job} Moves card`, shown);
   return card;
+};
+
+const closeShop = async (page) => {
+  await page.getByTestId("world-shop-close").click({ position: { x: 8, y: 8 } });
+  await page.getByTestId("world-shop").waitFor({ state: "detached" });
+};
+
+const rowsOf = async (page, job) => {
+  const rows = await page.locator(`[data-testid="class-moves-${job}"] [data-testid^="class-move-preview-"]`).count();
+  expect(`the ${job} Moves card has ${rows} previews, not 4`, rows === 4);
 };
 
 const playingRows = (page) =>
@@ -73,7 +97,8 @@ const changesWithin = async (locator, ms) => {
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 } })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  const card = await openClassTab(page, "moving");
+  await signIn(page);
+  const card = await openClassTab(page, "Josh Kim, farm shop", "archer");
   for (const move of MOVES) expect(`the Moves card has no ${move} row`, (await page.getByTestId(`class-move-${move}`).count()) === 1);
   const labels = await Promise.all(MOVES.map((move) => page.getByTestId(`class-move-${move}`).getAttribute("aria-label")));
   console.log(labels.join("\n"));
@@ -91,10 +116,27 @@ try {
   await rollshot.screenshot({ path: `${OUT}/plains-class-moves-rollshot-2.png` });
   expect("a row that isn't playing moved", !(await changesWithin(page.getByTestId("class-move-preview-basic"), STILL_FOR_MS)));
   await card.screenshot({ path: `${OUT}/plains-class-moves-rollshot-card.png` });
+  await closeShop(page);
+
+  const rogue = await openClassTab(page, "Wilfred Teh, gear shop", "rogue");
+  await rowsOf(page, "rogue");
+  await rogue.screenshot({ path: `${OUT}/plains-class-moves-rogue.png` });
+  await closeShop(page);
+
+  await tapMiddle(page, "Go to The Café");
+  await titled(page, /Caf/);
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+  for (const [trainer, job] of [["Sijin Yang, shop", "mage"], ["Josh Quek, warrior trainer", "warrior"]]) {
+    const other = await openClassTab(page, trainer, job);
+    await rowsOf(page, job);
+    await other.screenshot({ path: `${OUT}/plains-class-moves-${job}.png` });
+    await closeShop(page);
+  }
 
   const still = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" })).newPage();
   still.setDefaultTimeout(TIMEOUT_MS);
-  const stillCard = await openClassTab(still, "Reduce Motion");
+  await signIn(still);
+  const stillCard = await openClassTab(still, "Josh Kim, farm shop", "archer");
   await still.getByTestId("class-move-arrowrain").click();
   expect(`with Reduce Motion a row still plays (${await playingRows(still)})`, (await playingRows(still)).length === 0);
   expect("with Reduce Motion the Arrow Rain preview still moves", !(await changesWithin(still.getByTestId("class-move-preview-arrowrain"), STILL_FOR_MS)));
@@ -104,6 +146,7 @@ try {
   for (const [i, context] of browser.contexts().entries())
     for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-class-moves-failed-${i + 1}.png` }).catch(() => {});
 } finally {
+  for (const context of browser.contexts()) for (const page of context.pages()) await toGarden(page).catch(() => {});
   await browser.close();
 }
 
