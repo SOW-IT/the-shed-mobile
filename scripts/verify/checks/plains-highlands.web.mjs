@@ -15,6 +15,7 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 8_000;
 const MAX_STEPS = 80;
+const MAX_TELEPORT_TRIES = 4;
 const DEAD_ZONE_PX = 2;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
@@ -100,12 +101,17 @@ const arriveIn = async (page, title) => {
 };
 
 const teleportFromGarden = async (page, map, title) => {
-  await page.getByTestId("world-map-open").click();
-  await page.getByTestId("world-map").waitFor();
-  await page.getByTestId(`world-map-spot-${map}`).scrollIntoViewIfNeeded();
-  await page.getByTestId(`world-map-spot-${map}`).click();
-  await page.getByTestId("teleport-yes").click();
-  await page.getByTestId("world-me").waitFor({ state: "detached" });
+  const slowDown = page.getByText(/^Slow down a little\./).first();
+  for (let attempt = 1; ; attempt++) {
+    await page.getByTestId("world-map-open").click();
+    await page.getByTestId("world-map").waitFor();
+    await page.getByTestId(`world-map-spot-${map}`).scrollIntoViewIfNeeded();
+    await page.getByTestId(`world-map-spot-${map}`).click();
+    await page.getByTestId("teleport-yes").click();
+    await page.getByTestId("plains-me").or(slowDown).first().waitFor({ state: "attached" });
+    if ((await page.getByTestId("plains-me").count()) > 0 || attempt === MAX_TELEPORT_TRIES) break;
+    await slowDown.waitFor({ state: "detached" });
+  }
   await arriveIn(page, title);
 };
 
