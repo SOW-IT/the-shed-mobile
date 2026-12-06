@@ -70,7 +70,7 @@ export const roomStalled = (seen: { welcomedAt: number | null; stateAt: number |
   return now - heard > LINK_QUIET_MS || now - drawn > ROOM_QUIET_MS;
 };
 
-export type KnownState = { fighters: KnownFields; monsters: KnownFields };
+type KnownState = { fighters: KnownFields; monsters: KnownFields };
 
 export const newKnownState = (): KnownState => ({ fighters: new Map(), monsters: new Map() });
 
