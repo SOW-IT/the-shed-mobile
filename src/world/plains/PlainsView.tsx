@@ -912,7 +912,7 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
 };
 
 const FieldStage = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean }) => {
-  const view = useFrame(frames, (frame) => frame);
+  const view = useFrame(frames, (frame) => frame, calm ? SAVER_FRAMES : Object.is);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
   return (
@@ -922,6 +922,7 @@ const FieldStage = ({ frames, size, bottomClear, map, look, mark, buttons, calm 
     </>
   );
 };
+const SAVER_FRAMES = everyMs(1000 / 30);
 const SIGN_TAP = 0.9;
 const SIGN_TAP_MIN = 22;
 
