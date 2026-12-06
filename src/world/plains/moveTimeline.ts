@@ -1,6 +1,6 @@
 import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, swingMs, walkSpeed } from "../../../shared/plains";
 import { classWeaponOf, type Equipped } from "../../../shared/plainsGear";
-import { cleaveArea, healCircle, jobDistance, jobRadius, jobSkillRow, rainVolley, skillsOfJob, type Job, type JobSkillId } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, cleaveArea, healCircle, jobDistance, jobRadius, jobSkillRow, rainVolley, skillsOfJob, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import type { Look } from "../../../shared/world";
 import { ARROW_FLIGHT_MS, ZONE_MS, zoneLasts } from "./fieldEffects";
@@ -69,6 +69,7 @@ const stays = () => STILL;
 const scaled = (units: number) => units * PREVIEW_DISTANCE_SCALE;
 const hitsAt = (id: JobSkillId) => jobSkillRow(id).hitsAtMs ?? [];
 const knockOf = (id: JobSkillId) => scaled(castKnockback(id));
+const basicKnockOf = (job: Job) => scaled(basicKnockbackOf(job) ?? HIT_KNOCKBACK);
 const lastOf = (times: readonly number[]) => times.reduce((most, at) => Math.max(most, at), 0);
 
 const claw = (id: number, home: Spot, snail: Spot, at: number, nth: number): Effect => ({ id, kind: "shot", shot: "claw", from: home, to: snail, at, by: BY, ...(nth > 0 ? { nth } : {}) });
@@ -81,13 +82,13 @@ const basicScript = (job: Job): Script => {
   if (job === "mage") {
     const snail = spot(RANGED_SNAIL_X);
     const hit = LEAD_MS + hitMs;
-    return { home, snail, endMs: Math.max(LEAD_MS + ms, hit + SHOT_SHOWN_MS) + SETTLE_MS, still: hit + 90, hits: [{ at: hit, knock: scaled(HIT_KNOCKBACK) }], effects: [claw(1, home, snail, hit, 0)], pose: () => ({ swingAt: LEAD_MS }), moved: stays };
+    return { home, snail, endMs: Math.max(LEAD_MS + ms, hit + SHOT_SHOWN_MS) + SETTLE_MS, still: hit + 90, hits: [{ at: hit, knock: basicKnockOf(job) }], effects: [claw(1, home, snail, hit, 0)], pose: () => ({ swingAt: LEAD_MS }), moved: stays };
   }
   if (job === "archer") {
     const snail = spot(RANGED_SNAIL_X);
     const release = LEAD_MS + hitMs;
     const hit = release + ARROW_FLIGHT_MS;
-    return { home, snail, endMs: Math.max(LEAD_MS + ms, release + SHOT_SHOWN_MS) + SETTLE_MS, still: release + ARROW_FLIGHT_MS / 2, hits: [{ at: hit, knock: scaled(HIT_KNOCKBACK) }], effects: [arrow(1, home, snail, release)], pose: () => ({ swingAt: LEAD_MS }), moved: stays };
+    return { home, snail, endMs: Math.max(LEAD_MS + ms, release + SHOT_SHOWN_MS) + SETTLE_MS, still: release + ARROW_FLIGHT_MS / 2, hits: [{ at: hit, knock: basicKnockOf(job) }], effects: [arrow(1, home, snail, release)], pose: () => ({ swingAt: LEAD_MS }), moved: stays };
   }
   if (job === "rogue") {
     const second = LEAD_MS + ms;
@@ -97,15 +98,15 @@ const basicScript = (job: Job): Script => {
       endMs: second + ms + SETTLE_MS,
       still: LEAD_MS + hitMs,
       hits: [
-        { at: LEAD_MS + hitMs, knock: scaled(HIT_KNOCKBACK) },
-        { at: second + hitMs, knock: scaled(HIT_KNOCKBACK), crit: true },
+        { at: LEAD_MS + hitMs, knock: basicKnockOf(job) },
+        { at: second + hitMs, knock: basicKnockOf(job), crit: true },
       ],
       effects: [],
       pose: (t) => ({ swingAt: t >= second ? second : LEAD_MS }),
       moved: stays,
     };
   }
-  return { home, snail: spot(HOME_X + 1.6), endMs: LEAD_MS + ms + SETTLE_MS, still: LEAD_MS + hitMs, hits: [{ at: LEAD_MS + hitMs, knock: scaled(HIT_KNOCKBACK) }], effects: [], pose: () => ({ swingAt: LEAD_MS }), moved: stays };
+  return { home, snail: spot(HOME_X + 1.6), endMs: LEAD_MS + ms + SETTLE_MS, still: LEAD_MS + hitMs, hits: [{ at: LEAD_MS + hitMs, knock: basicKnockOf(job) }], effects: [], pose: () => ({ swingAt: LEAD_MS }), moved: stays };
 };
 
 const cast = (skill: JobSkillId, at: number, moveMs?: number): Partial<Pose> => ({ cast: { skill, at, heading: FACING, ...(moveMs !== undefined ? { moveMs } : {}) } });

@@ -208,6 +208,7 @@ const HOP_CROWD = [3, 4, 5, 6, 7];
 // their 50, so the fountain heals them for two ticks and then they're full.
 export const FOUNTAIN_PEOPLE = [37, 38, 39];
 export const CLASSED_PERSON = 36;
+export const CREEP_ARCHER = 33;
 export const POTION_PERSON = 35;
 export const BAG_EQUIP_PERSON = 28;
 export const POTION_PERSON_HOLDS = { "red-potion": 20, "greater-potion": 8, "mega-potion": 4 };
@@ -224,10 +225,11 @@ const plainsRow = (email, now, extra) => ({ email, level: 1, exp: 0, kills: 0, d
 const plainsRows = (now) => [
   plainsRow(SWEEP_PEOPLE.leader, now, { level: 6, kills: 120, gear: { "iron-sword": 1, "bronze-helmet": 1, "iron-mail": 1 }, equipped: { sword: "iron-sword", helmet: "bronze-helmet", body: "iron-mail" } }),
   ...POKE_LIST.map((_, i) => i)
-    .filter((i) => i >= 3 && i !== CLASSED_PERSON && !FOUNTAIN_PEOPLE.includes(i))
+    .filter((i) => i >= 3 && i !== CLASSED_PERSON && i !== CREEP_ARCHER && !FOUNTAIN_PEOPLE.includes(i))
     .map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...FIGHTER_GEAR[i % FIGHTER_GEAR.length], ...(i === POTION_PERSON ? { potions: POTION_PERSON_HOLDS } : {}), ...(HURT_PEOPLE.includes(i) ? { hp: HURT_HP, potions: { "red-potion": 2 } } : {}) })),
   ...FOUNTAIN_PEOPLE.map((i) => plainsRow(person(i).email, now, { hp: 38 })),
   plainsRow(person(CLASSED_PERSON).email, now, { ...CLASSED, jobSince: now - DAY }),
+  plainsRow(person(CREEP_ARCHER).email, now, { kills: 10 * CREEP_ARCHER, job: "archer", classQuest: { doneAt: 0 }, jobSince: now - DAY }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.
