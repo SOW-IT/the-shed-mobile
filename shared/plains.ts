@@ -34,7 +34,7 @@ import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Po
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
 import { WALK_SPEED } from "./world";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -138,7 +138,7 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const isBossKind = (kind: MonsterKind) => kind === GIANT_SNAIL_KIND;
 /** The first boss of a room comes 1 to 2 minutes after it opens (Daniel, 5 Dec: "make it spawn 1-2 minutes after instead after room opens"). */
@@ -157,8 +157,8 @@ const STOMP_TRIGGER_RANGE = 2.6;
 const STOMP_DAMAGE = { min: 34, max: 42 } as const;
 const STOMP_KNOCKBACK = 1.4;
 export const classQuestExp = () => Math.round(expToNext(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -329,6 +329,54 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     gait: "slither",
     move: { kind: "lunge", windupMs: MOVE_WINDUP_MS, flightMs: 220, cooldownMs: 4500, triggerRange: 2.4, reach: 2, radius: 0.55, damage: { min: 52, max: 60 }, knockback: 1.1 },
   },
+  crab: {
+    name: "Crab",
+    plural: "crabs",
+    level: 13,
+    hp: 280,
+    touch: { min: 35, max: 40 },
+    exp: monsterExp(13),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.62,
+    spoil: { id: "crab-claw", chance: 0.02 },
+    gait: "scuttle",
+  },
+  pig: {
+    name: "Pig",
+    plural: "pigs",
+    level: 14,
+    hp: 325,
+    touch: { min: 37, max: 43 },
+    exp: monsterExp(14),
+    wanderSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.66,
+    spoil: { id: "truffle", chance: 0.025 },
+    gait: "trot",
+  },
+  "ribboned-pig": {
+    name: "Ribboned pig",
+    plural: "ribboned pigs",
+    level: 15,
+    hp: 345,
+    touch: { min: 39, max: 44 },
+    exp: monsterExp(15),
+    wanderSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.66,
+    spoil: { id: "pink-ribbon", chance: 0.025 },
+    gait: "wiggle",
+  },
+  lobster: {
+    name: "Lobster",
+    plural: "lobsters",
+    level: 16,
+    hp: 385,
+    touch: { min: 40, max: 46 },
+    exp: monsterExp(16),
+    wanderSpeed: WALK_SPEED * 0.32,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "lobster-tail", chance: 0.025 },
+    gait: "glide",
+  },
   "giant-snail": {
     name: "Giant Snail",
     plural: "giant snails",
@@ -369,6 +417,12 @@ const BOUNCE_MS = 640;
 /** A leap: a longer, higher hop with a longer rest between (the monkey). */
 const LEAP_MS = 1200;
 const LEAP_AIR = 0.5;
+export const SCUTTLE_MS = 700;
+const SCUTTLE_ON = 0.6;
+const SCUTTLE_ROCK = 4;
+const TROT_MS = 380;
+const WIGGLE_MS = 300;
+const WIGGLE_SWAY = 7;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -376,6 +430,7 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   const gait = MONSTERS[kind].gait;
   if (gait === "hop") return gaitPhase(HOP_MS, id, now) < HOP_AIR ? 1 / HOP_AIR : 0;
   if (gait === "leap") return gaitPhase(LEAP_MS, id, now) < LEAP_AIR ? 1 / LEAP_AIR : 0;
+  if (gait === "scuttle") return gaitPhase(SCUTTLE_MS, id, now) < SCUTTLE_ON ? 1 / SCUTTLE_ON : 0;
   return 1;
 };
 
@@ -390,8 +445,21 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
     return phase < LEAP_AIR ? 1.4 * Math.sin((Math.PI * phase) / LEAP_AIR) : 0;
   }
   if (gait === "bounce") return Math.abs(Math.sin(Math.PI * gaitPhase(BOUNCE_MS, id, now)));
+  if (gait === "trot" || gait === "wiggle") return Math.abs(Math.sin(Math.PI * gaitPhase(TROT_MS, id, now)));
   return 0;
 };
+
+export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
+  const gait = MONSTERS[kind].gait;
+  if (gait === "scuttle") {
+    const phase = gaitPhase(SCUTTLE_MS, id, now);
+    return phase < SCUTTLE_ON ? SCUTTLE_ROCK * Math.sin((2 * Math.PI * phase) / SCUTTLE_ON) : 0;
+  }
+  if (gait === "wiggle") return WIGGLE_SWAY * Math.sin(2 * Math.PI * gaitPhase(WIGGLE_MS, id, now));
+  return 0;
+};
+
+export const facesCamera = (kind: MonsterKind) => MONSTERS[kind].gait === "scuttle";
 
 export const SPOILS: Record<SpoilId, { name: string; price: number }> = {
   "green-snail-shell": { name: "Green snail shell", price: 2 },
@@ -404,6 +472,10 @@ export const SPOILS: Record<SpoilId, { name: string; price: number }> = {
   "blue-slime-gel": { name: "Blue slime gel", price: 2 },
   banana: { name: "Banana", price: 2 },
   "snake-skin": { name: "Snake skin", price: 2 },
+  "crab-claw": { name: "Crab claw", price: 2 },
+  truffle: { name: "Truffle", price: 2 },
+  "pink-ribbon": { name: "Pink ribbon", price: 2 },
+  "lobster-tail": { name: "Lobster tail", price: 2 },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
@@ -497,6 +569,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "plains2", ...NEAR_GATE, title: "The Plains 2" },
       { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
+      { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
     firstQuestExp: PLAINS_3_FIRST_QUEST_EXP,
@@ -542,6 +615,31 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [{ to: "forest2", ...NEAR_GATE, title: "The Forest 2" }],
     signpost: { ...SIGNPOST_SPOT, quests: "forest3" },
     trees: edgeTrees("forest3", ["palm"], [[-11, -8.9], [-8.7, -8.8], [-6.4, -8.7], [-4.4, -8.7], [-2.2, -8.6], [0, -8.8], [2.1, -8.7], [4.4, -8.9], [6.6, -8.7], [-10.9, -6.6], [-10.8, -4.4], [11, -4.5], [-11.1, -2.3], [11.1, -2.2], [-10.9, -0.1], [10.7, 0.1], [-11, 2], [11, 2.4], [-11.1, 4.4], [10.9, 4.4], [10.8, 6.6], [10.9, 9], [3.6, -7.6]]),
+    maxKillsPerMinute: 20,
+    gearDrop: null,
+  },
+  beach1: {
+    title: "The Beach 1",
+    recommended: [13, 14],
+    monsters: ["crab", "crab", "pig"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "plains3", ...NEAR_GATE, title: "The Plains 3" },
+      { to: "beach2", ...FAR_GATE, title: "The Beach 2" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "beach1" },
+    trees: edgeTrees("beach1", ["palm"], [[-11, -9], [-8.5, -8.7], [-5.9, -8.7], [-3, -9], [-0.6, -8.9], [2.3, -8.6], [4.9, -8.8], [7.1, -8.6], [-10.8, -6.3], [-11.1, -3.6], [11, -3.4], [-10.9, -1], [10.9, -1.1], [-10.9, 1.7], [10.8, 1.5], [-11, 4.1], [10.7, 4.3], [11.1, 6.9]]),
+    maxKillsPerMinute: 20,
+    gearDrop: null,
+  },
+  beach2: {
+    title: "The Beach 2",
+    recommended: [15, 16],
+    monsters: ["ribboned-pig", "ribboned-pig", "lobster"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [{ to: "beach1", ...NEAR_GATE, title: "The Beach 1" }],
+    signpost: { ...SIGNPOST_SPOT, quests: "beach2" },
+    trees: edgeTrees("beach2", ["palm"], [[-11, -8.9], [-8.2, -8.7], [-5.6, -8.8], [-3.3, -8.6], [-0.4, -8.8], [2, -8.7], [4.9, -8.9], [7.2, -8.8], [-10.7, -6.4], [-10.7, -3.6], [11, -3.6], [-11.1, -1.1], [10.8, -0.8], [-11.1, 1.8], [10.7, 1.7], [-10.8, 4.1], [10.7, 4.2], [11, 6.8]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -2242,6 +2340,12 @@ export const QUESTS = {
   "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 30 },
   "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 35, after: "monkey-business" },
   "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 40, after: "snakes-in-the-grass" },
+  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 25 },
+  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 30, after: "pinch-and-oink" },
+  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 35, after: "snip-snap" },
+  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 30 },
+  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 35, after: "pretty-in-pink" },
+  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 40, after: "lobster-pot" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

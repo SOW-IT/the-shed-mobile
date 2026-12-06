@@ -55,6 +55,10 @@ const WORLD_MAP_CHROME = 180;
  */
 export const mapWindowWidth = (screenWidth: number, boardWidth: number) => Math.min(boardWidth, Math.max(0, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));
 
+const MAP_CARD_CHROME = 60;
+
+export const mapWindowHeight = (screenHeight: number, boardHeight: number) => Math.min(boardHeight, Math.max(0, screenHeight - 2 * (CARD_PADDING + SCREEN_MARGIN) - MAP_CARD_CHROME));
+
 export const worldMapZoom = (screenHeight: number, boardHeight: number) => Math.max(1, Math.min(WORLD_MAP_MAX_ZOOM, (screenHeight - WORLD_MAP_CHROME) / boardHeight));
 
 export const worldBoardWidth = (screenWidth: number, leastWidth: number) => Math.max(leastWidth, Math.min(WORLD_MAP_MAX_WIDTH, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));

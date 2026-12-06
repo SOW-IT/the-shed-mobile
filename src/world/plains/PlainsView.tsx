@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, gaitLift, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -1132,7 +1132,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     const foot = cam.project([x, 0, z]);
     return (
       <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
-        <MonsterArt k={cam.k} kind={corpse.monster} right={corpse.to.x < corpse.x} hit lift={0} glide={0} hp={0} ring={null} stomp={null} />
+        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={0} ring={null} stomp={null} />
       </View>
     );
   }
@@ -1188,7 +1188,9 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const lift = (spec.gait === "hop" || spec.gait === "leap") && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS));
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "trot" || spec.gait === "wiggle";
+  const lift = stillWhenIdle && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS));
+  const tilt = monster.moving ? gaitTilt(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS)) : 0;
   const glide = (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
   const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
@@ -1198,7 +1200,7 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
       style={[styles.origin, { zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * dim), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}
       testID={locked ? "plains-monster-locked" : "plains-monster"}
     >
-      <MonsterArt k={cam.k} kind={monster.kind} right={Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={windup} />
+      <MonsterArt k={cam.k} kind={monster.kind} right={!facesCamera(monster.kind) && Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} tilt={tilt} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={windup} />
     </View>
   );
 };

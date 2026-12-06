@@ -179,8 +179,9 @@ Teh becomes a Shop that sells gear and buys spoils.
 
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level
-up: The Plains (reached through a portal from the Garden) and The Forest
-(through the far portal of The Plains 3).
+up: The Plains (reached through a portal from the Garden), The Forest
+(through the far portal of The Plains 3) and The Beach (through The Plains 3's
+branch gate).
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
@@ -191,6 +192,13 @@ The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
 hop at you and slimes that bounce), The Forest 2 (Lv. 12-15, horned mushrooms
 and blue slimes) and The Forest 3 (Lv. 15-18, monkeys that throw coconuts and
 snakes that lunge), each reached through the far portal of the one before.
+
+**The Beach**:
+A side road off The Plains 3, for levels 13 to 16: The Beach 1 (Lv. 13-14,
+crabs that scuttle sideways and trotting pigs) and The Beach 2 (Lv. 15-16,
+pigs with ribbons and lobsters). Not the Garden-side Beach older apps reach,
+which is a place of its own and keeps its name.
+_Avoid_: Beach (alone, for these maps), coast
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -207,6 +215,10 @@ _Avoid_: level, stage, zone
 A gate at a map's edge to its neighbour; you walk onto it and stand for a
 moment; any level.
 _Avoid_: travel (in copy)
+
+**Branch gate**:
+A third portal, in the middle of a map's bottom edge, leading off the main
+road: The Plains 3's to The Beach 1.
 
 **Teleport**:
 The World map's jump to any map at or under your level, from anywhere in the

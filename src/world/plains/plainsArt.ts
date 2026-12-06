@@ -66,6 +66,30 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 1.15,
   },
+  crab: {
+    source: require("../../../assets/images/plains/crab.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/crab-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.0,
+  },
+  pig: {
+    source: require("../../../assets/images/plains/pig.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/pig-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.1,
+  },
+  "ribboned-pig": {
+    source: require("../../../assets/images/plains/ribboned-pig.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/ribboned-pig-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.12,
+  },
+  lobster: {
+    source: require("../../../assets/images/plains/lobster.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lobster-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.2,
+  },
   "giant-snail": {
     source: require("../../../assets/images/plains/giant-snail.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/giant-snail-dying.png") as ImageSourcePropType,
@@ -87,6 +111,10 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "blue-slime-gel": require("../../../assets/images/plains/blue-slime-gel.png") as ImageSourcePropType,
   banana: require("../../../assets/images/plains/banana.png") as ImageSourcePropType,
   "snake-skin": require("../../../assets/images/plains/snake-skin.png") as ImageSourcePropType,
+  "crab-claw": require("../../../assets/images/plains/crab-claw.png") as ImageSourcePropType,
+  truffle: require("../../../assets/images/plains/truffle.png") as ImageSourcePropType,
+  "pink-ribbon": require("../../../assets/images/plains/pink-ribbon.png") as ImageSourcePropType,
+  "lobster-tail": require("../../../assets/images/plains/lobster-tail.png") as ImageSourcePropType,
 };
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
@@ -96,6 +124,8 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   forest1: require("../../../assets/images/plains/field-forest-1.jpg") as ImageSourcePropType,
   forest2: require("../../../assets/images/plains/field-forest-2.jpg") as ImageSourcePropType,
   forest3: require("../../../assets/images/plains/field-forest-3.jpg") as ImageSourcePropType,
+  beach1: require("../../../assets/images/plains/field-beach-1.jpg") as ImageSourcePropType,
+  beach2: require("../../../assets/images/plains/field-beach-2.jpg") as ImageSourcePropType,
 };
 
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };

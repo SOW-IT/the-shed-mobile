@@ -201,6 +201,10 @@ describe("levels and EXP", () => {
       "blue-slime": 29,
       monkey: 35,
       snake: 43,
+      crab: 27,
+      pig: 29,
+      "ribboned-pig": 32,
+      lobster: 35,
       "giant-snail": 150,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(7 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
@@ -945,7 +949,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1056,6 +1060,8 @@ describe("quests", () => {
       forest1: [1065, 1278, 1534],
       forest2: [1346, 1616, 1939],
       forest3: [1682, 2018, 2422],
+      beach1: [1346, 1616, 1939],
+      beach2: [1564, 1877, 2252],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBe(0.5);
@@ -1066,8 +1072,11 @@ describe("quests", () => {
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
-    const firsts = PLAINS_MAPS.map((map) => questExp(questsOn(map)[0]));
-    for (let i = 1; i < firsts.length; i++) expect(firsts[i], PLAINS_MAPS[i]).toBeGreaterThan(firsts[i - 1]);
+    const mainRoad = PLAINS_MAPS.filter((map) => !map.startsWith("beach"));
+    const firsts = mainRoad.map((map) => questExp(questsOn(map)[0]));
+    for (let i = 1; i < firsts.length; i++) expect(firsts[i], mainRoad[i]).toBeGreaterThan(firsts[i - 1]);
+    expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
+    expect(questExp("pretty-in-pink")).toBeGreaterThan(questExp("pinch-and-oink"));
     for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
   });
 
@@ -1312,7 +1321,7 @@ describe("The Forest 1", () => {
   });
 
   test("it is reached from The Plains 3's far portal, leads on to The Forest 2, recommends Lv. 9-12 and drops no sword", () => {
-    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
+    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1", "beach1"]);
     expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2"]);
     expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12], gearDrop: null });
     expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));

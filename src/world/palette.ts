@@ -898,6 +898,8 @@ export const plains = {
   fieldSpot: "#A8D58C",
   forestSpot: "#3F7D4E",
   forestGround: "#A9CF95",
+  beachGround: "#F3E3B5",
+  beachSpot: "#E8C77A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",

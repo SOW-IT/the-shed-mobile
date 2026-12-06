@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { HudSpots } from "@shared/plainsHud";
-import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -41,6 +41,10 @@ test("the World map grows on a tall screen, up to 1.4 times, and spreads out to 
   expect(worldBoardWidth(932, 700)).toBe(884);
   expect(worldBoardWidth(1280, 728)).toBe(900);
   expect(worldBoardWidth(1280, 1000)).toBe(1000);
+  expect(mapWindowHeight(375, 278)).toBe(267);
+  expect(mapWindowHeight(430, 278)).toBe(278);
+  expect(mapWindowHeight(812, 278 * 1.4)).toBeCloseTo(278 * 1.4, 5);
+  expect(mapWindowHeight(50, 278)).toBe(0);
 });
 
 test("a portal's label shows only while some of the portal is on screen", () => {

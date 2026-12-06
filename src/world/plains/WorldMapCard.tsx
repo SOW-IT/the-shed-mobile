@@ -4,41 +4,13 @@ import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance,
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
-import { CARD_PADDING, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
 
-type Place = "garden" | PlainsMap;
+type Place = MapPlace;
 type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
 
-// Tall enough that the "You are here" tag over a spot clears the region's name above it and the level line beside it.
-const HEIGHT = 208;
-/**
- * Where each place sits on the board, and the roads between them. The main road zigzags left to right through the
- * Plains and the Forest; branches (the Beach off The Plains 3, Q80) hang below it.
- */
-const SPOTS: Record<Place, { x: number; y: number }> = {
-  garden: { x: 52, y: 114 },
-  plains1: { x: 112, y: 70 },
-  plains2: { x: 182, y: 158 },
-  plains3: { x: 252, y: 70 },
-  forest1: { x: 322, y: 158 },
-  forest2: { x: 392, y: 70 },
-  forest3: { x: 462, y: 158 },
-};
-const ROADS: readonly (readonly [Place, Place])[] = [
-  ["garden", "plains1"],
-  ["plains1", "plains2"],
-  ["plains2", "plains3"],
-  ["plains3", "forest1"],
-  ["forest1", "forest2"],
-  ["forest2", "forest3"],
-];
-/** The fields' grounds and names across the board, left to right. */
-const REGIONS = [
-  { title: "The Plains", from: 0, to: 287, ground: null },
-  { title: "The Forest", from: 287, to: 520, ground: "forest" },
-] as const;
-const LEAST_WIDTH = REGIONS[REGIONS.length - 1].to;
-const inForest = (id: Place) => id.startsWith("forest");
+const dotStyleOf = (id: Place) => (id === "garden" ? "garden" : (regionOf(id)?.ground ?? "field"));
 
 const spread = (at: { x: number; y: number }, stretch: number, zoom: number) => ({ x: at.x * stretch, y: at.y * zoom });
 const spots = (stretch: number, zoom: number): Spot[] => [
@@ -67,10 +39,11 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
   const [laidOut, setLaidOut] = useState<{ width: number; height: number } | null>(null);
   const room = laidOut ?? screen;
   const zoom = worldMapZoom(room.height, HEIGHT);
-  const boardWidth = worldBoardWidth(room.width, LEAST_WIDTH * zoom);
+  const boardWidth = worldBoardWidth(room.width, WIDTH * zoom);
   const boardHeight = HEIGHT * zoom;
-  const stretch = boardWidth / LEAST_WIDTH;
+  const stretch = boardWidth / WIDTH;
   const windowWidth = mapWindowWidth(room.width, boardWidth);
+  const windowHeight = mapWindowHeight(room.height, boardHeight);
   const measure = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLaidOut((was) => (was && was.width === width && was.height === height ? was : { width, height }));
@@ -79,11 +52,16 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
   const all = spots(stretch, zoom);
   const byId = new Map(all.map((spot) => [spot.id, spot]));
   const scroller = useRef<ScrollViewInstance>(null);
+  const upDown = useRef<ScrollViewInstance>(null);
   // Opens on where you are: the board is wider than most screens.
   const hereX = here ? SPOTS[here].x * stretch : 0;
+  const hereY = here ? SPOTS[here].y * zoom : 0;
   useEffect(() => {
     scroller.current?.scrollTo({ x: Math.max(0, Math.min(boardWidth - windowWidth, hereX - windowWidth / 2)), animated: false });
   }, [hereX, windowWidth, boardWidth]);
+  useEffect(() => {
+    upDown.current?.scrollTo({ y: Math.max(0, Math.min(boardHeight - windowHeight, hereY - windowHeight / 2)), animated: false });
+  }, [hereY, windowHeight, boardHeight]);
   const [asking, setAsking] = useState<Spot | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
@@ -126,12 +104,15 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
         </View>
-        <ScrollView ref={scroller} horizontal style={[styles.board, { width: windowWidth, height: boardHeight }]} contentContainerStyle={{ width: boardWidth, height: boardHeight }} showsHorizontalScrollIndicator={false} testID="world-map-board">
+        <ScrollView ref={upDown} style={[styles.board, { width: windowWidth, height: windowHeight }]} contentContainerStyle={{ height: boardHeight }} nestedScrollEnabled showsVerticalScrollIndicator={false} testID="world-map-window">
+        <ScrollView ref={scroller} horizontal style={{ width: windowWidth, height: boardHeight }} contentContainerStyle={{ width: boardWidth, height: boardHeight }} nestedScrollEnabled showsHorizontalScrollIndicator={false} testID="world-map-board">
           {REGIONS.map((region) =>
-            region.ground ? <View key={`ground-${region.title}`} style={[styles.forestGround, { left: region.from * stretch, width: (region.to - region.from) * stretch }]} /> : null,
+            region.ground ? (
+              <View key={`ground-${region.title}`} style={[styles.ground, region.ground === "beach" ? styles.beachGround : styles.forestGround, { left: region.from * stretch, width: (region.to - region.from) * stretch, top: (region.top ?? 0) * zoom }]} />
+            ) : null,
           )}
           {REGIONS.map((region) => (
-            <Text key={region.title} style={[styles.fieldLabel, sized.fieldLabel, { left: ((region.from + region.to) / 2) * stretch - sized.fieldLabel.width / 2, top: 8 * zoom }]} numberOfLines={1}>
+            <Text key={region.title} style={[styles.fieldLabel, sized.fieldLabel, { left: regionTitleX(region) * stretch - sized.fieldLabel.width / 2, top: ((region.top ?? 0) + REGION_TITLE_DROP) * zoom }]} numberOfLines={1}>
               {region.title}
             </Text>
           ))}
@@ -170,7 +151,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
                     <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
                   </View>
                 ) : null}
-                <View style={[styles.dot, sized.dot, spot.id === "garden" ? styles.gardenDot : inForest(spot.id) ? styles.forestDot : styles.fieldDot, mine ? styles.mineDot : null]} />
+                <View style={[styles.dot, sized.dot, DOT_STYLES[dotStyleOf(spot.id)], mine ? styles.mineDot : null]} />
                 <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
                   {spot.title}
                 </Text>
@@ -185,6 +166,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
               </Pressable>
             );
           })}
+        </ScrollView>
         </ScrollView>
         {notice ? (
           <Text style={styles.notice} accessibilityRole="alert" testID="world-map-notice">
@@ -236,7 +218,10 @@ const styles = StyleSheet.create({
   gardenDot: { backgroundColor: colours.gardenSpot },
   fieldDot: { backgroundColor: colours.fieldSpot },
   forestDot: { backgroundColor: colours.forestSpot },
-  forestGround: { position: "absolute", top: 0, bottom: 0, backgroundColor: colours.forestGround },
+  ground: { position: "absolute", bottom: 0 },
+  forestGround: { backgroundColor: colours.forestGround },
+  beachGround: { backgroundColor: colours.beachGround },
+  beachDot: { backgroundColor: colours.beachSpot },
   fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
@@ -254,3 +239,5 @@ const styles = StyleSheet.create({
   askYesText: { color: hud.card, fontSize: 15, fontWeight: "700" },
   askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
 });
+
+const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot } as const;

@@ -8,7 +8,7 @@ import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { hpShare } from "./overheadHp";
 
-export const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, hp, ring, stomp, windup = null, bare = false }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; hp: number; ring: number | null; stomp: number | null; windup?: number | null; bare?: boolean }) {
+export const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, tilt = 0, hp, ring, stomp, windup = null, bare = false }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; tilt?: number; hp: number; ring: number | null; stomp: number | null; windup?: number | null; bare?: boolean }) {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const boss = isBossKind(kind);
@@ -66,7 +66,7 @@ export const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, 
           width,
           height,
           opacity: hit ? 0.55 : 1,
-          transform: [{ scaleX: (right ? -1 : 1) * (1 + squash) }, { scaleY: 1 - squash }],
+          transform: [{ rotate: `${tilt}deg` }, { scaleX: (right ? -1 : 1) * (1 + squash) }, { scaleY: 1 - squash }],
         }}
       />
       {bare ? null : (
