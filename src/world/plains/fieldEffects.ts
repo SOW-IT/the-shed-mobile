@@ -1,5 +1,6 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR } from "../../../shared/plainsGear";
+import { isPotionId } from "../../../shared/plainsPotions";
 import type { CastSkill, Job } from "../../../shared/plainsJobs";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
@@ -74,7 +75,7 @@ export const effectsOf = (
       ];
     }
     if (event.kind === "gear" && Object.hasOwn(GEAR, event.item)) return [{ id: id(), kind: "drop", item: event.item, to: event.to, x: event.x, z: event.z, at }];
-    if (event.kind === "drink" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
+    if (event.kind === "drink" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(isPotionId(event.potion) ? { potion: event.potion } : {}) }];
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
       const spot = event.spot ?? { x: event.x, z: event.z };
