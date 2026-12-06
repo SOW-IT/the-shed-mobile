@@ -1039,7 +1039,7 @@ const Scene = ({ cam, map, view, look, mark, buttons, calm }: { cam: PlainsCamer
           const label = portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam) ? portalLabelAt(cam, portal, buttons) : null;
           return <PortalView key={`portal-${portal.to}`} cam={flat} portal={portal} labelLeft={label ? grained(label.left - shift.x) : null} labelTop={label ? grained(label.top - shift.y) : null} />;
         })}
-        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(now, ART_STEP_MS) : 0} /> : null}
+        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(scenery, ART_STEP_MS) : 0} /> : null}
         {treesOf(map).map((tree) => (inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind)) ? <Tree key={tree.id} cam={flat} at={tree} kind={tree.kind} fade={treeFade(flat, tree, near, tree.kind)} /> : null))}
         <Plants cam={flat} sight={sight} now={scenery} />
         {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
