@@ -1,5 +1,12 @@
 # Plan: the QoL fixup (teleport anywhere, portals at any level, cleaner fields, more quest EXP)
 
+## Decided (Daniel, 6 Dec 2026, grill round 2: Q97 to Q106)
+
+These answers settle this plan's open questions; where they differ from "Open questions" below, this section wins. Q106: "just put them as drafts with implementation guide for other agent to use": this stays a plan for another agent to build.
+
+- **Q101: yes to all of this plan's recommendations**: teleport works from anywhere in the World (Café, Chapel, home too); the forests keep only a faded treeline above the horizon; edge trees are image sprites; no tree dots on the minimap; the phone rejoins its map after any refused trip (portal or teleport).
+- **Q97/Q98** (the levelling plan, #789) may change the EXP bar below Lv. 10; quest EXP follows whatever expToNext is when this is built.
+
 A plan only. Nothing here is built yet. It is written so another agent can build it without asking anything;
 where something is still open it is listed under "Open questions" with a recommended answer.
 
