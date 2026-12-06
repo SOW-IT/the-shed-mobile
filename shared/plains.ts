@@ -2202,7 +2202,7 @@ export const killTimesAfter = (times: KillTimes, events: readonly FieldEvent[], 
 };
 
 export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
-  pending.died || pending.fled || pending.levelled || (pending.killsBy[GIANT_SNAIL_KIND] ?? 0) > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
+  pending.died || pending.fled || pending.levelled || (pending.killsBy[GIANT_SNAIL_KIND] ?? 0) > 0 || Object.keys(pending.gear).length > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 

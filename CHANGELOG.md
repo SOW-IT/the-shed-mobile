@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.16.11] - 2026-12-07
+
+### Added
+- **Equip gear from the Bag inside a map.** In The Plains and The Forest the Bag now equips, swaps and takes off swords, helmets and body armour, even mid-fight. Your fighter's look, damage and defence change within about 2 seconds, and everyone in the map sees it. Gear that just dropped can be equipped a moment later, once it has saved.
+
+## [2.16.10] - 2026-12-07
+
+### Added
+- **The Plains: a Moves card on every trainer's Class tab.** Sijin, Josh, Wilfred and Josh Quek now show their class's basic attack and its three skills, each with a small looping preview of a fighter using it on a practice snail, a line on what it does and its rank-1 numbers (damage, reach, cooldown). One preview plays at a time, working down the list; tap a move to watch it again. Everyone sees the card, at any level and in any class, so you can compare the classes before you choose. With Reduce Motion on (or the World's motion setting on saver) each preview shows a still frame instead.
+
 ## [2.16.9] - 2026-12-07
 
 ### Added

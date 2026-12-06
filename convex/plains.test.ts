@@ -684,7 +684,9 @@ describe("Wilfred Teh", () => {
     await anna.mutation(api.world.travel, { to: "garden" });
     later(60_000);
     await anna.mutation(api.world.travel, { to: "plains1" });
-    await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "iron-helmet" })).rejects.toThrow(/back in the Garden/);
+    expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: "iron-helmet" })).toEqual({ sword: "starter-sword", helmet: "iron-helmet", body: null });
+    await expect(anna.mutation(api.plains.equip, { slot: "body", item: "iron-mail" })).rejects.toThrow(/don't have/);
+    expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: null })).toEqual({ sword: "starter-sword", helmet: null, body: null });
   });
 
   test("buys gear back for half, but not the Starter sword or what you wear", async () => {

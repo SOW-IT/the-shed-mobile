@@ -148,6 +148,26 @@ describe("one account in two map copies", () => {
     expect(await profile(t)).toMatchObject({ kills: 1, visits: [expect.objectContaining({ visit: 1, batch: 1 })] });
   });
 
+  test("gear equipped from the Bag mid-visit reaches the fighter when the phone says so: the room reads it from Convex, not from the phone", async () => {
+    const { t, userId } = await annaInThePlains();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 7, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 30, creditAt: Date.now(), savedAt: 0, gear: { "iron-sword": 1, "bronze-helmet": 1 }, equipped: { sword: "starter-sword" } });
+    });
+    const anna = asUser(t, ANNA);
+    const one = copyOf(t, "plains1", "admit");
+    await one.enter("phone", userId);
+    const fighter = () => one.room.current?.fighters[userId];
+    expect(fighter()?.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    await one.room.message("phone", JSON.stringify({ t: "gear", sword: "steel-sword" }));
+    expect(fighter()?.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+    vi.setSystemTime(Date.now() + 5_000);
+    await anna.mutation(api.plains.equip, { slot: "sword", item: "iron-sword" });
+    await anna.mutation(api.plains.equip, { slot: "helmet", item: "bronze-helmet" });
+    await one.room.message("phone", JSON.stringify({ t: "gear" }));
+    expect(fighter()?.gear).toEqual({ sword: "iron-sword", helmet: "bronze-helmet", body: null });
+    expect(one.closed).toEqual([]);
+  });
+
   test("crossing maps while the old map's last save is still in flight: the new map's first save and the old map's late one both count", async () => {
     expect(await profile(await crossMapsWhileTheOldSaveIsInFlight("admit"))).toMatchObject({ kills: 2, visits: [expect.objectContaining({ map: "plains1", batch: 1 }), expect.objectContaining({ map: "plains2", batch: 1 })] });
     expect(await profile(await crossMapsWhileTheOldSaveIsInFlight("join"))).toMatchObject({ kills: 1, batch: 1 });
