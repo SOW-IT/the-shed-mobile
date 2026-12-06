@@ -393,6 +393,30 @@ describe("the hawk dives", () => {
     expect(ofKind(events, "hit").length).toBeGreaterThan(0);
   });
 
+  test("a swing landing just after the hawk lands, rewound to while it was still diving, passes over it; unrewound it hits", () => {
+    const spec = moveOf("hawk");
+    const swingAt = (rewind: number, landsAt: (hitFrame: number) => number) => {
+      const probe = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 }));
+      probe.fighters.hitter.heading = Math.PI;
+      probe.fighters.hitter.input.attack = true;
+      const hitFrame = ofKind(stepTo(probe, START + 2000), "hit")[0].at;
+      const landing = landsAt(hitFrame);
+      const diveAt = landing - spec.windupMs - spec.flightMs;
+      const m = monster("hawk", { x: 0, z: 0.9 }, "hitter", { aloftSince: START - 1000, move: { kind: "dive", at: diveAt, from: { x: 0, z: 0.9 }, to: { x: 0, z: 0.9 } }, nextMoveAt: START + 60_000 });
+      const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], m);
+      field.fighters.hitter.heading = Math.PI;
+      field.fighters.hitter.rewind = rewind;
+      field.fighters.hitter.input.attack = true;
+      const hits = ofKind(stepTo(field, hitFrame), "hit");
+      return { hits, landing, hitFrame, m };
+    };
+    const rewound = swingAt(200, (hitFrame) => hitFrame - STEP_MS);
+    expect(rewound.landing).toBeLessThan(rewound.hitFrame);
+    expect(rewound.m.aloftSince ?? null).toBeNull();
+    expect(rewound.hits).toHaveLength(0);
+    expect(swingAt(0, (hitFrame) => hitFrame - STEP_MS).hits).toHaveLength(1);
+  });
+
   test("how high a phone draws it: rising over TAKEOFF_MS, at HAWK_HIGH while circling, coming down through the dive", () => {
     const spec = moveOf("hawk");
     expect(hawkHeight({ kind: "hawk", aloftSince: null }, 0)).toBe(0);

@@ -943,7 +943,7 @@ export type Field = {
   bossAt?: number | null;
 };
 
-type Trail = { at: number; monsters: Map<number, Spot>; fighters: Map<string, Spot> };
+type Trail = { at: number; monsters: Map<number, Spot>; fighters: Map<string, Spot>; aloft: ReadonlySet<number> };
 
 export const STEP_MS = 50;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -1617,7 +1617,15 @@ const fighterAt = (field: Field, f: Fighter, at: number) => trailAt(field, at, (
 
 const ledRewind = (f: Fighter) => Math.max(0, f.rewind - f.lead);
 
-const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => fightsWith(f, m) && !outOfReach(m, field.now - rewind)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
+const aloftThen = (field: Field, id: number, at: number) => {
+  let then: Trail | undefined;
+  for (const t of field.trail) if (t.at <= at) then = t;
+  return then?.aloft.has(id) === true;
+};
+
+const outOfReachThen = (field: Field, m: Monster, at: number) => outOfReach(m, at) || (at < field.now && aloftThen(field, m.id, at));
+
+const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => fightsWith(f, m) && !outOfReachThen(field, m, field.now - rewind)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
 
 const keepTrail = (field: Field) => {
   field.trail = field.trail.filter((t) => t.at >= field.now - TRAIL_MS);
@@ -1625,6 +1633,7 @@ const keepTrail = (field: Field) => {
     at: field.now,
     monsters: new Map(field.monsters.map((m) => [m.id, { x: m.x, z: m.z }])),
     fighters: new Map(Object.values(field.fighters).map((f) => [f.id, { x: f.x, z: f.z }])),
+    aloft: new Set(field.monsters.filter((m) => outOfReach(m, field.now)).map((m) => m.id)),
   });
 };
 
@@ -1906,7 +1915,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
       return;
     }
     const target = field.monsters.find((m) => m.id === cast.target);
-    const flownOff = target !== undefined && outOfReach(target, field.now - ledRewind(f));
+    const flownOff = target !== undefined && outOfReachThen(field, target, field.now - ledRewind(f));
     if (flownOff && (skill === "doubleshot" || skill === "rollshot")) {
       landLineShot(field, f, cast, skill, prefix, events);
       return;
