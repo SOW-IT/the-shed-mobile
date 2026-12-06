@@ -24,6 +24,7 @@ const ART_TILT = (768 / 1376) * (24 / 21.6);
 const IN_REACH = 4.3;
 const TOO_CLOSE = 2.5;
 const CREEP = 1;
+const HP_DROP = 10;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(CLASSED_PERSON).email;
@@ -52,6 +53,37 @@ const sight = ({ tilt, target }) => {
   };
   const monsters = [...document.querySelectorAll(`[data-testid="${target}"]`)].map(away).sort((a, b) => a.distance - b.distance);
   return monsters[0] ?? null;
+};
+
+const follow = ({ tilt }) => {
+  window.__creepTarget ??= document.querySelector('[data-testid="plains-monster-locked"]');
+  const node = window.__creepTarget;
+  const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
+  const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
+  if (!node || !node.isConnected || node.dataset.testid !== "plains-monster-locked") return { lost: true, distance: Infinity, hp: null };
+  if (!field || !me) return null;
+  const k = Math.max(44, Math.min(84, field.height / 6.5));
+  const at = node.getBoundingClientRect();
+  const fill = node.querySelector('[style*="width: "][style*="%"]');
+  return { lost: false, distance: Math.hypot((at.left - me.left) / k, (at.top - me.top) / (k * tilt)), hp: fill ? parseFloat(fill.style.width) : null };
+};
+
+const creptTo = async (page, { creep, from, hpBelow }) => {
+  const seen = await page.waitForFunction(
+    ({ tilt, creep, from, hpBelow }) => {
+      const sample = window.__creepFollow({ tilt });
+      if (!sample) return false;
+      if (sample.lost) return sample;
+      const closer = sample.distance <= from - creep;
+      const hurt = hpBelow === null || (sample.hp !== null && sample.hp < hpBelow);
+      return closer && hurt ? sample : false;
+    },
+    { tilt: ART_TILT, creep, from, hpBelow },
+    { timeout: CREEP_TIMEOUT_MS }
+  );
+  const sample = await seen.jsonValue();
+  if (sample.lost) throw new Error("the monster locked on first stopped being the locked one before it walked close enough");
+  return sample;
 };
 
 const minimapAway = () => {
@@ -173,45 +205,23 @@ try {
 
   await page.keyboard.down(" ");
   await page.getByTestId("plains-monster-locked").waitFor({ state: "attached" });
-  const start = await page.evaluate(sight, { tilt: ART_TILT, target: "plains-monster-locked" });
+  await page.evaluate(`window.__creepFollow = ${follow.toString()}`);
+  const start = await page.evaluate(follow, { tilt: ART_TILT });
   console.log(`locked on at ${start.distance.toFixed(2)} units, HP ${start.hp}%`);
+  if (start.lost || start.hp === null) throw new Error("couldn't read the locked monster's distance and HP");
   await page.screenshot({ path: `${OUT}/plains-ranged-creep-1-locked.png` });
 
-  await page.waitForFunction(
-    ({ args, from }) => {
-      const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
-      const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
-      const locked = document.querySelector(`[data-testid="${args.target}"]`)?.getBoundingClientRect();
-      if (!field || !me || !locked) return false;
-      const k = Math.max(44, Math.min(84, field.height / 6.5));
-      return Math.hypot((locked.left - me.left) / k, (locked.top - me.top) / (k * args.tilt)) <= from - args.creep / 2;
-    },
-    { args: { tilt: ART_TILT, target: "plains-monster-locked", creep: CREEP }, from: start.distance },
-    { timeout: CREEP_TIMEOUT_MS }
-  );
-  const half = await page.evaluate(sight, { tilt: ART_TILT, target: "plains-monster-locked" });
+  const half = await creptTo(page, { creep: CREEP / 2, from: start.distance, hpBelow: null });
   console.log(`halfway: ${half.distance.toFixed(2)} units, HP ${half.hp}%`);
   await page.screenshot({ path: `${OUT}/plains-ranged-creep-2-closer.png` });
 
-  await page.waitForFunction(
-    ({ args, from }) => {
-      const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
-      const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
-      const locked = document.querySelector(`[data-testid="${args.target}"]`)?.getBoundingClientRect();
-      if (!field || !me || !locked) return false;
-      const k = Math.max(44, Math.min(84, field.height / 6.5));
-      return Math.hypot((locked.left - me.left) / k, (locked.top - me.top) / (k * args.tilt)) <= from - args.creep;
-    },
-    { args: { tilt: ART_TILT, target: "plains-monster-locked", creep: CREEP }, from: start.distance },
-    { timeout: CREEP_TIMEOUT_MS }
-  );
-  const end = await page.evaluate(sight, { tilt: ART_TILT, target: "plains-monster-locked" });
+  const end = await creptTo(page, { creep: CREEP, from: start.distance, hpBelow: start.hp - HP_DROP });
   console.log(`after: ${end.distance.toFixed(2)} units, HP ${end.hp}%`);
   await page.screenshot({ path: `${OUT}/plains-ranged-creep-3-closest.png` });
   await page.keyboard.up(" ");
 
   await expect(page, `the locked monster walked ${CREEP} unit closer (from ${start.distance.toFixed(2)} to ${end.distance.toFixed(2)})`, end.distance <= start.distance - CREEP);
-  await expect(page, `the Archer's arrows hit it on the way (HP ${start.hp}% to ${end.hp}%)`, start.hp !== null && end.hp !== null && end.hp < start.hp - 10);
+  await expect(page, `the Archer's arrows hit it on the way (HP ${start.hp}% to ${end.hp}%)`, start.hp !== null && end.hp !== null && end.hp < start.hp - HP_DROP);
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
