@@ -31,7 +31,7 @@ describe("the clock a fighter is drawn at", () => {
     expect(artClock(fighter({ walking: true }), 1016)).toBe(1016);
   });
 
-  test("only blinking after a hit, it moves once a blink, so the blink looks the same at a tenth of the redraws", () => {
+  test("only blinking after a hit, it moves once a blink, so the blink looks the same at a sixth of the redraws", () => {
     const hurt = fighter({ guardUntil: 2000 });
     expect(artClock(hurt, 1016)).toBe(1000);
     expect(artClock(hurt, 1099)).toBe(1000);
