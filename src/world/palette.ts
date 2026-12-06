@@ -848,6 +848,7 @@ export const plains = {
   portalGlow: "rgba(120, 178, 232, 0.5)",
   portalCore: "#CDEBFF",
   glass: "rgba(31, 58, 51, 0.5)",
+  previewGround: "rgba(143, 203, 155, 0.32)",
   ring: "rgba(255, 254, 248, 0.7)",
   rim: "rgba(255, 254, 248, 0.9)",
   knob: "rgba(255, 254, 248, 0.85)",
