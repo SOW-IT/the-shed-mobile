@@ -567,7 +567,10 @@ const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to =
 const OLD_WAYS: readonly (readonly [Place, Place])[] = [["garden", "beach"]];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-const OLD_APPS_SEE: Partial<Record<Place, Place>> = { plains1: "garden", plains2: "garden", plains3: "garden", forest1: "garden", forest2: "garden", forest3: "garden" };
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3"] as const satisfies readonly Place[];
+const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
+
+const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
 
 export const canTravel = (from: Place, to: Place, homeExit: Place): boolean => {
   const seenAs = OLD_APPS_SEE[from];
@@ -581,6 +584,8 @@ export const canTravel = (from: Place, to: Place, homeExit: Place): boolean => {
     (seenAs !== undefined && canTravel(seenAs, to, homeExit))
   );
 };
+
+export const canTeleport = (from: Place, to: Place) => from !== to && (to === WORLD_PLACE || isField(to));
 
 export type Seat = { id: string; x: number; z: number; heading: number; height: number };
 

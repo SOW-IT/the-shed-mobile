@@ -54,7 +54,7 @@ const run = async (downJitter: (n: number) => number) => {
           own = heardOwn(own, me, message.ack ?? clock, clock);
         }
         if (own && clock % 16 === 0) {
-          own = moveOwn(own, { stick, walkTo: null, swinging: false }, clock);
+          own = moveOwn(own, { map: "plains1", stick, walkTo: null, swinging: false }, clock);
           trail.push({ at: clock, x: own.x });
         }
       }

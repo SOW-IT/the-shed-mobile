@@ -20,7 +20,7 @@ import {
   steer,
   swingMs,
   swordRoll,
-  TREES,
+  treesOf,
   wallTaken,
   type Field,
   type FieldEvent,
@@ -434,7 +434,7 @@ describe("Archer skills", () => {
 
   test("Arrow Rain's spot is kept inside the map but never pushed out of a tree trunk past its reach", () => {
     const from = { x: -8.5, z: 2.6 };
-    for (const tree of TREES) {
+    for (const tree of treesOf("plains1")) {
       const heading = Math.atan2(tree.x - from.x, tree.z - from.z);
       const spot = rainSpot(from, heading, undefined, Math.hypot(tree.x - from.x, tree.z - from.z));
       expect(spot.x).toBeCloseTo(tree.x, 5);
@@ -661,7 +661,7 @@ describe("cast motion matches on the phone and in the room", () => {
     const cast = ofKind(run(field, STEP_MS), "cast")[0];
     run(field, 300);
     const me = field.fighters.me;
-    expect(cast.to?.x).toBeCloseTo(pushEnd({ x: 0, z: 0 }, { x: 0, z: -1, speed: 1, left: 1.8, wait: 0 }).x, 5);
+    expect(cast.to?.x).toBeCloseTo(pushEnd({ x: 0, z: 0 }, { x: 0, z: -1, speed: 1, left: 1.8, wait: 0 }, "plains1").x, 5);
     expect(cast.to?.z).toBeCloseTo(-1.8, 5);
     expect(me.z).toBeCloseTo(-1.8, 5);
     expect(MONSTERS.slime.level).toBe(11);

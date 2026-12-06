@@ -43,7 +43,10 @@ export const labelSpot = (want: { left: number; top: number }, screen: { width: 
 };
 
 export const CARD_PADDING = 16;
-const SCREEN_MARGIN = 12;
+const SCREEN_MARGIN = 8;
+const WORLD_MAP_MAX_WIDTH = 900;
+const WORLD_MAP_MAX_ZOOM = 1.4;
+const WORLD_MAP_CHROME = 180;
 
 /**
  * How wide the World map's window is: the whole board when the screen has room (with the card's padding and a
@@ -51,6 +54,10 @@ const SCREEN_MARGIN = 12;
  * world (Daniel, 6 Dec), so it's never shrunk to fit: its names would be too small to read.
  */
 export const mapWindowWidth = (screenWidth: number, boardWidth: number) => Math.min(boardWidth, Math.max(0, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));
+
+export const worldMapZoom = (screenHeight: number, boardHeight: number) => Math.max(1, Math.min(WORLD_MAP_MAX_ZOOM, (screenHeight - WORLD_MAP_CHROME) / boardHeight));
+
+export const worldBoardWidth = (screenWidth: number, leastWidth: number) => Math.max(leastWidth, Math.min(WORLD_MAP_MAX_WIDTH, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));
 
 /**
  * Whether any of a portal's art is on screen: its label shows only then, not

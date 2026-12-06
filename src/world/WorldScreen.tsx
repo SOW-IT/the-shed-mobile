@@ -888,7 +888,7 @@ export const WorldScreen = ({
   const clearPlanting = useCallback(() => setPlanting(null), []);
   const clearGain = useCallback(() => setGain(null), []);
   const triedFromWalk = useRef<number | null>(null);
-  const go = (to: Place, invite?: Id<"worldInvites">, onArrived?: () => void, door = false, onFailed?: () => void) => {
+  const go = (to: Place, invite?: Id<"worldInvites">, onArrived?: () => void, door = false, onFailed?: () => void, teleport = false) => {
     setPerson(null);
     setPlotTrip(null);
     setAnimalTrip(null);
@@ -918,7 +918,7 @@ export const WorldScreen = ({
     const veil = (toValue: number) =>
       Animated.timing(fade, { toValue, duration: 180, useNativeDriver: Platform.OS !== "web" }).start();
     veil(1);
-    void live.current.world.travel(to, { invite, door }).then((problem) => {
+    void live.current.world.travel(to, { invite, door, teleport }).then((problem) => {
       veil(0);
       if (problem) {
         setNote(problem);
@@ -1995,7 +1995,7 @@ export const WorldScreen = ({
           here={world.place === WORLD_PLACE ? WORLD_PLACE : null}
           onClose={() => setWorldMapOpen(false)}
           // Nothing hurts you outside the Plains, so from here the map only asks (Daniel, 4 Dec).
-          teleport={{ level: fieldsProgress ? settledProgress(fieldsProgress).level : null, attacked: () => false, go: async (to) => (to === world.place ? "failed" : (go(to), "ok")) }}
+          teleport={{ level: fieldsProgress ? settledProgress(fieldsProgress).level : null, attacked: () => false, go: async (to) => (to === world.place ? "failed" : (go(to, undefined, undefined, false, undefined, true), "ok")) }}
         />
       ) : null}
       <LeaveDialog
@@ -2049,17 +2049,29 @@ export const WorldScreen = ({
     ...(world.place === WORLD_PLACE
       ? []
       : [{ id: "garden", label: "Garden", icon: "leaf" as const, group: "place" as const, place: WORLD_PLACE as Place, accessibilityLabel: "Go to the Garden", onPress: () => go(WORLD_PLACE) }]),
-    {
-      id: "world-map",
-      label: "World map",
-      icon: "map-outline" as const,
-      group: "action" as const,
-      accessibilityLabel: "World map",
-      onPress: () => {
-        setPlacesOpen(false);
-        setWorldMapOpen(true);
-      },
-    },
+    world.place === WORLD_PLACE
+      ? {
+          id: "skills",
+          label: skillsWaiting > 0 ? `Skills (${skillsWaiting})` : "Skills",
+          icon: "sparkles-outline" as const,
+          group: "action" as const,
+          accessibilityLabel: skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills",
+          onPress: () => {
+            setPlacesOpen(false);
+            setSkillsOpen(true);
+          },
+        }
+      : {
+          id: "world-map",
+          label: "World map",
+          icon: "map-outline" as const,
+          group: "action" as const,
+          accessibilityLabel: "World map",
+          onPress: () => {
+            setPlacesOpen(false);
+            setWorldMapOpen(true);
+          },
+        },
     {
       id: "settings",
       label: "Settings",
@@ -2141,7 +2153,7 @@ export const WorldScreen = ({
           map={world.place}
           look={me.look}
           onLeave={(failed) => go(WORLD_PLACE, undefined, undefined, false, failed)}
-          onTravel={(to, failed) => go(to, undefined, undefined, false, failed)}
+          onTravel={(to, failed, how) => go(to, undefined, undefined, false, failed, how === "teleport")}
           from={placeTrail.before}
           instance={world.instance}
           onExit={onLeave}
@@ -2355,21 +2367,16 @@ export const WorldScreen = ({
             <TapBox
               look={styles.round}
               accessibilityRole="button"
-              accessibilityLabel={skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills"}
+              accessibilityLabel="World map"
               onPress={() => {
                 setPlacesOpen(false);
                 setPeopleOpen(false);
                 setSettingsOpen(false);
-                setSkillsOpen(true);
+                setWorldMapOpen(true);
               }}
-              testID="world-skills"
+              testID="world-map-open"
             >
-              <Ionicons name="sparkles-outline" size={20} color={hud.forest} />
-              {skillsWaiting > 0 ? (
-                <View style={styles.badge} testID="world-skills-badge">
-                  <Text style={styles.badgeText}>{skillsWaiting}</Text>
-                </View>
-              ) : null}
+              <Ionicons name="map-outline" size={20} color={hud.forest} />
             </TapBox>
           ) : null}
           <PingBars

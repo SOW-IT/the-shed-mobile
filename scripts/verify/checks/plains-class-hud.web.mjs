@@ -41,7 +41,9 @@ try {
     await page.getByTestId("plains-leave-garden").click();
     await page.getByTestId("world-me").waitFor({ state: "attached" });
   }
-  await page.getByTestId("world-skills").click();
+  await page.getByTestId("world-title").click();
+  await page.getByTestId("world-menu").waitFor();
+  await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skills-close").waitFor();
   await page.getByTestId(`plains-skill-row-${CLASS_SKILLS[0]}`).waitFor();
   for (const skill of CLASS_SKILLS) await expect(page, `the Skills card lists ${skill}`, (await page.getByTestId(`plains-skill-row-${skill}`).count()) === 1);
@@ -49,9 +51,7 @@ try {
   await page.screenshot({ path: `${OUT}/plains-class-skills.png` });
   await page.getByTestId("plains-skills-close").click();
 
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  await page.getByTestId("world-menu-world-map").click();
+  await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map-spot-plains1").click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });

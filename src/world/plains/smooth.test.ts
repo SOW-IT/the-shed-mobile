@@ -102,34 +102,34 @@ describe("hits shown before the room confirms them", () => {
 
   test("the snail holds for the hit-stop, then slides the full knockback at once, without waiting for the room", () => {
     let strike = startStrike(me, target, 1000, 500);
-    strike = live(stepStrike(strike, target, 600, 1050, 0.05));
+    strike = live(stepStrike(strike, target, 600, 1050, 0.05, "plains1"));
     expect(struck(target, strike, 1050)).toMatchObject({ x: 0, z: 1, moving: false });
-    for (let t = 1100; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 600, t, 0.05));
+    for (let t = 1100; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 600, t, 0.05, "plains1"));
     expect(struck(target, strike, 1400).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
   });
 
   test("it ignores the room's position until the room's own knockback has been drawn, then blends the gap away", () => {
     let strike: Strike = { ...startStrike(me, target, 1000, 5000), ackAt: 1100 };
-    for (let t = 1050; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 1200, t, 0.05));
+    for (let t = 1050; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 1200, t, 0.05, "plains1"));
     expect(strike.release).toBeNull();
     const caughtUp = snail(1, 0, 1.4);
-    strike = live(stepStrike(strike, caughtUp, 1100 + HIT_STOP_MS + KNOCK_MS + STEP_MS, 1450, 0.05));
+    strike = live(stepStrike(strike, caughtUp, 1100 + HIT_STOP_MS + KNOCK_MS + STEP_MS, 1450, 0.05, "plains1"));
     expect(strike.release).toMatchObject({ at: 1450, dx: 0 });
     expect(released(strike).dz).toBeCloseTo(0.1, 5);
     expect(struck(caughtUp, strike, 1450).z).toBeCloseTo(1.5, 5);
     expect(struck(caughtUp, strike, 1450 + BLEND_MS / 2).z).toBeCloseTo(1.45, 5);
-    expect(stepStrike(strike, caughtUp, 2000, 1450 + BLEND_MS, 0.05)).toBeNull();
+    expect(stepStrike(strike, caughtUp, 2000, 1450 + BLEND_MS, 0.05, "plains1")).toBeNull();
   });
 
   test("a hit the room never confirms blends back instead of snapping", () => {
     let strike = startStrike(me, target, 1000, 300);
-    for (let t = 1050; t <= 1300; t += 50) strike = live(stepStrike(strike, target, 900, t, 0.05));
+    for (let t = 1050; t <= 1300; t += 50) strike = live(stepStrike(strike, target, 900, t, 0.05, "plains1"));
     expect(strike.release?.at).toBe(1300);
     expect(struck(target, strike, 1300).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
   });
 
   test("a snail that is gone ends its hit", () => {
-    expect(stepStrike(startStrike(me, target, 1000, 300), undefined, 900, 1050, 0.05)).toBeNull();
+    expect(stepStrike(startStrike(me, target, 1000, 300), undefined, 900, 1050, 0.05, "plains1")).toBeNull();
   });
 
   test("a snail on top of you is pushed the way you face", () => {
