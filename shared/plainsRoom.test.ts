@@ -222,6 +222,7 @@ describe("the map room", () => {
     me.heading = 0;
     await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
     step(20);
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: false }));
     await room.settled;
     expect(saves).toEqual([]);
     step(60_000 / STEP_MS);
@@ -315,7 +316,7 @@ describe("the map room", () => {
     expect(closed).toEqual([{ conn: "a", reason: "left" }]);
   });
 
-  test("a teleport to a map above your level is refused, saying why, and leaves you where you are (Daniel, 5 Dec)", async () => {
+  test("a teleport to a map above your level is refused, saying why, and leaves you where you are; at its level a map that isn't a neighbour is fine (Daniel, 5 and 6 Dec)", async () => {
     const { room, join, field, to, closed } = setup();
     await join("a");
     field().fighters.a.level = 5;
@@ -327,6 +328,7 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "teleport", to: "plains3" }));
     await room.settled;
     expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "plains3", ok: true });
+    expect(closed).toEqual([{ conn: "a", reason: "left" }]);
   });
 
   test("someone already in a map above their level stays in it and can fight there", async () => {

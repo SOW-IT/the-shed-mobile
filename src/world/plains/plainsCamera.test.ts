@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { inBounds } from "../../../shared/plains";
 import { depthOf, inSight, inView, laneOnScreen, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
 
-const bottomEdge = inBounds({ x: 0, z: 99 });
+const bottomEdge = inBounds({ x: 0, z: 99 }, "plains1");
 
 test("someone at the map's bottom edge is drawn above the HUD's bottom strip", () => {
   const cam = plainsCamera(1280, 800, bottomEdge, 60);

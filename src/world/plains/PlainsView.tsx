@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, castLasts, levelToEnter, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, castLasts, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -40,7 +40,7 @@ import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
 import { everyMs, sameEntries, useFrame, type Frames } from "./frames";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { Tree, treeFade, TREE_REACH, TREE_TALL } from "./Tree";
+import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { useEased } from "./useEased";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -85,7 +85,7 @@ type Props = {
   map: PlainsMap;
   look: Look;
   onLeave: (failed: () => void) => void;
-  onTravel: (to: PlainsMap, failed: () => void) => void;
+  onTravel: (to: PlainsMap, failed: () => void, how: "portal" | "teleport") => void;
   from?: string | null;
   /** The World room's instance: the room copy to open first. */
   instance?: number;
@@ -126,9 +126,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
   const flushRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const rejoinRef = useRef<() => void>(() => undefined);
   const stayed = useCallback(() => {
     leavingRef.current = false;
     setLeaving(false);
+    rejoinRef.current();
   }, []);
   const leave = useCallback(() => {
     if (leavingRef.current) return;
@@ -143,7 +145,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       if (leavingRef.current) return;
       leavingRef.current = true;
       setLeaving(true);
-      void flushRef.current().then(() => onTravel(to, stayed));
+      void flushRef.current().then(() => onTravel(to, stayed, "portal"));
     },
     [leave, onTravel, stayed]
   );
@@ -206,7 +208,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         return answer === false ? "attacked" : answer;
       }
       if (!isPlainsMap(to)) onLeave(stayed);
-      else onTravel(to, stayed);
+      else onTravel(to, stayed, "teleport");
       return "ok";
     },
   };
@@ -219,6 +221,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const spots = useMemo(() => fitSpots(savedSpots, hudScreen), [savedSpots, hudScreen]);
   useEffect(() => {
     flushRef.current = flush;
+    rejoinRef.current = game.rejoin;
   });
   const [stick, setStickShown] = useState<Joystick | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -988,7 +991,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
           return <PortalView key={`portal-${portal.to}`} cam={flat} portal={portal} labelLeft={label ? grained(label.left - shift.x) : null} labelTop={label ? grained(label.top - shift.y) : null} />;
         })}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(now, ART_STEP_MS) : 0} /> : null}
-        {TREES.map((tree) => (inView(cam, tree, TREE_REACH, TREE_TALL) ? <Tree key={`tree-${tree.id}`} cam={flat} at={tree} fade={treeFade(flat, tree, near)} /> : null))}
+        {treesOf(map).map((tree) => (inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind)) ? <Tree key={tree.id} cam={flat} at={tree} kind={tree.kind} fade={treeFade(flat, tree, near, tree.kind)} /> : null))}
         <Plants cam={flat} sight={sight} now={now} />
         {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
         {view.effects.map((e) =>
@@ -1055,7 +1058,7 @@ const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; b
   const { left, top } = labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
   return (
     <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
-      {isPlainsMap(portal.to) ? `Reach Lv. ${levelToEnter(portal.to)} to go through` : "Your level is too low for this area"}
+      Your level is too low for this area
     </Text>
   );
 };

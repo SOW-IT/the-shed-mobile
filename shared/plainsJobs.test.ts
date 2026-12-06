@@ -242,7 +242,7 @@ describe("rogue swing speed and walk speed", () => {
     expect(walkMultiplier(undefined)).toBe(1);
     expect(walkMultiplier("rogue")).toBe(1.15);
     expect(walkSpeed("rogue")).toBeCloseTo(WALK_SPEED * 1.15);
-    expect(walkStep({ x: 0, z: 0 }, { x: 1, z: 0 }, 1, "rogue")?.x).toBeCloseTo(WALK_SPEED * 1.15);
+    expect(walkStep({ x: 0, z: 0 }, { x: 1, z: 0 }, 1, "plains1", "rogue")?.x).toBeCloseTo(WALK_SPEED * 1.15);
   });
 
   test("rogue lands swings sooner and walks 15% further in the sim", () => {

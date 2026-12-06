@@ -22,6 +22,9 @@ import {
   tooLowNotice,
   isPlainsMap,
   questExp,
+  questBarShare,
+  questLevel,
+  type PlainsMap,
   questBefore,
   questGoal,
   questMark,
@@ -467,16 +470,14 @@ describe("fighting", () => {
     expect(me.portalSince).toBeNull();
   });
 
-  test("a portal into a map above your level never counts down, and does once you reach its level (Daniel, 5 Dec)", () => {
+  test("a portal counts down at any level (Daniel, 6 Dec, Q89)", () => {
     const field = fieldWith();
     const me = field.fighters.me;
     const pad = PLAINS.plains1.portals.find((p) => p.to === "plains2");
     if (!pad) throw new Error("no portal to The Plains 2");
     only(field, { x: 0, z: 0 });
     Object.assign(me, { x: pad.x, z: pad.z, level: 2 });
-    expect(ofKind(run(field, 3 * PORTAL_STAND_MS), "portal")).toHaveLength(0);
-    expect(me.portalSince).toBeNull();
-    me.level = 3;
+    expect(tooLowFor(me.level, "plains2")).toBe(true);
     expect(ofKind(run(field, PORTAL_STAND_MS + STEP_MS), "portal")).toEqual([{ kind: "portal", fighter: "me", to: "plains2" }]);
   });
 
@@ -847,13 +848,13 @@ describe("lag", () => {
 
   test("one slide step waits out the hit-stop before moving", () => {
     const push = knockFor({ x: 0, z: 0 }, { x: 0, z: 1 }, 0, 1, 50);
-    const first = slideStep({ x: 0, z: 1 }, push, 0.05);
+    const first = slideStep({ x: 0, z: 1 }, push, 0.05, "plains1");
     expect(first.at).toEqual({ x: 0, z: 1 });
     if (!first.push) throw new Error("the push ended early");
-    const second = slideStep(first.at, first.push, 0.1);
+    const second = slideStep(first.at, first.push, 0.1, "plains1");
     expect(second.at.z).toBeCloseTo(1.5, 5);
     if (!second.push) throw new Error("the push ended early");
-    expect(slideStep(second.at, second.push, 1).push).toBeNull();
+    expect(slideStep(second.at, second.push, 1, "plains1").push).toBeNull();
   });
 });
 
@@ -985,18 +986,26 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
-  test("quest EXP is a tenth (first) or a fifth (follow-up) of the bar at the map's lowest recommended level", () => {
-    expect(questExp("snail-trouble")).toBe(8);
-    expect(questExp("more-snail-trouble")).toBe(16);
-    expect(questExp("feeling-blue")).toBe(Math.round(expToNext(3) / 10));
-    expect(questExp("still-feeling-blue")).toBe(Math.round(expToNext(3) / 5));
-    expect(questExp("stumped")).toBe(50);
-    expect(questExp("still-stumped")).toBe(99);
-    // The Forest 1 opens at Lv. 9 since 6 Dec (was 10), so its quests are shares of the Lv. 9 bar.
-    expect(questExp("into-the-woods")).toBe(148);
-    expect(questExp("deeper-into-the-woods")).toBe(296);
-    expect(questExp("horns-and-goo")).toBe(Math.round(expToNext(12) / 10));
-    expect(questExp("monkey-business")).toBe(Math.round(expToNext(15) / 10));
+  test("quest EXP is a share of the bar at the map's middle level: a half to Lv. 10, a quarter from Lv. 25, 20% more for each follow-up (Daniel, 6 Dec, Q92)", () => {
+    const table: Record<PlainsMap, [number, number, number]> = {
+      plains1: [58, 69, 83],
+      plains2: [120, 143, 172],
+      plains3: [357, 428, 513],
+      forest1: [1065, 1278, 1534],
+      forest2: [1346, 1616, 1939],
+      forest3: [1682, 2018, 2422],
+    };
+    for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
+    expect(questBarShare(1)).toBe(0.5);
+    expect(questBarShare(10)).toBe(0.5);
+    expect(questBarShare(20)).toBeCloseTo(1 / 3, 3);
+    expect(questBarShare(25)).toBe(0.25);
+    expect(questBarShare(30)).toBe(0.25);
+    expect(questLevel("plains1")).toBe(2);
+    expect(questLevel("forest1")).toBe(10);
+    expect(questLevel("forest2")).toBe(13);
+    const firsts = PLAINS_MAPS.map((map) => questExp(questsOn(map)[0]));
+    for (let i = 1; i < firsts.length; i++) expect(firsts[i], PLAINS_MAPS[i]).toBeGreaterThan(firsts[i - 1]);
     for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
   });
 
@@ -1113,9 +1122,9 @@ describe("The Plains 2 and 3", () => {
 
 describe("one walking step", () => {
   test("follows the stick at walking speed, stays on the map, and ignores a stick inside the dead zone", () => {
-    expect(walkStep({ x: 0, z: 0 }, { x: 0.05, z: 0 }, 0.05)).toBeNull();
-    expect(walkStep({ x: 0, z: 0 }, { x: 1, z: 0 }, 1)?.x).toBeCloseTo(WALK_SPEED);
-    expect(walkStep({ x: 0, z: 0 }, { x: 0, z: 1 }, 1000)?.z).toBeLessThan(1000);
+    expect(walkStep({ x: 0, z: 0 }, { x: 0.05, z: 0 }, 0.05, "plains1")).toBeNull();
+    expect(walkStep({ x: 0, z: 0 }, { x: 1, z: 0 }, 1, "plains1")?.x).toBeCloseTo(WALK_SPEED);
+    expect(walkStep({ x: 0, z: 0 }, { x: 0, z: 1 }, 1000, "plains1")?.z).toBeLessThan(1000);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, TREES } from "../../../shared/plains";
+import { addFighter, advance, GATE_SPOTS, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
 import { dodgeSafeMs } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
@@ -27,7 +27,7 @@ const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
 describe("your own fighter on the phone", () => {
   const walk = (own: Own, stick: { x: number; z: number } | null, from: number, to: number) => {
     let at = own;
-    for (let t = from; t <= to; t += 16) at = moveOwn(at, { stick, walkTo: null, swinging: false }, t);
+    for (let t = from; t <= to; t += 16) at = moveOwn(at, { map: "plains1", stick, walkTo: null, swinging: false }, t);
     return at;
   };
 
@@ -48,7 +48,7 @@ describe("your own fighter on the phone", () => {
   test("a disagreement is worked off over a few frames, not in one jump", () => {
     const own = startOwn(fighter(), 1000);
     const heard = heardOwn(own, fighter({ x: 0.5 }), 1000, 1000);
-    const next = moveOwn(heard, { stick: null, walkTo: null, swinging: false }, 1016);
+    const next = moveOwn(heard, { map: "plains1", stick: null, walkTo: null, swinging: false }, 1016);
     expect(next.x).toBeGreaterThan(0);
     expect(next.x).toBeLessThan(0.1);
     const later = walk(next, null, 1032, 3000);
@@ -62,14 +62,14 @@ describe("your own fighter on the phone", () => {
   });
 
   test("tapping the ground walks you there, swinging holds you, and the stick overrides a tap", () => {
-    let own = moveOwn(startOwn(fighter(), 1000), { stick: null, walkTo: { x: 0, z: 1 }, swinging: false }, 1000);
+    let own = moveOwn(startOwn(fighter(), 1000), { map: "plains1", stick: null, walkTo: { x: 0, z: 1 }, swinging: false }, 1000);
     own = walk(own, null, 1016, 2000);
     expect(own.z).toBeCloseTo(1, 5);
     expect(own.walking).toBe(false);
-    const held = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: true }, 2100);
+    const held = moveOwn(own, { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: true }, 2100);
     expect(held.x).toBe(own.x);
-    const tapped = moveOwn(own, { stick: null, walkTo: { x: 3, z: 1 }, swinging: false }, 2100);
-    expect(moveOwn(tapped, { stick: { x: 0, z: -1 }, walkTo: null, swinging: false }, 2200).walkTo).toBeNull();
+    const tapped = moveOwn(own, { map: "plains1", stick: null, walkTo: { x: 3, z: 1 }, swinging: false }, 2100);
+    expect(moveOwn(tapped, { map: "plains1", stick: { x: 0, z: -1 }, walkTo: null, swinging: false }, 2200).walkTo).toBeNull();
     expect(shownOwn(tapped, fighter({ hp: 7 }))).toMatchObject({ hp: 7, x: tapped.x, walking: true });
     expect(shownOwn(tapped, fighter({ dead: true, heading: 1 })).heading).toBe(1);
   });
@@ -156,11 +156,11 @@ describe("holding attack", () => {
 describe("being bumped", () => {
   test("a bump you saw pushes you back the full step at once, and the stick waits until it's done", () => {
     let own = pushOwn(startOwn(fighter(), 0), knockFor({ x: 0, z: 1 }, { x: 0, z: 0 }, 0, KNOCKBACK));
-    for (let t = 50; t <= KNOCK_MS; t += 50) own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
+    for (let t = 50; t <= KNOCK_MS; t += 50) own = moveOwn(own, { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
     expect(own.z).toBeCloseTo(-KNOCKBACK, 5);
     expect(own.x).toBe(0);
     expect(own.push).toBeNull();
-    own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, KNOCK_MS + 50);
+    own = moveOwn(own, { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, KNOCK_MS + 50);
     expect(own.x).toBeGreaterThan(0);
   });
 });
@@ -168,14 +168,14 @@ describe("being bumped", () => {
 describe("corrections at the edges", () => {
   test("a correction never carries you off the map", () => {
     let own: Own = { ...startOwn(fighter({ x: 11.4 }), 0), fix: { x: 0.5, z: 0 } };
-    for (let t = 50; t <= 1000; t += 50) own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, t);
+    for (let t = 50; t <= 1000; t += 50) own = moveOwn(own, { map: "plains1", stick: null, walkTo: null, swinging: false }, t);
     expect(own.x).toBe(11.4);
     expect(Math.max(...own.history.map((h) => h.x))).toBe(11.4);
   });
 
   test("an update older than everything remembered changes nothing, instead of snapping you back", () => {
     let own = startOwn(fighter(), 2000);
-    for (let t = 2050; t <= 4000; t += 50) own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
+    for (let t = 2050; t <= 4000; t += 50) own = moveOwn(own, { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
     expect(heardOwn(own, fighter({ x: 0 }), 400, 4000)).toBe(own);
   });
 });
@@ -191,8 +191,8 @@ describe("HP shown while a drink is on its way", () => {
   });
 
   test("rogue prediction matches 15% faster walk and 30% faster swing duration", () => {
-    const plain = moveOwn(startOwn(fighter(), 0), { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, 100);
-    const rogue = moveOwn(startOwn(fighter(), 0), { stick: { x: 1, z: 0 }, walkTo: null, swinging: false, job: "rogue" }, 100);
+    const plain = moveOwn(startOwn(fighter(), 0), { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, 100);
+    const rogue = moveOwn(startOwn(fighter(), 0), { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false, job: "rogue" }, 100);
     expect(rogue.x / plain.x).toBeCloseTo(1.15, 5);
     const rogueSwing = swingMs("rogue");
     const first = nextLocalSwing({ at: null, lastEnd: 0 }, true, false, 1000, null, rogueSwing);
@@ -202,15 +202,14 @@ describe("HP shown while a drink is on its way", () => {
   });
 });
 
-describe("trees (Daniel, 4 Dec: solid, go round them)", () => {
-  const tree = TREES.find((t) => t.id === "middle") ?? TREES[0];
-  const start = { x: tree.x, z: tree.z - 2 };
-  const inside = (at: { x: number; z: number }) => TREES.some((t) => Math.hypot(at.x - t.x, at.z - t.z) < TREE_TRUNK - 1e-6);
+describe("trees (Daniel, 4 Dec: solid, go round them; 6 Dec, Q91: a row along each map's top and side edges)", () => {
+  const tree = treesOf("plains1")[4];
+  const start = { x: tree.x, z: tree.z + 2 };
+  const inside = (map: PlainsMap, at: { x: number; z: number }) => treesOf(map).some((t) => Math.hypot(at.x - t.x, at.z - t.z) < TREE_TRUNK - 1e-6);
 
   test("walking into a trunk stops you at its edge, in the room and on the phone alike, with 150 ms of lag each way", () => {
     const lag = 150;
-    const stick = { x: 0, z: 1 };
-    // The room hears the stick 150 ms after the phone moves.
+    const stick = { x: 0, z: -1 };
     const field = newField("plains1", 0, 7);
     field.monsters = [];
     field.respawns = Array.from({ length: 20 }, () => Infinity);
@@ -220,21 +219,20 @@ describe("trees (Daniel, 4 Dec: solid, go round them)", () => {
     advance(field, 3000);
     let own = startOwn(fighter(start), 0);
     for (let t = 0; t <= 3000; t += 16) {
-      own = moveOwn(own, { stick, walkTo: null, swinging: false }, t);
-      expect(inside(own)).toBe(false);
+      own = moveOwn(own, { map: "plains1", stick, walkTo: null, swinging: false }, t);
+      expect(inside("plains1", own)).toBe(false);
     }
     const room = field.fighters.me;
-    expect(inside(room)).toBe(false);
+    expect(inside("plains1", room)).toBe(false);
     expect(Math.hypot(room.x - tree.x, room.z - tree.z)).toBeCloseTo(TREE_TRUNK, 2);
     expect(Math.hypot(own.x - room.x, own.z - room.z)).toBeLessThan(0.01);
-    // So the room's answer moves the phone nowhere: no rubber band.
     const heard = heardOwn(own, fighter({ x: room.x, z: room.z }), 3000 - lag, 3000);
     expect(Math.hypot(heard.fix.x, heard.fix.z)).toBeLessThan(0.01);
   });
 
   test("walking past a trunk at an angle slides round it, and the room and phone agree", () => {
-    const stick = { x: 0.25, z: 0.97 };
-    const from = { x: tree.x - 0.3, z: tree.z - 2 };
+    const stick = { x: 0.25, z: -0.97 };
+    const from = { x: tree.x - 0.3, z: tree.z + 2 };
     const field = newField("plains1", 0, 7);
     field.monsters = [];
     field.respawns = Array.from({ length: 20 }, () => Infinity);
@@ -242,17 +240,47 @@ describe("trees (Daniel, 4 Dec: solid, go round them)", () => {
     steer(field, "me", { stick, walkTo: null, attack: false });
     advance(field, 3000);
     let own = startOwn(fighter(from), 0);
-    for (let t = 0; t <= 3000; t += 50) own = moveOwn(own, { stick, walkTo: null, swinging: false }, t);
-    expect(field.fighters.me.z).toBeGreaterThan(tree.z + TREE_TRUNK);
+    for (let t = 0; t <= 3000; t += 50) own = moveOwn(own, { map: "plains1", stick, walkTo: null, swinging: false }, t);
+    expect(field.fighters.me.x).toBeGreaterThan(tree.x + TREE_TRUNK);
     expect(Math.hypot(own.x - field.fighters.me.x, own.z - field.fighters.me.z)).toBeLessThan(0.05);
   });
 
-  test("every tree stands clear of the portals, where you arrive and the signpost, and nothing can be put inside one", () => {
-    for (const map of PLAINS_MAPS) {
-      const spots = [PLAINS[map].start, ...PLAINS[map].portals, ...(PLAINS[map].signpost ? [PLAINS[map].signpost] : [])];
-      for (const t of TREES) for (const spot of spots) expect(Math.hypot(t.x - spot.x, t.z - spot.z), `${map} ${t.id}`).toBeGreaterThan(2);
+  test("each map has its own trees: a trunk in The Forest 1 is open ground in The Plains 1", () => {
+    const pine = treesOf("forest1").find((t) => !inside("plains1", t) && treesOf("plains1").every((p) => Math.hypot(p.x - t.x, p.z - t.z) > 1));
+    if (!pine) throw new Error("every Forest 1 tree stands where a Plains 1 tree does");
+    const spot = { x: pine.x, z: pine.z };
+    expect(inBounds(spot, "plains1")).toEqual(spot);
+    expect(inBounds(spot, "forest1")).not.toEqual(spot);
+    expect(inside("forest1", inBounds(spot, "forest1"))).toBe(false);
+  });
+
+  const toward = (p: { x: number; z: number }) => {
+    const length = Math.hypot(p.x, p.z);
+    return { x: p.x - (p.x / length) * 1.7, z: p.z - (p.z / length) * 1.7 };
+  };
+
+  test.each(PLAINS_MAPS)("%s's trees keep the edge rule: top or side band, clear of gates, arrivals, start and signpost, 1.5 apart, in bounds", (map) => {
+    const trees = treesOf(map);
+    expect(trees.length).toBeGreaterThanOrEqual(16);
+    const clear = [...GATE_SPOTS, ...GATE_SPOTS.map(toward), PLAINS[map].start, ...(PLAINS[map].signpost ? [PLAINS[map].signpost] : [])];
+    for (const t of trees) {
+      expect(t.z <= -7.2 || Math.abs(t.x) >= 9.6, t.id).toBe(true);
+      expect(Math.abs(t.x) <= 11.4 && t.z >= -9.2 && t.z <= 9.3, t.id).toBe(true);
+      for (const spot of clear) expect(Math.hypot(t.x - spot.x, t.z - spot.z), t.id).toBeGreaterThanOrEqual(2.2);
+      for (const other of trees) if (other !== t) expect(Math.hypot(t.x - other.x, t.z - other.z), `${t.id} ${other.id}`).toBeGreaterThanOrEqual(1.5);
+      expect(inside(map, inBounds(t, map))).toBe(false);
     }
-    for (const t of TREES) expect(inside(inBounds(t))).toBe(false);
+    expect(new Set(trees.map((t) => t.id)).size).toBe(trees.length);
+  });
+
+  test("the kinds follow each map's art", () => {
+    const kinds = (map: PlainsMap) => new Set(treesOf(map).map((t) => t.kind));
+    expect(kinds("plains1")).toEqual(new Set(["round"]));
+    expect(kinds("plains2")).toEqual(new Set(["round"]));
+    expect(kinds("plains3")).toEqual(new Set(["autumn"]));
+    expect(kinds("forest1")).toEqual(new Set(["pine", "round"]));
+    expect(kinds("forest2")).toEqual(new Set(["pine", "round"]));
+    expect(kinds("forest3")).toEqual(new Set(["palm"]));
   });
 });
 
@@ -262,7 +290,7 @@ describe("a small correction melts away under your feet", () => {
     const steps: number[] = [];
     for (let at = 16; at <= 1000; at += 16) {
       const was = own.x;
-      own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, at);
+      own = moveOwn(own, { map: "plains1", stick: null, walkTo: null, swinging: false }, at);
       steps.push((own.x - was) / 0.016);
     }
     expect(Math.max(...steps)).toBeLessThanOrEqual(0.5 + 1e-9);
@@ -273,14 +301,14 @@ describe("a small correction melts away under your feet", () => {
     let own: Own = { ...startOwn(fighter({}), 0), fix: { x: -0.4, z: 0 } };
     for (let at = 16; at <= 600; at += 16) {
       const was = own.x;
-      own = moveOwn(own, { stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, at);
+      own = moveOwn(own, { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, at);
       expect((own.x - was) / 0.016).toBeGreaterThan(2.2 * 0.75);
     }
   });
 
   test("a big error (just under a snap) is put right within 2 s", () => {
     let own: Own = { ...startOwn(fighter({}), 0), fix: { x: 1.4, z: 0 } };
-    for (let at = 16; at <= 2000; at += 16) own = moveOwn(own, { stick: null, walkTo: null, swinging: false }, at);
+    for (let at = 16; at <= 2000; at += 16) own = moveOwn(own, { map: "plains1", stick: null, walkTo: null, swinging: false }, at);
     expect(own.fix.x).toBeLessThan(0.05);
   });
 });

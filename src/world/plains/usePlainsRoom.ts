@@ -130,6 +130,7 @@ type PlainsRoomState = {
   flush: () => Promise<void>;
   attacked: () => boolean;
   teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline" | "level" | "failed">;
+  rejoin: () => void;
 };
 
 const quantizeStick = (stick: Stick | null): Stick | null => {
@@ -192,6 +193,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   });
 
   const sendRef = useRef<(message: ClientMessage) => void>(() => undefined);
+  const connectRef = useRef<() => void>(() => undefined);
   const send = useCallback((message: ClientMessage) => sendRef.current(message), []);
 
   const hasToken = token !== null;
@@ -364,7 +366,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           gone.set(event.monster, local + GONE_MS);
           // Already knocking it back here: the corpse carries on from where it's drawn, not from the room's spot.
           const strike = strikes.get(event.monster);
-          if (strike) midKnock.set(event.monster, { x: strike.x, z: strike.z, to: pushEnd(strike, strike.push), wait: strike.push?.wait ?? 0 });
+          if (strike) midKnock.set(event.monster, { x: strike.x, z: strike.z, to: pushEnd(strike, strike.push, map), wait: strike.push?.wait ?? 0 });
           strikes.delete(event.monster);
           owners.delete(event.monster);
           hpKnown.delete(event.monster);
@@ -500,7 +502,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       stopWalkRef.current = false;
       // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
       const rootedNow = localCast !== null && castRoots(localCast.skill) && now < localCast.at + castLasts(localCast.skill);
-      own = moveOwn(own, { stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob }, local);
+      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -512,7 +514,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const seenMonsters = keptWhileHeld(sampleAt(snapshots, (s) => s.monsters, shownAt), heldBack, hitShown).filter((m) => !gone.has(m.id));
       const seenById = new Map(seenMonsters.map((m) => [m.id, m]));
       for (const [monster, strike] of strikes) {
-        const next = stepStrike(strike, seenById.get(monster), shownAt, now, dt);
+        const next = stepStrike(strike, seenById.get(monster), shownAt, now, dt, map);
         if (next) strikes.set(monster, next);
         else strikes.delete(monster);
       }
@@ -608,7 +610,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const lunge = stab ? stab.push : lungePush(heading, pierce?.distance ?? 0);
             if (lunge) own = pushOwn(own, lunge);
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
-            effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge), at: now }];
+            effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now }];
           }
           // Pierce's snail is pushed when your lunge reaches it, when the room's hit is shown too (#786).
           if (pierce?.target) pending = [...pending, { due: local + Math.max(0, lungeUntil - now), swing: null, monster: pierce.target.id, skill: "pierce", heading, knock: castKnockback("pierce"), wait: 0 }];
@@ -636,13 +638,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         safeUntil = safeAfterCast(skill, level, now, safeUntil);
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && skill === "blink") {
-          const landed = pushEnd(me, push);
+          const landed = pushEnd(me, push, map);
           own = { ...own, x: landed.x, z: landed.z, push: null, walkTo: null };
           effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: landed, at: now }];
         } else if (push) {
           own = pushOwn(own, push);
           if (skill === "rush") lungeUntil = now + (motion?.moveMs ?? 0);
-          if (skill === "dash" || skill === "dodge" || skill === "rollshot" || skill === "rush") effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, push), at: now }];
+          if (skill === "dash" || skill === "dodge" || skill === "rollshot" || skill === "rush") effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, push, map), at: now }];
         }
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
@@ -906,6 +908,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     };
 
     raf = requestAnimationFrame(draw);
+    connectRef.current = () => {
+      if (socket.current || closed) return;
+      if (retry) clearTimeout(retry);
+      tries = 0;
+      wasIn = false;
+      connect();
+    };
     connect();
     // In the background (or a hidden tab) you leave the room, so snails stop
     // hitting you and nobody sees you standing there; coming back rejoins.
@@ -1087,5 +1096,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, claimQuest, flush, attacked, teleport };
+  const rejoin = useCallback(() => connectRef.current(), []);
+
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, claimQuest, flush, attacked, teleport, rejoin };
 };

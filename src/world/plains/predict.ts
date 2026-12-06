@@ -1,4 +1,4 @@
-import { inBounds, maxHp, moveToward, PIERCE_MS, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type Push } from "../../../shared/plains";
+import { inBounds, maxHp, moveToward, PIERCE_MS, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
 import { dodgeSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
@@ -16,7 +16,7 @@ const HISTORY_MS = 1500;
 const CHAIN_MS = 100;
 
 type Spot = { x: number; z: number };
-type Moving = { stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job };
+type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job };
 
 export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; history: { at: number; x: number; z: number }[] };
 
@@ -32,10 +32,10 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   let walkTo = moving.stick ? null : (moving.walkTo ?? own.walkTo);
   let walking = false;
   let push = own.push;
-  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt, moving.job) : null;
+  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt, moving.map, moving.job) : null;
   if (moving.stick && Math.hypot(moving.stick.x, moving.stick.z) > 0) heading = Math.atan2(moving.stick.x, moving.stick.z);
   if (push) {
-    const slid = slideStep(own, push, dt);
+    const slid = slideStep(own, push, dt, moving.map);
     x = slid.at.x;
     z = slid.at.z;
     push = slid.push;
@@ -46,7 +46,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
     walking = true;
   } else if (walkTo && !moving.swinging) {
     const at = { x, z, heading };
-    const arrived = moveToward(at, inBounds(walkTo), walkSpeed(moving.job) * dt);
+    const arrived = moveToward(at, inBounds(walkTo, moving.map), walkSpeed(moving.job) * dt, moving.map);
     ({ x, z, heading } = at);
     walking = !arrived;
     if (arrived) walkTo = null;
@@ -54,7 +54,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const size = Math.hypot(own.fix.x, own.fix.z);
   const most = CORRECT_SPEED * dt + Math.max(0, size - CORRECT_FREE) * settle(CORRECT_PER_S, dt);
   const k = size > 0 ? Math.min(1, most / size) : 0;
-  const corrected = inBounds({ x: x + own.fix.x * k, z: z + own.fix.z * k });
+  const corrected = inBounds({ x: x + own.fix.x * k, z: z + own.fix.z * k }, moving.map);
   const shift = { x: corrected.x - x, z: corrected.z - z };
   const history = [...own.history.filter((h) => h.at >= now - HISTORY_MS).map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z })), { at: now, x: x + shift.x, z: z + shift.z }];
   return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, history };

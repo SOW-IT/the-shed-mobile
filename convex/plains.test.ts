@@ -20,6 +20,7 @@ import {
   questCount,
   questExp,
   saveDue,
+  settledProgress,
   STEP_MS,
   type Field,
   type Pending,
@@ -77,7 +78,7 @@ const claim = (batch: number, extra: Partial<{ exp: number; kills: number; spoil
 });
 
 describe("the gate pad", () => {
-  test("goes to The Plains 1 and back, and older apps can still go to the Beach", async () => {
+  test("goes to The Plains 1 and back, older apps can still go to the Beach, and the World map reaches The Plains 1 from there", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     await anna.mutation(api.world.join, {});
@@ -87,7 +88,9 @@ describe("the gate pad", () => {
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "beach" })).toMatchObject({ ok: true, place: "beach" });
     later(10_000);
-    await expect(anna.mutation(api.world.travel, { to: "plains1" })).rejects.toThrow(/no way to The Plains 1/);
+    expect(await anna.mutation(api.world.travel, { to: "plains1" })).toMatchObject({ ok: true, place: "plains1" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "cafe", teleport: true })).rejects.toThrow(/no way to The Café/);
   });
 
   test("coming back into a map tells the chat which map, not that you joined the World", async () => {
@@ -677,7 +680,7 @@ describe("Wilfred Teh", () => {
 });
 
 describe("The Plains 2 and 3", () => {
-  test("edge portals lead on and back, but the Garden leads only to The Plains 1", async () => {
+  test("edge portals lead on and back, and the Garden's only pad is to The Plains 1, and the World map reaches the rest", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 6);
     expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
@@ -688,31 +691,61 @@ describe("The Plains 2 and 3", () => {
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
     later(10_000);
-    await expect(anna.mutation(api.world.travel, { to: "plains3" })).rejects.toThrow(/no way to The Plains 3/);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
   });
 
-  test("travel refuses a map above your level, from a portal or the World map, and lets you in once you reach it (Daniel, 5 Dec)", async () => {
-    const { t, anna } = await inThePlains();
-    await expect(anna.mutation(api.world.travel, { to: "plains2" })).rejects.toThrow("Reach Lv. 3 to go to The Plains 2.");
-    await reachLevel(t, ANNA, 8);
+  test("a walk through a portal goes at any level (Daniel, 6 Dec, Q89)", async () => {
+    const { anna } = await inThePlains();
     expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
     later(10_000);
-    await expect(anna.mutation(api.world.travel, { to: "forest1" })).rejects.toThrow("Reach Lv. 9 to go to The Forest 1.");
-    await reachLevel(t, ANNA, 9);
-    expect(await anna.mutation(api.world.travel, { to: "forest1" })).toMatchObject({ ok: true, place: "forest1" });
-    later(10_000);
-    await expect(anna.mutation(api.world.travel, { to: "forest2" })).rejects.toThrow("Reach Lv. 12 to go to The Forest 2.");
-    await reachLevel(t, ANNA, 12);
-    expect(await anna.mutation(api.world.travel, { to: "forest2" })).toMatchObject({ ok: true, place: "forest2" });
-    later(10_000);
-    await expect(anna.mutation(api.world.travel, { to: "forest3" })).rejects.toThrow("Reach Lv. 15 to go to The Forest 3.");
-    await reachLevel(t, ANNA, 15);
-    expect(await anna.mutation(api.world.travel, { to: "forest3" })).toMatchObject({ ok: true, place: "forest3" });
+    expect(await anna.mutation(api.world.travel, { to: "forest1", teleport: false })).toMatchObject({ ok: true, place: "forest1" });
   });
 
-  test("someone already in a map above their level isn't thrown out, and can still leave it", async () => {
+  test("a teleport refuses a map above your level and lets you in once you reach it (Daniel, 6 Dec, Q88)", async () => {
+    const { t, anna } = await inThePlains();
+    await expect(anna.mutation(api.world.travel, { to: "plains2", teleport: true })).rejects.toThrow("Reach Lv. 3 to go to The Plains 2.");
+    await reachLevel(t, ANNA, 8);
+    expect(await anna.mutation(api.world.travel, { to: "plains2", teleport: true })).toMatchObject({ ok: true, place: "plains2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains3", teleport: true })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "forest1", teleport: true })).rejects.toThrow("Reach Lv. 9 to go to The Forest 1.");
+    await reachLevel(t, ANNA, 9);
+    expect(await anna.mutation(api.world.travel, { to: "forest1", teleport: true })).toMatchObject({ ok: true, place: "forest1" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "forest2", teleport: true })).rejects.toThrow("Reach Lv. 12 to go to The Forest 2.");
+    await reachLevel(t, ANNA, 12);
+    expect(await anna.mutation(api.world.travel, { to: "forest2", teleport: true })).toMatchObject({ ok: true, place: "forest2" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "forest3", teleport: true })).rejects.toThrow("Reach Lv. 15 to go to The Forest 3.");
+    await reachLevel(t, ANNA, 15);
+    expect(await anna.mutation(api.world.travel, { to: "forest3", teleport: true })).toMatchObject({ ok: true, place: "forest3" });
+  });
+
+  test("a trip no pad joins is a teleport even when an older app doesn't say so, and a teleport goes to any field map", async () => {
+    const { t, anna } = await inThePlains();
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    await reachLevel(t, ANNA, 5);
+    await expect(anna.mutation(api.world.travel, { to: "plains3" })).rejects.toThrow("Reach Lv. 6 to go to The Plains 3.");
+    await reachLevel(t, ANNA, 6);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains1", teleport: true })).toMatchObject({ ok: true, place: "plains1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains3", teleport: true })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "cafe", teleport: true })).rejects.toThrow(/no way to The Café/);
+    expect(await anna.mutation(api.world.travel, { to: "garden", teleport: true })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "cafe" })).toMatchObject({ ok: true, place: "cafe" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains2", teleport: true })).toMatchObject({ ok: true, place: "plains2" });
+  });
+
+  test("someone already in a map above their level isn't thrown out, walks on at any level, and can still leave it", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 6);
     expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true });
@@ -722,7 +755,9 @@ describe("The Plains 2 and 3", () => {
     await reachLevel(t, ANNA, 1);
     expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
     later(10_000);
-    await expect(anna.mutation(api.world.travel, { to: "plains2" })).rejects.toThrow("Reach Lv. 3 to go to The Plains 2.");
+    await expect(anna.mutation(api.world.travel, { to: "plains2", teleport: true })).rejects.toThrow("Reach Lv. 3 to go to The Plains 2.");
+    expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
+    later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
   });
 
@@ -751,7 +786,7 @@ describe("quests", () => {
     await save(claim(4, { exp: 2, kills: 1 }));
     expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]?.kills).toBe(questCount("snail-trouble"));
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "snail-trouble" });
-    expect(claimed).toMatchObject({ coins: 3, expGained: questExp("snail-trouble"), levelled: false });
+    expect(claimed).toMatchObject({ coins: 3, expGained: questExp("snail-trouble"), levelled: true });
     expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]?.doneAt).toBe(Date.now());
     expect(await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "snail-trouble" })).toBeNull();
     const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
@@ -801,7 +836,7 @@ describe("quests", () => {
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, exp: 24 });
     await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish Snail trouble first/);
     await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "snail-trouble" });
-    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, exp: 24 + questExp("snail-trouble") });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject(settledProgress({ level: 1, exp: 24 + questExp("snail-trouble") }));
     await anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" });
     later(60_000);
     await save(claim(2, { exp: 40, kills: 20 }));
@@ -812,7 +847,7 @@ describe("quests", () => {
     await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "more-snail-trouble" });
     const mine = await anna.query(api.plains.mine, {});
     expect(mine?.quests["more-snail-trouble"]?.doneAt).toBe(Date.now());
-    expect(mine).toMatchObject({ level: 2, exp: 24 + 40 + 8 + questExp("snail-trouble") + questExp("more-snail-trouble") - expToNext(1) });
+    expect(mine).toMatchObject(settledProgress({ level: 1, exp: 24 + 40 + 8 + questExp("snail-trouble") + questExp("more-snail-trouble") }));
     const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
     expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([
       [3, "snail-trouble"],

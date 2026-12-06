@@ -196,10 +196,22 @@ snakes that lunge), each reached through the far portal of the one before.
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
 place of its own, bigger than other places, with the view following you.
 Portals join neighbouring maps, and each portal shows its map's
-**recommended level**. A map is shut to anyone below its lowest recommended
-level (since 5 Dec): its portal says "Reach Lv. N to go through", the World
-map shows a lock, and travel there is refused. Someone already in it stays.
+**recommended level**. A portal takes you at any level (since 6 Dec): below
+the map's lowest recommended level it warns "Your level is too low for this
+area" and still takes you. Only the World map's teleport is locked below that
+level. Each map has its own row of trees along its top and side edges, with
+trunks you walk round.
 _Avoid_: level, stage, zone
+
+**Portal**:
+A gate at a map's edge to its neighbour; you walk onto it and stand for a
+moment; any level.
+_Avoid_: travel (in copy)
+
+**Teleport**:
+The World map's jump to any map at or under your level, from anywhere in the
+fields or the Garden.
+_Avoid_: travel (in copy)
 
 **Level**:
 How far a person has come in the fields, from 1 to 15. The EXP to the next
@@ -273,7 +285,9 @@ and portals.
 **Quest**:
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
-claimed, asking for more kills for better coins and EXP. Reaching the kill goal
+claimed, asking for more kills for better coins and EXP. A first quest pays a
+share of the EXP bar at the map's middle level (a half up to Lv. 10, easing to a
+quarter at Lv. 25), and each follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.
 _Avoid_: mission, task (in copy)

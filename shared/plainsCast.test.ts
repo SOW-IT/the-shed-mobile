@@ -329,8 +329,8 @@ describe("shared skill rules", () => {
     expect(lungePush(0, 0)).toBeNull();
     expect(lungePush(0, 2)).toMatchObject({ left: 2 });
     expect(lungeMs(PIERCE_DISTANCE)).toBe(PIERCE_MS);
-    expect(pushEnd({ x: 0, z: 0 }, null)).toEqual({ x: 0, z: 0 });
-    expect(pushEnd({ x: 11, z: 0 }, dashPush(Math.PI / 2)).x).toBeLessThan(11.5);
+    expect(pushEnd({ x: 0, z: 0 }, null, "plains1")).toEqual({ x: 0, z: 0 });
+    expect(pushEnd({ x: 11, z: 0 }, dashPush(Math.PI / 2), "plains1").x).toBeLessThan(11.5);
   });
 
   test("heavyTargets and pierceTarget skip snails still appearing", () => {

@@ -825,7 +825,7 @@ export const useWorld = (
   );
 
   const travel = useCallback(
-    async (to: Place, { invite, door }: { invite?: Id<"worldInvites">; door?: boolean } = {}): Promise<string | null> => {
+    async (to: Place, { invite, door, teleport }: { invite?: Id<"worldInvites">; door?: boolean; teleport?: boolean } = {}): Promise<string | null> => {
       if (!session || travelling.current) return null;
       travelling.current = true;
       pending.current = null;
@@ -834,7 +834,7 @@ export const useWorld = (
       const sentAt = Date.now();
       const sentIn = visit.current;
       try {
-        const reply = await travelM({ to, ...(invite ? { invite } : {}), ...(door ? { door } : {}) });
+        const reply = await travelM({ to, ...(invite ? { invite } : {}), ...(door ? { door } : {}), ...(teleport ? { teleport: true } : {}) });
         if (sentIn !== visit.current) return null;
         heard(reply.serverNow, sentAt);
         if (!reply.ok) return turnedAwayText(reply);

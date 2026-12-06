@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { signedHeaders } from "../shared/plainsSignature";
+import { questExp, settledProgress } from "../shared/plains";
 
 const ANNA = "anna@sow.org.au";
 const SECRET = "room-secret";
@@ -146,7 +147,7 @@ describe("the room's way into Convex", () => {
     await post(t, "/plains/milestone", { userId, map: "plains1", batch: 1, exp: 24, kills: 12, spoils: {}, died: false });
     const paid = await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" });
     expect(paid.status).toBe(200);
-    expect(paid.body).toMatchObject({ coins: 3, expGained: 8, level: 1, exp: 32, levelled: false });
+    expect(paid.body).toMatchObject({ coins: 3, expGained: questExp("snail-trouble"), ...settledProgress({ level: 1, exp: 24 + questExp("snail-trouble") }), levelled: true });
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();
   });
 });

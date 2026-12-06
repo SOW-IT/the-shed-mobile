@@ -96,6 +96,8 @@ import {
   SEAT_TURN,
   asksDevotional,
   canTravel,
+  canTeleport,
+  FIELD_PLACES,
   elsewhereTitle,
   listedPlace,
   whereIs,
@@ -104,6 +106,7 @@ import {
   towardCamera,
 } from "./world";
 import { findPath } from "./worldPath";
+import { PLAINS_MAPS } from "./plains";
 
 describe("posAt", () => {
   const walk = { fromX: 0, fromZ: 0, toX: 3, toZ: 4, startedAt: 1000 };
@@ -513,6 +516,18 @@ describe("places and the pads between them", () => {
     expect(elsewhereTitle("cafe")).toBe("The Café");
     expect(whereIs("backyard")).toBe("at home");
     expect(whereIs("library")).toBe("in The Library");
+  });
+
+  test("the World map teleports to the Garden or any field map, from anywhere in the World (Daniel, 6 Dec, Q88)", () => {
+    expect(canTeleport("plains1", "plains3")).toBe(true);
+    expect(canTeleport("garden", "forest2")).toBe(true);
+    expect(canTeleport("cafe", "plains2")).toBe(true);
+    expect(canTeleport("home", "forest1")).toBe(true);
+    expect(canTeleport("forest3", "garden")).toBe(true);
+    expect(canTeleport("plains2", "cafe")).toBe(false);
+    expect(canTeleport("plains2", HOME)).toBe(false);
+    expect(canTeleport("plains1", "plains1")).toBe(false);
+    expect([...FIELD_PLACES]).toEqual([...PLAINS_MAPS]);
   });
 
   test("you can only travel along a pad, or jump to the Garden or home from anywhere, and The Plains 1 goes where the Garden does for older apps", () => {

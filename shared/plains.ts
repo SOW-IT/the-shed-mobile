@@ -401,11 +401,27 @@ type MapSpec = {
   maxKillsPerMinute: number;
   gearDrop: { id: GearId; chance: number } | null;
   boss?: BossSpec;
+  trees: readonly FieldTree[];
+};
+
+export type TreeKind = "round" | "autumn" | "pine" | "palm";
+type FieldTree = Spot & { id: string; kind: TreeKind };
+const edgeOf = (x: number, z: number) => (z <= -7.2 ? "top" : x < 0 ? "left" : "right");
+const edgeTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (readonly [number, number])[]): FieldTree[] => {
+  const along = { top: 0, left: 0, right: 0 };
+  return spots.map(([x, z], i) => {
+    const edge = edgeOf(x, z);
+    const kind = kinds[along[edge] % kinds.length];
+    along[edge] += 1;
+    return { id: `${map}-${i}`, kind, x, z };
+  });
 };
 
 const SWORD_DROP = 1 / 3000;
 const NEAR_GATE = { x: -10.6, z: 7.6 };
 const FAR_GATE = { x: 10.6, z: -8.0 };
+const BRANCH_GATE = { x: 3.0, z: 7.9 };
+export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
 /**
  * Each map's quest signpost, a few steps from where you arrive, with that
  * map's own quests (Daniel, 4 Dec: "put the noticeboard for quests on that
@@ -424,6 +440,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "plains2", ...FAR_GATE, title: "The Plains 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains1" },
+    trees: edgeTrees("plains1", ["round"], [[-11, -8.9], [-8.2, -9], [-5.2, -8.7], [-2.7, -8.7], [0.1, -8.9], [3.2, -8.9], [5.8, -8.9], [-11, -6], [-11.1, -3.1], [11, -3.4], [-11, -0.5], [10.9, -0.6], [-11, 2.6], [11.1, 2.5], [10.8, 5.3], [11.1, 7.9]]),
     maxKillsPerMinute: 60,
     gearDrop: { id: "bronze-sword", chance: SWORD_DROP },
   },
@@ -437,6 +454,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "plains3", ...FAR_GATE, title: "The Plains 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains2" },
+    trees: edgeTrees("plains2", ["round"], [[-11, -8.9], [-8.3, -9], [-5.4, -8.8], [-2.5, -8.7], [0.4, -8.9], [3, -8.6], [5.8, -8.9], [-10.9, -6], [-10.7, -3.3], [10.9, -3.4], [-10.9, -0.4], [10.7, -0.3], [-11.1, 2.4], [10.8, 2.6], [11, 5.3], [11, 7.9]]),
     maxKillsPerMinute: 40,
     gearDrop: { id: "iron-sword", chance: SWORD_DROP },
   },
@@ -450,6 +468,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
+    trees: edgeTrees("plains3", ["autumn"], [[-11, -8.8], [-8, -8.9], [-5.5, -8.9], [-2.3, -8.8], [0.1, -8.9], [3.2, -8.7], [5.8, -8.9], [-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
     maxKillsPerMinute: 30,
     gearDrop: { id: "steel-sword", chance: SWORD_DROP },
     boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: GIANT_SNAIL_DROP_CHANCE },
@@ -465,6 +484,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "forest2", ...FAR_GATE, title: "The Forest 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
+    trees: edgeTrees("forest1", ["pine", "round"], [[-11, -8.9], [-9.1, -8.8], [-7, -8.9], [-5, -8.6], [-3.1, -8.7], [-1, -9], [0.9, -8.7], [3.3, -8.9], [5.3, -8.7], [7.2, -8.9], [-10.9, -6.7], [-10.9, -4.7], [10.9, -5], [-10.8, -2.9], [11, -3], [-11, -1], [10.9, -0.8], [-10.7, 1.3], [11, 1.3], [-11, 3.2], [11, 3.1], [10.9, 5.4], [11.1, 7.3], [-2.1, -7.5], [2.1, -7.6], [6.3, -7.5]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -478,6 +498,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "forest3", ...FAR_GATE, title: "The Forest 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest2" },
+    trees: edgeTrees("forest2", ["pine", "round"], [[-11, -8.9], [-8.7, -8.8], [-7.1, -9], [-4.7, -8.7], [-2.8, -8.7], [-0.8, -8.7], [0.9, -8.7], [2.9, -8.7], [4.9, -8.7], [7.3, -8.9], [-11.1, -6.7], [-11.1, -4.8], [10.8, -4.7], [-11, -2.8], [10.9, -2.7], [-10.8, -0.6], [10.9, -0.9], [-10.8, 1.3], [10.8, 1.3], [-10.7, 3], [10.8, 3.1], [11.1, 5.1], [10.7, 7.3], [-7.8, -7.4], [-5.8, -7.5], [4, -7.4], [6.2, -7.7]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -488,6 +509,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     start: { x: -9.4, z: 6.4 },
     portals: [{ to: "forest2", ...NEAR_GATE, title: "The Forest 2" }],
     signpost: { ...SIGNPOST_SPOT, quests: "forest3" },
+    trees: edgeTrees("forest3", ["palm"], [[-11, -8.9], [-8.7, -8.8], [-6.4, -8.7], [-4.4, -8.7], [-2.2, -8.6], [0, -8.8], [2.1, -8.7], [4.4, -8.9], [6.6, -8.7], [-10.9, -6.6], [-10.8, -4.4], [11, -4.5], [-11.1, -2.3], [11.1, -2.2], [-10.9, -0.1], [10.7, 0.1], [-11, 2], [11, 2.4], [-11.1, 4.4], [10.9, 4.4], [10.8, 6.6], [10.9, 9], [3.6, -7.6]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -504,7 +526,7 @@ export const arrivalSpot = (map: PlainsMap, from: unknown): Spot => {
   const portal = PLAINS[map].portals.find((p) => p.to === from);
   if (!portal) return PLAINS[map].start;
   const length = Math.hypot(portal.x, portal.z);
-  return inBounds({ x: portal.x - (portal.x / length) * ARRIVE_STEP, z: portal.z - (portal.z / length) * ARRIVE_STEP });
+  return inBounds({ x: portal.x - (portal.x / length) * ARRIVE_STEP, z: portal.z - (portal.z / length) * ARRIVE_STEP }, map);
 };
 
 const PORTAL_REACH = 0.8;
@@ -689,19 +711,11 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
  * Clear of the portals, where you arrive and the signpost.
  */
 export const TREE_TRUNK = 0.45;
-export const TREES: readonly (Spot & { id: string })[] = [
-  { id: "north-west", x: -5.5, z: -5.5 },
-  { id: "north", x: 2.5, z: -6.8 },
-  { id: "east", x: 7.5, z: -1.5 },
-  { id: "middle", x: -2.0, z: 2.6 },
-  { id: "south-east", x: 4.5, z: 5.5 },
-  { id: "west", x: -7.5, z: -1.0 },
-  { id: "south", x: 9.0, z: 6.5 },
-];
+export const treesOf = (map: PlainsMap) => PLAINS[map].trees;
 
 /** Out of any trunk you'd be inside, to its edge: walking into a tree stops you, and walking past it slides you round. */
-const outOfTrees = (at: Spot): Spot => {
-  for (const tree of TREES) {
+const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
+  for (const tree of PLAINS[map].trees) {
     const dx = at.x - tree.x;
     const dz = at.z - tree.z;
     const gap = Math.hypot(dx, dz);
@@ -714,7 +728,7 @@ const outOfTrees = (at: Spot): Spot => {
 /** Inside the field and out of the trees: every move, push and spawn goes through here, in the room and on the phone alike. */
 const inMap = (at: Spot): Spot => ({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
 
-export const inBounds = (at: Spot): Spot => outOfTrees(inMap(at));
+export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(inMap(at), map);
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;
@@ -818,7 +832,7 @@ export const lungePush = (heading: number, distance: number): Push | null =>
 
 export const lungeMs = (distance: number) => (distance / PIERCE_DISTANCE) * PIERCE_MS;
 
-export const pushEnd = (at: Spot, push: Push | null): Spot => (push ? inBounds({ x: at.x + push.x * push.left, z: at.z + push.z * push.left }) : { x: at.x, z: at.z });
+export const pushEnd = (at: Spot, push: Push | null, map: PlainsMap): Spot => (push ? inBounds({ x: at.x + push.x * push.left, z: at.z + push.z * push.left }, map) : { x: at.x, z: at.z });
 
 type Targetable = Pick<Monster, "id" | "x" | "z" | "bornAt">;
 
@@ -977,7 +991,7 @@ const spawnSpot = (field: Field): Spot => {
   let best: Spot = { x: 0, z: 0 };
   let bestGap = -1;
   for (let i = 0; i < 24; i++) {
-    const spot = inBounds({ x: between(field, MAP_BOUNDS.minX + 1, MAP_BOUNDS.maxX - 1), z: between(field, MAP_BOUNDS.minZ + 1, MAP_BOUNDS.maxZ - 1) });
+    const spot = inBounds({ x: between(field, MAP_BOUNDS.minX + 1, MAP_BOUNDS.maxX - 1), z: between(field, MAP_BOUNDS.minZ + 1, MAP_BOUNDS.maxZ - 1) }, field.map);
     const gap = Math.min(...[...people, ...entrances].map((p) => Math.hypot(p.x - spot.x, p.z - spot.z)), Infinity);
     if (gap >= SPAWN_CLEAR) return spot;
     if (gap > bestGap) {
@@ -1180,14 +1194,14 @@ const stopChasing = (m: Monster) => {
 };
 
 /** Moves a thing up to `distance` toward a spot, turning it to face the way it goes; true once it is there. The phone predicts with this too, so both walk the same way. */
-export const moveToward = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number) => {
+export const moveToward = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number, map: PlainsMap) => {
   const dx = to.x - thing.x;
   const dz = to.z - thing.z;
   const length = Math.hypot(dx, dz);
   if (length < 1e-6) return true;
   thing.heading = Math.atan2(dx, dz);
   const step = Math.min(distance, length);
-  const next = inBounds({ x: thing.x + (dx / length) * step, z: thing.z + (dz / length) * step });
+  const next = inBounds({ x: thing.x + (dx / length) * step, z: thing.z + (dz / length) * step }, map);
   thing.x = next.x;
   thing.z = next.z;
   return step >= length;
@@ -1201,34 +1215,34 @@ export const knockFor = (from: Spot, to: Spot, fallback: number, distance: numbe
   return { x: dir.x, z: dir.z, speed: distance / (KNOCK_MS / 1000), left: distance, wait };
 };
 
-export const slideStep = (at: Spot, push: Push, dt: number): { at: Spot; push: Push | null } => {
+export const slideStep = (at: Spot, push: Push, dt: number, map: PlainsMap): { at: Spot; push: Push | null } => {
   const waited = Math.min(push.wait, dt * 1000);
   const moving = dt - waited / 1000;
   const step = Math.min(push.left, push.speed * moving);
-  const next = inBounds({ x: at.x + push.x * step, z: at.z + push.z * step });
+  const next = inBounds({ x: at.x + push.x * step, z: at.z + push.z * step }, map);
   const left = push.left - step;
   return { at: next, push: left <= 1e-9 ? null : { ...push, left, wait: push.wait - waited } };
 };
 
-const slide = (thing: { x: number; z: number; push: Push | null }, dt: number) => {
+const slide = (thing: { x: number; z: number; push: Push | null }, dt: number, map: PlainsMap) => {
   if (!thing.push) return false;
-  const { at, push } = slideStep(thing, thing.push, dt);
+  const { at, push } = slideStep(thing, thing.push, dt, map);
   thing.x = at.x;
   thing.z = at.z;
   thing.push = push;
   return true;
 };
 
-export const walkStep = (at: Spot, stick: Spot, dt: number, job?: Job): Spot | null => {
+export const walkStep = (at: Spot, stick: Spot, dt: number, map: PlainsMap, job?: Job): Spot | null => {
   const tilt = Math.hypot(stick.x, stick.z);
   const push = Math.min(1, tilt);
   if (push <= STICK_DEAD_ZONE) return null;
   const step = (push * walkSpeed(job) * dt) / tilt;
-  return inBounds({ x: at.x + stick.x * step, z: at.z + stick.z * step });
+  return inBounds({ x: at.x + stick.x * step, z: at.z + stick.z * step }, map);
 };
 
-const moveFighter = (f: Fighter, dt: number) => {
-  if (slide(f, dt)) {
+const moveFighter = (f: Fighter, dt: number, map: PlainsMap) => {
+  if (slide(f, dt, map)) {
     f.walking = false;
     return;
   }
@@ -1241,7 +1255,7 @@ const moveFighter = (f: Fighter, dt: number) => {
     if (held === null && stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
   }
-  const walked = stick ? walkStep(f, stick, dt, f.job) : null;
+  const walked = stick ? walkStep(f, stick, dt, map, f.job) : null;
   if (stick && walked) {
     f.input.walkTo = null;
     if (held === null) f.heading = Math.atan2(stick.x, stick.z);
@@ -1251,7 +1265,7 @@ const moveFighter = (f: Fighter, dt: number) => {
     return;
   }
   if (walkTo) {
-    const arrived = moveToward(f, inBounds(walkTo), walkSpeed(f.job) * dt);
+    const arrived = moveToward(f, inBounds(walkTo, map), walkSpeed(f.job) * dt, map);
     if (held !== null) f.heading = held;
     f.walking = !arrived;
     if (arrived) f.input.walkTo = null;
@@ -1389,7 +1403,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, push:
   if (target.hp > 0) return;
   const eligible = boss ? (id: string) => field.fighters[id] !== undefined : (id: string) => field.fighters[id]?.dead === false;
   const exp = shareExp(target, eligible);
-  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, push), wait: push.wait });
+  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, push, field.map), wait: push.wait });
   const top = topDamage(target, eligible);
   if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
   if (boss) {
@@ -1501,7 +1515,7 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk & { skill: SkillId }, 
   }
   if (ask.skill === "dash") {
     f.push = dashPush(heading);
-    events.push({ kind: "cast", fighter: f.id, skill: "dash", at, ...from, heading, to: pushEnd(from, f.push) });
+    events.push({ kind: "cast", fighter: f.id, skill: "dash", at, ...from, heading, to: pushEnd(from, f.push, field.map) });
     return;
   }
   f.charging = null;
@@ -1510,7 +1524,7 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk & { skill: SkillId }, 
   const { target, distance } = pierceTarget(at, from, heading, seen);
   f.push = lungePush(heading, distance);
   f.lungedAt = at;
-  events.push({ kind: "cast", fighter: f.id, skill: "pierce", at, ...from, heading, to: pushEnd(from, f.push), target: target?.id ?? null });
+  events.push({ kind: "cast", fighter: f.id, skill: "pierce", at, ...from, heading, to: pushEnd(from, f.push, field.map), target: target?.id ?? null });
   if (target) {
     const { damage, crit } = weaponHit(f, target.real, "pierce", damageShare("pierce", level));
     strike(field, f, target.real, damage, knockFor(from, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)), events, "pierce", crit);
@@ -1560,9 +1574,9 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   f.readyAt[skill] = at + jobCooldownOf(skill, level);
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
-  const to = motion.push ? { to: pushEnd(from, motion.push) } : {};
+  const to = motion.push ? { to: pushEnd(from, motion.push, field.map) } : {};
   if (skill === "blink" && motion.push) {
-    const landed = pushEnd(from, motion.push);
+    const landed = pushEnd(from, motion.push, field.map);
     f.x = landed.x;
     f.z = landed.z;
     f.push = null;
@@ -1607,7 +1621,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
       return true;
     }
     const share = jobDamageShare(skill, level);
-    const stopAt = pushEnd(from, motion.push);
+    const stopAt = pushEnd(from, motion.push, field.map);
     const struck = skill === "rush" ? [target, ...ringTargets(at, stopAt, seen, jobRadius(skill, level)).filter((m) => m !== target)] : [target];
     for (const hit of struck) {
       if (!field.monsters.includes(hit.real)) continue;
@@ -1642,7 +1656,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     }
     const target = field.monsters.find((m) => m.id === cast.target);
     const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
-    const from = skill === "twinstab" ? pushEnd(f, f.push) : f;
+    const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f);
@@ -1898,9 +1912,9 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
  * How far along a straight line from `from` (heading `dx`, `dz`, a unit vector) you get before a tree trunk stops
  * you, up to `reach`: a lunge stops at the first trunk in its way rather than running through it (CodeRabbit on #787).
  */
-export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number) => {
+export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number, map: PlainsMap) => {
   let clear = reach;
-  for (const tree of TREES) {
+  for (const tree of PLAINS[map].trees) {
     const cx = tree.x - from.x;
     const cz = tree.z - from.z;
     const along = cx * dx + cz * dz;
@@ -1918,8 +1932,8 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot) => {
   const dz = target.z - m.z;
   const distance = Math.hypot(dx, dz) || 1;
   m.heading = Math.atan2(dx, dz);
-  const reach = spec.kind === "lunge" ? reachPastTrees(m, dx / distance, dz / distance, spec.reach) : 0;
-  const to = spec.kind === "lunge" ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }) : inBounds({ x: target.x, z: target.z });
+  const reach = spec.kind === "lunge" ? reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map) : 0;
+  const to = spec.kind === "lunge" ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds({ x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to };
   m.moving = false;
 };
@@ -1947,7 +1961,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     }
     return;
   }
-  if (slide(m, dt)) {
+  if (slide(m, dt, field.map)) {
     m.moving = false;
     return;
   }
@@ -1980,7 +1994,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       }
     } else m.farSince = null;
     m.moving = distance > Math.max(TOUCH_RANGE * 0.6, spec.keepAway ?? 0);
-    if (m.moving) moveToward(m, target, spec.chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt);
+    if (m.moving) moveToward(m, target, spec.chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map);
     return;
   }
   if (field.now < m.restUntil) {
@@ -1990,10 +2004,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (!m.wanderTo) {
     const angle = between(field, -Math.PI, Math.PI);
     const reach = between(field, 2, 5);
-    m.wanderTo = inBounds({ x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach });
+    m.wanderTo = inBounds({ x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach }, field.map);
   }
   m.moving = true;
-  if (moveToward(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt)) {
+  if (moveToward(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map)) {
     m.wanderTo = null;
     m.moving = false;
     m.restUntil = field.now + between(field, 1000, 3500);
@@ -2003,7 +2017,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
 const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const portal = portalAt(field.map, f);
   // A portal into a map above your level doesn't take you (the phone says why): nothing counts down on it.
-  if (!portal || tooLowFor(f.level, portal.to)) {
+  if (!portal) {
     f.portalSince = null;
     return;
   }
@@ -2029,11 +2043,11 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     if (f.dead) continue;
     if (f.away) {
       // A knockback already under way finishes; nothing new starts.
-      if (f.push) moveFighter(f, dt);
+      if (f.push) moveFighter(f, dt, field.map);
       rain(field, f, events);
       continue;
     }
-    moveFighter(f, dt);
+    moveFighter(f, dt, field.map);
     faceLock(field, f);
     casting(field, f, events);
     swing(field, f, events);
@@ -2199,15 +2213,25 @@ export const questBefore = (id: QuestId): QuestId | null => {
 export const questTargets = (id: QuestId) => Object.entries(specOf(id).goal).filter((entry): entry is [MonsterKind, number] => isMonsterKind(entry[0]) && (entry[1] ?? 0) > 0);
 export const questCount = (id: QuestId) => questTargets(id).reduce((sum, [, count]) => sum + count, 0);
 
-const FIRST_QUEST_SHARE = 0.1;
-const FOLLOW_UP_SHARE = 0.2;
-const THIRD_SHARE = 0.3;
-const questShare = (id: QuestId) => {
-  const before = questBefore(id);
-  if (!before) return FIRST_QUEST_SHARE;
-  return questBefore(before) ? THIRD_SHARE : FOLLOW_UP_SHARE;
+export const questLevel = (map: PlainsMap) => {
+  const [low, high] = PLAINS[map].recommended;
+  return Math.floor((low + (high ?? low)) / 2);
 };
-export const questExp = (id: QuestId) => Math.round(expToNext(PLAINS[QUESTS[id].map].recommended[0]) * questShare(id));
+const SHARE_HIGH = 0.5;
+const SHARE_LOW = 0.25;
+const EASE_FROM = 10;
+const EASE_TO = 25;
+export const questBarShare = (level: number) =>
+  level <= EASE_FROM ? SHARE_HIGH : level >= EASE_TO ? SHARE_LOW : SHARE_HIGH - ((SHARE_HIGH - SHARE_LOW) * (level - EASE_FROM)) / (EASE_TO - EASE_FROM);
+const NEXT_QUEST = 1.2;
+const questStep = (id: QuestId): number => {
+  const before = questBefore(id);
+  return before ? 1 + questStep(before) : 0;
+};
+export const questExp = (id: QuestId) => {
+  const level = questLevel(QUESTS[id].map);
+  return Math.round(expToNext(level) * questBarShare(level) * NEXT_QUEST ** questStep(id));
+};
 
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
