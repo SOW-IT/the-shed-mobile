@@ -2,7 +2,7 @@ import type { PlainsMap } from "@shared/plains";
 
 export type MapPlace = "garden" | PlainsMap;
 type At = { x: number; y: number };
-type Region = { title: string; from: number; to: number; top?: number; ground: "forest" | "beach" | null };
+type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | null };
 
 const TOP_ROW = 62;
 const MIDDLE_ROW = 140;
@@ -33,10 +33,11 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
 export const REGIONS: readonly Region[] = [
   { title: "The Plains", from: 0, to: 287, ground: null },
   { title: "The Forest", from: 287, to: 520, ground: "forest" },
-  { title: "The Beach", from: 200, to: 420, top: 196, ground: "beach" },
+  { title: "The Beach", from: 200, to: 480, top: 188, titleX: 442, ground: "beach" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));
 export const REGION_TITLE_DROP = 8;
+export const regionTitleX = (region: Region) => region.titleX ?? (region.from + region.to) / 2;
 
 export const SPOT_HALF_WIDTH = 45;
 export const SPOT_ABOVE = 40;

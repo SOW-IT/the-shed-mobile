@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS_MAPS } from "../../../shared/plains";
-import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -18,6 +18,17 @@ describe("the World map's layout", () => {
         if (a === b) continue;
         for (const mine of [hereTag(a), ...labels(a)]) for (const theirs of labels(b)) expect(apart(mine, theirs), `${a} and ${b}`).toBe(true);
       }
+    }
+  });
+
+  test("no region's name covers a spot or its 'You are here' tag", () => {
+    for (const region of REGIONS) {
+      const middle = regionTitleX(region);
+      const top = (region.top ?? 0) + REGION_TITLE_DROP;
+      const title: Box = { left: middle - 32, right: middle + 32, top, bottom: top + 12 };
+      expect(title.left, region.title).toBeGreaterThanOrEqual(region.from);
+      expect(title.right, region.title).toBeLessThanOrEqual(region.to);
+      for (const place of places) for (const mine of [hereTag(place), ...labels(place)]) expect(apart(title, mine), `${region.title} and ${place}`).toBe(true);
     }
   });
 

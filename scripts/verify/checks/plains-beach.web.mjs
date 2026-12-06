@@ -140,6 +140,7 @@ try {
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-beach-plains3-gate.png` });
   await expect(page, "walked onto The Plains 3's branch gate to The Beach 1", walkOntoPortal(page, "beach1"));
+  await page.screenshot({ path: `${OUT}/plains-beach-branch-gate.png` });
   await arriveIn(page, "The Beach 1");
   await page.getByTestId("plains-minimap-portal-plains3").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-beach2").waitFor({ state: "attached" });

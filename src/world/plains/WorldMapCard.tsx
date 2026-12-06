@@ -5,7 +5,7 @@ import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowN
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
-import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
 
 type Place = MapPlace;
 type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
@@ -112,7 +112,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             ) : null,
           )}
           {REGIONS.map((region) => (
-            <Text key={region.title} style={[styles.fieldLabel, sized.fieldLabel, { left: ((region.from + region.to) / 2) * stretch - sized.fieldLabel.width / 2, top: ((region.top ?? 0) + REGION_TITLE_DROP) * zoom }]} numberOfLines={1}>
+            <Text key={region.title} style={[styles.fieldLabel, sized.fieldLabel, { left: regionTitleX(region) * stretch - sized.fieldLabel.width / 2, top: ((region.top ?? 0) + REGION_TITLE_DROP) * zoom }]} numberOfLines={1}>
               {region.title}
             </Text>
           ))}
