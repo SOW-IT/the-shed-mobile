@@ -391,7 +391,7 @@ const iosCpu = async () => {
     last = now;
   }
   const sorted = [...readings].sort((a, b) => a - b);
-  console.log(JSON.stringify({ pid: Number(pid), seconds, meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
+  console.log(JSON.stringify({ pid: Number(pid), seconds, macLoad: +loadavg()[0].toFixed(1), meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
 };
 
 const commands = { room: roomBench, latency: latencyModel, stack, web: webRun, "ios-cpu": iosCpu };
