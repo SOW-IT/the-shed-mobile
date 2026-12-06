@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { CLASSED_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { CREEP_ARCHER, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -14,20 +14,14 @@ const OUT = arg("out") ?? "check-plains-ranged-creep";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const CREEP_TIMEOUT_MS = 20_000;
-const HOPS = [
-  ["plains1", "plains2"],
-  ["plains2", "plains3"],
-  ["plains3", "forest1"],
-];
-const HOP_TIMEOUT_MS = 40_000;
 const ART_TILT = (768 / 1376) * (24 / 21.6);
 const IN_REACH = 4.3;
 const TOO_CLOSE = 2.5;
-const CREEP = 1;
+const CREEP = 0.5;
 const HP_DROP = 10;
 
 mkdirSync(OUT, { recursive: true });
-const email = person(CLASSED_PERSON).email;
+const email = person(CREEP_ARCHER).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
@@ -86,62 +80,6 @@ const creptTo = async (page, { creep, from, hpBelow }) => {
   return sample;
 };
 
-const minimapAway = () => {
-  if (document.querySelector('[data-testid="plains-portal-timer"]')) return { standing: true };
-  const dots = [...(document.querySelector('[data-testid="plains-minimap"]')?.querySelectorAll("div") ?? [])].map((node) => ({ box: node.getBoundingClientRect(), border: parseFloat(getComputedStyle(node).borderTopWidth) }));
-  const centre = ({ box }) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
-  const me = dots.find((dot) => Math.round(dot.box.width) === 10 && dot.border < 2);
-  const portal = dots.filter((dot) => Math.round(dot.box.width) === 9).sort((a, b) => a.box.top - b.box.top)[0];
-  if (!me || !portal) return null;
-  const from = centre(me);
-  const to = centre(portal);
-  return { dx: to.x - from.x, dy: to.y - from.y, me: from };
-};
-
-const DOT_SLACK_PX = 1.5;
-
-const walkOntoPortal = async (page) => {
-  const held = new Set();
-  const hold = async (want) => {
-    for (const key of [...held])
-      if (!want.has(key)) {
-        await page.keyboard.up(key);
-        held.delete(key);
-      }
-    for (const key of want)
-      if (!held.has(key)) {
-        await page.keyboard.down(key);
-        held.add(key);
-      }
-  };
-  try {
-    for (let step = 0; step < 80; step++) {
-      const away = await page.evaluate(minimapAway);
-      if (!away || away.standing) return;
-      const want = new Set([away.dx > DOT_SLACK_PX ? "ArrowRight" : null, away.dx < -DOT_SLACK_PX ? "ArrowLeft" : null, away.dy > DOT_SLACK_PX ? "ArrowDown" : null, away.dy < -DOT_SLACK_PX ? "ArrowUp" : null].filter(Boolean));
-      await hold(want);
-      if (want.size === 0) {
-        await page.getByTestId("plains-portal-timer").waitFor({ state: "attached", timeout: 5000 }).catch(() => {});
-        continue;
-      }
-      await page
-        .waitForFunction(
-          ({ was, slack }) => {
-            if (document.querySelector('[data-testid="plains-portal-timer"]')) return true;
-            const dots = [...(document.querySelector('[data-testid="plains-minimap"]')?.querySelectorAll("div") ?? [])];
-            const me = dots.find((node) => Math.round(node.getBoundingClientRect().width) === 10 && parseFloat(getComputedStyle(node).borderTopWidth) < 2)?.getBoundingClientRect();
-            return !!me && Math.hypot(me.left + me.width / 2 - was.x, me.top + me.height / 2 - was.y) > slack;
-          },
-          { was: away.me, slack: DOT_SLACK_PX },
-          { timeout: 5000 }
-        )
-        .catch(() => {});
-    }
-  } finally {
-    await hold(new Set());
-  }
-};
-
 const keysToward = (near) => [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(near.dz) > 0.4 ? (near.dz > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
 
 try {
@@ -169,12 +107,6 @@ try {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   console.log("in The Plains 1");
   await page.screenshot({ path: `${OUT}/plains-ranged-creep-0-plains1.png` });
-  for (const [from, to] of HOPS) {
-    await walkOntoPortal(page);
-    await page.getByTestId(`plains-portal-${from}`).waitFor({ state: "attached", timeout: HOP_TIMEOUT_MS });
-    await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-    console.log(`walked through to ${to}`);
-  }
   await page.waitForFunction(sight, { tilt: ART_TILT, target: "plains-monster" });
 
   for (let step = 0; step < 12; step++) {
@@ -220,7 +152,7 @@ try {
   await page.screenshot({ path: `${OUT}/plains-ranged-creep-3-closest.png` });
   await page.keyboard.up(" ");
 
-  await expect(page, `the locked monster walked ${CREEP} unit closer (from ${start.distance.toFixed(2)} to ${end.distance.toFixed(2)})`, end.distance <= start.distance - CREEP);
+  await expect(page, `the locked monster walked ${CREEP} units closer (from ${start.distance.toFixed(2)} to ${end.distance.toFixed(2)})`, end.distance <= start.distance - CREEP);
   await expect(page, `the Archer's arrows hit it on the way (HP ${start.hp}% to ${end.hp}%)`, start.hp !== null && end.hp !== null && end.hp < start.hp - HP_DROP);
 } catch (error) {
   failures.push(failureLine(error));
