@@ -1,8 +1,8 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { Profile } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
 import { MAX_COPY } from "../../../shared/plainsRoom";
-import { afterStall, CATCH_UP_MS, firstCopy, LINK_QUIET_MS, linkStalled, retryWait, ROOM_QUIET_MS, roomStalled, STALL_MS, withProfiles } from "./roomWire";
+import { afterStall, CATCH_UP_MS, firstCopy, LINK_QUIET_MS, linkStalled, newKnownState, retryWait, ROOM_QUIET_MS, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
 const LOOK = randomLook(() => 0.5);
 const moving = (id: string) => ({ id, x: 1, z: 2, heading: 0, walking: true, level: 1, exp: 0, hp: 50, swingAt: null, guardUntil: 0, lockedOn: null, portalSince: null, dead: false });
@@ -78,4 +78,15 @@ test("after a stall the backlog isn't drawn: the field waits for a state in step
   // A link that stays slow: the field starts again from what it gets.
   expect(afterStall(true, 3000, CATCH_UP_MS - 1)).toBe("wait");
   expect(afterStall(true, 3000, CATCH_UP_MS)).toBe("restart");
+});
+
+describe("putting the room's states back together", () => {
+  const monster = { id: 1, kind: "green-snail" as const, x: 1, z: 2, heading: 0, moving: true, hp: 24, hitAt: 0, bornAt: 0 };
+  test("a state of changes is merged with what came before, and a whole state replaces it", () => {
+    const known = newKnownState();
+    expect(wholeState({ t: "state", d: 1, now: 1, fighters: [], monsters: [monster], events: [] }, known).monsters).toEqual([monster]);
+    expect(wholeState({ t: "state", d: 1, now: 2, fighters: [], monsters: [{ id: 1, x: 3 }], events: [] }, known).monsters).toEqual([{ ...monster, x: 3 }]);
+    expect(wholeState({ t: "state", now: 3, fighters: [], monsters: [monster], events: [] }, known).monsters).toEqual([monster]);
+    expect(known.monsters.size).toBe(0);
+  });
 });

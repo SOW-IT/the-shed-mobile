@@ -57,7 +57,7 @@ import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
-import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
+import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
 export const BANNER_MS = 5000;
@@ -235,6 +235,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let tries = 0;
     let away = AppState.currentState === "background";
     let profiles = new Map<string, Profile>();
+    let known = newKnownState();
     let latestAck: number | null = null;
     let own: Own | null = null;
     let heardAt: number | null = null;
@@ -650,7 +651,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}) });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), delta: true });
         }
       };
       ws.onmessage = (event) => {
@@ -665,6 +666,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (message.t === "welcome") {
           you = message.you;
           wasIn = true;
+          known = newKnownState();
           tries = 0;
           bag = message.bag;
           heldRef.current = message.potions ?? {};
@@ -716,7 +718,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const stalled = linkStalled(freshAt, local);
           const step = afterStall(stalled, lateness, catchingFrom === null ? null : local - catchingFrom);
           if (stalled) catchingFrom ??= local;
-          const fighters = withProfiles(message.fighters, profiles);
+          const whole = wholeState(message, known);
+          const fighters = withProfiles(whole.fighters, profiles);
           const before = snapshots.at(-1);
           if (step === "restart") {
             // Nothing from before the stall is played on: a knockback started from a snail's old place would slide it across.
@@ -736,7 +739,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             ahead = serverAhead(ahead, sample);
             late = keepLate(late, ahead - sample);
             latestAck = message.ack ?? null;
-            snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
+            snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: whole.monsters });
           }
           for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys, localCast)) shotTimes.set(event, time);
           const early = splitEarly(message.events, you, unlanded());
@@ -800,6 +803,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         dim = 0;
         pingsFrom = 0;
         profiles = new Map();
+        known = newKnownState();
         latestAck = null;
         // A leave you asked for (portal, exit, Leave the World) travels on: no reconnect to this map behind it (agy on #764).
         if (done) return;
