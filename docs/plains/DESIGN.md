@@ -1219,9 +1219,9 @@ Daniel, 6 Dec 2026: "for the skills, don't add numbers in the middle that show t
 
 | Time | Icon | Ring border | Halo |
 | --- | --- | --- | --- |
-| 0 ms | opacity 0.35 to 1, scale 1.18 | light gold (`skillReady`, `#FFE08A`), 2.5 pt | a ring the size of the skill ring, light gold, opacity 0.9 |
+| 0 ms | opacity 0.35 to 1, scale 1.18 | a 2.5 pt light gold border (`skillReady`, `#FFE08A`) laid over the ring | a ring the size of the skill ring, light gold, opacity 0.9 |
 | 0 to 150 ms | holds at 1.18 | gold | grows to 1.15x |
-| 150 to 450 ms | eases back to 1 | fades back to `colours.ring`, 1.5 pt | grows to 1.45x and fades out |
+| 150 to 450 ms | eases back to 1 | the gold fades out, leaving the ring's own 1.5 pt `colours.ring` border | grows to 1.45x and fades out |
 
 - **When it flashes**: only when a slot goes from cooling to ready (`flashes`). Not on joining, not when the HUD editor changes the slot's skill, not for an empty slot. A fizzle refund flashes (the skill really is ready again); a reconnect doesn't (`skills.rejoins` in `usePlainsRoom.ts` goes up where the cooldowns are cleared). Every slot and every skill, Beginner or class.
 - **Quieter motion**: the World's Motion setting (`useBatterySaver`: "saver", or "auto" with the system's Reduce Motion) drops the pop and the halo. The fade happens at once, and the border turns gold for 300 ms (`STILL_FLASH_MS`) and back.

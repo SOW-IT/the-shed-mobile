@@ -46,7 +46,7 @@ export const ReadyHalo = ({ flash, still }: { flash: SharedValue<number>; still:
 export const ReadyBorder = ({ flash, still }: { flash: SharedValue<number>; still: boolean }) => {
   const look = useAnimatedStyle(() => {
     const at = still ? stillFlashAt(flash.value) : flashAt(flash.value);
-    return { opacity: at.gold, borderWidth: at.border };
+    return { opacity: at.gold };
   }, [still]);
   return <Reanimated.View pointerEvents="none" style={[styles.border, look]} testID="plains-skill-ready-border" />;
 };
@@ -79,6 +79,7 @@ const styles = StyleSheet.create({
     width: SKILL_RING_SIZE,
     height: SKILL_RING_SIZE,
     borderRadius: SKILL_RING_SIZE / 2,
+    borderWidth: 2.5,
     borderColor: colours.skillReady,
     opacity: 0,
   },
