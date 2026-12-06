@@ -1,7 +1,7 @@
-import type { FieldEvent } from "../../../shared/plains";
+import { STEP_MS, type FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
 
-export const LEAD_MARGIN_MS = 60;
+export const LEAD_MARGIN_MS = 2 * STEP_MS;
 const HOLD_MAX_MS = 150;
 
 export type Unlanded = { sword: boolean; heavy: boolean };
@@ -9,6 +9,8 @@ export type Unlanded = { sword: boolean; heavy: boolean };
 type Split = { shown: FieldEvent[]; held: FieldEvent[]; waits: Unlanded };
 
 export const leadFor = (roundTrip: number) => Math.round(roundTrip + LEAD_MARGIN_MS);
+
+export const leadTrip = (roundTrips: readonly number[], fallback: number) => (roundTrips.length === 0 ? fallback : [...roundTrips].sort((a, b) => a - b)[Math.floor((roundTrips.length * 3) / 4)]);
 
 const holdWith = (events: readonly FieldEvent[], me: string, picked: (event: FieldEvent) => boolean) => {
   const shown: FieldEvent[] = [];
