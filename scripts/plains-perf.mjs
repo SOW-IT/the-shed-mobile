@@ -1,0 +1,407 @@
+#!/usr/bin/env node
+import { execFileSync, spawn } from "node:child_process";
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const USAGE = `node scripts/plains-perf.mjs <command> [options]
+
+  room [--seconds 120]          the real PlainsRoom in Node: bytes a second to each phone, states a second
+                                and step cost, whole states against changes only, 1 and 4 players
+  latency [--samples 200000]    the hit-timing model: share of your basic hits shown on the impact frame,
+                                per class and link, the old lead (median + 60) against the new one
+  stack --port <first> [--web]  a throwaway local stack on <first> and the next four ports: Convex backend
+                                with the sweep seed, the Plains room, and with --web a production web export
+                                served statically. Prints the URLs, stops on Ctrl-C. --tree <dir> runs
+                                another checkout (main, for a before number)
+  web --base <url> [--out dir]  Playwright against a stack's web export: frame rate, script time, React
+                                commits and socket traffic, standing and fighting, with Reduce Motion off and on
+  ios-cpu --process <name>      the CPU share of a simulator app process, sampled every second
+          [--seconds 20]        (the app open in The Plains first, by hand or baguette)
+`;
+
+const args = process.argv.slice(2);
+const command = args[0];
+const option = (name, fallback) => {
+  const index = args.indexOf(`--${name}`);
+  return index === -1 ? fallback : args[index + 1];
+};
+const flag = (name) => args.includes(`--${name}`);
+
+const shared = async (file) => {
+  const { runnerImport } = await import("vite");
+  return (await runnerImport(join(ROOT, file), { configFile: false, logLevel: "silent" })).module;
+};
+
+const roomBench = async () => {
+  const seconds = Number(option("seconds", 120));
+  const { STEP_MS } = await shared("shared/plains.ts");
+  const { CLASS_MIN_APP_VERSION } = await shared("shared/plainsJobs.ts");
+  const { randomLook } = await shared("shared/world.ts");
+  const { PlainsRoom } = await shared("shared/plainsRoom.ts");
+  const look = randomLook(() => 0.5);
+  const run = async (map, players, delta) => {
+    let clock = 1_000_000;
+    const timers = new Map();
+    let nextTimer = 1;
+    const down = new Map();
+    const states = new Map();
+    let up = 0;
+    let upCount = 0;
+    const room = new PlainsRoom(map, {
+      now: () => clock,
+      every: (_ms, fn) => {
+        timers.set(nextTimer, fn);
+        return nextTimer++;
+      },
+      stop: (timer) => timers.delete(timer),
+      send: (conn, message) => {
+        down.set(conn, (down.get(conn) ?? 0) + JSON.stringify(message).length);
+        if (message.t === "state") states.set(conn, (states.get(conn) ?? 0) + 1);
+      },
+      close: () => undefined,
+      verify: async (token) => token.slice(3),
+      join: async (userId) => ({ name: `Bench ${userId}`, look, level: 3, exp: 0, batch: 0, spoils: {} }),
+      save: async (_user, _map, claim) => ({ level: 3, exp: claim.exp, batch: claim.batch, lost: 0, spoils: {} }),
+      seed: () => 7,
+    });
+    const say = async (conn, message) => {
+      const text = JSON.stringify(message);
+      up += text.length;
+      upCount += 1;
+      await room.message(conn, text);
+    };
+    const conns = Array.from({ length: players }, (_, n) => `p${n}`);
+    for (const conn of conns) {
+      room.open(conn);
+      await say(conn, { t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, autoLock: true, delta });
+    }
+    for (let n = 0; n < 4; n++) await Promise.resolve();
+    down.clear();
+    states.clear();
+    up = 0;
+    upCount = 0;
+    let stepMs = 0;
+    const steps = (seconds * 1000) / STEP_MS;
+    for (let s = 0; s < steps; s++) {
+      clock += STEP_MS;
+      if (clock % 1000 === 0)
+        for (const [n, conn] of conns.entries()) {
+          await say(conn, { t: "ping", at: clock, rewind: 150, lead: 210 });
+          const angle = (clock / 1000 + n) * 0.7;
+          await say(conn, { t: "input", stick: { x: Math.round(Math.cos(angle) * 8) / 8, z: Math.round(Math.sin(angle) * 8) / 8 }, attack: true, rewind: 150, lead: 210, at: clock });
+        }
+      const started = performance.now();
+      for (const fn of [...timers.values()]) fn();
+      stepMs += performance.now() - started;
+    }
+    const perPhone = conns.reduce((sum, conn) => sum + (down.get(conn) ?? 0), 0) / players / seconds;
+    return { map, players, delta, downBytesPerSec: Math.round(perPhone), statesPerSec: +((states.get("p0") ?? 0) / seconds).toFixed(1), upMsgsPerSec: +(upCount / players / seconds).toFixed(2), upBytesPerSec: Math.round(up / players / seconds), stepUs: Math.round((stepMs / steps) * 1000) };
+  };
+  const rows = [];
+  for (const [map, players] of [["plains1", 1], ["plains1", 4], ["forest1", 4]]) for (const delta of [false, true]) rows.push(await run(map, players, delta));
+  console.table(rows);
+};
+
+const latencyModel = async () => {
+  const samples = Number(option("samples", 200_000));
+  const { STEP_MS, MAX_LEAD_MS, hitAtMs } = await shared("shared/plains.ts");
+  const { JOBS } = await shared("shared/plainsJobs.ts");
+  const HOLD_MS = 150;
+  const FRAME_MS = 16;
+  let seed = 12345;
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const way = (link) => link.base + (random() * 2 - 1) * link.jitter + (random() < link.spike ? 300 : 0);
+  const sorted = (trips) => [...trips].sort((a, b) => a - b);
+  const leads = {
+    "median + 60 (main)": (trips) => sorted(trips)[2] + 60,
+    "4th of 5 + 100, under the rewind (this PR)": (trips) => Math.min(sorted(trips)[3] + 100, sorted(trips)[2] + 100),
+  };
+  const links = [
+    { name: "25 ms each way, +-8", base: 25, jitter: 8, spike: 0 },
+    { name: "50 ms each way, +-17", base: 50, jitter: 17, spike: 0 },
+    { name: "100 ms each way, +-33, 4% +300", base: 100, jitter: 33, spike: 0.04 },
+    { name: "150 ms each way, +-50, 4% +300", base: 150, jitter: 50, spike: 0.04 },
+  ];
+  const rows = [];
+  for (const job of [undefined, ...Object.keys(JOBS)]) {
+    const hitAt = hitAtMs(job);
+    for (const link of links)
+      for (const [name, lead] of Object.entries(leads)) {
+        let on = 0;
+        let early = 0;
+        for (let n = 0; n < samples; n++) {
+          const trips = Array.from({ length: 5 }, () => way(link) + way(link));
+          const asked = Math.max(0, Math.min(MAX_LEAD_MS, Math.round(lead(trips))));
+          const phase = random() * STEP_MS;
+          const heard = Math.ceil((way(link) - phase) / STEP_MS) * STEP_MS + phase;
+          const landed = heard + Math.max(0, Math.ceil((hitAt - asked) / STEP_MS)) * STEP_MS;
+          const shown = landed + way(link);
+          if (shown < hitAt - HOLD_MS) early++;
+          else if (shown <= hitAt + FRAME_MS) on++;
+        }
+        rows.push({ class: job ?? "beginner", hitAt, link: link.name, lead: name, onImpactFrame: `${((100 * on) / samples).toFixed(1)}%`, shownEarly: `${((100 * early) / samples).toFixed(1)}%` });
+      }
+  }
+  console.table(rows);
+};
+
+const children = [];
+const stopAll = () => {
+  for (const child of children.reverse()) if (child.exitCode === null) child.kill("SIGTERM");
+};
+const startChild = (name, cmd, rest, options) => {
+  const child = spawn(cmd, rest, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+  const log = [];
+  child.stdout.on("data", (chunk) => log.push(String(chunk)));
+  child.stderr.on("data", (chunk) => log.push(String(chunk)));
+  child.on("exit", (code) => {
+    if (code) console.error(`${name} exited ${code}:\n${log.join("").slice(-2000)}`);
+  });
+  children.push(child);
+  console.log(`${name}: pid ${child.pid}`);
+  return child;
+};
+const waitFor = async (what, ok, ms) => {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if (await ok().catch(() => false)) return;
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  throw new Error(`${what} didn't come up in ${ms / 1000} s`);
+};
+const sh = (cmd, rest, options = {}) => execFileSync(cmd, rest, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...options }).trim();
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ttf": "font/ttf", ".ico": "image/x-icon", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
+const serveStatic = (dir, port) =>
+  createServer((request, response) => {
+    const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
+    const tries = [join(dir, path), join(dir, `${path}.html`), join(dir, path, "index.html"), join(dir, "index.html")];
+    const file = tries.find((candidate) => candidate.startsWith(dir) && existsSync(candidate) && statSync(candidate).isFile());
+    if (!file) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
+    createReadStream(file).pipe(response);
+  }).listen(port, "127.0.0.1");
+
+const stack = async () => {
+  const first = Number(option("port"));
+  if (!first) throw new Error("--port <first> is required");
+  const tree = resolve(option("tree", ROOT));
+  const ports = { convex: first, site: first + 1, room: first + 2, inspector: first + 3, web: first + 4 };
+  const work = join(ROOT, ".verify", `plains-perf-${first}`);
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(join(work, "convex/storage"), { recursive: true });
+  process.on("SIGINT", () => {
+    stopAll();
+    process.exit(0);
+  });
+  process.on("SIGTERM", () => {
+    stopAll();
+    process.exit(0);
+  });
+  const instance = { name: "theshed-plains-perf", secret: "0".repeat(64) };
+  const builds = readdirSync(join(homedir(), ".cache/convex/binaries")).filter((name) => name.startsWith("precompiled-")).sort();
+  const binary = join(homedir(), ".cache/convex/binaries", builds.at(-1), "convex-local-backend");
+  const adminKey = sh(binary, ["keygen", "admin-key", "--instance-name", instance.name, "--instance-secret", instance.secret]);
+  startChild("convex", binary, ["--port", String(ports.convex), "--site-proxy-port", String(ports.site), "--instance-name", instance.name, "--instance-secret", instance.secret, "--local-storage", join(work, "convex/storage"), "--disable-beacon", join(work, "convex/db.sqlite3")], {});
+  await waitFor("Convex backend", async () => (await fetch(`http://127.0.0.1:${ports.convex}/version`)).ok, 60_000);
+  const envFile = join(work, "convex/env");
+  writeFileSync(envFile, `CONVEX_SELF_HOSTED_URL=http://127.0.0.1:${ports.convex}\nCONVEX_SELF_HOSTED_ADMIN_KEY=${adminKey}\n`);
+  const envLocal = join(tree, ".env.local");
+  const envLocalBefore = existsSync(envLocal) ? readFileSync(envLocal) : null;
+  try {
+    sh("npx", ["convex", "dev", "--env-file", envFile, "--once", "--typecheck", "disable", "--codegen", "disable"], { cwd: tree });
+  } finally {
+    if (envLocalBefore) writeFileSync(envLocal, envLocalBefore);
+    else rmSync(envLocal, { force: true });
+  }
+  sh("node", [join(tree, "scripts/generate-auth-keys.mjs")], { cwd: join(work, "convex") });
+  const roomSecret = "plains-perf-room-secret";
+  const settings = {
+    JWT_PRIVATE_KEY: readFileSync(join(work, "convex/jwt_private_key.tmp"), "utf8").trim(),
+    JWKS: readFileSync(join(work, "convex/jwks.tmp"), "utf8").trim(),
+    SITE_URL: `http://127.0.0.1:${ports.site}`,
+    E2E_AUTH_ENABLED: "true",
+    E2E_AUTH_SECRET: "sweep-only-secret",
+    PLAINS_SERVER_SECRET: roomSecret,
+  };
+  for (const [key, value] of Object.entries(settings)) {
+    const valueFile = join(work, `convex/${key}.value`);
+    writeFileSync(valueFile, value);
+    sh("npx", ["convex", "env", "set", key, "--from-file", valueFile, "--env-file", envFile], { cwd: tree });
+  }
+  sh("node", [join(tree, "scripts/sweep-seed.mjs")], { cwd: tree, env: { ...process.env, CONVEX_ENV_FILE: envFile, SWEEP_SEED_OUT: join(work, "sweep-seed.json") } });
+  startChild("room", "npx", ["--yes", "wrangler@4.164.0", "dev", "--ip", "127.0.0.1", "--port", String(ports.room), "--inspector-port", String(ports.inspector), "--persist-to", join(work, "room"), "--var", `CONVEX_SITE_URL:http://127.0.0.1:${ports.site}`, "--var", `PLAINS_SERVER_SECRET:${roomSecret}`], { cwd: join(tree, "plains-server") });
+  await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${ports.room}/`)), 120_000);
+  const appEnv = { EXPO_PUBLIC_CONVEX_URL: `http://127.0.0.1:${ports.convex}`, EXPO_PUBLIC_CONVEX_SITE_URL: `http://127.0.0.1:${ports.site}`, EXPO_PUBLIC_PLAINS_ROOM_URL: `ws://127.0.0.1:${ports.room}`, EXPO_PUBLIC_E2E: "1" };
+  writeFileSync(join(work, "app.env"), Object.entries(appEnv).map(([key, value]) => `${key}=${value}`).join("\n") + "\n");
+  if (flag("web")) {
+    mkdirSync(join(work, "tmp"), { recursive: true });
+    sh("npx", ["expo", "export", "--platform", "web", "--output-dir", join(work, "web"), "--clear"], { cwd: tree, env: { ...process.env, ...appEnv, CI: "1", TMPDIR: join(work, "tmp") } });
+    serveStatic(join(work, "web"), ports.web);
+    console.log(`web export: http://127.0.0.1:${ports.web}`);
+  }
+  console.log(`Convex http://127.0.0.1:${ports.convex}, room ws://127.0.0.1:${ports.room}; the app's env is in ${join(work, "app.env")}. Ctrl-C stops.`);
+  await new Promise(() => undefined);
+};
+
+const webRun = async () => {
+  const base = option("base")?.replace(/\/+$/, "");
+  if (!base) throw new Error("--base <url> is required");
+  const out = option("out", join(ROOT, ".verify/plains-perf-web"));
+  const seconds = Number(option("seconds", 20));
+  mkdirSync(out, { recursive: true });
+  const { chromium } = await import("playwright");
+  const { PINNED } = await import("./lib/pinnedBrowser.mjs");
+  const { CREEP_ARCHER, person } = await import("./lib/sweepSeedData.mjs");
+  const email = person(CREEP_ARCHER).email;
+  const hook = () => {
+    window.__commits = 0;
+    window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+      supportsFiber: true,
+      renderers: new Map(),
+      inject(renderer) {
+        this.renderers.set(this.renderers.size + 1, renderer);
+        return this.renderers.size;
+      },
+      onCommitFiberRoot() {
+        window.__commits += 1;
+      },
+      onCommitFiberUnmount() {},
+      onPostCommitFiberRoot() {},
+      checkDCE() {},
+    };
+    window.__deltas = [];
+    let last = null;
+    const tick = (t) => {
+      if (last !== null) window.__deltas.push(t - last);
+      last = t;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  const results = {};
+  const browser = await chromium.launch();
+  try {
+    for (const motion of ["no-preference", "reduce"]) {
+      const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: motion });
+      await context.addInitScript(hook);
+      const page = await context.newPage();
+      page.setDefaultTimeout(60_000);
+      const wire = { down: 0, downBytes: 0, up: 0, upBytes: 0 };
+      const size = (frame) => (typeof frame.payload === "string" ? Buffer.byteLength(frame.payload) : frame.payload.length);
+      page.on("websocket", (socket) => {
+        if (!socket.url().includes("/rooms/")) return;
+        socket.on("framereceived", (frame) => {
+          wire.down += 1;
+          wire.downBytes += size(frame);
+        });
+        socket.on("framesent", (frame) => {
+          wire.up += 1;
+          wire.upBytes += size(frame);
+        });
+      });
+      await page.goto(`${base}/e2e-auth?email=${encodeURIComponent(email)}&secret=sweep-only-secret`);
+      await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+      await page.goto(`${base}/world`);
+      await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+      if ((await page.getByTestId("plains-me").count()) > 0) {
+        await page.getByTestId("plains-leave").click();
+        await page.getByTestId("plains-leave-garden").click();
+        await page.getByTestId("world-me").waitFor({ state: "attached" });
+      }
+      if ((await page.getByTestId("world-map-open").count()) > 0) await page.getByTestId("world-map-open").click();
+      else {
+        await page.getByTestId("world-title").click();
+        await page.getByTestId("world-menu").waitFor();
+        await page.getByTestId("world-menu-world-map").click();
+      }
+      await page.getByTestId("world-map-spot-plains1").click();
+      await page.getByTestId("teleport-yes").click();
+      await page.getByTestId("plains-me").waitFor({ state: "attached" });
+      await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+      await page.keyboard.down("ArrowRight");
+      await page.waitForTimeout(2500);
+      await page.keyboard.up("ArrowRight");
+      await page.waitForTimeout(2000);
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Performance.enable");
+      const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
+      const measure = async (name, act) => {
+        const before = await metrics();
+        await page.evaluate(() => {
+          window.__commits = 0;
+          window.__deltas = [];
+        });
+        const wireBefore = { ...wire };
+        await act();
+        const after = await metrics();
+        const { commits, deltas } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas }));
+        const frames = [...deltas].sort((a, b) => a - b);
+        const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
+        results[`${motion}/${name}`] = {
+          fps: +(deltas.length / seconds).toFixed(1),
+          frameP95Ms: +frames[Math.floor(frames.length * 0.95)].toFixed(1),
+          framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
+          commitsPerSec: +(commits / seconds).toFixed(1),
+          scriptMsPerSec: per("ScriptDuration"),
+          taskMsPerSec: per("TaskDuration"),
+          downBytesPerSec: Math.round((wire.downBytes - wireBefore.downBytes) / seconds),
+          downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
+          upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
+          upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
+        };
+        console.log(motion, name, JSON.stringify(results[`${motion}/${name}`]));
+      };
+      await measure("standing", () => page.waitForTimeout(seconds * 1000));
+      await measure("fighting", async () => {
+        await page.keyboard.down(" ");
+        await page.waitForTimeout(seconds * 1000);
+        await page.keyboard.up(" ");
+      });
+      await page.screenshot({ path: join(out, `plains-perf-${motion}.png`) });
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  writeFileSync(join(out, "perf.json"), JSON.stringify(results, null, 1));
+  console.log(`written ${join(out, "perf.json")}`);
+};
+
+const iosCpu = async () => {
+  const name = option("process");
+  if (!name) throw new Error("--process <name> is required");
+  const seconds = Number(option("seconds", 20));
+  const pid = sh("pgrep", ["-n", "-f", name]);
+  const cpuSeconds = () => sh("ps", ["-o", "time=", "-p", pid]).split(":").reduce((total, part) => total * 60 + Number(part), 0);
+  const readings = [];
+  let last = cpuSeconds();
+  for (let n = 0; n < seconds; n++) {
+    await new Promise((done) => setTimeout(done, 1000));
+    const now = cpuSeconds();
+    readings.push(+(100 * (now - last)).toFixed(1));
+    last = now;
+  }
+  const sorted = [...readings].sort((a, b) => a - b);
+  console.log(JSON.stringify({ pid: Number(pid), seconds, meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
+};
+
+const commands = { room: roomBench, latency: latencyModel, stack, web: webRun, "ios-cpu": iosCpu };
+if (!commands[command]) {
+  console.log(USAGE);
+  process.exit(command ? 64 : 0);
+}
+try {
+  await commands[command]();
+} catch (error) {
+  stopAll();
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
