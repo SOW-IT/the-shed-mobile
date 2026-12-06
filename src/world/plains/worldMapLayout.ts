@@ -1,0 +1,49 @@
+import type { PlainsMap } from "@shared/plains";
+
+export type MapPlace = "garden" | PlainsMap;
+type At = { x: number; y: number };
+type Region = { title: string; from: number; to: number; top?: number; ground: "forest" | "beach" | null };
+
+const TOP_ROW = 62;
+const MIDDLE_ROW = 140;
+const BRANCH_ROW = 228;
+
+export const HEIGHT = 278;
+export const SPOTS: Record<MapPlace, At> = {
+  garden: { x: 52, y: (TOP_ROW + MIDDLE_ROW) / 2 },
+  plains1: { x: 112, y: TOP_ROW },
+  plains2: { x: 182, y: MIDDLE_ROW },
+  plains3: { x: 252, y: TOP_ROW },
+  forest1: { x: 322, y: MIDDLE_ROW },
+  forest2: { x: 392, y: TOP_ROW },
+  forest3: { x: 462, y: MIDDLE_ROW },
+  beach1: { x: 252, y: BRANCH_ROW },
+  beach2: { x: 362, y: BRANCH_ROW },
+};
+export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
+  ["garden", "plains1"],
+  ["plains1", "plains2"],
+  ["plains2", "plains3"],
+  ["plains3", "forest1"],
+  ["forest1", "forest2"],
+  ["forest2", "forest3"],
+  ["plains3", "beach1"],
+  ["beach1", "beach2"],
+];
+export const REGIONS: readonly Region[] = [
+  { title: "The Plains", from: 0, to: 287, ground: null },
+  { title: "The Forest", from: 287, to: 520, ground: "forest" },
+  { title: "The Beach", from: 200, to: 420, top: 196, ground: "beach" },
+];
+export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));
+export const REGION_TITLE_DROP = 8;
+
+export const SPOT_HALF_WIDTH = 45;
+export const SPOT_ABOVE = 40;
+export const SPOT_BELOW = 48;
+
+export const regionOf = (place: MapPlace): Region | undefined => {
+  const at = SPOTS[place];
+  const inside = REGIONS.filter((region) => at.x >= region.from && at.x <= region.to && (region.top === undefined || at.y >= region.top));
+  return inside[inside.length - 1];
+};

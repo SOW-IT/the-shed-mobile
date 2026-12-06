@@ -29,8 +29,10 @@ const bestSword = (level: number): Sword => {
   return fits.reduce((best, s) => (s.min + s.max > best.min + best.max ? s : best));
 };
 
-// You hunt on the highest map you may enter, its spawn list in order (two of the first kind for each of the second).
-const mapFor = (level: number): PlainsMap => PLAINS_MAPS.filter((map) => levelToEnter(map) <= level).reduce((a, b) => (levelToEnter(b) >= levelToEnter(a) ? b : a));
+const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2"];
+const MAIN_ROAD = PLAINS_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
+// You hunt on the highest map of the main road you may enter, its spawn list in order (two of the first kind for each of the second).
+const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => levelToEnter(map) <= level).reduce((a, b) => (levelToEnter(b) >= levelToEnter(a) ? b : a));
 
 const killMs = (level: number, kind: MonsterKind) => {
   const { min, max } = swordDamage(level, bestSword(level).id);
@@ -39,8 +41,8 @@ const killMs = (level: number, kind: MonsterKind) => {
 };
 
 /** Minutes to go from `level` to the next, hunting only, never faster than the map's kill cap. */
-const minutesAt = (level: number) => {
-  const map = PLAINS[mapFor(level)];
+const minutesAt = (level: number, on: PlainsMap = mapFor(level)) => {
+  const map = PLAINS[on];
   const ms = Math.max(
     map.monsters.reduce((sum, kind) => sum + killMs(level, kind), 0),
     (map.monsters.length * 60_000) / map.maxKillsPerMinute,
@@ -87,5 +89,18 @@ describe("the levelling pace, hunting on the right map", () => {
     const perLevel = forest.reduce((a, b) => a * b, 1) ** (1 / forest.length);
     expect(perLevel).toBeGreaterThan(1.04);
     expect(perLevel).toBeLessThan(1.08);
+  });
+
+  test("a branch map keeps the main road's pace: each of its levels within 15% of the main road's, none quicker than the one before (the Beach, Q81)", () => {
+    for (const map of BRANCH_MAPS) {
+      const [low, high] = PLAINS[map].recommended;
+      for (let level = low; level <= (high ?? low); level++) {
+        const branch = minutesAt(level, map);
+        expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeGreaterThan(0.85);
+        expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeLessThan(1.15);
+        if (level > low) expect(branch, `${map} Lv. ${level}`).toBeGreaterThanOrEqual(minutesAt(level - 1, map));
+      }
+    }
+    expect(minutesAt(15, "beach2")).toBeGreaterThan(minutesAt(14, "beach1"));
   });
 });

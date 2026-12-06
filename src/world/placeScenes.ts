@@ -748,6 +748,8 @@ const BUILDERS: Record<Place, (cam: Camera, inside: HomeLook, yard: Yard) => Sce
   forest1: buildGarden,
   forest2: buildGarden,
   forest3: buildGarden,
+  beach1: buildGarden,
+  beach2: buildGarden,
   home: buildHome,
   backyard: (cam, _inside, yard) => buildBackyard(cam, yard),
 };

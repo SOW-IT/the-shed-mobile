@@ -781,6 +781,31 @@ describe("The Plains 2 and 3", () => {
     expect(await anna.mutation(api.world.travel, { to: "forest3", teleport: true })).toMatchObject({ ok: true, place: "forest3" });
   });
 
+  test("The Plains 3's branch gate walks to The Beach 1 at any level; the World map takes you there from Lv. 13 and to The Beach 2 from Lv. 15", async () => {
+    const { t, anna } = await inThePlains();
+    await reachLevel(t, ANNA, 6);
+    expect(await anna.mutation(api.world.travel, { to: "plains3", teleport: true })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "beach1" })).toMatchObject({ ok: true, place: "beach1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "beach2" })).toMatchObject({ ok: true, place: "beach2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "beach1" })).toMatchObject({ ok: true, place: "beach1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    await reachLevel(t, ANNA, 12);
+    await expect(anna.mutation(api.world.travel, { to: "beach1", teleport: true })).rejects.toThrow("Reach Lv. 13 to go to The Beach 1.");
+    await reachLevel(t, ANNA, 13);
+    expect(await anna.mutation(api.world.travel, { to: "beach1", teleport: true })).toMatchObject({ ok: true, place: "beach1" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "beach2", teleport: true })).rejects.toThrow("Reach Lv. 15 to go to The Beach 2.");
+    await reachLevel(t, ANNA, 15);
+    expect(await anna.mutation(api.world.travel, { to: "beach2", teleport: true })).toMatchObject({ ok: true, place: "beach2" });
+  });
+
   test("a trip no pad joins is a teleport even when an older app doesn't say so, and a teleport goes to any field map", async () => {
     const { t, anna } = await inThePlains();
     expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
@@ -933,6 +958,21 @@ describe("quests", () => {
     later(60_000);
     await save({ map: "plains2", batch: 1, exp: 23, kills: 4, killsBy: { "blue-snail": 3, "red-snail": 1 }, spoils: {}, died: false });
     expect((await anna.query(api.plains.mine, {}))?.quests["feeling-blue"]).toMatchObject({ kills: 3 });
+  });
+
+  test("Pinch and oink in The Beach 1 counts crabs and pigs, not lobsters, and pays 25 coins and its quest EXP at the signpost", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await reachLevel(t, ANNA, 13);
+    expect(await anna.mutation(api.world.travel, { to: "beach1", teleport: true })).toMatchObject({ ok: true, place: "beach1" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "pinch-and-oink" });
+    later(60_000);
+    await save({ map: "beach1", batch: 1, exp: 300, kills: 16, killsBy: { crab: 10, pig: 5, lobster: 1 }, spoils: { "crab-claw": 1 }, died: false });
+    expect((await anna.query(api.plains.mine, {}))?.quests["pinch-and-oink"]).toMatchObject({ killsBy: { crab: 10, pig: 5 } });
+    const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
+    const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
+    expect(claimed).toMatchObject({ coins: 25, expGained: questExp("pinch-and-oink") });
+    expect(questExp("pinch-and-oink")).toBe(1346);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 25);
   });
 
   test("a quest is taken only in its own map: not from the Garden, and not from another map", async () => {
