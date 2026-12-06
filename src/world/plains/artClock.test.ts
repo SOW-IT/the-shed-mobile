@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import type { SeenFighter } from "@shared/plainsRoom";
-import { randomLook } from "@shared/world";
+import type { SeenFighter } from "../../../shared/plainsRoom";
+import { randomLook } from "../../../shared/world";
 import { artClock, BLINK_MS } from "./artClock";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
