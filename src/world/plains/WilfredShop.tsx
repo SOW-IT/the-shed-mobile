@@ -12,14 +12,14 @@ import { JOBS } from "@shared/plainsJobs";
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
-import { packsThatFit, POTION_CARRY_MAX, POTION_IDS, POTION_PACK, POTIONS, potionsOf, type PotionId } from "@shared/plainsPotions";
+import { PACK_PRICE, packsThatFit, POTION_CARRY_MAX, POTION_IDS, POTIONS, potionsOf, type PotionId } from "@shared/plainsPotions";
 import { PotionIcon } from "./PotionIcon";
 import { TapBox } from "./TapBox";
 
 
 type WilfredTab = "swords" | "armour" | "potions" | "sell";
 
-const BUY_PACKS = [1, 10] as const;
+const BUY_PACKS = [1, 5] as const;
 const EFFECT_TEXT = { hp: "HP", mp: "MP" } as const;
 
 const Price = ({ amount }: { amount: number }) => (
@@ -76,8 +76,8 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   if (tab === "potions") {
     const held = potionsOf(mine?.potions);
     const buyButton = (id: PotionId, packs: number) => {
-      const count = packs * POTION_PACK;
-      const cost = POTIONS[id].packPrice * packs;
+      const count = packs * POTIONS[id].pack;
+      const cost = PACK_PRICE * packs;
       const blocked = working || packs > packsThatFit(held, id) || balance < cost;
       return (
         <TapBox
@@ -111,7 +111,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                     <Text style={styles.name} numberOfLines={1}>
                       {spec.name}
                     </Text>
-                    <Text style={styles.detail} numberOfLines={1}>{`Heals ${spec.amount} ${EFFECT_TEXT[spec.restores]}`}</Text>
+                    <Text style={styles.detail} numberOfLines={1}>{`Heals ${spec.amount} ${EFFECT_TEXT[spec.restores]}, ${spec.pack} for ${PACK_PRICE} coin`}</Text>
                     <Text style={styles.detail} numberOfLines={1} testID={`wilfred-held-${id}`}>{`You have ${held[id] ?? 0} / ${POTION_CARRY_MAX}`}</Text>
                   </View>
                   {BUY_PACKS.map((packs) => buyButton(id, packs))}

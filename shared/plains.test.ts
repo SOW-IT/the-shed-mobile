@@ -1161,6 +1161,40 @@ describe("potions", () => {
     expect(ofKind(run(other.field, STEP_MS), "drink")).toHaveLength(0);
   });
 
+  test("a greater potion heals 75 and a mega potion 150, never past your most, each counting down its own kind", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 20, exp: 0 }, { x: 0, z: 0 }, T0, undefined, { "greater-potion": 4, "mega-potion": 2 }));
+    only(field, { x: 10, z: 8 });
+    const me = field.fighters.me;
+    me.hp = 40;
+    askDrink(field, "me", "greater-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "greater-potion", healed: 75, left: 3 }]);
+    expect(me.hp).toBe(115);
+    run(field, DRINK_GAP_MS);
+    me.hp = maxHp(20) - 80;
+    askDrink(field, "me", "mega-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "mega-potion", healed: 80, left: 1 }]);
+    expect(me.hp).toBe(maxHp(20));
+    expect(me.potions).toEqual({ "greater-potion": 3, "mega-potion": 1 });
+  });
+
+  test("the half second between drinks holds across kinds", () => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 20, exp: 0 }, { x: 0, z: 0 }, T0, undefined, { "red-potion": 2, "mega-potion": 2 }));
+    only(field, { x: 10, z: 8 });
+    const me = field.fighters.me;
+    me.hp = 10;
+    askDrink(field, "me", "red-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(1);
+    askDrink(field, "me", "mega-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toHaveLength(0);
+    expect(me.hp).toBe(40);
+    expect(me.potions).toEqual({ "red-potion": 1, "mega-potion": 2 });
+    run(field, DRINK_GAP_MS);
+    askDrink(field, "me", "mega-potion");
+    expect(ofKind(run(field, STEP_MS), "drink")).toEqual([{ kind: "drink", fighter: "me", potion: "mega-potion", healed: 150, left: 1 }]);
+  });
+
   test("a blue potion does nothing until there is MP", () => {
     const field = newField("plains1", T0, 7);
     addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0, undefined, { "blue-potion": 4 }));
@@ -1182,6 +1216,8 @@ describe("potions", () => {
   test("potions drunk go in the next save, and alone they wait for the checkpoint", () => {
     const drank = pendingAfter(NOTHING_PENDING, [{ kind: "drink", fighter: "me", potion: "red-potion", healed: 50, left: 4 }, { kind: "drink", fighter: "b", potion: "red-potion", healed: 50, left: 4 }], "me");
     expect(drank.potions).toEqual({ "red-potion": 1 });
+    const mixed = pendingAfter(drank, [{ kind: "drink", fighter: "me", potion: "greater-potion", healed: 75, left: 3 }, { kind: "drink", fighter: "me", potion: "mega-potion", healed: 150, left: 1 }, { kind: "drink", fighter: "me", potion: "greater-potion", healed: 75, left: 2 }], "me");
+    expect(mixed.potions).toEqual({ "red-potion": 1, "greater-potion": 2, "mega-potion": 1 });
     expect(saveDue(drank, T0, T0 + CHECKPOINT_MS - 1)).toBe(false);
     expect(saveDue(drank, T0, T0 + CHECKPOINT_MS)).toBe(true);
   });

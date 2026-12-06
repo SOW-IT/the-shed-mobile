@@ -11,7 +11,7 @@ import { SPOIL_ART } from "./plainsArt";
 import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
-import { POTION_IDS, POTIONS, potionsOf, type Potions } from "@shared/plainsPotions";
+import { POTION_IDS, POTIONS, potionsOf, slotPotionOf, type PotionId, type Potions } from "@shared/plainsPotions";
 import { PotionIcon } from "./PotionIcon";
 import { TapBox } from "./TapBox";
 import { NO_LOOT, withLoot, type Loot } from "./unsavedLoot";
@@ -22,7 +22,7 @@ const WILFRED_FIRST = WILFRED.name.split(" ")[0];
 
 export const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet", body: "Body armour" };
 
-type Mine = { level: number; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; equipped?: { sword: string; helmet: string | null; body: string | null }; job?: Job };
+type Mine = { level: number; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; potionSlot?: string; equipped?: { sword: string; helmet: string | null; body: string | null }; job?: Job };
 
 export const fieldsOf = (mine: Mine | null | undefined) => {
   const level = mine?.level ?? 1;
@@ -50,6 +50,12 @@ export const useEquip = () => {
   };
   return { send, busy, error, clear };
 };
+
+const useChoosePotion = () =>
+  useMutation(api.plains.choosePotion).withOptimisticUpdate((store, { potion }) => {
+    const mine = store.getQuery(api.plains.mine, {});
+    if (mine) store.setQuery(api.plains.mine, {}, { ...mine, potionSlot: potion });
+  });
 
 const Stats = ({ level, worn, hp, job }: { level: number; worn: Equipped; hp: number; job?: Job }) => {
   const damage = swordDamage(level, worn.sword);
@@ -82,7 +88,15 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
   const spoils = Object.entries(withLoot(mine?.spoils, unsaved.spoils)).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
   const locked = readOnly || inMap;
   const held = potionsNow ?? potionsOf(mine?.potions);
-  const potions = POTION_IDS.filter((id) => (held[id] ?? 0) > 0);
+  const slotPotion = slotPotionOf(mine?.potionSlot);
+  const holdsAny = POTION_IDS.some((id) => (held[id] ?? 0) > 0);
+  const potions = POTION_IDS.filter((id) => (held[id] ?? 0) > 0 || (holdsAny && id === slotPotion));
+  const choosePotion = useChoosePotion();
+  const [potionError, setPotionError] = useState<string | null>(null);
+  const putInSlot = (id: PotionId) => {
+    setPotionError(null);
+    choosePotion({ potion: id }).catch((e: unknown) => setPotionError(e instanceof ConvexError ? String(e.data) : "That didn't go through."));
+  };
   return (
     <View style={styles.body} testID="fields-bag">
       <Stats level={level} worn={worn} hp={hpInMap ?? restingHp} job={job} />
@@ -110,17 +124,47 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
       {potions.length === 0 ? (
         <Text style={styles.empty}>{`No potions. ${WILFRED_FIRST} sells them in the Garden.`}</Text>
       ) : (
-        <View style={styles.spoils}>
-          {potions.map((id) => (
-            <View key={id} style={styles.spoil} accessible accessibilityLabel={`${POTIONS[id].name}, ${held[id] ?? 0}`} testID={`fields-potion-${id}`}>
-              <PotionIcon potion={id} size={28} />
-              <Text style={styles.name} numberOfLines={1}>
-                {POTIONS[id].name}
-              </Text>
-              <Text style={styles.count}>×{held[id] ?? 0}</Text>
-            </View>
-          ))}
-        </View>
+        <>
+          {readOnly ? null : <Text style={styles.note}>Tap a potion to put it in your potion slot.</Text>}
+          <View style={styles.spoils}>
+            {potions.map((id) => {
+              const inSlot = id === slotPotion;
+              const count = held[id] ?? 0;
+              const body = (
+                <>
+                  <PotionIcon potion={id} size={28} />
+                  <Text style={styles.name} numberOfLines={1}>
+                    {POTIONS[id].name}
+                  </Text>
+                  <Text style={styles.count}>×{count}</Text>
+                  {inSlot ? (
+                    <Text style={styles.inSlot} testID={`fields-potion-${id}-in-slot`}>
+                      In slot
+                    </Text>
+                  ) : null}
+                </>
+              );
+              return readOnly ? (
+                <View key={id} style={[styles.potion, inSlot && styles.potionOn]} accessible accessibilityLabel={`${POTIONS[id].name}, ${count}`} testID={`fields-potion-${id}`}>
+                  {body}
+                </View>
+              ) : (
+                <TapBox
+                  key={id}
+                  onPress={() => putInSlot(id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: inSlot }}
+                  accessibilityLabel={`${POTIONS[id].name}, ${count}, heals ${POTIONS[id].amount}${inSlot ? ", in your potion slot" : ", put it in your potion slot"}`}
+                  testID={`fields-potion-${id}`}
+                  look={[styles.potion, inSlot && styles.potionOn]}
+                >
+                  {body}
+                </TapBox>
+              );
+            })}
+          </View>
+          {potionError ? <Text style={styles.error}>{potionError}</Text> : null}
+        </>
       )}
       <Text style={styles.section} accessibilityRole="header">
         Gear
@@ -192,6 +236,9 @@ const styles = StyleSheet.create({
   note: { color: glass.muted, fontSize: 12.5, fontWeight: "600" },
   spoils: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   spoil: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row },
+  potion: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, backgroundColor: glass.row, borderWidth: 2, borderColor: "transparent" },
+  potionOn: { borderColor: gold.light },
+  inSlot: { color: gold.light, fontWeight: "800", fontSize: 11 },
   shell: { width: 30, height: 26 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row, borderWidth: 2, borderColor: "transparent" },
   rowOn: { borderColor: gold.light },

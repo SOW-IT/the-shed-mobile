@@ -90,7 +90,7 @@ export type Effect =
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
-  | { id: number; kind: "heal"; fighter: string; amount: number; at: number }
+  | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }

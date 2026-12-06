@@ -619,6 +619,7 @@ export default defineSchema({
     gear: v.optional(v.record(v.string(), v.number())),
     equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
     potions: v.optional(v.record(v.string(), v.number())),
+    potionSlot: v.optional(v.string()),
     hp: v.optional(v.number()),
     restSince: v.optional(v.number()),
     visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),

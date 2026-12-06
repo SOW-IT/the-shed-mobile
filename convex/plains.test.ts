@@ -372,6 +372,36 @@ describe("potions drunk in a map", () => {
     await save(claim(3, { exp: 2, kills: 1 }));
     expect((await profileRow(t))?.potions).toEqual({});
   });
+
+  test("each kind comes off its own count", async () => {
+    const { t, save } = await inThePlains();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 30, creditAt: Date.now(), savedAt: 0, potions: { "red-potion": 10, "greater-potion": 4, "mega-potion": 2 } });
+    });
+    await save({ ...claim(1), potions: { "greater-potion": 2, "mega-potion": 1 } });
+    expect((await profileRow(t))?.potions).toEqual({ "red-potion": 10, "greater-potion": 2, "mega-potion": 1 });
+  });
+});
+
+describe("the potion slot", () => {
+  test("saves the HP potion the player chose, and mine shows it", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    expect((await anna.query(api.plains.mine, {}))?.potionSlot).toBeUndefined();
+    expect(await anna.mutation(api.plains.choosePotion, { potion: "mega-potion" })).toBe("mega-potion");
+    expect((await anna.query(api.plains.mine, {}))?.potionSlot).toBe("mega-potion");
+    expect(await anna.mutation(api.plains.choosePotion, { potion: "greater-potion" })).toBe("greater-potion");
+    expect((await profileRow(t))?.potionSlot).toBe("greater-potion");
+  });
+
+  test("refuses a blue potion or one it doesn't know, and needs a signed-in player", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await expect(anna.mutation(api.plains.choosePotion, { potion: "blue-potion" })).rejects.toThrow(/can't go in the potion slot/);
+    await expect(anna.mutation(api.plains.choosePotion, { potion: "gold-potion" })).rejects.toThrow(/can't go in the potion slot/);
+    await expect(t.mutation(api.plains.choosePotion, { potion: "red-potion" })).rejects.toThrow();
+    expect(await profileRow(t)).toBeNull();
+  });
 });
 
 describe("HP between maps and the fountain", () => {
@@ -550,22 +580,45 @@ describe("Wilfred Teh", () => {
     return { t, anna, balance, setLevel, ledger };
   };
 
-  test("sells red potions in packs of 5 for 1 coin, up to 100 carried, and no blue ones", async () => {
+  test("sells red potions 10 a pack for 1 coin, up to 100 carried, and no blue ones", async () => {
     const { t, anna, balance } = await inGarden();
-    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).toEqual({ balance: START_COINS - 1, coins: -1, held: 5 });
-    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).toEqual({ balance: START_COINS - 11, coins: -10, held: 55 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).toEqual({ balance: START_COINS - 1, coins: -1, held: 10 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 5 })).toEqual({ balance: START_COINS - 6, coins: -5, held: 60 });
     await expect(anna.mutation(api.plains.buyPotions, { potion: "blue-potion", packs: 1 })).rejects.toThrow(/doesn't sell that/);
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 0 })).rejects.toThrow(/how many packs/);
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1.5 })).rejects.toThrow(/how many packs/);
-    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).rejects.toThrow(/carry 100/);
-    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 9 })).toEqual({ balance: START_COINS - 20, coins: -9, held: 100 });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 5 })).rejects.toThrow(/carry 100/);
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 4 })).toEqual({ balance: START_COINS - 10, coins: -4, held: 100 });
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).rejects.toThrow(/carry 100/);
-    expect(await balance()).toBe(START_COINS - 20);
+    expect(await balance()).toBe(START_COINS - 10);
     expect((await anna.query(api.plains.mine, {}))?.potions).toEqual({ "red-potion": 100 });
     const rows = await t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind === "potion-buy").map((r) => [r.item, r.delta]));
-    expect(rows).toEqual([["red-potion", -1], ["red-potion", -10], ["red-potion", -9]]);
+    expect(rows).toEqual([["red-potion", -1], ["red-potion", -5], ["red-potion", -4]]);
     await anna.mutation(api.world.travel, { to: "plains1" });
     await expect(anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).rejects.toThrow(/Find Wilfred Teh/);
+  });
+
+  test("an older app's Buy 50 (10 packs) fills an empty bag with 100 red potions for 10 coins, and is refused once any are held", async () => {
+    const { anna } = await inGarden();
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).toEqual({ balance: START_COINS - 10, coins: -10, held: 100 });
+    const other = await inGarden();
+    await other.anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 });
+    await expect(other.anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 10 })).rejects.toThrow(/carry 100/);
+  });
+
+  test("sells greater potions 4 a pack and mega potions 2 a pack, each pack 1 coin, each kind up to 100", async () => {
+    const { t, anna, balance } = await inGarden();
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "greater-potion", packs: 1 })).toEqual({ balance: START_COINS - 1, coins: -1, held: 4 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "greater-potion", packs: 24 })).toEqual({ balance: START_COINS - 25, coins: -24, held: 100 });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "greater-potion", packs: 1 })).rejects.toThrow(/carry 100/);
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "mega-potion", packs: 1 })).toEqual({ balance: START_COINS - 26, coins: -1, held: 2 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "mega-potion", packs: 49 })).toEqual({ balance: START_COINS - 75, coins: -49, held: 100 });
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "mega-potion", packs: 1 })).rejects.toThrow(/carry 100/);
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1 })).toEqual({ balance: START_COINS - 76, coins: -1, held: 10 });
+    expect(await balance()).toBe(START_COINS - 76);
+    expect((await anna.query(api.plains.mine, {}))?.potions).toEqual({ "greater-potion": 100, "mega-potion": 100, "red-potion": 10 });
+    const rows = await t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind === "potion-buy").map((r) => [r.item, r.delta]));
+    expect(rows).toEqual([["greater-potion", -1], ["greater-potion", -24], ["mega-potion", -1], ["mega-potion", -49], ["red-potion", -1]]);
   });
 
   test("sells anything at any time, once, for its price", async () => {

@@ -4,7 +4,7 @@ import { internalMutation, internalQuery, mutation, query, type MutationCtx } fr
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
 import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobOf, jobPointsLeft, JOBS, jobSkillLevel, learnedJobSkillsOf, raisedJobSkill, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
-import { afterDrinking, isPotionId, packsThatFit, POTION_CARRY_MAX, POTION_PACK, POTIONS, potionsOf } from "../shared/plainsPotions";
+import { afterDrinking, isPotionId, PACK_PRICE, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
@@ -37,6 +37,7 @@ const shown = v.object({
   gear: v.optional(v.record(v.string(), v.number())),
   equipped: v.optional(equippedShown),
   potions: v.optional(v.record(v.string(), v.number())),
+  potionSlot: v.optional(v.string()),
   hp: v.optional(v.number()),
   restSince: v.optional(v.number()),
   skills: v.optional(skillsShown),
@@ -52,6 +53,9 @@ type ClassQuestField = { classQuest?: Doc<"plainsProfiles">["classQuest"] };
 
 const classQuestFieldOf = (row: Pick<Doc<"plainsProfiles">, "classQuest"> | null | undefined): ClassQuestField =>
   row?.classQuest ? { classQuest: row.classQuest } : {};
+
+const potionSlotFieldOf = (row: Pick<Doc<"plainsProfiles">, "potionSlot"> | null): { potionSlot?: string } =>
+  row?.potionSlot === undefined ? {} : { potionSlot: row.potionSlot };
 
 const jobFieldsOf = (row: Pick<Doc<"plainsProfiles">, "job" | "jobSkills" | "jobSince"> | null | undefined): JobFields => {
   const job = jobOf(row?.job);
@@ -146,7 +150,7 @@ export const mine = query({
     const quests: Record<string, QuestState> = row?.quests ?? {};
     if (!row) {
       const emptyGear: Record<string, number> = {};
-      return { ...FRESH, quests, gear: emptyGear, equipped: equippedFor(undefined, FRESH.level), potions: {}, skills: [], ...jobFieldsOf(null), ...classQuestFieldOf(null) };
+      return { ...FRESH, quests, gear: emptyGear, equipped: equippedFor(undefined, FRESH.level), potions: {}, skills: [], ...jobFieldsOf(null), ...classQuestFieldOf(null), ...potionSlotFieldOf(null) };
     }
     const gear = row.gear ?? {};
     const { level, exp } = settledProgress(row);
@@ -156,6 +160,7 @@ export const mine = query({
       ...jobFieldsOf(row),
       ...classQuestFieldOf(row),
       ...(row.hud === undefined ? {} : { hud: row.hud }),
+      ...potionSlotFieldOf(row),
       ...(row.hp === undefined || !sameLevel ? {} : { hp: row.hp }),
       ...(row.restSince === undefined || !sameLevel ? {} : { restSince: row.restSince }) };
   },
@@ -576,8 +581,8 @@ export const buyPotions = mutation({
     const row = await ensureProfile(ctx, me.email, now);
     const held = potionsOf(row.potions);
     if (packs > packsThatFit(held, potion)) throw new ConvexError(`You can carry ${POTION_CARRY_MAX} at most.`);
-    const count = packs * POTION_PACK;
-    const price = POTIONS[potion].packPrice * packs;
+    const count = packs * POTIONS[potion].pack;
+    const price = PACK_PRICE * packs;
     const wallet = await ensureWallet(ctx, me.email, now);
     if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
     const balance = wallet.balance - price;
@@ -586,6 +591,19 @@ export const buyPotions = mutation({
     await ctx.db.patch("plainsProfiles", row._id, { potions: { ...held, [potion]: total } });
     await ctx.db.insert("coinLedger", { email: me.email, delta: -price, kind: "potion-buy", item: potion, at: now });
     return { balance, coins: -price, held: total };
+  },
+});
+
+export const choosePotion = mutation({
+  args: { potion: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { potion }) => {
+    const email = await requireEmail(ctx);
+    if (!isPotionId(potion) || POTIONS[potion].restores !== "hp") throw new ConvexError("That potion can't go in the potion slot.");
+    const row = await profileOf(ctx, email);
+    if (row) await ctx.db.patch("plainsProfiles", row._id, { potionSlot: potion });
+    else await ctx.db.insert("plainsProfiles", { ...freshRow(email, Date.now()), potionSlot: potion });
+    return potion;
   },
 });
 

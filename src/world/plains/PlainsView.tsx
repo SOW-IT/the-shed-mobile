@@ -31,7 +31,7 @@ import { AT_REST, bowPose, mixPose, motionOf, ROLL_KNEEL, stompDrop, stompSquash
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
-import { RED_POTION } from "@shared/plainsPotions";
+import { POTION_IDS, POTIONS, RED_POTION, slotPotionOf, type PotionId } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { TapBox } from "./TapBox";
 import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, BARS_CLEAR, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
@@ -171,6 +171,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const classed = jobOf(progress?.job);
   const jobLearned = learnedJobSkillsOf(progress?.jobSkills, classed);
   const savedHud = progress && "hud" in progress ? progress.hud : undefined;
+  const slotPotion = slotPotionOf(progress?.potionSlot);
   const hudSlots = slotsFor(learned, savedHud);
   const slots: (CastSkill | null)[] = classed ? jobSlotsOf(jobLearned) : hudSlots;
   const [editingHud, setEditingHud] = useState(false);
@@ -492,14 +493,14 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         .runOnJS(true)
         .onTouchesDown((_event, manager) => {
           manager.activate();
-          drink(RED_POTION);
+          drink(slotPotion);
         })
         .onTouchesUp((event, manager) => {
           if (event.numberOfTouches === 0) manager.end();
         })
         .onTouchesCancelled((_event, manager) => manager.fail())
         .simultaneousWithExternalGesture(stage),
-    [stage, drink]
+    [stage, drink, slotPotion]
   );
 
   /* eslint-disable react-hooks/refs -- the ring handlers read the slots only when a touch arrives, never while rendering */
@@ -552,7 +553,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     taps.current.clear();
     setEditingHud(true);
   };
-  const redPotions = potions?.[RED_POTION] ?? 0;
+  const slotCount = potions?.[slotPotion] ?? 0;
+  const potionKinds = POTION_IDS.filter((id) => (potions?.[id] ?? 0) > 0);
+  const potionsInAll = potionKinds.reduce((sum, id) => sum + (potions?.[id] ?? 0), 0);
+  const slotLabel = `${POTIONS[slotPotion].name}, ${slotCount} left, heals ${POTIONS[slotPotion].amount}${potionKinds.length > 1 ? `, ${potionsInAll} potions in all` : ""}`;
   const topHp = maxHp(level, myJob);
   const need = expToNext(level);
 
@@ -633,15 +637,15 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <View
             accessible
             accessibilityRole="button"
-            accessibilityLabel={`Red potion, ${redPotions} left`}
-            accessibilityState={{ disabled: redPotions === 0 }}
-            onAccessibilityTap={() => drink(RED_POTION)}
-            testID="plains-potion-red"
-            style={[styles.potionRing, !drinkReady && styles.potionWait, redPotions === 0 && styles.dimmed]}
+            accessibilityLabel={slotLabel}
+            accessibilityState={{ disabled: slotCount === 0 }}
+            onAccessibilityTap={() => drink(slotPotion)}
+            testID="plains-potion"
+            style={[styles.potionRing, !drinkReady && styles.potionWait, slotCount === 0 && styles.dimmed]}
           >
-            <PotionIcon potion="red-potion" size={28} />
-            <Text style={styles.potionCount} testID="plains-potion-red-count">
-              {redPotions}
+            <PotionIcon potion={slotPotion} size={28} testID={`plains-potion-${slotPotion}`} />
+            <Text style={styles.potionCount} testID="plains-potion-count">
+              {slotCount}
             </Text>
           </View>
         </GestureDetector>
@@ -890,19 +894,20 @@ const DRINK_SPARKS = [-0.32, -0.12, 0.1, 0.3];
  * aura thing around you", like MapleStory's and Diablo's potion glow): a red
  * ring at your feet that swells and fades, and a few red sparks rising round you.
  */
-const DrinkAura = ({ cam, at, age }: { cam: PlainsCamera; at: { x: number; z: number }; age: number }) => {
+const DrinkAura = ({ cam, at, age, potion = RED_POTION }: { cam: PlainsCamera; at: { x: number; z: number }; age: number; potion?: PotionId }) => {
   if (age > DRINK_AURA_MS) return null;
+  const tint = colours.drinkAura[potion];
   const share = age / DRINK_AURA_MS;
   const foot = cam.project([at.x, 0, at.z]);
   const k = cam.k;
   const width = (0.7 + 0.5 * share) * k;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-drink-aura">
-      <View style={[styles.drinkRing, { left: foot.x - width / 2, top: foot.y - width * 0.25, width, height: width * 0.5, borderRadius: width / 2, opacity: 0.75 * (1 - share) }]} />
+      <View style={[styles.drinkRing, { borderColor: tint.ring, backgroundColor: tint.glow, left: foot.x - width / 2, top: foot.y - width * 0.25, width, height: width * 0.5, borderRadius: width / 2, opacity: 0.75 * (1 - share) }]} />
       {DRINK_SPARKS.map((dx, i) => {
         const spark = cam.project([at.x + dx, 0.3 + share * (1.2 + 0.15 * i), at.z]);
         const size = Math.max(4, 0.09 * k);
-        return <View key={dx} style={[styles.drinkSpark, { left: spark.x - size / 2, top: spark.y - size / 2, width: size, height: size, borderRadius: size / 2, opacity: share < 0.2 ? share * 5 : 1 - share }]} />;
+        return <View key={dx} style={[styles.drinkSpark, { backgroundColor: tint.spark, left: spark.x - size / 2, top: spark.y - size / 2, width: size, height: size, borderRadius: size / 2, opacity: share < 0.2 ? share * 5 : 1 - share }]} />;
       })}
     </View>
   );
@@ -1649,7 +1654,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           const at = cam.project([who.x, 1.7, who.z]);
           return (
             <View key={e.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
-              <DrinkAura cam={cam} at={who} age={age} />
+              <DrinkAura cam={cam} at={who} age={age} potion={e.potion} />
               <Text style={[styles.heal, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]} testID="plains-heal">
                 {`+${e.amount}`}
               </Text>
@@ -1818,8 +1823,8 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.45 },
   potionWait: { borderColor: colours.well },
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
-  drinkRing: { position: "absolute", borderWidth: 3, borderColor: colours.potions["red-potion"], backgroundColor: colours.drinkGlow },
-  drinkSpark: { position: "absolute", backgroundColor: colours.potions["red-potion"] },
+  drinkRing: { position: "absolute", borderWidth: 3 },
+  drinkSpark: { position: "absolute" },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   hiddenWhileEditing: { opacity: 0 },
   skillBox: { position: "absolute", width: SKILL_BOX_SIZE, height: SKILL_BOX_SIZE, alignItems: "center", justifyContent: "center" },

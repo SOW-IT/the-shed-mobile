@@ -847,7 +847,7 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 
 ### Round 8 (Q57 to Q66)
 
-- **Q57 Red potion:** ✅ **Changed**: heals **30 HP**, and **1 coin buys 5**.
+- **Q57 Red potion:** ✅ **Changed**: heals **30 HP**, and **1 coin buys 5**. Changed again on 6 Dec 2026: 1 coin buys 10 ("Potions: cheaper reds, greater and mega as built").
 - **Q58 No slow healing:** ✅ **Yes, but** no healing on leaving or entering a map. Your HP is saved as you leave. HP is still full on a level up and on respawning in the Garden.
 - **Q59 Blue potion:** ✅ **Yes**, then **hidden** (Q72).
 - **Q60 The Plains 2 and 3:** ✅ **Yes**, and **shell spoils sell for 2 coins**. Plains 2: Blue snail Lv. 3, 45 HP, touch 11-13, 4 EXP; Red snail Lv. 5, 70 HP, touch 15-18, 7 EXP. Plains 3: Red snail and Stump Lv. 7, 110 HP, touch 20-24, 12 EXP, slow. Sword drops 1 in 3,000: Iron from Plains 2, Steel from Plains 3. Edge portals show recommended levels; no minimum level (Q18). The World map gains the new maps.
@@ -862,7 +862,7 @@ Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommen
 
 - **Quests:** every map gets a one-time quest, like Snail trouble, with a **signpost near the portal into that map** and a **"!" above it until you accept**. The Garden signpost gets the "!" too. Quests replace the Forest rewards idea.
 - **Q67:** the Garden's centre table becomes a **fountain**; standing near it heals 4 HP per 10 s (PR 4).
-- **Q68:** potions in **packs of 5 only**, carry up to 100.
+- **Q68:** potions in **packs of 5 only**, carry up to 100. Changed on 6 Dec 2026: each potion has its own pack, 10 red, 4 greater or 2 mega, always 1 coin ("Potions: cheaper reds, greater and mega as built").
 - **Q69:** gear still sells back at half.
 - **Q70 Heavy attack:** 3 skill levels, 120/130/140% damage, cooldown 8/7/6 s, knockback 150% of a swing, a bigger slower swing that hits several monsters. **Dash:** 3 units with a fading cool-blue trail, cooldown 10/8/6 s. **Pierce:** a charged single-target lunge with knockback, 140/160/180% damage, cooldown 12/11/10 s.
 - **Q71 Skill points:** 1 a level (a Lv. 1 player has 1). Spent in a Skills screen with a confirmation each time. Every beginner skill is maxed at Lv. 9; Lv. 10 to 15's 6 points wait for jobs.
@@ -1209,6 +1209,23 @@ Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of le
 - **Art, finished the same day**: Gemini's quota ran out before the defeated monkey, the defeated snake and the snake skin; they shipped in the first push as stand-ins and were redrawn through agy once it reset, in the same style. The Blue slime gel is the Slime gel recoloured to the blue slime's colours, and stays.
 - **After CodeRabbit's review**: a snake's lunge stops at the first tree trunk in its way (`reachPastTrees`) instead of running through it, and the mark ends there too; the phone keeps a move from the earlier of two room updates when the later one no longer has it, so the mark and the coconut last until the shown landing; your strike doesn't knock a monster back on the phone while it makes a move, since the room doesn't; and a lunge's lane is drawn as wide as the ground it hits whichever way it runs (`laneOnScreen`; a lane running down the screen was drawn 38% too thin).
 - **Schema**: none. Map ids are strings in the schema already; `killsBy` and `quests` are records.
+
+## Potions: cheaper reds, greater and mega as built (6 Dec 2026, `feat/plains-potions`)
+
+Daniel, 6 Dec 2026: "change the price of potion to 10 for 1 coin ... also add a greater potion which heals 75 which is 4 for 1 coin, and mega potion which heals for 150 is 2 for 1 coin". Grill round 2 (Q99): "you can choose which one from the bag, it looks different". The plan was `docs/plains/plans/potions.md` on #790.
+
+| Potion | Heals | Pack (1 coin) | HP a coin | Bottle |
+| --- | --- | --- | --- | --- |
+| Red | 30 HP | 10 (was 5) | 300 | red `#E0514F`, round bulb |
+| Greater | 75 HP | 4 | 300 | orange `#F08A2C`, taller bulb |
+| Mega | 150 HP | 2 | 300 | cream white `#F6F1E4`, bigger bulb, gold cork and a gold band round the neck |
+
+- **Packs** (`POTIONS[id].pack`, `PACK_PRICE`): a pack always costs 1 coin, so coins stay whole everywhere. Wilfred's Potions tab has a row per potion with "Buy one pack" and "Buy 5 packs" (red 10 and 50, greater 4 and 20, mega 2 and 10); 5 coins is under the 10-coin confirm, so neither asks first. No level requirement, still 100 of each kind at most, and one 0.5 s gap between drinks whatever the kind.
+- **The potion slot drinks the potion you chose**: tap a potion in the Bag to put it in the slot ("In slot" on its chip). The choice is saved per account (`plainsProfiles.potionSlot`, `plains.choosePotion`) and is red until you choose. The slot shows that potion's bottle and count; when it runs out the slot shows it empty, dimmed at 0, and never switches by itself. The room is only ever told the id drunk, as before.
+- **The drink aura** takes the colour of what was drunk: red, orange, or white with a gold ring.
+- **Older apps**: their slot drinks red, their Bag and shop list only red, and Convex now gives them 10 a pack, so their "Buy 5" brings 10 and "Buy 50" brings 100 for 10 coins (refused unless they hold none). Their toast reads the real count from the reply. Someone else's greater or mega drink shows as a heal number and a red aura on an older phone.
+- **Web check**: `wilfred-potions` signs in as a seeded player holding all three (`POTION_PERSON` in `sweepSeedData.mjs`), checks the three shop rows and their buttons, then in The Plains 1 puts mega, greater and red in the slot from the Bag and reads the slot each time.
+- **Schema**: one optional string, `plainsProfiles.potionSlot`. `buyPotions` keeps its arguments and reply.
 
 ## Next agent: start here
 

@@ -244,11 +244,18 @@ What armour gives: that many points come off each hit you take, never below
 _Avoid_: armour rating, DEF (in copy)
 
 **Potion**:
-Something you drink in a map by tapping its slot. A red potion heals 30 HP.
-Bought from Wilfred Teh in packs of 5 for 1 SOW coin a pack, at most 100
-carried. Inside a map, potions are the only heal you choose; a level up also
-fills your HP. Blue potions (MP) wait until MP exists and their slot is hidden.
+Something you drink in a map by tapping the potion slot. A red potion heals
+30 HP, a greater potion 75 and a mega potion 150; Wilfred Teh sells them 10, 4
+and 2 for 1 SOW coin, and you carry up to 100 of each. The potion slot drinks
+the one you chose in your Bag (red until you choose). Inside a map, potions
+are the only heal you choose; a level up also fills your HP. Blue potions (MP)
+wait until MP exists and their slot is hidden.
 _Avoid_: elixir, consumable (in copy)
+
+**Pack**:
+What Wilfred Teh sells potions in: always 1 SOW coin, 10 red, 4 greater or 2
+mega.
+_Avoid_: bundle, stack (in copy)
 
 **Fountain**:
 The Garden's centre piece (the birdbath on older apps). Standing within
