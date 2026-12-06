@@ -1,5 +1,5 @@
-import { castLasts, HEAVY_MS, swingMs } from "@shared/plains";
-import type { SeenFighter } from "@shared/plainsRoom";
+import { castLasts, HEAVY_MS, swingMs } from "../../../shared/plains";
+import type { SeenFighter } from "../../../shared/plainsRoom";
 
 export const BLINK_MS = 100;
 const SETTLED = Number.MAX_SAFE_INTEGER;
