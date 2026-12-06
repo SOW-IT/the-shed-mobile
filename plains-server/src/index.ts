@@ -107,6 +107,7 @@ export class MapRoom {
           socket.send(JSON.stringify(message));
         } catch {
           shut(socket, 1011, "send failed");
+          queueMicrotask(() => this.room?.closed(socket));
         }
       },
       close: (socket, reason) => shut(socket, 1000, reason),
