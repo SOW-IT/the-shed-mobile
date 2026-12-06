@@ -1085,8 +1085,8 @@ Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogu
 
 | Class | Basic attack | Swing | Lands at | Reach | Damage | Targets |
 | --- | --- | --- | --- | --- | --- | --- |
-| Mage | Arcane Claw | 800 ms | 350 ms | 4.5 | 85% | locked monster if in reach, else the closest in reach, any direction |
-| Archer | Arrow | 1000 ms | 500 ms | 5.5 | 90% | as Arcane Claw |
+| Mage | Arcane Claw | 1050 ms (800 before 7 Dec) | 450 ms | 4.5 | 100% (85%) | locked monster if in reach, else the closest in reach, any direction |
+| Archer | Arrow | 1300 ms (1000 before 7 Dec) | 650 ms | 5.5 | 100% (90%) | as Arcane Claw |
 | Rogue | Stab | 715 / 1.3 = 550 ms | 241 ms | 1.5 | 100%, 15% crits for 150% | as the sword swing |
 | Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | 150% | every monster in a wide arc in front |
 
@@ -1108,6 +1108,15 @@ Class skills (rank 1 to rank 10; "x2" is two hits):
 | Iron Wall | Warrior | cast | 20 s to 15.5 s | 30% to 39% less damage taken (never below 1) for 6 s to 8.7 s |
 
 **Damage and reach balance (6 Dec 2026).** Daniel: "for archer and mage, they should do less dmg per second than warrior (since they are ranged), and their range shouldn't be as big as it is (maybe a bit lower than current) and rogue should do the most dmg per second, after considering all the skills as well (and critical hits)". Each basic attack now has a damage share (`JOB_BASICS[job].share`, the weapon roll times it), and the Mage's and Archer's reaches came down (Mage 5 to 4.5, Archer 6.5 to 5.5). Twin Claw, Double Shot, Roll Shot and Arrow Rain take their reach from their class's basic (`reach: [JOB_BASICS.<job>.reach, 0]`), so no ranged skill outreaches its basic, and Arrow Rain's spot (`rainSpot`) and the line shots use the same number. Swing, cast and cooldown timings are unchanged.
+
+**Ranged pacing (7 Dec 2026).** Daniel: "for mage and archer, attack slower and make the knockback and stun less so the mobs can still slowly move forward dispite being attacked", and on damage, "still keep similar overall damage from before (maybe a bit weaker". Before this, every hit stunned a monster for 800 ms (`HIT_STUN_MS`) and a Mage swung every 800 ms, so one Mage held a monster in place forever and pushed it back 0.3 a hit; an Archer did nearly the same. Now:
+
+- **Slower basics, harder hits.** Arcane Claw every 1050 ms (31% slower, lands at 450 ms), Arrow every 1300 ms (30% slower, looses at 650 ms), each for 100% of the weapon roll instead of 85% and 90%. The client's swing, its animations (`classPoses`, the bow draw), its arrow timing and the other players' swings all read `swingMs`/`hitAtMs`, so they follow.
+- **Lighter hits.** A ranged basic knocks back 0.15 (was 0.3) and stuns for 600 ms (Mage) or 750 ms (Archer) instead of 800. Twin Claw and Double Shot knock back 0.1 a hit (0.3) and Roll Shot 0.15 (0.3), and stun 300 ms; an Arrow Rain volley knocks back 0.1 (0.15) and stuns 200 ms, since one lands every 400 ms. The numbers sit in `JOB_BASICS` (`knockback`, `stunMs`) and the skill rows (`knockback`, `stunMs`); a hit with none stuns for `HIT_STUN_MS`, so the Warrior, the Rogue and a beginner are unchanged. A hit never shortens a longer stun already running (`stunUntil` keeps the later end), so a Mage's light claw can't cut short a Warrior's stun.
+- **The rule, tested** (`plainsJobSkills.test.ts`): one Mage or Archer attacking a green snail, a stump or a horned mushroom from just inside reach for 6 s lets it close at 25% to 40% of its chase speed with the basic alone, and at 15% to 60% with every damaging skill at rank 1 or rank 10 (Arrow Rain's 1.5 s charge is time without arrows). A Warrior or Rogue still holds it where it is.
+- **Damage a second** comes out 5% to 10% under what it was (`sustainedDps`): Mage 1.206 to 1.107 at rank 1, 1.275 to 1.177 at rank 5, 1.396 to 1.302 at rank 10; Archer 1.142 to 1.049, 1.256 to 1.168, 1.460 to 1.383. Rogue > Warrior > Archer and Mage by 15% still holds.
+- **Skill presses wait out the longer wind-up.** A skill asked while a swing hasn't landed waits (`castWaitMs`): 0.4 s as before, but a Mage's or Archer's wait is its wind-up plus 0.1 s (550 ms, 750 ms), on the phone (`freshAsks`) and in the room, so a press at the start of a slower swing still casts when the swing lands instead of fizzling.
+- **Older apps (2.16.x)** keep their old numbers: they start a local swing every 800 or 1000 ms and guess a 0.3 knockback, while the room swings every 1050 or 1300 ms and knocks back 0.15. A local swing the room didn't make shows a swing and a short shove that slides back to where the room has the monster when no answer comes; every number, HP drop and kill still comes from the room, and the room waits the longer time for their skill presses. Nothing is refused or dropped.
 
 `sustainedDps(job, rank)` in `shared/plainsJobs.ts` is the yardstick, in average weapon rolls a second against one monster: every damaging skill used as soon as it's ready, charge skills held to full (the hold counts toward the cycle), every hit of a skill counted (Twin Stab's two stabs, Twin Claw's and Double Shot's two, Arrow Rain's 6 volleys on one spot), basic swings filling the time no skill is held or cast, and the Rogue's crits (15% for 150%) on everything. `shared/plainsJobSkills.test.ts` holds the order at ranks 1, 5 and 10 with a 15% margin:
 

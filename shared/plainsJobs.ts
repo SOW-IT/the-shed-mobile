@@ -51,11 +51,11 @@ const JOB_SKILL_SLOTS = 4;
 
 type Scale = readonly [number, number];
 type BasicShape = "ranged" | "stab" | "arc";
-type BasicSpec = { name: string; shape: BasicShape; ms: number; hitAtMs: number; reach: number; share: number };
+type BasicSpec = { name: string; shape: BasicShape; ms: number; hitAtMs: number; reach: number; share: number; knockback?: number; stunMs?: number };
 
 export const JOB_BASICS = {
-  mage: { name: "Arcane Claw", shape: "ranged", ms: 800, hitAtMs: 350, reach: 4.5, share: 0.85 },
-  archer: { name: "Arrow", shape: "ranged", ms: 1000, hitAtMs: 500, reach: 5.5, share: 0.9 },
+  mage: { name: "Arcane Claw", shape: "ranged", ms: 1050, hitAtMs: 450, reach: 4.5, share: 1, knockback: 0.15, stunMs: 600 },
+  archer: { name: "Arrow", shape: "ranged", ms: 1300, hitAtMs: 650, reach: 5.5, share: 1, knockback: 0.15, stunMs: 750 },
   rogue: { name: "Stab", shape: "stab", ms: 715, hitAtMs: 313, reach: 1.5, share: 1 },
   warrior: { name: "Greatsword arc", shape: "arc", ms: 1100, hitAtMs: 500, reach: 2, share: 1.5 },
 } as const satisfies Record<Job, BasicSpec>;
@@ -82,15 +82,19 @@ type JobSkillRow = {
   weakest?: number;
   moveMs?: number;
   knockback?: number;
+  stunMs?: number;
 };
 
+const RANGED_STUN_MS = 300;
+const RAIN_STUN_MS = 200;
+
 export const JOB_SKILL_TABLE = {
-  twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [0.75, 0.03], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.3 },
+  twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [0.75, 0.03], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you and everyone else inside it.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [20, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
-  doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [0.7, 0.02], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.3 },
-  rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target, or straight ahead.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.3 },
-  arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.15 },
+  doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [0.7, 0.02], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target, or straight ahead.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
   twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice.", charge: true, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
   dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
   fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
@@ -151,6 +155,12 @@ export type CastSkill = SkillId | JobSkillId;
 export const isCastSkill = (id: unknown): id is CastSkill => isSkillId(id) || isJobSkillId(id);
 export const castCooldownOf = (skill: CastSkill, level: number) => (isJobSkillId(skill) ? jobCooldownOf(skill, level) : cooldownOf(skill, level));
 export const basicShareOf = (job?: Job) => (job ? JOB_BASICS[job].share : 1);
+const basicOf = (job: Job): BasicSpec => JOB_BASICS[job];
+export const basicKnockbackOf = (job: Job) => basicOf(job).knockback;
+export const hitStunOf = (job: Job | undefined, skill: CastSkill | undefined) => {
+  if (skill !== undefined) return isJobSkillId(skill) ? jobSkillRow(skill).stunMs : undefined;
+  return job ? basicOf(job).stunMs : undefined;
+};
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
   if (id === "arrowrain") return rainVolley(rank, Infinity).ticks;

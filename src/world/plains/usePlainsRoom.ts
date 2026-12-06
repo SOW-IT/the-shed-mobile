@@ -11,6 +11,7 @@ import {
   castKnockback,
   castLasts,
   castRoots,
+  castWaitMs,
   chargeNeeds,
   dashPush,
   HEAVY_HIT_MS,
@@ -573,7 +574,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         strikes.set(target.id, startStrike(me, target, now, roundTrip() + behind + ACK_SLACK_MS + push.wait, push));
       };
       // While the room is quiet no cast starts, and a charge you let go of is dropped, not thrust.
-      const asks = freshAsks(asksRef.current, Date.now()).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
+      const asks = freshAsks(asksRef.current, Date.now(), castWaitMs(myJob)).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
       asksRef.current = [];
       let kept: typeof asks = [];
       for (const ask of asks) {
