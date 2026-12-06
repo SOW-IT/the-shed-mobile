@@ -13,7 +13,6 @@ import {
   castWaitMs,
   chargeNeeds,
   dashPush,
-  HEAVY_HIT_MS,
   HEAVY_MS,
   hitAtMs,
   HIT_STOP_MS,
@@ -42,7 +41,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -75,7 +74,7 @@ const STRIKE_KEEP_MS = 1000;
 const DIM_MS = 250;
 const AWAIT_MS = 2000;
 const GONE_MS = 3000;
-const NOTHING_UNLANDED: Unlanded = { sword: false, heavy: false };
+const NOTHING_UNLANDED: Unlanded = { sword: false, cast: null };
 const FLASH_KEEP_MS = 2000;
 
 
@@ -280,7 +279,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const shotTimes = new WeakMap<FieldEvent, ShotTime>();
     const unlanded = (): Unlanded => ({
       sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
-      heavy: localCast !== null && localCast.skill === "heavy" && !localCast.landed,
+      cast: localCast !== null && !localCast.landed ? localCast.skill : null,
     });
     /** `stale`: these events come from a backlog the field skipped, so a hit in them keeps its number and rewards but plays no knockback or flash from where the snail was drawn seconds ago (Greptile on #774). */
     const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number, stale = false, flown = false) => {
@@ -544,7 +543,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           }
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
-          localCast = { skill, at: now, heading, level, landed: true, ...(stab ? { moveMs: stab.moveMs } : {}) };
+          localCast = { skill, at: now, heading, level, landed: firstHitMs(skill, stab?.moveMs) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
           if (skill === "pierce" || skill === "twinstab") {
             const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance);
             if (lunge) own = pushOwn(own, lunge);
@@ -571,7 +570,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
-        localCast = { skill, at: now, heading: castHeading, level, landed: skill !== "heavy", ...(motion && skill === "rush" ? { moveMs: motion.moveMs } : {}) };
+        localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && skill === "rush" ? { moveMs: motion.moveMs } : {}) };
         safeUntil = safeAfterCast(skill, level, now, safeUntil);
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && skill === "blink") {
@@ -586,7 +585,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
       asksRef.current = [...kept, ...asksRef.current];
-      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) localCast = { ...localCast, landed: true };
+      if (localCast && !localCast.landed && now >= localCast.at + (firstHitMs(localCast.skill, localCast.moveMs) ?? 0)) localCast = { ...localCast, landed: true };
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const swingStart = localSwing.at;
       if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
