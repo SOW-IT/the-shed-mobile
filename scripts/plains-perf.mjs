@@ -2,7 +2,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
+import { homedir, loadavg } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -356,6 +356,7 @@ const webRun = async () => {
           downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
           upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
           upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
+          macLoad: +loadavg()[0].toFixed(1),
         };
         console.log(motion, name, JSON.stringify(results[`${motion}/${name}`]));
       };
