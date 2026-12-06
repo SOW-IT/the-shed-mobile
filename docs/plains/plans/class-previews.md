@@ -1,5 +1,11 @@
 # Plan: the Moves card in the Class tab (class previews)
 
+## Decided (Daniel, 6 Dec 2026, grill round 2: Q97 to Q106)
+
+These answers settle this plan's open questions; where they differ from "Open questions" below, this section wins. Q106: "just put them as drafts with implementation guide for other agent to use": this stays a plan for another agent to build.
+
+- **Q102: yes to all of this plan's recommendations**: the Moves card goes under the class card; the stand-in fighter wears a plain default look with the class's Lv. 10 weapon; Arrow Rain's preview shows 4 volleys; no pausing needed off screen.
+
 A plan only. Nothing here is built yet. It is written so another agent can build it without asking anything;
 where something is still open it is listed under "Open questions" with a recommended answer.
 
