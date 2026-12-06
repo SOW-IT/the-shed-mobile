@@ -1783,5 +1783,37 @@ describe("the map room", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(field().fighters.a.gear).toEqual({ sword: "steel-sword", helmet: "steel-helmet", body: null });
     });
+
+    test("a gear refresh whose profile read fails tries again after the gap, but a profile Convex refuses is not asked for again", async () => {
+      let current: Joined | null | "down" = { name: "A", look: LOOK, level: 9, exp: 0, batch: 1, spoils: {}, equipped: { sword: "starter-sword", helmet: null, body: null } };
+      let reads = 0;
+      const { room, join, step, field } = setup({
+        joined: () => {
+          reads += 1;
+          if (current === "down") throw new Error("join failed (502)");
+          return current;
+        },
+      });
+      await join("a");
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+
+      current = "down";
+      await room.message("a", JSON.stringify({ t: "gear" }));
+      expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
+
+      current = { name: "A", look: LOOK, level: 9, exp: 0, batch: 1, spoils: {}, equipped: { sword: "bronze-sword", helmet: null, body: null } };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(field().fighters.a.gear).toEqual({ sword: "bronze-sword", helmet: null, body: null });
+
+      current = null;
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await room.message("a", JSON.stringify({ t: "gear" }));
+      const refused = reads;
+      step(3 * Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(reads).toBe(refused);
+      expect(field().fighters.a.gear).toEqual({ sword: "bronze-sword", helmet: null, body: null });
+    });
   });
 });
