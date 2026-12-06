@@ -1,4 +1,5 @@
 import type { CastSkill } from "../../../shared/plainsJobs";
+import type { SeenMonster } from "../../../shared/plainsRoom";
 
 /** A hit this phone showed before the room said so: a basic attack (`skill` null), Heavy attack or Pierce, at the local time it was shown. */
 export type Guess = { at: number; monster: number; skill: CastSkill | null };
@@ -42,3 +43,9 @@ export const notStruck = <T extends { monster: number; skill: CastSkill | null }
 
 /** Whether the snail's strike is still this guess's: a later guess (Heavy after a swing) or the room's hit replaces it (CodeRabbit on #788). */
 export const ownsStrike = (owners: ReadonlyMap<number, Guess>, guess: Guess) => owners.get(guess.monster) === guess;
+
+/**
+ * Whether the room won't knock this monster back, so the phone guesses no push for it: one mid-move (#787: a
+ * throw or a lunge) or a boss mid-stomp. The room's hit still shows its number when it comes.
+ */
+export const holdsGround = (monster: Pick<SeenMonster, "move" | "stompAt">) => Boolean(monster.move) || (monster.stompAt !== undefined && monster.stompAt !== null);

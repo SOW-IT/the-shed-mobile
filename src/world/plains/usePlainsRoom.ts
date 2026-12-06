@@ -44,7 +44,7 @@ import {
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
 import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
-import { addGuess, answeredAhead, notStruck, ownsStrike, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
+import { addGuess, answeredAhead, holdsGround, notStruck, ownsStrike, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -564,6 +564,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
       const guess = (skill: CastSkill | null, target: SeenMonster, push: Push, at = local) => {
+        // The room won't push a monster mid-move or a boss mid-stomp, so neither does the phone (#787).
+        if (holdsGround(target)) return;
         const made = { at, monster: target.id, skill };
         guesses = addGuess(guesses, made);
         owners.set(target.id, made);

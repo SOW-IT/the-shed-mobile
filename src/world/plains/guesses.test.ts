@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addGuess, answeredAhead, notStruck, ownsStrike, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
+import { addGuess, answeredAhead, holdsGround, notStruck, ownsStrike, pendingAfter, ruledOut, splitDue, type Guess, type Pending } from "./guesses";
 
 const g = (at: number, monster: number, skill: Guess["skill"] = null): Guess => ({ at, monster, skill });
 
@@ -54,5 +54,12 @@ describe("knockback the phone shows before the room's word", () => {
     expect(ownsStrike(owners, heavy)).toBe(true);
     expect(ownsStrike(owners, swing)).toBe(false);
     expect(ownsStrike(new Map(), swing)).toBe(false);
+  });
+
+  test("a monster mid-move or a boss mid-stomp gets no guessed push; one walking or after its stomp does", () => {
+    expect(holdsGround({ move: { kind: "lunge", at: 100, from: { x: 0, z: 0 }, to: { x: 1, z: 0 } } })).toBe(true);
+    expect(holdsGround({ stompAt: 900 })).toBe(true);
+    expect(holdsGround({})).toBe(false);
+    expect(holdsGround({ move: null, stompAt: null })).toBe(false);
   });
 });
