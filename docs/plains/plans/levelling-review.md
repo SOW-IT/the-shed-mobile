@@ -1,5 +1,14 @@
 # Plan: the levelling review (Lv. 1 to 30)
 
+## Decided (Daniel, 6 Dec 2026, grill round 2: Q97 to Q106)
+
+These answers settle this plan's open questions; where they differ from "Open questions" below, this section wins. Q106: "just put them as drafts with implementation guide for other agent to use": this stays a plan for another agent to build.
+
+- **Q97, the Lv. 1-9 bar: yes, keep Lv. 1 quick.** Not the plan's 2,130 x 1.25^(L-10) as written (Lv. 1 would need 286 EXP, so a new player's first level would take 10-17 minutes instead of 3-5). Keep Lv. 1 at about 3-4 minutes of play (a bar of about 80-100 with green snails) and find the smoothest bar from there to Lv. 10's 2,130, accepting bigger steps a level below 10, but no zigzag (no level shorter than the one before on the right map). Re-run the model and replace the tables.
+- **Q98, monster EXP: "no, monster exp doesnt change based on your lvl".** A monster's EXP is fixed by its kind (and so by its level), never scaled by the player's level: no bonus or penalty for killing above or below your level. Read that as allowing the per-monster-level rule (each kind's fixed EXP set by its level, so higher-level monsters give proportionally more, per Daniel's "increase exp received by mobs that are higher level"), but confirm with Daniel before retuning the existing Plains and Forest 1 monsters' EXP; if unconfirmed, apply the rule only to new monsters.
+- Quests stay outside the rule, as a bonus (Q101's QoL plan sets quest EXP).
+- The other open questions: as recommended in this plan.
+
 A plan only. Nothing here is built. It is written so an agent who has never seen this conversation can build it
 without asking. Where it says "Daniel's answer", that is settled; everything under "Open questions" is a
 recommendation waiting for him.
