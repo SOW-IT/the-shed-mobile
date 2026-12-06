@@ -4,7 +4,7 @@
   "version": "2.16.6",
   "dependencies": {
     "@auth/core": "^0.41.3",
-    "@convex-dev/auth": "^0.0.96",
+    "@convex-dev/auth": "^2.1.0",
     "@expo/ui": "~58.0.30",
     "@expo/vector-icons": "^15.0.2",
     "@shopify/react-native-skia": "2.14.0",
