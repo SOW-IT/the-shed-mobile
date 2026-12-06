@@ -943,7 +943,7 @@ What was built:
 
 - **Skill points** (`shared/plainsSkills.ts`): `skillPoints(level) = level`, spent as a list of `{ id, level }` in the order learned (`plainsProfiles.skills`, additive and optional). `plains.learnSkill` checks a point is free and the skill is below Lv. 3, then writes the list once: a milestone, never per hit. `plains.mine` and `joinFor` return it.
 - **The Skills window** (`SkillsCard.tsx`): the unassigned count (and "N points saved for jobs" once all three are maxed), each skill's level, what it does, its numbers now and at the next level, and Learn or Raise. Every spend opens a confirmation dialog first. A Skills button sits on the Plains HUD (with Settings, Quests and Leave) and on the Garden's top bar while the fields are open, with a badge counting points to spend.
-- **Slots**: the first four skills learned fill the rings by the sword button in that order (`slotsOf`); on the web the rings are Q, E, R and F. Each ring shows its skill and a cooldown sweep with the seconds left.
+- **Slots**: the first four skills learned fill the rings by the sword button in that order (`slotsOf`); on the web the rings are Q, E, R and F. Each ring shows its skill and a cooldown sweep; since 6 Dec 2026 it fades while cooling and lights up when ready, with no seconds left ("Skill rings fade and light up as built").
 - **Heavy attack**: a 1.2 s swing that lands at 0.525 s (the same share of the swing as a basic one), reaching 2.3 units in a wide arc (anything not more than about 105 degrees off where you face), hitting every monster in it. Knockback 0.75, 150% of a swing's 0.5. You stand still while it swings. The swoosh is longer, thicker and amber.
 - **Dash**: 3 units in 0.2 s, as a push, the way the stick points or you face, with a cool-blue trail of fading afterimages.
 - **Pierce**: hold the ring (or key); a ring at your feet fills over 0.6 s and pulses when charged, and you stand still meanwhile. Let go to lunge up to 4 units in 0.26 s, stopping 0.55 short of the first monster within 0.6 of the line, which is hit and knocked back 1.2 when you arrive. Let go early and nothing is spent.
@@ -1209,6 +1209,26 @@ Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of le
 - **Art, finished the same day**: Gemini's quota ran out before the defeated monkey, the defeated snake and the snake skin; they shipped in the first push as stand-ins and were redrawn through agy once it reset, in the same style. The Blue slime gel is the Slime gel recoloured to the blue slime's colours, and stays.
 - **After CodeRabbit's review**: a snake's lunge stops at the first tree trunk in its way (`reachPastTrees`) instead of running through it, and the mark ends there too; the phone keeps a move from the earlier of two room updates when the later one no longer has it, so the mark and the coconut last until the shown landing; your strike doesn't knock a monster back on the phone while it makes a move, since the room doesn't; and a lunge's lane is drawn as wide as the ground it hits whichever way it runs (`laneOnScreen`; a lane running down the screen was drawn 38% too thin).
 - **Schema**: none. Map ids are strings in the schema already; `killsBy` and `quests` are records.
+
+## Skill rings fade and light up as built (6 Dec 2026, `feat/plains-skill-ready`)
+
+Daniel, 6 Dec 2026: "for the skills, don't add numbers in the middle that show the cooldown but just make an animation when it becomes ready, it lights up and becomes faded when on cooldown". Plan in #791; Q100 took every recommendation. App only: no room, Convex or schema change.
+
+- **While cooling**: no number. The icon fades to 35% (`COOLING_ICON_OPACITY` in `skillReady.ts`) over 120 ms and the ring's border dulls to `colours.well`, as the potion slot's does. The dark sweep stays (`CooldownPie`, now without `seconds`), drawn under the faded icon, so you can still see how long is left. The web key pill stays at full strength.
+- **When ready**: a 450 ms flash (`flashAt`, `ReadyFlash.tsx`), on the UI thread:
+
+| Time | Icon | Ring border | Halo |
+| --- | --- | --- | --- |
+| 0 ms | opacity 0.35 to 1, scale 1.18 | a 2.5 pt light gold border (`skillReady`, `#FFE08A`) laid over the ring | a ring the size of the skill ring, light gold, opacity 0.9 |
+| 0 to 150 ms | holds at 1.18 | gold | grows to 1.15x |
+| 150 to 450 ms | eases back to 1 | the gold fades out, leaving the ring's own 1.5 pt `colours.ring` border | grows to 1.45x and fades out |
+
+- **When it flashes**: only when a slot goes from cooling to ready (`flashes`). Not on joining, not when the HUD editor changes the slot's skill, not for an empty slot. A fizzle refund flashes (the skill really is ready again); a reconnect doesn't (`skills.rejoins` in `usePlainsRoom.ts` goes up where the cooldowns are cleared). Every slot and every skill, Beginner or class.
+- **Quieter motion**: the World's Motion setting (`useBatterySaver`: "saver", or "auto" with the system's Reduce Motion) drops the pop and the halo. The fade happens at once, and the border turns gold for 300 ms (`STILL_FLASH_MS`) and back.
+- **Screen readers**: the ring reads "Dash, ready" or "Dash, cooling down"; an empty slot is still "Empty skill slot". No announcement when a skill comes back, and the ring isn't marked disabled while cooling.
+- **The potion slot**: its icon fades to 35% during the 0.5 s drink gap as well as its border dulling. No flash.
+- **No haptic** (Q100).
+- **Web check**: `plains-skill-ready` takes the classed Archer into The Plains 1, presses Q (Double Shot) and checks the ring reads "Double Shot, cooling down" with its icon at 35%, the sweep and no digits, then waits for "Double Shot, ready" with the halo showing and the icon back at full strength, and for the halo and gold border to settle. A second page with Reduce Motion checks the icon fades at once, then that the ring turns gold with no halo when ready. The flash's and the fade's timers pass `ReduceMotion.Never`, or Reanimated would skip them under the system setting: the still flash would never light up, and a player who chose full motion would see the fade jump. Casting again during a flash cuts it short, so the new cooldown shows only the fade.
 
 ## The levelling review as built (6 Dec 2026)
 

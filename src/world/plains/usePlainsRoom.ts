@@ -104,7 +104,7 @@ export type ZoneSkill = "groupheal" | "arrowrain" | "fanofknives" | "cleave";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
-export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null };
+export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; rejoins: number; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null };
 
 /**
  * `stalled`: the room has gone quiet (STALL_MS), so the snails are where they were last heard and nothing new is
@@ -259,6 +259,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let learned: Learned = [];
     let jobLearned: LearnedJobSkills = [];
     let readyAt: Partial<Record<CastSkill, number>> = {};
+    let rejoins = 0;
     let localCast: Cast | null = null;
     let safeUntil = 0;
     let localCharge: number | null = null;
@@ -714,7 +715,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
-        skills: { learned, jobLearned, readyAt, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, lockTarget, jobLearned, now) },
+        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, lockTarget, jobLearned, now) },
       };
       frames.set(frame);
       traceFrame(frame);
@@ -874,6 +875,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         landedSwing = null;
         localSwing = { at: null, lastEnd: 0 };
         readyAt = {};
+        rejoins += 1;
         localCast = null;
         safeUntil = 0;
         charge(null, null);

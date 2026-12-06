@@ -917,6 +917,7 @@ export const plains = {
   heavyTrail: "#FFC27A",
   charge: "#FFE58A",
   cooldown: "rgba(16, 28, 24, 0.62)",
+  skillReady: "#FFE08A",
   skillLit: "rgba(127, 203, 255, 0.35)",
   jobBadges: {
     mage: "#4E6CD4",
