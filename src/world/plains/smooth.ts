@@ -133,7 +133,9 @@ export const stepStrike = (strike: Strike, seen: { x: number; z: number } | unde
 };
 
 /** Where a struck monster shows: knocked back by your strike, except mid-move, when the room doesn't push it either (CodeRabbit on #787). */
-export const placedFor = (monster: SeenMonster, strike: Strike | undefined, now: number): SeenMonster => (strike && !monster.move && (monster.stompAt ?? null) === null ? struck(monster, strike, now) : monster);
+export const holdsGround = (monster: SeenMonster) => Boolean(monster.move) || (monster.stompAt ?? null) !== null;
+
+export const placedFor = (monster: SeenMonster, strike: Strike | undefined, now: number): SeenMonster => (strike && !holdsGround(monster) ? struck(monster, strike, now) : monster);
 
 export const struck = (monster: SeenMonster, strike: Strike, now: number): SeenMonster => {
   if (!strike.release) return { ...monster, x: strike.x, z: strike.z, moving: false };
