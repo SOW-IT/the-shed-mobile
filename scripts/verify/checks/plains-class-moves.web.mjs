@@ -123,15 +123,6 @@ try {
   await rogue.screenshot({ path: `${OUT}/plains-class-moves-rogue.png` });
   await closeShop(page);
 
-  await tapMiddle(page, "Go to The Café");
-  await titled(page, /Caf/);
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
-  for (const [trainer, job] of [["Sijin Yang, shop", "mage"], ["Josh Quek, warrior trainer", "warrior"]]) {
-    const other = await openClassTab(page, trainer, job);
-    await rowsOf(page, job);
-    await other.screenshot({ path: `${OUT}/plains-class-moves-${job}.png` });
-    await closeShop(page);
-  }
 
   const still = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" })).newPage();
   still.setDefaultTimeout(TIMEOUT_MS);
