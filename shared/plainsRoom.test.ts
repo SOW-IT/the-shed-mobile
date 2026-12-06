@@ -3,7 +3,7 @@ import { acceptClaim, advance, arrivalSpot, AWAY_MS, BOSS_FIRST_MAX_MS, BOSS_FIR
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
-import { mergeDelta, NO_KEYS, PROFILE_KEYS } from "./plainsDelta";
+import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
 import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
@@ -1853,7 +1853,7 @@ describe("a phone that asks for changes only", () => {
       for (const conn of ["whole", "changes"]) await room.message(conn, JSON.stringify({ t: "ping", at: second }));
       step(1000 / STEP_MS);
     }
-    const known = { fighters: new Map(), monsters: new Map() };
+    const known: { fighters: KnownFields; monsters: KnownFields } = { fighters: new Map(), monsters: new Map() };
     const whole = sent.filter((s) => s.conn === "whole" && s.message.t === "state").map((s) => s.message);
     const changes = sent.filter((s) => s.conn === "changes" && s.message.t === "state").map((s) => s.message);
     expect(changes.length).toBe(whole.length);
