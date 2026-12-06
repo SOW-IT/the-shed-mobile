@@ -1769,7 +1769,7 @@ const MinimapArt = ({ map, cam, view, size, top, left, onPress }: { map: PlainsM
         <View style={[styles.minimapView, { left: sightAt.left, top: sightAt.top, width: sight.width * k, height: sight.depth * k * TILT }]} />
         {PLAINS[map].portals.map((p) => {
           const at = dot(p.x, p.z);
-          return <View key={p.to} style={[styles.dotPortal, { left: at.left - 4.5, top: at.top - 4.5 }]} />;
+          return <View key={p.to} style={[styles.dotPortal, { left: at.left - 4.5, top: at.top - 4.5 }]} testID={`plains-minimap-portal-${p.to}`} />;
         })}
         {view.monsters.map((m) => {
           const at = dot(m.x, m.z);
@@ -1781,7 +1781,7 @@ const MinimapArt = ({ map, cam, view, size, top, left, onPress }: { map: PlainsM
         })}
         {(() => {
           const at = dot(me.x, me.z);
-          return <View style={[styles.dotMe, { left: at.left - 5, top: at.top - 5 }]} />;
+          return <View style={[styles.dotMe, { left: at.left - 5, top: at.top - 5 }]} testID="plains-minimap-me" />;
         })()}
       </View>
       <Text style={styles.small}>{PLAINS[map].title}</Text>

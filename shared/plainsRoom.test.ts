@@ -331,6 +331,25 @@ describe("the map room", () => {
     expect(closed).toEqual([{ conn: "a", reason: "left" }]);
   });
 
+  test("a Lv. 1 player walks through the portal to a map above their level, though the World map won't teleport them there (Daniel, 6 Dec)", async () => {
+    const { room, join, step, field, to, closed } = setup();
+    await join("a");
+    const f = field();
+    f.monsters = [];
+    f.respawns = Array.from({ length: 20 }, () => Infinity);
+    const me = f.fighters.a;
+    expect(me.level).toBe(1);
+    await room.message("a", JSON.stringify({ t: "teleport", to: "plains2" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "plains2", ok: false, why: "level" }]);
+    expect(closed).toEqual([]);
+    const pad = PLAINS.plains1.portals.find((p) => p.to === "plains2");
+    if (!pad) throw new Error("no portal to The Plains 2");
+    Object.assign(me, { x: pad.x, z: pad.z, push: null });
+    step(PORTAL_STAND_MS / STEP_MS + 2);
+    const portalEvents = to("a").flatMap((m) => (m.t === "state" ? m.events.filter((e) => e.kind === "portal") : []));
+    expect(portalEvents).toEqual([{ kind: "portal", fighter: "a", to: "plains2" }]);
+  });
+
   test("someone already in a map above their level stays in it and can fight there", async () => {
     const { join, step, field, closed } = setup({ map: "forest1" });
     await join("a");
