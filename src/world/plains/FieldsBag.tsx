@@ -32,7 +32,7 @@ export const fieldsOf = (mine: Mine | null | undefined) => {
   return { level, owned, worn, job };
 };
 
-export const useEquip = () => {
+export const useEquip = (onEquipped?: () => void) => {
   const equip = useMutation(api.plains.equip);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +42,7 @@ export const useEquip = () => {
     setError(null);
     try {
       await equip({ slot, item });
+      onEquipped?.();
     } catch (e) {
       setError(e instanceof ConvexError ? String(e.data) : "That didn't go through.");
     } finally {
@@ -79,14 +80,13 @@ const Stats = ({ level, worn, hp, job }: { level: number; worn: Equipped; hp: nu
   );
 };
 
-export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock }: { readOnly?: boolean; inMap?: boolean; unsaved?: Loot; potionsNow?: Potions; hpNow?: number; clock?: () => number }) => {
+export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock, onEquipped }: { unsaved?: Loot; potionsNow?: Potions; hpNow?: number; clock?: () => number; onEquipped?: () => void }) => {
   const mine = useQuery(api.plains.mine);
   const { level, owned: saved, worn, job } = fieldsOf(mine);
   const owned = withLoot(saved, unsaved.gear);
   const restingHp = useHealingHp(!mine || !("hp" in mine) ? {} : mine, maxHp(level, job), clock);
-  const { send, busy, error } = useEquip();
+  const { send, busy, error } = useEquip(onEquipped);
   const spoils = Object.entries(withLoot(mine?.spoils, unsaved.spoils)).filter((entry): entry is [SpoilId, number] => Object.hasOwn(SPOIL_NAMES, entry[0]) && entry[1] > 0);
-  const locked = readOnly || inMap;
   const held = potionsNow ?? potionsOf(mine?.potions);
   const slotPotion = slotPotionOf(mine?.potionSlot);
   const holdsAny = POTION_IDS.some((id) => (held[id] ?? 0) > 0);
@@ -160,15 +160,16 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
       <Text style={styles.section} accessibilityRole="header">
         Gear
       </Text>
-      {inMap && !readOnly ? <Text style={styles.note}>Change your gear back in the Garden.</Text> : null}
       {GEAR_SLOTS.flatMap((slot) =>
         gearOfSlot(slot)
           .filter((id) => ownedCount(owned, id) > 0)
           .map((id) => {
             const spec: GearSpec = GEAR[id];
             const wearing = worn[slot] === id;
-            const ready = canEquip(id, level, job);
-            const blockedLabel = level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? `${JOBS[spec.job].name} only` : "Can't equip";
+            const allowed = canEquip(id, level, job);
+            const saving = ownedCount(saved, id) < 1;
+            const ready = allowed && !saving;
+            const blockedLabel = allowed ? "Saving" : level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? `${JOBS[spec.job].name} only` : "Can't equip";
             const count = ownedCount(owned, id);
             return (
               <View key={id} style={[styles.row, wearing && styles.rowOn]} testID={`fields-gear-${id}`}>
@@ -185,7 +186,7 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
                   </View>
                 </View>
                 {wearing ? (
-                  slot !== "sword" && !locked ? (
+                  slot !== "sword" ? (
                     <TapBox onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${spec.name}`} testID={`fields-unequip-${id}`} look={[styles.chip, styles.chipOn]}>
                       <Text style={styles.chipOnText}>Equipped</Text>
                     </TapBox>
@@ -194,15 +195,15 @@ export const FieldsBag = ({ readOnly = false, inMap = false, unsaved = NO_LOOT, 
                       <Text style={styles.chipOnText}>Equipped</Text>
                     </View>
                   )
-                ) : readOnly ? null : (
+                ) : (
                   <TapBox
                     onPress={() => void send(slot, id)}
-                    disabled={busy || locked || !ready}
+                    disabled={busy || !ready}
                     accessibilityRole="button"
                     accessibilityLabel={ready ? `Equip the ${spec.name}` : blockedLabel}
                     testID={`fields-equip-${id}`}
                     look={styles.chip}
-                    dim={busy || locked || !ready}
+                    dim={busy || !ready}
                   >
                     <Text style={styles.chipText}>{ready ? "Equip" : blockedLabel}</Text>
                   </TapBox>

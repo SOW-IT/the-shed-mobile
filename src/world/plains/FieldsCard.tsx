@@ -8,7 +8,7 @@ import { FieldsBag } from "./FieldsBag";
 import { TapBox } from "./TapBox";
 import type { Loot } from "./unsavedLoot";
 
-export const FieldsCard = ({ unsaved, onClose, potionsNow, hpNow }: { unsaved: Loot; onClose: () => void; potionsNow?: Potions; hpNow?: number }) => {
+export const FieldsCard = ({ unsaved, onClose, potionsNow, hpNow, onEquipped }: { unsaved: Loot; onClose: () => void; potionsNow?: Potions; hpNow?: number; onEquipped: () => void }) => {
   return (
     <View style={styles.scrim} testID="plains-fields-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the bag" onPress={onClose} />
@@ -26,7 +26,7 @@ export const FieldsCard = ({ unsaved, onClose, potionsNow, hpNow }: { unsaved: L
           </TapBox>
         </View>
         <SharpScrollView style={styles.scroll}>
-          <FieldsBag readOnly unsaved={unsaved} potionsNow={potionsNow} hpNow={hpNow} />
+          <FieldsBag unsaved={unsaved} potionsNow={potionsNow} hpNow={hpNow} onEquipped={onEquipped} />
         </SharpScrollView>
       </View>
     </View>

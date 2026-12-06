@@ -127,6 +127,7 @@ type PlainsRoomState = {
   pressSkill: (skill: CastSkill) => void;
   releaseSkill: (skill: CastSkill, drop?: boolean) => void;
   relearn: () => void;
+  regear: () => void;
   claimQuest: (quest: QuestId) => Promise<boolean>;
   flush: () => Promise<void>;
   attacked: () => boolean;
@@ -1003,6 +1004,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     if (isChargeSkill(skill)) asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];
   }, []);
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
+  const regear = useCallback(() => send({ t: "gear" }), [send]);
   const claimQuest = useCallback(
     (quest: QuestId) => {
       // One claim per quest at a time: a card reopened during a slow claim waits on the same answer.
@@ -1090,5 +1092,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, claimQuest, flush, attacked, teleport };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, regear, claimQuest, flush, attacked, teleport };
 };

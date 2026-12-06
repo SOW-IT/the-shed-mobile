@@ -237,8 +237,9 @@ _Avoid_: equipment, items (in copy)
 
 **Equip** / **Equipped**:
 Choosing which owned sword, helmet and body armour you wear. You change it
-from the Bag anywhere except inside a map, and a map uses what you wore when
-you came in.
+from the Bag anywhere, inside a map too; there the room reads your new gear
+from your profile within about 2 seconds, and everyone sees it. Gear dropped
+in a map can be equipped once it has saved (a moment after it drops).
 _Avoid_: wield, wear (in copy)
 
 **Starter sword**:

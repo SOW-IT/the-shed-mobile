@@ -5,14 +5,20 @@ import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
 import {
+  BAG_EQUIP_PERSON,
   bulkRows,
+  CLASSED_PERSON,
   DEVOTIONAL_DAYS,
   DEVOTIONAL_GROUP,
   devotionalGroupRows,
   DUPLICATE_MEMBERS,
   DUPLICATE_STAFF,
+  FOUNTAIN_PEOPLE,
+  HP_WATCHER,
+  HURT_PEOPLE,
   monthsBefore,
   person,
+  POTION_PERSON,
   staffYearAt,
   SWEEP_PEOPLE,
   sydneyDay,
@@ -145,5 +151,18 @@ describe("the backyard", () => {
       expect(buildings.map((building) => building.kind).sort()).toEqual(["barn", "coop"]);
       expect(rows(now).worldPlants.every((plant) => plant.plot < farm.plots)).toBe(true);
     }
+  });
+});
+
+describe("the Plains checks' fighters", () => {
+  test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
+    const fighters = [BAG_EQUIP_PERSON, CLASSED_PERSON, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE];
+    expect(new Set(fighters).size).toBe(fighters.length);
+  });
+
+  test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(BAG_EQUIP_PERSON).email);
+    expect(row).toMatchObject({ level: 4, gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } });
+    expect(row.hp).toBeUndefined();
   });
 });
