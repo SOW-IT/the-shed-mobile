@@ -1,33 +1,48 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
-import { CARD_PADDING, mapBoardScale, MAP_BOARD_WIDTH as WIDTH } from "./hudLayout";
+import { CARD_PADDING, mapWindowWidth } from "./hudLayout";
 
-type Spot = { id: "garden" | PlainsMap; title: string; level: string | null; x: number; y: number };
+type Place = "garden" | PlainsMap;
+type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
 
-const HEIGHT = 190;
-/** Where the Forest's ground starts across the board. */
-const FOREST_FROM = 270;
-const MAP_SPOTS: Record<PlainsMap, { x: number; y: number }> = {
-  plains1: { x: 108, y: 62 },
-  plains2: { x: 172, y: 140 },
-  plains3: { x: 236, y: 62 },
-  forest1: { x: 296, y: 140 },
+// Tall enough that the "You are here" tag over a spot clears the region's name above it and the level line beside it.
+const HEIGHT = 208;
+/**
+ * Where each place sits on the board, and the roads between them. The main road zigzags left to right through the
+ * Plains and the Forest; branches (the Beach off The Plains 3, Q80) hang below it.
+ */
+const SPOTS: Record<Place, { x: number; y: number }> = {
+  garden: { x: 44, y: 114 },
+  plains1: { x: 112, y: 70 },
+  plains2: { x: 182, y: 158 },
+  plains3: { x: 252, y: 70 },
+  forest1: { x: 322, y: 158 },
+  forest2: { x: 392, y: 70 },
+  forest3: { x: 462, y: 158 },
 };
-
-const FIELD_LABELS = [
-  { title: "The Plains", x: 172, y: 8 },
-  { title: "The Forest", x: 304, y: 8 },
+const ROADS: readonly (readonly [Place, Place])[] = [
+  ["garden", "plains1"],
+  ["plains1", "plains2"],
+  ["plains2", "plains3"],
+  ["plains3", "forest1"],
+  ["forest1", "forest2"],
+  ["forest2", "forest3"],
 ];
-
-const inForest = (id: Spot["id"]) => id === "forest1";
+/** The fields' grounds and names across the board, left to right. */
+const REGIONS = [
+  { title: "The Plains", from: 0, to: 287, ground: null },
+  { title: "The Forest", from: 287, to: 520, ground: "forest" },
+] as const;
+const WIDTH = REGIONS[REGIONS.length - 1].to;
+const inForest = (id: Place) => id.startsWith("forest");
 
 const spots = (): Spot[] => [
-  { id: "garden", title: "The Garden", level: null, x: 44, y: 140 },
-  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...MAP_SPOTS[map] })),
+  { id: "garden", title: "The Garden", level: null, ...SPOTS.garden },
+  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...SPOTS[map] })),
 ];
 
 const ATTACKED_NOTICE = "You're being attacked: you can't teleport right now";
@@ -47,8 +62,15 @@ export type Teleport = {
  * not spots within a map, and not the minimap, which opens this card.
  */
 export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport }) => {
-  const scale = mapBoardScale(useWindowDimensions().width);
-  const all = spots().map((spot) => ({ ...spot, x: spot.x * scale, y: spot.y * scale }));
+  const windowWidth = mapWindowWidth(useWindowDimensions().width, WIDTH);
+  const all = spots();
+  const byId = new Map(all.map((spot) => [spot.id, spot]));
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Opens on where you are: the board is wider than most screens.
+  const hereX = here ? SPOTS[here].x : 0;
+  useEffect(() => {
+    scroller.current?.scrollTo({ x: Math.max(0, Math.min(WIDTH - windowWidth, hereX - windowWidth / 2)), animated: false });
+  }, [hereX, windowWidth]);
   const [asking, setAsking] = useState<Spot | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
@@ -90,21 +112,25 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
         </View>
-        <View style={[styles.board, { width: WIDTH * scale, height: HEIGHT * scale }]}>
-          <View style={[styles.forestGround, { left: FOREST_FROM * scale }]} />
-          {FIELD_LABELS.map((field) => (
-            <Text key={field.title} style={[styles.fieldLabel, { left: field.x * scale - 50, top: field.y * scale }]} numberOfLines={1}>
-              {field.title}
+        <ScrollView ref={scroller} horizontal style={[styles.board, { width: windowWidth }]} contentContainerStyle={{ width: WIDTH, height: HEIGHT }} showsHorizontalScrollIndicator={false} testID="world-map-board">
+          {REGIONS.map((region) =>
+            region.ground ? <View key={`ground-${region.title}`} style={[styles.forestGround, { left: region.from, width: region.to - region.from }]} /> : null,
+          )}
+          {REGIONS.map((region) => (
+            <Text key={region.title} style={[styles.fieldLabel, { left: (region.from + region.to) / 2 - 50, top: 8 }]} numberOfLines={1}>
+              {region.title}
             </Text>
           ))}
-          {all.slice(1).map((spot, i) => {
-            const from = all[i];
+          {ROADS.map(([a, b]) => {
+            const from = byId.get(a);
+            const spot = byId.get(b);
+            if (!from || !spot) return null;
             const dx = spot.x - from.x;
             const dy = spot.y - from.y;
             const length = Math.hypot(dx, dy);
             return (
               <View
-                key={`path-${spot.id}`}
+                key={`path-${a}-${b}`}
                 style={[styles.path, { left: (from.x + spot.x) / 2 - length / 2, top: (from.y + spot.y) / 2 - 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
               />
             );
@@ -145,7 +171,7 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
         {notice ? (
           <Text style={styles.notice} accessibilityRole="alert" testID="world-map-notice">
             {notice}
@@ -178,14 +204,14 @@ const styles = StyleSheet.create({
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
   close: { marginRight: -10, marginTop: -8, marginBottom: -8 },
   closeIcon: { alignItems: "center", justifyContent: "center" },
-  board: { borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden" },
+  board: { borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden", height: HEIGHT, flexGrow: 0 },
   path: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.mapPath, borderWidth: 1, borderColor: colours.mapEdge },
   spotWrap: { position: "absolute", width: 120, alignItems: "center" },
   dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: garden.ink },
   gardenDot: { backgroundColor: colours.gardenSpot },
   fieldDot: { backgroundColor: colours.fieldSpot },
   forestDot: { backgroundColor: colours.forestSpot },
-  forestGround: { position: "absolute", top: 0, bottom: 0, right: 0, backgroundColor: colours.forestGround },
+  forestGround: { position: "absolute", top: 0, bottom: 0, backgroundColor: colours.forestGround },
   fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
