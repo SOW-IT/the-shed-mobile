@@ -8,7 +8,7 @@ const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rolls
 const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "fanofknives", "cleave"] satisfies ZoneSkill[];
 const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill);
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
-const ZONE_MS = 600;
+export const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
 export const ARROW_FLIGHT_MS = 160;
 

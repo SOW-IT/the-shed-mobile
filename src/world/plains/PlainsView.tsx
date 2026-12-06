@@ -6,13 +6,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, castLasts, levelToEnter, expToNext, gaitLift, HEAVY_MS, HIT_AT_MS, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PIERCE_CHARGE_MS, PIERCE_MS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, SWING_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
-import { castCooldownOf, castLevelOf, castName, chargeGrowth, cleaveArea, healCircle, isChargeSkill, isJobSkillId, jobDistance, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSkillRow, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
+import { atSignpost, levelToEnter, expToNext, gaitLift, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, TREES, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
-import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
-import { bodyLean, headLean, leanShift } from "./lean";
 import { garden, hud, plains as colours } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
@@ -22,17 +20,19 @@ import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlai
 import { Birds, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard } from "./QuestCard";
-import { thrustPose } from "./thrust";
 import { FighterCard } from "./FighterCard";
-import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
+import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
-import { ArrowShot, Bow, bowTipReach, ClawShot, CleaveCharge, CritSpark, HealCharge, IronWallGlow, RainCharge, RushAura, SHOT_MS, StompDust, Weapon, ZoneFx } from "./ClassFx";
-import { AT_REST, bowPose, mixPose, motionOf, ROLL_KNEEL, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
+import { ClawShot, CritSpark, RainCharge, SHOT_MS, ZoneFx } from "./ClassFx";
+import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
 import { RED_POTION } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
+import { FighterView } from "./FighterArt";
+import { FlyingArrow } from "./FlyingArrow";
+import { MonsterArt } from "./MonsterArt";
 import { TapBox } from "./TapBox";
 import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, BARS_CLEAR, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
@@ -49,7 +49,7 @@ import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plains
 import { MoveMark, MoveShot, moveProgress } from "./MoveFx";
 import { SignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
-import { ChargeGlow, CooldownPie, PierceAim, PortalAura, PortalRing, SkillTrail, TRAIL_MS } from "./SkillFx";
+import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
 import { SKILL_ICONS } from "./skillIcons";
 import { touchOf, unturnedTouches } from "./touches";
@@ -62,7 +62,6 @@ const DAMAGE_MS = 800;
 const SPOIL_FLY_MS = 650;
 const SPOIL_BAG_MS = 300;
 const LABEL_MS = 1500;
-const FALL_MS = 700;
 const MINIMAP = 176;
 const MINIMAP_EDGE = 8;
 const CHAT_MAX_WIDTH = 520;
@@ -1100,8 +1099,6 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
 
 const ART_STEP_MS = 33;
 const stepped = (now: number, ms: number) => Math.floor(now / ms) * ms;
-const SETTLED = Number.MAX_SAFE_INTEGER;
-const HERE = { x: 0, z: 0 };
 
 const sameCardFighter = (a: SeenFighter | null, b: SeenFighter | null) =>
   a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.level === b.level && a.hp === b.hp && a.dead === b.dead && a.gear === b.gear && a.job === b.job);
@@ -1131,76 +1128,6 @@ const PlainsQuestCard = ({
   return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
 };
 
-const MonsterArt = memo(function MonsterArt({ k, kind, right, hit, lift, glide, hp, ring, stomp, windup = null }: { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; lift: number; glide: number; hp: number; ring: number | null; stomp: number | null; windup?: number | null }) {
-  const spec = MONSTERS[kind];
-  const art = ART[kind];
-  const boss = isBossKind(kind);
-  const width = art.width * k;
-  const height = width * art.aspect;
-  const windLift = stomp !== null ? Math.sin(Math.min(1, stomp) * Math.PI * 0.85) * 0.28 * k : 0;
-  const bob = (spec.gait === "glide" || spec.gait === "slither" ? glide * k : lift * (spec.gait === "hop" || spec.gait === "leap" ? 0.45 : 0.16) * k) + windLift;
-  // A special move's wind-up: it crouches and shakes, faster as the move nears (Q84).
-  const squash = spec.gait === "bounce" ? 0.14 * (1 - lift) : windup !== null && windup < 1 ? 0.1 * windup : 0;
-  const shake = windup !== null && windup < 1 ? Math.sin(windup * 38) * 0.05 * k * windup : 0;
-  const stompWidth = STOMP_RADIUS * 2 * k;
-  const stompHeight = stompWidth * TILT;
-  const trackWidth = (boss ? 1.3 : 0.7) * k;
-  return (
-    <>
-      {stomp !== null ? (
-        <View
-          style={[
-            styles.stompRing,
-            {
-              left: -stompWidth / 2,
-              top: -stompHeight / 2,
-              width: stompWidth,
-              height: stompHeight,
-              borderRadius: stompWidth / 2,
-            },
-          ]}
-          testID="plains-stomp-telegraph"
-        >
-          <View
-            style={[
-              styles.stompFill,
-              {
-                width: stompWidth * Math.max(0.1, stomp),
-                height: stompHeight * Math.max(0.1, stomp),
-                borderRadius: stompWidth / 2,
-              },
-            ]}
-          />
-        </View>
-      ) : null}
-      {ring !== null ? (
-        <>
-          <View style={[styles.lockRing, { left: -width * 0.75, top: -height * 0.5 - width * 0.55, width: width * 1.5, height: width * 1.1, borderRadius: width, transform: [{ scale: ring }] }]} testID="plains-lock-ring" />
-          {/* A target arrow over the level tag, bobbing with the ring, so the lock reads at a glance. */}
-          <View style={[styles.lockArrow, { left: -9, top: -height - 52 - (ring - 1) * 60 }]} testID="plains-lock-arrow" />
-        </>
-      ) : null}
-      <View style={[styles.shadow, { left: -width * 0.4, top: -width * 0.08, width: width * 0.8, height: width * 0.16, borderRadius: width, transform: [{ scale: 1 - 0.3 * lift }] }]} />
-      <Image
-        source={art.source}
-        style={{
-          position: "absolute",
-          left: -width / 2 + shake,
-          top: -height - bob + (height * squash) / 2,
-          width,
-          height,
-          opacity: hit ? 0.55 : 1,
-          transform: [{ scaleX: (right ? -1 : 1) * (1 + squash) }, { scaleY: 1 - squash }],
-        }}
-      />
-      <Text style={[styles.monsterLevel, boss && styles.bossLevel, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
-      <View style={[styles.monsterTrack, { left: -trackWidth / 2, top: -height - 12, width: trackWidth }]}>
-        <View style={[styles.monsterFill, { width: `${(100 * Math.max(0, hp)) / spec.hp}%` }]} />
-      </View>
-    </>
-  );
-});
-
 /** How far a snail fades while the room is quiet: still there, plainly not live. */
 const STALLED_FADE = 0.55;
 
@@ -1224,370 +1151,11 @@ const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsC
   );
 };
 
-const LOOSED = bowPose({ raise: 1, draw: 1, nocked: true, sky: false });
-
 const OPEN_SHOT_RISE = 0.76;
 
 const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   const kind = monster === undefined ? undefined : (view.monsters.find((m) => m.id === monster)?.kind ?? view.effects.find((e): e is Extract<Effect, { kind: "corpse" }> => e.kind === "corpse" && e.of === monster)?.monster);
   return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
-};
-
-const FlyingArrow = ({ cam, from, to, rise, age, look, size, kneel }: { cam: PlainsCamera; from: { x: number; z: number }; to: { x: number; z: number }; rise: number; age: number; look: Look | null; size: number; kneel: number }) => {
-  const heading = Math.atan2(to.x - from.x, to.z - from.z);
-  const side = Math.sin(heading) < -0.2 ? -1 : 1;
-  const figure = figureFor(cam, { ...from, walking: false, heading, arrivesAt: 0, stridePhase: 0, strideAmp: 0 });
-  const upright = look ? bodyPoint(figure, look, side * LOOSED.hand[0], LOOSED.hand[1], side * LOOSED.lean) : { x: figure.foot.x + side * LOOSED.hand[0] * figure.s, y: figure.foot.y - LOOSED.hand[1] * figure.up };
-  const hip = figure.foot.y - ROLL_HIP * cam.k;
-  const hand = { x: upright.x, y: hip + (upright.y - hip) * (1 - ROLL_SQUASH * kneel) + kneel * ROLL_DROP * cam.k };
-  const ahead = cam.project([from.x + Math.sin(heading), 0, from.z + Math.cos(heading)]);
-  const aim = Math.hypot(ahead.x - figure.foot.x, ahead.y - figure.foot.y) || 1;
-  const reach = bowTipReach(cam.k, size);
-  const start = { x: hand.x + side * LOOSED.lunge * cam.k + ((ahead.x - figure.foot.x) / aim) * reach, y: hand.y + ((ahead.y - figure.foot.y) / aim) * reach };
-  const away = Math.cos(heading) < 0;
-  return (
-    <View pointerEvents="none" style={[styles.origin, { zIndex: away ? depthOf(from.z) - 1 : depthOf(Math.max(from.z, to.z)) + 1 }]}>
-      <ArrowShot cam={cam} start={start} to={to} rise={rise} age={age} />
-    </View>
-  );
-};
-
-type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number };
-
-const artClock = (fighter: SeenFighter, now: number) => {
-  const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
-  const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + Math.max(HEAVY_MS, castLasts(fighter.cast.skill));
-  const charging = fighter.charging !== null && fighter.charging !== undefined;
-  const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
-  const travelling = fighter.portalSince !== null;
-  return fighter.dead || fighter.walking || swinging || casting || charging || walled || travelling || now < fighter.guardUntil ? now : SETTLED;
-};
-
-const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
-  a.cam === b.cam &&
-  a.look === b.look &&
-  a.now === b.now &&
-  a.name === b.name &&
-  a.fighter.heading === b.fighter.heading &&
-  a.fighter.walking === b.fighter.walking &&
-  a.fighter.dead === b.fighter.dead &&
-  a.fighter.swingAt === b.fighter.swingAt &&
-  a.fighter.guardUntil === b.fighter.guardUntil &&
-  a.fighter.charging === b.fighter.charging &&
-  a.fighter.charged === b.fighter.charged &&
-  a.fighter.chargedRank === b.fighter.chargedRank &&
-  a.fighter.wallUntil === b.fighter.wallUntil &&
-  a.rank === b.rank &&
-  a.aim === b.aim &&
-  a.fighter.portalSince === b.fighter.portalSince &&
-  a.fighter.gear === b.fighter.gear &&
-  a.fighter.job === b.fighter.job &&
-  a.fighter.cast?.at === b.fighter.cast?.at &&
-  a.fighter.cast?.skill === b.fighter.cast?.skill &&
-  a.fighter.cast?.heading === b.fighter.cast?.heading &&
-  a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
-
-const FighterView = ({ cam, fighter, look, now, name, rank, aim }: FighterArtProps) => {
-  const foot = cam.project([fighter.x, 0, fighter.z]);
-  return (
-    <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(fighter.z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID={name ? "plains-other" : "plains-me"}>
-      <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} rank={rank} aim={aim} />
-    </View>
-  );
-};
-
-const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim }: FighterArtProps) {
-  const rank = myRank ?? fighter.chargedRank ?? 1;
-  const gear = gearSeen(fighter.gear);
-  const { look, capColour } = gearedLook(plainLook, gear);
-  const [deadAt, setDeadAt] = useState<number | null>(null);
-  const [anchor, setAnchor] = useState<{ swingAt: number; side: number; aim: number | null } | null>(null);
-  if (fighter.dead && deadAt === null) setDeadAt(now);
-  if (!fighter.dead && deadAt !== null) setDeadAt(null);
-  const stride = { stridePhase: fighter.walking ? now / 1000 : 0, strideAmp: fighter.walking ? 1 : 0 };
-  const pose = { ...HERE, walking: fighter.walking, heading: fighter.heading, arrivesAt: 0 };
-  const figure = figureFor(cam, { ...pose, ...stride });
-  const fall = deadAt === null ? 0 : Math.min(1, (now - deadAt) / FALL_MS);
-  const pierce = fighter.cast && fighter.cast.skill === "pierce" && now >= fighter.cast.at && now < fighter.cast.at + PIERCE_MS ? fighter.cast : null;
-  const motion = fighter.dead || pierce ? null : motionOf(fighter, now);
-  const swinging = motion?.kind === "swing" ? motion : null;
-  const bow = motion?.kind === "bow" ? motion.bow : null;
-  const swingAt = swinging ? swinging.at : null;
-  const hitShare = swinging ? swinging.hitShare : HIT_SHARE;
-  const side = Math.sin(pierce ? pierce.heading : fighter.heading) < -0.2 ? -1 : 1;
-  const swing = swinging ? Math.min(1, (now - swinging.at) / swinging.ms) : null;
-  const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
-  const aimNow = sweepAim(cam, { ...HERE, heading: fighter.heading });
-  const anchored = anchor !== null && anchor.swingAt === swingAt ? anchor : null;
-  const swingAim = anchored ? anchored.aim : aimNow;
-  const swingSide = anchored ? anchored.side : side;
-  const sweeping = swing !== null && swingAim !== null;
-  const posed = pierce ? thrustPose(now - pierce.at, AT_REST) : motion?.kind === "pose" ? motion.pose : bow ? bowPose(bow) : swordPose(swing, hitShare);
-  const held = sweeping ? { ...posed, lunge: 0 } : posed;
-  const bladeAngle = sweeping ? sweepAngle(swing, swingAim, swingSide, hitShare) : side * held.angle;
-  const towardCamera = Math.cos(fighter.heading) >= 0;
-  const doing: Doing = fighter.dead ? null : { kind: "hold", hand: side > 0 ? 1 : -1, at: [side * held.hand[0], held.hand[1]], front: towardCamera, lean: side * held.lean };
-  const lunge = side * held.lunge * cam.k;
-  const hand = bodyPoint(figure, look, side * held.hand[0], held.hand[1], side * held.lean);
-  if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, side, aim: aimNow });
-  const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side, hitShare) : sweepSwooshOf(swing, anchor.aim, anchor.side, hitShare);
-  const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
-  const weapon = weaponLook(gear.sword);
-  const sword = fighter.dead ? null : weapon.kind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} look={weapon} /> : weapon.kind === "bow" ? <Bow cam={cam} hand={hand} angle={bowAngle(cam, fighter.heading, side, bow)} look={weapon} draw={bow?.draw ?? 0} nocked={bow?.nocked ?? false} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weapon.kind} look={weapon} />;
-  const charging = fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? fighter.charging : null;
-  const charged: CastSkill = fighter.charged ?? "pierce";
-  const chargeFull = isJobSkillId(charged) ? (jobSkillRow(charged).fullMs ?? PIERCE_CHARGE_MS) : PIERCE_CHARGE_MS;
-  const heldFor = charging === null ? 0 : now - charging;
-  const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
-  const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
-  const previewHeading = aim ?? fighter.heading;
-  const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
-  const drop = (swinging?.stomp ? stompDrop(now - swinging.at, swinging.hitShare * swinging.ms, swinging.ms) : roll ? roll.tuck * ROLL_DROP : 0) * cam.k;
-  const stomp = swinging?.stomp ? { age: now - swinging.at, hitMs: swinging.hitShare * swinging.ms } : null;
-  const squash = stomp ? stompSquash(stomp.age, stomp.hitMs) : 0;
-  const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : squash > 0 ? [{ scaleX: 1 + STOMP_WIDEN * squash }, { scaleY: 1 - STOMP_SQUASH * squash }] : NO_TRANSFORM;
-  const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
-  return (
-    <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
-      {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
-      {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
-      {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={cleaveArea(rank, heldFor).reach} /> : null}
-      {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
-      {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} /> : null}
-      {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
-      {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
-      {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
-      {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
-      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
-        <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
-          {towardCamera ? null : sword}
-          {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
-          {towardCamera ? sword : null}
-        </View>
-        {name || fighter.job ? (
-          <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]}>
-            {fighter.job ? <JobBadge job={fighter.job} size={14} /> : null}
-            <Text style={styles.fighterName} numberOfLines={1}>
-              {name ?? fighter.name}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front /> : null}
-      {portal !== null ? <PortalRing cam={cam} since={portal} now={now} /> : null}
-      {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={swinging?.big ?? false} /> : null}
-    </View>
-  );
-}, sameFighterArt);
-
-type SwordPose = Pose;
-
-const HIT_SHARE = HIT_AT_MS / SWING_MS;
-const ROLL_HIP = 0.5;
-const NO_TRANSFORM: never[] = [];
-const ROLL_DROP = 0.2;
-const ROLL_SQUASH = 0.3;
-const STOMP_SQUASH = 0.14;
-const STOMP_WIDEN = 0.08;
-
-const screenAim = (cam: PlainsCamera, heading: number) => {
-  const from = cam.project([0, 0, 0]);
-  const to = cam.project([Math.sin(heading), 0, Math.cos(heading)]);
-  return (Math.atan2(to.x - from.x, -(to.y - from.y)) * 180) / Math.PI;
-};
-
-const bowAngle = (cam: PlainsCamera, heading: number, side: number, bow: BowDraw | null) => {
-  const rest = side > 0 ? -12 : 192;
-  if (!bow) return rest;
-  const target = (bow.sky ? side * 45 : screenAim(cam, heading)) - 90;
-  return rest + (nearest(target, rest) - rest) * bow.raise;
-};
-
-const SPLIT_HOLD = Platform.OS !== "android";
-const STILL_HOLD: Extract<Doing, { kind: "hold" }> = { kind: "hold", hand: 1, at: [AT_REST.hand[0], AT_REST.hand[1]], front: true, lean: 0 };
-
-type AvatarInputs = Parameters<typeof avatarLayers>[0];
-
-const HoldAvatar = ({ figure, pose, look, stride, doing, capColour }: Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> }) => {
-  const still = { figure, pose, look, t: 0, seed: 1, stride, capColour };
-  const shift = leanShift(figure, look, doing.lean);
-  // One build for the upright body's three layers, one for the arms: walking redraws both, swinging on the spot only the arms.
-  const body = useAvatarLayers({ ...still, doing: STILL_HOLD });
-  const arms = useAvatarLayers({ ...still, doing });
-  return (
-    <>
-      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
-        {body.behind}
-      </View>
-      {arms.backArm}
-      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
-        {body.torso}
-      </View>
-      {arms.frontArm}
-      <View pointerEvents="none" style={[styles.origin, headLean(shift)]}>
-        {body.head}
-      </View>
-      {arms.overArm}
-    </>
-  );
-};
-const RAISED: SwordPose = { hand: [0.62, 1.08], angle: -70, lean: -0.14, lunge: -0.06 };
-const CHOPPED: SwordPose = { hand: [0.56, 0.3], angle: 150, lean: 0.2, lunge: 0.2 };
-
-
-const blend = mixPose;
-
-const easeInOut = (k: number) => k * k * (3 - 2 * k);
-
-const swordPose = (swing: number | null, hitShare: number): SwordPose => {
-  if (swing === null) return AT_REST;
-  const raiseShare = hitShare * 0.7;
-  if (swing < raiseShare) return blend(AT_REST, RAISED, easeInOut(swing / raiseShare));
-  if (swing < hitShare) {
-    const k = (swing - raiseShare) / (hitShare - raiseShare);
-    return blend(RAISED, CHOPPED, k * k);
-  }
-  const back = Math.min(1, (swing - hitShare) / ((1 - hitShare) * 0.75));
-  return blend(CHOPPED, AT_REST, easeInOut(back));
-};
-
-const SWOOSH_POINTS = 32;
-const SWOOSH_WIDTH = 0.12;
-const SWOOSH_FADE = 0.3;
-const BLADE = 0.74;
-const GRIP = 0.16;
-
-const swooshOf = (swing: number | null, side: number, hitShare: number) => {
-  if (swing === null) return null;
-  const startShare = hitShare * 0.7;
-  if (swing < startShare || swing > hitShare + SWOOSH_FADE) return null;
-  const to = swing < hitShare ? swordPose(swing, hitShare).angle : CHOPPED.angle;
-  const fade = swing <= hitShare ? 1 : 1 - (swing - hitShare) / SWOOSH_FADE;
-  return { from: side * RAISED.angle, to: side * to, fade };
-};
-
-const SWEEP = 75;
-const SIDEWAYS_SHARE = 0.35;
-
-const sweepAim = (cam: PlainsCamera, fighter: { x: number; z: number; heading: number }) => {
-  const from = cam.project([fighter.x, 0, fighter.z]);
-  const to = cam.project([fighter.x + Math.sin(fighter.heading), 0, fighter.z + Math.cos(fighter.heading)]);
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const length = Math.hypot(dx, dy);
-  if (length === 0 || Math.abs(dy) < SIDEWAYS_SHARE * length) return null;
-  return (Math.atan2(dx, -dy) * 180) / Math.PI;
-};
-
-const nearest = (angle: number, to: number) => angle + 360 * Math.round((to - angle) / 360);
-
-const sweepEnds = (aim: number, side: number) => {
-  const rest = side * AT_REST.angle;
-  const start = nearest(aim - SWEEP * side, rest);
-  const end = start + 2 * SWEEP * side;
-  return { rest, start, end, back: nearest(rest, end) };
-};
-
-const sweepAngle = (swing: number, aim: number, side: number, hitShare: number) => {
-  const { rest, start, end, back } = sweepEnds(aim, side);
-  const raiseShare = hitShare * 0.7;
-  if (swing < raiseShare) return rest + (start - rest) * easeInOut(swing / raiseShare);
-  if (swing < hitShare) {
-    const k = (swing - raiseShare) / (hitShare - raiseShare);
-    return start + (end - start) * k * k;
-  }
-  return end + (back - end) * easeInOut(Math.min(1, (swing - hitShare) / ((1 - hitShare) * 0.75)));
-};
-
-const sweepSwooshOf = (swing: number | null, aim: number, side: number, hitShare: number) => {
-  if (swing === null) return null;
-  const startShare = hitShare * 0.7;
-  if (swing < startShare || swing > hitShare + SWOOSH_FADE) return null;
-  const { start, end } = sweepEnds(aim, side);
-  const fade = swing <= hitShare ? 1 : 1 - (swing - hitShare) / SWOOSH_FADE;
-  return { from: start, to: swing < hitShare ? sweepAngle(swing, aim, side, hitShare) : end, fade };
-};
-
-const swooshPivot = (cam: PlainsCamera, look: Look, at: { x: number; z: number; side: number }, heading: number) => {
-  const still = figureFor(cam, { x: at.x, z: at.z, walking: false, heading, arrivesAt: 0, stridePhase: 0, strideAmp: 0 });
-  const mid = blend(RAISED, CHOPPED, 0.5);
-  const lunged = { ...still, foot: { ...still.foot, x: still.foot.x + at.side * mid.lunge * cam.k } };
-  return bodyPoint(lunged, look, at.side * mid.hand[0], mid.hand[1], at.side * mid.lean);
-};
-
-const taper = (share: number) => Math.pow(Math.sin(Math.PI * Math.min(1, share * 1.05)), 0.7) * (0.3 + 0.7 * share);
-
-const HEAVY_REACH_SCALE = 1.55;
-const HEAVY_THICK_SCALE = 1.8;
-
-const SwooshSegment = memo(function SwooshSegment({ left, top, width, height, colour, opacity, turn }: { left: number; top: number; width: number; height: number; colour: string; opacity: number; turn: number }) {
-  return <View style={{ position: "absolute", left, top, width, height, backgroundColor: colour, opacity, transform: [{ rotate: `${turn}rad` }] }} />;
-});
-
-const SWOOSH_SHARES = Array.from({ length: SWOOSH_POINTS }, (_, n) => n / SWOOSH_POINTS);
-
-const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number; big: boolean }) => {
-  const reach = (BLADE + GRIP / 2) * cam.k * (big ? HEAVY_REACH_SCALE : 1);
-  const point = (share: number) => {
-    const angle = ((from + (to - from) * share) * Math.PI) / 180;
-    return { x: hand.x + Math.sin(angle) * reach, y: hand.y - Math.cos(angle) * reach };
-  };
-  return (
-    <View pointerEvents="none" style={[styles.origin, { opacity: fade }]} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
-      {SWOOSH_SHARES.map((share) => {
-        const a = point(share);
-        const b = point(share + 1 / SWOOSH_POINTS);
-        const length = Math.hypot(b.x - a.x, b.y - a.y) + 1.5;
-        const thick = Math.max(1, SWOOSH_WIDTH * cam.k * taper(share) * (big ? HEAVY_THICK_SCALE : 1));
-        return (
-          <SwooshSegment
-            key={share}
-            left={(a.x + b.x) / 2 - length / 2}
-            top={(a.y + b.y) / 2 - thick / 2}
-            width={length}
-            height={thick}
-            colour={big ? colours.heavyTrail : colours.trail}
-            opacity={0.9 * (0.3 + 0.7 * share)}
-            turn={Math.atan2(b.y - a.y, b.x - a.x)}
-          />
-        );
-      })}
-    </View>
-  );
-};
-
-const SwordArt = memo(function SwordArt({ k, look }: { k: number; look: WeaponLook }) {
-  const long = BLADE * k * look.size;
-  const width = 0.07 * k * look.size;
-  return (
-    <>
-      <View style={{ width, height: long - 0.05 * k, backgroundColor: look.main, borderColor: garden.ink, borderWidth: 1.2, borderTopLeftRadius: 0.04 * k, borderTopRightRadius: 0.04 * k }} />
-      <View style={{ width: 0.24 * k * look.size, height: 0.05 * k, backgroundColor: look.guard, borderColor: garden.ink, borderWidth: 1, borderRadius: 2 }} />
-      <View style={{ width: 0.05 * k, height: GRIP * k, backgroundColor: colours.grip }} />
-    </>
-  );
-});
-
-const Sword = ({ cam, hand, angle, look }: { cam: PlainsCamera; hand: { x: number; y: number }; angle: number; look: WeaponLook }) => {
-  const k = cam.k;
-  const blade = BLADE * k * look.size;
-  const grip = GRIP * k;
-  return (
-    <View
-      style={{
-        position: "absolute",
-        left: hand.x - 0.05 * k,
-        top: hand.y - blade - grip / 2,
-        width: 0.1 * k,
-        height: blade + grip,
-        transformOrigin: `${0.05 * k}px ${blade + grip / 2}px`,
-        transform: [{ rotate: `${angle}deg` }],
-        alignItems: "center",
-      }}
-    >
-      <SwordArt k={k} look={look} />
-    </View>
-  );
 };
 
 const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
@@ -1799,8 +1367,6 @@ const styles = StyleSheet.create({
   cardButtonQuiet: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },
   cardButtonQuietText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  lockRing: { position: "absolute", borderWidth: 3.5, borderColor: colours.lock },
-  lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, alignItems: "center", justifyContent: "center" },
   bars: { position: "absolute", left: "50%", marginLeft: -140, width: 280, gap: 4 },
   barText: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -1864,17 +1430,9 @@ const styles = StyleSheet.create({
   signText: { color: garden.ink, fontWeight: "800" },
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
-  fighterTag: { position: "absolute", width: 120, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
-  fighterName: { color: garden.ink, fontSize: 11, fontWeight: "800" },
-  monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800" },
-  bossLevel: { width: 140, fontSize: 11 },
-  stompRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, backgroundColor: colours.stompFill, alignItems: "center", justifyContent: "center" },
-  stompFill: { backgroundColor: colours.stompFill },
   stompWave: { position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
-  monsterTrack: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.monsterTrack, overflow: "hidden" },
-  monsterFill: { height: "100%", backgroundColor: colours.hp },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   damageMine: { color: colours.hurt },
   damageCrit: { width: 100, fontSize: 32, color: colours.crit },

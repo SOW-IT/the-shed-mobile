@@ -368,6 +368,12 @@ attack: Arcane Claw (Mage), an arrow (Archer), a quick forward stab (Rogue) or
 a wide greatsword arc (Warrior). With nothing in reach an Archer's arrow still
 flies the way they face, to full reach.
 
+**Moves card**:
+The Class tab's list of a class's basic attack and three skills, each with a
+looping preview of a stand-in fighter using it on a practice snail, a line on
+what it does and its rank-1 numbers. One preview plays at a time; Reduce Motion
+shows still frames.
+
 **Class weapon**:
 A weapon only one job can equip, drawn in the hand by its kind: bow, dagger,
 greatsword or staff.

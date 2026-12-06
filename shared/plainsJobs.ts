@@ -275,6 +275,23 @@ export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): Learn
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
 export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] => learned.map((s) => s.id).filter(isJobSkillId).slice(0, JOB_SKILL_SLOTS);
 
+export const JOB_BASIC_BLURBS: Record<Job, string> = {
+  mage: "A claw of arcane light at your locked or closest monster in reach.",
+  archer: "An arrow at your locked or closest monster in reach, or straight ahead when none is.",
+  rogue: "A quick stab at the monster in front of you; some land as critical hits.",
+  warrior: "A wide greatsword swing that hits every monster in the arc in front of you.",
+};
+
+export const basicNumbers = (job: Job) => {
+  const basic = JOB_BASICS[job];
+  const spec = JOBS[job];
+  const percent = (share: number) => `${Math.round(share * 100)}%`;
+  const every = `every ${Math.round(basic.ms / spec.swingSpeed) / 1000} s`;
+  if (basic.shape === "ranged") return `${percent(basic.share)} damage, ${basic.reach} units away, ${every}`;
+  if (basic.shape === "stab") return `${percent(basic.share)} damage, ${percent(spec.critChance)} critical hits for ${percent(spec.critMultiplier)}, ${every}`;
+  return `${percent(basic.share)} damage, ${basic.reach} units, ${every}`;
+};
+
 export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   const cooldown = `${jobCooldownOf(id, rank) / 1000} s cooldown`;
   const percent = (share: number) => `${Math.round(share * 100)}%`;

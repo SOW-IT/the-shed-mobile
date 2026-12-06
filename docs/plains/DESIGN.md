@@ -1235,6 +1235,42 @@ alternatives are in `docs/plains/plans/levelling-review.md`; built in #789.
   is quicker than the one before (Lv. 20 excepted); `shared/plains.test.ts` pins the bars and checks every monster is
   on `monsterExp`.
 
+## The Class tab's Moves card as built (round 12, 6 Dec 2026)
+
+Daniel's brief (6 Dec 2026): "for the classes tab for the 4 classes, show animations or previews in the tab of the
+skills and attacks." The plan is `docs/plains/plans/class-previews.md` (draft #793); Q93 to Q95 and Q102 decided it.
+
+- **Where**: `src/world/plains/MovesCard.tsx`, right under the class card on every trainer's Class tab, above the
+  quest or status card, at every status and for every player (Q95). testIDs `class-moves-<job>`, `class-move-<id>`
+  (the basic's id is `basic`) and `class-move-preview-<id>` for the box.
+- **Rows and copy**: the basic attack then the class's three skills in `skillsOfJob` order. Skills take their name
+  and `blurb` from `JOB_SKILL_TABLE` and their numbers from `jobSkillNumbers(id, 1)`, so they always match the Skills
+  card; basics take `JOB_BASIC_BLURBS` and `basicNumbers(job)` (`shared/plainsJobs.ts`), worked out from `JOB_BASICS`
+  and `JOBS`. Each row is one button whose label reads the name, the line and the numbers.
+- **The preview** (`MovePreview.tsx`): a 112 x 72 pt box at 22 px a unit through `fixedCamera` (`plainsCamera.ts`).
+  The stand-in fighter wears a plain look (`STAND_IN_LOOK`) and the class's Lv. 10 weapon and is drawn by the field's
+  own `FighterArt` with `bare` (no name tag or class badge); the practice snail is the green snail drawn by
+  `MonsterArt` with `bare` (no level or HP bar). Claws, arrows, zones, trails, charges, auras and the crit spark come
+  from the field's own renderers, so the preview always matches the field. Distances inside the box are scaled by
+  0.7 and the snail stands closer than the real reach; the numbers line gives the real ones.
+- **The timeline** (`moveTimeline.ts`, pure and unit-tested): `previewFrame(job, move, t)` gives the fighter, the
+  snail and the effects at `t`, with every time taken from the room's tables (`swingMs`, `hitAtMs`, `hitsAtMs`,
+  `minHoldMs`, `fullMs`, `moveMs`, `rainVolley`, `cleaveArea`, `healCircle`). Moves start 300 ms in; a fighter who
+  moved walks home at their class's walking speed before the loop ends, so loops join without a jump. Arrow Rain
+  holds for half the full charge, which is four volleys (Q102). Iron Wall's glow shows for 1.5 s of its 6.
+- **One clock**: one `requestAnimationFrame` loop stepped to 50 ms (20 frames a second) drives the playing row only;
+  the others show their still frame (`stillAt`) and are memoised. `nextPlaying` cycles down the four rows after each
+  loop and a 500 ms rest; a tap restarts that row and the cycle carries on from it. The clock stops with Reduce
+  Motion or the saver setting (`useBatterySaver`), in the background (`useForeground`) and when the tab closes. It
+  doesn't pause when scrolled out of view (Q102).
+- **Moved out of `PlainsView.tsx`** without changing them: `FighterArt.tsx` (`FighterView`, `FighterArt`, `artClock`
+  and the pose, swoosh and sword helpers), `MonsterArt.tsx` and `FlyingArrow.tsx`. The only additions are the `bare`
+  props, which the field never passes.
+- **Tests**: `moveTimeline.test.ts` (rows, hit times against the tables, charge lengths, loops that join, everything
+  inside the box, still frames, the cycle), `shared/plainsJobs.test.ts` (`basicNumbers`), `plainsCamera.test.ts`
+  (`fixedCamera`). Web check `plains-class-moves` opens Josh's Class tab, taps Roll Shot and checks it is the one row
+  that moves, then checks Reduce Motion keeps every preview still.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

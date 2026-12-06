@@ -32,6 +32,8 @@ export const originCamera = (width: number, height: number): PlainsCamera => {
   return cameraOn(width, height, k, { x: width / 2 / k, z: height / 2 / (k * TILT) });
 };
 
+export const fixedCamera = (width: number, height: number, k: number, focus: { x: number; z: number }): PlainsCamera => cameraOn(width, height, k, focus);
+
 const cameraOn = (width: number, height: number, k: number, focus: { x: number; z: number }): PlainsCamera => {
   const project = (p: Vec3): ScreenPoint => ({
     x: width / 2 + (p[0] - focus.x) * k,

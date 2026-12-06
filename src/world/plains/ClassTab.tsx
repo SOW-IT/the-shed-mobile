@@ -23,6 +23,7 @@ import { glass, gold, hud, plains as colours } from "../palette";
 import { KEEPER_JOB, type Keeper } from "../shopTabs";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
+import { MovesCard } from "./MovesCard";
 import { TapBox } from "./TapBox";
 
 const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't go through.");
@@ -79,6 +80,8 @@ export const ClassTab = ({
           </View>
           <Text style={styles.desc}>{JOB_DESCRIPTIONS[npcJob]}</Text>
         </View>
+
+        <MovesCard key={npcJob} job={npcJob} />
 
         {status === "too-low" ? (
           <View style={styles.card} testID="class-too-low">
