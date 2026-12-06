@@ -549,7 +549,7 @@ After round 5 the draw loop still called `setView` 60 times a second on the hook
 - A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
 - The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
 
-**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain).
+**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain). `node scripts/plains-perf.mjs stack --port <first> --web` starts a throwaway local backend, room and production export, and `node scripts/plains-perf.mjs web --base <url>` measures it (the retro of 7 Dec 2026 first measured the dev build and read no gain where there was one).
 
 | | Before (#765) | After |
 | --- | --- | --- |

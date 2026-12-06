@@ -58,6 +58,10 @@ Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only
    cases, permissions, data) before implementing. A line that reads two ways
    is unclear: "around 200-300 exp for the 3rd the plains 3 signpost" was
    briefed as one quest when it meant all three, and cost a rework (#798).
+   When the user trims one number a formula they approved produced, ask
+   whether they mean the formula: #798's 200 to 300 for The Plains 3 cut its
+   quest formula's output by 45% and was pinned on that map alone, the
+   formula went on to the Beaches, and #806 cut it everywhere the same night.
    Then follow `.claude/skills/create-feature/SKILL.md`.
 2. **Verify** — `node scripts/verify.mjs` (the `verify` skill,
    `docs/verification.md`): lint, typecheck and unit tests, then the screens

@@ -597,7 +597,12 @@ Maestro takes `index:` and Playwright `.nth()`.
 ## Requirements on this Mac
 
 - Maestro at `~/.maestro/bin` and Homebrew OpenJDK. The script sets
-  `JAVA_HOME` and `PATH` itself.
+  `JAVA_HOME` and `PATH` itself. If either is missing, the iOS half can't
+  run: say so to the user and in the PR as a blocker, and drive the
+  simulator by hand (baguette) for what the iOS half would have shown. Web
+  checks don't stand in for it: on 6 and 7 Dec 2026 Java was missing all
+  day, "the web checks cover them" was the answer, and nine Plains PRs with
+  touch HUD and netcode changes shipped with no iOS run.
 - A dev-client build of `au.org.sow.theshed` on the simulator. If its native
   code is older than the branch, build one locally with
   `npx expo run:ios --no-bundler`. It goes to the gitignored `ios/`. Never use
