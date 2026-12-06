@@ -42,7 +42,7 @@ EXP to reach Lv. 10: **4,963** (was 4,658). Lv. 10 to 30: 153,473, unchanged.
 
 ### Monster EXP (`monsterExp`)
 
-A monster's EXP comes from its level alone: **3 at Lv. 1, rising evenly (about 23% a level) to 20 at Lv. 10, then
+A monster's EXP comes from its level alone: **3 at Lv. 1, about 23% more a level (rounded) to 20 at Lv. 10, then
 10% more a level**. Your own level never changes it (Q98). Every `MONSTERS` entry is `exp: monsterExp(<its level>)`,
 the Giant Snail included, and a test fails if one isn't. It is piecewise by monster level because one growth can't
 give both a quick Lv. 1 (a green snail worth a thirtieth of the first bar) and the forest's numbers.

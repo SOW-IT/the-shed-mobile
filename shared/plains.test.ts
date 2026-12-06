@@ -177,7 +177,7 @@ describe("levels and EXP", () => {
     expect(settledProgress({ level: 8, exp: 965 })).toEqual({ level: 8, exp: 965 });
   });
 
-  test("a monster's EXP comes from its level alone: 3 at Lv. 1, evenly up to 20 at Lv. 10, then 10% more a level (Daniel, 6 Dec)", () => {
+  test("a monster's EXP comes from its level alone: 3 at Lv. 1, about 23% more a level to 20 at Lv. 10, then 10% more a level (Daniel, 6 Dec)", () => {
     expect(Array.from({ length: 30 }, (_, i) => monsterExp(i + 1))).toEqual([
       3, 4, 5, 6, 7, 9, 11, 13, 16, 20, 22, 24, 27, 29, 32, 35, 39, 43, 47, 52, 57, 63, 69, 76, 84, 92, 101, 111, 122, 135,
     ]);

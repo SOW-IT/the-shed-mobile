@@ -189,7 +189,7 @@ export const MOVE_WINDUP_MS = 600;
 /**
  * A monster's EXP, set by its level alone (the levelling review, Daniel 6 Dec 2026: "increase exp received by mobs
  * that are higher level according to this increase"; and "monster exp doesnt change based on your lvl", so there is
- * no bonus or penalty for the player's level). 3 at Lv. 1, rising evenly (about 23% a level) to 20 at Lv. 10, then
+ * no bonus or penalty for the player's level). 3 at Lv. 1, about 23% more a level (rounded) to 20 at Lv. 10, then
  * 10% more a level. Every monster in MONSTERS takes its EXP from this, the Giant Snail included.
  */
 const MONSTER_EXP_AT_1 = 3;

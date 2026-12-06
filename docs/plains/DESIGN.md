@@ -1220,8 +1220,8 @@ alternatives are in `docs/plains/plans/levelling-review.md`; built in #789.
 - **The bar** (`expToNext`): below Lv. 10 it counts down from 2,130, 1.29 times a level and 1.71 times on the first
   level of a new map (Lv. 3, 6, 9): 92, 119, 204, 263, 339, 580, 749, 966, 1,651, then 2,130. From Lv. 10 #787's
   `2,130 × 1.12^(L − 10)`, unchanged. 4,963 EXP to Lv. 10 (was 4,658).
-- **Monster EXP** (`monsterExp`, Q98): by the monster's level only, never the player's: 3 at Lv. 1, evenly up to 20 at
-  Lv. 10, then 10% more a level. Green snail 3, blue snail 5, red snail 7, stump 11, mushroom 16, Giant Snail 20,
+- **Monster EXP** (`monsterExp`, Q98): by the monster's level only, never the player's: 3 at Lv. 1, about 23% more
+  a level up to 20 at Lv. 10, then 10% more a level. Green snail 3, blue snail 5, red snail 7, stump 11, mushroom 16, Giant Snail 20,
   slime 22, horned mushroom 24, blue slime 29, monkey 35, snake 43. Every monster takes its EXP from it.
 - **Pace**, hunting on the right map: Lv. 1 about 3 minutes, then each level 13% to 27% longer than the last to
   about 18 minutes at Lv. 10 (no more drop on reaching a new map); from Lv. 11 +2% to +9% a level in the forest.
