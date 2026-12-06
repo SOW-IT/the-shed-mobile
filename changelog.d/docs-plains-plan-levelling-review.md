@@ -1,4 +1,0 @@
-### Changed
-
-- **The Plains: every level a bit longer than the last.** Below Lv. 10, hunting on the map for your level, each level now takes a little longer than the one before (about a fifth more), from about 3 minutes at Lv. 1. Reaching a new map no longer makes the next level quicker. The EXP to the next level is 92, 119, 204, 263, 339, 580, 749, 966 and 1,651 for Lv. 1 to 9 (was 80 to 1,479); Lv. 10 and up are unchanged. You keep your level and EXP; at Lv. 5 and 8, where the bar got smaller, EXP past it carries you up a level.
-- **The Plains: monster EXP by monster level.** Every monster's EXP now comes from its level: 3 at Lv. 1, up to 20 at Lv. 10, then 10% more a level. A green snail gives 3 (was 2), a blue snail 5, a stump 11, a mushroom 16, the Giant Snail 20, a horned mushroom 24, a blue slime 29, a monkey 35 and a snake 43. Your own level doesn't change it. Quest EXP on The Plains and The Forest 1 grows with the bar.
