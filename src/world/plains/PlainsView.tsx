@@ -944,12 +944,11 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
 
 type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean };
 
-const COVERED_STEP_MS = 100;
-const SAVER_STEP_MS = 1000 / 30;
+const CALM_STEP_MS = 1000 / 30;
 
 const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: FieldProps & { covered: boolean }) {
   const field = useMemo(() => gatedFrames(all), [all]);
-  const step = covered ? COVERED_STEP_MS : rest.calm ? SAVER_STEP_MS : null;
+  const step = covered || rest.calm ? CALM_STEP_MS : null;
   useLayoutEffect(() => field.gate(step), [field, step]);
   return <FieldShown frames={field.frames} {...rest} />;
 });

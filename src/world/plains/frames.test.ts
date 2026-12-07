@@ -110,7 +110,7 @@ describe("gatedFrames", () => {
     expect(heard).toHaveLength(7);
   });
 
-  test("battery saver's 30 fps step keeps one 60 fps frame in two, and a card over it steps further", () => {
+  test("a 30 fps step keeps one 60 fps frame in two, and a longer step keeps fewer", () => {
     const source = newFrames<{ now: number }>();
     const { frames, gate } = gatedFrames(source);
     let heard = 0;
