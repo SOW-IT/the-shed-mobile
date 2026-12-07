@@ -386,6 +386,17 @@ describe("places", () => {
     expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0 });
   });
 
+  test("the World map's counts: someone in a Plains map counts there, and leaving the map takes them off", async () => {
+    const { anna, ben } = await two();
+    const moved = await ben.mutation(api.world.travel, { to: "plains1" });
+    expect(moved).toMatchObject({ ok: true, place: "plains1" });
+    expect(await anna.query(api.world.places, {})).toMatchObject({ garden: 1, plains1: 1, plains2: 0 });
+    await ben.mutation(api.world.travel, { to: "plains2" });
+    expect(await anna.query(api.world.places, {})).toMatchObject({ garden: 1, plains1: 0, plains2: 1 });
+    await ben.mutation(api.world.leave, {});
+    expect(await anna.query(api.world.places, {})).toMatchObject({ garden: 1, plains1: 0, plains2: 0 });
+  });
+
   test("travelling moves you to a room of that place, on the way back", async () => {
     const { t, anna, ben, a, b } = await two();
     await standAt(t, a.memberId, 0, 0);

@@ -1966,6 +1966,7 @@ export const WorldScreen = ({
         <WorldMapCard
           here={world.place === WORLD_PLACE ? WORLD_PLACE : null}
           onClose={() => setWorldMapOpen(false)}
+          counts={world.placeCounts}
           // Nothing hurts you outside the Plains, so from here the map only asks (Daniel, 4 Dec).
           teleport={{ level: fieldsProgress ? settledProgress(fieldsProgress).level : null, attacked: () => false, go: async (to) => (to === world.place ? "failed" : (go(to, undefined, undefined, false, undefined, true), "ok")) }}
         />
@@ -2133,6 +2134,7 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
+          placeCounts={world.placeCounts}
           onProfile={(memberId, name) => {
             setPerson(null);
             // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).

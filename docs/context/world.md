@@ -304,7 +304,8 @@ buys spoils and gear.
 
 **World map**:
 The overview of every field, with the Garden as one spot, the maps joined
-by their portals, each map's recommended level, and where you are.
+by their portals, each map's recommended level, where you are, and how
+many people are on each map now.
 _Avoid_: atlas, overview (in copy)
 
 **Minimap**:

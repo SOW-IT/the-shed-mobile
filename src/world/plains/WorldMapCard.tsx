@@ -5,7 +5,7 @@ import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowN
 import { garden, hud, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
-import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
 
 type Place = MapPlace;
 type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
@@ -34,7 +34,7 @@ export type Teleport = {
  * `teleport`, tapping a place asks "Teleport to …?", or says you're being attacked. Only the World map's places,
  * not spots within a map, and not the minimap, which opens this card.
  */
-export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport }) => {
+export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport; counts?: Readonly<Record<string, number>> }) => {
   const screen = useWindowDimensions();
   const [laidOut, setLaidOut] = useState<{ width: number; height: number } | null>(null);
   const room = laidOut ?? screen;
@@ -134,12 +134,13 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
             const mine = spot.id === here;
             const need = spot.id !== "garden" && locked(spot.id) ? levelToEnter(spot.id) : null;
             const shut = need !== null;
+            const people = peopleOn(counts, spot.id);
             return (
               <Pressable
                 key={spot.id}
                 style={[styles.spotWrap, sized.spotWrap, { left: spot.x - sized.spotWrap.width / 2, top: spot.y - sized.dot.height / 2 }]}
                 accessibilityRole={teleport && !mine ? "button" : undefined}
-                accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
+                accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${people ? `, ${people} here` : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
                 accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
                 disabled={!teleport || mine}
                 onPress={() => pick(spot)}
@@ -151,7 +152,14 @@ export const WorldMapCard = ({ here, onClose, teleport }: { here: "garden" | Pla
                     <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
                   </View>
                 ) : null}
-                <View style={[styles.dot, sized.dot, DOT_STYLES[dotStyleOf(spot.id)], mine ? styles.mineDot : null]} />
+                <View style={[styles.dot, sized.dot, DOT_STYLES[dotStyleOf(spot.id)], mine ? styles.mineDot : null]}>
+                  {people ? (
+                    <View style={[styles.count, sized.count]} aria-hidden testID={`world-map-count-${spot.id}`}>
+                      <Ionicons name="person" size={9 * zoom} color={garden.ink} />
+                      <Text style={[styles.countText, sized.countText]}>{people}</Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
                   {spot.title}
                 </Text>
@@ -202,6 +210,8 @@ const sizesFor = (zoom: number) => ({
   here: { top: -26 * zoom, paddingHorizontal: 8 * zoom },
   hereText: { fontSize: 10 * zoom },
   path: { height: 4 * zoom, borderRadius: 2 * zoom },
+  count: { right: -16 * zoom, top: -4 * zoom, paddingHorizontal: 4 * zoom },
+  countText: { fontSize: 10 * zoom },
 });
 
 const styles = StyleSheet.create({
@@ -224,6 +234,8 @@ const styles = StyleSheet.create({
   beachDot: { backgroundColor: colours.beachSpot },
   fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
+  count: { position: "absolute", right: -16, top: -4, flexDirection: "row", alignItems: "center", gap: 1, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 999, borderWidth: 1.5, borderColor: garden.ink, backgroundColor: hud.card },
+  countText: { color: garden.ink, fontSize: 10, fontWeight: "800" },
   spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
   level: { color: garden.ink, fontSize: 11, opacity: 0.75 },
   here: { position: "absolute", top: -26, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
