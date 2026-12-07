@@ -1001,6 +1001,23 @@ describe("the map room", () => {
     expect(saves).toEqual([]);
   });
 
+  test("a cooldown whose leaving save failed still holds when the player comes back before it lands", async () => {
+    const down = { now: false };
+    const { room, join, step, field, to } = setup({ down, joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 1 }] }) });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "skill", skill: "dash", phase: "cast", aim: { x: 1, z: 0 } }));
+    step(1);
+    const ready = field().fighters.a.readyAt.dash;
+    down.now = true;
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    down.now = false;
+    await join("a2", "a");
+    expect(to("a2")[0]).toMatchObject({ t: "welcome", readyAt: { dash: ready } });
+    expect(field().fighters.a.readyAt).toEqual({ dash: ready });
+  });
+
   test("a dropped socket saves the running cooldowns too", async () => {
     const { room, join, step, saves } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 1 }] }) });
     await join("a");
