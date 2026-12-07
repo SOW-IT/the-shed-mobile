@@ -269,6 +269,15 @@ is a broken check. Verify treats it as one:
   game) fails its own second run. `--check <a,b>` narrows a run to some of
   the planned areas' checks, so measuring one check stays short. A new or
   changed check passes `--repeat 3` before it counts as verified.
+- When a check fails on a PR, find out whose it is before fixing anything.
+  Run it together with the checks that share its backend
+  (`--check a,b,c --repeat n`) on the branch and on `main`, and compare the
+  failure rates: #798's red Verify web came from #800's `plains-player-hp`,
+  which failed 10 of 40 runs on `main`. Open the screenshot of the run
+  before the failing one, since a check can fail on what the previous run
+  left behind. Three passes say little about a check in a live room with
+  random monsters: one that fails 1 run in 4 passes three in a row about
+  four times in ten, so measure such a check over many runs.
 - A pass that takes 80% or more of the 300 s limit is named in the summary
   as near the limit: the next slow run times it out (backyard-chat on iOS
   ran 287 to 294 s on 28 Nov). A check that hits the limit says it timed out.
@@ -344,6 +353,14 @@ Three rules keep it the same on every run:
 A check that changes seeded data puts it back before it ends (the invite
 check cancels the invitation it sends, the home check restores the room), so
 `--repeat` and the checks after it start from the seed.
+
+Each Plains check signs in as its own seeded fighter (a `*_PERSON` constant in
+`scripts/lib/sweepSeedData.mjs`), and `sweepSeedData.test.mjs` fails when two
+checks share one. That test only sees one branch: two PRs open at once can
+each pick the same free person and both pass until the second merges (#800
+and #801 both took person 34). Before picking, look at what open PRs add to
+`sweepSeedData.mjs` (the `sweepSeedData.mjs` hunk of `gh pr diff <n>`), and
+when briefing agents in parallel, give each one its person.
 
 The seed refuses any backend that isn't on this machine
 (`scripts/lib/seedTarget.mjs`): it reads the same settings the Convex CLI
@@ -580,7 +597,12 @@ Maestro takes `index:` and Playwright `.nth()`.
 ## Requirements on this Mac
 
 - Maestro at `~/.maestro/bin` and Homebrew OpenJDK. The script sets
-  `JAVA_HOME` and `PATH` itself.
+  `JAVA_HOME` and `PATH` itself. If either is missing, the iOS half can't
+  run: say so to the user and in the PR as a blocker, and drive the
+  simulator by hand (baguette) for what the iOS half would have shown. Web
+  checks don't stand in for it: on 6 and 7 Dec 2026 Java was missing all
+  day, "the web checks cover them" was the answer, and nine Plains PRs with
+  touch HUD and netcode changes shipped with no iOS run.
 - A dev-client build of `au.org.sow.theshed` on the simulator. If its native
   code is older than the branch, build one locally with
   `npx expo run:ios --no-bundler`. It goes to the gitignored `ios/`. Never use

@@ -253,7 +253,9 @@ The level shown over a monster. Monsters above your level take less damage
 from you and hit you harder. A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
-level above. Your own level never changes it.
+level above. Your own level never changes it. Your hits knock a monster
+back further the more of its health they take and the higher your level is
+above it, and less when it is above you (`knockScale`).
 
 **Map room**:
 One live copy of a map, holding the monsters and up to 20 people at that
