@@ -379,6 +379,24 @@ describe("the hawk dives", () => {
     expect(m.aloftSince).toBeNull();
   });
 
+  test("after giving up it rests, then hops about on the ground as a hawk not yet hit does, and only a hit takes it up again", () => {
+    const m = monster("hawk", { x: 0, z: 0 }, null, { aloftSince: null, restUntil: START + 1000, nextMoveAt: START + 60_000 });
+    const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 8, z: 8 } }], m);
+    stepTo(field, START + 900);
+    expect(m.x).toBe(0);
+    expect(m.z).toBe(0);
+    let hopped = false;
+    while (field.now < START + 6000) {
+      advance(field, field.now + STEP_MS);
+      if (m.moving) hopped = true;
+      expect(m.aloftSince ?? null).toBeNull();
+    }
+    expect(hopped).toBe(true);
+    m.chasing = "hitter";
+    advance(field, field.now + STEP_MS);
+    expect(m.aloftSince).toBe(field.now);
+  });
+
   test("when whoever it chases falls, it lands where it is", () => {
     const m = monster("hawk", { x: 1, z: 1 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 60_000 });
     const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }], m);
@@ -441,6 +459,23 @@ describe("the hawk dives", () => {
     expect(m.aloftSince ?? null).toBeNull();
     expect(ofKind(events, "landed")).toHaveLength(0);
     expect(m.x).toBeGreaterThan(1);
+    expect(field.fighters.bystander.hp).toBe(hp);
+  });
+
+  test("a dive whose target falls ends even when it chases someone else by then", () => {
+    const spec = moveOf("hawk");
+    const mark = { x: 0, z: 0 };
+    const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 60_000 });
+    const field = fieldWith("highlands2", [{ id: "target", at: mark }, { id: "other", at: { x: 8, z: 0 } }, { id: "bystander", at: { x: 0.3, z: 0 } }], m);
+    m.nextMoveAt = START;
+    advance(field, START + STEP_MS);
+    expect(m.move?.kind).toBe("dive");
+    stepTo(field, field.now + spec.windupMs);
+    field.fighters.target.dead = true;
+    m.chasing = "other";
+    const hp = field.fighters.bystander.hp;
+    const events = stepTo(field, START + spec.windupMs + spec.flightMs + 1000);
+    expect(ofKind(events, "landed")).toHaveLength(0);
     expect(field.fighters.bystander.hp).toBe(hp);
   });
 

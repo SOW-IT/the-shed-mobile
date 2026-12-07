@@ -47,7 +47,7 @@ import {
 import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { bumpProof, headingToLock, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -494,7 +494,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       // Your own heavy blow and Pierce draw from the phone's cast, so the thrust shows for you at once too (Greptile on #771).
       const pierceNow = localCast !== null && localCast.skill === "pierce" && now < localCast.at + PIERCE_MS ? localCast : null;
       const castNow = heavyNow ?? pierceNow;
-      const lockHeading = lockTarget && Math.hypot(lockTarget.x - shown.x, lockTarget.z - shown.z) > 1e-3 ? Math.atan2(lockTarget.x - shown.x, lockTarget.z - shown.z) : null;
+      const lockHeading = headingToLock(lockTarget, shown, now);
       if (lockHeading !== null && !sentStick.current && !seenMe.dead) own = { ...own, heading: lockHeading };
       // A class cast (Cleave and the rest) holds the heading it was released at, as the room does, until it ends.
       const classNow = localCast !== null && isJobSkillId(localCast.skill) && now < localCast.at + castLasts(localCast.skill) ? localCast : null;

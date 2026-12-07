@@ -408,8 +408,15 @@ _Avoid_: attack, skill (those are yours)
 A hawk in the air: from the moment it takes off, through circling you and its
 dive, until it lands. No attack or skill aimed after it takes off can hit it,
 and it can't hurt you by touch. A swing aimed just before takeoff still lands
-(the room rewinds to when you aimed), but without the usual stun or push. After a dive it sits on the ground for 3 s, in reach, then takes off
-again.
+(the room rewinds to when you aimed), but without the usual stun or push.
+Arrow Rain is the exception the other way: each volley checks reach when it
+lands, so a rain cast while the hawk is in the air can hit it with a later
+volley once it has landed inside the ring. A lock on a hawk in the air doesn't
+turn you toward it, so with the stick at rest you aim where you already face.
+After a dive that lands it sits on the ground for 3 s, in reach, then takes off
+again if whoever it chases is still standing. A dive cut short because its
+target fell has no such window: the hawk comes down where it is and takes off
+again whenever it chases someone still standing, which can be at once.
 
 **Giant Snail**:
 A Lv. 10 mini boss exclusive to The Plains 3 (840 HP, slow telegraphed stomp,

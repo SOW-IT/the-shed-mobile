@@ -70,11 +70,11 @@ export const cachedBehind = (measure: (late: readonly number[]) => number = behi
   };
 };
 
-const blend = <T extends Placed>(from: T | undefined, to: T, share: number, at: number): T => {
+const blend = <T extends Placed>(from: T | undefined, to: T, share: number, at: number, until: number): T => {
   // The room clears a special move when it lands, so the later snapshot may have none while the shown time is still
   // before the landing: keep the earlier snapshot's move, and let the mark and the coconut end it on their own clock
   // (CodeRabbit on #787).
-  const kept = from?.move && !to.move ? { ...to, move: from.move, ...(from.aloftSince === undefined || moveOverBy(to, from.move, at) ? {} : { aloftSince: from.aloftSince }) } : to;
+  const kept = from?.move && !to.move && at < until ? { ...to, move: from.move, ...(from.aloftSince === undefined || moveOverBy(to, from.move, at) ? {} : { aloftSince: from.aloftSince }) } : to;
   if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return kept;
   return { ...kept, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
 };
@@ -104,7 +104,7 @@ export const sampleAt = <T extends Placed>(buffer: readonly Snapshot[], pick: (s
   const span = after.at - before.at;
   const share = next === -1 ? 1 + Math.min(at - last.at, AHEAD_MAX_MS) / span : (at - before.at) / span;
   const was = new Map(pick(before).map((item) => [item.id, item]));
-  return pick(after).map((item) => blend(was.get(item.id), item, share, at));
+  return pick(after).map((item) => blend(was.get(item.id), item, share, at, after.at));
 };
 
 export type Strike = {

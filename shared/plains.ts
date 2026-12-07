@@ -175,7 +175,7 @@ export type MoveKind = "lunge" | "throw" | "charge" | "dive";
 type MoveSpec = { kind: MoveKind; windupMs: number; flightMs: number; cooldownMs: number; triggerRange: number; reach: number; radius: number; damage: { min: number; max: number }; knockback: number; recoverMs?: number; lowMs?: number };
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : "ring");
 /** The move a monster is making: started at `at` (its wind-up), from where it stood to where it lands. */
-export type Move = { kind: MoveKind; at: number; from: Spot; to: Spot };
+export type Move = { kind: MoveKind; at: number; from: Spot; to: Spot; chases?: string };
 
 type MonsterSpec = {
   name: string;
@@ -2322,6 +2322,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   } else m.farSince = null;
   if (distance <= spec.triggerRange && now >= (m.nextMoveAt ?? 0)) {
     startMove(field, m, spec, target);
+    if (m.move) m.move.chases = target.id;
     return true;
   }
   const speed = MONSTERS[m.kind].chaseSpeed;
@@ -2335,7 +2336,9 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   const spec = MONSTERS[m.kind];
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
-  if (spec.move?.kind === "dive" && m.move && !m.chasing) {
+  const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;
+  const diveTargetGone = !diveTarget || !field.fighters[diveTarget] || field.fighters[diveTarget].dead;
+  if (spec.move?.kind === "dive" && m.move && (!m.chasing || diveTargetGone)) {
     m.move = null;
     m.nextMoveAt = field.now + spec.move.cooldownMs;
     land(m);

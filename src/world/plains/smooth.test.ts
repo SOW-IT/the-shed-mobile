@@ -112,13 +112,21 @@ describe("a special move between the room's updates (CodeRabbit on #787)", () =>
     expect(placedFor(snail(4, 0, 2), strike, 1050)).toMatchObject({ x: strike.x, z: strike.z, moving: false });
   });
 
-  test("a hawk's dive kept past the landing update keeps it out of reach until the dive ends, and a hawk in the air is never knocked back", () => {
+  test("a hawk's dive kept past the landing update keeps it out of reach until the dive ends, a dive the room cancelled ends at that update, and a hawk in the air is never knocked back", () => {
     const dive = { kind: "dive" as const, at: 900, from: { x: 0, z: 0 }, to: { x: 0, z: 3 } };
     const hawk = (diving: boolean): SeenMonster => ({ ...snail(5, 0), kind: "hawk", ...(diving ? { move: dive, aloftSince: 400 } : { lowUntil: 4100 }) });
     expect(sampleAt([snap(1000, [hawk(true)]), snap(1100, [hawk(false)])], monsters, 1050)[0]).toMatchObject({ move: dive, aloftSince: 400 });
     const landed = sampleAt([snap(1800, [hawk(true)]), snap(1900, [hawk(false)])], monsters, 1860)[0];
     expect(landed).toMatchObject({ move: dive });
     expect(landed.aloftSince ?? null).toBeNull();
+    const cancel = { ...dive, at: 1000 };
+    const cancelled = [snap(1000, [{ ...hawk(true), move: cancel }]), snap(1100, [{ ...snail(5, 0), kind: "hawk" }])];
+    expect(sampleAt(cancelled, monsters, 1050)[0]).toMatchObject({ move: cancel, aloftSince: 400 });
+    for (const at of [1100, 1100 + AHEAD_MAX_MS / 2]) {
+      const grounded = sampleAt(cancelled, monsters, at)[0];
+      expect(grounded.move ?? null).toBeNull();
+      expect(grounded.aloftSince ?? null).toBeNull();
+    }
     const flying = { ...snail(5, 0, 1), kind: "hawk" as const, aloftSince: 400 };
     expect(placedFor(flying, startStrike({ x: 0, z: 0, heading: 0 }, flying, 1000, 500), 1050)).toBe(flying);
   });
