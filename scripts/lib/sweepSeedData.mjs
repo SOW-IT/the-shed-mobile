@@ -234,6 +234,18 @@ export const ONE_KILL_TO_LV2 = 91;
 export const MAP_COUNT_TRAVELLER = LEVEL_UP_WATCHER;
 export const MAP_COUNT_VIEWER = 55;
 export const MAP_ZOOM_PERSON = 64;
+export const KIT_PERSON = 77;
+export const KIT_BEGINNER = 78;
+const KIT_ROW = {
+  kills: 400,
+  level: 15,
+  job: "warrior",
+  classQuest: { doneAt: 0 },
+  gear: { "apprentice-greatsword": 1, "steel-sword": 1, "bronze-helmet": 1, "iron-mail": 1, "leather-cap": 1 },
+  equipped: { sword: "apprentice-greatsword", helmet: "bronze-helmet" },
+  spoils: { "green-snail-shell": 14, "blue-snail-shell": 6, "tree-branch": 3, "mushroom-cap": 9 },
+  potions: { "red-potion": 12, "greater-potion": 3 },
+};
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
@@ -263,6 +275,8 @@ const plainsRows = (now) => [
   plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   plainsRow(person(HEAL_MAGE).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
   plainsRow(person(HEAL_FRIEND).email, now, { kills: 120, ...FIGHTER_GEAR[2], level: 12, hp: 5 }),
+  plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
+  plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.

@@ -1050,3 +1050,22 @@ export const mapArt = {
   labelPaper: "rgba(255, 252, 240, 0.88)",
   halo: "rgba(255, 255, 255, 0.85)",
 } as const;
+
+export const tiles = {
+  board: "#16362F",
+  tile: "#21483F",
+  tileOn: "#2A5E52",
+  tileMax: "#4A3A12",
+  tileLocked: "#1A3A33",
+  edge: "rgba(245, 243, 227, 0.14)",
+  line: "rgba(245, 243, 227, 0.18)",
+  badge: "#0F2523",
+  badgeLow: "#4A2322",
+  on: "#8FCB9B",
+  up: "#7DD87F",
+  down: "#FFB4A6",
+  track: "rgba(0, 0, 0, 0.28)",
+  hp: "#E0514F",
+  exp: "#F6D365",
+  glow: "rgba(246, 211, 101, 0.35)",
+} as const;

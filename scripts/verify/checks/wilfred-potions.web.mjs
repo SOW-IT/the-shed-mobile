@@ -95,13 +95,13 @@ try {
   await page.getByTestId("wilfred-item-mega-potion").waitFor();
   for (const row of ROWS) {
     const text = (await page.getByTestId(`wilfred-item-${row.id}`).textContent()) ?? "";
-    await expect(page, `the ${row.id} row says it heals ${row.heals} HP (got "${text}")`, text.includes(`Heals ${row.heals} HP`));
+    await expect(page, `the ${row.id} row says it heals ${row.heals} HP (got "${text}")`, text.includes(`+${row.heals} HP`));
     const held = await page.getByTestId(`wilfred-held-${row.id}`).textContent();
-    await expect(page, `the ${row.id} row counts ${POTION_PERSON_HOLDS[row.id]} held (got "${held}")`, held === `You have ${POTION_PERSON_HOLDS[row.id]} / 100`);
+    await expect(page, `the ${row.id} row counts ${POTION_PERSON_HOLDS[row.id]} held (got "${held}")`, held === `${POTION_PERSON_HOLDS[row.id]}/100`);
     for (const packs of [1, 5]) {
       const count = row.pack * packs;
       const label = await page.getByTestId(`wilfred-buy-${row.id}-${count}`).textContent();
-      await expect(page, `the ${row.id} row has a Buy ${count} button for ${packs} coin(s) (got "${label}")`, label === `Buy ${count}${packs}`);
+      await expect(page, `the ${row.id} row has a ×${count} button for ${packs} coin(s) (got "${label}")`, label === `×${count}${packs}`);
     }
   }
   await expect(page, "Wilfred doesn't sell blue potions", (await page.getByTestId("wilfred-item-blue-potion").count()) === 0);

@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { useState, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
-import { garden, hud } from "../palette";
+import { MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questReady, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
+import { garden, gold, hud } from "../palette";
+import { MONSTER_ART } from "./plainsArt";
 import { TapBox } from "./TapBox";
 
 const WIDE = 640;
@@ -123,53 +124,81 @@ const QuestRow = ({ id, saved, unsaved, ready, here, canClaim, claiming, onAccep
   const count = questCount(id);
   const done = saved?.doneAt !== undefined;
   const readyToClaim = questReady(id, saved, unsaved);
+  const targets = questTargets(id);
+  const hasActions = progress === null || readyToClaim || targets.length > 1;
   return (
-    <View style={styles.quest} testID={`quest-${id}`}>
+    <View style={[styles.quest, readyToClaim ? styles.questReady : done ? styles.questDone : null]} testID={`quest-${id}`}>
       <View style={styles.questTop}>
-        <Text style={styles.questTitle}>{quest.title}</Text>
-        <View style={styles.rewards}>
+        <Text style={styles.questTitle} numberOfLines={1}>
+          {quest.title}
+        </Text>
+        <View style={styles.rewards} accessible accessibilityLabel={`${quest.coins} SOW coins and ${questExp(id)} EXP`}>
           <View style={styles.reward}>
             <GoldCoin size={14} />
-            <Text style={styles.rewardText}>{quest.coins} SOW coins</Text>
+            <Text style={styles.rewardText}>{quest.coins}</Text>
           </View>
           <View style={[styles.reward, styles.rewardExp]}>
+            <Ionicons name="sparkles" size={11} color={gold.light} />
             <Text style={styles.rewardText}>{`${questExp(id)} EXP`}</Text>
           </View>
         </View>
       </View>
-      <Text style={styles.text}>{questGoal(id)}.</Text>
-      {progress === null && !here ? (
-        // Taken only from its own map's signpost (Daniel, 4 Dec); Convex refuses it anywhere else too.
-        <Text style={styles.text} testID={`quest-where-${id}`}>{`Take it from the signpost in ${PLAINS[quest.map].title}.`}</Text>
-      ) : progress === null ? (
-        <TapBox box={styles.acceptBox} look={styles.accept} dim={!ready} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
-          <Text style={styles.acceptText}>Accept</Text>
-        </TapBox>
-      ) : (
-        <View style={styles.progressRow}>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${(100 * progressTotal(progress)) / count}%` }]} />
+      <View style={styles.targets} accessible accessibilityLabel={`${questGoal(id)}.`} testID={progress !== null && !done && !readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
+        {targets.map(([kind, goal]) => {
+          const art = MONSTER_ART[kind];
+          const got = progress?.[kind] ?? 0;
+          return (
+            <View key={kind} style={styles.target}>
+              <Image source={art.source} style={{ width: 30, height: 30 * art.aspect }} resizeMode="contain" accessibilityLabel={MONSTERS[kind].plural} />
+              {progress === null ? (
+                <Text style={styles.targetCount}>{`×${goal}`}</Text>
+              ) : (
+                <>
+                  <View style={styles.track}>
+                    <View style={[styles.fill, got >= goal ? styles.fillDone : null, { width: `${(100 * got) / goal}%` }]} />
+                  </View>
+                  <Text style={styles.targetCount} testID={targets.length === 1 ? `quest-progress-${id}` : undefined}>
+                    {done ? "Claimed" : `${got} / ${goal}`}
+                  </Text>
+                </>
+              )}
+            </View>
+          );
+        })}
+      </View>
+      {hasActions ? (
+      <View style={styles.actionRow}>
+        {progress === null && !here ? (
+          <View style={styles.wherePill} testID={`quest-where-${id}`} accessible accessibilityLabel={`Take it from the signpost in ${PLAINS[quest.map].title}.`}>
+            <Ionicons name="location" size={12} color={hud.primary} />
+            <Text style={styles.whereText}>{PLAINS[quest.map].title}</Text>
           </View>
-          <Text style={styles.count} testID={`quest-progress-${id}`}>
-            {done ? "Claimed" : `${progressTotal(progress)} / ${count}`}
-          </Text>
-        </View>
-      )}
-      {readyToClaim ? (
-        canClaim ? (
-          <TapBox box={styles.acceptBox} look={styles.accept} dim={claiming} accessibilityRole="button" accessibilityLabel={`Claim ${quest.title}`} disabled={claiming} onPress={() => onClaim(id)} testID={`quest-claim-${id}`}>
-            <Text style={styles.acceptText}>{claiming ? "Claiming…" : "Claim"}</Text>
+        ) : progress === null ? (
+          <TapBox box={styles.acceptBox} look={styles.accept} dim={!ready} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
+            <Text style={styles.acceptText}>Accept</Text>
           </TapBox>
-        ) : (
-          <View style={styles.readyChip} testID={`quest-ready-${id}`}>
-            <Text style={styles.readyChipText}>Ready, return to the signpost</Text>
+        ) : readyToClaim ? (
+          canClaim ? (
+            <TapBox box={styles.acceptBox} look={styles.accept} dim={claiming} accessibilityRole="button" accessibilityLabel={`Claim ${quest.title}`} disabled={claiming} onPress={() => onClaim(id)} testID={`quest-claim-${id}`}>
+              <Ionicons name="gift" size={14} color={hud.onAccent} />
+              <Text style={styles.acceptText}>{claiming ? "Claiming…" : "Claim"}</Text>
+            </TapBox>
+          ) : (
+            <View style={styles.readyChip} testID={`quest-ready-${id}`} accessible accessibilityLabel="Ready, return to the signpost">
+              <Ionicons name="flag" size={12} color={hud.accent} />
+              <Text style={styles.readyChipText}>Claim at the signpost</Text>
+            </View>
+          )
+        ) : null}
+        {progress === null || targets.length === 1 ? null : (
+          <View style={[styles.total, done ? styles.totalDone : null]}>
+            {done ? <Ionicons name="checkmark-circle" size={14} color={hud.primary} /> : null}
+            <Text style={styles.count} testID={`quest-progress-${id}`}>
+              {done ? "Claimed" : `${progressTotal(progress)} / ${count}`}
+            </Text>
           </View>
-        )
-      ) : null}
-      {progress !== null && !done && !readyToClaim && questTargets(id).length > 1 ? (
-        <Text style={styles.text} testID={`quest-progress-by-${id}`}>
-          {questProgressText(id, progress)}
-        </Text>
+        )}
+      </View>
       ) : null}
     </View>
   );
@@ -191,22 +220,32 @@ const styles = StyleSheet.create({
   heading: { color: garden.ink, fontSize: 13, fontWeight: "800", opacity: 0.75, textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   text: { color: garden.ink, fontSize: 13, flexShrink: 1 },
-  quest: { gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: hud.primarySoft },
+  quest: { gap: 8, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: hud.primarySoft, backgroundColor: hud.card },
+  questReady: { borderColor: hud.accent, backgroundColor: hud.accentSoft },
+  questDone: { opacity: 0.6 },
   questTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  questTitle: { color: garden.ink, fontSize: 15, fontWeight: "800" },
+  questTitle: { color: garden.ink, fontSize: 15, fontWeight: "800", flexShrink: 1 },
   rewards: { flexDirection: "row", gap: 4, flexShrink: 0 },
   rewardExp: { backgroundColor: hud.primary },
   mapHeading: { color: garden.ink, fontSize: 12, fontWeight: "800", opacity: 0.75, marginTop: 4 },
-  reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
-  rewardText: { color: hud.onAccent, fontSize: 11, fontWeight: "800" },
+  reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 999, backgroundColor: hud.accent },
+  rewardText: { color: hud.onAccent, fontSize: 12, fontWeight: "900", fontVariant: ["tabular-nums"] },
+  targets: { gap: 6 },
+  target: { flexDirection: "row", alignItems: "center", gap: 8 },
+  targetCount: { color: garden.ink, fontSize: 13, fontWeight: "900", fontVariant: ["tabular-nums"], minWidth: 44, textAlign: "right" },
+  actionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 24 },
+  wherePill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: hud.primarySoft },
+  whereText: { color: hud.primary, fontSize: 12, fontWeight: "800" },
+  total: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
+  totalDone: { opacity: 0.9 },
   acceptBox: { alignSelf: "flex-start" },
-  accept: { justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
+  accept: { flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
   acceptText: { color: hud.onAccent, fontWeight: "800" },
-  readyChip: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: hud.accentSoft },
+  readyChip: { flexDirection: "row", alignItems: "center", gap: 4, height: 26 },
   readyChipText: { color: hud.accent, fontSize: 12, fontWeight: "800" },
-  progressRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: hud.primarySoft, overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4, backgroundColor: hud.accent },
-  count: { color: garden.ink, fontSize: 12, fontWeight: "800" },
+  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: hud.primarySoft, overflow: "hidden" },
+  fill: { height: 10, borderRadius: 5, backgroundColor: hud.accent },
+  fillDone: { backgroundColor: hud.primary },
+  count: { color: garden.ink, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
   problem: { color: garden.ink, fontSize: 12 },
 });
