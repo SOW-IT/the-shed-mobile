@@ -182,9 +182,9 @@ describe("beginner skills once classed", () => {
 
 describe("class basic attacks", () => {
   test("each class swings on its own beat, with a wind-up before it lands", () => {
-    expect(swingMs("mage")).toBe(1400);
+    expect(swingMs("mage")).toBe(1200);
     expect(hitAtMs("mage")).toBe(450);
-    expect(swingMs("archer")).toBe(1700);
+    expect(swingMs("archer")).toBe(1500);
     expect(hitAtMs("archer")).toBe(650);
     expect(swingMs("warrior")).toBe(1100);
     expect(swingMs("rogue")).toBe(550);
@@ -736,9 +736,9 @@ describe("class damage and reach", () => {
     expect(sustainedDps("warrior", 1)).toBeCloseTo(warriorBasic + 2.2 / 14.2 + 1.5 / 11.7, 9);
     const rogueBasic = (1 * (1 - 0.75 / 10.75 - 0.4 / 11.7) * 1.3) / 0.715;
     expect(sustainedDps("rogue", 1)).toBeCloseTo((rogueBasic + (2 * 0.9) / 10.75 + 0.8 / 11.7) * 1.075, 9);
-    const archerBasic = (1.3 * (1 - 0.65 / 7.8 - 0.5 / 10.4 - 1.8 / 19.7)) / 1.7;
+    const archerBasic = (1.15 * (1 - 0.65 / 7.8 - 0.5 / 10.4 - 1.8 / 19.7)) / 1.5;
     expect(sustainedDps("archer", 1)).toBeCloseTo(archerBasic + (2 * 0.7) / 7.8 + 0.9 / 10.4 + (6 * 0.4) / 19.7, 9);
-    expect(sustainedDps("mage", 1)).toBeCloseTo((1.35 * (1 - 0.6 / 7.8)) / 1.4 + (2 * 0.75) / 7.8, 9);
+    expect(sustainedDps("mage", 1)).toBeCloseTo((1.16 * (1 - 0.6 / 7.8)) / 1.2 + (2 * 0.75) / 7.8, 9);
   });
 
   test("a Warrior's swing hits harder than a beginner's sword; a Mage's and an Archer's hit harder but much slower, so still softer a second", () => {
@@ -852,7 +852,7 @@ describe("a Mage or an Archer slows a monster but lets it get closer, only slowe
 
   test("ranged hits knock back and stun for less; the Warrior's, the Rogue's and a beginner's are as they were", () => {
     expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "doubleshot", "rollshot", "twinclaw"]);
-    expect([hitStunOf("mage", undefined), hitStunOf("archer", undefined)]).toEqual([400, 450]);
+    expect([hitStunOf("mage", undefined), hitStunOf("archer", undefined)]).toEqual([340, 400]);
     expect(hitStunOf("mage", "twinclaw")).toBe(300);
     expect(hitStunOf("archer", "arrowrain")).toBe(200);
     for (const job of ["warrior", "rogue", undefined] as const) expect(hitStunOf(job, undefined)).toBeUndefined();

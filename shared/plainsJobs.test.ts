@@ -369,8 +369,8 @@ describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage
 
 describe("the Class tab's Moves card copy", () => {
   test("each class's basic attack reads its rank-1 numbers from the tables", () => {
-    expect(basicNumbers("mage")).toBe("135% damage, 4.5 units away, every 1.4 s");
-    expect(basicNumbers("archer")).toBe("130% damage, 5.5 units away, every 1.7 s");
+    expect(basicNumbers("mage")).toBe("116% damage, 4.5 units away, every 1.2 s");
+    expect(basicNumbers("archer")).toBe("115% damage, 5.5 units away, every 1.5 s");
     expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.55 s");
     expect(basicNumbers("warrior")).toBe("150% damage, 2 units, every 1.1 s");
   });
