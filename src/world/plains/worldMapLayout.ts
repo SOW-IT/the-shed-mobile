@@ -48,3 +48,8 @@ export const regionOf = (place: MapPlace): Region | undefined => {
   const inside = REGIONS.filter((region) => at.x >= region.from && at.x <= region.to && (region.top === undefined || at.y >= region.top));
   return inside[inside.length - 1];
 };
+
+export const peopleOn = (counts: Readonly<Record<string, number>> | undefined, place: MapPlace): number | null => {
+  const here = counts?.[place] ?? 0;
+  return here > 0 ? here : null;
+};
