@@ -101,6 +101,8 @@ type Props = {
   /** The World room's instance: the room copy to open first. */
   instance?: number;
   onExit: () => void;
+  onDepart?: () => void;
+  onDrawn?: () => void;
   chatLog: ReactNode;
   /** Opens the chat box (Q17: chat in every map); the World draws it over the bottom of the field. */
   onChat?: () => void;
@@ -133,7 +135,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -152,17 +154,19 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     onBackSeen?.();
     leavingRef.current = true;
     setLeaving(true);
+    onDepart?.();
     void flushRef.current().then(() => onLeave(stayed));
-  }, [onLeave, onBackSeen, stayed]);
+  }, [onLeave, onBackSeen, onDepart, stayed]);
   const through = useCallback(
     (to: string) => {
       if (!isPlainsMap(to)) return leave();
       if (leavingRef.current) return;
       leavingRef.current = true;
       setLeaving(true);
+      onDepart?.();
       void flushRef.current().then(() => onTravel(to, stayed, "portal"));
     },
-    [leave, onTravel, stayed]
+    [leave, onTravel, onDepart, stayed]
   );
   const [minimapSize] = useWorldSetting("plainsMinimap");
   const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
@@ -181,6 +185,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const partyKey = party === undefined ? null : party === null ? "none" : `${party.id}:${party.leader}:${party.members.map((m) => m.userId).join(",")}`;
   const { frames, setStick, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
+  const cantOpen = game.status === "denied" || game.status === "unavailable" || game.status === "replaced";
+  useEffect(() => {
+    if (joined || cantOpen) onDrawn?.();
+  }, [joined, cantOpen, onDrawn]);
   useEffect(() => {
     if (joined && partyKey !== null) refreshParty();
   }, [joined, partyKey, refreshParty]);
@@ -205,12 +213,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     setAskLeave(false);
     onBackSeen?.();
   };
-  const leaveBy = (then: () => void) => {
+  const leaveBy = (then: () => void, depart = false) => {
     if (leavingRef.current) return;
     onBackSeen?.();
     leavingRef.current = true;
     setLeaving(true);
     setAskLeave(false);
+    if (depart) onDepart?.();
     // Saved in full, like walking out through the portal: leaving loses no EXP (Daniel, 4 Dec).
     void flush().then(then);
   };
@@ -228,6 +237,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         stayed();
         return answer === false ? "attacked" : answer;
       }
+      onDepart?.();
       if (!isPlainsMap(to)) onLeave(stayed);
       else onTravel(to, stayed, "teleport");
       return "ok";
@@ -776,7 +786,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
             <Text style={styles.cardBody}>Your EXP, kills and spoils are saved.</Text>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed))} disabled={leaving} testID="plains-leave-garden">
+            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
               <Text style={styles.cardButtonText}>Back to the Garden</Text>
             </Pressable>
             <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit)} disabled={leaving} testID="plains-leave-world">

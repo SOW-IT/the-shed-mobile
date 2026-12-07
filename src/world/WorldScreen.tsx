@@ -39,6 +39,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyboardLift } from "@/hooks/keyboardOverlap";
 import { useKeyboardHeight } from "@/hooks/useKeyboardInset";
 import { announce } from "./announce";
+import { ARRIVE_WAIT_MS, arrivedAt, FADE_IN_MS, FADE_OUT_MS, sceneFor } from "./trip";
 import { APPROACH_MS, approachStep } from "./approach";
 import { CharacterEditor } from "./CharacterEditor";
 import { Garden, type GardenFarm, type GardenYard } from "./Garden";
@@ -49,7 +50,7 @@ import { CropThumb, GainChip, PlotCard, type FarmCardData } from "./Farm";
 import { AnimalThumb, type Milking } from "./Animals";
 import { milkU, zoneOf } from "./animalMotion";
 import { useAnimals, useFarm, useMinuteClock } from "./useFarm";
-import { hud } from "./palette";
+import { garden, hud } from "./palette";
 import { popShadow } from "./popShadow";
 import type { HudAction } from "./PersonHud";
 import { AwayProfileSheet, PersonSheet, type AwayPerson } from "./Sheets";
@@ -872,6 +873,24 @@ export const WorldScreen = ({
   const highlighted = tripTarget({ prop: propTrip, seat: seatTrip, plot: plotTrip, animal: animalTrip?.egg === undefined ? animalTrip : null });
 
   const [fade] = useState(() => new Animated.Value(0));
+  const [veiled, setVeiled] = useState(false);
+  const darkening = useRef<Promise<void> | null>(null);
+  const tripping = useRef(false);
+  const [arriving, setArriving] = useState<{ to: Place; at: number } | null>(null);
+  const [plainsDrawn, setPlainsDrawn] = useState<string | null>(null);
+  const [cameByTeleport, setCameByTeleport] = useState(false);
+  const darken = useCallback(() => {
+    setVeiled(true);
+    darkening.current ??= new Promise<void>((resolve) => {
+      Animated.timing(fade, { toValue: 1, duration: FADE_OUT_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== "web" }).start(() => resolve());
+    });
+    return darkening.current;
+  }, [fade]);
+  const lighten = useCallback(() => {
+    darkening.current = null;
+    setVeiled(false);
+    Animated.timing(fade, { toValue: 0, duration: FADE_IN_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== "web" }).start();
+  }, [fade]);
   // A can done pouring goes, and the plant's card, kept off it while it poured, shows again, updated, for its full time.
   const wateringNow = useRef(watering);
   useEffect(() => {
@@ -897,6 +916,13 @@ export const WorldScreen = ({
   const clearGain = useCallback(() => setGain(null), []);
   const triedFromWalk = useRef<number | null>(null);
   const go = (to: Place, invite?: Id<"worldInvites">, onArrived?: () => void, door = false, onFailed?: () => void, teleport = false) => {
+    if (tripping.current) {
+      onFailed?.();
+      return;
+    }
+    tripping.current = true;
+    setArriving(null);
+    setCameByTeleport(teleport);
     setPerson(null);
     setPlotTrip(null);
     setAnimalTrip(null);
@@ -923,20 +949,36 @@ export const WorldScreen = ({
     setChosenItem(null);
     setDraft(null);
     setWatching(null);
-    const veil = (toValue: number) =>
-      Animated.timing(fade, { toValue, duration: 180, useNativeDriver: Platform.OS !== "web" }).start();
-    veil(1);
-    void live.current.world.travel(to, { invite, door, teleport }).then((problem) => {
-      veil(0);
-      if (problem) {
-        setNote(problem);
-        onFailed?.();
-      } else {
+    void darken()
+      .then(() => live.current.world.travel(to, { invite, door, teleport }))
+      .then((problem) => {
+        tripping.current = false;
+        if (problem) {
+          lighten();
+          setNote(problem);
+          onFailed?.();
+          return;
+        }
+        setArriving({ to, at: Date.now() });
         announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${PLACE_TITLES[to]}.`);
         onArrived?.();
-      }
-    });
+      });
   };
+  const arrivedNow =
+    arriving !== null &&
+    arrivedAt(arriving.to, { place: world.place, status: world.status, hasMe: me !== undefined, homeLoading: world.homeLoading, plainsReady: plainsDrawn !== null && plainsDrawn === world.roomId });
+  useEffect(() => {
+    if (!arriving) return;
+    const id = setTimeout(
+      () => {
+        if (tripping.current) return;
+        setArriving(null);
+        lighten();
+      },
+      arrivedNow ? 0 : Math.max(0, arriving.at + ARRIVE_WAIT_MS - Date.now())
+    );
+    return () => clearTimeout(id);
+  }, [arriving, arrivedNow, lighten]);
   const goHome = () => go("home");
   // The backyard's only door is in the home, so from anywhere else go home and straight on through.
   const goBackyard = () => (world.place === "home" || world.place === "backyard" ? go("backyard") : go("home", undefined, () => go("backyard")));
@@ -2128,7 +2170,25 @@ export const WorldScreen = ({
 
   const plainsTalkers = inPlains ? world.people.flatMap((p) => (muted.has(p.memberId) ? [] : [{ member: p.memberId, me: p.isMe, ...(p.say ? { say: p.say } : {}), ...(p.act ? { act: p.act } : {}) }])) : [];
 
-  if (inPlains && isPlainsMap(world.place) && me) return (
+  const veil = <Animated.View style={[StyleSheet.absoluteFill, styles.veil, { opacity: fade }]} pointerEvents={veiled ? "auto" : "none"} testID="world-veil" />;
+  const scene = sceneFor(world.place, inPlains && me !== undefined);
+
+  if (scene === "between") return (
+      <View style={[styles.fill, styles.between]} testID="world-between">
+        <Text style={styles.betweenText}>Joining the field…</Text>
+        {note ? (
+          <View style={[styles.noteOver, { top: insets.top + 8 }]} pointerEvents="none">
+            <Text style={styles.note} accessibilityLiveRegion={NOTE_LIVE_REGION}>
+              {note}
+            </Text>
+          </View>
+        ) : null}
+        {liveNote}
+        {veil}
+      </View>
+    );
+
+  if (scene === "plains" && isPlainsMap(world.place) && me) return (
       <View style={styles.fill}>
         <PlainsView
           key={world.roomId ?? world.place}
@@ -2136,9 +2196,11 @@ export const WorldScreen = ({
           look={me.look}
           onLeave={(failed) => go(WORLD_PLACE, undefined, undefined, false, failed)}
           onTravel={(to, failed, how) => go(to, undefined, undefined, false, failed, how === "teleport")}
-          from={placeTrail.before}
+          from={cameByTeleport ? null : placeTrail.before}
           instance={world.instance}
           onExit={onLeave}
+          onDepart={() => void darken()}
+          onDrawn={() => setPlainsDrawn(world.roomId)}
           backAsked={backToPlace?.kind === "ask"}
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
@@ -2192,6 +2254,7 @@ export const WorldScreen = ({
         ) : null}
         {liveNote}
         {personSheet}
+        {veil}
       </View>
     );
 
@@ -2552,11 +2615,11 @@ export const WorldScreen = ({
           />
         ) : null}
       </Reanimated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.veil, { opacity: fade }]} pointerEvents="none" />
       <WorldMenu open={placesOpen} top={insets.top + TOP_BAR_GAP} entries={menuEntries} onClose={() => setPlacesOpen(false)} />
 
       {sheets}
       {noteOver}
+      {veil}
     </View>
   );
 };
@@ -2581,7 +2644,9 @@ const pop = popShadow();
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: hud.cream },
-  veil: { backgroundColor: hud.cream },
+  veil: { backgroundColor: garden.ink },
+  between: { backgroundColor: garden.ink, alignItems: "center", justifyContent: "center" },
+  betweenText: { color: hud.cream, fontFamily: fonts.displaySemi, fontSize: 15 },
   pressed: { opacity: 0.75 },
   badge: {
     position: "absolute",
