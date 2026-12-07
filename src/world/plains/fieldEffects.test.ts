@@ -186,3 +186,8 @@ test("a Roll Shot arrow says it leaves from the kneel", () => {
   const shots = effectsOf([rolled, sent, plain], "me", where, () => next++, 1000).filter((e) => e.kind === "shot");
   expect(shots.map((e) => e.kind === "shot" && e.rolled === true)).toEqual([true, true, false]);
 });
+
+test("the room's level up bursts over whoever levelled, you or another fighter in the room", () => {
+  expect(shown([{ kind: "level", fighter: "me", level: 3 }])).toEqual([expect.objectContaining({ kind: "levelup", fighter: "me", level: 3 })]);
+  expect(shown([{ kind: "level", fighter: "mate", level: 7 }])).toEqual([expect.objectContaining({ kind: "levelup", fighter: "mate", level: 7 })]);
+});

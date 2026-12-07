@@ -220,6 +220,11 @@ export const HURT_PEOPLE = [30, 31, 32];
 export const HP_WATCHER = 34;
 export const HURT_HP = 24;
 export const PARTY_PEOPLE = [48, 49, 50];
+export const LEVEL_UP_WATCHER = 52;
+export const LEVEL_UP_PEOPLE = [53, 54, 55];
+export const ONE_KILL_TO_LV2 = 91;
+export const MAP_COUNT_TRAVELLER = LEVEL_UP_WATCHER;
+export const MAP_COUNT_VIEWER = 55;
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
@@ -240,6 +245,8 @@ const plainsRows = (now) => [
   plainsRow(person(BEACH_PERSON).email, now, { kills: 10 * BEACH_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   plainsRow(person(HIGHLANDS_PERSON).email, now, { kills: 10 * HIGHLANDS_PERSON, ...HIGHLANDS_LEVEL, jobSince: now - DAY }),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
+  plainsRow(person(LEVEL_UP_WATCHER).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
+  ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2 })),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.

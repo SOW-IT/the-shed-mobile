@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, addFighter, advance, HIT_AT_MS, matesIn, MONSTERS, newField, newFighter, NOTHING_PENDING, pendingAfter, PLAINS, setParty, STEP_MS, type Claim, type Field, type FieldEvent, type Monster } from "./plains";
+import { acceptClaim, addFighter, advance, expToNext, HIT_AT_MS, matesIn, MONSTERS, newField, newFighter, NOTHING_PENDING, pendingAfter, PLAINS, setParty, STEP_MS, type Claim, type Field, type FieldEvent, type Monster } from "./plains";
 import { PARTY_ASK_MS, PARTY_MIN_APP_VERSION, partyExp, rosterWith, rosterWithout, type PartyRoster, type PartyView } from "./plainsParty";
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { BROADCAST_EVERY, PlainsRoom, type Joined, type PartyAnswer, type PartyAsked, type ServerMessage } from "./plainsRoom";
@@ -119,6 +119,17 @@ describe("kills in a party", () => {
     const mate = pendingAfter(NOTHING_PENDING, events, "b");
     expect(mate).toMatchObject({ exp: 1, kills: 1, killsBy: { "green-snail": 1 }, spoils: { "green-snail-shell": 1 } });
     expect(pendingAfter(NOTHING_PENDING, events, "c")).toEqual(NOTHING_PENDING);
+  });
+
+  test("a mate who levels from their share gets the same level up as a killer, for everyone in the room to see", () => {
+    const field = fieldWith(["a", "b", "c"]);
+    setParty(field, "a", party(["a", "b"]));
+    setParty(field, "b", party(["a", "b"]));
+    field.fighters.b.exp = expToNext(1) - 1;
+    onlySnail(field);
+    const events = killBy(field, 1);
+    expect(ofKind(events, "kill")[0].exp).toMatchObject({ b: 1 });
+    expect(ofKind(events, "level")).toEqual([{ kind: "level", fighter: "b", level: 2 }]);
   });
 
   test("a gear drop goes to every member on the map too", () => {

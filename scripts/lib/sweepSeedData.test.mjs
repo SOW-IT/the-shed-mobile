@@ -4,6 +4,7 @@ import { life } from "../../shared/animals";
 import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
+import { gainExp, MONSTERS, settledProgress } from "../../shared/plains";
 import {
   BAG_EQUIP_PERSON,
   BEACH_PERSON,
@@ -19,7 +20,10 @@ import {
   FOUNTAIN_PEOPLE,
   HP_WATCHER,
   HURT_PEOPLE,
+  LEVEL_UP_PEOPLE,
+  LEVEL_UP_WATCHER,
   monthsBefore,
+  ONE_KILL_TO_LV2,
   person,
   POTION_PERSON,
   staffYearAt,
@@ -159,7 +163,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -179,6 +183,15 @@ describe("the Plains checks' fighters", () => {
     const row = rows().plainsProfiles.find((profile) => profile.email === person(HIGHLANDS_PERSON).email);
     expect(row).toMatchObject({ level: 24, job: "warrior", equipped: { sword: "knight-greatsword" } });
     expect(person(HIGHLANDS_PERSON).name).toBe("Omar Sweep");
+  });
+
+  test("the level up check's fighters are Lv. 1, one green snail short of Lv. 2, and stay Lv. 1 when the profile is read", () => {
+    for (const i of LEVEL_UP_PEOPLE) {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      expect(row).toMatchObject({ level: 1, exp: ONE_KILL_TO_LV2 });
+      expect(settledProgress(row)).toEqual({ level: 1, exp: ONE_KILL_TO_LV2 });
+      expect(gainExp(row, MONSTERS["green-snail"].exp).level).toBe(2);
+    }
   });
 
   test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {
