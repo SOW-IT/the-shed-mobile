@@ -207,8 +207,9 @@ Portals join neighbouring maps, and each portal shows its map's
 **recommended level**. A portal takes you at any level (since 6 Dec): below
 the map's lowest recommended level it warns "Your level is too low for this
 area" and still takes you. Only the World map's teleport is locked below that
-level. Each map has its own row of trees along its top and side edges, with
-trunks you walk round.
+level. Each map has its own row of trees along its side edges, with
+trunks you walk round, and a wooden **fence** along its top (since 7 Dec)
+that nobody, monster or person, gets past into the sky.
 _Avoid_: level, stage, zone
 
 **Portal**:
