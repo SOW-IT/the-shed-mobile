@@ -153,6 +153,24 @@ describe("Snakes", () => {
   });
 });
 
+describe("Doubles", () => {
+  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
+    const t = newConvex();
+    expect((await t.query(api.gameScores.leaderboard, { game: "doubles", version: 2 })).top).toEqual([]);
+    const anna = asUser(t, ANNA);
+    const result = await anna.mutation(api.gameScores.submitScores, {
+      scores: [v2("run-anna-doubles", 20_000, "doubles"), { ...run("run-anna-doubles1", 2_000, "doubles"), version: 1 }, v2("run-anna-doublesfast", 90_000, "doubles")],
+    });
+    expect(result.accepted).toEqual(["run-anna-doubles"]);
+    expect(result.rejected).toEqual([
+      { runId: "run-anna-doubles1", reason: "That score is over the game's limit." },
+      { runId: "run-anna-doublesfast", reason: "That score is too high for how long the run lasted." },
+    ]);
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "doubles", version: 2 })).toEqual({ score: 20_000, rank: 1 });
+    expect((await t.query(api.gameScores.hub, {})).find((row) => row.game === "doubles")).toMatchObject({ leader: { score: 20_000 } });
+  });
+});
+
 describe("versions", () => {
   test("a run with no version lands on the v1 board, as older apps send it, and a v2 run on the v2 board", async () => {
     const t = newConvex();

@@ -9,7 +9,8 @@ the [World](./world.md)'s arcade; the Café's table games belong to the World.
 
 **Arcade game**:
 One of the single-player games: Sky Shooter, Mystic Man, Flap, Swoop, Hop,
-Garden Dash, Crossing and Slicer. Each plays without a connection.
+Garden Dash, Crossing, Slicer, Snakes and Doubles. Each plays without a
+connection.
 _Avoid_: mini-game (in copy), level
 
 **Arcade**:
@@ -18,6 +19,12 @@ The cabinet in the World, and the list in Games, that opens the arcade games.
 **Run**:
 One play of an arcade game, from start to game over, ending with a score.
 _Avoid_: game, round, attempt
+
+**Saved board**:
+A Doubles run in progress, kept on the phone after every move. Leaving the
+game doesn't end the run: opening Doubles again carries on from the same
+board, and only game over, or ending it by hand, publishes its score.
+_Avoid_: save slot, paused game
 
 **Best**:
 A person's highest score in one game, the only score the leaderboard keeps for
