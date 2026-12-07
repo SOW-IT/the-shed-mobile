@@ -3,7 +3,7 @@ import { addFighter, advance, FIELD_TOP, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEW
 import { dodgeSafeMs } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
+import { bumpProof, headingToLock, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -363,6 +363,17 @@ describe("auto-lock facing after a kill", () => {
     const start = nextAttackFacing(null, { key: "swing:1000" }, null, 0);
     const turned = nextAttackFacing(start.held, { key: "swing:1000" }, null, -Math.PI / 2);
     expect(turned.heading).toBeCloseTo(-Math.PI / 2);
+  });
+
+  test("a lock on a hawk in the air doesn't turn you, so a neutral stick aims where you already face; on the ground it does", () => {
+    const me = { x: 0, z: 0 };
+    expect(headingToLock({ x: 1, z: 0, aloftSince: null }, me, 5000)).toBeCloseTo(Math.PI / 2);
+    expect(headingToLock({ x: 1, z: 0, aloftSince: 6000 }, me, 5000)).toBeCloseTo(Math.PI / 2);
+    expect(headingToLock({ x: 1, z: 0, aloftSince: 4000 }, me, 5000)).toBeNull();
+    expect(headingToLock({ x: 0, z: 0 }, me, 5000)).toBeNull();
+    expect(headingToLock(undefined, me, 5000)).toBeNull();
+    const airborne = headingToLock({ x: 1, z: 0, aloftSince: 4000 }, me, 5000);
+    expect(nextAttackFacing(null, null, airborne, -1.5).heading).toBeCloseTo(-1.5);
   });
 
   test("heavy and pierce hold their cast heading through the animation even after the target dies", () => {

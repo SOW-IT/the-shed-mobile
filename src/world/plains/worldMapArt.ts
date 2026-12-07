@@ -1,6 +1,6 @@
 import { PLAINS } from "../../../shared/plains";
 import { mapArt as c } from "../palette";
-import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGION_TITLE_DROP, REGIONS, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
 import { type Box, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
@@ -86,17 +86,19 @@ export const keepOut = (): Box[] => [
     const boxes = spotBoxes(1, titleOf(place));
     return [boxes.dot, boxes.badge, boxes.here, ...boxes.labels].map((box) => shift(box, SPOTS[place], KEEP_CLEAR));
   }),
+  ...LOCKED_SPOTS.flatMap((spot) => {
+    const boxes = spotBoxes(1, spot.title);
+    return [boxes.dot, ...boxes.labels].map((box) => shift(box, spot, KEEP_CLEAR));
+  }),
   ...REGIONS.map((region) => shift(regionTitleBox(1, region.title), { x: regionTitleX(region), y: (region.top ?? 0) + REGION_TITLE_DROP }, KEEP_CLEAR)),
 ];
 
 const hits = (box: Box, p: P, r: number) => p.x + r > box.left && p.x - r < box.right && p.y + r > box.top && p.y - r < box.bottom;
 
-type Road = { d: string; points: P[] };
+type Road = { d: string; points: P[]; shut: boolean };
 
 const roadsOf = (rand: () => number): Road[] =>
-  ROADS.map(([a, b]) => {
-    const from = SPOTS[a];
-    const to = SPOTS[b];
+  [...ROADS.map(([a, b]) => ({ from: SPOTS[a], to: SPOTS[b], shut: false })), ...LOCKED_SPOTS.map((spot) => ({ from: SPOTS[spot.from], to: { x: spot.x, y: spot.y }, shut: true }))].map(({ from, to, shut }) => {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const length = Math.hypot(dx, dy);
@@ -110,7 +112,7 @@ const roadsOf = (rand: () => number): Road[] =>
       const u = 1 - t;
       return { x: u * u * u * from.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * to.x, y: u * u * u * from.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * to.y };
     });
-    return { d: `M${pt(from)}C${pt(c1)} ${pt(c2)} ${pt(to)}`, points };
+    return { d: `M${pt(from)}C${pt(c1)} ${pt(c2)} ${pt(to)}`, points, shut };
   });
 
 const roadGap = (p: P, roads: readonly Road[]) => Math.min(...roads.flatMap((road) => road.points.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
@@ -324,7 +326,7 @@ const seaDecor = (rand: () => number): string => {
 };
 
 export const COMPASS = { x: COAST + 32, y: (BAY.top + HEIGHT) / 2 + 2, r: 17 };
-export const CLOUDS: readonly P[] = [{ x: COAST + 18, y: 14 }, { x: BAY.right - 52, y: HEIGHT - 16 }, { x: WIDTH - 34, y: 16 }];
+export const CLOUDS: readonly P[] = [{ x: COAST + 18, y: 14 }, { x: BAY.right - 52, y: HEIGHT - 16 }, { x: WIDTH - 30, y: 10 }];
 
 const gardenPlot = (rand: () => number) => {
   const { x, y } = SPOTS.garden;
@@ -368,8 +370,9 @@ export const worldMapSvg = (): string => {
     ...meadowsIn(REGIONS[0]),
     ...grounds.flatMap(({ region, d }) => [`<path d="${d}" fill="${fills[groundOf(region)]}" stroke="${c.border}" stroke-width="1.4" stroke-dasharray="5 3" stroke-linecap="round"/>`, ...meadowsIn(region)]),
     gardenPlot(rand),
-    ...roads.map((road) => `<path d="${road.d}" fill="none" stroke="${c.roadEdge}" stroke-width="7" stroke-linecap="round"/>`),
-    ...roads.map((road) => `<path d="${road.d}" fill="none" stroke="${c.road}" stroke-width="4.6" stroke-linecap="round"/>`),
+    ...roads.filter((road) => !road.shut).map((road) => `<path d="${road.d}" fill="none" stroke="${c.roadEdge}" stroke-width="7" stroke-linecap="round"/>`),
+    ...roads.filter((road) => !road.shut).map((road) => `<path d="${road.d}" fill="none" stroke="${c.road}" stroke-width="4.6" stroke-linecap="round"/>`),
+    ...roads.filter((road) => road.shut).map((road) => `<path d="${road.d}" fill="none" stroke="${c.roadEdge}" stroke-width="3.4" stroke-dasharray="5 5" stroke-linecap="round"/>`),
     ...decor.map((item) => item.svg),
     `</g>`,
     `<path d="${coast}" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round"/>`,
