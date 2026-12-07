@@ -42,7 +42,7 @@ export const REGIONS: readonly Region[] = [
   { title: "The Plains", from: 0, to: 287, ground: null },
   { title: "The Forest", from: 287, to: 497, ground: "forest" },
   { title: "The Highlands", from: 497, to: 740, ground: "highlands" },
-  { title: "The Beach", from: 200, to: 520, top: 188, titleX: 238, ground: "beach" },
+  { title: "The Beach", from: 200, to: 520, top: 188, titleX: 232, ground: "beach" },
   { title: "The Ruins", from: 540, to: 700, top: 196, titleX: 666, ground: "ruins" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));

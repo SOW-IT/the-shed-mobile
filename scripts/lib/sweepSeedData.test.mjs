@@ -23,6 +23,7 @@ import {
   HURT_PEOPLE,
   LEVEL_UP_PEOPLE,
   LEVEL_UP_WATCHER,
+  MAP_ZOOM_PERSON,
   monthsBefore,
   ONE_KILL_TO_LV2,
   person,
@@ -164,7 +165,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 

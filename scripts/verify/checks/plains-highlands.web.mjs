@@ -21,6 +21,9 @@ const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const DEAD_ZONE_PX = 2;
 const SETTLE_FRAMES = 18;
+const MAX_PANS = 12;
+const PAN_STEP_PX = 200;
+const QUIET_FRAMES = 6;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
 
@@ -143,7 +146,7 @@ const teleportFromGarden = async (page, map, title) => {
   for (let attempt = 1; ; attempt++) {
     await page.getByTestId("world-map-open").click();
     await page.getByTestId("world-map").waitFor();
-    await page.getByTestId(`world-map-spot-${map}`).scrollIntoViewIfNeeded();
+    await panInto(page, `world-map-spot-${map}`);
     await page.getByTestId(`world-map-spot-${map}`).click();
     await page.getByTestId("teleport-yes").click();
     await page.getByTestId("plains-me").or(slowDown).first().waitFor({ state: "attached" });
@@ -151,6 +154,32 @@ const teleportFromGarden = async (page, map, title) => {
     await slowDown.waitFor({ state: "detached" });
   }
   await arriveIn(page, title);
+};
+
+const quiet = (page) =>
+  page.evaluate(
+    (frames) =>
+      new Promise((done) => {
+        let left = frames;
+        const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }),
+    QUIET_FRAMES,
+  );
+
+const panInto = async (page, testId) => {
+  const window = await page.getByTestId("world-map-window").boundingBox();
+  const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
+  for (let pan = 0; pan < MAX_PANS; pan++) {
+    const box = await page.getByTestId(testId).boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + Math.min(box.height, 28) / 2 };
+    if (at.x >= window.x && at.x <= window.x + window.width && at.y >= window.y && at.y <= window.y + window.height) return;
+    const clampStep = (d) => Math.sign(d) * Math.min(Math.abs(d), PAN_STEP_PX);
+    await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
+    await quiet(page);
+  }
+  throw new Error(`${testId} never came into the World map's window`);
 };
 
 const insideWindow = (page) =>
@@ -170,7 +199,7 @@ try {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
   await expect(page, "the World map's window fits a 667x375 phone held sideways", insideWindow(page));
-  await page.getByTestId("world-map-spot-ruins").scrollIntoViewIfNeeded();
+  await panInto(page, "world-map-spot-ruins");
   await expect(page, 'the World map shows "The Highlands" region', page.getByTestId("world-map-board").getByText("The Highlands", { exact: true }).isVisible());
   await expect(page, "The Highlands 1 to 3 are open to a Lv. 24 player", (await page.getByTestId("world-map-locked-highlands1").count()) + (await page.getByTestId("world-map-locked-highlands2").count()) + (await page.getByTestId("world-map-locked-highlands3").count()) === 0);
   await expect(page, "The Highlands 2 reads Lv. 21-24", page.getByTestId("world-map-spot-highlands2").getByText("Lv. 21-24", { exact: true }).isVisible());
