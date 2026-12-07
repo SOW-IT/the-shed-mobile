@@ -85,10 +85,13 @@ const walkOntoPortal = async (page, to) => {
 };
 
 const toGarden = async (page) => {
+  await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) {
     await page.getByTestId("plains-leave").click();
     await page.getByTestId("plains-leave-garden").click();
+    await page.getByTestId("world-me").waitFor({ state: "attached" });
+    await page.goto(`${BASE}/world`);
     await page.getByTestId("world-me").waitFor({ state: "attached" });
   }
 };
@@ -120,7 +123,6 @@ try {
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
-  await page.goto(`${BASE}/world`);
   await toGarden(page);
 
   await page.getByTestId("world-map-open").click();
@@ -168,7 +170,6 @@ try {
   await expect(page, "came back out in The Forest 1 beside its branch gate", gap(cameOut, branch) < gap(cameOut, nearGate));
   await page.screenshot({ path: `${OUT}/plains-beach-back-in-forest1.png` });
 
-  await page.goto(`${BASE}/world`);
   await toGarden(page);
   await teleportFromGarden(page, "beach2", "The Beach 2");
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
