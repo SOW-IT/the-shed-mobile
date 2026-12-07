@@ -21,7 +21,7 @@ import { ChargeGlow, PierceAim, PortalAura, PortalRing } from "./SkillFx";
 const FALL_MS = 700;
 const HERE = { x: 0, z: 0 };
 
-export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean };
+export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean };
 
 
 export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
@@ -29,6 +29,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.look === b.look &&
   a.now === b.now &&
   a.name === b.name &&
+  a.mate === b.mate &&
   a.fighter.heading === b.fighter.heading &&
   a.fighter.walking === b.fighter.walking &&
   a.fighter.dead === b.fighter.dead &&
@@ -51,7 +52,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.heading === b.fighter.cast?.heading &&
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
-export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false }: FighterArtProps) {
+export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false }: FighterArtProps) {
   const rank = myRank ?? fighter.chargedRank ?? 1;
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
@@ -121,8 +122,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           {towardCamera ? sword : null}
         </View>
         {!bare && name ? (
-          <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]}>
-            <Text style={styles.fighterName} numberOfLines={1}>
+          <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
+            <Text style={[styles.fighterName, mate && styles.mateName]} numberOfLines={1}>
               {name ?? fighter.name}
             </Text>
           </View>
@@ -352,4 +353,5 @@ const styles = StyleSheet.create({
   origin: { position: "absolute", left: 0, top: 0 },
   fighterTag: { position: "absolute", width: 120, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
   fighterName: { color: garden.ink, fontSize: 11, fontWeight: "800" },
+  mateName: { color: colours.mate, backgroundColor: colours.mateTag, paddingHorizontal: 4, borderRadius: 6, overflow: "hidden" },
 });
