@@ -598,6 +598,21 @@ describe("a twin skill whose first hit kills turns its second on a monster nearb
     expect(others[0].hp).toBe(2000);
   });
 
+  test("the second claw skips a neighbour that was in reach at the rewound time but has since left it (Greptile on #838)", () => {
+    const field = classed("mage", [{ id: "twinclaw", level: 1 }]);
+    field.fighters.me.rewind = 200;
+    field.fighters.me.lead = 0;
+    const [first, gone, stays] = slimes(field, [{ x: 0, z: 1.5 }, { x: 0, z: 2.5 }, { x: 3, z: 3 }]);
+    first.hp = 1;
+    run(field, 300);
+    askCast(field, "me", "twinclaw", "cast", null);
+    const opening = ofKind(run(field, 300), "hit");
+    gone.x = 20;
+    const closing = ofKind(run(field, 400), "hit");
+    expect(opening.map((h) => h.monster)).toEqual([first.id]);
+    expect(closing.map((h) => h.monster)).toEqual([stays.id]);
+  });
+
   test.each([
     ["mage", "twinclaw", { x: 0, z: 3 }],
     ["archer", "doubleshot", { x: 0, z: 4 }],

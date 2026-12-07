@@ -2032,7 +2032,9 @@ const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" 
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
   const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : { x: f.x, z: f.z };
   const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level);
-  const nearby = skill === "twinstab" ? arcTargets(field.now, { ...from, heading: cast.heading }, seen, reach) : seen;
+  const lands = skill === "twinstab" ? TWIN_STAB_REACH : reach + RANGED_SLACK;
+  const landable = seen.filter((m) => Math.hypot(m.real.x - from.x, m.real.z - from.z) <= lands);
+  const nearby = skill === "twinstab" ? arcTargets(field.now, { ...from, heading: cast.heading }, landable, reach) : landable;
   const next = rangedTarget(field.now, { ...from, lockedOn: f.lockedOn }, nearby, reach);
   if (!next) return undefined;
   cast.target = next.id;
