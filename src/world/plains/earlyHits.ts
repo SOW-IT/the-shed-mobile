@@ -1,14 +1,28 @@
-import type { FieldEvent } from "../../../shared/plains";
+import { HEAVY_HIT_MS, STEP_MS, type FieldEvent } from "../../../shared/plains";
+import { isJobSkillId, jobSkillRow, type CastSkill } from "../../../shared/plainsJobs";
 import type { SeenMonster } from "../../../shared/plainsRoom";
+import { shotOf } from "./fieldEffects";
 
-export const LEAD_MARGIN_MS = 60;
+export const LEAD_MARGIN_MS = 2 * STEP_MS;
 const HOLD_MAX_MS = 150;
 
-export type Unlanded = { sword: boolean; heavy: boolean };
+export type Unlanded = { sword: boolean; cast: CastSkill | null };
+
+const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "rush"];
+
+export const firstHitMs = (skill: CastSkill): number | null => {
+  if (skill === "heavy") return HEAVY_HIT_MS;
+  if (!isJobSkillId(skill) || LUNGES.includes(skill) || shotOf(skill, jobSkillRow(skill).job) !== null) return null;
+  return jobSkillRow(skill).hitsAtMs?.[0] ?? null;
+};
 
 type Split = { shown: FieldEvent[]; held: FieldEvent[]; waits: Unlanded };
 
 export const leadFor = (roundTrip: number) => Math.round(roundTrip + LEAD_MARGIN_MS);
+
+export const leadTrip = (roundTrips: readonly number[], fallback: number) => (roundTrips.length === 0 ? fallback : [...roundTrips].sort((a, b) => a - b)[Math.floor(((roundTrips.length - 1) * 3) / 4)]);
+
+export const leadOf = (roundTrips: readonly number[], fallback: number, rewind: number) => Math.min(leadFor(leadTrip(roundTrips, fallback)), rewind);
 
 const holdWith = (events: readonly FieldEvent[], me: string, picked: (event: FieldEvent) => boolean) => {
   const shown: FieldEvent[] = [];
@@ -30,13 +44,13 @@ const holdWith = (events: readonly FieldEvent[], me: string, picked: (event: Fie
 };
 
 export const splitEarly = (events: readonly FieldEvent[], me: string, unlanded: Unlanded): Split => {
-  const waits: Unlanded = { sword: false, heavy: false };
+  const waits: Unlanded = { sword: false, cast: null };
   const { shown, held } = holdWith(events, me, (event) => {
     const sword = unlanded.sword && ((event.kind === "hit" && event.by === me && !event.skill) || (event.kind === "miss" && event.fighter === me));
-    const heavy = unlanded.heavy && event.kind === "hit" && event.by === me && event.skill === "heavy";
+    const cast = unlanded.cast !== null && event.kind === "hit" && event.by === me && event.skill === unlanded.cast;
     waits.sword ||= sword;
-    waits.heavy ||= heavy;
-    return sword || heavy;
+    if (cast) waits.cast = unlanded.cast;
+    return sword || cast;
   });
   return { shown, held, waits };
 };
@@ -53,7 +67,7 @@ export const splitLandings = (events: readonly FieldEvent[], me: string, landsIn
   return { shown: [...shown], landing };
 };
 
-export const holdOver = (waits: Unlanded, unlanded: Unlanded, heldFor: number) => heldFor >= HOLD_MAX_MS || !((waits.sword && unlanded.sword) || (waits.heavy && unlanded.heavy));
+export const holdOver = (waits: Unlanded, unlanded: Unlanded, heldFor: number) => heldFor >= HOLD_MAX_MS || !((waits.sword && unlanded.sword) || (waits.cast !== null && waits.cast === unlanded.cast));
 
 type HeldCopies = { stamp: number; kept: readonly SeenMonster[] };
 

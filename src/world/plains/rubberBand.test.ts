@@ -47,7 +47,7 @@ const run = async (downJitter: (n: number) => number) => {
         for (let next = down[0]; next && next.at <= clock; next = down[0]) {
           down.shift();
           const { message } = next;
-          if (message.t !== "state") continue;
+          if (message.t !== "state" || "d" in message) continue;
           const me = withProfiles(message.fighters, profiles).find((f) => f.id === "me");
           if (!me) continue;
           own ??= startOwn(me, clock);

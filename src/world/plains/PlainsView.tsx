@@ -31,7 +31,8 @@ import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
 import { POTION_IDS, POTIONS, RED_POTION, slotPotionOf, type PotionId } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
-import { artClock, FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
+import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
+import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { TapBox } from "./TapBox";
@@ -559,7 +560,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || skillsOpen || questsOpen !== null || settingsOpen} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || skillsOpen || questsOpen !== null || settingsOpen} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
       </GestureDetector>
@@ -941,22 +942,24 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
   );
 };
 
-type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow };
+type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean };
 
 const COVERED_STEP_MS = 100;
+const SAVER_STEP_MS = 1000 / 30;
 
 const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: FieldProps & { covered: boolean }) {
-  const field = useMemo(() => gatedFrames(all, COVERED_STEP_MS), [all]);
-  useLayoutEffect(() => field.gate(covered), [field, covered]);
+  const field = useMemo(() => gatedFrames(all), [all]);
+  const step = covered ? COVERED_STEP_MS : rest.calm ? SAVER_STEP_MS : null;
+  useLayoutEffect(() => field.gate(step), [field, step]);
   return <FieldShown frames={field.frames} {...rest} />;
 });
 
-const FieldShown = ({ frames, size, bottomClear, map, look, mark, buttons }: FieldProps) => {
+const FieldShown = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: FieldProps) => {
   const joined = useFrame(frames, (frame) => frame !== null);
   if (!joined || size.width <= 0) return null;
   return (
     <>
-      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} />
+      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} />
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} />
     </>
   );
@@ -1085,12 +1088,14 @@ const nearPointsOn = (flat: PlainsCamera) => {
 
 const NO_POINTS: ReturnType<typeof fieldPoints> = [];
 
-const Scene = ({ frames, size, bottomClear, map, look, mark, buttons }: FieldProps) => {
+const STILL = newFrames<FieldView>();
+
+const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: FieldProps) => {
   const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
   const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
-  const artNow = useTicked(frames, (view) => stepped(view?.now ?? 0, ART_STEP_MS));
-  const cloudNow = useTicked(frames, (view) => stepped(view?.now ?? 0, CLOUD_STEP_MS));
+  const artNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
+  const cloudNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, CLOUD_STEP_MS)));
   const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const sign = PLAINS[map].signpost;
   return (
@@ -1106,22 +1111,22 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons }: FieldPro
         ))}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
         <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} />
-        <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} />
-        <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} />
+        <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} />
+        <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} />
       </Reanimated.View>
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
-      <FieldBirds frames={frames} size={size} now={artNow} />
+      {calm ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
     </View>
   );
 };
 
-const FieldPlants = ({ frames, size, bottomClear, flat }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera }) => {
+const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
   const cell = useFrame(frames, (view) => cellKey(camFor(size, view, bottomClear)));
   const sight = useMemo(() => {
     const [x, z] = (cell ?? "0,0").split(",").map(Number);
     return sightAround(size.width, size.height, { x, z });
   }, [size.width, size.height, cell]);
-  return <Plants cam={flat} sight={sight} clock={frames} />;
+  return <Plants cam={flat} sight={sight} clock={calm ? STILL : frames} />;
 };
 
 const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
@@ -1209,7 +1214,7 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
   };
 };
 
-const Cast = ({ frames, size, bottomClear, flat, look, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap }) => {
+const Cast = ({ frames, size, bottomClear, flat, look, map, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean }) => {
   const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
   return (
     <>
@@ -1223,15 +1228,15 @@ const Cast = ({ frames, size, bottomClear, flat, look, map }: { frames: Frames<F
       {roster.rain ? <LiveRain frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-        <FieldButterflies frames={frames} flat={flat} />
+        <FieldButterflies frames={frames} flat={flat} calm={calm} />
       </View>
       {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
     </>
   );
 };
 
-const FieldButterflies = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
-  const now = useTicked(frames, (view) => stepped(view?.now ?? 0, ART_STEP_MS));
+const FieldButterflies = ({ frames, flat, calm }: { frames: Frames<FieldView>; flat: PlainsCamera; calm: boolean }) => {
+  const now = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
   return <Butterflies cam={flat} now={now} />;
 };
 

@@ -20,15 +20,15 @@ export const newFrames = <T,>(): Frames<T> => {
   };
 };
 
-export const gatedFrames = <T extends { now: number }>(source: Frames<T>, stepMs: number) => {
+export const gatedFrames = <T extends { now: number }>(source: Frames<T>) => {
   const hearers = new Set<() => void>();
-  let gated = false;
+  let gated: number | null = null;
   let step = Number.NaN;
   let stop: (() => void) | null = null;
   const hear = () => {
     const frame = source.get();
-    if (gated && frame) {
-      const now = Math.floor(frame.now / stepMs);
+    if (gated !== null && frame) {
+      const now = Math.floor(frame.now / gated);
       if (now === step) return;
       step = now;
     }
@@ -49,11 +49,11 @@ export const gatedFrames = <T extends { now: number }>(source: Frames<T>, stepMs
       };
     },
   };
-  const gate = (on: boolean) => {
-    if (on === gated) return;
-    gated = on;
+  const gate = (stepMs: number | null) => {
+    if (stepMs === gated) return;
+    gated = stepMs;
     step = Number.NaN;
-    if (!on) hear();
+    if (stepMs === null) hear();
   };
   return { frames, gate };
 };
