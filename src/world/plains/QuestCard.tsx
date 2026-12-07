@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questReady, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
+import { MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, gold, hud } from "../palette";
 import { MONSTER_ART } from "./plainsArt";
 import { TapBox } from "./TapBox";
@@ -143,7 +143,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, canClaim, claiming, onAccep
           </View>
         </View>
       </View>
-      <View style={styles.targets} accessible accessibilityLabel={`${questGoal(id)}.`} testID={progress !== null && !done && !readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
+      <View style={styles.targets} accessible accessibilityLabel={`${questGoal(id)}. ${done ? "Claimed." : progress === null ? "" : `${questProgressText(id, progress)}.`}`.trim()} testID={progress !== null && !done && !readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
         {targets.map(([kind, goal]) => {
           const art = MONSTER_ART[kind];
           const got = progress?.[kind] ?? 0;
