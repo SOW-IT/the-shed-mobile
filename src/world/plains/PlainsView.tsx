@@ -14,13 +14,12 @@ import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
-import { Toggle } from "../SettingsPanel";
-import { useBatterySaver, useWorldSetting, WORLD_SETTINGS } from "../settings";
+import { useBatterySaver, useWorldSetting } from "../settings";
 import { zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Birds, birdsFlying, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
-import { QuestCard } from "./QuestCard";
+import { QuestCard, QuestsTab } from "./QuestCard";
 import { FighterCard } from "./FighterCard";
 import { ClassNotice } from "./ClassNotice";
 import { classNoticeDue } from "@shared/plainsClassNotice";
@@ -55,8 +54,11 @@ import { MoveMark, MoveShot, moveProgress } from "./MoveFx";
 import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
-import { SkillsCard } from "./SkillsCard";
-import { MenuTabs, type MenuTab } from "./MenuTabs";
+import { SkillsBody } from "./SkillsCard";
+import { MenuPanel, PanelInsets } from "./MenuPanel";
+import { questsReadyIn } from "./questMaps";
+import type { MenuTab } from "./MenuTabs";
+import { SettingsTab } from "./SettingsTab";
 import { ReactionsCard } from "./ReactionsCard";
 import { overHeadOf, talkerOf, talkUntil, type Talker } from "./overHead";
 import { Tag } from "../Person";
@@ -166,7 +168,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     [leave, onTravel, stayed]
   );
   const [minimapSize] = useWorldSetting("plainsMinimap");
-  const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
+  const [autoLockSetting] = useWorldSetting("plainsAutoLock");
   const [menu, setMenu] = useState<MenuTab | null>(null);
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
@@ -597,6 +599,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
 
   return (
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
+      <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
           <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
@@ -732,8 +735,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} counts={placeCounts} /> : null}
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
-      {menu === "skills" ? <SkillsCard onClose={() => setMenu(null)} onLearned={relearn} tabs={<MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />} /> : null}
-      {menu === "quests" ? <PlainsQuestCard frames={frames} map={map} maps={null} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} tabs={<MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />} /> : null}
+      {menu ? (
+        <MenuPanel tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} questsReady={progress ? questsReadyIn(progress.quests ?? {}, settledProgress(progress).level, map, game.kills.unsavedBy) : 0} onClose={() => setMenu(null)}>
+          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} />}
+        </MenuPanel>
+      ) : null}
       {fighterOpen ? (
         <TappedFighter
           frames={frames}
@@ -790,33 +796,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           </View>
         </View>
       ) : null}
-      {menu === "settings" ? (
-        <View style={styles.scrim} testID="plains-settings-card">
-          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close settings" onPress={() => setMenu(null)} />
-          <View style={[styles.card, styles.settingsCard]} accessibilityViewIsModal>
-            <View style={styles.menuHeader}>
-              <MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />
-              <TapBox box={styles.menuClose} look={styles.menuCloseIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={() => setMenu(null)} testID="plains-settings-close">
-                <Ionicons name="close" size={20} color={garden.ink} />
-              </TapBox>
-            </View>
-            <View style={styles.settingRow}>
-              <Text style={styles.cardBody}>Small minimap</Text>
-              <Toggle on={minimapSize === "small"} label="Small minimap" onChange={(on) => WORLD_SETTINGS.plainsMinimap.set(on ? "small" : "big")} testID="plains-setting-minimap" />
-            </View>
-            <View style={styles.settingRow}>
-              <Text style={styles.cardBody}>Auto-lock onto what you hit</Text>
-              <Toggle on={autoLockSetting === "on"} label="Auto-lock onto what you hit" onChange={(on) => setAutoLockSetting(on ? "on" : "off")} testID="plains-setting-auto-lock" />
-            </View>
-            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={editHud} testID="plains-setting-edit-hud">
-              <Text style={styles.cardButtonQuietText}>Edit HUD</Text>
-            </Pressable>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => setMenu(null)} testID="plains-settings-done">
-              <Text style={styles.cardButtonText}>Done</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
+      </PanelInsets>
     </View>
   );
 };
@@ -1624,7 +1604,6 @@ const PlainsQuestCard = ({
   unsavedKills,
   onClaim,
   onClose,
-  tabs,
 }: {
   frames: Frames<FieldView>;
   map: PlainsMap;
@@ -1632,10 +1611,14 @@ const PlainsQuestCard = ({
   unsavedKills: KillCount["unsavedBy"];
   onClaim: (quest: QuestId) => Promise<boolean>;
   onClose: () => void;
-  tabs?: ReactNode;
 }) => {
   const nearSign = useFrame(frames, (view) => view !== null && !view.me.dead && atSignpost(map, view.me));
-  return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} tabs={tabs} />;
+  return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
+};
+
+const PlainsQuestsTab = ({ frames, map, unsavedKills, onClaim, onClose }: { frames: Frames<FieldView>; map: PlainsMap; unsavedKills: KillCount["unsavedBy"]; onClaim: (quest: QuestId) => Promise<boolean>; onClose: () => void }) => {
+  const nearSign = useFrame(frames, (view) => view !== null && !view.me.dead && atSignpost(map, view.me));
+  return <QuestsTab unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
 };
 
 /** How far a snail fades while the room is quiet: still there, plainly not live. */
@@ -2043,11 +2026,6 @@ const styles = StyleSheet.create({
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
   topRight: { position: "absolute", flexDirection: "row", gap: 8 },
-  settingsCard: { alignItems: "stretch", minWidth: 300, width: "100%", maxWidth: 440, paddingVertical: 16, paddingHorizontal: 16 },
-  menuHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  menuClose: { marginLeft: "auto", marginRight: -10, marginTop: -8, marginBottom: -8 },
-  menuCloseIcon: { alignItems: "center", justifyContent: "center" },
-  settingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, minHeight: 44 },
   cardButtonQuiet: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },
   cardButtonQuietText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
