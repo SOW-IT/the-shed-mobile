@@ -226,6 +226,7 @@ export const LEVEL_UP_PEOPLE = [53, 54, 55];
 export const ONE_KILL_TO_LV2 = 91;
 export const MAP_COUNT_TRAVELLER = LEVEL_UP_WATCHER;
 export const MAP_COUNT_VIEWER = 55;
+export const MAP_ZOOM_PERSON = 64;
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
 const FIGHTER_GEAR = [
@@ -249,6 +250,7 @@ const plainsRows = (now) => [
   plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),
   plainsRow(person(LEVEL_UP_WATCHER).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2 })),
+  plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.

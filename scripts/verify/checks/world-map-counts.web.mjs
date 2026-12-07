@@ -113,6 +113,14 @@ try {
       () => false
     );
   await expect(watching, "the Garden's badge counts both players standing in it", garden);
+  const inGarden = await countOn(watching, "garden");
+  await watching.getByTestId("world-map-zoom-in").click();
+  await watching.getByTestId("world-map-fit").waitFor();
+  await watching.waitForFunction(() => !document.querySelector('[data-testid="world-map-fit"]')?.hasAttribute("disabled"));
+  await expect(watching, `zoomed in, the Garden's badge still shows ${inGarden}`, (await countOn(watching, "garden")) === inGarden);
+  await watching.screenshot({ path: `${OUT}/world-map-counts-0-zoomed-in.png` });
+  await watching.getByTestId("world-map-fit").click();
+  await watching.waitForFunction(() => document.querySelector('[data-testid="world-map-fit"]')?.hasAttribute("disabled"));
   await expect(watching, `no badge on ${EMPTY_MAP}, where nobody is`, (await watching.getByTestId(`world-map-count-${EMPTY_MAP}`).count()) === 0);
   const before = await countOn(watching, MAP);
   console.log(`${MAP} shows ${before} before the trip`);
