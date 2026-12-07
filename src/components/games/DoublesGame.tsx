@@ -127,11 +127,11 @@ export const DoublesGame = ({
     if (run && before && run.moves === before.moves + 1 && run.score > before.score) hapticSelect();
   }, [run]);
 
-  const latest = useLatest({ session, ready, opening, practice, still, doublesDrill });
+  const latest = useLatest({ session, ready, opening, practice, still, doublesDrill, asking: askingToEnd || !!run?.asking });
 
   const slide = (dir: Dir) => {
-    const { session: current, ready: canStart, opening: first, practice: drill, still: frozen, doublesDrill: name } = latest.current;
-    if (frozen || !canStart || current.phase === "over") return;
+    const { session: current, ready: canStart, opening: first, practice: drill, still: frozen, doublesDrill: name, asking } = latest.current;
+    if (frozen || asking || !canStart || current.phase === "over") return;
     if (current.phase === "ready") {
       current.begin(first, drill);
       setOpening(openingFor(name));
@@ -186,9 +186,13 @@ export const DoublesGame = ({
       accessibilityRole="button"
       accessibilityLabel="End this game"
       testID="doubles-end"
-      style={({ pressed }) => [styles.endButton, pressed && { opacity: 0.6 }]}
+      style={styles.endTarget}
     >
-      <Ionicons name="flag-outline" size={16} color={c.ink} />
+      {({ pressed }) => (
+        <View style={[styles.endButton, pressed && { opacity: 0.6 }]}>
+          <Ionicons name="flag-outline" size={16} color={c.ink} />
+        </View>
+      )}
     </Pressable>
   ) : null;
 
@@ -242,6 +246,7 @@ export const DoublesGame = ({
 };
 
 const styles = StyleSheet.create({
+  endTarget: { width: 44, height: 44, margin: -7, alignItems: "center", justifyContent: "center" },
   endButton: {
     width: 30,
     height: 30,

@@ -60,6 +60,24 @@ const cells = (page) =>
       .map(([cell, value]) => `${cell}:${value}`)
       .join(" ")
   );
+const tileBoxes = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid^="doubles-cell-"]')].map((el) => {
+      const box = el.getBoundingClientRect();
+      return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), opacity: Number(getComputedStyle(el).opacity) };
+    })
+  );
+const settled = async (page) => {
+  let last = "";
+  return until(async () => {
+    const boxes = await tileBoxes(page);
+    const widest = Math.max(...boxes.map((box) => box.width));
+    const now = JSON.stringify(boxes);
+    const still = now === last && boxes.every((box) => box.width === widest && box.opacity === 1);
+    last = now;
+    return still;
+  }, 5000);
+};
 const savedMoves = (page) =>
   page.evaluate((key) => {
     const saved = localStorage.getItem(key);
@@ -84,7 +102,7 @@ await run("merge-by-key", { width: 390, height: 844 }, async (page) => {
   const after = await cells(page);
   await expect(page, `the 4 and 8 stayed, and one new tile came (${after})`, after.includes("4:4") && after.includes("8:8") && after.split(" ").length === 4);
   await expect(page, "the score is the merged tile's value", (await score(page)) === 4);
-  await pause(400);
+  await expect(page, "the tiles come to rest after the move", settled(page));
   await page.screenshot({ path: `${OUT}/doubles-merged.png` });
 });
 
@@ -110,7 +128,7 @@ await run("milestone", { width: 390, height: 844 }, async (page) => {
   await blur(page);
   await page.keyboard.press("ArrowLeft");
   await expect(page, "making 2048 asks whether to keep going", seen(id(page, "doubles-milestone")));
-  await pause(400);
+  await expect(page, "the tiles come to rest after the move", settled(page));
   await page.screenshot({ path: `${OUT}/doubles-milestone.png` });
   const asked = await cells(page);
   await page.keyboard.press("ArrowRight");
@@ -166,7 +184,7 @@ await run("resume", { width: 390, height: 844 }, async (page) => {
   await expect(page, "coming back skips the start card", !(await page.getByText(/to start/).first().isVisible()));
   await expect(page, `the board is where it was (${board})`, until(async () => (await cells(page)) === board));
   await expect(page, "and so is the score", (await score(page)) === points);
-  await pause(400);
+  await expect(page, "the tiles come to rest after the move", settled(page));
   await page.screenshot({ path: `${OUT}/doubles-resumed.png` });
 
   await page.reload();
@@ -176,6 +194,18 @@ await run("resume", { width: 390, height: 844 }, async (page) => {
 
   await id(page, "doubles-end").click();
   await id(page, "doubles-end-ask").waitFor();
+  const asked = await cells(page);
+  const box = await id(page, "game-play-area").boundingBox();
+  for (const [dx, dy] of [[-90, 0], [90, 0], [0, -90], [0, 90]]) {
+    const sx = box.x + box.width / 2;
+    const sy = box.y + box.height * 0.85;
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sx + dx, sy + dy, { steps: 5 });
+    await page.mouse.up();
+  }
+  await pause(300);
+  await expect(page, "swipes behind the question don't move the board", (await cells(page)) === asked);
   await page.screenshot({ path: `${OUT}/doubles-end-ask.png` });
   await id(page, "doubles-end-ask-yes").getByRole("button", { name: "End game" }).click();
   await id(page, "game-over").waitFor({ timeout: 10_000 });
