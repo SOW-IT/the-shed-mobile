@@ -81,6 +81,19 @@ screens in 6 shards plus 4 or 5 check jobs, against GitHub's 20 jobs at once.
 A new game adds its own area the same way. `main`'s sweep and the nightly run
 still open every screen.
 
+**The Plains, not the whole World.** The `plains` area narrows `world` the
+same way: a change to `src/world/plains/**`, `shared/plains*.ts`,
+`convex/plains*.ts`, `plains-server/**` or the Plains art in
+`assets/images/plains/**` runs the Plains checks and the World checks that
+go through the Plains (the map, the person card, the fountain, Wilfred's
+potions), not all of the World's. The art was core with the rest of
+`assets/**` until 8 Dec 2026, so a PR adding a monster's sprites ran every
+check in the app; the app's icons, splash, fonts and sounds still are. On
+7 Dec, 16 Plains PRs ran 8 or 9 jobs a push for 44 checks (16 to 18 when
+they added art), and about half the checks had nothing to do with the
+Plains. Run through the new map, the same pushes need a third fewer jobs.
+A World change still runs every World check, the Plains ones included.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.
