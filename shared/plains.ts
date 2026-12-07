@@ -946,6 +946,13 @@ export type Field = {
   fighters: Record<string, Fighter>;
   monsters: Monster[];
   respawns: number[];
+  /**
+   * The kind each kill took, oldest first, beside `respawns` (every respawn
+   * waits the same RESPAWN_MS, so they come due in this order): a kill brings
+   * back its own kind, and a map never drifts to one kind (Daniel, 7 Dec:
+   * "sometimes there's just one type of mob").
+   */
+  owed: MonsterKind[];
   nextId: number;
   seed: number;
   trail: Trail[];
@@ -1282,9 +1289,60 @@ const spawnSpot = (field: Field): Spot => {
   return best;
 };
 
-const spawn = (field: Field) => {
-  const kinds = PLAINS[field.map].monsters;
-  const kind = kinds[Math.floor(random(field) * kinds.length)];
+/**
+ * How many of a map's `want` monsters are each kind: split by how often the
+ * map lists the kind (["blue-snail", "blue-snail", "red-snail"] is 2 to 1),
+ * rounded by largest remainder, ties to the kind listed first.
+ */
+export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, number> => {
+  const listed = PLAINS[map].monsters;
+  const weights = new Map<MonsterKind, number>();
+  for (const kind of listed) weights.set(kind, (weights.get(kind) ?? 0) + 1);
+  const exact = [...weights].map(([kind, weight]) => ({ kind, exact: (want * weight) / listed.length }));
+  const shares = new Map(exact.map(({ kind, exact: e }) => [kind, Math.floor(e)]));
+  let left = want - [...shares.values()].reduce((sum, n) => sum + n, 0);
+  const byRemainder = exact.map((e, order) => ({ ...e, order })).sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || a.order - b.order);
+  for (const { kind } of byRemainder) {
+    if (left <= 0) break;
+    shares.set(kind, (shares.get(kind) ?? 0) + 1);
+    left--;
+  }
+  return shares;
+};
+
+/** Each regular kind's count: alive, plus owed respawns not yet due. */
+const kindsHeld = (field: Field) => {
+  const held = new Map<MonsterKind, number>();
+  for (const m of field.monsters) if (!isBossKind(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
+  for (const kind of field.owed) held.set(kind, (held.get(kind) ?? 0) + 1);
+  return held;
+};
+
+/**
+ * The kind to spawn next: `owed` (the kind a kill took) while it is under its
+ * share, else the kind furthest under its share. A field left lopsided (by
+ * people leaving, or a room from before shares) evens out as kills happen.
+ */
+const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
+  const shares = monsterShares(field.map, monsterCount(Object.keys(field.fighters).length));
+  const held = kindsHeld(field);
+  if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
+  let best = PLAINS[field.map].monsters[0];
+  let bestShort = -Infinity;
+  for (const [kind, share] of shares) {
+    const short = share - (held.get(kind) ?? 0);
+    if (short > bestShort) {
+      best = kind;
+      bestShort = short;
+    }
+  }
+  return best;
+};
+
+const spawn = (field: Field, owed?: MonsterKind) => {
+  const kind = kindToSpawn(field, owed);
+  // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
+  random(field);
   const at = spawnSpot(field);
   field.monsters.push({
     id: field.nextId++,
@@ -1338,7 +1396,7 @@ const spawnBoss = (field: Field, events: FieldEvent[]) => {
 };
 
 export const newField = (map: PlainsMap, now: number, seed: number): Field => {
-  const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [], refused: [] };
+  const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], owed: [], nextId: 1, seed, trail: [], refused: [] };
   if (PLAINS[map].boss) field.bossAt = firstBossAt(field);
   return field;
 };
@@ -1732,7 +1790,10 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   }
   field.monsters = field.monsters.filter((m) => m !== target);
   if (boss) field.bossAt = nextBossAt(field);
-  else field.respawns.push(field.now + RESPAWN_MS);
+  else {
+    field.respawns.push(field.now + RESPAWN_MS);
+    field.owed.push(target.kind);
+  }
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
@@ -2470,7 +2531,10 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   if (due.length > 0) {
     field.respawns = field.respawns.filter((at) => at > field.now);
     const want = monsterCount(Object.keys(field.fighters).length);
-    for (let i = 0; i < due.length && regularMonsterCount(field) < want; i++) spawn(field);
+    for (let i = 0; i < due.length; i++) {
+      const owed = field.owed.shift();
+      if (regularMonsterCount(field) < want) spawn(field, owed);
+    }
   }
   fillMonsters(field);
   const boss = PLAINS[field.map].boss;
