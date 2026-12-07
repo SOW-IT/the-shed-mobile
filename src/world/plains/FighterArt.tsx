@@ -14,7 +14,6 @@ import { artClock, BLINK_MS } from "./artClock";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
-import { JobBadge } from "./JobBadge";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
 import { ChargeGlow, PierceAim, PortalAura, PortalRing } from "./SkillFx";
@@ -132,9 +131,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
           {towardCamera ? sword : null}
         </View>
-        {!bare && (name || fighter.job) ? (
+        {!bare && name ? (
           <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
-            {fighter.job ? <JobBadge job={fighter.job} size={14} /> : null}
             <Text style={[styles.fighterName, mate && styles.mateName]} numberOfLines={1}>
               {name ?? fighter.name}
             </Text>

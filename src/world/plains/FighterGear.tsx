@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { GEAR, GEAR_SLOTS, gearSeen, statOf, type Equipped, type GearSlot } from "@shared/plainsGear";
+import { JOBS } from "@shared/plainsJobs";
 import { GearThumb } from "./GearThumb";
 
 const SLOT_NAMES: Record<GearSlot, string> = { sword: "Sword", helmet: "Helmet", body: "Armour" };
@@ -47,6 +48,11 @@ export const PlainsFighter = ({ who, name }: { who: { memberId: Id<"worldMembers
         <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
           The Plains
         </Text>
+        {fighter.entered && fighter.job ? (
+          <Text style={[styles.job, { color: t.text }]} testID="world-profile-fighter-class">
+            {JOBS[fighter.job].name}
+          </Text>
+        ) : null}
         {fighter.entered ? (
           <Text style={[styles.level, { color: t.onPrimary, backgroundColor: t.primary }]} accessibilityLabel={`Level ${fighter.level}`} testID="world-profile-fighter-level">
             {`Lv. ${fighter.level}`}
@@ -66,6 +72,7 @@ const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { fontSize: 15, fontWeight: "800" },
+  job: { fontSize: 14, fontWeight: "700", flexGrow: 1 },
   level: { fontSize: 12, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   gearRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   thumb: { width: 34, height: 34, borderRadius: 8, alignItems: "center", justifyContent: "center" },

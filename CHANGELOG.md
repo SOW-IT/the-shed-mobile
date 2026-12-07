@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.16.20] - 2026-12-07
+
+### Removed
+- The Walk over button on a player's profile. Tap High five or Scissors paper rock and you still walk over to them first.
+
+### Changed
+- The Plains: the class letter (M, W, R or A) no longer shows over a player's character, yours or anyone else's. Their class is on their profile card instead, next to The Plains and their level.
+
 ## [2.16.19] - 2026-12-07
 
 ### Changed

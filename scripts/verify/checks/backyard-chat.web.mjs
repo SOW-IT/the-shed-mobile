@@ -82,6 +82,7 @@ const intoBackyard = async (who) => {
   const here = await who.page.getByTestId("world-title").textContent();
   if (/backyard/i.test(here ?? "")) return true;
   await intoHome(who);
+  if (await menu(who, "backyard")) return titled(who, /backyard/i);
   const pad = who.page.getByLabel("Go to Backyard");
   await pad.waitFor({ state: "attached" });
   await who.page.waitForTimeout(800);
