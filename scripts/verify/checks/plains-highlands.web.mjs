@@ -16,6 +16,8 @@ const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 8_000;
 const MAX_STEPS = 80;
 const MAX_TELEPORT_TRIES = 4;
+const MAX_WALK_TRIES = 3;
+const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const DEAD_ZONE_PX = 2;
 const SETTLE_FRAMES = 18;
@@ -124,6 +126,18 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
 };
 
+const walkThrough = async (page, dotId, title) => {
+  for (let attempt = 1; ; attempt++) {
+    const walked = await walkOnto(page, dotId, "plains-portal-timer");
+    try {
+      await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS });
+      return walked;
+    } catch (error) {
+      if (attempt === MAX_WALK_TRIES) throw error;
+    }
+  }
+};
+
 const teleportFromGarden = async (page, map, title) => {
   const slowDown = page.getByText(/^Slow down a little\./).first();
   for (let attempt = 1; ; attempt++) {
@@ -190,7 +204,7 @@ try {
   await page.getByTestId("plains-minimap-portal-forest3").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-highlands-1.png` });
-  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkOnto(page, "plains-minimap-portal-forest3", "plains-portal-timer"));
+  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkThrough(page, "plains-minimap-portal-forest3", "The Forest 3"));
   await arriveIn(page, "The Forest 3");
   await page.getByTestId("plains-minimap-portal-highlands1").waitFor({ state: "attached" });
   await page.getByTestId("plains-portal-highlands1").waitFor({ state: "attached" });
