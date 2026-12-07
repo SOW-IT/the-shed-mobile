@@ -637,6 +637,26 @@ export default defineSchema({
     hud: v.optional(plainsHudValidator),
   }).index("by_email", ["email"]),
 
+  // A Plains party (shared/plainsParty.ts): its leader, by user id. Members
+  // are rows of plainsPartyMembers; the party goes when one member is left.
+  plainsParties: defineTable({
+    leader: v.string(),
+    createdAt: v.number(),
+  }),
+
+  // One row per person in a party. `goneAt`: when they left the World; they
+  // drop out PARTY_RECONNECT_MS later unless they came back.
+  plainsPartyMembers: defineTable({
+    partyId: v.id("plainsParties"),
+    userId: v.string(),
+    email: v.string(),
+    since: v.number(),
+    goneAt: v.optional(v.number()),
+  })
+    .index("by_partyId", ["partyId"])
+    .index("by_userId", ["userId"])
+    .index("by_email", ["email"]),
+
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind
   // and "mahjong" (hands both sat at the same table). `a` sorts before `b`.
   // Café games before then are only in cafeVersus, as one total.

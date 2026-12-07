@@ -85,10 +85,13 @@ const walkOntoPortal = async (page, to) => {
 };
 
 const toGarden = async (page) => {
+  await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) {
     await page.getByTestId("plains-leave").click();
     await page.getByTestId("plains-leave-garden").click();
+    await page.getByTestId("world-me").waitFor({ state: "attached" });
+    await page.goto(`${BASE}/world`);
     await page.getByTestId("world-me").waitFor({ state: "attached" });
   }
 };
@@ -120,7 +123,6 @@ try {
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
-  await page.goto(`${BASE}/world`);
   await toGarden(page);
 
   await page.getByTestId("world-map-open").click();
@@ -137,12 +139,16 @@ try {
 
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "plains3", "The Plains 3");
+  await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
+  await expect(page, "The Plains 3 has no gate to The Beach 1", (await page.getByTestId("plains-minimap-portal-beach1").count()) === 0);
+  await toGarden(page);
+  await teleportFromGarden(page, "forest1", "The Forest 1");
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
-  await page.screenshot({ path: `${OUT}/plains-beach-plains3-gate.png` });
-  await expect(page, "walked onto The Plains 3's branch gate to The Beach 1", walkOntoPortal(page, "beach1"));
+  await page.screenshot({ path: `${OUT}/plains-beach-forest1-gate.png` });
+  await expect(page, "walked onto The Forest 1's branch gate to The Beach 1", walkOntoPortal(page, "beach1"));
   await page.screenshot({ path: `${OUT}/plains-beach-branch-gate.png` });
   await arriveIn(page, "The Beach 1");
-  await page.getByTestId("plains-minimap-portal-plains3").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-beach2").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-beach-1.png` });
@@ -153,6 +159,16 @@ try {
   await page.screenshot({ path: `${OUT}/plains-beach-world-map-here.png` });
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
+
+  await expect(page, "walked onto The Beach 1's near gate back to The Forest 1", walkOntoPortal(page, "forest1"));
+  await arriveIn(page, "The Forest 1");
+  await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
+  const cameOut = await centreOf(page, "plains-minimap-me");
+  const branch = await centreOf(page, "plains-minimap-portal-beach1");
+  const nearGate = await centreOf(page, "plains-minimap-portal-plains3");
+  const gap = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity);
+  await expect(page, "came back out in The Forest 1 beside its branch gate", gap(cameOut, branch) < gap(cameOut, nearGate));
+  await page.screenshot({ path: `${OUT}/plains-beach-back-in-forest1.png` });
 
   await toGarden(page);
   await teleportFromGarden(page, "beach2", "The Beach 2");
@@ -168,5 +184,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains beach: the World map shows The Beach under the main road, The Plains 3's branch gate walks into The Beach 1, and the World map teleports a Lv. 15 player to The Beach 2." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains beach: the World map shows The Beach under the main road, The Forest 1's branch gate walks into The Beach 1 and its near gate back beside it, and the World map teleports a Lv. 15 player to The Beach 2." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

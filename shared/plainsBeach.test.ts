@@ -36,8 +36,8 @@ const START = 50_000;
 const RUN_MS = 5000;
 const BEACH: readonly MonsterKind[] = ["crab", "pig", "ribboned-pig", "lobster"];
 const branchGate = () => {
-  const gate = PLAINS.plains3.portals.find((p) => p.to === "beach1");
-  if (!gate) throw new Error("The Plains 3 has no gate to The Beach 1");
+  const gate = PLAINS.forest1.portals.find((p) => p.to === "beach1");
+  if (!gate) throw new Error("The Forest 1 has no gate to The Beach 1");
   return gate;
 };
 const NOWHERE = { x: Infinity, z: Infinity };
@@ -68,10 +68,12 @@ const averagePace = (kind: MonsterKind, period: number) => {
   return sum / period;
 };
 
-describe("The Beach 1 and 2, a side road off The Plains 3 (Daniel, 6 Dec, Q80)", () => {
-  test("The Plains 3 has a third gate to The Beach 1, which leads on to The Beach 2 and back", () => {
-    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1", "beach1"]);
-    expect(PLAINS.beach1.portals.map((p) => p.to)).toEqual(["plains3", "beach2"]);
+describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the beach comes out of forest 1, not plains 3)", () => {
+  test("The Forest 1 has a third gate to The Beach 1, which leads on to The Beach 2 and back, and The Plains 3 has none", () => {
+    expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2", "beach1"]);
+    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
+    expect(PLAINS.plains3.portals.some((p) => p.to === "beach1")).toBe(false);
+    expect(PLAINS.beach1.portals.map((p) => p.to)).toEqual(["forest1", "beach2"]);
     expect(PLAINS.beach2.portals.map((p) => p.to)).toEqual(["beach1"]);
     expect([PLAINS.beach1.recommended, PLAINS.beach2.recommended]).toEqual([
       [13, 14],
@@ -86,24 +88,39 @@ describe("The Beach 1 and 2, a side road off The Plains 3 (Daniel, 6 Dec, Q80)",
   test("the branch gate sits mid-way along the bottom edge, clear of the other gates, the signpost and the start", () => {
     const gate = branchGate();
     expect(GATE_SPOTS).toContainEqual({ x: gate.x, z: gate.z });
-    for (const other of PLAINS.plains3.portals.filter((p) => p !== gate)) expect(distance(gate, other)).toBeGreaterThanOrEqual(4);
-    expect(distance(gate, PLAINS.plains3.signpost ?? NOWHERE)).toBeGreaterThanOrEqual(3);
-    expect(distance(gate, PLAINS.plains3.start)).toBeGreaterThanOrEqual(3);
+    for (const other of PLAINS.forest1.portals.filter((p) => p !== gate)) expect(distance(gate, other)).toBeGreaterThanOrEqual(4);
+    expect(distance(gate, PLAINS.forest1.signpost ?? NOWHERE)).toBeGreaterThanOrEqual(3);
+    expect(distance(gate, PLAINS.forest1.start)).toBeGreaterThanOrEqual(3);
     expect(Math.abs(gate.x)).toBeLessThan(11.4);
     expect(gate.z).toBeLessThan(9.3);
     expect(gate.z).toBeGreaterThan(7);
-    expect(portalAt("plains3", gate)?.to).toBe("beach1");
-    const back = arrivalSpot("plains3", "beach1");
+    expect(portalAt("forest1", gate)?.to).toBe("beach1");
+    expect(portalAt("plains3", gate)).toBeNull();
+    const back = arrivalSpot("forest1", "beach1");
     expect(distance(back, gate)).toBeGreaterThanOrEqual(1);
     expect(distance(back, gate)).toBeLessThanOrEqual(2.5);
-    expect(portalAt("plains3", back)).toBeNull();
-    const arrive = arrivalSpot("beach1", "plains3");
+    expect(portalAt("forest1", back)).toBeNull();
+    expect(arrivalSpot("plains3", "beach1")).toEqual(PLAINS.plains3.start);
+    const arrive = arrivalSpot("beach1", "forest1");
     expect(portalAt("beach1", arrive)).toBeNull();
     expect(distance(arrive, PLAINS.beach1.portals[0])).toBeLessThanOrEqual(2.5);
   });
 
+  test("the room sends a portal to The Beach 1 from The Forest 1's gate and nothing from the same spot in The Plains 3", () => {
+    const gate = branchGate();
+    const stand = (map: PlainsMap) => {
+      const field = newField(map, START, 3);
+      field.respawns = [];
+      field.monsters = [];
+      addFighter(field, newFighter("me", { level: 13, exp: 0 }, { x: gate.x, z: gate.z }, START));
+      return advance(field, START + 2500).filter((e) => e.kind === "portal");
+    };
+    expect(stand("forest1")).toEqual([{ kind: "portal", fighter: "me", to: "beach1" }]);
+    expect(stand("plains3")).toEqual([]);
+  });
+
   test("palm trees line the beaches' edges and none stands near a gate", () => {
-    for (const map of ["beach1", "beach2", "plains3"] as const) for (const tree of PLAINS[map].trees) for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+    for (const map of ["beach1", "beach2", "plains3", "forest1"] as const) for (const tree of PLAINS[map].trees) for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
     expect(new Set(PLAINS.beach1.trees.map((t) => t.kind))).toEqual(new Set(["palm"]));
     expect(new Set(PLAINS.beach2.trees.map((t) => t.kind))).toEqual(new Set(["palm"]));
   });

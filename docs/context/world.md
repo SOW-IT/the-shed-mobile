@@ -180,7 +180,7 @@ Teh becomes a Shop that sells gear and buys spoils.
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden), The Forest
-(through the far portal of The Plains 3) and The Beach (through The Plains 3's
+(through the far portal of The Plains 3) and The Beach (through The Forest 1's
 branch gate).
 _Avoid_: dungeon, RPG (in copy), zone
 
@@ -194,7 +194,7 @@ and blue slimes) and The Forest 3 (Lv. 15-18, monkeys that throw coconuts and
 snakes that lunge), each reached through the far portal of the one before.
 
 **The Beach**:
-A side road off The Plains 3, for levels 13 to 16: The Beach 1 (Lv. 13-14,
+A side road off The Forest 1, for levels 13 to 16: The Beach 1 (Lv. 13-14,
 crabs that scuttle sideways and trotting pigs) and The Beach 2 (Lv. 15-16,
 pigs with ribbons and lobsters). Not the Garden-side Beach older apps reach,
 which is a place of its own and keeps its name.
@@ -218,7 +218,7 @@ _Avoid_: travel (in copy)
 
 **Branch gate**:
 A third portal, in the middle of a map's bottom edge, leading off the main
-road: The Plains 3's to The Beach 1.
+road: The Forest 1's to The Beach 1. The Plains 3 has none.
 
 **Teleport**:
 The World map's jump to any map at or under your level, from anywhere in the
@@ -251,9 +251,19 @@ _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 **Spoil**:
 What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
-of whoever did the most damage. Wilfred buys each spoil for 2 SOW coins:
+of whoever did the most damage, and of each of their party members on the
+same copy of the map. Wilfred buys each spoil for 2 SOW coins:
 the Green, Blue and Red snail shells and the stump's Tree branch.
 _Avoid_: loot, drop (in copy)
+
+**Party**:
+Up to 4 people in the fields who share EXP, spoils, gear drops and quest
+kills from monsters killed on the copy of a map they're all on. Made by
+inviting someone, or asking to join their party, by tapping them; they
+accept or decline within 30 s. It lasts across maps, keeps someone who left
+the World for 5 minutes, and ends when one person is left. Its **leader**
+can kick; when the leader goes, whoever has been in it longest leads.
+_Avoid_: group, team (in copy)
 
 **Gear**:
 The weapons and armour someone owns for the fields: a sword, a helmet and

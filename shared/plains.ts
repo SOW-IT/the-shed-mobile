@@ -33,6 +33,7 @@ import {
 } from "./plainsJobs";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
+import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { WALK_SPEED } from "./world";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2"] as const;
@@ -396,7 +397,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   },
 };
 
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "chat";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -406,6 +407,7 @@ const KNOWN_SINCE: Partial<Record<PlainsCapability, string>> = {
   "class-skills": CLASS_MIN_APP_VERSION,
   /** Signpost claims: older apps were paid by the save that finished a quest, so the room claims for them. */
   "quest-claim": CLASS_MIN_APP_VERSION,
+  party: PARTY_MIN_APP_VERSION,
   chat: CHAT_MIN_APP_VERSION,
 };
 
@@ -576,7 +578,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "plains2", ...NEAR_GATE, title: "The Plains 2" },
       { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
-      { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
     trees: edgeTrees("plains3", ["autumn"], [[-11, -8.8], [-8, -8.9], [-5.5, -8.9], [-2.3, -8.8], [0.1, -8.9], [3.2, -8.7], [5.8, -8.9], [-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
@@ -593,6 +594,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "plains3", ...NEAR_GATE, title: "The Plains 3" },
       { to: "forest2", ...FAR_GATE, title: "The Forest 2" },
+      { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
     trees: edgeTrees("forest1", ["pine", "round"], [[-11, -8.9], [-9.1, -8.8], [-7, -8.9], [-5, -8.6], [-3.1, -8.7], [-1, -9], [0.9, -8.7], [3.3, -8.9], [5.3, -8.7], [7.2, -8.9], [-10.9, -6.7], [-10.9, -4.7], [10.9, -5], [-10.8, -2.9], [11, -3], [-11, -1], [10.9, -0.8], [-10.7, 1.3], [11, 1.3], [-11, 3.2], [11, 3.1], [10.9, 5.4], [11.1, 7.3], [-2.1, -7.5], [2.1, -7.6], [6.3, -7.5]]),
@@ -630,7 +632,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     monsters: ["crab", "crab", "pig"],
     start: { x: -9.4, z: 6.4 },
     portals: [
-      { to: "plains3", ...NEAR_GATE, title: "The Plains 3" },
+      { to: "forest1", ...NEAR_GATE, title: "The Forest 1" },
       { to: "beach2", ...FAR_GATE, title: "The Beach 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "beach1" },
@@ -767,6 +769,7 @@ export type Fighter = {
   /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
   lungedAt: number | null;
   asks: CastAsk[];
+  party?: PartyView | null;
 };
 
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
@@ -1454,26 +1457,21 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap) => {
   f.walking = false;
 };
 
-const shareExp = (m: Monster, eligible: (id: string) => boolean): Record<string, number> => {
-  const total = Object.values(m.damage).reduce((sum, d) => sum + d, 0);
-  const exp = MONSTERS[m.kind].exp;
-  const shares: Record<string, number> = {};
-  if (total <= 0) return shares;
-  let given = 0;
-  for (const [id, d] of Object.entries(m.damage)) {
-    if (!eligible(id)) continue;
-    shares[id] = Math.floor((exp * d) / total);
-    given += shares[id];
-  }
-  const top = topDamage(m, eligible);
-  if (top) shares[top] += exp - given;
-  return shares;
-};
-
 const topDamage = (m: Monster, eligible: (id: string) => boolean) => {
   let top: string | null = null;
   for (const [id, d] of Object.entries(m.damage)) if (eligible(id) && (top === null || d > m.damage[top])) top = id;
   return top;
+};
+
+export const matesIn = (field: Pick<Field, "fighters">, id: string): string[] => {
+  const parties = new Map<string, PartyView>();
+  for (const f of Object.values(field.fighters)) if (f.party) parties.set(f.id, f.party);
+  return partyMates(parties, id, (other) => field.fighters[other] !== undefined);
+};
+
+export const setParty = (field: Field, id: string, party: PartyView | null) => {
+  const f = field.fighters[id];
+  if (f) f.party = party;
 };
 
 export const spawning = (field: Pick<Field, "now">, m: Pick<Monster, "bornAt">) => field.now - m.bornAt < SPAWN_MS;
@@ -1583,16 +1581,18 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
   if (target.hp > 0) return;
   const eligible = boss ? (id: string) => field.fighters[id] !== undefined : (id: string) => field.fighters[id]?.dead === false;
-  const exp = shareExp(target, eligible);
+  const mates = (id: string) => matesIn(field, id);
+  const exp = partyExp(spec.exp, target.damage, eligible, mates);
   events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, push, field.map), wait: push.wait });
   const top = topDamage(target, eligible);
-  if (top && random(field) < spec.spoil.chance) events.push({ kind: "spoil", item: spec.spoil.id, to: top, x: target.x, z: target.z });
+  const sharers = top ? [top, ...mates(top).filter(eligible)] : [];
+  if (top && random(field) < spec.spoil.chance) for (const to of sharers) events.push({ kind: "spoil", item: spec.spoil.id, to, x: target.x, z: target.z });
   if (boss) {
     const bossGear = top ? bossDropFor(target.kind, target.id, top, field.now) : null;
-    if (top && bossGear) events.push({ kind: "gear", item: bossGear, to: top, x: target.x, z: target.z });
+    if (bossGear) for (const to of sharers) events.push({ kind: "gear", item: bossGear, to, x: target.x, z: target.z });
   } else {
     const drop = PLAINS[field.map].gearDrop;
-    if (top && drop && random(field) < drop.chance) events.push({ kind: "gear", item: drop.id, to: top, x: target.x, z: target.z });
+    if (top && drop && random(field) < drop.chance) for (const to of sharers) events.push({ kind: "gear", item: drop.id, to, x: target.x, z: target.z });
   }
   field.monsters = field.monsters.filter((m) => m !== target);
   if (boss) field.bossAt = nextBossAt(field);
@@ -2267,7 +2267,7 @@ export const atSignpost = (map: PlainsMap, at: Spot) => {
 
 export type Kills = Partial<Record<MonsterKind, number>>;
 export type KillTimes = Partial<Record<MonsterKind, number[]>>;
-export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean };
+export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean; party?: number };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;
@@ -2301,13 +2301,15 @@ const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kill
   return counted;
 };
 
-const creditNow = (map: PlainsMap, saved: Pick<Saved, "credit" | "creditAt">, now: number) => {
-  const perMinute = PLAINS[map].maxKillsPerMinute;
+const partySizeOf = (party: unknown) => (typeof party === "number" && Number.isFinite(party) ? Math.min(PARTY_MAX, Math.max(1, Math.floor(party))) : 1);
+
+const creditNow = (map: PlainsMap, saved: Pick<Saved, "credit" | "creditAt">, now: number, party: number) => {
+  const perMinute = PLAINS[map].maxKillsPerMinute * party;
   return Math.min(perMinute * CREDIT_MAX_MINUTES, saved.credit + (perMinute * Math.max(0, now - saved.creditAt)) / 60_000);
 };
 
 export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: number) => {
-  const credit = creditNow(map, saved, now);
+  const credit = creditNow(map, saved, now, partySizeOf(claim.party));
   const kills = Math.max(0, Math.min(Math.floor(claim.kills), Math.floor(credit)));
   const exp = Math.max(0, Math.min(Math.floor(claim.exp), kills * maxExpPerKill(map)));
   const spoils: Partial<Record<SpoilId, number>> = {};

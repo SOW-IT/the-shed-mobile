@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.16.24] - 2026-12-07
+
+### Changed
+- The Plains: The Beach 1 and 2 now branch off The Forest 1 instead of The Plains 3. The gate sits in the middle of The Forest 1's bottom edge and The Beach 1's near gate leads back there; The Plains 3 has its two gates again. On the World map The Beach sits under The Forest 1.
+
 ## [2.16.23] - 2026-12-07
 
 ### Changed
