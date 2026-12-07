@@ -146,6 +146,7 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
                       look={inSlot ? "on" : "plain"}
                       art={<PotionIcon potion={id} size={36} />}
                       name={POTIONS[id].name}
+                      lines={2}
                       badge={<CountBadge count={`×${count}`} />}
                       stat={<StatChip icon="heart" value={`+${POTIONS[id].amount}`} />}
                       footer={
