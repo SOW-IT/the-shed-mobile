@@ -6,6 +6,14 @@ Decisions with lasting weight: [ADR 0024](../adr/0024-plains-live-map-on-durable
 
 ## Daniel's words
 
+When Daniel reverses a rule, write the current rule first, in the present
+tense, and move the old quote to a dated history line under it, so an agent
+skimming the file doesn't take a superseded quote as the rule. A revert keeps
+the measurements behind the decision it undoes, so the next call is cheap. A
+PR that changes a choice he has already reversed (knockback timing went
+room first, phone first in #788, room first again in #805) says so in its
+body.
+
 **3 Dec 2026, 4:20pm** (the ask):
 
 > i want a new subagent to work on a new feature in the app where if i go through a portal (replace The Beach) with The Plains
@@ -541,7 +549,7 @@ After round 5 the draw loop still called `setView` 60 times a second on the hook
 - A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
 - The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
 
-**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain).
+**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain). `node scripts/plains-perf.mjs stack --port <first> --web` starts a throwaway local backend, room and production export, and `node scripts/plains-perf.mjs web --base <url>` measures it (the retro of 7 Dec 2026 first measured the dev build and read no gain where there was one).
 
 | | Before (#765) | After |
 | --- | --- | --- |
@@ -1009,6 +1017,7 @@ Reproduced against the dev room (`plains1`) with a script on the app's own proto
   - after 5 s with nothing (`LINK_QUIET_MS`, was 8 s) the phone drops the socket at once and rejoins.
 - **A rejoin got a new field.** When the last phone's socket dropped, the room threw its field away; the rejoin made new snails on full HP under the same ids 1 to 8, and put you back at the gate. That was the snail that "regains some health back": no snail heals in the room (no rule heals one; a snail that gives up the chase keeps its HP). Now a socket that drops without a leave keeps the field going and your place for 30 s (`KEEP_LOST_MS`); a phone that reconnects says `back: true` and stands where it stood, among the same snails with the same HP. Leaving on purpose (portal, menu, background) still forgets you at once, and an empty room still sleeps after those 30 s.
 - **Hits are shown on the room's word.** A swing's knockback and flash used to play at the phone's own impact frame, and were taken back if the room disagreed, so a swing the room never made looked like a hit. Now they play when the room's hit arrives. The room lands a swing early by your lag (`lead`), so the word is normally here by the impact frame: on the dev room, 9 of 9 swings reacted on the impact frame itself. Over 300 ms of round trip (`MAX_LEAD_MS`) the hit shows that much later. Heavy attack and Pierce are the same. #788 (2.16.5) made the phone knock back first again on 6 Dec; that was reverted on 7 Dec 2026 (Daniel: "revert 2.16.5 again, show on server first"), so every class's swing, Heavy attack, arrow and Pierce wait for the room's hit again. The room keeps `basicTargets` for picking a basic attack's targets.
+  - *History, 6 Dec 2026 (#788, since reverted):* phone-first knockback was measured with `plainsLag` (150 ms ±50 of lag each way, 4% of messages 300 ms later still) on the web app against a local room, 2 minutes per class. With #786's arrow and Pierce timing, 1 guess in 272 was taken back with lag and 0 in 363 without. Wrong guesses weren't clustered at the edge of reach. Rerun that harness before flipping this choice again.
 - **Ruled out**: the room's tick falling behind (3,800 states over about 6 minutes on the dev room, never more than 100 ms apart), and lost taps being refused (a refused swing still sends a `miss`; a lost tap sent nothing at all: the room never started it).
 
 Measured with the web app, before (main's code) and after (this branch), each against the same room code run locally (the dev room only takes `main`), with a 3 s stall in both directions:
@@ -1084,31 +1093,31 @@ Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogu
 
 | Class | Basic attack | Swing | Lands at | Reach | Damage | Targets |
 | --- | --- | --- | --- | --- | --- | --- |
-| Mage | Arcane Claw | 1050 ms (800 before 7 Dec) | 450 ms | 4.5 | 100% (85%) | locked monster if in reach, else the closest in reach, any direction |
-| Archer | Arrow | 1300 ms (1000 before 7 Dec) | 650 ms | 5.5 | 100% (90%) | as Arcane Claw |
+| Mage | Arcane Claw | 1400 ms (800, then 1050, before the second 7 Dec round) | 450 ms | 4.5 | 135% (85%, then 100%) | locked monster if in reach, else the closest in reach, any direction |
+| Archer | Arrow | 1700 ms (1000, then 1300, before the second 7 Dec round) | 650 ms | 5.5 | 130% (90%, then 100%) | as Arcane Claw |
 | Rogue | Stab | 715 / 1.3 = 550 ms | 241 ms | 1.5 | 100%, 15% crits for 150% | as the sword swing |
 | Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | 150% | every monster in a wide arc in front |
 
-Class skills (rank 1 to rank 10; "x2" is two hits):
+Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's times 1.3, rounded to 0.1 s, since 7 Dec 2026, with the old ones in brackets):
 
 | Skill | Class | Kind | Cooldown | Numbers |
 | --- | --- | --- | --- | --- |
-| Twin Claw | Mage | cast | 6 s to 4.2 s | x2 at 200 and 420 ms, 75% to 102% each, reach 4.5 (the Mage's basic reach); fizzles with no target |
-| Blink | Mage | cast (escape) | 8 s to 5.3 s | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
-| Group Heal | Mage | charge | 15 s to 10.5 s | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 20..47 HP; heals you and every other living player inside, never monsters |
-| Double Shot | Archer | cast | 6 s to 4.2 s | x2 at 250 and 450 ms, 70% to 88% each, reach 5.5 (the Archer's basic reach); fizzles with no target |
-| Roll Shot | Archer | cast (escape) | 8 s to 5.3 s | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
-| Arrow Rain | Archer | charge | 14 s to 9.5 s | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 40% to 54% a volley, at reach 5.5: the stick's direction while pushed, else the lock in reach, else facing (`rainSpot`) |
-| Twin Stab | Rogue | charge | 8 s to 5.3 s | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge |
-| Dodge | Rogue | cast (escape) | 2 s to 1.55 s | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
-| Fan of Knives | Rogue | cast | 9 s to 6.3 s | every monster within 2.2 to 3.1 units at 150 ms, 80% to 125% |
-| Cleave | Warrior | charge | 10 s to 7.3 s | full at 1.2 s, least 0.3 s; reach 1.8 growing to 2.8..3.52 in the Heavy attack's arc, damage 60% growing to 220%..310%, lands 150 ms after release |
-| Charge | Warrior | cast | 9 s to 6.3 s | rush up to 1.2 units in 400 ms, stopping at the first monster; it and others within 1.2 of the stop take 150% to 240%, knocked back 1.6; not an escape (no shield) |
-| Iron Wall | Warrior | cast | 20 s to 15.5 s | 30% to 39% less damage taken (never below 1) for 6 s to 8.7 s |
+| Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 75% to 102% each, reach 4.5 (the Mage's basic reach); fizzles with no target |
+| Blink | Mage | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
+| Group Heal | Mage | charge | 19.5 s to 13.7 s (15 to 10.5) | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 20..47 HP; heals you and every other living player inside, never monsters |
+| Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 70% to 88% each, reach 5.5 (the Archer's basic reach); fizzles with no target |
+| Roll Shot | Archer | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
+| Arrow Rain | Archer | charge | 18.2 s to 12.4 s (14 to 9.5) | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 40% to 54% a volley, at reach 5.5: the stick's direction while pushed, else the lock in reach, else facing (`rainSpot`) |
+| Twin Stab | Rogue | charge | 10.4 s to 6.9 s (8 to 5.3) | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge |
+| Dodge | Rogue | cast (escape) | 2.6 s to 2 s (2 to 1.55) | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
+| Fan of Knives | Rogue | cast | 11.7 s to 8.2 s (9 to 6.3) | every monster within 2.2 to 3.1 units at 150 ms, 80% to 125% |
+| Cleave | Warrior | charge | 13 s to 9.5 s (10 to 7.3) | full at 1.2 s, least 0.3 s; reach 1.8 growing to 2.8..3.52 in the Heavy attack's arc, damage 60% growing to 220%..310%, lands 150 ms after release |
+| Charge | Warrior | cast | 11.7 s to 8.2 s (9 to 6.3) | rush up to 1.2 units in 400 ms, stopping at the first monster; it and others within 1.2 of the stop take 150% to 240%, knocked back 1.6; not an escape (no shield) |
+| Iron Wall | Warrior | cast | 26 s to 20.2 s (20 to 15.5) | 30% to 39% less damage taken (never below 1) for 6 s to 8.7 s |
 
 **Damage and reach balance (6 Dec 2026).** Daniel: "for archer and mage, they should do less dmg per second than warrior (since they are ranged), and their range shouldn't be as big as it is (maybe a bit lower than current) and rogue should do the most dmg per second, after considering all the skills as well (and critical hits)". Each basic attack now has a damage share (`JOB_BASICS[job].share`, the weapon roll times it), and the Mage's and Archer's reaches came down (Mage 5 to 4.5, Archer 6.5 to 5.5). Twin Claw, Double Shot, Roll Shot and Arrow Rain take their reach from their class's basic (`reach: [JOB_BASICS.<job>.reach, 0]`), so no ranged skill outreaches its basic, and Arrow Rain's spot (`rainSpot`) and the line shots use the same number. Swing, cast and cooldown timings are unchanged.
 
-**Ranged pacing (7 Dec 2026).** Daniel: "for mage and archer, attack slower and make the knockback and stun less so the mobs can still slowly move forward dispite being attacked", and on damage, "still keep similar overall damage from before (maybe a bit weaker". Before this, every hit stunned a monster for 800 ms (`HIT_STUN_MS`) and a Mage swung every 800 ms, so one Mage held a monster in place forever and pushed it back 0.3 a hit; an Archer did nearly the same. Now:
+**Ranged pacing (7 Dec 2026).** Daniel: "for mage and archer, attack slower and make the knockback and stun less so the mobs can still slowly move forward dispite being attacked", and on damage, "still keep similar overall damage from before (maybe a bit weaker". Before this, every hit stunned a monster for 800 ms (`HIT_STUN_MS`) and a Mage swung every 800 ms, so one Mage held a monster in place forever and pushed it back 0.3 a hit; an Archer did nearly the same. A second round the same day slowed them again, scaled every push by damage and level, and lengthened cooldowns: see "Slower ranged basics, damage-scaled knockback, longer cooldowns" below. The first round:
 
 - **Slower basics, harder hits.** Arcane Claw every 1050 ms (31% slower, lands at 450 ms), Arrow every 1300 ms (30% slower, looses at 650 ms), each for 100% of the weapon roll instead of 85% and 90%. The client's swing, its animations (`classPoses`, the bow draw), its arrow timing and the other players' swings all read `swingMs`/`hitAtMs`, so they follow.
 - **Lighter hits.** A ranged basic knocks back 0.15 (was 0.3) and stuns for 600 ms (Mage) or 750 ms (Archer) instead of 800. Twin Claw and Double Shot knock back 0.1 a hit (0.3) and Roll Shot 0.15 (0.3), and stun 300 ms; an Arrow Rain volley knocks back 0.1 (0.15) and stuns 200 ms, since one lands every 400 ms. The numbers sit in `JOB_BASICS` (`knockback`, `stunMs`) and the skill rows (`knockback`, `stunMs`); a hit with none stuns for `HIT_STUN_MS`, so the Warrior, the Rogue and a beginner are unchanged. A hit never shortens a longer stun already running (`stunUntil` keeps the later end), so a Mage's light claw can't cut short a Warrior's stun.
@@ -1434,6 +1443,35 @@ Daniel, 7 Dec 2026: "show messages on top of people even in the plains and allow
 - **One Settings button**: the separate Skills and Quests buttons are gone. Settings opens one card with a Skills, Quests, Settings tab row (`MenuTabs`); it opens on Settings. The Skills and Quests tabs are the Skills card and the Quest card with the tab row in place of their title, so their buttons, confirm dialog, claim rules and test ids (`plains-skills-card`, `plains-skills-close`, `quest-card`, `quest-card-close`) are unchanged; the Settings tab keeps `plains-settings-card` and `plains-settings-done` and gains a close button. Unspent skill points badge the Settings button (`plains-skills-badge`) and the Skills tab. Tapping a signpost still opens that map's quests on their own, without tabs. The top row is four buttons (Chat, Reactions, Settings, Leave), so `TOP_BUTTONS` is 4.
 - **Older apps**: `member` is a new profile field, so the room sends it only to phones that support `chat` (`PlainsCapability`, `CHAT_MIN_APP_VERSION`, 2.16.20); older phones and phones that send no version get profiles without it, as before. The gate is the version this branch ran as, so a 2.16.20 phone from before this change may get the field; its `withProfiles` drops fields it doesn't know. A room whose Convex hasn't deployed this sends no member, and the fighter simply shows no bubble.
 - **Web check**: `plains-chat-reactions` takes two seeded players (`CHAT_PEOPLE`, persons 46 and 47) into The Plains 1. One says a line and picks Cheer from the dialog; the other sees both over that fighter (`plains-talk-other`), and the speaker sees them over their own (`plains-talk-me`). Then it opens Settings and walks the three tabs. `plains-pierce-charge` now reaches the Skills card through Settings and its Skills tab.
+
+## Slower ranged basics, damage-scaled knockback, longer cooldowns (7 Dec 2026, `fix/plains-ranged-basics-slower`)
+
+Daniel, 7 Dec: "mage/archer still allows too much knockback and attacks still too fast, make them attack slower so mobs can actually get closer (albeit slower than usual) even if the mage/archer is holding the attack constantly". Then: "actually, the current knockback isn't too bad, the knockback should increase depending on how higher of a level/damage you are doing to the mob (each mob has a damage spectrum of what % of its health is actually counted as should be more of a knockback) than the mob and be lower for mobs that are higher lvl than you". And: "all skills should have higher cooldown in general".
+
+- **Basics** (`JOB_BASICS`): the Mage swings every 1.4 s (was 1.05 s) at 135% damage (was 100%) with a 0.4 s stun (was 0.6 s); the Archer every 1.7 s (was 1.3 s) at 130% (was 100%) with a 0.45 s stun (was 0.75 s). Their base knockback stays 0.15 and the wind-up (`hitAtMs`) is unchanged. The higher share keeps damage a second near where it was.
+- **Cooldowns**: `COOLDOWN_SCALE = 1.3` in `plainsSkills.ts`. `cooldownOf` (beginner skills) and `jobCooldownOf` (class skills) both go through `longerCooldown`, which multiplies by it and rounds to 100 ms. Heavy 8 / 7 / 6 s is now 10.4 / 9.1 / 7.8 s, Dash 10 / 8 / 6 s is 13 / 10.4 / 7.8 s, Pierce 12 / 11 / 10 s is 15.6 / 14.3 / 13 s; the class skill table above lists the new class cooldowns. Escapes too: Dodge 2.6 s to 2 s, Blink and Roll Shot 10.4 s to 6.9 s. After rounding, some adjacent class ranks near rank 10 share a cooldown, so the test asks for "never longer" a rank and "shorter" from rank 1 to 10.
+- **Closing pace**, the share of its chase speed a monster still gains on a Lv. 15 Mage or Archer holding attack on it from just inside reach (4 s, green snail, stump and horned mushroom, locked on):
+
+  | | Before | After | Pinned |
+  | --- | --- | --- | --- |
+  | Basic only | 0.23 to 0.35 | 0.48 to 0.65 | 0.45 to 0.85 |
+  | Every damaging skill, rank 1 or 10 | 0.24 to 0.57 | 0.37 to 0.62 | 0.3 to 0.8 |
+
+  A chasing slime starting just inside reach closes to 1.2 units in 2.85 s when nobody attacks it from the Mage's reach; with a Mage holding attack it took 10.7 s before and 5.2 s now (1.82x). From the Archer's reach: 4.2 s free, 10.95 s before and 7.2 s now (1.71x). The test "a Mage or an Archer holding attack" pins 1.3x to 2.2x. A Warrior or Rogue still holds a monster where it is.
+- **Damage a second** (`sustainedDps`, ranks 1 / 5 / 10): Mage 1.107 / 1.177 / 1.302 to 1.082 / 1.135 / 1.230, Archer 1.049 / 1.168 / 1.383 to 0.982 / 1.074 / 1.240, Rogue 2.019 / 2.118 / 2.298 to 2.005 / 2.082 / 2.221, Warrior 1.459 / 1.565 / 1.750 to 1.437 / 1.520 / 1.663. Rogue > Warrior > Archer and Mage by 15% still holds.
+- **Levelling pace**: the model in `plainsPace.test.ts` lands one roll a second from Lv. 10 with no skills, so neither the slower basics nor the cooldowns move it (Lv. 1 to 10 about 53 minutes, Lv. 10 to 30 about 9.8 hours). Real play from Lv. 10 is a little slower for ranged classes: they kill 2% to 10% slower by `sustainedDps` (the Archer at rank 10 most), less once walking between monsters is counted.
+- **Older apps (2.16.19 and before)** keep their own copy of the numbers; the room is authoritative for all of them. Cooldowns are worked out on the phone (`castCooldownOf` in `usePlainsRoom`), not sent: an old phone lights a ring up to 30% early, and a press in that gap gets a `fizzle` (a local Dash, Blink or roll snaps back to where the room has you), after which the ring shows ready again. Its basic swings start every 1.05 or 1.3 s while the room swings every 1.4 or 1.7 s, and only the room's hits show damage, a flash and a push, so some local swings show nothing. Its push guess is unscaled, so a hit's slide on screen can be off by the factor below until the monster's next state places it.
+
+### Knockback scale (`knockScale`)
+
+Every push a player's hit gives a monster, basic or skill, beginner or classed, is the hit's base push times `knockScale(fighterLevel, kind, damage)` in `shared/plains.ts`:
+
+- `byDamage = clamp(0.5 + 3 * damage / MONSTERS[kind].hp, 0.5, 1.5)`. It reads the monster's full HP from its spec, not what's left. A hit worth a sixth of the monster's HP is neutral (1x), a third or more pushes 1.5x, a tiny hit half.
+- `byLevel = clamp(1 + 0.06 * (fighterLevel - MONSTERS[kind].level), 0.4, 1.4)`. Each level you're above the monster adds 6%, each level below takes 6% off, down to 0.4x at 10 levels under.
+- The factor is `byDamage * byLevel`, so 0.2x to 2.1x. `scaledPush` multiplies distance and speed together, so a slide still lasts `KNOCK_MS` and the hit-stop wait is unchanged. A stomping boss or a monster mid-move still takes no push, as before.
+- **Twin Stab** caps the factor at 1x: its second stab checks a fixed 1.5-unit reach 150 ms after the first, and a bigger first push slid a surviving monster out of it (Greptile on #815: a Lv. 20 Rogue's dagger on a Stump 2.5 ahead and 0.6 aside). A weak stab still pushes less.
+- Examples: a Lv. 1 beginner's 6 on a green snail (24 HP, Lv. 1) is 1.25x; a Lv. 15 Mage's 25 on a horned mushroom (250 HP, Lv. 12) is 0.8 * 1.18 = 0.94x; a Lv. 10 player's hit on a Lv. 16 lobster is at most 1.5 * 0.64 = 0.96x.
+- **Phone and room agree**: the room's `strike` and the phone's `land` in `usePlainsRoom` both call `hitPush(aimed, level, kind, damage)`, the phone with the damage on the room's `hit` event and its own level from the same state. `plains.test.ts` checks the room's push equals `hitPush` of the same hit.
 
 ## Next agent: start here
 

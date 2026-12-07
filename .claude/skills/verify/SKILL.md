@@ -89,6 +89,9 @@ node scripts/verify.mjs --publish
   verified: `node scripts/verify.mjs --only <area> --check <name> --repeat 3`.
   A check that passes some runs and fails others is flaky, and fails the run.
   A rerun that happens to pass proves nothing; don't rerun to get green.
+- A check that fails on your PR may not be yours: run it with its neighbours
+  on `main` as well before blaming your diff (`docs/verification.md`, "Same
+  commit, same verdict").
 - A check that fails for a reason outside your PR goes in
   `scripts/verify/quarantine.json` (check, platform, owner, reason, since)
   in a PR of its own, with the owner told. It still runs and is reported,

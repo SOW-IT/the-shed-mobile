@@ -137,6 +137,23 @@ form, a confirmation), drive it by hand with **baguette** on the simulator and
 Playwright on web, and record what you saw. If you can't reach it, say so
 under "Not verified".
 
+Before opening the PR, read each verify check you added or changed against
+`CODING_STANDARDS.md`, "Checks that can't pass by accident", line by line.
+Reviewers apply it anyway, and each miss costs a review round.
+
+A revert is verified like new code. "It shipped before" is not evidence once
+the code around it has moved. Before saying no check covers a change, look up
+the changed files' area in `scripts/verify/feature-map.json` and run its
+checks. Rerun whatever measurement justified the change being undone. #805
+reverted #788's knockback saying no check opens a Plains fight, when
+`plains-ranged-creep` does, and two PRs had changed the timing since.
+
+After resolving a revert's conflicts, compare `git diff origin/main..HEAD`
+with `git show <reverted commit> -R`. Any hunk in the first that isn't in the
+second is someone else's work being undone. #805's body said its conflicts
+were resolved "keeping main's code", but they kept the side from before the
+reverted commit and dropped #802's queued-skill fix, which #807 put back.
+
 ### 4d. What to record
 
 In the PR body (and Netlify explain page), be honest:

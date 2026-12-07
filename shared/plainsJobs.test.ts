@@ -278,7 +278,7 @@ describe("rogue swing speed and walk speed", () => {
   });
 });
 
-describe("deploy safety: beginner fight replay matches pre-change numbers byte-for-byte, with Dash at 2.5 units over 300 ms", () => {
+describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage-scaled knockback, 1.3x skill cooldowns) byte-for-byte, with Dash at 2.5 units over 300 ms", () => {
   test("a fighter with no job produces identical positions, stats and events", () => {
     const start = 10_000;
     const field = newField("plains1", start, 42);
@@ -332,29 +332,30 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
     });
     const preChange = JSON.stringify({
       afterEast: { x: 0.88, z: 0, heading: 1.5707963267948966 },
-      me: { x: 2.1813836142889445, z: 3.0082700986634565, heading: 0, level: 2, exp: 0, hp: 50, dead: false, nextSwingAt: 14850, potions: { "red-potion": 2 } },
+      me: { x: 2.284893709789312, z: 1.979563203196524, heading: 0, level: 1, exp: 88, hp: 42, dead: false, nextSwingAt: 14850, potions: { "red-potion": 1 } },
       monsters: [
-        { id: 2, kind: "green-snail", x: 1.0594206346439836, z: 0.4033508243145601, hp: 6 },
+        { id: 1, kind: "green-snail", x: 0.858186107136081, z: -0.2109948823884547, hp: 2 },
+        { id: 2, kind: "green-snail", x: 1.0889060570369906, z: -0.20651041406009293, hp: 7 },
         { id: 3, kind: "green-snail", x: 4.224102310069613, z: 2.1506085757505806, hp: 24 },
         { id: 4, kind: "green-snail", x: -8.670653029901338, z: -1.9796019075345157, hp: 24 },
         { id: 5, kind: "green-snail", x: -5.188181299685513, z: 9.201242782564574, hp: 24 },
-        { id: 6, kind: "green-snail", x: 0.902319356910334, z: 9.259636191678744, hp: 24 },
-        { id: 7, kind: "green-snail", x: -7.827441762678941, z: 4.397296929382349, hp: 24 },
+        { id: 6, kind: "green-snail", x: 1.1574894954099828, z: 8.803732111999844, hp: 24 },
+        { id: 7, kind: "green-snail", x: -7.870131271783039, z: 4.67119005783294, hp: 24 },
         { id: 8, kind: "green-snail", x: 4.711836124604831, z: 4.65970953827448, hp: 24 },
       ],
       events: [
         { kind: "hit", monster: 1, by: "me", damage: 6, x: 0, z: 1, at: 11200, left: 18 },
-        { kind: "hit", monster: 1, by: "me", damage: 8, x: -1.559302000878029e-17, z: 1.5, at: 12000, left: 10 },
-        { kind: "hit", monster: 2, by: "me", damage: 8, x: 0.4, z: 1.3, at: 12800, left: 16 },
-        { kind: "hit", monster: 1, by: "me", damage: 8, x: 6.48669632365281e-19, z: 0.9791999999999988, at: 13600, left: 2 },
-        { kind: "hit", monster: 1, by: "me", damage: 7, x: -1.494435037641502e-17, z: 1.479199999999999, at: 14400, left: 0 },
-        { kind: "kill", monster: 1, monsterKind: "green-snail", x: -1.494435037641502e-17, z: 1.479199999999999, exp: { me: 4 }, to: { x: -3.053737038519532e-17, z: 1.979199999999999 }, wait: 70 },
-        { kind: "level", fighter: "me", level: 2 },
-        { kind: "hurt", fighter: "me", damage: 10 },
-        { kind: "cast", fighter: "me", skill: "heavy", at: 14450, x: -0.07965409642776376, z: -0.12697093687259728, heading: 0.2984989315861793 },
-        { kind: "hit", monster: 2, by: "me", damage: 10, x: -0.009868118578701214, z: 0.08064234722836373, at: 15000, skill: "heavy", left: 6 },
-        { kind: "cast", fighter: "me", skill: "dash", at: 15650, x: -0.3186163857110551, z: -0.8378837474903892, heading: 1.5707963267948966, to: { x: 2.181383614288945, z: -0.8378837474903891 } },
-        { kind: "cast", fighter: "me", skill: "pierce", at: 16400, x: 2.1813836142889445, z: -0.8378837474903892, heading: 0, to: { x: 2.1813836142889445, z: 3.1621162525096107 }, target: null },
+        { kind: "hit", monster: 2, by: "me", damage: 8, x: 0.4, z: 1.3, at: 12000, left: 16 },
+        { kind: "hurt", fighter: "me", damage: 9 },
+        { kind: "hit", monster: 1, by: "me", damage: 8, x: 1.234343463895049e-17, z: 0.6041999999999995, at: 12800, left: 10 },
+        { kind: "miss", fighter: "me" },
+        { kind: "drink", fighter: "me", potion: "red-potion", healed: 9, left: 1 },
+        { kind: "hit", monster: 1, by: "me", damage: 8, x: 2.0788614275705903e-17, z: 0.3333999999999992, at: 14400, left: 2 },
+        { kind: "cast", fighter: "me", skill: "heavy", at: 14450, x: 5.894161563318949e-17, z: -0.89, heading: 0.2984989315861793 },
+        { kind: "hurt", fighter: "me", damage: 8 },
+        { kind: "hit", monster: 2, by: "me", damage: 9, x: 0.03511591140384934, z: -0.730572442292003, at: 15000, skill: "heavy", left: 7 },
+        { kind: "cast", fighter: "me", skill: "dash", at: 15650, x: -0.21510629021068745, z: -1.8665906429573218, heading: 1.5707963267948966, to: { x: 2.2848937097893125, z: -1.8665906429573216 } },
+        { kind: "cast", fighter: "me", skill: "pierce", at: 16450, x: 2.284893709789312, z: -1.8665906429573218, heading: 0, to: { x: 2.284893709789312, z: 2.1334093570426784 }, target: null },
       ],
     });
     expect(replay).toBe(preChange);
@@ -368,8 +369,8 @@ describe("deploy safety: beginner fight replay matches pre-change numbers byte-f
 
 describe("the Class tab's Moves card copy", () => {
   test("each class's basic attack reads its rank-1 numbers from the tables", () => {
-    expect(basicNumbers("mage")).toBe("100% damage, 4.5 units away, every 1.05 s");
-    expect(basicNumbers("archer")).toBe("100% damage, 5.5 units away, every 1.3 s");
+    expect(basicNumbers("mage")).toBe("135% damage, 4.5 units away, every 1.4 s");
+    expect(basicNumbers("archer")).toBe("130% damage, 5.5 units away, every 1.7 s");
     expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.55 s");
     expect(basicNumbers("warrior")).toBe("150% damage, 2 units, every 1.1 s");
   });

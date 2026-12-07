@@ -101,7 +101,7 @@ describe("a partly charged Pierce in the room", () => {
     expect(cast.to?.x).toBeCloseTo(pierceCharge(3, 450).reach, 5);
     run(field, PIERCE_MS + STEP_MS);
     expect(me.x).toBeCloseTo(2.8, 5);
-    expect(me.readyAt.pierce).toBe(cast.at + 10000);
+    expect(me.readyAt.pierce).toBe(cast.at + 13000);
 
     const hitFor = (holdMs: number) => {
       const at = fieldFor();

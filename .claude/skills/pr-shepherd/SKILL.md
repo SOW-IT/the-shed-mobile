@@ -50,6 +50,9 @@ already left threads, still fix or reply and resolve them.
   sensitive area: the schema, deletion or migration (by name, or a
   `db.delete`/`storage.delete` line in the diff), auth or permissions, or
   push or email notifications. Scripts, docs, config and tests never count.
+  A revert, and any change to the Plains netcode (`usePlainsRoom.ts`,
+  `shared/plains*.ts`, `plains-server/`), is big whatever its size, and only
+  a review of the head itself covers it.
 - **Covered** means CodeRabbit or Greptile reviewed the head, or reviewed an
   earlier commit whose app and Convex changes are the same: the same files,
   each with the same resulting content. A clean merge of `main` keeps that.
@@ -90,13 +93,18 @@ section into the next number, so nothing is lost.
 
 Repeat until `pr-status` exits 0 and the verification gate passes.
 `pr-status` exit 0 means CI is green, no CodeRabbit or Greptile threads are
-open, and, for a big PR, a CodeRabbit review covers the head. It doesn't
+open, and, for a big PR, a CodeRabbit or Greptile review covers the head. It doesn't
 check that a PR over 400 app lines has had its Greptile review (AGENTS.md →
 Greptile reviews), so check that yourself.
 
 1. **CI.** `gh pr checks <number> --watch`. For each failure, read
    `gh run view <run-id> --log-failed`, reproduce it locally, and fix the
    cause. Don't retry a flaky step hoping it passes, and don't skip a check.
+   When a flaky check's cause is game behaviour a real player could hit,
+   fix the check and also name the behaviour in your report as a question
+   for the user. #800's watcher was pushed through a portal by snails, and
+   only the check was fixed, though any idle player can be pushed the same
+   way.
 2. **CodeRabbit.** Read every open thread in full
    (`gh api repos/{owner}/{repo}/pulls/<number>/comments --paginate`), and
    the review bodies (`gh api repos/{owner}/{repo}/pulls/<number>/reviews --paginate`)
@@ -124,6 +132,13 @@ Greptile reviews), so check that yourself.
    minutes when the notice has no number. Wait until then in real time,
    using one scheduled wakeup or a single sleep (never a poll every few
    seconds). Then comment `@coderabbitai review` and continue from step 2.
+   A Greptile review covers a big PR as well (AGENTS.md, Greptile reviews), and
+   isn't rate limited: when the wait is long, ask Greptile instead of waiting.
+   Once Greptile has reviewed the head and its threads are answered, the PR
+   is ready when CI is green; it doesn't wait for CodeRabbit as well.
+   #801 waited an hour on a rate-limited CodeRabbit before Greptile was asked
+   and found the PR's one real bug. When the orchestrator runs the agents, it
+   is the one that asks; an agent says it is ready for review and waits.
 
 Stop after two honest attempts at the same failure. Write the blocker at the
 top of the report and hand over. Don't keep pushing guesses.

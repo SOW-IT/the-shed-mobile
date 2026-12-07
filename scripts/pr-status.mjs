@@ -119,8 +119,8 @@ if (process.argv.includes("--json")) {
     console.log(`Verify web: ${verifyWeb ? verifyWeb.state.toLowerCase().replace(/_/g, " ") : "no such check on this head"}`);
   }
   if (skipped) console.log(`CodeRabbit skipped the review: ${skipped}`);
-  if (limited) console.log(`CodeRabbit is rate limited; ask again after ${coderabbit.rateLimited.retryAfter} with "@coderabbitai review"`);
-  console.log(`CodeRabbit: ${reviewedHead ? "has reviewed" : "has not reviewed"} head ${status.head}; ${openThreads.length} open CodeRabbit or Greptile thread(s)`);
+  if (limited) console.log(`CodeRabbit is rate limited; ask again after ${coderabbit.rateLimited.retryAfter} with "@coderabbitai review", or ask Greptile now: either covers a big PR`);
+  console.log(`CodeRabbit: ${reviewedHead ? "has reviewed" : "has not reviewed"} head ${status.head}; Greptile: ${greptileShas.includes(pr.headRefOid) ? "has reviewed" : "has not reviewed"} it; ${openThreads.length} open CodeRabbit or Greptile thread(s)`);
   const why = size.reasons.length > 0 ? size.reasons.join("; ") : `${size.lines} changed lines of app or Convex code, nothing sensitive`;
   if (!size.big) console.log(`  review not required: not a big PR (${why})`);
   else if (covered?.how === "reviewed head") console.log(`  review required (big PR: ${why}); ${covered.by} reviewed head ${status.head}`);

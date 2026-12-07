@@ -44,7 +44,9 @@ export const raised = (learned: Learned, id: SkillId): Learned =>
 export const slotsOf = (learned: Learned): SkillId[] => learned.slice(0, SKILL_SLOTS).map((s) => s.id);
 
 const atLevel = (levels: Levels, level: number) => levels[Math.min(SKILL_MAX, Math.max(1, Math.floor(level))) - 1];
-export const cooldownOf = (id: SkillId, level: number) => atLevel(SKILLS[id].cooldownMs, level);
+const COOLDOWN_SCALE = 1.3;
+export const longerCooldown = (ms: number) => Math.round((ms * COOLDOWN_SCALE) / 100) * 100;
+export const cooldownOf = (id: SkillId, level: number) => longerCooldown(atLevel(SKILLS[id].cooldownMs, level));
 const damagesOf = (id: SkillId): Levels | undefined => (SKILLS[id] as SkillSpec).damage;
 export const damageShare = (id: SkillId, level: number) => {
   const damage = damagesOf(id);
