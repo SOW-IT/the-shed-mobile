@@ -144,7 +144,6 @@ const OBJECT_SPOTS: Record<InteractivePropId, { x: number; z: number }> = {
 
 const AT_OBJECT = 0.35;
 const CARD_GAP = 8;
-const BESIDE = 1.2;
 const OBJECT_TRIP_MS = 20_000;
 
 type AwayKind = "arcade" | "devotional" | "browse";
@@ -1677,27 +1676,6 @@ export const WorldScreen = ({
   };
   const highFive = (to: string) => walkOverAndAsk(to, "highFive");
 
-  const walkOver = (to: string) => {
-    setPeopleOpen(false);
-    setPerson(null);
-    setApproach(null);
-    setPropTrip(null);
-    setPlotTrip(null);
-    setAnimalTrip(null);
-    setSeatTrip(null);
-    const { world: latest } = live.current;
-    const at = latest.serverNow();
-    const mine = latest.people.find((p) => p.isMe);
-    const theirs = latest.people.find((p) => p.memberId === to);
-    if (!mine?.walk || !theirs?.walk) return;
-    const from = posAt(mine.walk, at);
-    const there = posAt(theirs.walk, at);
-    const gap = Math.hypot(there.x - from.x, there.z - from.z);
-    if (gap <= BESIDE) return;
-    const k = (gap - BESIDE) / gap;
-    latest.walkTo(from.x + (there.x - from.x) * k, from.z + (there.z - from.z) * k);
-    setNote(`Walking over to ${worldName(theirs.name)}…`);
-  };
   const gameAction: HudAction[] = !selected
     ? []
     : selectedGame
@@ -1819,14 +1797,6 @@ export const WorldScreen = ({
         setSheet(null);
         invitePerson(to, name);
       }}
-      onWalkOver={
-        tappedHere
-          ? (to) => {
-              setSheet(null);
-              walkOver(to);
-            }
-          : undefined
-      }
       safetyOnly={sheet?.safetyOnly ?? false}
       muted={sheet !== null && muted.has(sheet.memberId)}
       onToggleMute={toggleMute}
@@ -2227,7 +2197,6 @@ export const WorldScreen = ({
             name: p.name,
             look: p.look,
             me: p.isMe,
-            job: p.job,
             walk: p.walk,
             gait: p.gait,
             say: p.say,

@@ -36,7 +36,6 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type LayoutChangeEvent } from "react-native";
 import { isPlainsMap, type QuestMark } from "@shared/plains";
-import type { Job } from "@shared/plainsJobs";
 import type { Keeper } from "./shopTabs";
 import { SignpostMark } from "./plains/SignpostMark";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
@@ -84,7 +83,6 @@ type GardenPerson = {
   name: string;
   look: Look;
   me: boolean;
-  job?: Job;
   walk: Walk | null;
   gait?: Gait;
   say?: { text: string; at: number };
@@ -1127,7 +1125,6 @@ export const Garden = ({
           napping={p.napping && !emote}
           shout={chant !== undefined && SHOUTS.has(chant)}
           calm={saver}
-          job={p.job}
         />
       ),
     });

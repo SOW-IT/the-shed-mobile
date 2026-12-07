@@ -1352,9 +1352,9 @@ describe("someone's fighter on their World profile", () => {
       await ctx.db.insert("plainsProfiles", bensRow({ level: 12, job: "archer", gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" } }));
       return await ctx.db.insert("staffProfiles", { email: BEN, name: "Ben", year: currentStaffYear() });
     });
-    expect(await anna.query(api.plains.fighterOf, { profileId: ben, appVersion: CLASS_MIN_APP_VERSION })).toMatchObject({ equipped: { sword: "apprentice-bow" } });
-    expect(await anna.query(api.plains.fighterOf, { profileId: ben, appVersion: "2.15.9" })).toMatchObject({ equipped: { sword: "starter-sword" } });
-    expect(await anna.query(api.plains.fighterOf, { profileId: ben })).toMatchObject({ equipped: { sword: "starter-sword" } });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben, appVersion: CLASS_MIN_APP_VERSION })).toMatchObject({ job: "archer", equipped: { sword: "apprentice-bow" } });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben, appVersion: "2.15.9" })).toEqual({ entered: true, level: 12, equipped: { sword: "starter-sword", helmet: null, body: null } });
+    expect(await anna.query(api.plains.fighterOf, { profileId: ben })).toEqual({ entered: true, level: 12, equipped: { sword: "starter-sword", helmet: null, body: null } });
   });
 
   test("someone in the World by member id; someone who has never been in the fields says so, even with a quest taken", async () => {
