@@ -180,9 +180,9 @@ describe("levels and EXP", () => {
     expect(settledProgress({ level: 8, exp: 965 })).toEqual({ level: 8, exp: 965 });
   });
 
-  test("a monster's EXP comes from its level alone: 3 at Lv. 1, about 23% more a level to 20 at Lv. 10, then 10% more a level (Daniel, 6 Dec)", () => {
+  test("a monster's EXP comes from its level alone: 4 at Lv. 1, about 23% more a level to 25 at Lv. 10, then 10% more a level (Daniel, 6 Dec; 25% more on 7 Dec)", () => {
     expect(Array.from({ length: 30 }, (_, i) => monsterExp(i + 1))).toEqual([
-      3, 4, 5, 6, 7, 9, 11, 13, 16, 20, 22, 24, 27, 29, 32, 35, 39, 43, 47, 52, 57, 63, 69, 76, 84, 92, 101, 111, 122, 135,
+      4, 5, 6, 7, 9, 11, 13, 16, 20, 25, 28, 30, 33, 37, 40, 44, 49, 54, 59, 65, 71, 78, 86, 95, 104, 115, 126, 139, 153, 168,
     ]);
     for (let level = 2; level <= 30; level++) expect(monsterExp(level)).toBeGreaterThan(monsterExp(level - 1));
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
@@ -191,27 +191,27 @@ describe("levels and EXP", () => {
   test("every monster's EXP is monsterExp of its level but the Giant Snail's, which pays 150 (Daniel, 6 Dec)", () => {
     for (const [kind, spec] of Object.entries(MONSTERS)) if (kind !== GIANT_SNAIL_KIND) expect(spec.exp, kind).toBe(monsterExp(spec.level));
     expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
-      "green-snail": 3,
-      "blue-snail": 5,
-      "red-snail": 7,
-      stump: 11,
-      mushroom: 16,
-      slime: 22,
-      "horned-mushroom": 24,
-      "blue-slime": 29,
-      monkey: 35,
-      snake: 43,
-      crab: 27,
-      pig: 29,
-      "ribboned-pig": 32,
-      lobster: 35,
-      deer: 47,
-      boar: 57,
-      hawk: 69,
-      bull: 92,
+      "green-snail": 4,
+      "blue-snail": 6,
+      "red-snail": 9,
+      stump: 13,
+      mushroom: 20,
+      slime: 28,
+      "horned-mushroom": 30,
+      "blue-slime": 37,
+      monkey: 44,
+      snake: 54,
+      crab: 33,
+      pig: 37,
+      "ribboned-pig": 40,
+      lobster: 44,
+      deer: 59,
+      boar: 71,
+      hawk: 86,
+      bull: 115,
       "giant-snail": 150,
     });
-    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(7 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
+    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
 
   test("HP is 50 at level 1 and 10 more a level", () => {
@@ -337,7 +337,7 @@ describe("snails", () => {
 });
 
 describe("fighting", () => {
-  test("holding attack swings every 0.6 s, kills a green snail and gives 3 EXP", () => {
+  test("holding attack swings every 0.6 s, kills a green snail and gives 4 EXP", () => {
     const field = fieldWith();
     const me = field.fighters.me;
     const snail = only(field, { x: 0, z: 1 });
@@ -349,8 +349,8 @@ describe("fighting", () => {
     expect(hits.length).toBeGreaterThanOrEqual(3);
     for (const hit of hits) expect(hit.damage).toBeGreaterThanOrEqual(6);
     for (const hit of hits) expect(hit.damage).toBeLessThanOrEqual(9);
-    expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id, exp: { me: 3 } }]);
-    expect(me.exp).toBe(3);
+    expect(ofKind(events, "kill")).toMatchObject([{ monster: snail.id, exp: { me: 4 } }]);
+    expect(me.exp).toBe(4);
   });
 
   test("a basic attack's targets, for the room and the phone's first knockback: the sword's one, an arc's all, a ranged one's nearest", () => {
@@ -570,7 +570,7 @@ describe("fighting", () => {
     const events = run(field, SWING_MS);
     expect(ofKind(events, "level")).toEqual([{ kind: "level", fighter: "me", level: 2 }]);
     expect(me.hp).toBe(60);
-    expect(me.exp).toBe(1);
+    expect(me.exp).toBe(2);
   });
 
   test("dying halves the EXP towards the next level and snails stop chasing", () => {
@@ -599,7 +599,7 @@ describe("fighting", () => {
       copy.fighters.a.input.attack = true;
       const events = run(copy, HIT_AT_MS + STEP_MS);
       const kill = ofKind(events, "kill")[0];
-      expect(kill.exp).toEqual({ a: 3, b: 0 });
+      expect(kill.exp).toEqual({ a: 3, b: 1 });
       killedAt = { x: kill.x, z: kill.z };
       spoils = ofKind(events, "spoil");
     }
@@ -930,7 +930,7 @@ describe("what Convex accepts", () => {
   test("more kills than the map could give in the time are cut to what it could", () => {
     const after = acceptClaim("plains1", { ...saved, credit: 0 }, { batch: 1, exp: 9999, kills: 9999, spoils: { "green-snail-shell": 9999 }, died: false }, T0 + 30_000);
     expect(after.kills).toBe(PLAINS.plains1.maxKillsPerMinute / 2);
-    expect(after.gained).toBe(90);
+    expect(after.gained).toBe(120);
     expect(after.spoils).toEqual({ "green-snail-shell": 30 });
   });
 
@@ -1056,26 +1056,32 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
-  test("quest EXP is a share of the bar at the map's middle level: a half to Lv. 10, a quarter from Lv. 25, 20% more for each follow-up (Daniel, 6 Dec, Q92); The Plains 3's are 200 to 300 (Daniel, 6 Dec)", () => {
+  test("quest EXP is a share of the bar at the map's middle level on every map: 30% to Lv. 10 easing to 20% from Lv. 25, 20% more for each follow-up, a bump on top of 8 to 30 kills' worth (Daniel, 6 Dec, Q92; 7 Dec: all maps by level); The Plains 3's land in 200 to 330", () => {
     const table: Record<PlainsMap, [number, number, number]> = {
-      plains1: [60, 71, 86],
-      plains2: [132, 158, 189],
-      plains3: [200, 240, 288],
-      forest1: [1065, 1278, 1534],
-      forest2: [1346, 1616, 1939],
-      forest3: [1682, 2018, 2422],
-      beach1: [1346, 1616, 1939],
-      beach2: [1564, 1877, 2252],
-      highlands1: [2067, 2481, 2977],
-      highlands2: [2489, 2987, 3585],
-      highlands3: [2915, 3498, 4197],
+      plains1: [36, 43, 51],
+      plains2: [79, 95, 114],
+      plains3: [225, 270, 324],
+      forest1: [639, 767, 920],
+      forest2: [838, 1005, 1206],
+      forest3: [1093, 1312, 1574],
+      beach1: [838, 1005, 1206],
+      beach2: [1001, 1201, 1442],
+      highlands1: [1418, 1701, 2041],
+      highlands2: [1826, 2191, 2629],
+      highlands3: [2332, 2798, 3358],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
-    expect(questBarShare(1)).toBe(0.5);
-    expect(questBarShare(10)).toBe(0.5);
-    expect(questBarShare(20)).toBeCloseTo(1 / 3, 3);
-    expect(questBarShare(25)).toBe(0.25);
-    expect(questBarShare(30)).toBe(0.25);
+    expect(questBarShare(1)).toBe(0.3);
+    expect(questBarShare(10)).toBe(0.3);
+    expect(questBarShare(20)).toBeCloseTo(0.2333, 3);
+    expect(questBarShare(25)).toBe(0.2);
+    expect(questBarShare(30)).toBe(0.2);
+    for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
+    for (const map of PLAINS_MAPS) {
+      const kills = questExp(questsOn(map)[0]) / (PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length);
+      expect(kills, map).toBeGreaterThan(8);
+      expect(kills, map).toBeLessThan(30);
+    }
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
@@ -1123,9 +1129,9 @@ describe("quests", () => {
 
 describe("The Plains 2 and 3", () => {
   test("monsters have the agreed numbers, and every spoil sells for 2 coins", () => {
-    expect(MONSTERS["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 5 });
-    expect(MONSTERS["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 7 });
-    expect(MONSTERS.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 11 });
+    expect(MONSTERS["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 6 });
+    expect(MONSTERS["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 9 });
+    expect(MONSTERS.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 13 });
     expect(MONSTERS.stump.chaseSpeed).toBeLessThan(MONSTERS["green-snail"].chaseSpeed);
     for (const id of ["green-snail-shell", "blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(2);
     for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
@@ -1177,7 +1183,7 @@ describe("The Plains 2 and 3", () => {
 
   test("a map's EXP cap follows its own monsters, and only its own sword drops", () => {
     const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
-    expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(6);
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(8);
     // The Plains 3's best kill is its Giant Snail (20).
     expect(acceptClaim("plains3", saved, { batch: 1, exp: 1000, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS[GIANT_SNAIL_KIND].exp);
     expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
@@ -1320,8 +1326,8 @@ describe("potions", () => {
 
 describe("The Forest 1", () => {
   test("the mushroom and the slime have the agreed numbers, and their spoils sell for 2 coins", () => {
-    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 160, touch: { min: 24, max: 28 }, exp: 16, gait: "hop" });
-    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 22, gait: "bounce" });
+    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 160, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
+    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 28, gait: "bounce" });
     expect(spoilPrice("mushroom-cap")).toBe(2);
     expect(spoilPrice("slime-gel")).toBe(2);
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
@@ -1418,12 +1424,12 @@ describe("The Forest 1", () => {
     expect(gear).toBe(0);
   });
 
-  test("the forest's claim caps EXP at its best kill, a slime's 22, and refuses swords", () => {
+  test("the forest's claim caps EXP at its best kill, a slime's 28, and refuses swords", () => {
     const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
     const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "steel-sword": 1 }, died: false }, T0);
     // #785's old-room ceiling (slimes 30) is gone: rooms on main before the levelling review already gave 22.
-    expect(after.gained).toBe(66);
-    expect(acceptClaim("forest1", saved, { batch: 1, exp: 66, kills: 3, killsBy: { slime: 3 }, spoils: {}, died: false }, T0).gained).toBe(66);
+    expect(after.gained).toBe(84);
+    expect(acceptClaim("forest1", saved, { batch: 1, exp: 84, kills: 3, killsBy: { slime: 3 }, spoils: {}, died: false }, T0).gained).toBe(84);
     expect(after.gear).toEqual({});
     expect(after.killsBy).toEqual({ mushroom: 2, slime: 1 });
     expect(after.spoils).toEqual({ "mushroom-cap": 1 });

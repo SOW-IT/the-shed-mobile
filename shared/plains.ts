@@ -196,8 +196,8 @@ export const MOVE_WINDUP_MS = 600;
  * no bonus or penalty for the player's level). 3 at Lv. 1, about 23% more a level (rounded) to 20 at Lv. 10, then
  * 10% more a level. Every monster in MONSTERS takes its EXP from this, the Giant Snail included.
  */
-const MONSTER_EXP_AT_1 = 3;
-const MONSTER_EXP_AT_10 = 20;
+const MONSTER_EXP_AT_1 = 3.75;
+const MONSTER_EXP_AT_10 = 25;
 const MONSTER_EXP_LATE_GROWTH = 1.1;
 const GIANT_SNAIL_EXP = 150;
 export const monsterExp = (level: number) =>
@@ -586,7 +586,6 @@ const edgeTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (
 
 const SWORD_DROP = 1 / 3000;
 const NEAR_GATE = { x: -10.6, z: 7.6 };
-const PLAINS_3_FIRST_QUEST_EXP = 200;
 const FAR_GATE = { x: 10.6, z: -8.0 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
@@ -637,7 +636,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
-    firstQuestExp: PLAINS_3_FIRST_QUEST_EXP,
     trees: edgeTrees("plains3", ["autumn"], [[-11, -8.8], [-8, -8.9], [-5.5, -8.9], [-2.3, -8.8], [0.1, -8.9], [3.2, -8.7], [5.8, -8.9], [-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
     maxKillsPerMinute: 30,
     gearDrop: { id: "steel-sword", chance: SWORD_DROP },
@@ -2603,8 +2601,8 @@ export const questLevel = (map: PlainsMap) => {
   const [low, high] = PLAINS[map].recommended;
   return Math.floor((low + (high ?? low)) / 2);
 };
-const SHARE_HIGH = 0.5;
-const SHARE_LOW = 0.25;
+const SHARE_HIGH = 0.3;
+const SHARE_LOW = 0.2;
 const EASE_FROM = 10;
 const EASE_TO = 25;
 export const questBarShare = (level: number) =>

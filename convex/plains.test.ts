@@ -171,8 +171,8 @@ describe("your progress", () => {
       kills: PLAINS.plains1.maxKillsPerMinute,
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
       // 60 green snails at 3 EXP: the Lv. 1 bar (92) and 88 into Lv. 2's.
-      level: 2,
-      exp: 88,
+      level: 3,
+      exp: 29,
     });
   });
 
@@ -893,7 +893,7 @@ describe("quests", () => {
     await save(claim(4, { exp: 2, kills: 1 }));
     expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]?.kills).toBe(questCount("snail-trouble"));
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "snail-trouble" });
-    expect(claimed).toMatchObject({ coins: 3, expGained: questExp("snail-trouble"), levelled: true });
+    expect(claimed).toMatchObject({ coins: 3, expGained: questExp("snail-trouble"), levelled: false });
     expect((await anna.query(api.plains.mine, {}))?.quests["snail-trouble"]?.doneAt).toBe(Date.now());
     expect(await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "snail-trouble" })).toBeNull();
     const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
@@ -996,7 +996,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "highlands1", quest: "oh-deer" });
     expect(claimed).toMatchObject({ coins: 35, expGained: questExp("oh-deer") });
-    expect(questExp("oh-deer")).toBe(2067);
+    expect(questExp("oh-deer")).toBe(1418);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 35);
   });
 
@@ -1011,7 +1011,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
     expect(claimed).toMatchObject({ coins: 25, expGained: questExp("pinch-and-oink") });
-    expect(questExp("pinch-and-oink")).toBe(1346);
+    expect(questExp("pinch-and-oink")).toBe(838);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 25);
   });
 
@@ -1068,6 +1068,13 @@ describe("Convex budget in the Plains", () => {
     let pending: Pending = NOTHING_PENDING;
     let lastSaveAt = start;
     let batch = 0;
+    const STUCK_MS = 4000;
+    const DETOUR_MS = 1500;
+    let closest = Infinity;
+    let closerAt = start;
+    let detourUntil = 0;
+    let detourTo = { x: 0, z: 0 };
+    let detourSide = 1;
     let level = 1;
     let exp = 0;
     const tick = STEP_MS;
@@ -1077,7 +1084,18 @@ describe("Convex budget in the Plains", () => {
       const target = nearest(field);
       const gap = target ? Math.hypot(target.x - me.x, target.z - me.z) : 0;
       if (me.hp < 24) askDrink(field, "me", "red-potion");
-      const stopAt = target && gap > 1.4 ? { x: target.x + ((me.x - target.x) / gap) * 1.2, z: target.z + ((me.z - target.z) / gap) * 1.2 } : null;
+      if (gap <= 1.4 || gap < closest - 0.05) {
+        closest = gap <= 1.4 ? Infinity : gap;
+        closerAt = at;
+      }
+      if (target && at - closerAt > STUCK_MS) {
+        detourSide = -detourSide;
+        detourTo = { x: me.x + (detourSide * (target.z - me.z) * 2.5) / gap, z: me.z - (detourSide * (target.x - me.x) * 2.5) / gap };
+        detourUntil = at + DETOUR_MS;
+        closest = Infinity;
+        closerAt = at;
+      }
+      const stopAt = at < detourUntil ? detourTo : target && gap > 1.4 ? { x: target.x + ((me.x - target.x) / gap) * 1.2, z: target.z + ((me.z - target.z) / gap) * 1.2 } : null;
       if (target && !stopAt) me.heading = Math.atan2(target.x - me.x, target.z - me.z);
       me.input = { stick: null, walkTo: stopAt, attack: !stopAt };
       pending = pendingAfter(pending, advance(field, at), "me");
@@ -1105,10 +1123,10 @@ describe("Convex budget in the Plains", () => {
     const me = field.fighters.me;
     expect(pending).toEqual(NOTHING_PENDING);
     expect({ level, exp }).toEqual({ level: me.level, exp: me.exp });
-    expect(me.level).toBeGreaterThanOrEqual(3);
+    expect(me.level).toBeGreaterThanOrEqual(6);
     const perMinute = (writes.saves + writes.travel) / minutes;
     expect(perMinute).toBeLessThanOrEqual(1.2);
-    expect(writes.saves).toBeGreaterThanOrEqual(minutes / 3);
+    expect(writes.saves).toBeGreaterThanOrEqual(minutes * 0.8);
     expect(await profileRow(t)).toMatchObject({ level: me.level, exp: me.exp, batch });
     expect(CHECKPOINT_MS).toBe(60_000);
   }, 120_000);

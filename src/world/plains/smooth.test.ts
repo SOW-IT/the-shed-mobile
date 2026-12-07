@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -101,6 +101,16 @@ describe("a special move between the room's updates (CodeRabbit on #787)", () =>
     expect(sampleAt([snap(1000, [hawk(true)]), snap(1100, [hawk(false)])], monsters, 1050)[0]).toMatchObject({ move: dive, aloftSince: 400 });
     const flying = { ...snail(5, 0, 1), kind: "hawk" as const, aloftSince: 400 };
     expect(placedFor(flying, startStrike({ x: 0, z: 0, heading: 0 }, flying, 1000, 500), 1050)).toBe(flying);
+  });
+
+  test("your strike doesn't knock a boss back while it winds up a stomp, as the room doesn't", () => {
+    const strike = startStrike({ x: 0, z: 0, heading: 0 }, snail(4, 0, 1), 1000, 500);
+    const stomping = { ...snail(4, 0, 1), stompAt: 900 };
+    expect(placedFor(stomping, strike, 1050)).toBe(stomping);
+    expect(placedFor({ ...snail(4, 0, 1), stompAt: null }, strike, 1050)).toMatchObject({ x: strike.x, z: strike.z, moving: false });
+    expect(holdsGround(stomping)).toBe(true);
+    expect(holdsGround({ ...snail(4, 0, 1), move })).toBe(true);
+    expect(holdsGround({ ...snail(4, 0, 1), stompAt: null, move: null })).toBe(false);
   });
 });
 
