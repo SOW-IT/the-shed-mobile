@@ -11,7 +11,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const USAGE = `node scripts/plains-perf.mjs <command> [options]
 
   room [--seconds 120]          the real PlainsRoom in Node: bytes a second to each phone, states a second
-                                and step cost, whole states against changes only, 1 and 4 players
+       [--players 1,4,20]       and step cost (mean and p95), whole states against changes only, 1 and 4
+                                players unless --players lists the counts
   latency [--samples 40000]     the hit-timing model: share of your basic hits shown on the impact frame,
                                 per class and link, the old lead (median + 60) against the new one
   stack --port <first> [--web]  a throwaway local stack on <first> and the next four ports: Convex backend
@@ -87,6 +88,7 @@ const roomBench = async () => {
     up = 0;
     upCount = 0;
     let stepMs = 0;
+    const stepTimes = [];
     const steps = (seconds * 1000) / STEP_MS;
     for (let s = 0; s < steps; s++) {
       clock += STEP_MS;
@@ -98,13 +100,17 @@ const roomBench = async () => {
         }
       const started = performance.now();
       for (const fn of [...timers.values()]) fn();
-      stepMs += performance.now() - started;
+      const took = performance.now() - started;
+      stepMs += took;
+      stepTimes.push(took);
     }
     const perPhone = conns.reduce((sum, conn) => sum + (down.get(conn) ?? 0), 0) / players / seconds;
-    return { map, players, delta, downBytesPerSec: Math.round(perPhone), statesPerSec: +((states.get("p0") ?? 0) / seconds).toFixed(1), upMsgsPerSec: +(upCount / players / seconds).toFixed(2), upBytesPerSec: Math.round(up / players / seconds), stepUs: Math.round((stepMs / steps) * 1000) };
+    return { map, players, delta, downBytesPerSec: Math.round(perPhone), statesPerSec: +((states.get("p0") ?? 0) / seconds).toFixed(1), upMsgsPerSec: +(upCount / players / seconds).toFixed(2), upBytesPerSec: Math.round(up / players / seconds), stepUs: Math.round((stepMs / steps) * 1000), stepP95Us: Math.round([...stepTimes].sort((a, b) => a - b)[Math.floor(stepTimes.length * 0.95)] * 1000) };
   };
   const rows = [];
-  for (const [map, players] of [["plains1", 1], ["plains1", 4], ["forest1", 4]]) for (const delta of [false, true]) rows.push(await run(map, players, delta));
+  const counts = option("players")?.split(",").map(Number);
+  const cases = counts ? counts.flatMap((players) => [["plains1", players], ["forest1", players]]) : [["plains1", 1], ["plains1", 4], ["forest1", 4]];
+  for (const [map, players] of cases) for (const delta of [false, true]) rows.push(await run(map, players, delta));
   console.table(rows);
 };
 
