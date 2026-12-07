@@ -18,6 +18,7 @@ const MAX_STEPS = 80;
 const MAX_TELEPORT_TRIES = 4;
 const LEAVE_TRY_MS = 10_000;
 const DEAD_ZONE_PX = 2;
+const SETTLE_FRAMES = 18;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
 
@@ -56,7 +57,24 @@ const walkOnto = async (page, dotId, arrived) => {
   };
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
-      if ((await page.getByTestId(arrived).count()) > 0) return true;
+      if ((await page.getByTestId(arrived).count()) > 0) {
+        await hold(new Set());
+        const stayed = await page.evaluate(
+          ([done, frames]) =>
+            new Promise((resolve) => {
+              let seen = 0;
+              const tick = () => {
+                if (!document.querySelector(`[data-testid="${done}"]`)) return resolve(false);
+                if (++seen >= frames) return resolve(true);
+                requestAnimationFrame(tick);
+              };
+              requestAnimationFrame(tick);
+            }),
+          [arrived, SETTLE_FRAMES],
+        );
+        if (stayed || (await page.getByTestId(dotId).count()) === 0) return true;
+        continue;
+      }
       const me = await centreOf(page, "plains-minimap-me");
       const portal = await centreOf(page, dotId);
       if (!me || !portal) return false;
