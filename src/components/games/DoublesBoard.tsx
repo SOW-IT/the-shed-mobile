@@ -44,8 +44,10 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
   const at = spot(tile.cell, geo);
   const x = useSharedValue(at.x);
   const y = useSharedValue(at.y);
-  const scale = useSharedValue(tile.born && !calm ? 0 : 1);
-  const opacity = useSharedValue(1);
+  // A merged tile is full size from the start and only hidden until the slide lands, so the cell
+  // it lands on is never blank: the ghosts stay drawn under it until its pop is over.
+  const scale = useSharedValue(tile.born === "spawn" && !calm ? 0 : 1);
+  const opacity = useSharedValue(tile.born === "merge" && !calm ? 0 : 1);
   useEffect(() => {
     x.set(calm ? at.x : withTiming(at.x, { duration: SLIDE_MS }));
     y.set(calm ? at.y : withTiming(at.y, { duration: SLIDE_MS }));
@@ -54,16 +56,19 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
     if (!tile.born) return;
     if (calm) {
       scale.set(1);
+      opacity.set(1);
       return;
     }
-    const pop = tile.born === "merge"
-      ? withSequence(withTiming(1.12, { duration: POP_MS }), withTiming(1, { duration: POP_MS }))
-      : withTiming(1, { duration: GROW_MS });
-    scale.set(withDelay(SLIDE_MS, pop));
-  }, [tile.born, calm, scale]);
+    if (tile.born === "merge") {
+      opacity.set(withDelay(SLIDE_MS, withTiming(1, { duration: 0 })));
+      scale.set(withDelay(SLIDE_MS, withSequence(withTiming(1.12, { duration: POP_MS }), withTiming(1, { duration: POP_MS }))));
+      return;
+    }
+    scale.set(withDelay(SLIDE_MS, withTiming(1, { duration: GROW_MS })));
+  }, [tile.born, calm, scale, opacity]);
   useEffect(() => {
     if (!ghost) return;
-    opacity.set(calm ? 0 : withDelay(SLIDE_MS, withTiming(0, { duration: 0 })));
+    opacity.set(calm ? 0 : withDelay(SLIDE_MS + POP_MS * 2, withTiming(0, { duration: 0 })));
   }, [ghost, calm, opacity]);
   const moving = useAnimatedStyle(() => ({
     opacity: opacity.get(),
@@ -75,7 +80,7 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
     <Animated.View
       pointerEvents="none"
       style={[styles.tile, { width: geo.cell, height: geo.cell, backgroundColor: colours.bg, borderBottomColor: colours.lip }, big && styles.goal, moving]}
-      testID={ghost ? undefined : `doubles-cell-${tile.cell}`}
+      testID={ghost ? `doubles-ghost-${tile.cell}` : `doubles-cell-${tile.cell}`}
     >
       <View style={styles.shine} />
       <Text style={[styles.value, { color: colours.text, fontSize: fontFor(tile.value, geo.cell) }]} numberOfLines={1}>
@@ -104,11 +109,10 @@ export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesSta
           const at = spot(cell, geo);
           return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
         })}
-        {state.gone.map((tile) => (
-          <TileView key={tile.id} tile={tile} ghost geo={geo} calm={calm} />
-        ))}
-        {state.tiles.map((tile) => (
-          <TileView key={tile.id} tile={tile} ghost={false} geo={geo} calm={calm} />
+        {/* One keyed list, so a tile that merges away keeps its view and slides from where it was;
+            the ghosts come first, so the merged tile draws over them. */}
+        {[...state.gone.map((tile) => ({ tile, ghost: true })), ...state.tiles.map((tile) => ({ tile, ghost: false }))].map(({ tile, ghost }) => (
+          <TileView key={tile.id} tile={tile} ghost={ghost} geo={geo} calm={calm} />
         ))}
       </View>
     </View>

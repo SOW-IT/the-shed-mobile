@@ -18,8 +18,8 @@ const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
 
-const run = async (label, viewport, steps) => {
-  const page = await browser.newPage({ ...PINNED, viewport });
+const run = async (label, viewport, steps, options = {}) => {
+  const page = await browser.newPage({ ...PINNED, viewport, ...options });
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on("pageerror", (error) => pageErrors.push(`${label}: ${failureLine(error)}`));
   try {
@@ -105,6 +105,67 @@ await run("merge-by-key", { width: 390, height: 844 }, async (page) => {
   await expect(page, "the tiles come to rest after the move", settled(page));
   await page.screenshot({ path: `${OUT}/doubles-merged.png` });
 });
+
+// Samples cell 0 on every animation frame from the key press until the merge has settled: which
+// tiles (live or merging away) cover its centre, drawn and at least half a cell wide, and where the
+// tile coming from cell 1 is. Tile views are plain elements on web, so a frame with nothing over
+// the centre is a frame where the player sees an empty slot.
+const mergeFrames = (page, key) =>
+  page.evaluate(async (key) => {
+    const tiles = () => [...document.querySelectorAll('[data-testid^="doubles-cell-"], [data-testid^="doubles-ghost-"]')];
+    const home = document.querySelector('[data-testid="doubles-cell-0"]').getBoundingClientRect();
+    const from = document.querySelector('[data-testid="doubles-cell-1"]').getBoundingClientRect();
+    const cx = home.x + home.width / 2;
+    const cy = home.y + home.height / 2;
+    const frames = [];
+    const sample = () => {
+      const over = [];
+      let mover = null;
+      for (const el of tiles()) {
+        const box = el.getBoundingClientRect();
+        const value = el.textContent.trim();
+        const drawn = Number(getComputedStyle(el).opacity) > 0;
+        if (drawn && box.width >= home.width / 2 && box.left <= cx && cx <= box.right && box.top <= cy && cy <= box.bottom) {
+          over.push({ value, width: Math.round(box.width) });
+        }
+        if (el.dataset.testid.startsWith("doubles-ghost-") && Math.abs(box.top - home.top) < 1 && box.left > home.left + 1) {
+          mover = Math.round(box.left);
+        }
+      }
+      frames.push({ over, mover });
+    };
+    sample();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, bubbles: true }));
+    const start = performance.now();
+    while (performance.now() - start < 700) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      sample();
+    }
+    return { frames, cell: Math.round(home.width), fromX: Math.round(from.left), homeX: Math.round(home.left) };
+  }, key);
+
+for (const [label, options] of [["merge-frames", {}], ["merge-frames-still", { reducedMotion: "reduce" }]]) {
+  await run(label, { width: 390, height: 844 }, async (page) => {
+    await page.goto(`${BASE}/games/doubles?drill=merge`);
+    await ready(page);
+    await id(page, "doubles-board").waitFor();
+    await blur(page);
+    const { frames, cell, fromX, homeX } = await mergeFrames(page, "ArrowLeft");
+    const blank = frames.findIndex((frame) => frame.over.length === 0);
+    await expect(page, `${label}: cell 0 is never empty during the merge (frame ${blank} of ${frames.length} had no tile over it)`, blank === -1);
+    const last = frames.at(-1).over.map((tile) => tile.value);
+    await expect(page, `${label}: the merge ends on the 4 (${last.join(",")})`, last.includes("4"));
+    const shown = frames.findIndex((frame) => frame.over.some((tile) => tile.value === "4"));
+    await expect(page, `${label}: the 4 shows within the merge`, shown !== -1);
+    if (label === "merge-frames") {
+      const sliding = frames.slice(0, Math.max(shown, 0)).some((frame) => frame.mover !== null && frame.mover > homeX && frame.mover < fromX);
+      await expect(page, `${label}: the 2 from cell 1 slides onto cell 0 before the 4 shows`, sliding);
+      const popped = frames.some((frame) => frame.over.some((tile) => tile.value === "4" && tile.width > cell * 1.03));
+      await expect(page, `${label}: the 4 pops`, popped);
+      await expect(page, `${label}: until the 4 shows, the 2 that was slid into stays`, frames.slice(0, Math.max(shown, 0)).every((frame) => frame.over.some((tile) => tile.value === "2")));
+    }
+  }, options);
+}
 
 await run("merge-by-swipe", { width: 390, height: 844 }, async (page) => {
   await page.goto(`${BASE}/games/doubles?drill=merge`);
@@ -238,7 +299,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Doubles: an arrow key and a swipe each merging a pair once, one new tile a move, a no-op key, the 2048 question and playing on, the last move ending a run with Go back, a run that comes back after leaving and after a reload, ending a run by hand, and the board at 900x700 and 667x375."
+    ? "Doubles: an arrow key and a swipe each merging a pair once, the merged cell never empty during a merge (with motion and with Reduce Motion), the moving tile sliding in and the new tile popping, one new tile a move, a no-op key, the 2048 question and playing on, the last move ending a run with Go back, a run that comes back after leaving and after a reload, ending a run by hand, and the board at 900x700 and 667x375."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
