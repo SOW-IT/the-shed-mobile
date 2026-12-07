@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS_MAPS } from "../../../shared/plains";
-import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -71,5 +71,16 @@ describe("the World map's layout", () => {
   test("the board is as wide as the last full-height region", () => {
     expect(WIDTH).toBe(520);
     expect(REGIONS.filter((region) => region.top === undefined).at(-1)?.to).toBe(WIDTH);
+  });
+});
+
+describe("how many people the World map shows on a place", () => {
+  test("the place's count from the World's presence, and nothing for an empty place or before the counts load", () => {
+    const counts = { garden: 4, plains1: 1, plains2: 0, chapel: 3 };
+    expect(peopleOn(counts, "garden")).toBe(4);
+    expect(peopleOn(counts, "plains1")).toBe(1);
+    expect(peopleOn(counts, "plains2")).toBeNull();
+    expect(peopleOn(counts, "forest1")).toBeNull();
+    expect(peopleOn(undefined, "plains1")).toBeNull();
   });
 });
