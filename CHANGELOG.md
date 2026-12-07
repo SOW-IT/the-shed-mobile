@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.11] - 2026-12-08
+
+### Changed
+- fix(verify): plains-beach goes back to the Garden before it ends (#829)
+
 ## [2.17.10] - 2026-12-08
 
 ### Changed
