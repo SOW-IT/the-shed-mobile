@@ -219,7 +219,7 @@ const Shockwave = ({ cam, at, age, reach }: { cam: PlainsCamera; at: Spot; age: 
 
 const CLEAVE_HIT_MS = JOB_SKILL_TABLE.cleave.hitsAtMs[0];
 
-const STOMP_DUST_MS = JOB_SKILL_TABLE.cleave.lastsMs - CLEAVE_HIT_MS;
+export const STOMP_DUST_MS = JOB_SKILL_TABLE.cleave.lastsMs - CLEAVE_HIT_MS;
 const STOMP_PUFFS = 7;
 
 export const StompDust = ({ cam, at, age, front }: { cam: PlainsCamera; at: Spot; age: number; front: boolean }) => {

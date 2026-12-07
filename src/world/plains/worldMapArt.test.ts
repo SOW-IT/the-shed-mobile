@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { BAY, CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, worldMapSvg } from "./worldMapArt";
-import { HEIGHT, type MapPlace, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 
 const REDRAW = "run `node scripts/world-map-art.mjs` and commit the SVG and PNG it writes";
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -18,6 +18,7 @@ describe("the World map's art", () => {
 
   test("every spot stands on land, well inside the coast", () => {
     for (const place of places) expect(onLand(SPOTS[place], 20), place).toBe(true);
+    for (const spot of LOCKED_SPOTS) expect(onLand(spot, 20), spot.id).toBe(true);
     expect(onLand({ x: BAY.right - 20, y: HEIGHT - 20 })).toBe(false);
     expect(onLand({ x: 2, y: 100 })).toBe(false);
   });

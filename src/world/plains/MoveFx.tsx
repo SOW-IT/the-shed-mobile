@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { MONSTERS, type Move } from "@shared/plains";
+import { markShape, MONSTERS, type Move } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 
@@ -25,7 +25,7 @@ export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: ke
   const { wound, flown } = moveProgress(move, spec.windupMs, spec.flightMs, now);
   if (flown >= 1) return null;
   const fill = Math.max(0.12, wound);
-  if (move.kind === "throw") {
+  if (markShape(move.kind) === "ring") {
     const at = cam.project([move.to.x, 0, move.to.z]);
     const width = spec.radius * 2 * cam.k;
     const height = width * TILT;

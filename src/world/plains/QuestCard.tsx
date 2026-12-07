@@ -86,7 +86,7 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = nu
                     key={id}
                     id={id}
                     saved={mine?.quests?.[id]}
-                    unsaved={unsavedKills}
+                    unsaved={map === acceptIn ? unsavedKills : {}}
                     ready={mine !== undefined}
                     here={map === acceptIn}
                     canClaim={map === acceptIn && atSignpost && onClaim !== undefined}

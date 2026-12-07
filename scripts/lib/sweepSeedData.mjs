@@ -23,6 +23,7 @@ const POKE_LIST = [
   "Kit", "Lena", "Milo", "Nia", "Otis", "Pia", "Quinn", "Remy", "Sol", "Tess",
   "Uma", "Vic", "Wren", "Xavi", "Yara", "Zed", "Ari", "Bo", "Cleo", "Dev",
   "Esme", "Finn", "Gia", "Hugo", "Isla", "Joon", "Kai", "Lior", "Mae", "Noor",
+  "Omar",
 ];
 export const person = (i) => ({ email: `sweep.person${i}@sow.org.au`, name: `${POKE_LIST[i]} Sweep` });
 
@@ -213,6 +214,7 @@ export const CREEP_ARCHER = 33;
 export const POTION_PERSON = 35;
 export const BAG_EQUIP_PERSON = 28;
 export const BEACH_PERSON = 29;
+export const HIGHLANDS_PERSON = 40;
 export const FENCE_PERSON = 60;
 export const POTION_PERSON_HOLDS = { "red-potion": 20, "greater-potion": 8, "mega-potion": 4 };
 export const HURT_PEOPLE = [30, 31, 32];
@@ -236,6 +238,7 @@ export const SKILLS_BEGINNER = 72;
 export const SKILLS_CLASSED = 73;
 export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
+const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
@@ -252,12 +255,13 @@ const plainsRow = (email, now, extra) => ({ email, level: 1, exp: 0, kills: 0, d
 const plainsRows = (now) => [
   plainsRow(SWEEP_PEOPLE.leader, now, { level: 6, kills: 120, gear: { "iron-sword": 1, "bronze-helmet": 1, "iron-mail": 1 }, equipped: { sword: "iron-sword", helmet: "bronze-helmet", body: "iron-mail" } }),
   ...POKE_LIST.map((_, i) => i)
-    .filter((i) => i >= 3 && i !== CLASSED_PERSON && i !== CREEP_ARCHER && i !== BEACH_PERSON && !FOUNTAIN_PEOPLE.includes(i))
+    .filter((i) => i >= 3 && i !== CLASSED_PERSON && i !== CREEP_ARCHER && i !== BEACH_PERSON && i !== HIGHLANDS_PERSON && !FOUNTAIN_PEOPLE.includes(i))
     .map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...FIGHTER_GEAR[i % FIGHTER_GEAR.length], ...(i === POTION_PERSON ? { potions: POTION_PERSON_HOLDS } : {}), ...(HURT_PEOPLE.includes(i) ? { hp: HURT_HP, potions: { "red-potion": 2 } } : {}) })),
   ...FOUNTAIN_PEOPLE.map((i) => plainsRow(person(i).email, now, { hp: 38 })),
   plainsRow(person(CLASSED_PERSON).email, now, { ...CLASSED, jobSince: now - DAY }),
   plainsRow(person(CREEP_ARCHER).email, now, { kills: 10 * CREEP_ARCHER, job: "archer", classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(BEACH_PERSON).email, now, { kills: 10 * BEACH_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
+  plainsRow(person(HIGHLANDS_PERSON).email, now, { kills: 10 * HIGHLANDS_PERSON, ...HIGHLANDS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(FENCE_PERSON).email, now, { kills: 10 * FENCE_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
   plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
