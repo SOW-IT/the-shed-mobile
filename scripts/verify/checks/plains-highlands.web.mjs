@@ -1,0 +1,256 @@
+#!/usr/bin/env node
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
+import { HIGHLANDS_PERSON, person } from "../../lib/sweepSeedData.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-highlands";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const STEP_TIMEOUT_MS = 8_000;
+const MAX_STEPS = 80;
+const MAX_TELEPORT_TRIES = 4;
+const MAX_WALK_TRIES = 3;
+const ARRIVE_MS = 12_000;
+const LEAVE_TRY_MS = 10_000;
+const DEAD_ZONE_PX = 2;
+const SETTLE_FRAMES = 18;
+const MAX_PANS = 12;
+const PAN_STEP_PX = 200;
+const QUIET_FRAMES = 6;
+const SMALL_PHONE = { width: 667, height: 375 };
+const ROOMY = { width: 900, height: 700 };
+
+mkdirSync(OUT, { recursive: true });
+const email = person(HIGHLANDS_PERSON).email;
+console.log(`signed in as ${email}`);
+
+const browser = await chromium.launch();
+const failures = [];
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
+
+const centreOf = (page, testId) =>
+  page.evaluate((id) => {
+    const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+    return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+  }, testId);
+
+const walkOnto = async (page, dotId, arrived) => {
+  const held = new Set();
+  const hold = async (want) => {
+    for (const key of [...held])
+      if (!want.has(key)) {
+        await page.keyboard.up(key);
+        held.delete(key);
+      }
+    for (const key of want)
+      if (!held.has(key)) {
+        await page.keyboard.down(key);
+        held.add(key);
+      }
+  };
+  try {
+    for (let step = 0; step < MAX_STEPS; step++) {
+      if ((await page.getByTestId(arrived).count()) > 0) {
+        await hold(new Set());
+        const stayed = await page.evaluate(
+          ([done, frames]) =>
+            new Promise((resolve) => {
+              let seen = 0;
+              const tick = () => {
+                if (!document.querySelector(`[data-testid="${done}"]`)) return resolve(false);
+                if (++seen >= frames) return resolve(true);
+                requestAnimationFrame(tick);
+              };
+              requestAnimationFrame(tick);
+            }),
+          [arrived, SETTLE_FRAMES],
+        );
+        if (stayed || (await page.getByTestId(dotId).count()) === 0) return true;
+        continue;
+      }
+      const me = await centreOf(page, "plains-minimap-me");
+      const portal = await centreOf(page, dotId);
+      if (!me || !portal) return false;
+      const want = new Set();
+      if (portal.x - me.x > DEAD_ZONE_PX) want.add("ArrowRight");
+      if (me.x - portal.x > DEAD_ZONE_PX) want.add("ArrowLeft");
+      if (portal.y - me.y > DEAD_ZONE_PX) want.add("ArrowDown");
+      if (me.y - portal.y > DEAD_ZONE_PX) want.add("ArrowUp");
+      await hold(want);
+      if (want.size === 0) {
+        await page.getByTestId(arrived).waitFor({ timeout: STEP_TIMEOUT_MS });
+        return true;
+      }
+      await page.waitForFunction(
+        ([from, near, done]) => {
+          if (document.querySelector(`[data-testid="${done}"]`)) return true;
+          const box = document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect();
+          return !!box && Math.hypot(box.left + box.width / 2 - from.x, box.top + box.height / 2 - from.y) > near;
+        },
+        [me, DEAD_ZONE_PX / 2, arrived],
+        { timeout: STEP_TIMEOUT_MS },
+      );
+    }
+    return false;
+  } finally {
+    await hold(new Set());
+  }
+};
+
+const toGarden = async (page) => {
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  for (let attempt = 1; (await page.getByTestId("plains-me").count()) > 0; attempt++) {
+    if ((await page.getByTestId("plains-leave-garden").count()) === 0) await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+    const last = attempt === MAX_TELEPORT_TRIES;
+    try {
+      await page.getByTestId("world-me").waitFor({ state: "attached", timeout: last ? TIMEOUT_MS : LEAVE_TRY_MS });
+    } catch (error) {
+      if (last) throw error;
+    }
+  }
+};
+
+const arriveIn = async (page, title) => {
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+};
+
+const walkThrough = async (page, dotId, title) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await walkOnto(page, dotId, "plains-portal-timer");
+      await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS });
+      return true;
+    } catch (error) {
+      if (attempt === MAX_WALK_TRIES) throw error;
+    }
+  }
+};
+
+const teleportFromGarden = async (page, map, title) => {
+  const slowDown = page.getByText(/^Slow down a little\./).first();
+  for (let attempt = 1; ; attempt++) {
+    await page.getByTestId("world-map-open").click();
+    await page.getByTestId("world-map").waitFor();
+    await panInto(page, `world-map-spot-${map}`);
+    await page.getByTestId(`world-map-spot-${map}`).click();
+    await page.getByTestId("teleport-yes").click();
+    await page.getByTestId("plains-me").or(slowDown).first().waitFor({ state: "attached" });
+    if ((await page.getByTestId("plains-me").count()) > 0 || attempt === MAX_TELEPORT_TRIES) break;
+    await slowDown.waitFor({ state: "detached" });
+  }
+  await arriveIn(page, title);
+};
+
+const quiet = (page) =>
+  page.evaluate(
+    (frames) =>
+      new Promise((done) => {
+        let left = frames;
+        const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }),
+    QUIET_FRAMES,
+  );
+
+const panInto = async (page, testId) => {
+  const window = await page.getByTestId("world-map-window").boundingBox();
+  const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && Math.abs(at.y - middle.y) <= window.height / 4;
+  await page.mouse.move(middle.x, middle.y);
+  for (let pan = 0; pan < MAX_PANS; pan++) {
+    const box = await page.getByTestId(testId).boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + Math.min(box.height, 28) / 2 };
+    if (nearMiddle(at)) return;
+    const board = await page.getByTestId("world-map-board").boundingBox();
+    const clampStep = (d) => Math.sign(d) * Math.min(Math.abs(d), PAN_STEP_PX);
+    await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
+    await quiet(page);
+    const moved = await page.getByTestId("world-map-board").boundingBox();
+    if (moved.x === board.x && moved.y === board.y) return;
+  }
+  throw new Error(`${testId} never came into the middle of the World map's window`);
+};
+
+const insideWindow = (page) =>
+  page.evaluate(({ width, height }) => {
+    const box = document.querySelector('[data-testid="world-map-window"]')?.getBoundingClientRect();
+    return !!box && box.top >= 0 && box.left >= 0 && box.bottom <= height && box.right <= width;
+  }, SMALL_PHONE);
+
+try {
+  const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await toGarden(page);
+
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map").waitFor();
+  await expect(page, "the World map's window fits a 667x375 phone held sideways", insideWindow(page));
+  await panInto(page, "world-map-spot-ruins");
+  await expect(page, 'the World map shows "The Highlands" region', page.getByTestId("world-map-board").getByText("The Highlands", { exact: true }).isVisible());
+  await expect(page, "The Highlands 1 to 3 are open to a Lv. 24 player", (await page.getByTestId("world-map-locked-highlands1").count()) + (await page.getByTestId("world-map-locked-highlands2").count()) + (await page.getByTestId("world-map-locked-highlands3").count()) === 0);
+  await expect(page, "The Highlands 2 reads Lv. 21-24", page.getByTestId("world-map-spot-highlands2").getByText("Lv. 21-24", { exact: true }).isVisible());
+  await expect(page, 'The Ruins read "Coming soon"', page.getByTestId("world-map-spot-ruins").getByText("Coming soon", { exact: true }).isVisible());
+  await page.screenshot({ path: `${OUT}/plains-highlands-world-map-667.png` });
+  await page.getByTestId("world-map-spot-ruins").click();
+  await page.getByTestId("world-map-notice").getByText("The Ruins aren't open yet.", { exact: true }).waitFor();
+  await expect(page, "tapping The Ruins never asks to teleport", (await page.getByTestId("teleport-dialog").count()) === 0);
+  await page.screenshot({ path: `${OUT}/plains-highlands-ruins-notice.png` });
+  await page.getByTestId("world-map-close").click();
+  await page.getByTestId("world-map").waitFor({ state: "detached" });
+
+  await page.setViewportSize(ROOMY);
+  await teleportFromGarden(page, "highlands2", "The Highlands 2");
+  await page.getByTestId("plains-minimap-shut").waitFor({ state: "attached" });
+  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await page.screenshot({ path: `${OUT}/plains-highlands-2.png` });
+  await expect(page, "walked onto the shut Ruins gate", walkOnto(page, "plains-minimap-shut", "plains-shut-note"));
+  await page.getByTestId("plains-shut-note").filter({ hasText: /^The Ruins aren't open yet$/ }).waitFor();
+  await page.getByTestId("plains-portal-ruins").waitFor({ state: "attached" });
+  await expect(page, "the Ruins gate counts nothing down", (await page.getByTestId("plains-portal-timer").count()) === 0);
+  await page.screenshot({ path: `${OUT}/plains-highlands-ruins-gate.png` });
+
+  await toGarden(page);
+  await teleportFromGarden(page, "highlands3", "The Highlands 3");
+  await page.getByTestId("plains-minimap-portal-highlands2").waitFor({ state: "attached" });
+  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await page.screenshot({ path: `${OUT}/plains-highlands-3.png` });
+
+  await toGarden(page);
+  await teleportFromGarden(page, "highlands1", "The Highlands 1");
+  await page.getByTestId("plains-minimap-portal-forest3").waitFor({ state: "attached" });
+  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await page.screenshot({ path: `${OUT}/plains-highlands-1.png` });
+  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkThrough(page, "plains-minimap-portal-forest3", "The Forest 3"));
+  await arriveIn(page, "The Forest 3");
+  await page.getByTestId("plains-minimap-portal-highlands1").waitFor({ state: "attached" });
+  await page.getByTestId("plains-portal-highlands1").waitFor({ state: "attached" });
+  await page.screenshot({ path: `${OUT}/plains-highlands-forest3-gate.png` });
+} catch (error) {
+  failures.push(failureLine(error));
+  for (const [i, context] of browser.contexts().entries())
+    for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-highlands-failed-${i + 1}.png` }).catch(() => {});
+} finally {
+  await browser.close();
+}
+
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains highlands: the World map shows The Highlands and the shut Ruins, the Ruins gate in The Highlands 2 takes no one, and The Highlands 1's gate walks back to The Forest 3, beside its new far gate." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

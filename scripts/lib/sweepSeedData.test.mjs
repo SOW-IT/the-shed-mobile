@@ -12,6 +12,7 @@ import {
   FENCE_PERSON,
   HEAL_FRIEND,
   HEAL_MAGE,
+  HIGHLANDS_PERSON,
   bulkRows,
   CLASSED_PERSON,
   CREEP_ARCHER,
@@ -167,7 +168,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -181,6 +182,12 @@ describe("the Plains checks' fighters", () => {
   test("the Beach check's fighter is a Lv. 15 Warrior, high enough to teleport to The Beach 2", () => {
     const row = rows().plainsProfiles.find((profile) => profile.email === person(BEACH_PERSON).email);
     expect(row).toMatchObject({ level: 15, job: "warrior", equipped: { sword: "apprentice-greatsword" } });
+  });
+
+  test("the Highlands check's fighter is a Lv. 24 Warrior, high enough to teleport to The Highlands 3", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(HIGHLANDS_PERSON).email);
+    expect(row).toMatchObject({ level: 24, job: "warrior", equipped: { sword: "knight-greatsword" } });
+    expect(person(HIGHLANDS_PERSON).name).toBe("Omar Sweep");
   });
 
   test("the top fence check's fighter is a Lv. 15 Warrior, high enough to teleport to The Forest 3 and The Beach 2", () => {

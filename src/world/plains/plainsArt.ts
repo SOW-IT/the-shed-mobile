@@ -1,7 +1,7 @@
 import type { ImageSourcePropType } from "react-native";
 import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
 
-type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number };
+type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number };
 
 const SNAIL_ASPECT = 229 / 256;
 
@@ -90,6 +90,32 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 1.2,
   },
+  deer: {
+    source: require("../../../assets/images/plains/deer.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/deer-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.25,
+  },
+  boar: {
+    source: require("../../../assets/images/plains/boar.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/boar-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.15,
+  },
+  hawk: {
+    source: require("../../../assets/images/plains/hawk.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/hawk-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 0.9,
+    flying: require("../../../assets/images/plains/hawk-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.3,
+  },
+  bull: {
+    source: require("../../../assets/images/plains/bull.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/bull-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
   "giant-snail": {
     source: require("../../../assets/images/plains/giant-snail.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/giant-snail-dying.png") as ImageSourcePropType,
@@ -115,6 +141,10 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   truffle: require("../../../assets/images/plains/truffle.png") as ImageSourcePropType,
   "pink-ribbon": require("../../../assets/images/plains/pink-ribbon.png") as ImageSourcePropType,
   "lobster-tail": require("../../../assets/images/plains/lobster-tail.png") as ImageSourcePropType,
+  antler: require("../../../assets/images/plains/antler.png") as ImageSourcePropType,
+  "boar-tusk": require("../../../assets/images/plains/boar-tusk.png") as ImageSourcePropType,
+  "hawk-feather": require("../../../assets/images/plains/hawk-feather.png") as ImageSourcePropType,
+  "bull-horn": require("../../../assets/images/plains/bull-horn.png") as ImageSourcePropType,
 };
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
@@ -126,6 +156,9 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   forest3: require("../../../assets/images/plains/field-forest-3.jpg") as ImageSourcePropType,
   beach1: require("../../../assets/images/plains/field-beach-1.jpg") as ImageSourcePropType,
   beach2: require("../../../assets/images/plains/field-beach-2.jpg") as ImageSourcePropType,
+  highlands1: require("../../../assets/images/plains/field-highlands-1.jpg") as ImageSourcePropType,
+  highlands2: require("../../../assets/images/plains/field-highlands-2.jpg") as ImageSourcePropType,
+  highlands3: require("../../../assets/images/plains/field-highlands-3.jpg") as ImageSourcePropType,
 };
 
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };

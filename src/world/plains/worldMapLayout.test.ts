@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS_MAPS } from "../../../shared/plains";
-import { HEIGHT, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -53,6 +53,7 @@ describe("the World map's layout", () => {
     }
     expect(places.filter((place) => place.startsWith("forest")).map((place) => regionOf(place)?.title)).toEqual(["The Forest", "The Forest", "The Forest"]);
     expect(places.filter((place) => place.startsWith("beach")).map((place) => regionOf(place)?.title)).toEqual(["The Beach", "The Beach"]);
+    expect(places.filter((place) => place.startsWith("highlands")).map((place) => regionOf(place)?.title)).toEqual(["The Highlands", "The Highlands", "The Highlands"]);
     expect(["garden", "plains1", "plains2", "plains3"].map((place) => regionOf(place as MapPlace)?.title)).toEqual(["The Plains", "The Plains", "The Plains", "The Plains"]);
   });
 
@@ -63,14 +64,37 @@ describe("the World map's layout", () => {
     expect(SPOTS.beach2.y).toBe(SPOTS.beach1.y);
     const top = REGIONS.find((region) => region.title === "The Beach")?.top ?? -1;
     expect(top).toBeGreaterThan(0);
-    const mainRoadBottom = Math.max(...places.filter((place) => !place.startsWith("beach")).map((place) => boxOf(place).bottom));
+    const mainRoadBottom = Math.max(...places.filter((place) => !place.startsWith("beach") && place !== "highlands2").map((place) => boxOf(place).bottom));
     expect(top + REGION_TITLE_DROP).toBeGreaterThanOrEqual(mainRoadBottom);
     expect(top).toBeLessThan(boxOf("beach1").top + SPOT_ABOVE);
   });
 
   test("the board is as wide as the last full-height region", () => {
-    expect(WIDTH).toBe(520);
+    expect(WIDTH).toBe(740);
     expect(REGIONS.filter((region) => region.top === undefined).at(-1)?.to).toBe(WIDTH);
+  });
+
+  test("the Highlands carry on the main road after The Forest 3, and the shut Ruins hang under The Highlands 2 on a road of their own", () => {
+    expect(ROADS).toEqual(expect.arrayContaining([["forest3", "highlands1"], ["highlands1", "highlands2"], ["highlands2", "highlands3"]]));
+    expect([SPOTS.highlands1.y, SPOTS.highlands2.y, SPOTS.highlands3.y]).toEqual([SPOTS.forest2.y, SPOTS.forest3.y, SPOTS.forest2.y]);
+    const [ruins] = LOCKED_SPOTS;
+    expect(LOCKED_SPOTS).toHaveLength(1);
+    expect(ruins).toMatchObject({ id: "ruins", title: "The Ruins", note: "Coming soon", from: "highlands2" });
+    expect(ruins.x).toBe(SPOTS.highlands2.x);
+    expect(ruins.y).toBe(SPOTS.beach1.y);
+    const ruinsBox: Box = { left: ruins.x - SPOT_HALF_WIDTH, right: ruins.x + SPOT_HALF_WIDTH, top: ruins.y - 14, bottom: ruins.y + SPOT_BELOW };
+    expect(ruinsBox.right).toBeLessThanOrEqual(WIDTH);
+    expect(ruinsBox.bottom).toBeLessThanOrEqual(HEIGHT);
+    for (const place of places) for (const theirs of labels(place)) expect(apart(ruinsBox, theirs), place).toBe(true);
+    const region = REGIONS.find((r) => r.title === "The Ruins");
+    expect(region).toMatchObject({ ground: "ruins" });
+    if (!region) return;
+    expect(ruins.x).toBeGreaterThanOrEqual(region.from);
+    expect(ruins.x).toBeLessThanOrEqual(region.to);
+    expect(ruins.y).toBeGreaterThan(region.top ?? 0);
+    const middle = regionTitleX(region);
+    const top = (region.top ?? 0) + REGION_TITLE_DROP;
+    expect(apart({ left: middle - 32, right: middle + 32, top, bottom: top + 12 }, { left: ruins.x - 14, right: ruins.x + 14, top: ruins.y - 14, bottom: ruins.y + 14 })).toBe(true);
   });
 });
 

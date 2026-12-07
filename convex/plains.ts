@@ -197,7 +197,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
-  const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt);
+  const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt, map);
   const bossKills = after.killsBy[GIANT_SNAIL_KIND] ?? 0;
   let classQuestPatch: { classQuest?: NonNullable<Doc<"plainsProfiles">["classQuest"]> } = {};
   if (bossKills > 0 && saved.classQuest?.doneAt === undefined) {
