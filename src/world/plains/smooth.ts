@@ -52,6 +52,18 @@ export const behindFor = (late: readonly number[]) => {
   return Math.min(BEHIND_MAX_MS, BEHIND_MS + worst + BEHIND_MARGIN_MS);
 };
 
+export const cachedBehind = (measure: (late: readonly number[]) => number = behindFor) => {
+  let measured: readonly number[] | null = null;
+  let ms = BEHIND_MS;
+  return (late: readonly number[]) => {
+    if (late !== measured) {
+      measured = late;
+      ms = measure(late);
+    }
+    return ms;
+  };
+};
+
 const blend = <T extends Placed>(from: T | undefined, to: T, share: number): T => {
   // The room clears a special move when it lands, so the later snapshot may have none while the shown time is still
   // before the landing: keep the earlier snapshot's move, and let the mark and the coconut end it on their own clock

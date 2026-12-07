@@ -45,6 +45,31 @@ describe("your own fighter on the phone", () => {
     expect(heard.fix).toEqual({ x: 0, z: 0 });
   });
 
+  test("a frame keeps the points it already had instead of copying them, and drops those over 1.5 s old", () => {
+    const own = walk(startOwn(fighter(), 1000), { x: 1, z: 0 }, 1000, 3000);
+    const next = moveOwn(own, { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, 3016);
+    const kept = own.history.filter((h) => h.at >= 3016 - 1500);
+    expect(kept.length).toBeLessThan(own.history.length);
+    expect(next.history.slice(0, -1)).toHaveLength(kept.length);
+    next.history.slice(0, -1).forEach((h, i) => expect(h).toBe(kept[i]));
+    expect(next.history.at(-1)).toEqual({ at: 3016, x: next.x, z: next.z });
+    expect(own.history.at(-1)?.at).toBe(3000);
+  });
+
+  test("a correction moves the whole history with you, so the next check still lines up", () => {
+    const own = walk(startOwn(fighter(), 1000), null, 1000, 1500);
+    const heard = heardOwn(own, fighter({ x: 0.5 }), 1500, 1500);
+    const next = moveOwn(heard, { map: "plains1", stick: null, walkTo: null, swinging: false }, 1516);
+    const shift = next.x - own.x;
+    expect(shift).toBeGreaterThan(0);
+    next.history.slice(0, -1).forEach((h, i) => {
+      expect(h).not.toBe(own.history[i]);
+      expect(h.at).toBe(own.history[i].at);
+      expect(h.x).toBeCloseTo(own.history[i].x + shift);
+    });
+    expect(own.history.every((h) => h.x === 0)).toBe(true);
+  });
+
   test("a disagreement is worked off over a few frames, not in one jump", () => {
     const own = startOwn(fighter(), 1000);
     const heard = heardOwn(own, fighter({ x: 0.5 }), 1000, 1000);

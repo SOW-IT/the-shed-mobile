@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
+import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
@@ -17,7 +18,7 @@ import { Toggle } from "../SettingsPanel";
 import { useBatterySaver, useWorldSetting, WORLD_SETTINGS } from "../settings";
 import { zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
-import { Birds, Butterflies, Ground, Plants } from "./Scenery";
+import { Birds, birdsFlying, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard } from "./QuestCard";
 import { FighterCard } from "./FighterCard";
@@ -30,24 +31,25 @@ import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
 import { POTION_IDS, POTIONS, RED_POTION, slotPotionOf, type PotionId } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
-import { FighterView } from "./FighterArt";
+import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
+import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
-import { MonsterArt } from "./MonsterArt";
+import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { TapBox } from "./TapBox";
 import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, BARS_CLEAR, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
-import { everyMs, sameEntries, useFrame, type Frames } from "./frames";
+import { gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
+import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
-import { useEased } from "./useEased";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { MoveMark, MoveShot, moveProgress } from "./MoveFx";
-import { SignpostMark } from "./SignpostMark";
+import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
@@ -74,7 +76,7 @@ const MINIMAP_SMALL = 120;
 const MINIMAP_LABEL = 20;
 /** How many tiles off an overlay starts to fade as you (or a snail) come near it. */
 const OVERLAY_NEAR = 1.5;
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 /** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
 const CORPSE_MS = 700;
 const MONSTER_REACH = 1;
@@ -163,11 +165,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const joined = useFrame(frames, (view) => view !== null);
   const myLevel = useFrame(frames, (view) => view?.me.level ?? null);
   const myJob = useFrame(frames, (view) => view?.me.job) ?? jobOf(progress?.job);
-  const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
-  const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
-  const bag = useFrame(frames, (view) => view?.bag ?? 0);
-  const potions = useFrame(frames, (view) => view?.potions, sameEntries);
-  const drinkReady = useFrame(frames, (view) => view?.drinkReady ?? false);
   const stillFlash = useBatterySaver();
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const [skillsOpen, setSkillsOpen] = useState(false);
@@ -226,7 +223,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     flushRef.current = flush;
     rejoinRef.current = game.rejoin;
   });
-  const [stick, setStickShown] = useState<Joystick | null>(null);
+  const [stickShown] = useState(() => newFrames<Joystick>());
   const [mapOpen, setMapOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const joystick = useRef<Joystick | null>(null);
@@ -330,8 +327,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
 
   const showStick = useCallback((next: Joystick | null) => {
     joystick.current = next;
-    setStickShown(next ? { ...next } : null);
-  }, []);
+    stickShown.set(next ? { ...next } : null);
+  }, [stickShown]);
   const monsterAt = useCallback((x: number, y: number) => {
     const view = camNow();
     if (!view) return null;
@@ -543,7 +540,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
 
   const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
   const chatFrom = minimapLeft + minimap + CHAT_GAP;
-  const buttonRow: ButtonRow = { left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 };
+  const buttonRow: ButtonRow = useMemo(() => ({ left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 }), [size.width, insets.right, insets.top]);
   const chatTo = buttonRow.left - CHAT_GAP;
   const besideMinimap = chatTo - chatFrom >= CHAT_MIN_WIDTH;
   const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
@@ -558,23 +555,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     taps.current.clear();
     setEditingHud(true);
   };
-  const slotCount = potions?.[slotPotion] ?? 0;
-  const potionKinds = POTION_IDS.filter((id) => (potions?.[id] ?? 0) > 0);
-  const potionsInAll = potionKinds.reduce((sum, id) => sum + (potions?.[id] ?? 0), 0);
-  const slotLabel = `${POTIONS[slotPotion].name}, ${slotCount} left, heals ${POTIONS[slotPotion].amount}${potionKinds.length > 1 ? `, ${potionsInAll} potions in all` : ""}`;
-  const topHp = maxHp(level, myJob);
-  const need = expToNext(level);
 
   return (
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} calm={stillFlash} />
-          {stick ? (
-            <View pointerEvents="none" style={[styles.stickRing, { left: stick.x - STICK_RADIUS, top: stick.y - STICK_RADIUS }]} testID="plains-joystick">
-              <View style={[styles.stickKnob, { left: STICK_RADIUS - 20 + stick.dx, top: STICK_RADIUS - 20 + stick.dy }]} />
-            </View>
-          ) : null}
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || skillsOpen || questsOpen !== null || settingsOpen} calm={stillFlash} />
+          <StickView shown={stickShown} />
         </View>
       </GestureDetector>
 
@@ -609,54 +596,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <QuestTracker frames={frames} kills={game.kills} quests={progress?.quests} top={70 + insets.top} right={14 + insets.right} />
       <BossBanner frames={frames} top={68 + insets.top} />
 
-      <View pointerEvents="none" style={[styles.bars, { bottom: 16 + insets.bottom }]} testID="plains-bars">
-        <View style={styles.barText}>
-          <View style={styles.barLevel}>
-            {myJob ? <JobBadge job={myJob} size={14} /> : null}
-            <Text style={styles.small}>{`Lv. ${level}`}</Text>
-          </View>
-          <Text style={styles.small}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
-        </View>
-        <View style={styles.hpTrack}>
-          <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
-        </View>
-        <View style={styles.expTrack} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
-          <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
-        </View>
-      </View>
-      <TapBox
-        box={[styles.bagBox, { bottom: BAG_BOTTOM + insets.bottom, left: size.width / 2 + BAG_FROM_CENTRE }]}
-        look={styles.bag}
-        accessibilityRole="button"
-        accessibilityLabel={`Bag, ${bag} spoils`}
-        onPress={() => setBagOpen(true)}
-        testID="plains-bag"
-      >
-        <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
-        <Text style={styles.bagCount}>{bag}</Text>
-      </TapBox>
-
-      <View pointerEvents="box-none" style={[styles.potions, { right: spots.potion.right, bottom: spots.potion.bottom }, editingHud ? styles.hiddenWhileEditing : null]} testID="plains-potions">
-        {/* A gesture beside the joystick's, like the attack button, so you can drink while walking (Daniel, 4 Dec). */}
-        <GestureDetector gesture={potionTap}>
-          <View
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={slotLabel}
-            accessibilityState={{ disabled: slotCount === 0 }}
-            onAccessibilityTap={() => drink(slotPotion)}
-            testID="plains-potion"
-            style={[styles.potionRing, !drinkReady && styles.potionWait, slotCount === 0 && styles.dimmed]}
-          >
-            <View style={drinkReady ? null : styles.potionResting}>
-              <PotionIcon potion={slotPotion} size={28} testID={`plains-potion-${slotPotion}`} />
-            </View>
-            <Text style={styles.potionCount} testID="plains-potion-count">
-              {slotCount}
-            </Text>
-          </View>
-        </GestureDetector>
-      </View>
+      <Bars frames={frames} bottom={16 + insets.bottom} level={level} job={myJob} joined={joined} />
+      <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom} left={size.width / 2 + BAG_FROM_CENTRE} onPress={() => setBagOpen(true)} />
+      <PotionButton frames={frames} spot={spots.potion} hidden={editingHud} gesture={potionTap} potion={slotPotion} onDrink={() => drink(slotPotion)} />
       {SKILL_RINGS.map((spot, slot) => {
         const skill = slots[slot] ?? null;
         return (
@@ -746,7 +688,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         />
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
-      {bagOpen ? <FieldsCard unsaved={game.loot} onClose={() => setBagOpen(false)} potionsNow={potions} hpNow={joined ? hp : undefined} onEquipped={game.regear} /> : null}
+      {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
       {fighterOpen ? <TappedFighter frames={frames} id={fighterOpen} onProfile={(memberId, name) => { setFighterOpen(null); onProfile?.(memberId, name); }} onClose={() => setFighterOpen(null)} /> : null}
       {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
@@ -794,15 +736,104 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   );
 };
 
+const StickView = ({ shown }: { shown: Frames<Joystick> }) => {
+  const stick = useFrame(shown, (held) => held);
+  return stick ? (
+    <View pointerEvents="none" style={[styles.stickRing, { left: stick.x - STICK_RADIUS, top: stick.y - STICK_RADIUS }]} testID="plains-joystick">
+      <View style={[styles.stickKnob, { left: STICK_RADIUS - 20 + stick.dx, top: STICK_RADIUS - 20 + stick.dy }]} />
+    </View>
+  ) : null;
+};
+
+const Bars = ({ frames, bottom, level, job, joined }: { frames: Frames<FieldView>; bottom: number; level: number; job: ReturnType<typeof jobOf>; joined: boolean }) => {
+  const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
+  const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
+  const topHp = maxHp(level, job);
+  const need = expToNext(level);
+  return (
+    <View pointerEvents="none" style={[styles.bars, { bottom }]} testID="plains-bars">
+      <View style={styles.barText}>
+        <View style={styles.barLevel}>
+          {job ? <JobBadge job={job} size={14} /> : null}
+          <Text style={styles.small}>{`Lv. ${level}`}</Text>
+        </View>
+        <Text style={styles.small}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
+      </View>
+      <View style={styles.hpTrack}>
+        <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
+      </View>
+      <View style={styles.expTrack} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
+        <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
+      </View>
+    </View>
+  );
+};
+
+const BagButton = ({ frames, bottom, left, onPress }: { frames: Frames<FieldView>; bottom: number; left: number; onPress: () => void }) => {
+  const bag = useFrame(frames, (view) => view?.bag ?? 0);
+  return (
+    <TapBox box={[styles.bagBox, { bottom, left }]} look={styles.bag} accessibilityRole="button" accessibilityLabel={`Bag, ${bag} spoils`} onPress={onPress} testID="plains-bag">
+      <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
+      <Text style={styles.bagCount}>{bag}</Text>
+    </TapBox>
+  );
+};
+
+const PotionButton = ({ frames, spot, hidden, gesture, potion, onDrink }: { frames: Frames<FieldView>; spot: { right: number; bottom: number }; hidden: boolean; gesture: ReturnType<typeof Gesture.Manual>; potion: PotionId; onDrink: () => void }) => {
+  const potions = useFrame(frames, (view) => view?.potions, sameEntries);
+  const drinkReady = useFrame(frames, (view) => view?.drinkReady ?? false);
+  const slotCount = potions?.[potion] ?? 0;
+  const potionKinds = POTION_IDS.filter((id) => (potions?.[id] ?? 0) > 0);
+  const potionsInAll = potionKinds.reduce((sum, id) => sum + (potions?.[id] ?? 0), 0);
+  const slotLabel = `${POTIONS[potion].name}, ${slotCount} left, heals ${POTIONS[potion].amount}${potionKinds.length > 1 ? `, ${potionsInAll} potions in all` : ""}`;
+  return (
+    <View pointerEvents="box-none" style={[styles.potions, { right: spot.right, bottom: spot.bottom }, hidden ? styles.hiddenWhileEditing : null]} testID="plains-potions">
+      {/* A gesture beside the joystick's, like the attack button, so you can drink while walking (Daniel, 4 Dec). */}
+      <GestureDetector gesture={gesture}>
+        <View
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={slotLabel}
+          accessibilityState={{ disabled: slotCount === 0 }}
+          onAccessibilityTap={onDrink}
+          testID="plains-potion"
+          style={[styles.potionRing, !drinkReady && styles.potionWait, slotCount === 0 && styles.dimmed]}
+        >
+          <View style={drinkReady ? null : styles.potionResting}>
+            <PotionIcon potion={potion} size={28} testID={`plains-potion-${potion}`} />
+          </View>
+          <Text style={styles.potionCount} testID="plains-potion-count">
+            {slotCount}
+          </Text>
+        </View>
+      </GestureDetector>
+    </View>
+  );
+};
+
+const FieldsCardNow = ({ frames, joined, ...card }: { frames: Frames<FieldView>; joined: boolean } & Omit<Parameters<typeof FieldsCard>[0], "potionsNow" | "hpNow">) => {
+  const potions = useFrame(frames, (view) => view?.potions, sameEntries);
+  const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
+  return <FieldsCard {...card} potionsNow={potions} hpNow={joined ? hp : undefined} />;
+};
+
 const SKILL_KEYS: readonly string[] = SKILL_RINGS.map((spot) => spot.key);
 
 const skillLevel = (view: FieldView | null, skill: CastSkill) => (view ? castLevelOf({ job: view.me.job, skills: view.skills.learned, jobSkills: view.skills.jobLearned }, skill) : 0);
 
+const coolingLeft = (view: FieldView | null, skill: CastSkill) => (view ? cooldownLeft(view.skills.readyAt[skill], view.now) : 0);
+
 const SkillCooldown = ({ skill, frames }: { skill: CastSkill; frames: Frames<FieldView> }) => {
-  const level = useFrame(frames, (view) => skillLevel(view, skill));
-  const left = useFrame(frames, (view) => (view ? cooldownLeft(view.skills.readyAt[skill], view.now) : 0));
-  if (level < 1 || left <= 0) return null;
-  return <CooldownPie size={SKILL_RING_SIZE} share={left / castCooldownOf(skill, level)} />;
+  const cooling = useFrame(frames, (view) => skillLevel(view, skill) >= 1 && coolingLeft(view, skill) > 0);
+  return cooling ? <CoolingPie skill={skill} frames={frames} /> : null;
+};
+
+const CoolingPie = ({ skill, frames }: { skill: CastSkill; frames: Frames<FieldView> }) => {
+  const share = useTicked(frames, (view) => {
+    const level = skillLevel(view, skill);
+    return level < 1 ? 0 : coolingLeft(view, skill) / castCooldownOf(skill, level);
+  });
+  return <CooldownPie size={SKILL_RING_SIZE} share={share} />;
 };
 
 type SkillRingProps = {
@@ -899,30 +930,55 @@ const QuestTracker = ({ frames, kills, quests, top, right }: { frames: Frames<Fi
 
 const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; top: number; left: number; width: number; children: ReactNode }) => {
   const [height, setHeight] = useState(0);
-  const fade = useFrame(frames, (view) => {
+  const opacity = useEasedFrame(frames, (view) => {
     const cam = camFor(stage, view, bottomClear);
     return cam && view && height > 0 ? overlayFade(cam, view, { left, top, width, height }) : 1;
   });
-  const opacity = useEased(fade);
+  const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
-    <Animated.View pointerEvents="box-none" style={[styles.chat, { top, left, width, opacity }]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} testID="plains-chat">
+    <Reanimated.View pointerEvents="box-none" style={[styles.chat, { top, left, width }, faded]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} testID="plains-chat">
       {children}
-    </Animated.View>
+    </Reanimated.View>
   );
 };
 
-const FieldStage = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean }) => {
-  const view = useFrame(frames, (frame) => frame, calm ? SAVER_FRAMES : Object.is);
-  const cam = camFor(size, view, bottomClear);
-  if (!cam || !view) return null;
+type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean };
+
+const CALM_STEP_MS = 1000 / 30;
+
+const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: FieldProps & { covered: boolean }) {
+  const field = useMemo(() => gatedFrames(all), [all]);
+  const step = covered || rest.calm ? CALM_STEP_MS : null;
+  useLayoutEffect(() => field.gate(step), [field, step]);
+  return <FieldShown frames={field.frames} {...rest} />;
+});
+
+const FieldShown = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: FieldProps) => {
+  const joined = useFrame(frames, (frame) => frame !== null);
+  if (!joined || size.width <= 0) return null;
   return (
     <>
-      <Scene cam={cam} map={map} view={view} look={look} mark={mark} buttons={buttons} calm={calm} />
-      <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />
+      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} />
+      <FieldEffects frames={frames} size={size} bottomClear={bottomClear} />
     </>
   );
 };
-const SAVER_FRAMES = everyMs(1000 / 30);
+
+const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && e.skill === "cleave") || (e.kind === "shot" && e.shot === "arrow");
+const hasScreenEffects = (view: FieldView | null) => view !== null && view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e));
+
+const FieldEffects = ({ frames, size, bottomClear }: { frames: Frames<FieldView>; size: Stage; bottomClear: number }) => {
+  const live = useFrame(frames, hasScreenEffects);
+  return live ? <LiveEffects frames={frames} size={size} bottomClear={bottomClear} /> : null;
+};
+
+const LiveEffects = ({ frames, size, bottomClear }: { frames: Frames<FieldView>; size: Stage; bottomClear: number }) => {
+  const view = useFrame(frames, (frame) => frame);
+  const cam = camFor(size, view, bottomClear);
+  if (!cam || !view) return null;
+  return <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />;
+};
+
 const SIGN_TAP = 0.9;
 const SIGN_TAP_MIN = 22;
 
@@ -960,7 +1016,7 @@ const DrinkAura = ({ cam, at, age, potion = RED_POTION }: { cam: PlainsCamera; a
   );
 };
 
-const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam: PlainsCamera; sign: Signpost; mark: QuestMark; now: number }) {
+const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam: PlainsCamera; sign: Signpost; mark: QuestMark; now: SharedValue<number> }) {
   const foot = cam.project([sign.x, 0, sign.z]);
   const k = cam.k;
   const post = { width: 0.12 * k, height: 1.1 * k };
@@ -974,7 +1030,7 @@ const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam:
           {PLAINS[sign.quests].title}
         </Text>
       </View>
-      {mark ? <SignpostMark mark={mark} now={now} left={foot.x} bottom={foot.y - post.height - 0.18 * k} size={0.42 * k} /> : null}
+      {mark ? <BobbingSignpostMark mark={mark} now={now} left={foot.x} bottom={foot.y - post.height - 0.18 * k} size={0.42 * k} /> : null}
     </View>
   );
 });
@@ -991,14 +1047,14 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   return <Image source={FIELD_ART[map]} style={{ position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y }} />;
 });
 
-const PortalView = memo(function PortalView({ cam, portal, labelLeft, labelTop }: { cam: PlainsCamera; portal: Portal; labelLeft: number | null; labelTop: number | null }) {
+const PortalView = memo(function PortalView({ cam, portal, label }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null }) {
   const at = cam.project([portal.x, 0, portal.z]);
   const width = 1.7 * cam.k;
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(portal.z - 0.5) }]}>
       <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
-      {labelLeft !== null && labelTop !== null ? (
-        <View style={[styles.portalLabel, { left: labelLeft, top: labelTop }]} testID={`plains-portal-${portal.to}`}>
+      {label ? (
+        <Reanimated.View style={[styles.portalLabel, styles.atOrigin, label]} testID={`plains-portal-${portal.to}`}>
           <Text style={styles.portalText} numberOfLines={1}>
             {portal.title}
           </Text>
@@ -1007,89 +1063,260 @@ const PortalView = memo(function PortalView({ cam, portal, labelLeft, labelTop }
               {recommendedLabel(portal.to)}
             </Text>
           )}
-        </View>
+        </Reanimated.View>
       ) : null}
     </View>
   );
 });
 
-const Scene = ({ cam, map, view, look, mark, buttons, calm }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean }) => {
-  const { now } = view;
-  const scenery = calm ? 0 : now;
-  const flat = useMemo(() => originCamera(cam.width, cam.height), [cam.width, cam.height]);
+const shiftOf = (cam: PlainsCamera | null) => {
+  const at = cam ? cam.project([0, 0, 0]) : { x: 0, y: 0 };
+  return { x: at.x, y: at.y };
+};
+
+const cellKey = (cam: PlainsCamera | null) => {
+  if (!cam) return null;
   const cell = sightCell(cam);
-  const sight = useMemo(() => sightAround(cam.width, cam.height, { x: cell.x, z: cell.z }), [cam.width, cam.height, cell.x, cell.z]);
-  const shift = cam.project([0, 0, 0]);
-  const standing = view.me.portalSince;
-  const onPortal = portalAt(map, view.me);
+  return `${cell.x},${cell.z}`;
+};
+
+const nearPointsOn = (flat: PlainsCamera) => {
+  const made = perFrame((view: FieldView) => fieldPoints(flat, view));
+  return (view: FieldView | null) => (view ? made(view) : NO_POINTS);
+};
+
+const NO_POINTS: ReturnType<typeof fieldPoints> = [];
+
+const STILL = newFrames<FieldView>();
+
+const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: FieldProps) => {
+  const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
+  const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
+  const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
+  const artNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
+  const cloudNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, CLOUD_STEP_MS)));
+  const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const sign = PLAINS[map].signpost;
-  const near = fieldPoints(flat, view);
-  const rainAim = view.me.charged === "arrowrain" ? (view.skills.aim?.spot ?? null) : null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: shift.x }, { translateY: shift.y }] }]} testID="plains-world">
+      <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         <FieldArt cam={flat} map={map} />
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
-          <Ground cam={flat} now={stepped(scenery, CLOUD_STEP_MS)} />
+          <Ground cam={flat} now={cloudNow} />
         </View>
-        <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-          {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
-        </View>
-        {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
-        {PLAINS[map].portals.map((portal) => {
-          const label = portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam) ? portalLabelAt(cam, portal, buttons) : null;
-          return <PortalView key={`portal-${portal.to}`} cam={flat} portal={portal} labelLeft={label ? grained(label.left - shift.x) : null} labelTop={label ? grained(label.top - shift.y) : null} />;
-        })}
-        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(scenery, ART_STEP_MS) : 0} /> : null}
-        {treesOf(map).map((tree) => (inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind)) ? <Tree key={tree.id} cam={flat} at={tree} kind={tree.kind} fade={treeFade(flat, tree, near, tree.kind)} /> : null))}
-        <Plants cam={flat} sight={sight} now={scenery} />
-        {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
-        {view.effects.map((e) =>
-          e.kind === "trail" && now - e.at <= TRAIL_MS ? (
-            <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH + 2 : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>
-              <SkillTrail cam={flat} from={e.from} to={e.to} age={now - e.at} skill={e.skill} />
-            </View>
-          ) : null
-        )}
-        {view.effects.map((e) =>
-          e.kind === "zone" && e.skill === "cleave" && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
-            <View key={`z${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-              <ZoneFx cam={flat} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={now - e.at} />
-            </View>
-          ) : null
-        )}
-        {view.effects.map((e) => {
-          if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
-          const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
-          return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} />;
-        })}
-        {view.monsters.map((m) => (inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTER_TALL) ? <MonsterView key={`m${m.id}`} cam={flat} monster={m} now={now} shownAt={view.shownAt} locked={view.me.lockedOn === m.id} dim={view.dim} /> : null))}
-        {view.others.map((other) => (
-          <FighterView key={other.id} cam={flat} fighter={other} look={other.look} now={now} name={other.name} />
+        <LiveMoves frames={frames} flat={flat} />
+        {PLAINS[map].portals.map((portal) => (
+          <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} />
         ))}
-        {rainAim && view.me.charging !== null && view.me.charging !== undefined ? (
-          <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-            <RainCharge cam={flat} at={rainAim} radius={jobRadius("arrowrain", Math.max(1, jobSkillLevel(view.skills.jobLearned, "arrowrain")))} share={chargeGrowth("arrowrain", now - view.me.charging)} now={now} />
-          </View>
-        ) : null}
-        <FighterView key={view.me.id} cam={flat} fighter={view.me} look={look} now={now} name={null} rank={view.me.charged && isJobSkillId(view.me.charged) ? Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)) : 1} aim={view.skills.aim?.heading} />
-        <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-          <Butterflies cam={flat} now={stepped(scenery, ART_STEP_MS)} />
-        </View>
-        {PLAINS[map].portals.map((portal) => {
-          if (standing === null || onPortal !== portal) return null;
-          const at = flat.project([portal.x, 0, portal.z]);
-          const width = 1.3 * flat.k;
-          return (
-            <View key={`timer-${portal.to}`} style={[styles.portalTrack, { zIndex: TOP_DEPTH, left: at.x - width / 2, top: at.y + 0.42 * flat.k, width }]} testID="plains-portal-timer">
-              <View style={[styles.portalFill, { width: `${Math.min(100, (100 * (now - standing)) / PORTAL_STAND_MS)}%` }]} />
-            </View>
-          );
-        })}
-      </View>
-      {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} buttons={buttons} /> : null}
-      {calm ? null : <Birds width={cam.width} height={cam.height} now={stepped(now, ART_STEP_MS)} />}
+        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
+        <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} />
+        <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} />
+        <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} />
+      </Reanimated.View>
+      <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
+      {calm ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
     </View>
+  );
+};
+
+const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
+  const cell = useFrame(frames, (view) => cellKey(camFor(size, view, bottomClear)));
+  const sight = useMemo(() => {
+    const [x, z] = (cell ?? "0,0").split(",").map(Number);
+    return sightAround(size.width, size.height, { x, z });
+  }, [size.width, size.height, cell]);
+  return <Plants cam={flat} sight={sight} clock={calm ? STILL : frames} />;
+};
+
+const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
+  const labelOf = (view: FieldView | null) => {
+    const cam = camFor(size, view, bottomClear);
+    if (!cam || !portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam)) return null;
+    const spot = portalLabelAt(cam, portal, buttons);
+    const shift = cam.project([0, 0, 0]);
+    return { left: grained(spot.left - shift.x), top: grained(spot.top - shift.y) };
+  };
+  const shown = useFrame(frames, (view) => labelOf(view) !== null);
+  const spot = useDrawn(frames, (view) => labelOf(view) ?? AT_ORIGIN);
+  const at = useAnimatedStyle(() => ({ transform: [{ translateX: spot.value.left }, { translateY: spot.value.top }] }));
+  return <PortalView cam={flat} portal={portal} label={shown ? at : null} />;
+};
+
+const AT_ORIGIN = { left: 0, top: 0 };
+
+const NO_LABEL: { left: number | null; top: number | null } = { left: null, top: null };
+
+const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; map: PlainsMap; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[] }) => {
+  const shown = useFrame(
+    frames,
+    (view) => {
+      const cam = camFor(size, view, bottomClear);
+      return cam ? treesOf(map).filter((tree) => inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind))) : NO_TREES;
+    },
+    sameList
+  );
+  return (
+    <>
+      {shown.map((tree) => (
+        <FieldTree key={tree.id} frames={frames} flat={flat} tree={tree} nearOf={nearOf} />
+      ))}
+    </>
+  );
+};
+
+type PlacedTree = ReturnType<typeof treesOf>[number];
+const NO_TREES: PlacedTree[] = [];
+
+const FieldTree = ({ frames, flat, tree, nearOf }: { frames: Frames<FieldView>; flat: PlainsCamera; tree: PlacedTree; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[] }) => {
+  const opacity = useEasedFrame(frames, (view) => treeFade(flat, tree, nearOf(view), tree.kind));
+  return <Tree cam={flat} at={tree} kind={tree.kind} opacity={opacity} />;
+};
+
+const FieldTooLow = ({ frames, size, bottomClear, map, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; buttons: ButtonRow }) => {
+  const spot = useFrame(
+    frames,
+    (view) => {
+      const cam = camFor(size, view, bottomClear);
+      const onPortal = view ? portalAt(map, view.me) : null;
+      return cam && view && onPortal && tooLowFor(view.me.level, onPortal.to) ? tooLowSpot(cam, onPortal, buttons) : NO_LABEL;
+    },
+    sameEntries
+  );
+  return spot.left !== null && spot.top !== null ? <TooLow left={spot.left} top={spot.top} /> : null;
+};
+
+const FieldBirds = ({ frames, size, now }: { frames: Frames<FieldView>; size: Stage; now: SharedValue<number> }) => {
+  const flying = useFrame(frames, (view) => birdsFlying(stepped(view?.now ?? 0, ART_STEP_MS)));
+  return <Birds width={size.width} height={size.height} now={now} flying={flying} />;
+};
+
+type Roster = { monsters: readonly number[]; others: readonly string[]; me: string; under: boolean; rain: boolean; timer: boolean };
+
+const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain: false, timer: false };
+
+const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.under === b.under && a.rain === b.rain && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
+
+const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTER_TALL);
+
+const rainAimOf = (view: FieldView) => (view.me.charged === "arrowrain" ? (view.skills.aim?.spot ?? null) : null);
+
+const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsMap): Roster => {
+  if (!cam || !view) return NO_ROSTER;
+  const { now } = view;
+  return {
+    monsters: view.monsters.filter((m) => monsterInView(cam, m)).map((m) => m.id),
+    others: view.others.map((f) => f.id),
+    me: view.me.id,
+    under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && e.skill === "cleave" && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
+    rain: rainAimOf(view) !== null && view.me.charging !== null && view.me.charging !== undefined,
+    timer: view.me.portalSince !== null && portalAt(map, view.me) !== null,
+  };
+};
+
+const Cast = ({ frames, size, bottomClear, flat, look, map, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean }) => {
+  const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
+  return (
+    <>
+      {roster.under ? <LiveUnder frames={frames} flat={flat} look={look} /> : null}
+      {roster.monsters.map((id) => (
+        <FieldMonster key={`m${id}`} frames={frames} flat={flat} id={id} />
+      ))}
+      {roster.others.map((id) => (
+        <FieldFighter key={id} frames={frames} flat={flat} id={id} look={null} />
+      ))}
+      {roster.rain ? <LiveRain frames={frames} flat={flat} /> : null}
+      {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
+      <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
+        <FieldButterflies frames={frames} flat={flat} calm={calm} />
+      </View>
+      {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
+    </>
+  );
+};
+
+const FieldButterflies = ({ frames, flat, calm }: { frames: Frames<FieldView>; flat: PlainsCamera; calm: boolean }) => {
+  const now = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
+  return <Butterflies cam={flat} now={now} />;
+};
+
+const LiveMoves = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
+  const moving = useFrame(frames, (view) => view !== null && view.monsters.some((m) => m.move));
+  return moving ? <LiveMovesNow frames={frames} flat={flat} /> : null;
+};
+
+const LiveMovesNow = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
+  const view = useFrame(frames, (frame) => frame);
+  if (!view) return null;
+  const { now } = view;
+  return (
+    <>
+      <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
+      </View>
+      {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
+    </>
+  );
+};
+
+const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: PlainsCamera; look: Look }) => {
+  const view = useFrame(frames, (frame) => frame);
+  if (!view) return null;
+  const { now } = view;
+  return (
+    <>
+      {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
+      {view.effects.map((e) =>
+        e.kind === "trail" && now - e.at <= TRAIL_MS ? (
+          <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH + 2 : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>
+            <SkillTrail cam={flat} from={e.from} to={e.to} age={now - e.at} skill={e.skill} />
+          </View>
+        ) : null
+      )}
+      {view.effects.map((e) =>
+        e.kind === "zone" && e.skill === "cleave" && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
+          <View key={`z${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+            <ZoneFx cam={flat} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={now - e.at} />
+          </View>
+        ) : null
+      )}
+      {view.effects.map((e) => {
+        if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
+        const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
+        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} />;
+      })}
+    </>
+  );
+};
+
+const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
+  const view = useFrame(frames, (frame) => frame);
+  const rainAim = view ? rainAimOf(view) : null;
+  if (!view || !rainAim || view.me.charging === null || view.me.charging === undefined) return null;
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+      <RainCharge cam={flat} at={rainAim} radius={jobRadius("arrowrain", Math.max(1, jobSkillLevel(view.skills.jobLearned, "arrowrain")))} share={chargeGrowth("arrowrain", view.now - view.me.charging)} now={view.now} />
+    </View>
+  );
+};
+
+const LivePortalTimer = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {
+  const view = useFrame(frames, (frame) => frame);
+  if (!view) return null;
+  const standing = view.me.portalSince;
+  const onPortal = portalAt(map, view.me);
+  return (
+    <>
+      {PLAINS[map].portals.map((portal) => {
+        if (standing === null || onPortal !== portal) return null;
+        const at = flat.project([portal.x, 0, portal.z]);
+        const width = 1.3 * flat.k;
+        return (
+          <View key={`timer-${portal.to}`} style={[styles.portalTrack, { zIndex: TOP_DEPTH, left: at.x - width / 2, top: at.y + 0.42 * flat.k, width }]} testID="plains-portal-timer">
+            <View style={[styles.portalFill, { width: `${Math.min(100, (100 * (view.now - standing)) / PORTAL_STAND_MS)}%` }]} />
+          </View>
+        );
+      })}
+    </>
   );
 };
 
@@ -1103,15 +1330,16 @@ const portalLabelAt = (cam: PlainsCamera, portal: Portal, buttons: ButtonRow) =>
 };
 
 /** Just under the portal's label, so it is never under the top-right buttons either (Plains QA on #761). */
-const TooLow = ({ cam, portal, buttons }: { cam: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
+const tooLowSpot = (cam: PlainsCamera, portal: Portal, buttons: ButtonRow) => {
   const label = portalLabelAt(cam, portal, buttons);
-  const { left, top } = labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
-  return (
-    <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
-      Your level is too low for this area
-    </Text>
-  );
+  return labelSpot({ left: label.left + LABEL_WIDTH / 2 - TOO_LOW_WIDTH / 2, top: label.top + LABEL_HEIGHT }, cam, buttons, TOO_LOW_WIDTH);
 };
+
+const TooLow = ({ left, top }: { left: number; top: number }) => (
+  <Text style={[styles.tooLow, { left, top }]} testID="plains-too-low">
+    Your level is too low for this area
+  </Text>
+);
 
 /** How long a corpse is on screen: its knockback (when the room sent it), then the fade. */
 const corpseLasts = (corpse: Extract<Effect, { kind: "corpse" }>) => (corpse.to ? (corpse.wait ?? 0) + KNOCK_MS : 0) + CORPSE_MS;
@@ -1185,26 +1413,103 @@ const PlainsQuestCard = ({
 /** How far a snail fades while the room is quiet: still there, plainly not live. */
 const STALLED_FADE = 0.55;
 
-const MonsterView = ({ cam, monster, now, shownAt, locked, dim }: { cam: PlainsCamera; monster: SeenMonster; now: number; shownAt: number; locked: boolean; dim: number }) => {
+const monstersById = perFrame((view: FieldView) => new Map(view.monsters.map((m) => [m.id, m])));
+const othersById = perFrame((view: FieldView) => new Map(view.others.map((f) => [f.id, f])));
+
+const monsterIn = (view: FieldView | null, id: number) => (view ? (monstersById(view).get(id) ?? null) : null);
+
+const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
+const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1 };
+
+const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => {
+  const monster = monsterIn(view, id);
+  if (!view || !monster) return HIDDEN_MONSTER;
   const spec = MONSTERS[monster.kind];
   const foot = cam.project([monster.x, 0, monster.z]);
-  const tick = stepped(now, ART_STEP_MS);
+  const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
   const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "trot" || spec.gait === "wiggle";
-  const lift = stillWhenIdle && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS));
-  const tilt = monster.moving ? gaitTilt(monster.kind, monster.id, stepped(shownAt, ART_STEP_MS)) : 0;
+  const lift = stillWhenIdle && !monster.moving ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
+  const tilt = monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
   const glide = (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
+  const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
+  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring };
+};
+
+const monsterLook = (k: number, view: FieldView | null, id: number) => {
+  const monster = monsterIn(view, id);
+  if (!view || !monster) return null;
+  const spec = MONSTERS[monster.kind];
+  const tick = stepped(view.now, ART_STEP_MS);
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
   const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
+  return { k, kind: monster.kind, right: !facesCamera(monster.kind) && Math.sin(monster.heading) > 0, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, windup, locked: view.me.lockedOn === monster.id };
+};
+
+const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
+
+const placed = (place: { readonly value: typeof HIDDEN_PLACE }) => {
+  "worklet";
+  const { x, y, zIndex, opacity } = place.value;
+  return { zIndex, opacity, transform: [{ translateX: x }, { translateY: y }] };
+};
+
+const FieldMonster = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number }) => {
+  const place = useDrawn(frames, (view) => monsterPlace(flat, view, id));
+  const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
+  const style = useAnimatedStyle(() => placed(place));
+  if (!art) return null;
   return (
-    <View
-      pointerEvents="none"
-      style={[styles.origin, { zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * dim), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}
-      testID={locked ? "plains-monster-locked" : "plains-monster"}
-    >
-      <MonsterArt k={cam.k} kind={monster.kind} right={!facesCamera(monster.kind) && Math.sin(monster.heading) > 0} hit={now - monster.hitAt < 160} lift={lift} glide={glide} tilt={tilt} hp={monster.hp} ring={locked ? 1 + Math.sin(tick / 160) * 0.04 : null} stomp={stomp} windup={windup} />
-    </View>
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : "plains-monster"}>
+      <MovingMonsterArt {...art} motion={place} />
+    </Reanimated.View>
   );
+};
+
+const fighterIn = (view: FieldView | null, id: string) => (!view ? null : view.me.id === id ? view.me : (othersById(view).get(id) ?? null));
+
+const fighterPlace = (cam: PlainsCamera, view: FieldView | null, id: string) => {
+  const fighter = fighterIn(view, id);
+  if (!fighter) return HIDDEN_PLACE;
+  const foot = cam.project([fighter.x, 0, fighter.z]);
+  return { x: foot.x, y: foot.y, zIndex: depthOf(fighter.z), opacity: 1 };
+};
+
+const fighterLook = (cam: PlainsCamera, view: FieldView | null, id: string, myLook: Look | null): FighterArtProps | null => {
+  const fighter = fighterIn(view, id);
+  if (!view || !fighter) return null;
+  const now = artClock(fighter, view.now);
+  if (fighter !== view.me) return { cam, fighter, look: fighter.look, now, name: fighter.name };
+  if (!myLook) return null;
+  const { charged } = view.me;
+  return { cam, fighter, look: myLook, now, name: null, rank: charged && isJobSkillId(charged) ? Math.max(1, jobSkillLevel(view.skills.jobLearned, charged)) : 1, aim: view.skills.aim?.heading };
+};
+
+const sameFighterLook = (a: FighterArtProps | null, b: FighterArtProps | null) => (a === null || b === null ? a === b : sameFighterArt(a, b));
+
+const fighterTag = (view: FieldView | null, id: string, myLook: Look | null) => {
+  const fighter = fighterIn(view, id);
+  if (!view || !fighter || (fighter === view.me && !myLook)) return null;
+  return fighter === view.me ? `me:${gearSeen(fighter.gear).sword}` : "other";
+};
+
+const FieldFighter = ({ frames, flat, id, look }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null }) => {
+  const place = useDrawn(frames, (view) => fighterPlace(flat, view, id));
+  const tag = useFrame(frames, (view) => fighterTag(view, id, look));
+  const style = useAnimatedStyle(() => placed(place));
+  if (!tag) return null;
+  const mine = tag !== "other";
+  return (
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={mine ? "plains-me" : "plains-other"}>
+      <FieldFighterArt frames={frames} flat={flat} id={id} look={look} />
+      {mine ? <View pointerEvents="none" testID={`plains-me-sword-${tag.slice(3)}`} /> : null}
+    </Reanimated.View>
+  );
+};
+
+const FieldFighterArt = ({ frames, flat, id, look }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null }) => {
+  const art = useFrame(frames, (view) => fighterLook(flat, view, id, look), sameFighterLook);
+  return art ? <FighterArt {...art} /> : null;
 };
 
 const OPEN_SHOT_RISE = 0.76;
@@ -1364,50 +1669,102 @@ const fieldPoints = (cam: PlainsCamera, view: FieldView) => [view.me, ...view.mo
 const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => fadeFor(fieldPoints(cam, view), box, OVERLAY_NEAR * cam.k);
 
 const MINIMAP_STEP_MS = 100;
-const sameMinimapFrame = everyMs(MINIMAP_STEP_MS);
 
-const Minimap = ({ frames, stage, bottomClear, ...rest }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; map: PlainsMap; size: number; top: number; left: number; onPress: () => void }) => {
-  const view = useFrame(frames, (frame) => frame, sameMinimapFrame);
-  const cam = camFor(stage, view, bottomClear);
-  return cam && view ? <MinimapArt cam={cam} view={view} {...rest} /> : null;
+type Dot = { left: number; top: number };
+type MinimapDots = { step: number; k: number; sight: Dot & { width: number; height: number }; me: Dot; monsters: Readonly<Record<string, Dot>>; others: Readonly<Record<string, Dot>> };
+type MinimapRoster = { monsters: readonly string[]; bosses: readonly boolean[]; others: readonly string[] };
+
+const sameDot = (a: Dot | undefined, b: Dot | undefined) => a === b || (a !== undefined && b !== undefined && a.left === b.left && a.top === b.top);
+const sameDotsIn = (a: Readonly<Record<string, Dot>>, b: Readonly<Record<string, Dot>>) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => sameDot(a[key], b[key]));
+};
+const sameMinimapDots = (a: MinimapDots, b: MinimapDots) => (a.step === b.step && a.k === b.k && a.sight.width === b.sight.width && a.sight.height === b.sight.height) || (sameEntries(a.sight, b.sight) && sameDot(a.me, b.me) && sameDotsIn(a.monsters, b.monsters) && sameDotsIn(a.others, b.others));
+const sameMinimapRoster = (a: MinimapRoster, b: MinimapRoster) => sameList(a.monsters, b.monsters) && sameList(a.bosses, b.bosses) && sameList(a.others, b.others);
+
+const minimapScale = (size: number) => size / (MAP_ART.maxX - MAP_ART.minX);
+const minimapDot = (k: number, x: number, z: number): Dot => ({ left: (x - MAP_ART.minX) * k, top: (z - MAP_ART.minZ) * k * TILT });
+
+const NO_DOTS: MinimapDots = { step: Number.NaN, k: 0, sight: { left: 0, top: 0, width: 0, height: 0 }, me: { left: 0, top: 0 }, monsters: {}, others: {} };
+const NO_MINIMAP_ROSTER: MinimapRoster = { monsters: [], bosses: [], others: [] };
+
+const minimapDotsOf = (cam: PlainsCamera | null, view: FieldView | null, size: number): MinimapDots => {
+  if (!cam || !view) return NO_DOTS;
+  const k = minimapScale(size);
+  const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
+  const sightAt = minimapDot(k, cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
+  return {
+    step: Math.floor(view.now / MINIMAP_STEP_MS),
+    k,
+    sight: { ...sightAt, width: sight.width * k, height: sight.depth * k * TILT },
+    me: minimapDot(k, view.me.x, view.me.z),
+    monsters: Object.fromEntries(view.monsters.map((m) => [String(m.id), minimapDot(k, m.x, m.z)])),
+    others: Object.fromEntries(view.others.map((f) => [f.id, minimapDot(k, f.x, f.z)])),
+  };
 };
 
-const MinimapArt = ({ map, cam, view, size, top, left, onPress }: { map: PlainsMap; cam: PlainsCamera; view: FieldView; size: number; top: number; left: number; onPress: () => void }) => {
-  const widthUnits = MAP_ART.maxX - MAP_ART.minX;
-  const depthUnits = MAP_ART.maxZ - MAP_ART.minZ;
-  const k = size / widthUnits;
+const minimapRosterOf = (view: FieldView | null): MinimapRoster =>
+  view
+    ? {
+        monsters: view.monsters.map((m) => String(m.id)),
+        bosses: view.monsters.map((m) => isBossKind(m.kind)),
+        others: view.others.map((f) => f.id),
+      }
+    : NO_MINIMAP_ROSTER;
+
+const minimapFade = (stage: Stage, bottomClear: number, box: Box) => {
+  let step = Number.NaN;
+  let fade = 1;
+  return (view: FieldView | null) => {
+    const cam = camFor(stage, view, bottomClear);
+    if (!cam || !view) return 1;
+    const now = Math.floor(view.now / MINIMAP_STEP_MS);
+    if (now !== step) {
+      step = now;
+      fade = overlayFade(cam, view, box);
+    }
+    return fade;
+  };
+};
+
+const Minimap = ({ frames, stage, bottomClear, map, size, top, left, onPress }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; map: PlainsMap; size: number; top: number; left: number; onPress: () => void }) => {
+  const joined = useFrame(frames, (view) => view !== null && stage.width > 0);
+  const roster = useFrame(frames, minimapRosterOf, sameMinimapRoster);
+  const dots = useDrawn(frames, (view) => minimapDotsOf(camFor(stage, view, bottomClear), view, size), sameMinimapDots);
+  const k = minimapScale(size);
   const artWidth = size;
-  const artHeight = depthUnits * k * TILT;
-  const { me } = view;
-  const dot = (x: number, z: number) => ({ left: (x - MAP_ART.minX) * k, top: (z - MAP_ART.minZ) * k * TILT });
-  const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
-  const sightAt = dot(cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
-  const opacity = useEased(overlayFade(cam, view, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL }));
+  const artHeight = (MAP_ART.maxZ - MAP_ART.minZ) * k * TILT;
+  const fadeAt = useMemo(() => minimapFade(stage, bottomClear, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL }), [stage, bottomClear, left, top, artWidth, artHeight]);
+  const opacity = useEasedFrame(frames, fadeAt);
+  const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const sight = useAnimatedStyle(() => dots.value.sight);
+  if (!joined) return null;
   return (
-    <AnimatedPressable style={[styles.minimapRow, { top, left, opacity }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
+    <AnimatedPressable style={[styles.minimapRow, { top, left }, faded]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
       <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>
         <Image source={FIELD_ART[map]} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
-        <View style={[styles.minimapView, { left: sightAt.left, top: sightAt.top, width: sight.width * k, height: sight.depth * k * TILT }]} />
+        <Reanimated.View style={[styles.minimapView, sight]} />
         {PLAINS[map].portals.map((p) => {
-          const at = dot(p.x, p.z);
+          const at = minimapDot(k, p.x, p.z);
           return <View key={p.to} style={[styles.dotPortal, { left: at.left - 4.5, top: at.top - 4.5 }]} testID={`plains-minimap-portal-${p.to}`} />;
         })}
-        {view.monsters.map((m) => {
-          const at = dot(m.x, m.z);
-          return isBossKind(m.kind) ? <View key={m.id} style={[styles.dotBoss, { left: at.left - 5, top: at.top - 5 }]} /> : <View key={m.id} style={[styles.dotMonster, { left: at.left - 3, top: at.top - 3 }]} />;
-        })}
-        {view.others.map((f) => {
-          const at = dot(f.x, f.z);
-          return <View key={f.id} style={[styles.dotOther, { left: at.left - 4, top: at.top - 4 }]} />;
-        })}
-        {(() => {
-          const at = dot(me.x, me.z);
-          return <View style={[styles.dotMe, { left: at.left - 5, top: at.top - 5 }]} testID="plains-minimap-me" />;
-        })()}
+        {roster.monsters.map((id, n) => (roster.bosses[n] ? <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotBoss} half={5} /> : <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotMonster} half={3} />))}
+        {roster.others.map((id) => (
+          <MinimapDot key={id} dots={dots} group="others" id={id} look={styles.dotOther} half={4} />
+        ))}
+        <MinimapDot dots={dots} group="me" id="" look={styles.dotMe} half={5} testID="plains-minimap-me" />
       </View>
       <Text style={styles.small}>{PLAINS[map].title}</Text>
     </AnimatedPressable>
   );
+};
+
+const MinimapDot = ({ dots, group, id, look, half, testID }: { dots: SharedValue<MinimapDots>; group: "monsters" | "others" | "me"; id: string; look: StyleProp<ViewStyle>; half: number; testID?: string }) => {
+  const placedDot = useAnimatedStyle(() => {
+    const at = group === "me" ? dots.value.me : dots.value[group][id];
+    return at ? { opacity: 1, transform: [{ translateX: at.left }, { translateY: at.top }] } : { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }] };
+  });
+  return <Reanimated.View style={[look, { left: -half, top: -half }, placedDot]} testID={testID} />;
 };
 
 const STOMP_FX_MS = 400;
@@ -1481,6 +1838,7 @@ const styles = StyleSheet.create({
   portalFill: { height: "100%", backgroundColor: colours.portal },
   origin: { position: "absolute", left: 0, top: 0 },
   portalLabel: { position: "absolute", width: LABEL_WIDTH, alignItems: "center" },
+  atOrigin: { left: 0, top: 0 },
   portalLevel: { marginTop: 2, color: colours.exp },
   tooLow: { position: "absolute", width: TOO_LOW_WIDTH, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.tooLow, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { everyMs, newFrames, sameEntries } from "./frames";
+import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList } from "./frames";
 
 describe("frames", () => {
   test("hands the latest frame to everyone listening, until they stop", () => {
@@ -51,5 +51,81 @@ describe("everyMs", () => {
     const drawn = frames.filter((frame, n) => n === 0 || !same(frames[n - 1], frame));
     expect(drawn.length).toBeGreaterThanOrEqual(29);
     expect(drawn.length).toBeLessThanOrEqual(31);
+  });
+});
+
+describe("sameList", () => {
+  test("is the same list item for item, in order", () => {
+    expect(sameList([1, 2], [1, 2])).toBe(true);
+    expect(sameList([1, 2], [2, 1])).toBe(false);
+    expect(sameList([1], [1, 2])).toBe(false);
+    const shared = ["a"];
+    expect(sameList(shared, shared)).toBe(true);
+  });
+});
+
+describe("perFrame", () => {
+  test("works a frame out once, however many parts of the field ask", () => {
+    let made = 0;
+    const doubled = perFrame((frame: { n: number }) => {
+      made += 1;
+      return frame.n * 2;
+    });
+    const first = { n: 2 };
+    expect(doubled(first)).toBe(4);
+    expect(doubled(first)).toBe(4);
+    expect(made).toBe(1);
+    expect(doubled({ n: 3 })).toBe(6);
+    expect(made).toBe(2);
+  });
+
+  test("keeps an undefined answer too", () => {
+    let made = 0;
+    const nothing = perFrame((_frame: object) => {
+      made += 1;
+      return undefined;
+    });
+    const frame = {};
+    nothing(frame);
+    nothing(frame);
+    expect(made).toBe(1);
+  });
+});
+
+describe("gatedFrames", () => {
+  test("passes every frame until gated, then one a step, and catches up the moment it opens", () => {
+    const source = newFrames<{ now: number }>();
+    const { frames, gate } = gatedFrames(source);
+    const heard: number[] = [];
+    const stop = frames.subscribe(() => heard.push(frames.get()?.now ?? -1));
+    source.set({ now: 0 });
+    source.set({ now: 16 });
+    gate(100);
+    for (const now of [32, 48, 64, 100, 116, 205]) source.set({ now });
+    gate(null);
+    source.set({ now: 221 });
+    expect(heard).toEqual([0, 16, 32, 100, 205, 205, 221]);
+    stop();
+    source.set({ now: 237 });
+    expect(heard).toHaveLength(7);
+  });
+
+  test("a 30 fps step keeps one 60 fps frame in two, and a longer step keeps fewer", () => {
+    const source = newFrames<{ now: number }>();
+    const { frames, gate } = gatedFrames(source);
+    let heard = 0;
+    const stop = frames.subscribe(() => {
+      heard += 1;
+    });
+    gate(1000 / 30);
+    for (let n = 0; n < 60; n++) source.set({ now: 10_000 + n * (1000 / 60) });
+    expect(heard).toBeGreaterThanOrEqual(29);
+    expect(heard).toBeLessThanOrEqual(31);
+    heard = 0;
+    gate(100);
+    for (let n = 60; n < 120; n++) source.set({ now: 10_000 + n * (1000 / 60) });
+    expect(heard).toBeGreaterThanOrEqual(10);
+    expect(heard).toBeLessThanOrEqual(11);
+    stop();
   });
 });
