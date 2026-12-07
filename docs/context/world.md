@@ -403,8 +403,9 @@ _Avoid_: attack, skill (those are yours)
 
 **Out of reach**:
 A hawk in the air: from the moment it takes off, through circling you and its
-dive, until it lands. No attack or skill can hit it and it can't hurt you by
-touch. After a dive it sits on the ground for 3 s, in reach, then takes off
+dive, until it lands. No attack or skill aimed after it takes off can hit it,
+and it can't hurt you by touch. A swing aimed just before takeoff still lands
+(the room rewinds to when you aimed), but without the usual stun or push. After a dive it sits on the ground for 3 s, in reach, then takes off
 again.
 
 **Giant Snail**:

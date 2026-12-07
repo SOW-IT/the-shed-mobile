@@ -2160,13 +2160,13 @@ export const inMoveMark = (move: Pick<Move, "kind" | "from" | "to">, radius: num
 
 const hurtByMove = (field: Field, f: Fighter, m: Monster) => !(f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m));
 
-const trample = (field: Field, m: Monster, from: Spot, spec: MoveSpec, events: FieldEvent[]) => {
+const trample = (field: Field, m: Monster, from: Spot, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
   const trampled = m.trampled ?? [];
   m.trampled = trampled;
   for (const f of Object.values(field.fighters)) {
     if (trampled.includes(f.id) || !hurtByMove(field, f, m) || toSegment(f, from, m) > spec.radius) continue;
     trampled.push(f.id);
-    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, nearestOn(f, from, m, false), m.heading + Math.PI / 2);
+    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, nearestOn(f, move.from, move.to, false), m.heading + Math.PI / 2);
   }
 };
 
@@ -2179,7 +2179,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     const t = Math.min(1, (field.now - flyFrom) / spec.flightMs);
     m.x = move.from.x + (move.to.x - move.from.x) * t;
     m.z = move.from.z + (move.to.z - move.from.z) * t;
-    if (spec.kind === "charge") trample(field, m, was, spec, events);
+    if (spec.kind === "charge") trample(field, m, was, move, spec, events);
   }
   if (field.now < flyFrom + spec.flightMs) return;
   m.move = null;

@@ -185,6 +185,16 @@ describe("the bull charges", () => {
     expect(field.fighters.beside.z).toBeCloseTo(3, 0);
   });
 
+  test("whoever stands right at its horns as it sets off is thrown aside too, not along the lane", () => {
+    const m = monster("bull", { x: 0, z: 0 }, "close");
+    const field = fieldWith("highlands3", [{ id: "close", at: { x: 0.05, z: 0.6 } }], m);
+    const spec = moveOf("bull");
+    stepTo(field, START + STEP_MS + MOVE_WINDUP_MS + spec.flightMs + 600);
+    expect(field.fighters.close.hp).toBeLessThan(maxHp(LEVEL));
+    expect(Math.abs(field.fighters.close.x)).toBeGreaterThan(1);
+    expect(field.fighters.close.z).toBeCloseTo(0.6, 0);
+  });
+
   test("a fighter who steps out of the lane during the wind-up isn't hit", () => {
     const m = monster("bull", { x: 0, z: 0 }, "target");
     const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 2 } }], m);
