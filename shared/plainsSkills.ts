@@ -8,7 +8,7 @@ type SkillSpec = { name: string; blurb: string; cooldownMs: Levels; damage?: Lev
 export const SKILLS = {
   heavy: { name: "Heavy attack", blurb: "A bigger, slower swing that hits every monster in its wide arc and knocks them back further.", cooldownMs: [8000, 7000, 6000], damage: [1.2, 1.3, 1.4] },
   dash: { name: "Dash", blurb: "A quick burst of 3 units the way you're moving, or the way you face.", cooldownMs: [10000, 8000, 6000] },
-  pierce: { name: "Pierce", blurb: "Hold to charge, let go to lunge 4 units into the first monster in your way and knock it back hard.", cooldownMs: [12000, 11000, 10000], damage: [1.4, 1.6, 1.8] },
+  pierce: { name: "Pierce", blurb: "Hold to charge, let go to lunge up to 4 units into the first monster in your way and knock it back hard. A shorter hold lunges less far and hits softer, and nothing can hurt you mid-lunge.", cooldownMs: [12000, 11000, 10000], damage: [1.4, 1.6, 1.8] },
 } as const satisfies Record<string, SkillSpec>;
 
 export type SkillId = keyof typeof SKILLS;

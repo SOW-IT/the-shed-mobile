@@ -22,6 +22,7 @@ import {
   jobRadius,
   jobReach,
   jobSkillRow,
+  legacyGrowthHold,
   rainVolley,
   swingSpeedOf,
   walkMultiplier,
@@ -125,8 +126,12 @@ export const HEAVY_KNOCKBACK = HIT_KNOCKBACK * 1.5;
 export const DASH_DISTANCE = 2.5;
 export const DASH_MS = 300;
 export const PIERCE_CHARGE_MS = 600;
+export const PIERCE_MIN_HOLD_MS = 300;
+const PIERCE_SMALLEST = 0.4;
+const PIERCE_WEAKEST = 0.4;
 export const PIERCE_DISTANCE = 4;
 export const PIERCE_MS = 260;
+export const PIERCE_SAFE_LEEWAY_MS = 250;
 const PIERCE_WIDTH = 0.6;
 const PIERCE_STOP = 0.55;
 const PIERCE_KNOCKBACK = 1.2;
@@ -764,7 +769,7 @@ export type Fighter = {
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
 export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number };
-type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; at: number };
+type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; heldMs?: number; at: number };
 export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number };
 
 export type Push = { x: number; z: number; speed: number; left: number; wait: number };
@@ -950,7 +955,22 @@ export const castLasts = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillRo
 export const castRoots = (skill: CastSkill) => skill === "heavy" || skill === "twinclaw" || skill === "doubleshot" || skill === "cleave";
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || (isJobSkillId(skill) && skill !== "blink" && skill !== "dodge" && skill !== "ironwall");
 export const castKnockback = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
-export const chargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_CHARGE_MS);
+export const chargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
+const legacyChargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? chargeNeeds(skill) : PIERCE_CHARGE_MS);
+
+const fourPlaces = (n: number) => Math.round(n * 10000) / 10000;
+const pierceGrowth = (heldMs: number) => Math.min(1, Math.max(0, (heldMs - PIERCE_MIN_HOLD_MS) / (PIERCE_CHARGE_MS - PIERCE_MIN_HOLD_MS)));
+export const pierceCharge = (level: number, heldMs: number) => {
+  const grown = pierceGrowth(heldMs);
+  const scaled = (floor: number) => floor + (1 - floor) * grown;
+  return { reach: fourPlaces(PIERCE_DISTANCE * scaled(PIERCE_SMALLEST)), share: fourPlaces(damageShare("pierce", level) * scaled(PIERCE_WEAKEST)) };
+};
+export const pierceSafeMs = (heldMs: number) => (pierceCharge(1, heldMs).reach / PIERCE_DISTANCE) * PIERCE_MS + PIERCE_SAFE_LEEWAY_MS;
+
+export const chargeHeldMs = (skill: CastSkill, roomHeldMs: number, sentHeldMs: number | undefined) => {
+  if (sentHeldMs !== undefined) return Math.max(0, Math.min(sentHeldMs, roomHeldMs + CHARGE_SLACK_MS));
+  return isJobSkillId(skill) ? legacyGrowthHold(skill, roomHeldMs) : PIERCE_CHARGE_MS;
+};
 
 export const aimHeading = (aim: Spot | null, heading: number) => (aim && Math.hypot(aim.x, aim.z) > 1e-6 ? Math.atan2(aim.x, aim.z) : heading);
 
@@ -1263,9 +1283,10 @@ export const askDrink = (field: Field, id: string, potion: PotionId) => {
   if (f && !f.dead) f.drinking = potion;
 };
 
-export const askCast = (field: Field, id: string, skill: CastSkill, phase: CastPhase, aim: Spot | null, steered = false) => {
+export const askCast = (field: Field, id: string, skill: CastSkill, phase: CastPhase, aim: Spot | null, steered = false, heldMs?: number) => {
   const f = field.fighters[id];
-  if (f && !f.dead) f.asks = [...f.asks, { skill, phase, aim, steered, at: field.now }].slice(-CAST_ASKS);
+  const held = heldMs !== undefined && Number.isFinite(heldMs) ? { heldMs } : {};
+  if (f && !f.dead) f.asks = [...f.asks, { skill, phase, aim, steered, ...held, at: field.now }].slice(-CAST_ASKS);
 };
 
 export const setSkills = (field: Field, id: string, skills: Learned) => {
@@ -1643,7 +1664,7 @@ const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) =
   }
 };
 
-const beginCast = (field: Field, f: Fighter, ask: CastAsk & { skill: SkillId }, level: number, events: FieldEvent[]) => {
+const beginCast = (field: Field, f: Fighter, ask: CastAsk & { skill: SkillId }, level: number, held: number, events: FieldEvent[]) => {
   const at = field.now;
   if (ask.phase === "charge") {
     f.charging = at;
@@ -1671,12 +1692,14 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk & { skill: SkillId }, 
   f.charging = null;
   f.charged = null;
   const seen = seenBy(field, f);
-  const { target, distance } = pierceTarget(at, from, heading, seen);
+  const charged = pierceCharge(level, held);
+  const { target, distance } = pierceTarget(at, from, heading, seen, charged.reach);
   f.push = lungePush(heading, distance);
   f.lungedAt = at;
+  f.safe = { from: at, until: at + pierceSafeMs(held) };
   events.push({ kind: "cast", fighter: f.id, skill: "pierce", at, ...from, heading, to: pushEnd(from, f.push, field.map), target: target?.id ?? null });
   if (target) {
-    const { damage, crit } = weaponHit(f, target.real, "pierce", damageShare("pierce", level));
+    const { damage, crit } = weaponHit(f, target.real, "pierce", charged.share);
     strike(field, f, target.real, damage, knockFor(from, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)), events, "pierce", crit);
   }
 };
@@ -1685,7 +1708,12 @@ const chargedSkill = (f: Fighter) => (f.charging === null ? null : (f.charged ??
 
 const castOk = (f: Fighter, ask: CastAsk, now: number) => {
   const charge = isChargeSkill(ask.skill);
-  if (ask.phase === "release") return charge && f.charging !== null && chargedSkill(f) === ask.skill && now - f.charging >= chargeNeeds(ask.skill) - CHARGE_SLACK_MS;
+  if (ask.phase === "release") {
+    if (!charge || f.charging === null || chargedSkill(f) !== ask.skill) return false;
+    const sent = ask.heldMs;
+    const needs = sent === undefined ? legacyChargeNeeds(ask.skill) : chargeNeeds(ask.skill);
+    return now - f.charging >= needs - CHARGE_SLACK_MS && (sent === undefined || sent >= needs);
+  }
   if (charge !== (ask.phase === "charge")) return false;
   return now >= (f.readyAt[ask.skill] ?? 0) - CAST_SLACK_MS;
 };
@@ -1705,10 +1733,9 @@ const healAround = (field: Field, f: Fighter, at: Spot, radius: number, amount: 
   }
 };
 
-const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId, level: number, events: FieldEvent[]) => {
+const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId, level: number, held: number, events: FieldEvent[]) => {
   const at = field.now;
   const row = jobSkillRow(skill);
-  const held = ask.phase === "release" && f.charging !== null ? at - f.charging : 0;
   const from = { x: f.x, z: f.z };
   const seen = seenBy(field, f);
   const motion = jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, skill === "dodge" ? f.heading + Math.PI / 2 : f.heading), at, seen);
@@ -1881,9 +1908,10 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
       continue;
     }
     const skill = ask.skill;
-    if (!isJobSkillId(skill)) beginCast(field, f, { ...ask, skill }, level, events);
+    const held = ask.phase === "release" && f.charging !== null ? chargeHeldMs(skill, field.now - f.charging, ask.heldMs) : 0;
+    if (!isJobSkillId(skill)) beginCast(field, f, { ...ask, skill }, level, held, events);
     else if (ask.phase !== "charge") {
-      if (!beginJobCast(field, f, ask, skill, level, events)) events.push({ kind: "fizzle", fighter: f.id, skill });
+      if (!beginJobCast(field, f, ask, skill, level, held, events)) events.push({ kind: "fizzle", fighter: f.id, skill });
     } else {
       f.charging = field.now;
       f.charged = skill;
