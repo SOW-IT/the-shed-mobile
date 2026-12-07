@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { GATE_CONTEXT, isRabbit, loadCoverage, overrideFromLabels, plain } from "./lib/coderabbitCoverage.mjs";
-import { NOT_CODE, prNumberOf, removedRanges, renderReport, reviewSummary } from "./lib/reviewRetro.mjs";
+import { checksAtMerge, NOT_CODE, prNumberOf, removedRanges, renderReport, retrying, reviewSummary } from "./lib/reviewRetro.mjs";
 
 const usage = "usage: node scripts/review-retro.mjs [--since YYYY-MM-DD | --days N] [--out report.md] [--json data.json]";
 const arg = (name) => {
@@ -17,7 +17,7 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(days)) {
 }
 
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28 });
-const gh = (args) => run("gh", args);
+const gh = (args) => retrying(() => run("gh", args));
 const git = (...args) => run("git", ["-c", "core.quotepath=false", ...args]);
 const paged = (path, jq) => JSON.parse(gh(["api", "--paginate", path, "--jq", jq]).replace(/\]\s*\[/g, ","));
 const isReviewer = (login) => isRabbit(login) || /greptile/i.test(login ?? "");
@@ -81,7 +81,8 @@ for (const { number, title, mergeCommit, mergedAt, headRefOid: head, labels } of
     ? gh(["api", "--paginate", `repos/${owner}/${repo}/commits/${head}/statuses?per_page=100`, "--jq", `.[] | select(.context == "${GATE_CONTEXT}" and .created_at <= "${mergedAt}") | .state`]).split("\n")[0].trim() || null
     : null;
   const gate = { atMerge, covered: covered && { commit: covered.commit, how: covered.how, by: covered.by }, nearest, reviewedCommits: reviewedShas.length + greptileShas.length };
-  prs.push({ number, title, merge, head, review, size: { big: size.big, lines: size.lines, reasons: size.reasons }, gate, origins: originsOf(number, merge) });
+  const checks = checksAtMerge(paged(`repos/${owner}/${repo}/commits/${head}/check-runs?per_page=100`, "[.check_runs[] | {name, conclusion, started: .started_at, completed: .completed_at}]"), mergedAt);
+  prs.push({ number, title, merge, head, review, size: { big: size.big, lines: size.lines, reasons: size.reasons, headOnly: size.headOnly }, gate, checks, origins: originsOf(number, merge) });
 }
 process.stderr.write("\n");
 
