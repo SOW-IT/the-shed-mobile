@@ -1104,7 +1104,7 @@ Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's tim
 | --- | --- | --- | --- | --- |
 | Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 75% to 102% each, reach 4.5 (the Mage's basic reach); fizzles with no target |
 | Blink | Mage | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
-| Group Heal | Mage | charge | 19.5 s to 13.7 s (15 to 10.5) | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 20..47 HP; heals you and every other living player inside, never monsters |
+| Group Heal | Mage | charge | 19.5 s to 13.7 s (15 to 10.5) | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 25..52 HP for you and twice that, 50..104 HP, for every other living player inside (since 7 Dec 2026, was 20..47 for everyone); never monsters |
 | Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 70% to 88% each, reach 5.5 (the Archer's basic reach); fizzles with no target |
 | Roll Shot | Archer | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
 | Arrow Rain | Archer | charge | 18.2 s to 12.4 s (14 to 9.5) | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 40% to 54% a volley, at reach 5.5: the stick's direction while pushed, else the lock in reach, else facing (`rainSpot`) |
@@ -1554,6 +1554,24 @@ Daniel, 7 Dec: "make the top of the area maps not full of trees, but just a fenc
 - **The fence art** (`Fence.tsx`, `fenceLayout.ts`): a post and rail fence in the fields' flat style, wood with the ink outline, 21 posts 1.2 apart across the whole picture, two rails, a soft shadow along its foot. Plain views, about 25, drawn once in the world layer at `depthOf(FENCE_Z)` with the constant `originCamera`, so like the field picture it is never rebuilt while you walk (the #766 world layer slides it with everything else). Everyone standing at the top is drawn in front of it.
 - **Older apps** (2.16.x and 2.17.x before this): they keep their own map, with the trees along the top and the bound at -9.2, and draw no fence. The room is authoritative, so walking up stops them at -8 and their prediction is pulled back by the usual correction. Their far portal is drawn at z -8.0: standing on it they are 0.6 from the new gate, inside `PORTAL_REACH`, so it still takes them (tested). In the forests an older phone still predicts against its second-row trunks (z about -7.5), which the room no longer has, so near one it can be shown a little short of where the room has it until it walks away. No wire change, no capability gate, no Convex change; `OLD_APPS_SEE` is untouched (fields still show as the Garden to apps from before the Plains).
 - **Tests**: `shared/plainsFence.test.ts` (no spot above the fence in any map; walking, tapping the sky, knockback, Blink, Charge, Dodge and Dash all stop at `FIELD_TOP`; two minutes of monsters on every map never cross it; every portal, signpost, start and arrival reachable; an older app's far portal spot still takes you), `fenceLayout.test.ts` (posts across the picture, rails between foot and top, someone at the top drawn in front). The beginner replay in `plainsJobs.test.ts` pins its spawned snails at their new spots (spawns read the bound); the fighter's numbers are unchanged. Verify: `plains-top-fence` walks a Lv. 15 fighter (`FENCE_PERSON`) straight up in The Plains 1, The Forest 3 and The Beach 2 and checks they stop just in front of the fence, with no tree or monster above it, at 900x700 and 667x375.
+
+## Group Heal heals others double (7 Dec 2026, `feat/plains-heal-double`)
+
+Daniel, 7 Dec: "make heal by mage more for those around you, double for others and start at 25hp for lvl1". Read as: the Mage's own heal starts at 25 HP at rank 1 (was 20), and every other player inside the circle gets twice the Mage's amount.
+
+- **The table** (`JOB_SKILL_TABLE.groupheal.heal`, `[25, 3]`, was `[20, 3]`): `healCircle(rank, heldMs)` returns `amount` (the Mage) and `others` (`amount` times 2, `HEAL_OTHERS_TIMES`). The charge scaling is as it was: the shortest hold (0.3 s) heals 40%, rounded, before doubling.
+
+| Rank | Mage, short hold | Others, short hold | Mage, full hold | Others, full hold |
+| --- | --- | --- | --- | --- |
+| 1 | 10 | 20 | 25 | 50 |
+| 2 | 11 | 22 | 28 | 56 |
+| 5 | 15 | 30 | 37 | 74 |
+| 10 | 21 | 42 | 52 | 104 |
+
+- **The room** (`healAround` in `shared/plains.ts`) gives the caster `amount` and everyone else `others`, each still capped at their max HP; each gets its own `heal` event with what it really healed, so the floating numbers need no change.
+- **Copy**: the blurb says others get twice as much; the Skills and Moves cards read "Heals you 25 HP and others 50 HP in 2.5 units, 19.5 s cooldown" (`jobSkillNumbers`).
+- **Older apps** (2.16.x and 2.17.x before this): the room is authoritative, so their players are healed the new amounts and see the right floating numbers and HP bars. Their Skills and Moves cards still show their own table ("Heals up to 20 HP") until they update.
+- **Tests**: `shared/plainsJobSkills.test.ts` (self and others at rank 1 and 10, short and full hold, the cap), `shared/plainsPartialCharge.test.ts`, `shared/plainsRoom.test.ts` (a rank 2 heal of a second player over the wire: 28 and 56).
 
 ## Next agent: start here
 
