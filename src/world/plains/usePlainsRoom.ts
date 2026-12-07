@@ -24,6 +24,7 @@ import {
   lungeMs,
   lungePush,
   maxHp,
+  pierceCharge,
   pierceTarget,
   pushEnd,
   PIERCE_MS,
@@ -46,7 +47,7 @@ import {
 import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -313,7 +314,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (event.skill === "dodge") safeUntil = 0;
+          if (event.skill === "dodge" || event.skill === "pierce") safeUntil = 0;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
           if (!answered) awaiting.shift();
@@ -546,7 +547,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             kept = kept.filter((waiting) => waiting.skill !== skill);
             continue;
           }
-          const held = now - localCharge;
+          const held = Math.round(now - localCharge);
           charge(null, null);
           if (held < chargeNeeds(skill) || ask.phase === "drop") {
             put(ws0, { t: "skill", skill, phase: "cancel", ...timing(), at: Date.now() });
@@ -555,13 +556,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: true, ...(stab ? { moveMs: stab.moveMs } : {}) };
+          safeUntil = safeAfterRelease(skill, held, now, safeUntil);
           if (skill === "pierce" || skill === "twinstab") {
-            const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance);
+            const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters, pierceCharge(level, held).reach).distance);
             if (lunge) own = pushOwn(own, lunge);
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
             effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now }];
           }
-          put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...timing(), at: Date.now() });
+          put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), heldMs: held, ...timing(), at: Date.now() });
           continue;
         }
         const swingBusy = localSwing.at !== null && now < localSwing.at + hitAt;

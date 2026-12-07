@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, useReducedMotion, type SharedValue } from "react-native-reanimated";
-import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plains";
+import { PIERCE_CHARGE_MS, PORTAL_STAND_MS } from "@shared/plains";
 import { flatQuad } from "../Shapes";
 import { plains as colours } from "../palette";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -185,10 +185,9 @@ const AIM_HEAD_LENGTH = 0.7;
  * of Legends skillshot (Daniel, 4 Dec): it grows with the charge to the full
  * lunge, then stops and brightens. Only your own phone draws it.
  */
-export const PierceAim = ({ cam, at, heading, since, now, fullMs = PIERCE_CHARGE_MS, distance = PIERCE_DISTANCE }: { cam: PlainsCamera; at: Spot; heading: number; since: number; now: number; fullMs?: number; distance?: number }) => {
+export const PierceAim = ({ cam, at, heading, since, now, fullMs = PIERCE_CHARGE_MS, length }: { cam: PlainsCamera; at: Spot; heading: number; since: number; now: number; fullMs?: number; length: number }) => {
   const share = Math.min(1, Math.max(0, (now - since) / fullMs));
   const full = share >= 1;
-  const length = 0.4 + (distance - 0.4) * share;
   const dir = { x: Math.sin(heading), z: Math.cos(heading) };
   const side = { x: dir.z, z: -dir.x };
   const ground = (along: number, across: number) => cam.project([at.x + dir.x * along + side.x * across, 0.02, at.z + dir.z * along + side.z * across]);

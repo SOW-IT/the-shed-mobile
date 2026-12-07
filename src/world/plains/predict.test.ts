@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, GATE_SPOTS, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
+import { addFighter, advance, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
 import { dodgeSafeMs } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
+import { bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -395,4 +395,16 @@ describe("Dodge's bump-proof window on the phone", () => {
     expect(bumpProof({ skill: "dodge", at: 0 }, 0, 100)).toBe(false);
     expect(bumpProof(null, 0, 100)).toBe(false);
   });
+});
+
+test("a released Pierce keeps you bump-proof through its lunge and the leeway, the same window as the room's; other releases change nothing", () => {
+  const at = 10_000;
+  const full = safeAfterRelease("pierce", 600, at, 0);
+  expect(full).toBe(at + PIERCE_MS + PIERCE_SAFE_LEEWAY_MS);
+  expect(bumpProof(null, full, at + PIERCE_MS + 100)).toBe(true);
+  expect(bumpProof(null, full, full)).toBe(false);
+  expect(safeAfterRelease("pierce", 300, at, 0)).toBe(at + pierceSafeMs(300));
+  expect(safeAfterRelease("pierce", 300, at, at + 5000)).toBe(at + 5000);
+  expect(safeAfterRelease("twinstab", 350, at, 0)).toBe(0);
+  expect(safeAfterRelease("cleave", 1200, at, 0)).toBe(0);
 });
