@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.13] - 2026-12-08
+
+### Changed
+- feat(plains): quest coins cut to a third, quest EXP tapers from 60% of a bar at Lv. 1 toward 20% (#831)
+
 ## [2.17.12] - 2026-12-08
 
 ### Added
