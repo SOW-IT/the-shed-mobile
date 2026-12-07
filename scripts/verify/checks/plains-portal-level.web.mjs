@@ -17,6 +17,7 @@ const STEP_TIMEOUT_MS = 4000;
 const MAX_STEPS = 400;
 const LEVEL_TWO_PERSON = 9;
 const DEAD_ZONE_PX = 1.5;
+const TRAVEL_TRIES = 5;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(LEVEL_TWO_PERSON).email;
@@ -83,6 +84,26 @@ const walkOntoPortal = async (page, to) => {
   }
 };
 
+const minimapTitle = (page) => page.evaluate(() => document.querySelector('[data-testid="plains-minimap"]')?.lastElementChild?.textContent ?? null);
+
+// A monster's hit restarts the portal's count and can knock the fighter off it (on purpose, shared/plains.ts
+// hurtWith), so a snail on The Plains 1's portal could leave the fighter standing beside it until the check timed
+// out. Walk back on until the field changes.
+const travelThrough = async (page, to, title) => {
+  for (let tries = 0; tries < TRAVEL_TRIES; tries++) {
+    if ((await minimapTitle(page)) === title) return true;
+    if (!(await walkOntoPortal(page, to))) return (await minimapTitle(page)) === title;
+    await page.waitForFunction(
+      (want) => !document.querySelector('[data-testid="plains-portal-timer"]') || document.querySelector('[data-testid="plains-minimap"]')?.lastElementChild?.textContent === want,
+      title,
+      { timeout: TIMEOUT_MS },
+    );
+    // Between fields the minimap is gone: wait for the one we're on now.
+    await page.getByTestId("plains-minimap").waitFor({ state: "attached" });
+  }
+  return (await minimapTitle(page)) === title;
+};
+
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -112,6 +133,7 @@ try {
   await expect(page, `the portal warns "Your level is too low for this area" (got "${warning}")`, warning === "Your level is too low for this area");
   await page.screenshot({ path: `${OUT}/plains-portal-level-warning.png` });
 
+  await expect(page, "stood on the portal until it took the fighter to The Plains 2", travelThrough(page, "plains2", "The Plains 2"));
   await page.getByTestId("plains-minimap").getByText("The Plains 2", { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.screenshot({ path: `${OUT}/plains-portal-level-plains2.png` });
