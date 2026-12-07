@@ -23,6 +23,7 @@ import {
   REGION_TITLE_FONT,
   regionTitleBox,
   regionTitleScale,
+  regionTitlesShown,
   shortName,
   spotBoxes,
   stepCamera,
@@ -203,12 +204,14 @@ describe("the World map's marks as you zoom", () => {
     }
   });
 
-  test("region names never drop below the smallest readable size", () => {
+  test("region names never drop below the smallest readable size, and hide on a map zoomed out too far for them", () => {
     for (const scale of scales) expect(REGION_TITLE_FONT * regionTitleScale(scale), scale.toFixed(2)).toBeGreaterThanOrEqual(COMPACT_LABEL_SIZE);
+    expect(regionTitlesShown(MIN_SCALE)).toBe(false);
+    expect(regionTitlesShown(1)).toBe(true);
   });
 
-  test("at every zoom, no region's name covers a spot", () => {
-    for (const scale of scales) {
+  test("at every zoom where region names show, none covers a spot", () => {
+    for (const scale of scales.filter(regionTitlesShown)) {
       const camera = { scale, x: 0, y: 0 };
       for (const region of REGIONS) {
         const title = at(regionTitleBox(scale, region.title), onScreen(camera, { x: regionTitleX(region), y: (region.top ?? 0) + REGION_TITLE_DROP }));

@@ -7,7 +7,8 @@ type ZoomRange = { least: number; most: number };
 type Detail = "full" | "compact";
 export type Box = { left: number; right: number; top: number; bottom: number };
 
-export const MIN_SCALE = 0.6;
+export const MIN_SCALE = 0.5;
+export const REGION_TITLES_FROM = 0.6;
 export const MAX_SCALE = 2;
 export const ZOOM_STEP = 1.5;
 export const COMPACT_BELOW = 0.9;
@@ -120,6 +121,8 @@ export const touchBox = (scale: number, title: string): Box => {
 
 export const REGION_TITLE_TALL = 12;
 export const REGION_TITLE_FONT = 9;
+
+export const regionTitlesShown = (scale: number) => scale >= REGION_TITLES_FROM;
 
 export const regionTitleSpacing = (scale: number) => (detailAt(scale) === "compact" ? 0 : 0.6);
 

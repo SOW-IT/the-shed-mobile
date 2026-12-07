@@ -26,6 +26,7 @@ import {
   REGION_TITLE_TALL,
   regionTitleHalf,
   regionTitleSpacing,
+  regionTitlesShown,
   regionTitleScale,
   shortName,
   stepCamera,
@@ -184,7 +185,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
           <View ref={board} style={[styles.board, { width: window.width, height: window.height }]} testID="world-map-window">
             <View style={[styles.world, { left: camera.x, top: camera.y, width: WIDTH * scale, height: HEIGHT * scale }]} testID="world-map-board">
               <Image source={WORLD_MAP_ART} style={styles.art} resizeMode="stretch" accessibilityIgnoresInvertColors />
-              {REGIONS.map((region) => (
+              {(regionTitlesShown(scale) ? REGIONS : []).map((region) => (
                 <View key={region.title} pointerEvents="none" testID={`world-map-region-${region.ground ?? "plains"}`} style={[styles.fieldLabelWrap, sized.fieldLabelWrap, { width: 2 * regionTitleHalf(scale, region.title) * sized.titleM, left: regionTitleX(region) * scale - regionTitleHalf(scale, region.title) * sized.titleM, top: ((region.top ?? 0) + REGION_TITLE_DROP) * scale }]}>
                   <Text style={[styles.fieldLabel, sized.fieldLabel]}>
                     {region.title}
