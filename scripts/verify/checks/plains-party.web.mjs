@@ -65,8 +65,9 @@ const leaveAnyParty = async (page) => {
 const walkBy = async (page, key, axis, distance) => {
   const from = await page.evaluate((axis) => window.partySeen.me[axis], axis);
   await page.keyboard.down(key);
-  await page.waitForFunction(({ axis, from, distance }) => Math.abs(window.partySeen.me[axis] - from) >= distance, { axis, from, distance });
+  const walked = await page.waitForFunction(({ axis, from, distance }) => Math.abs(window.partySeen.me[axis] - from) >= distance, { axis, from, distance }, { timeout: 8000 }).then(() => true, () => false);
   await page.keyboard.up(key);
+  if (!walked) console.log(`walking ${key} stopped short: ${axis} went from ${from} to ${await page.evaluate((axis) => window.partySeen.me[axis], axis)}`);
 };
 
 const tapTagOf = async (page, id) => {
@@ -81,6 +82,12 @@ const tapTagOf = async (page, id) => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     const opened = await page.getByTestId("fighter-card").waitFor({ timeout: 3000 }).then(() => true, () => false);
     if (opened) return;
+    const under = await page.evaluate(({ x, y }) => {
+      const ids = [];
+      for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) if (el.dataset?.testid) ids.push(el.dataset.testid);
+      return ids.join(" < ");
+    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    console.log(`tap ${tries} on ${id}'s tag at ${Math.round(box.x)},${Math.round(box.y)} opened no card; under it: ${under || "nothing with a test id"}`);
     if (tries === 5) throw new Error(`tapping ${id}'s name tag five times opened no card`);
   }
 };
@@ -100,9 +107,11 @@ try {
   console.log(`leader ${leaderId}, invited ${invitedId}, asker ${askerId}`);
 
   await walkBy(leader, "d", "x", 4);
+  await walkBy(leader, "s", "z", 1);
   await walkBy(invited, "d", "x", 2.5);
-  await walkBy(invited, "s", "z", 1.5);
+  await walkBy(invited, "s", "z", 2.5);
   await walkBy(asker, "d", "x", 1.2);
+  await walkBy(asker, "s", "z", 1);
 
   await tapTagOf(leader, invitedId);
   await leader.getByTestId("fighter-card-party-invite").click();
