@@ -10,7 +10,7 @@
 /**
  * A changed file as GitHub's compare API lists it.
  * @typedef {{ filename: string, status: string, sha?: string, additions?: number, deletions?: number, changes?: number, patch?: string, previous_filename?: string }} ChangedFile
- * @typedef {{ big: boolean, lines: number, reasons: string[], overridden: boolean }} Size
+ * @typedef {{ big: boolean, lines: number, reasons: string[], overridden: boolean, headOnly: boolean }} Size
  */
 
 const BIG_LINES = 300;
@@ -34,8 +34,13 @@ const DEPLOY_CHAIN =
 
 export const isDeployChain = (path) => DEPLOY_CHAIN.test(path) && !TEST.test(path);
 
+const NETCODE = /^(src\/world\/plains\/usePlainsRoom\.ts|shared\/plains[^/]*\.ts|plains-server\/.+)$/;
+
+export const isPlainsNetcode = (path) => NETCODE.test(path) && !TEST.test(path);
+
 export const sensitiveReasons = (file) => {
   if (isDeployChain(file.filename)) return [`the deploy chain (${file.filename})`];
+  if (isPlainsNetcode(file.filename)) return [`the Plains netcode (${file.filename})`];
   return isAppCode(file.filename)
     ? AREAS.filter((area) => area.path.test(file.filename) || (area.patch && file.patch && area.patch.test(file.patch))).map(
         (area) => `${area.reason} (${file.filename})`,
@@ -52,12 +57,19 @@ const lineCount = (file) => file.changes ?? (file.additions ?? 0) + (file.deleti
  * @param {boolean | null} [override]
  * @returns {Size}
  */
-export const assessSize = (files, override = null) => {
+export const assessSize = (files, override = null, { revert = false } = {}) => {
   const lines = files.filter((f) => isAppCode(f.filename)).reduce((sum, f) => sum + lineCount(f), 0);
-  const reasons = [...(lines > BIG_LINES ? [`${lines} changed lines of app or Convex code (over ${BIG_LINES})`] : []), ...files.flatMap(sensitiveReasons)];
-  if (override !== null) return { big: override, lines, reasons: [override ? "--big" : "--not-big", ...reasons], overridden: true };
-  return { big: reasons.length > 0, lines, reasons, overridden: false };
+  const reasons = [
+    ...(revert ? ["a revert"] : []),
+    ...(lines > BIG_LINES ? [`${lines} changed lines of app or Convex code (over ${BIG_LINES})`] : []),
+    ...files.flatMap(sensitiveReasons),
+  ];
+  const headOnly = revert || files.some((f) => isPlainsNetcode(f.filename) || (f.previous_filename !== undefined && isPlainsNetcode(f.previous_filename)));
+  if (override !== null) return { big: override, lines, reasons: [override ? "--big" : "--not-big", ...reasons], overridden: true, headOnly: override && headOnly };
+  return { big: reasons.length > 0, lines, reasons, overridden: false, headOnly };
 };
+
+export const isRevert = (messages) => messages.some((message) => /^Revert "|This reverts commit [0-9a-f]{7,40}/m.test(message));
 
 /**
  * What the PR does to app and Convex code: each such file's path, status
