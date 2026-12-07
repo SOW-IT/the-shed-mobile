@@ -692,18 +692,20 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         );
       })}
       <GestureDetector gesture={attack}>
-        <View
-          style={[styles.attack, { right: rightEdge, bottom: ATTACK_BOTTOM + insets.bottom }, offKey === ATTACK_KEY ? styles.cancelling : null]}
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel="Attack"
-          onAccessibilityTap={() => {
-            setAttack(true);
-            setTimeout(() => setAttack(false), swingMs(myJob));
-          }}
-          testID="plains-attack"
-        >
-          <Ionicons name="flash" size={34} color={hud.card} />
+        <View style={[styles.attack, { right: rightEdge, bottom: ATTACK_BOTTOM + insets.bottom }]}>
+          <View
+            style={[styles.buttonFace, styles.attackFace, offKey === ATTACK_KEY ? styles.cancelling : null]}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel="Attack"
+            onAccessibilityTap={() => {
+              setAttack(true);
+              setTimeout(() => setAttack(false), swingMs(myJob));
+            }}
+            testID="plains-attack"
+          >
+            <Ionicons name="flash" size={34} color={hud.card} />
+          </View>
         </View>
       </GestureDetector>
 
@@ -972,25 +974,27 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onA
   const { flash, fade } = useReadyFlash(state.cooling, state.rejoins, still);
   return (
     <GestureDetector gesture={gesture}>
-      <View
-        style={box}
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={skill ? `${castName(skill)}, ${state.cooling ? "cooling down" : "ready"}` : "Empty skill slot"}
-        accessibilityHint={skill && isChargeSkill(skill) ? "Activate to start charging, and again to let go" : undefined}
-        onAccessibilityTap={onAccessibilityTap}
-        testID={`plains-skill-${spotKey}`}
-      >
-        {skill ? <ReadyHalo flash={flash} still={still} /> : null}
-        <View style={[styles.skillRing, state.cooling ? styles.skillRingCooling : null, held ? styles.skillRingHeld : null, off ? styles.cancelling : null]}>
-          {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
-          {skill ? (
-            <ReadyIcon flash={flash} fade={fade} still={still}>
-              <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} />
-            </ReadyIcon>
-          ) : null}
-          {skill ? <ReadyBorder flash={flash} still={still} /> : null}
-          {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+      <View style={box}>
+        <View
+          style={styles.buttonFace}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={skill ? `${castName(skill)}, ${state.cooling ? "cooling down" : "ready"}` : "Empty skill slot"}
+          accessibilityHint={skill && isChargeSkill(skill) ? "Activate to start charging, and again to let go" : undefined}
+          onAccessibilityTap={onAccessibilityTap}
+          testID={`plains-skill-${spotKey}`}
+        >
+          {skill ? <ReadyHalo flash={flash} still={still} /> : null}
+          <View style={[styles.skillRing, state.cooling ? styles.skillRingCooling : null, held ? styles.skillRingHeld : null, off ? styles.cancelling : null]}>
+            {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
+            {skill ? (
+              <ReadyIcon flash={flash} fade={fade} still={still}>
+                <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} />
+              </ReadyIcon>
+            ) : null}
+            {skill ? <ReadyBorder flash={flash} still={still} /> : null}
+            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+          </View>
         </View>
       </View>
     </GestureDetector>
@@ -2098,6 +2102,8 @@ const styles = StyleSheet.create({
   skillRing: { width: SKILL_RING_SIZE, height: SKILL_RING_SIZE, borderRadius: SKILL_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingCooling: { borderColor: colours.well },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
+  buttonFace: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
+  attackFace: { borderRadius: ATTACK_SIZE / 2 },
   cancelling: { backgroundColor: colours.cancelFill, borderColor: colours.cancelRim, borderWidth: 2.5 },
   skillKey: { color: hud.card, fontSize: 15, fontWeight: "800", opacity: 0.85 },
   tracker: { position: "absolute", gap: 6, padding: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, minWidth: 160 },
