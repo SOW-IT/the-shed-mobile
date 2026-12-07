@@ -65,18 +65,18 @@ describe("learned skills", () => {
 describe("skill numbers", () => {
   test("Daniel's numbers (rounds 9 and 10, 4 Dec 2026)", () => {
     expect([1, 2, 3].map((level) => damageShare("heavy", level))).toEqual([1.2, 1.3, 1.4]);
-    expect([1, 2, 3].map((level) => cooldownOf("heavy", level))).toEqual([8000, 7000, 6000]);
-    expect([1, 2, 3].map((level) => cooldownOf("dash", level))).toEqual([10000, 8000, 6000]);
+    expect([1, 2, 3].map((level) => cooldownOf("heavy", level))).toEqual([10400, 9100, 7800]);
+    expect([1, 2, 3].map((level) => cooldownOf("dash", level))).toEqual([13000, 10400, 7800]);
     expect([1, 2, 3].map((level) => damageShare("pierce", level))).toEqual([1.4, 1.6, 1.8]);
-    expect([1, 2, 3].map((level) => cooldownOf("pierce", level))).toEqual([12000, 11000, 10000]);
+    expect([1, 2, 3].map((level) => cooldownOf("pierce", level))).toEqual([15600, 14300, 13000]);
     expect(damageShare("dash", 2)).toBe(0);
-    expect(cooldownOf("dash", 0)).toBe(10000);
-    expect(cooldownOf("dash", 7)).toBe(6000);
+    expect(cooldownOf("dash", 0)).toBe(13000);
+    expect(cooldownOf("dash", 7)).toBe(7800);
   });
 
   test("each level's numbers read as a line", () => {
-    expect(skillNumbers("heavy", 2)).toBe("130% damage, 7 s cooldown");
-    expect(skillNumbers("dash", 1)).toBe("3 units, 10 s cooldown");
-    expect(skillNumbers("pierce", 3)).toBe("180% damage, 10 s cooldown");
+    expect(skillNumbers("heavy", 2)).toBe("130% damage, 9.1 s cooldown");
+    expect(skillNumbers("dash", 1)).toBe("3 units, 13 s cooldown");
+    expect(skillNumbers("pierce", 3)).toBe("180% damage, 13 s cooldown");
   });
 });

@@ -87,6 +87,8 @@ import {
   HIT_STOP_MS,
   HIT_KNOCKBACK,
   knockFor,
+  knockScale,
+  scaledPush,
   MAX_LEAD_MS,
   MAX_REWIND_MS,
   reportTouch,
@@ -336,7 +338,7 @@ describe("fighting", () => {
   test("holding attack swings every 0.6 s, kills a green snail and gives 4 EXP", () => {
     const field = fieldWith();
     const me = field.fighters.me;
-    const snail = only(field, { x: 0, z: 1 });
+    const snail = only(field, { x: 0, z: 0.8 });
     me.input.attack = true;
     const swings = run(field, 2 * SWING_MS);
     expect(ofKind(swings, "hit").map((hit) => hit.by)).toEqual(["me", "me"]);
@@ -895,11 +897,12 @@ describe("lag", () => {
     run(field, HIT_AT_MS + STEP_MS);
     expect(snail.hitAt).toBe(field.now);
     me.input.attack = false;
+    const push = HIT_KNOCKBACK * knockScale(me.level, "green-snail", MONSTERS["green-snail"].hp - snail.hp);
     expect(snail.z).toBe(1);
     run(field, STEP_MS);
-    expect(snail.z - 1).toBeCloseTo((HIT_KNOCKBACK * (2 * STEP_MS - HIT_STOP_MS)) / KNOCK_MS, 5);
+    expect(snail.z - 1).toBeCloseTo((push * (2 * STEP_MS - HIT_STOP_MS)) / KNOCK_MS, 5);
     run(field, KNOCK_MS);
-    expect(snail.z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
+    expect(snail.z).toBeCloseTo(1 + push, 5);
   });
 
   test("one slide step waits out the hit-stop before moving", () => {
@@ -1614,5 +1617,53 @@ describe("locked facing holds through the swing after a kill", () => {
     run(field, PIERCE_MS);
     expect(me.cast).toBeNull();
     expect(me.heading).toBeCloseTo(-Math.PI / 2, 2);
+  });
+});
+
+describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
+  const hp = MONSTERS["green-snail"].hp;
+
+  test("a bigger share of the monster's HP pushes it further", () => {
+    expect(knockScale(1, "green-snail", hp * 0.1)).toBeLessThan(knockScale(1, "green-snail", hp * 0.2));
+    expect(knockScale(1, "green-snail", hp * 0.2)).toBeLessThan(knockScale(1, "green-snail", hp * 0.3));
+  });
+
+  test("a higher-level fighter pushes further", () => {
+    expect(knockScale(5, "green-snail", hp * 0.2)).toBeLessThan(knockScale(9, "green-snail", hp * 0.2));
+  });
+
+  test("a monster above your level is pushed less than one at your level", () => {
+    const level = MONSTERS.stump.level;
+    expect(knockScale(level - 2, "stump", MONSTERS.stump.hp * 0.2)).toBeLessThan(knockScale(level, "stump", MONSTERS.stump.hp * 0.2));
+    expect(knockScale(level, "stump", MONSTERS.stump.hp * 0.2)).toBeLessThan(knockScale(level + 2, "stump", MONSTERS.stump.hp * 0.2));
+  });
+
+  test("the factor is clamped: half to one and a half by damage, 0.4 to 1.4 by level", () => {
+    expect(knockScale(1, "green-snail", 0)).toBeCloseTo(0.5, 9);
+    expect(knockScale(1, "green-snail", hp * 100)).toBeCloseTo(1.5, 9);
+    expect(knockScale(1, "green-snail", hp * 0.2)).toBeCloseTo(1.1, 9);
+    expect(knockScale(100, "green-snail", 0)).toBeCloseTo(0.5 * 1.4, 9);
+    expect(knockScale(100, "green-snail", hp * 100)).toBeCloseTo(1.5 * 1.4, 9);
+    expect(knockScale(1, "lobster", MONSTERS.lobster.hp * 100)).toBeCloseTo(1.5 * 0.4, 9);
+  });
+
+  test("scaledPush stretches the distance and the speed together, so the slide still takes KNOCK_MS", () => {
+    const aimed = knockFor({ x: 0, z: 0 }, { x: 0, z: 1 }, 0, 1, 50);
+    const scaled = scaledPush(aimed, 1.5);
+    expect(scaled.left).toBeCloseTo(1.5, 9);
+    expect(scaled.speed).toBeCloseTo(aimed.speed * 1.5, 9);
+    expect(scaled.wait).toBe(aimed.wait);
+    expect(scaled.left / scaled.speed).toBeCloseTo(aimed.left / aimed.speed, 9);
+  });
+
+  test("the push the room gives a hit monster is the push the phone predicts", () => {
+    const field = fieldWith();
+    const me = field.fighters.me;
+    const snail = only(field, { x: 0, z: 0.8 });
+    me.input.attack = true;
+    const [hit] = ofKind(run(field, HIT_AT_MS + STEP_MS), "hit");
+    const predicted = scaledPush(knockFor({ x: me.x, z: me.z }, { x: 0, z: 0.8 }, me.heading, HIT_KNOCKBACK, HIT_STOP_MS), knockScale(me.level, "green-snail", hit.damage));
+    expect(snail.push?.left).toBeCloseTo(predicted.left, 9);
+    expect(snail.push?.speed).toBeCloseTo(predicted.speed, 9);
   });
 });
