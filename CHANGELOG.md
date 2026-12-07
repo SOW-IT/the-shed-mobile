@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.7] - 2026-12-07
+
+### Changed
+- feat(plains): Mage and Archer basic attacks a little faster (#824)
+
 ## [2.17.6] - 2026-12-07
 
 ### Fixed
