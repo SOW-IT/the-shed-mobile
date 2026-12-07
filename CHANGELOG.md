@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.6] - 2026-12-07
+
+### Fixed
+- **The iPhone app no longer closes when you attach a receipt.** Since the 2 December app release, picking a receipt photo or file to attach to a reimbursement closed the app on iPhone, so no receipt could be sent. Changing your profile photo did the same. Both upload again.
+
 ## [2.17.5] - 2026-12-07
 
 ### Added
