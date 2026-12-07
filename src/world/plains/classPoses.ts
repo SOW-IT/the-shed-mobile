@@ -1,5 +1,5 @@
 import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs } from "../../../shared/plains";
-import { isJobSkillId, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { chargeGrowth, isJobSkillId, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -181,7 +181,7 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
     if (cast) return cast;
   }
   if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "arrowrain") {
-    const share = clamp01((now - fighter.charging) / (jobSkillRow("arrowrain").fullMs ?? 1));
+    const share = chargeGrowth("arrowrain", now - fighter.charging);
     return { kind: "bow", bow: { raise: ease(clamp01((now - fighter.charging) / BOW_RAISE_MS)), draw: share, nocked: true, sky: true } };
   }
   const at = fighter.swingAt;

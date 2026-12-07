@@ -1175,6 +1175,27 @@ describe("the map room", () => {
     expect(spotOf("old")).toEqual({ x: 3, z: 0 });
   });
 
+  test("a Pierce release carries the phone's hold: a short one lunges less far; a phone that sends none still needs the full charge", async () => {
+    const { room, join, step, to, field } = setup({
+      joined: (id) => ({ name: `Pierce ${id}`, look: LOOK, level: 5, exp: 0, batch: 0, spoils: {}, skills: [{ id: "pierce", level: 1 }] }),
+    });
+    await join("new", "new", CLASS_MIN_APP_VERSION);
+    await join("old", "old", CLASS_MIN_APP_VERSION);
+    Object.assign(field().fighters.new, { x: 0, z: 0, heading: 0 });
+    Object.assign(field().fighters.old, { x: 0, z: -6, heading: 0 });
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    for (const id of ["new", "old"]) await room.message(id, JSON.stringify({ t: "skill", skill: "pierce", phase: "charge" }));
+    step(400 / STEP_MS);
+    await room.message("new", JSON.stringify({ t: "skill", skill: "pierce", phase: "release", aim: { x: 1, z: 0 }, heldMs: 450 }));
+    await room.message("old", JSON.stringify({ t: "skill", skill: "pierce", phase: "release", aim: { x: 1, z: 0 } }));
+    step(1);
+    const events = to("new").flatMap((m) => (m.t === "state" ? m.events : []));
+    const cast = events.find((e) => e.kind === "cast" && e.fighter === "new");
+    expect(cast?.kind === "cast" ? cast.to?.x : undefined).toBeCloseTo(2.8, 5);
+    expect(events.some((e) => e.kind === "fizzle" && e.fighter === "old")).toBe(true);
+  });
+
   test("a phone older than classes sees an archer's arrow with no target as a plain miss, and no loosed shots", () => {
     const miss = { kind: "miss" as const, fighter: "a", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
     const shot = { kind: "shot" as const, fighter: "a", skill: "doubleshot" as const, from: { x: 0, z: 0 }, to: { x: 6.5, z: 0 } };
