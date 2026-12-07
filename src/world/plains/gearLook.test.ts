@@ -6,8 +6,13 @@ import { gearColour, gearedLook, weaponLook } from "./gearLook";
 const LOOK = { ...randomLook(() => 0.5), hat: 4 };
 
 describe("gear as drawn in a map", () => {
-  test("no armour leaves the look alone", () => {
+  test("no armour leaves the look alone, the same object, so a memo keyed on it holds", () => {
     expect(gearedLook(LOOK, BARE)).toEqual({ look: LOOK });
+    expect(gearedLook(LOOK, BARE).look).toBe(LOOK);
+  });
+
+  test("a weapon's look is one object per weapon, so the drawn weapon's memo holds from frame to frame", () => {
+    expect(weaponLook("iron-sword")).toBe(weaponLook("iron-sword"));
   });
 
   test("a helmet replaces the hat, in its metal", () => {

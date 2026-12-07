@@ -1443,6 +1443,15 @@ What letting go early did before: Pierce cancelled below 0.6 s (its full charge)
 - **Twin Stab and Dodge** are unchanged: Twin Stab keeps its own 260 ms lunge shield (`piercing`, `lungingAt`), and Dodge its `safe` window by rank. A classed fighter can't cast beginner skills (`castLevelOf`), so the shared `safe` window never holds both.
 - Tests: `shared/plainsPartialCharge.test.ts` (scaling and thresholds per skill, the sent and capped hold, old phones, damage-free lunge and leeway against an edge snail, a late report and a coconut, damage after the leeway, Twin Stab untouched); `predict.test.ts` and `thrust.test.ts` for the phone's window and aim. The web check `plains-pierce-charge` signs in as sweep person 42 (a fresh beginner), learns Pierce if needed, turns to a way no snail blocks, holds Q for 0.7 s (a full 4-unit lunge) and then about 0.36 s the other way back, and checks the brief lunge is as long as its hold gives (about 2.2 units) and that the room leaves you where the phone's lunge ended both times.
 
+## Room deltas, the lead and the battery saver's field (7 Dec 2026, `perf/plains-room-deltas`)
+
+From the retro on #796 to #805 (`docs/retros/2026-12-07-plains-prs-796-805.md`).
+
+- **Changes only on the wire.** A phone that says `delta: true` in its hello gets each state's fighters and monsters as the fields that changed since the last state it was sent, with `-` naming fields an entity lost (`shared/plainsDelta.ts`); profile fields (`name`, `look`, `gear`, `job`) pass through as before. States like that carry `d: 1`; the phone rebuilds them (`roomWire.ts`). A new socket starts whole. Older apps never ask and keep getting whole states. A send that throws closes that socket with 1011 and drops the player once the step is done (`sendOrDrop`), so the phone reconnects whole rather than running a state behind.
+- **The lead.** The phone asks the room to land a swing `lead` early: the 4th fastest of its last five round trips plus two steps (`leadOf`, `earlyHits.ts`), never more than its rewind and never more than `MAX_LEAD_MS`. Its own Fan of Knives and Cleave hits wait for the skill's first hit frame (`firstHitMs`), as the Heavy attack's do; lunges keep their own hold.
+- **The field under the battery saver.** With the World's Motion setting on "saver", or on "auto" with the system's Reduce Motion on, the field is drawn at most 30 times a second (`SAVER_FRAMES`), and the clouds, plant sway, butterflies and the signpost's mark hold still; the birds aren't drawn. Monsters, players and hits still animate. Daniel, 7 Dec 2026, asked whether players who only turned on Reduce Motion should get this: "keep it".
+- **Cheaper fighters.** A fighter's worn and weapon looks are the same objects frame to frame (`gearedLook` memoised, `weaponLook` cached), and a fighter only blinking after a hit redraws once a blink, 10 times a second (`artClock.ts`).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
