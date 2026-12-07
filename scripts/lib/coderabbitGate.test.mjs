@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIX_TAIL_LINES, assessSize, codeFingerprint, coveringReview, isAppCode, isDeployChain, nearestReview, reviewedCommits, sensitiveReasons, skipReason, tailSince } from "./coderabbitGate.mjs";
+import { FIX_TAIL_LINES, assessSize, codeFingerprint, coveringReview, isAppCode, isDeployChain, isPlainsNetcode, isRevert, nearestReview, reviewedCommits, sensitiveReasons, skipReason, tailSince } from "./coderabbitGate.mjs";
 
 const file = (filename, changes = 10, extra = {}) => ({ filename, status: "modified", sha: `blob-${filename}`, changes, ...extra });
 
@@ -79,9 +79,33 @@ describe("sensitiveReasons", () => {
 });
 
 describe("assessSize", () => {
+  it("any change to the Plains netcode, however small, needs a review of the head", () => {
+    for (const path of ["src/world/plains/usePlainsRoom.ts", "shared/plains.ts", "shared/plainsRoom.ts", "plains-server/src/index.ts"]) {
+      const size = assessSize([file(path, 2)]);
+      expect(size.big).toBe(true);
+      expect(size.headOnly).toBe(true);
+      expect(size.reasons).toEqual([`the Plains netcode (${path})`]);
+    }
+    expect(isPlainsNetcode("shared/plainsRoom.test.ts")).toBe(false);
+    expect(isPlainsNetcode("src/world/plains/PlainsView.tsx")).toBe(false);
+    expect(assessSize([file("src/world/plains/PlainsView.tsx", 2)]).headOnly).toBe(false);
+  });
+
+  it("a revert of any size needs a review of the head", () => {
+    const size = assessSize([file("src/app/index.tsx", 3)], null, { revert: true });
+    expect(size).toEqual({ big: true, lines: 3, reasons: ["a revert"], overridden: false, headOnly: true });
+    expect(assessSize([file("src/world/plains/usePlainsRoom.ts", 3)], false).headOnly).toBe(false);
+  });
+
+  it("knows a revert by GitHub's revert title or git's revert line", () => {
+    expect(isRevert(['Revert "feat(plains): server-first hits (#802)"\n\nThis reverts commit cc9b1585.'])).toBe(true);
+    expect(isRevert(["fix(plains): undo the guess\n\nThis reverts commit cc9b15856f0e2c1b.\n"])).toBe(true);
+    expect(isRevert(["fix(plains): revert the knockback to 0.5", "docs: Reverts are verified like new code"])).toBe(false);
+  });
+
   it("a small or tooling PR is not big", () => {
     const size = assessSize([file("src/app/index.tsx", 120), file("scripts/verify.mjs", 900), file("convex/events.test.ts", 500)]);
-    expect(size).toEqual({ big: false, lines: 120, reasons: [], overridden: false });
+    expect(size).toEqual({ big: false, lines: 120, reasons: [], overridden: false, headOnly: false });
   });
 
   it("more than 300 lines of app or Convex code is big", () => {
@@ -98,12 +122,21 @@ describe("assessSize", () => {
     expect(assessSize([file("src/lib/b.ts", 0, { status: "renamed", previous_filename: "src/lib/a.ts" })]).lines).toBe(0);
   });
 
+  it("a rename out of the Plains netcode is still a netcode change, however few lines move", () => {
+    const moved = assessSize([file("docs/old/usePlainsRoom.ts", 0, { status: "renamed", previous_filename: "src/world/plains/usePlainsRoom.ts" })]);
+    expect(moved.big).toBe(true);
+    expect(moved.headOnly).toBe(true);
+    expect(moved.reasons.join(" ")).toContain("src/world/plains/usePlainsRoom.ts");
+    expect(assessSize([file("tools/plainsRoom.ts", 120, { status: "renamed", previous_filename: "shared/plainsRoom.ts" })]).lines).toBe(120);
+    expect(assessSize([file("docs/old/usePlainsRoom.ts", 0, { status: "renamed", previous_filename: "src/world/plains/usePlainsRoom.ts" })], false).big).toBe(false);
+  });
+
   it("falls back to additions plus deletions", () => {
     expect(assessSize([{ filename: "src/a.ts", status: "modified", additions: 250, deletions: 60 }]).big).toBe(true);
   });
 
   it("a one-line schema change is big", () => {
-    expect(assessSize([file("convex/schema.ts", 1)])).toEqual({ big: true, lines: 1, reasons: ["the Convex schema (convex/schema.ts)"], overridden: false });
+    expect(assessSize([file("convex/schema.ts", 1)])).toEqual({ big: true, lines: 1, reasons: ["the Convex schema (convex/schema.ts)"], overridden: false, headOnly: false });
   });
 
   it("--big and --not-big override the path rules", () => {

@@ -6,6 +6,14 @@ Decisions with lasting weight: [ADR 0024](../adr/0024-plains-live-map-on-durable
 
 ## Daniel's words
 
+When Daniel reverses a rule, write the current rule first, in the present
+tense, and move the old quote to a dated history line under it, so an agent
+skimming the file doesn't take a superseded quote as the rule. A revert keeps
+the measurements behind the decision it undoes, so the next call is cheap. A
+PR that changes a choice he has already reversed (knockback timing went
+room first, phone first in #788, room first again in #805) says so in its
+body.
+
 **3 Dec 2026, 4:20pm** (the ask):
 
 > i want a new subagent to work on a new feature in the app where if i go through a portal (replace The Beach) with The Plains
@@ -541,7 +549,7 @@ After round 5 the draw loop still called `setView` 60 times a second on the hook
 - A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
 - The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
 
-**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain).
+**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain). `node scripts/plains-perf.mjs stack --port <first> --web` starts a throwaway local backend, room and production export, and `node scripts/plains-perf.mjs web --base <url>` measures it (the retro of 7 Dec 2026 first measured the dev build and read no gain where there was one).
 
 | | Before (#765) | After |
 | --- | --- | --- |
@@ -1009,6 +1017,7 @@ Reproduced against the dev room (`plains1`) with a script on the app's own proto
   - after 5 s with nothing (`LINK_QUIET_MS`, was 8 s) the phone drops the socket at once and rejoins.
 - **A rejoin got a new field.** When the last phone's socket dropped, the room threw its field away; the rejoin made new snails on full HP under the same ids 1 to 8, and put you back at the gate. That was the snail that "regains some health back": no snail heals in the room (no rule heals one; a snail that gives up the chase keeps its HP). Now a socket that drops without a leave keeps the field going and your place for 30 s (`KEEP_LOST_MS`); a phone that reconnects says `back: true` and stands where it stood, among the same snails with the same HP. Leaving on purpose (portal, menu, background) still forgets you at once, and an empty room still sleeps after those 30 s.
 - **Hits are shown on the room's word.** A swing's knockback and flash used to play at the phone's own impact frame, and were taken back if the room disagreed, so a swing the room never made looked like a hit. Now they play when the room's hit arrives. The room lands a swing early by your lag (`lead`), so the word is normally here by the impact frame: on the dev room, 9 of 9 swings reacted on the impact frame itself. Over 300 ms of round trip (`MAX_LEAD_MS`) the hit shows that much later. Heavy attack and Pierce are the same. #788 (2.16.5) made the phone knock back first again on 6 Dec; that was reverted on 7 Dec 2026 (Daniel: "revert 2.16.5 again, show on server first"), so every class's swing, Heavy attack, arrow and Pierce wait for the room's hit again. The room keeps `basicTargets` for picking a basic attack's targets.
+  - *History, 6 Dec 2026 (#788, since reverted):* phone-first knockback was measured with `plainsLag` (150 ms ±50 of lag each way, 4% of messages 300 ms later still) on the web app against a local room, 2 minutes per class. With #786's arrow and Pierce timing, 1 guess in 272 was taken back with lag and 0 in 363 without. Wrong guesses weren't clustered at the edge of reach. Rerun that harness before flipping this choice again.
 - **Ruled out**: the room's tick falling behind (3,800 states over about 6 minutes on the dev room, never more than 100 ms apart), and lost taps being refused (a refused swing still sends a `miss`; a lost tap sent nothing at all: the room never started it).
 
 Measured with the web app, before (main's code) and after (this branch), each against the same room code run locally (the dev room only takes `main`), with a 3 s stall in both directions:

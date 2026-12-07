@@ -1,4 +1,4 @@
-import { FIX_TAIL_LINES, assessSize, coveringReview, nearestReview, reviewedCommits } from "./coderabbitGate.mjs";
+import { FIX_TAIL_LINES, assessSize, coveringReview, isRevert, nearestReview, reviewedCommits } from "./coderabbitGate.mjs";
 
 /** The commit status the Review gate workflow posts on every PR head. */
 export const GATE_CONTEXT = "CodeRabbit review (big PRs)";
@@ -64,7 +64,8 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
   const greptileShas = greptileCommits({ reviews, comments });
   const reviewer = (sha) => (reviewedShas.includes(sha) ? "CodeRabbit" : "Greptile");
   const headFiles = paged(`repos/${owner}/${repo}/pulls/${number}/files?per_page=100`, `[.[] | ${FILE_FIELDS}]`);
-  const size = assessSize(headFiles, override);
+  const messages = paged(`repos/${owner}/${repo}/pulls/${number}/commits?per_page=100`, "[.[] | .commit.message]");
+  const size = assessSize(headFiles, override, { revert: isRevert(messages) });
   const filesAt = (sha) => {
     try {
       return JSON.parse(gh(["api", `repos/${owner}/${repo}/compare/${base}...${sha}`, "--jq", `[.files[] | ${FILE_FIELDS}]`]));
@@ -78,7 +79,8 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
         .filter((sha, i) => sha === head || i < 10)
         .map((sha) => ({ sha, files: sha === head ? headFiles : filesAt(sha) }))
     : [];
-  const found = size.big ? coveringReview({ head, headFiles, reviewed }) : null;
+  const anyFound = size.big ? coveringReview({ head, headFiles, reviewed }) : null;
+  const found = size.headOnly && anyFound?.how !== "reviewed head" ? null : anyFound;
   const covered = found && { ...found, by: reviewer(found.commit) };
   // What an uncovered head has changed since its nearest review, for the status and the retro.
   const near = size.big && !covered ? nearestReview({ headFiles, reviewed }) : null;
@@ -110,6 +112,7 @@ export const gateStatus = ({ size, covered, nearest = null }) => {
     return { state: "success", description: clip(`Big PR, covered by ${by}'s review of ${covered.commit.slice(0, 7)} (${covered.lines} lines changed since, nothing sensitive)`) };
   }
   if (covered) return { state: "success", description: clip(`Big PR, covered by ${by}'s review of ${covered.commit.slice(0, 7)} (same app and Convex changes)`) };
+  if (size.headOnly && nearest) return { state: "pending", description: clip(`Needs a review of this head, not ${nearest.commit.slice(0, 7)}: ${why}`) };
   if (nearest) return { state: "pending", description: clip(`Big PR, needs a new review: ${tailReason(nearest)}`) };
   return { state: "pending", description: clip(`Big PR, waiting for a CodeRabbit or Greptile review of this head (${why})`) };
 };

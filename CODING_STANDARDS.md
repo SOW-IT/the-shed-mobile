@@ -41,6 +41,14 @@ checks:
   can take seconds (#732, #692).
 - Pin what varies: the clock (`page.clock`, `pauseClock`), a random deal, the
   starting position. A check that passes on some deals tests some deals (#680).
+- A check in a live room (the Plains) starts on the map it tests and stays
+  off portal pads unless portals are the feature: monsters push players, and
+  a player who stands on a pad is moved to another map. Park every extra
+  player well away from the pads. Don't assert on what another player or a
+  monster can change, such as where a monster stands or the pixels behind a
+  see-through card; compare those with `imageDiff`'s tolerance (#802's check
+  walked three portals and flaked; #800's watcher idled by the Garden portal
+  and snails knocked it through, failing #798).
 - Assert what a step's label claims. A step called "skia" checks that Skia
   drew it (#704).
 
