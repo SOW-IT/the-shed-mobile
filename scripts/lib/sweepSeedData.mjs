@@ -216,6 +216,7 @@ export const POTION_PERSON_HOLDS = { "red-potion": 20, "greater-potion": 8, "meg
 export const HURT_PEOPLE = [30, 31, 32];
 export const HP_WATCHER = 34;
 export const HURT_HP = 24;
+export const PARTY_PEOPLE = [48, 49, 50];
 export const LEVEL_UP_WATCHER = 52;
 export const LEVEL_UP_PEOPLE = [53, 54, 55];
 export const ONE_KILL_TO_LV2 = 91;
@@ -238,6 +239,7 @@ const plainsRows = (now) => [
   plainsRow(person(CLASSED_PERSON).email, now, { ...CLASSED, jobSince: now - DAY }),
   plainsRow(person(CREEP_ARCHER).email, now, { kills: 10 * CREEP_ARCHER, job: "archer", classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(BEACH_PERSON).email, now, { kills: 10 * BEACH_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
+  ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
   plainsRow(person(LEVEL_UP_WATCHER).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2 })),
 ];

@@ -22,6 +22,7 @@ import { Birds, birdsFlying, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard } from "./QuestCard";
 import { FighterCard } from "./FighterCard";
+import { PARTY_PANEL_HEIGHT, PartyAskCard, PartyCard, PartyPanel, partyActionFor, usePartyControls, type PartyShown } from "./PartyPanel";
 import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, RainCharge, SHOT_MS, ZoneFx } from "./ClassFx";
@@ -162,8 +163,17 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, through, autoLockSetting === "on", from, instance);
+  const party: PartyShown | null | undefined = useQuery(api.plainsParty.mine, {});
+  const [partyOpen, setPartyOpen] = useState(false);
+  const partyControls = usePartyControls(game);
+  const { refreshParty } = game;
+  const partyKey = party === undefined ? null : party === null ? "none" : `${party.id}:${party.leader}:${party.members.map((m) => m.userId).join(",")}`;
   const { frames, setStick, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
+  useEffect(() => {
+    if (joined && partyKey !== null) refreshParty();
+  }, [joined, partyKey, refreshParty]);
+
   const myLevel = useFrame(frames, (view) => view?.me.level ?? null);
   const myJob = useFrame(frames, (view) => view?.me.job) ?? jobOf(progress?.job);
   const stillFlash = useBatterySaver();
@@ -351,15 +361,18 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (!view) return null;
     let best: SeenFighter | null = null;
     let bestGap = 0.7 * view.k;
+    let tagged = false;
     for (const f of frames.get()?.others ?? []) {
       const foot = view.project([f.x, 0, f.z]);
-      const gap = Math.hypot(foot.x - x, foot.y - 0.75 * view.k - y);
+      const onTag = Math.abs(foot.x - x) <= NAME_TAG_HALF_WIDTH && Math.abs(foot.y - 1.9 * view.k + NAME_TAG_HALF_HEIGHT - y) <= NAME_TAG_HALF_HEIGHT + 6;
+      const gap = onTag ? 0 : Math.hypot(foot.x - x, foot.y - 0.75 * view.k - y);
       if (gap < bestGap) {
         best = f;
         bestGap = gap;
+        tagged = onTag;
       }
     }
-    return best;
+    return best ? { fighter: best, tagged } : null;
   }, [camNow, frames]);
   // Daniel, 5 Dec: a tap never walks you in the Plains. A signpost opens its quests, a monster is locked on to with
   // one tap, another player opens their card, and the ground only lets go of a lock.
@@ -370,14 +383,18 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         setQuestsOpen(sign.quests);
         return;
       }
+      const fighter = fighterAt(x, y);
+      if (fighter?.tagged) {
+        setFighterOpen(fighter.fighter.id);
+        return;
+      }
       const target = monsterAt(x, y);
       if (target) {
         lockOnto(target.id);
         return;
       }
-      const fighter = fighterAt(x, y);
       if (fighter) {
-        setFighterOpen(fighter.id);
+        setFighterOpen(fighter.fighter.id);
         return;
       }
       const locked = frames.get()?.me.lockedOn;
@@ -597,8 +614,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <QuestTracker frames={frames} kills={game.kills} quests={progress?.quests} top={70 + insets.top} right={14 + insets.right} />
       <BossBanner frames={frames} top={68 + insets.top} />
 
-      <Bars frames={frames} bottom={16 + insets.bottom} level={level} job={myJob} joined={joined} />
-      <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom} left={size.width / 2 + BAG_FROM_CENTRE} onPress={() => setBagOpen(true)} />
+      {party ? (
+        <View pointerEvents="box-none" style={[styles.partyRow, { bottom: 10 + insets.bottom }]}>
+          <PartyPanel party={party} frames={frames} onOpen={() => setPartyOpen(true)} />
+        </View>
+      ) : null}
+      <Bars frames={frames} bottom={16 + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} level={level} job={myJob} joined={joined} />
+      <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 + BAG_FROM_CENTRE} onPress={() => setBagOpen(true)} />
       <PotionButton frames={frames} spot={spots.potion} hidden={editingHud} gesture={potionTap} potion={slotPotion} onDrink={() => drink(slotPotion)} />
       {SKILL_RINGS.map((spot, slot) => {
         const skill = slots[slot] ?? null;
@@ -691,7 +713,32 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} counts={placeCounts} /> : null}
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
-      {fighterOpen ? <TappedFighter frames={frames} id={fighterOpen} onProfile={(memberId, name) => { setFighterOpen(null); onProfile?.(memberId, name); }} onClose={() => setFighterOpen(null)} /> : null}
+      {fighterOpen ? (
+        <TappedFighter
+          frames={frames}
+          id={fighterOpen}
+          party={party}
+          asked={partyControls.asked(fighterOpen)}
+          onAsk={partyControls.ask}
+          onProfile={(memberId, name) => {
+            setFighterOpen(null);
+            onProfile?.(memberId, name);
+          }}
+          onClose={() => setFighterOpen(null)}
+        />
+      ) : null}
+      {party && partyOpen ? (
+        <PartyCard
+          party={party}
+          onKick={partyControls.kick}
+          onLeave={async () => {
+            if (await partyControls.leave()) setPartyOpen(false);
+          }}
+          onClose={() => setPartyOpen(false)}
+        />
+      ) : null}
+      {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
+      <PartyToast note={partyControls.note} />
       {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
@@ -1381,15 +1428,44 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
 };
 
 const ART_STEP_MS = 33;
+const NAME_TAG_HALF_WIDTH = 60;
+const NAME_TAG_HALF_HEIGHT = 8;
 const stepped = (now: number, ms: number) => Math.floor(now / ms) * ms;
 
 const sameCardFighter = (a: SeenFighter | null, b: SeenFighter | null) =>
-  a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.level === b.level && a.hp === b.hp && a.dead === b.dead && a.gear === b.gear && a.job === b.job);
+  a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.level === b.level && a.hp === b.hp && a.dead === b.dead && a.gear === b.gear && a.job === b.job && a.party === b.party && a.partyable === b.partyable);
+
+type TappedFighterProps = {
+  frames: Frames<FieldView>;
+  id: string;
+  party: PartyShown | null | undefined;
+  asked: boolean;
+  onAsk: (to: string, kind: "invite" | "join") => void;
+  onProfile: (memberId: Id<"worldMembers">, name: string) => void;
+  onClose: () => void;
+};
 
 /** The tapped player's card, kept to what the room shows of them now; it closes when they leave the map. */
-const TappedFighter = ({ frames, id, onProfile, onClose }: { frames: Frames<FieldView>; id: string; onProfile: (memberId: Id<"worldMembers">, name: string) => void; onClose: () => void }) => {
+const TappedFighter = ({ frames, id, party, asked, onAsk, onProfile, onClose }: TappedFighterProps) => {
   const fighter = useFrame(frames, (view) => view?.others.find((f) => f.id === id) ?? null, sameCardFighter);
-  return fighter ? <FighterCard fighter={fighter} onProfile={onProfile} onClose={onClose} /> : null;
+  return fighter ? <FighterCard fighter={fighter} party={partyActionFor(fighter, party, asked, (kind) => onAsk(fighter.id, kind))} onProfile={onProfile} onClose={onClose} /> : null;
+};
+
+const TOAST_MS = 3500;
+
+const PartyToast = ({ note }: { note: { text: string; at: number } | null }) => {
+  const [hidden, setHidden] = useState<number | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setHidden(note.at), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
+  const shown = note && hidden !== note.at ? note : null;
+  return shown ? (
+    <View pointerEvents="none" style={styles.partyToast} testID="plains-party-note">
+      <Text style={styles.partyToastText}>{shown.text}</Text>
+    </View>
+  ) : null;
 };
 
 const PlainsQuestCard = ({
@@ -1480,7 +1556,7 @@ const fighterLook = (cam: PlainsCamera, view: FieldView | null, id: string, myLo
   const fighter = fighterIn(view, id);
   if (!view || !fighter) return null;
   const now = artClock(fighter, view.now);
-  if (fighter !== view.me) return { cam, fighter, look: fighter.look, now, name: fighter.name };
+  if (fighter !== view.me) return { cam, fighter, look: fighter.look, now, name: fighter.name, mate: fighter.party !== undefined && fighter.party === view.me.party };
   if (!myLook) return null;
   const { charged } = view.me;
   return { cam, fighter, look: myLook, now, name: null, rank: charged && isJobSkillId(charged) ? Math.max(1, jobSkillLevel(view.skills.jobLearned, charged)) : 1, aim: view.skills.aim?.heading };
@@ -1783,6 +1859,9 @@ const styles = StyleSheet.create({
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, alignItems: "center", justifyContent: "center" },
   bars: { position: "absolute", left: "50%", marginLeft: -140, width: 280, gap: 4 },
+  partyRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  partyToast: { position: "absolute", alignSelf: "center", top: 140, backgroundColor: colours.pill, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
+  partyToastText: { color: hud.card, fontSize: 13, fontWeight: "800" },
   barText: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   barLevel: { flexDirection: "row", alignItems: "center", gap: 4 },
   small: { color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },

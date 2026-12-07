@@ -13,10 +13,12 @@ import { FighterGearRows } from "./FighterGear";
 import { JobBadge } from "./JobBadge";
 import { SKILL_ICONS } from "./skillIcons";
 import { TapBox } from "./TapBox";
+import type { PartyAction } from "./PartyPanel";
 
 type Props = {
   /** The tapped fighter as the room last showed them: name, level, HP and gear come from here at once. */
   fighter: Pick<SeenFighter, "id" | "name" | "level" | "hp" | "gear" | "dead" | "job">;
+  party?: PartyAction | null;
   onProfile: (memberId: Id<"worldMembers">, name: string) => void;
   onClose: () => void;
 };
@@ -26,7 +28,7 @@ type Props = {
  * level and their gear and things that are related"). Kills, quests and skills come from Convex; Profile opens
  * the World's own person card (wave, mute, report).
  */
-export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
+export const FighterCard = ({ fighter, party, onProfile, onClose }: Props) => {
   const card = useQuery(api.plains.fighterCard, { fighter: fighter.id });
   const gear: Equipped = fighter.gear ?? BARE;
   const top = maxHp(fighter.level, fighter.job);
@@ -66,6 +68,15 @@ export const FighterCard = ({ fighter, onProfile, onClose }: Props) => {
           <Text style={styles.small}>{`Lv. ${skill.level}`}</Text>
         </View>
       ))}
+      {party?.onPress ? (
+        <TapBox box={styles.profileBox} look={styles.partyButton} accessibilityRole="button" onPress={party.onPress} testID={party.testID}>
+          <Text style={styles.profileText}>{party.label}</Text>
+        </TapBox>
+      ) : party ? (
+        <Text style={styles.partyNote} testID={party.testID}>
+          {party.label}
+        </Text>
+      ) : null}
       {card ? (
         <TapBox box={styles.profileBox} look={styles.profile} accessibilityRole="button" accessibilityLabel={`${fighter.name}'s profile`} onPress={() => onProfile(card.memberId, fighter.name)} testID="fighter-card-profile">
           <Text style={styles.profileText}>Profile</Text>
@@ -133,4 +144,6 @@ const styles = StyleSheet.create({
   profileBox: { alignSelf: "stretch", alignItems: "stretch", marginTop: 4 },
   profile: { alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingVertical: 10, borderRadius: 999, backgroundColor: hud.accent },
   profileText: { color: hud.onAccent, fontWeight: "800" },
+  partyButton: { alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingVertical: 10, borderRadius: 999, backgroundColor: hud.primary },
+  partyNote: { color: garden.ink, fontSize: 12, fontWeight: "700", opacity: 0.75, textAlign: "center", marginTop: 4 },
 });

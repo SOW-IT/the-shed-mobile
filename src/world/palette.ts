@@ -843,6 +843,9 @@ export const favouriteColour = (look: Look): string | null => {
 
 export const plains = {
   hp: "#E0514F",
+  mate: "#1F6FC4",
+  mateTag: "rgba(214, 234, 255, 0.92)",
+  leader: "#E8B83A",
   exp: "#F6D365",
   portal: "#5B8DB8",
   portalGlow: "rgba(120, 178, 232, 0.5)",
