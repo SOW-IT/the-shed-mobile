@@ -135,18 +135,18 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
                 levelTestID={`plains-skill-level-${row.id}`}
               />
               <Text style={styles.tileName} numberOfLines={1}>{row.name}</Text>
-              {row.at < row.max ? (
+              {row.at < row.max && row.open ? (
                 <TapBox
-                  look={[styles.plus, row.open ? null : styles.plusOff]}
-                  dim={!row.open}
-                  disabled={!row.open}
+                  look={[styles.plus, shown === row.id ? null : styles.plusQuiet]}
                   accessibilityRole="button"
                   accessibilityLabel={`${row.at === 0 ? "Learn" : "Raise"} ${row.name}`}
                   onPress={() => ask(row.id)}
                   testID={`plains-skill-learn-${row.id}`}
                 >
-                  <Ionicons name="add" size={20} color={row.open ? hud.onAccent : hud.cream} />
+                  <Ionicons name="add" size={20} color={shown === row.id ? hud.onAccent : hud.accent} />
                 </TapBox>
+              ) : row.at < row.max ? (
+                <View style={styles.plusSpace} />
               ) : (
                 <View style={styles.maxTag}>
                   <Ionicons name="star" size={10} color={colours.skillBadge} />
@@ -161,7 +161,7 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
   );
   const shownRow = shown === "basic" ? null : (rows.find((row) => row.id === shown) ?? null);
   const inspector = (
-    <View style={styles.inspector} testID="plains-skill-detail">
+    <View style={[styles.inspector, wide ? styles.inspectorWide : null]} testID="plains-skill-detail">
       {job && shown === "basic" ? (
         <>
           <View style={styles.detailTop}>
@@ -239,6 +239,7 @@ const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; on
   >
     <Ionicons name="flash" size={14} color={gold.light} />
     <Text style={styles.basicText} numberOfLines={1}>{JOB_BASICS[job].name}</Text>
+    <Text style={styles.basicTag}>Basic</Text>
   </Pressable>
 );
 
@@ -251,7 +252,7 @@ const Detail = ({ row, job, asking, busy, problem, onAsk, onCancel, onConfirm }:
     <>
       <View style={styles.detailTop}>
         <Text style={styles.detailName}>{name}</Text>
-        <Text style={styles.detailTag}>{at >= max ? "Max rank" : at === 0 ? "Not learned" : `Lv. ${at} → ${at + 1}`}</Text>
+        <Text style={styles.detailTag}>{at >= max ? "Max rank" : `Lv. ${at} → ${at + 1}`}</Text>
       </View>
       <Text style={styles.tagline} accessibilityHint={blurb}>
         {SKILL_TAGLINES[id]}
@@ -273,8 +274,8 @@ const Detail = ({ row, job, asking, busy, problem, onAsk, onCancel, onConfirm }:
         </View>
       ) : (
         <TapBox box={styles.spendBox} look={styles.spend} dim={!open} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
-          <Ionicons name={open ? "add-circle" : "lock-closed"} size={16} color={hud.onAccent} />
-          <Text style={styles.spendText}>{open ? `${verb} for 1 point` : "No points left"}</Text>
+          <Ionicons name={open ? "add-circle" : "star-outline"} size={16} color={hud.onAccent} />
+          <Text style={styles.spendText}>{open ? `${verb} for 1 point` : "Level up for a point"}</Text>
         </TapBox>
       )}
     </>
@@ -306,7 +307,8 @@ const styles = StyleSheet.create({
   boardLevel: { color: colours.skillBadge, fontSize: 11, fontWeight: "900", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: colours.skillLineOn },
   saved: { marginLeft: "auto", color: gold.light, fontSize: 11, fontWeight: "800" },
   basic: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, marginTop: 4, paddingHorizontal: 14, borderRadius: 22, borderWidth: 2, borderColor: colours.skillLineOn, backgroundColor: colours.skillTile },
-  basicOn: { borderColor: hud.accent },
+  basicOn: { borderColor: hud.cream, borderWidth: 3 },
+  basicTag: { color: hud.cream, fontSize: 10, fontWeight: "800", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: colours.skillBadge },
   basicText: { color: hud.cream, fontSize: 12, fontWeight: "800" },
   pressed: { opacity: 0.8 },
   rail: { alignSelf: "stretch", height: 20, alignItems: "center" },
@@ -320,21 +322,23 @@ const styles = StyleSheet.create({
   column: { alignItems: "center", flex: 1, minWidth: 0 },
   tileName: { color: hud.cream, fontSize: 11, fontWeight: "800", maxWidth: "100%", marginTop: -2 },
   plus: { width: 34, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
-  plusOff: { backgroundColor: colours.skillTileLocked },
+  plusQuiet: { backgroundColor: colours.skillTile, borderWidth: 1.5, borderColor: hud.accent },
+  plusSpace: { height: 44 },
   maxTag: { flexDirection: "row", alignItems: "center", gap: 3, height: 22, marginVertical: 11, paddingHorizontal: 8, borderRadius: 11, backgroundColor: gold.light },
   maxText: { color: colours.skillBadge, fontSize: 10, fontWeight: "900" },
   inspector: { gap: 8, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: hud.primarySoft },
+  inspectorWide: { flexGrow: 1 },
   detailTop: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 },
   detailName: { color: garden.ink, fontSize: 16, fontWeight: "900" },
   detailTag: { color: hud.primary, fontSize: 12, fontWeight: "800", opacity: 0.8 },
   tagline: { color: garden.ink, fontSize: 13 },
   spendBox: { alignSelf: "stretch" },
-  spend: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
+  spend: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
   spendText: { color: hud.onAccent, fontWeight: "900", fontSize: 14 },
   confirm: { gap: 6, padding: 10, borderRadius: 12, borderWidth: 2, borderColor: gold.light, backgroundColor: hud.accentSoft },
   confirmText: { color: garden.ink, fontSize: 13, fontWeight: "700" },
   confirmButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
-  quiet: { justifyContent: "center", paddingHorizontal: 16, minHeight: 36, borderRadius: 999, borderWidth: 1.5, borderColor: hud.primary },
+  quiet: { justifyContent: "center", paddingHorizontal: 16, minHeight: 44, borderRadius: 999, borderWidth: 1.5, borderColor: hud.primary },
   quietText: { color: hud.primary, fontWeight: "800" },
   problem: { color: hud.accent, fontSize: 12, fontWeight: "700" },
 });

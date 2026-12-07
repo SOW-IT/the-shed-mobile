@@ -36,11 +36,14 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
   const scale = burst.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] });
   const tileLook = state === "maxed" ? styles.maxed : state === "learned" ? styles.learned : state === "learnable" ? styles.learnable : styles.locked;
   const iconColour = state === "maxed" ? gold.light : state === "locked" ? colours.skillEdge : hud.cream;
+  const iconFade = state === "learnable" ? styles.faded : null;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} testID={testID} style={({ pressed }) => [styles.box, { width: size + 12, height: size + 12 }, pressed && styles.pressed]}>
       <Animated.View style={[styles.tile, tileLook, { width: size, height: size, borderRadius: size * 0.24, transform: [{ scale }] }, selected && styles.selected]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: size * 0.24, opacity: burst }]} />
-        <Ionicons name={icon} size={Math.round(size * 0.46)} color={iconColour} />
+        <View style={iconFade}>
+          <Ionicons name={icon} size={Math.round(size * 0.46)} color={iconColour} />
+        </View>
         {state === "locked" ? (
           <View style={styles.lock} pointerEvents="none">
             <Ionicons name="lock-closed" size={10} color={hud.cream} />
@@ -67,20 +70,21 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   tile: { alignItems: "center", justifyContent: "center", borderWidth: 2, overflow: "hidden" },
   locked: { backgroundColor: colours.skillTileLocked, borderColor: colours.skillLine, borderStyle: "dashed" },
-  learnable: { backgroundColor: colours.skillTileLocked, borderColor: gold.light },
+  learnable: { backgroundColor: colours.skillTileLocked, borderColor: colours.skillLineOn, borderStyle: "dashed" },
   learned: { backgroundColor: colours.skillTile, borderColor: colours.skillLineOn },
   maxed: { backgroundColor: colours.skillTileMax, borderColor: gold.light },
-  selected: { borderColor: hud.accent, borderWidth: 3 },
+  selected: { borderColor: hud.cream, borderWidth: 3, borderStyle: "solid" },
+  faded: { opacity: 0.75 },
   glow: { backgroundColor: colours.skillGlow },
   lock: { position: "absolute", left: 5, top: 5 },
   meter: { position: "absolute", left: 6, right: 6, bottom: 5, height: 4, borderRadius: 2, backgroundColor: colours.skillLine, overflow: "hidden" },
   meterFill: { height: 4, borderRadius: 2, backgroundColor: colours.skillLineOn },
   meterMax: { backgroundColor: gold.light },
   rank: { position: "absolute", top: 0, right: 0, minWidth: 30, height: 20, paddingHorizontal: 5, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colours.skillBadge, borderWidth: 1.5, borderColor: colours.skillLineOn },
-  rankOpen: { borderColor: gold.light },
+  rankOpen: { borderColor: colours.skillLineOn, borderStyle: "dashed" },
   rankMax: { backgroundColor: gold.light, borderColor: gold.light },
   rankText: { color: hud.cream, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
   rankTextMax: { color: colours.skillBadge },
-  slot: { position: "absolute", bottom: 0, left: 0, minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
-  slotText: { color: hud.onAccent, fontSize: 10, fontWeight: "900" },
+  slot: { position: "absolute", top: 0, left: 0, minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colours.skillBadge, borderWidth: 1.5, borderColor: hud.cream },
+  slotText: { color: hud.cream, fontSize: 10, fontWeight: "900" },
 });

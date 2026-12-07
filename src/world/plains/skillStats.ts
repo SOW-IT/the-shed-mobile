@@ -41,6 +41,20 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   cooldown: "time",
 };
 
+export const STAT_TAGS: Record<StatKind, string> = {
+  hp: "HP",
+  damage: "Dmg",
+  heal: "Heal",
+  guard: "Guard",
+  safe: "Safe",
+  crit: "Crit",
+  reach: "Range",
+  area: "Area",
+  distance: "Move",
+  speed: "Every",
+  cooldown: "CD",
+};
+
 export const STAT_NAMES: Record<StatKind, string> = {
   hp: "max HP",
   damage: "damage",
@@ -57,7 +71,7 @@ export const STAT_NAMES: Record<StatKind, string> = {
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const seconds = (ms: number) => `${Math.round(ms / 100) / 10}s`;
-const units = (n: number) => `${Math.round(n * 10) / 10}u`;
+const units = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 const beginnerStats = (id: SkillId, rank: number): Stat[] => {
   const cooldown: Stat = { kind: "cooldown", value: seconds(cooldownOf(id, rank)) };
@@ -104,7 +118,9 @@ export const basicStats = (job: Job): Stat[] => {
   return [damage, { kind: "reach", value: units(basic.reach) }, every];
 };
 
-export const classStats = (job: Job): Stat[] => [{ kind: "hp", value: percent(JOBS[job].hpMultiplier) }, ...basicStats(job)];
+export const classStats = (job: Job): Stat[] => [{ kind: "hp", value: percent(JOBS[job].hpMultiplier) }];
+
+export const isRanged = (job: Job) => JOB_BASICS[job].shape === "ranged";
 
 export const statChanges = (id: CastSkill, at: number, max: number): StatChange[] => {
   const now = at > 0 ? statsOf(id, at) : [];

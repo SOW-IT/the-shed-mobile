@@ -24,7 +24,7 @@ import { KEEPER_JOB, type Keeper } from "../shopTabs";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { MovesCard } from "./MovesCard";
-import { classStats } from "./skillStats";
+import { classStats, isRanged } from "./skillStats";
 import { StatChips } from "./StatChips";
 import { TapBox } from "./TapBox";
 
@@ -80,7 +80,10 @@ export const ClassTab = ({
               <Text style={styles.detail}>{`Weapon: ${GEAR[weapon].name}`}</Text>
             </View>
           </View>
-          <StatChips stats={classStats(npcJob)} tone="dark" testID={`class-stats-${npcJob}`} />
+          <View style={styles.statRow}>
+            <Text style={styles.role}>{isRanged(npcJob) ? "Ranged" : "Melee"}</Text>
+            <StatChips stats={classStats(npcJob)} tone="dark" testID={`class-stats-${npcJob}`} />
+          </View>
         </View>
 
         <MovesCard key={npcJob} job={npcJob} />
@@ -270,6 +273,8 @@ const styles = StyleSheet.create({
   card: { gap: 8, padding: 12, borderRadius: 16, backgroundColor: glass.row },
   headingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1 },
+  statRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  role: { color: hud.onAccent, fontWeight: "800", fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", backgroundColor: hud.accent },
   className: { color: glass.text, fontWeight: "800", fontSize: 16 },
   questTitle: { color: glass.text, fontWeight: "800", fontSize: 15 },
   desc: { color: glass.text, fontSize: 13, lineHeight: 18 },
