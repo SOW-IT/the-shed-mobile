@@ -964,15 +964,6 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 export const TREE_TRUNK = 0.45;
 export const treesOf = (map: PlainsMap) => PLAINS[map].trees;
 
-const insideMap = (at: Spot) => at.x >= MAP_BOUNDS.minX && at.x <= MAP_BOUNDS.maxX && at.z >= MAP_BOUNDS.minZ && at.z <= MAP_BOUNDS.maxZ;
-
-const trunkMeetsWalls = (tree: Spot): Spot[] => {
-  const across = (offset: number) => TREE_TRUNK * TREE_TRUNK - offset * offset;
-  const onXWalls = [MAP_BOUNDS.minX, MAP_BOUNDS.maxX].filter((x) => across(x - tree.x) >= 0).flatMap((x) => [-1, 1].map((side) => ({ x, z: tree.z + side * Math.sqrt(across(x - tree.x)) })));
-  const onZWalls = [MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ].filter((z) => across(z - tree.z) >= 0).flatMap((z) => [-1, 1].map((side) => ({ x: tree.x + side * Math.sqrt(across(z - tree.z)), z })));
-  return [...onXWalls, ...onZWalls];
-};
-
 /** Out of any trunk you'd be inside, to its edge: walking into a tree stops you, and walking past it slides you round. */
 const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
   for (const tree of PLAINS[map].trees) {
@@ -981,8 +972,7 @@ const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
     const gap = Math.hypot(dx, dz);
     if (gap >= TREE_TRUNK) continue;
     const outward = gap < 1e-6 ? { x: tree.x + TREE_TRUNK, z: tree.z } : { x: tree.x + (dx / gap) * TREE_TRUNK, z: tree.z + (dz / gap) * TREE_TRUNK };
-    const [nearest] = [outward, ...trunkMeetsWalls(tree)].filter(insideMap).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z));
-    return nearest ?? inMap(outward);
+    return inMap(outward);
   }
   return at;
 };
