@@ -8,7 +8,7 @@ type Detail = "full" | "compact";
 export type Box = { left: number; right: number; top: number; bottom: number };
 
 export const MIN_SCALE = 0.5;
-export const REGION_TITLES_FROM = 0.6;
+const REGION_TITLES_FROM = 0.6;
 export const MAX_SCALE = 2;
 export const ZOOM_STEP = 1.5;
 export const COMPACT_BELOW = 0.9;
