@@ -50,6 +50,9 @@ already left threads, still fix or reply and resolve them.
   sensitive area: the schema, deletion or migration (by name, or a
   `db.delete`/`storage.delete` line in the diff), auth or permissions, or
   push or email notifications. Scripts, docs, config and tests never count.
+  A revert, and any change to the Plains netcode (`usePlainsRoom.ts`,
+  `shared/plains*.ts`, `plains-server/`), is big whatever its size, and only
+  a review of the head itself covers it.
 - **Covered** means CodeRabbit or Greptile reviewed the head, or reviewed an
   earlier commit whose app and Convex changes are the same: the same files,
   each with the same resulting content. A clean merge of `main` keeps that.
@@ -90,7 +93,7 @@ section into the next number, so nothing is lost.
 
 Repeat until `pr-status` exits 0 and the verification gate passes.
 `pr-status` exit 0 means CI is green, no CodeRabbit or Greptile threads are
-open, and, for a big PR, a CodeRabbit review covers the head. It doesn't
+open, and, for a big PR, a CodeRabbit or Greptile review covers the head. It doesn't
 check that a PR over 400 app lines has had its Greptile review (AGENTS.md →
 Greptile reviews), so check that yourself.
 

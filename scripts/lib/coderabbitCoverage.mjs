@@ -64,13 +64,7 @@ export const loadCoverage = ({ gh, owner, repo, number, head, base, override = n
   const greptileShas = greptileCommits({ reviews, comments });
   const reviewer = (sha) => (reviewedShas.includes(sha) ? "CodeRabbit" : "Greptile");
   const headFiles = paged(`repos/${owner}/${repo}/pulls/${number}/files?per_page=100`, `[.[] | ${FILE_FIELDS}]`);
-  const messages = (() => {
-    try {
-      return paged(`repos/${owner}/${repo}/pulls/${number}/commits?per_page=100`, "[.[] | .commit.message]");
-    } catch {
-      return [];
-    }
-  })();
+  const messages = paged(`repos/${owner}/${repo}/pulls/${number}/commits?per_page=100`, "[.[] | .commit.message]");
   const size = assessSize(headFiles, override, { revert: isRevert(messages) });
   const filesAt = (sha) => {
     try {

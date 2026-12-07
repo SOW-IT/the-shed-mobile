@@ -191,9 +191,12 @@ renewing on the 30th), and a comment that names a higher tier (`plus` is 3,
 `apex` is 10) costs more.
 
 - Greptile is asked only for PRs with more than 400 changed app or Convex
-  lines (counted as in CodeRabbit reviews above). Those PRs get CodeRabbit
-  as well, unless its slot is taken (the Review gate, above). The CodeRabbit
-  rules above still decide CodeRabbit on every PR.
+  lines (counted as in CodeRabbit reviews above), and for any PR the Review
+  gate holds for a review of its head (a revert, the Plains netcode). Once
+  Greptile has reviewed the head and its threads are answered, the PR doesn't
+  wait for CodeRabbit (Daniel, 7 Dec 2026), unless Daniel names the PR. Ask
+  CodeRabbit as well on the largest PRs only when its slot is free: where
+  both read a PR (#798, #799), it found five issues Greptile missed.
 - When the orchestrator runs the agents, only it asks either reviewer. An
   agent never comments `@greptileai` or `@coderabbitai`: it says it is ready
   for review and waits.

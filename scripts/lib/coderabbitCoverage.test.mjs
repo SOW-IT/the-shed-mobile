@@ -4,9 +4,9 @@ import { gateStatus, greptileCommits, isGreptile, isRabbit, loadCoverage, newest
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
 
-const fakeGh = ({ comments = [], reviews = [], files = [], compare = {}, messages = null }) => (args) => {
+const fakeGh = ({ comments = [], reviews = [], files = [], compare = {}, messages = [] }) => (args) => {
   const path = args[0] === "api" ? args.find((a) => a.startsWith("repos/")) : "";
-  if (messages && path.includes("/pulls/1/commits")) return JSON.stringify(messages);
+  if (path.includes("/pulls/1/commits")) return JSON.stringify(messages);
   if (path.includes("/issues/")) return JSON.stringify(comments);
   if (path.includes("/reviews")) return JSON.stringify(reviews);
   if (path.includes("/files")) return JSON.stringify(files);
@@ -145,6 +145,16 @@ describe("loadCoverage", () => {
     expect(revert.size.reasons).toEqual(["a revert"]);
     expect(revert.reviewOwed).toBe(true);
     expect(load(fakeGh({ files: small, messages: ["feat: y"] })).reviewOwed).toBe(false);
+  });
+
+  it("stops when it can't read the PR's commits, rather than miss a revert", () => {
+    const small = [{ filename: "src/app/index.tsx", status: "modified", sha: "blob-s", changes: 3 }];
+    const answers = fakeGh({ files: small });
+    const noCommits = (args) => {
+      if (args.some((a) => a.includes("/pulls/1/commits"))) throw new Error("HTTP 502");
+      return answers(args);
+    };
+    expect(() => load(noCommits)).toThrow("HTTP 502");
   });
 
   it("leaves out reviews and comments made after `until`", () => {
