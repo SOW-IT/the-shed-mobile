@@ -1,0 +1,78 @@
+import { describe, expect, test } from "vitest";
+import { JOB_SKILL_IDS, JOB_SKILL_MAX, jobRadius, jobReach, jobSkillNumbers } from "../../../shared/plainsJobs";
+import { SKILL_IDS, SKILL_MAX, skillNumbers } from "../../../shared/plainsSkills";
+import { basicStats, classStats, isRanged, statChanges, statLabel, statsOf, STAT_ICONS, STAT_NAMES, STAT_TAGS, type StatKind } from "./skillStats";
+import { SKILL_ICONS } from "./skillIcons";
+import { BASIC_TAGLINES, SKILL_TAGLINES } from "./skillTaglines";
+
+const SAID: readonly StatKind[] = ["damage", "cooldown", "heal", "guard", "safe"];
+const numbersIn = (text: string) => (text.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+
+describe("the Skills card's stat chips", () => {
+  test("every damage, cooldown, heal and guard number is one the shared numbers line already says, so the chips can't drift from the rules", () => {
+    for (const id of SKILL_IDS)
+      for (let rank = 1; rank <= SKILL_MAX; rank++) {
+        const line = numbersIn(skillNumbers(id, rank));
+        const chips = statsOf(id, rank).filter((stat) => SAID.includes(stat.kind)).flatMap((stat) => numbersIn(stat.value));
+        for (const n of chips) expect(line, `${id} rank ${rank}`).toContain(n);
+      }
+    for (const id of JOB_SKILL_IDS)
+      for (let rank = 1; rank <= JOB_SKILL_MAX; rank++) {
+        const line = numbersIn(jobSkillNumbers(id, rank));
+        const chips = statsOf(id, rank).filter((stat) => SAID.includes(stat.kind)).flatMap((stat) => numbersIn(stat.value));
+        for (const n of chips) expect(line, `${id} rank ${rank}: ${jobSkillNumbers(id, rank)}`).toContain(n);
+      }
+  });
+
+  test("reach, area and distance chips come from the shared getters at that rank", () => {
+    expect(statsOf("arrowrain", 10)).toContainEqual({ kind: "area", value: jobRadius("arrowrain", 10).toFixed(1) });
+    expect(statsOf("cleave", 10)).toContainEqual({ kind: "reach", value: jobReach("cleave", 10).toFixed(1) });
+    expect(statsOf("blink", 2)).toContainEqual({ kind: "distance", value: "3.6" });
+  });
+
+  test("the beginner skills read as their table says", () => {
+    expect(statsOf("heavy", 1)).toEqual([{ kind: "damage", value: "120%" }, { kind: "cooldown", value: "10.4s" }]);
+    expect(statsOf("dash", 3)).toEqual([{ kind: "distance", value: "2.5" }, { kind: "cooldown", value: "7.8s" }]);
+    expect(statsOf("pierce", 2).map((stat) => stat.kind)).toEqual(["damage", "distance", "cooldown"]);
+  });
+
+  test("class skills show hits, areas, heals and guards in one chip each", () => {
+    expect(statsOf("twinclaw", 1)[0]).toEqual({ kind: "damage", value: "2×75%" });
+    expect(statsOf("arrowrain", 1)[0]).toEqual({ kind: "damage", value: "6×40%" });
+    expect(statsOf("groupheal", 1)[0]).toEqual({ kind: "heal", value: "+25 / +50" });
+    expect(statsOf("ironwall", 1)[0]).toEqual({ kind: "guard", value: "-30% 6s" });
+    expect(statsOf("dodge", 1)[0]).toEqual({ kind: "safe", value: "0.4s" });
+    expect(statsOf("cleave", 1).map((stat) => stat.kind)).toEqual(["damage", "reach", "cooldown"]);
+    expect(statsOf("rush", 1).map((stat) => stat.kind)).toEqual(["damage", "distance", "cooldown"]);
+    expect(statsOf("blink", 1).map((stat) => stat.kind)).toEqual(["distance", "cooldown"]);
+    expect(statsOf("fanofknives", 1).map((stat) => stat.kind)).toEqual(["damage", "area", "cooldown"]);
+    expect(statsOf("rollshot", 1).map((stat) => stat.kind)).toEqual(["damage", "reach", "cooldown"]);
+  });
+
+  test("a basic attack shows its reach, or its crits for the Rogue", () => {
+    expect(basicStats("warrior")).toEqual([{ kind: "damage", value: "150%" }, { kind: "reach", value: "2.0" }, { kind: "speed", value: "1.1s" }]);
+    expect(basicStats("rogue")).toEqual([{ kind: "damage", value: "100%" }, { kind: "crit", value: "15% ×1.5" }, { kind: "speed", value: "0.55s" }]);
+    expect(classStats("warrior")).toEqual([{ kind: "hp", value: "125%" }]);
+    expect(isRanged("archer")).toBe(true);
+    expect(isRanged("rogue")).toBe(false);
+  });
+
+  test("the change chips pair now with next, show only next before learning and only now at max", () => {
+    expect(statChanges("heavy", 0, SKILL_MAX)).toEqual([{ kind: "damage", now: null, next: "120%" }, { kind: "cooldown", now: null, next: "10.4s" }]);
+    expect(statChanges("heavy", 1, SKILL_MAX)).toEqual([{ kind: "damage", now: "120%", next: "130%" }, { kind: "cooldown", now: "10.4s", next: "9.1s" }]);
+    expect(statChanges("heavy", SKILL_MAX, SKILL_MAX).every((change) => change.next === null && change.now !== null)).toBe(true);
+    expect(statLabel({ kind: "cooldown", value: "9.1s" })).toBe("cooldown 9.1s");
+  });
+
+  test("every skill and stat has an icon, a tag, a name and a tagline", () => {
+    for (const id of [...SKILL_IDS, ...JOB_SKILL_IDS]) {
+      expect(SKILL_ICONS[id]).toBeTruthy();
+      expect(SKILL_TAGLINES[id].length).toBeLessThanOrEqual(34);
+    }
+    for (const line of Object.values(BASIC_TAGLINES)) expect(line.length).toBeLessThanOrEqual(34);
+    for (const kind of Object.keys(STAT_ICONS) as (keyof typeof STAT_ICONS)[]) {
+      expect(STAT_TAGS[kind]).toBeTruthy();
+      expect(STAT_NAMES[kind]).toBeTruthy();
+    }
+  });
+});

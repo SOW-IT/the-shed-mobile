@@ -1,6 +1,6 @@
 import type Ionicons from "@expo/vector-icons/Ionicons";
-import { DASH_DISTANCE, PIERCE_DISTANCE } from "@shared/plains";
-import { cooldownOf, damageShare, type SkillId } from "@shared/plainsSkills";
+import { DASH_DISTANCE, PIERCE_DISTANCE } from "../../../shared/plains";
+import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSkills";
 import {
   cleaveArea,
   dodgeSafeMs,
@@ -19,7 +19,7 @@ import {
   type CastSkill,
   type Job,
   type JobSkillId,
-} from "@shared/plainsJobs";
+} from "../../../shared/plainsJobs";
 
 export type StatKind = "hp" | "damage" | "heal" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
@@ -70,8 +70,8 @@ export const STAT_NAMES: Record<StatKind, string> = {
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
-const seconds = (ms: number) => `${Math.round(ms / 100) / 10}s`;
-const units = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+const seconds = (ms: number) => `${ms / 1000}s`;
+const units = (n: number) => n.toFixed(1);
 
 const beginnerStats = (id: SkillId, rank: number): Stat[] => {
   const cooldown: Stat = { kind: "cooldown", value: seconds(cooldownOf(id, rank)) };
@@ -112,7 +112,7 @@ export const statsOf = (id: CastSkill, rank: number): Stat[] => (isJobSkillId(id
 export const basicStats = (job: Job): Stat[] => {
   const basic = JOB_BASICS[job];
   const spec = JOBS[job];
-  const every: Stat = { kind: "speed", value: seconds(basic.ms / spec.swingSpeed) };
+  const every: Stat = { kind: "speed", value: seconds(Math.round(basic.ms / spec.swingSpeed)) };
   const damage: Stat = { kind: "damage", value: percent(basic.share) };
   if (spec.critChance > 0) return [damage, { kind: "crit", value: `${percent(spec.critChance)} ×${spec.critMultiplier}` }, every];
   return [damage, { kind: "reach", value: units(basic.reach) }, every];

@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   headingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1 },
   statRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  role: { color: hud.onAccent, fontWeight: "800", fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", backgroundColor: hud.accent },
+  role: { color: glass.text, fontWeight: "800", fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", backgroundColor: glass.rowPressed },
   className: { color: glass.text, fontWeight: "800", fontSize: 16 },
   questTitle: { color: glass.text, fontWeight: "800", fontSize: 15 },
   desc: { color: glass.text, fontSize: 13, lineHeight: 18 },

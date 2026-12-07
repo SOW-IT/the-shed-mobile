@@ -9,7 +9,7 @@ export const StatChips = ({ stats, tone = "light", testID }: { stats: readonly S
   <View style={styles.row} testID={testID}>
     {stats.map(({ kind, value }) => (
       <View key={kind} style={[styles.chip, tone === "dark" ? styles.chipDark : null]} accessible accessibilityLabel={`${STAT_NAMES[kind]} ${value}`}>
-        <Ionicons name={STAT_ICONS[kind]} size={12} color={tone === "dark" ? colours.exp : hud.primary} />
+        {tone === "dark" ? null : <Ionicons name={STAT_ICONS[kind]} size={12} color={hud.primary} />}
         <Text style={[styles.tag, tone === "dark" ? styles.tagDark : null]}>{STAT_TAGS[kind]}</Text>
         <Text style={[styles.value, tone === "dark" ? styles.valueDark : null]}>{value}</Text>
       </View>

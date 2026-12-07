@@ -1,4 +1,4 @@
-import type { CastSkill, Job } from "@shared/plainsJobs";
+import type { CastSkill, Job } from "../../../shared/plainsJobs";
 
 export const SKILL_TAGLINES: Record<CastSkill, string> = {
   heavy: "A big swing across the whole arc.",

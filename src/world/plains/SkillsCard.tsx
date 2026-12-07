@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
+import { USE_NATIVE_DRIVER } from "@/theme";
 import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKILLS, SLOT_KEYS } from "@shared/plainsSkills";
 import {
   canRaiseJobSkill,
@@ -41,6 +42,7 @@ type Pick = CastSkill | "basic";
 const slotKey = (slot: number) => (slot < 0 ? null : Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `${slot + 1}`);
 
 const WIDE_MIN = 600;
+const PULSE_MS = 120;
 const SHORT_MAX = 400;
 
 export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
@@ -55,6 +57,16 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [pop, setPop] = useState<{ id: CastSkill | null; n: number }>({ id: null, n: 0 });
+  const [pillPulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (pop.n === 0) return;
+    const run = Animated.sequence([
+      Animated.timing(pillPulse, { toValue: 1, duration: PULSE_MS, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(pillPulse, { toValue: 0, duration: PULSE_MS * 2, useNativeDriver: USE_NATIVE_DRIVER }),
+    ]);
+    run.start();
+    return () => run.stop();
+  }, [pop.n, pillPulse]);
   const learned = learnedOf(mine?.skills);
   const level = mine ? settledProgress(mine).level : 1;
   const left = pointsLeft(level, learned);
@@ -91,6 +103,7 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
       .catch((error: unknown) => setProblem(error instanceof ConvexError && typeof error.data === "string" ? error.data : "Couldn't learn that. Try again."))
       .finally(() => setBusy(false));
   };
+  const pillScale = pillPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.16] });
   const pointWord = `${job ? "class " : "skill "}${unassigned === 1 ? "point" : "points"}`;
   const board = (
     <View style={styles.board} testID="plains-skill-board">
@@ -114,7 +127,7 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
           </View>
         </View>
       ) : null}
-      <View style={styles.tiles}>
+      <View style={[styles.tiles, job ? null : styles.tilesAlone]}>
         {rows.map((row) => {
           const state = tileState(row.at, row.max, row.open);
           const key = slotKey(slots.indexOf(row.id));
@@ -137,13 +150,13 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
               <Text style={styles.tileName} numberOfLines={1}>{row.name}</Text>
               {row.at < row.max && row.open ? (
                 <TapBox
-                  look={[styles.plus, shown === row.id ? null : styles.plusQuiet]}
+                  look={[styles.plus, shown === row.id && asking !== row.id ? null : styles.plusQuiet]}
                   accessibilityRole="button"
                   accessibilityLabel={`${row.at === 0 ? "Learn" : "Raise"} ${row.name}`}
                   onPress={() => ask(row.id)}
                   testID={`plains-skill-learn-${row.id}`}
                 >
-                  <Ionicons name="add" size={20} color={shown === row.id ? hud.onAccent : hud.accent} />
+                  <Ionicons name="add" size={20} color={shown === row.id && asking !== row.id ? hud.onAccent : hud.accent} />
                 </TapBox>
               ) : row.at < row.max ? (
                 <View style={styles.plusSpace} />
@@ -175,6 +188,7 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
         <Detail
           row={shownRow}
           job={job}
+          wide={wide}
           asking={asking === shownRow.id}
           busy={busy}
           problem={problem}
@@ -201,11 +215,11 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
             </>
           )}
           <View style={styles.grow} />
-          <View style={[styles.points, unassigned > 0 ? styles.pointsOn : null]} testID="plains-skill-points" accessible accessibilityLabel={`${unassigned} ${pointWord} to spend`}>
+          <Animated.View style={[styles.points, unassigned > 0 ? styles.pointsOn : null, { transform: [{ scale: pillScale }] }]} testID="plains-skill-points" accessible accessibilityLabel={`${unassigned} ${pointWord} to spend`}>
             <Ionicons name="star" size={13} color={unassigned > 0 ? colours.skillBadge : garden.ink} />
             <Text style={styles.pointsBig}>{unassigned}</Text>
             <Text style={styles.pointsWord}>{wide || !tabs ? pointWord : "pts"}</Text>
-          </View>
+          </Animated.View>
           <TapBox box={styles.closeBox} look={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="plains-skills-close">
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
@@ -243,9 +257,9 @@ const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; on
   </Pressable>
 );
 
-type DetailProps = { row: Row; job: Job | undefined; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
-const Detail = ({ row, job, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
+const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
   const { id, name, blurb, at, max, open } = row;
   const verb = at === 0 ? "Learn" : "Raise";
   return (
@@ -259,23 +273,23 @@ const Detail = ({ row, job, asking, busy, problem, onAsk, onCancel, onConfirm }:
       </Text>
       <ChangeChips changes={statChanges(id, at, max)} testID={`plains-skill-next-${id}`} />
       {at >= max ? null : asking ? (
-        <View style={styles.confirm} testID="plains-skill-confirm">
+        <View style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
           <Text style={styles.confirmText}>{`${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}</Text>
           {problem ? <Text style={styles.problem}>{problem}</Text> : null}
           <View style={styles.confirmButtons}>
-            <TapBox look={styles.quiet} accessibilityRole="button" onPress={onCancel} testID="plains-skill-confirm-cancel">
+            <TapBox box={styles.half} look={styles.quiet} accessibilityRole="button" onPress={onCancel} testID="plains-skill-confirm-cancel">
               <Text style={styles.quietText}>Cancel</Text>
             </TapBox>
-            <TapBox look={styles.spend} dim={busy} disabled={busy} accessibilityRole="button" onPress={onConfirm} testID="plains-skill-confirm-yes">
+            <TapBox box={styles.half} look={styles.spend} dim={busy} disabled={busy} accessibilityRole="button" onPress={onConfirm} testID="plains-skill-confirm-yes">
               <Ionicons name="arrow-up-circle" size={16} color={hud.onAccent} />
               <Text style={styles.spendText}>{verb}</Text>
             </TapBox>
           </View>
         </View>
       ) : (
-        <TapBox box={styles.spendBox} look={styles.spend} dim={!open} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
-          <Ionicons name={open ? "add-circle" : "star-outline"} size={16} color={hud.onAccent} />
-          <Text style={styles.spendText}>{open ? `${verb} for 1 point` : "Level up for a point"}</Text>
+        <TapBox box={[styles.spendBox, wide ? styles.bottom : null]} look={open ? styles.spend : styles.spendOff} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
+          <Ionicons name={open ? "add-circle" : "star-outline"} size={16} color={open ? hud.onAccent : garden.ink} />
+          <Text style={open ? styles.spendText : styles.spendOffText}>{open ? `${verb} for 1 point` : "Level up for a point"}</Text>
         </TapBox>
       )}
     </>
@@ -319,6 +333,7 @@ const styles = StyleSheet.create({
   stub: { width: 2, height: 12, backgroundColor: colours.skillLine },
   lineOn: { backgroundColor: colours.skillLineOn },
   tiles: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: 2 },
+  tilesAlone: { marginTop: 10 },
   column: { alignItems: "center", flex: 1, minWidth: 0 },
   tileName: { color: hud.cream, fontSize: 11, fontWeight: "800", maxWidth: "100%", marginTop: -2 },
   plus: { width: 34, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
@@ -334,11 +349,15 @@ const styles = StyleSheet.create({
   tagline: { color: garden.ink, fontSize: 13 },
   spendBox: { alignSelf: "stretch" },
   spend: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
+  spendOff: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.primarySoft },
+  spendOffText: { color: garden.ink, fontWeight: "800", fontSize: 13 },
+  bottom: { marginTop: "auto" },
+  half: { flex: 1 },
   spendText: { color: hud.onAccent, fontWeight: "900", fontSize: 14 },
   confirm: { gap: 6, padding: 10, borderRadius: 12, borderWidth: 2, borderColor: gold.light, backgroundColor: hud.accentSoft },
   confirmText: { color: garden.ink, fontSize: 13, fontWeight: "700" },
-  confirmButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
-  quiet: { justifyContent: "center", paddingHorizontal: 16, minHeight: 44, borderRadius: 999, borderWidth: 1.5, borderColor: hud.primary },
+  confirmButtons: { flexDirection: "row", gap: 8 },
+  quiet: { alignItems: "center", justifyContent: "center", paddingHorizontal: 16, minHeight: 44, borderRadius: 999, borderWidth: 1.5, borderColor: hud.primary },
   quietText: { color: hud.primary, fontWeight: "800" },
   problem: { color: hud.accent, fontSize: 12, fontWeight: "700" },
 });
