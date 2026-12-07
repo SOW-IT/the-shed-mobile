@@ -11,7 +11,7 @@ import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, isBossKind, isP
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
-import type { Look } from "@shared/world";
+import type { EmoteId, Look } from "@shared/world";
 import { garden, hud, plains as colours } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
@@ -41,7 +41,7 @@ import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, B
 import { HudEditor } from "./HudEditor";
 import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
-import { gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
+import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
@@ -54,6 +54,10 @@ import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsCard } from "./SkillsCard";
+import { MenuTabs, type MenuTab } from "./MenuTabs";
+import { ReactionsCard } from "./ReactionsCard";
+import { overHeadOf, talkerOf, talkUntil, type Talker } from "./overHead";
+import { Tag } from "../Person";
 import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
@@ -72,7 +76,7 @@ const MINIMAP_EDGE = 8;
 const CHAT_MAX_WIDTH = 520;
 const CHAT_GAP = 12;
 const CHAT_MIN_WIDTH = 200;
-const TOP_BUTTONS = 5;
+const TOP_BUTTONS = 4;
 const MINIMAP_SMALL = 120;
 const MINIMAP_LABEL = 20;
 /** How many tiles off an overlay starts to fade as you (or a snail) come near it. */
@@ -101,6 +105,9 @@ type Props = {
   onBackSeen?: () => void;
   /** Opens the World's person card for someone tapped in the field (their card's Profile button). */
   onProfile?: (memberId: Id<"worldMembers">, name: string) => void;
+  talkers?: readonly Talker[];
+  talkNow?: () => number;
+  onReact?: (id: EmoteId) => void;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -122,7 +129,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -155,9 +162,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   );
   const [minimapSize] = useWorldSetting("plainsMinimap");
   const [autoLockSetting, setAutoLockSetting] = useWorldSetting("plainsAutoLock");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuTab | null>(null);
+  const [reactionsOpen, setReactionsOpen] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
-  const [questsOpen, setQuestsOpen] = useState<PlainsMap | "all" | null>(null);
+  const [questsOpen, setQuestsOpen] = useState<PlainsMap | null>(null);
   const [fighterOpen, setFighterOpen] = useState<string | null>(null);
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
@@ -177,7 +185,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const myJob = useFrame(frames, (view) => view?.me.job) ?? jobOf(progress?.job);
   const stillFlash = useBatterySaver();
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
-  const [skillsOpen, setSkillsOpen] = useState(false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
   const jobLearned = learnedJobSkillsOf(progress?.jobSkills, classed);
@@ -565,7 +572,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
   const level = myLevel ?? 1;
   const editHud = () => {
-    setSettingsOpen(false);
+    setMenu(null);
     setStick(null);
     setAttack(false);
     showStick(null);
@@ -577,7 +584,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || skillsOpen || questsOpen !== null || settingsOpen} calm={stillFlash} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
+          <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
       </GestureDetector>
@@ -591,20 +599,17 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Chat" onPress={onChat} disabled={!onChat} testID="plains-chat-open">
           <Ionicons name="chatbubble-ellipses-outline" size={20} color={hud.card} />
         </Pressable>
-        <TapBox look={styles.roundButton} accessibilityRole="button" accessibilityLabel={skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills"} onPress={() => setSkillsOpen(true)} testID="plains-skills">
-          <Ionicons name="sparkles-outline" size={20} color={hud.card} />
+        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Reactions" onPress={() => setReactionsOpen(true)} disabled={!onReact} testID="plains-reactions-open">
+          <Ionicons name="happy-outline" size={20} color={hud.card} />
+        </Pressable>
+        <TapBox look={styles.roundButton} accessibilityRole="button" accessibilityLabel={skillsWaiting > 0 ? `Settings, skills and quests, ${skillsWaiting} skill points to spend` : "Settings, skills and quests"} onPress={() => setMenu("settings")} testID="plains-settings">
+          <Ionicons name="settings-outline" size={20} color={hud.card} />
           {skillsWaiting > 0 ? (
             <Text style={styles.badge} testID="plains-skills-badge">
               {skillsWaiting}
             </Text>
           ) : null}
         </TapBox>
-        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Settings" onPress={() => setSettingsOpen(true)} testID="plains-settings">
-          <Ionicons name="settings-outline" size={20} color={hud.card} />
-        </Pressable>
-        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Quests" onPress={() => setQuestsOpen("all")} testID="plains-quests">
-          <Ionicons name="document-text-outline" size={20} color={hud.card} />
-        </Pressable>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Leave The Plains" onPress={() => (game.defeated ? leave() : setAskLeave(true))} testID="plains-leave">
           <Ionicons name="exit-outline" size={20} color={hud.card} />
         </Pressable>
@@ -711,7 +716,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       ) : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
-      {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} onLearned={relearn} /> : null}
+      {menu === "skills" ? <SkillsCard onClose={() => setMenu(null)} onLearned={relearn} tabs={<MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />} /> : null}
+      {menu === "quests" ? <PlainsQuestCard frames={frames} map={map} maps={null} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} tabs={<MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />} /> : null}
       {fighterOpen ? (
         <TappedFighter
           frames={frames}
@@ -738,7 +744,18 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       ) : null}
       {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
       <PartyToast note={partyControls.note} />
-      {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={questsOpen === "all" ? null : [questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
+      {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={[questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
+      {reactionsOpen && onReact ? (
+        <ReactionsCard
+          top={14 + insets.top + 44 + 8}
+          right={14 + insets.right}
+          onPick={(id) => {
+            setReactionsOpen(false);
+            onReact(id);
+          }}
+          onClose={() => setReactionsOpen(false)}
+        />
+      ) : null}
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
@@ -757,11 +774,16 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           </View>
         </View>
       ) : null}
-      {settingsOpen ? (
+      {menu === "settings" ? (
         <View style={styles.scrim} testID="plains-settings-card">
-          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close settings" onPress={() => setSettingsOpen(false)} />
-          <View style={[styles.card, styles.settingsCard]}>
-            <Text style={styles.cardTitle}>Settings</Text>
+          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close settings" onPress={() => setMenu(null)} />
+          <View style={[styles.card, styles.settingsCard]} accessibilityViewIsModal>
+            <View style={styles.menuHeader}>
+              <MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />
+              <TapBox box={styles.menuClose} look={styles.menuCloseIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={() => setMenu(null)} testID="plains-settings-close">
+                <Ionicons name="close" size={20} color={garden.ink} />
+              </TapBox>
+            </View>
             <View style={styles.settingRow}>
               <Text style={styles.cardBody}>Small minimap</Text>
               <Toggle on={minimapSize === "small"} label="Small minimap" onChange={(on) => WORLD_SETTINGS.plainsMinimap.set(on ? "small" : "big")} testID="plains-setting-minimap" />
@@ -773,7 +795,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={editHud} testID="plains-setting-edit-hud">
               <Text style={styles.cardButtonQuietText}>Edit HUD</Text>
             </Pressable>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => setSettingsOpen(false)} testID="plains-settings-done">
+            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => setMenu(null)} testID="plains-settings-done">
               <Text style={styles.cardButtonText}>Done</Text>
             </Pressable>
           </View>
@@ -1024,6 +1046,51 @@ const LiveEffects = ({ frames, size, bottomClear }: { frames: Frames<FieldView>;
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
   return <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />;
+};
+
+const NO_TALKERS: readonly Talker[] = [];
+const TALK_ABOVE_FOOT = 1.9;
+const TALK_GAP = 4;
+const TALK_REACH = 0.5;
+const TALK_TALL = 2.2;
+
+type TalkProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; talkers: readonly Talker[]; talkNow: () => number; calm: boolean };
+
+const FieldTalk = (props: TalkProps) => {
+  const { talkers, talkNow } = props;
+  const until = talkUntil(talkers);
+  const [, wake] = useState(0);
+  useEffect(() => {
+    if (until === null) return;
+    const wait = until - talkNow();
+    if (wait <= 0) return;
+    const timer = setTimeout(() => wake((n) => n + 1), wait + 50);
+    return () => clearTimeout(timer);
+  }, [until, talkNow]);
+  return until !== null && until > talkNow() ? <LiveTalk {...props} /> : null;
+};
+
+const LiveTalk = ({ frames, size, bottomClear, talkers, talkNow, calm }: TalkProps) => {
+  const view = useFrame(frames, (frame) => frame, calm ? everyMs(CALM_STEP_MS) : Object.is);
+  const cam = camFor(size, view, bottomClear);
+  if (!cam || !view) return null;
+  const now = talkNow();
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {[view.me, ...view.others].map((fighter) => {
+        const me = fighter.id === view.me.id;
+        const talker = talkerOf(talkers, fighter, me);
+        const shown = talker ? overHeadOf(talker, now, calm) : null;
+        if (!shown || !inView(cam, fighter, TALK_REACH, TALK_TALL)) return null;
+        const foot = cam.project([fighter.x, 0, fighter.z]);
+        return (
+          <View key={fighter.id} pointerEvents="none" style={StyleSheet.absoluteFill} testID={me ? "plains-talk-me" : "plains-talk-other"}>
+            <Tag x={foot.x} y={foot.y - TALK_ABOVE_FOOT * cam.k - TALK_GAP} name={fighter.name} me={me} stageWidth={cam.width} line={shown.line} emote={shown.emote} emoteRise={shown.emoteRise} lineFade={shown.lineFade} calm={calm} bare />
+          </View>
+        );
+      })}
+    </View>
+  );
 };
 
 const SIGN_TAP = 0.9;
@@ -1474,6 +1541,7 @@ const PlainsQuestCard = ({
   unsavedKills,
   onClaim,
   onClose,
+  tabs,
 }: {
   frames: Frames<FieldView>;
   map: PlainsMap;
@@ -1481,9 +1549,10 @@ const PlainsQuestCard = ({
   unsavedKills: KillCount["unsavedBy"];
   onClaim: (quest: QuestId) => Promise<boolean>;
   onClose: () => void;
+  tabs?: ReactNode;
 }) => {
   const nearSign = useFrame(frames, (view) => view !== null && !view.me.dead && atSignpost(map, view.me));
-  return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
+  return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} tabs={tabs} />;
 };
 
 /** How far a snail fades while the room is quiet: still there, plainly not live. */
@@ -1851,7 +1920,10 @@ const styles = StyleSheet.create({
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
   topRight: { position: "absolute", flexDirection: "row", gap: 8 },
-  settingsCard: { alignItems: "stretch", minWidth: 300 },
+  settingsCard: { alignItems: "stretch", minWidth: 300, width: "100%", maxWidth: 440, paddingVertical: 16, paddingHorizontal: 16 },
+  menuHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
+  menuClose: { marginLeft: "auto", marginRight: -10, marginTop: -8, marginBottom: -8 },
+  menuCloseIcon: { alignItems: "center", justifyContent: "center" },
   settingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, minHeight: 44 },
   cardButtonQuiet: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },
   cardButtonQuietText: { color: hud.primary, fontSize: 15, fontWeight: "700" },

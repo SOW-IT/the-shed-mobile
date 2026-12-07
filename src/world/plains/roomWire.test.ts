@@ -31,6 +31,13 @@ test("a fighter's job is remembered on their profile and cleared when a refreshe
   expect("job" in reset).toBe(false);
 });
 
+test("a fighter's World member is remembered on their profile, so their chat and reactions find them", () => {
+  const profiles = new Map<string, Profile>();
+  expect(withProfiles([{ ...moving("a"), name: "Sweep A.", look: LOOK, member: "m1" }], profiles)[0].member).toBe("m1");
+  expect(withProfiles([moving("a")], profiles)[0].member).toBe("m1");
+  expect("member" in withProfiles([{ ...moving("a"), name: "Sweep A.", look: LOOK }], profiles)[0]).toBe(false);
+});
+
 test("the first room copy is the World room's instance, so a poke to someone's room lands in their field", () => {
   expect(firstCopy(undefined)).toBe(1);
   expect(firstCopy(1)).toBe(1);
