@@ -20,7 +20,13 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
                                 served statically. Prints the URLs, stops on Ctrl-C. --tree <dir> runs
                                 another checkout (main, for a before number)
   web --base <url> [--out dir]  Playwright against a stack's web export: frame rate, script time, React
-                                commits and socket traffic, standing and fighting, with Reduce Motion off and on
+                                commits, socket traffic and own basic hits, standing and fighting (walking to
+                                the nearest monster), with Reduce Motion off and on
+      [--person archer]         beginner (armoured), archer, warrior, mage, rogue, or an email
+      [--runs 1] [--seconds 20] [--motion no-preference,reduce]
+      [--lag 0]                 add this many ms (give or take a third) to every room message, each way
+      [--taps 0]                then tap attack this many times next to a monster and time each hit's
+                                answer against the swing's impact frame
   ios-cpu --process <name>      the CPU share of a simulator app process (its executable's name, e.g.
           | --pid <pid>         TheSHED; refused when more than one matches), sampled every second
           [--seconds 20]        (the app open in The Plains first, by hand or baguette)
@@ -161,6 +167,9 @@ const latencyModel = async () => {
   console.table(rows);
 };
 
+const CLASS_FIGHTERS = { mage: 0, rogue: 1 };
+const WEAPONS = { mage: "staff", rogue: "dagger" };
+
 const children = [];
 const undos = [];
 const stopAll = () => {
@@ -282,6 +291,11 @@ const stack = async () => {
     sh("npx", ["convex", "env", "set", key, "--from-file", valueFile, "--env-file", envFile], { cwd: tree });
   }
   sh("node", [join(tree, "scripts/sweep-seed.mjs")], { cwd: tree, env: { ...process.env, CONVEX_ENV_FILE: envFile, SWEEP_SEED_OUT: join(work, "sweep-seed.json") } });
+  const seedNow = Date.now();
+  const classed = Object.entries(CLASS_FIGHTERS).map(([job, index]) => ({ email: `sweep.person${index}@sow.org.au`, level: 10, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 0, creditAt: seedNow, savedAt: seedNow, visits: [{ visit: 1, batch: 0, map: "plains1", at: seedNow - 86_400_000 }], job, classQuest: { doneAt: 0 }, jobSince: seedNow - 86_400_000, gear: { [`apprentice-${WEAPONS[job]}`]: 1 }, equipped: { sword: `apprentice-${WEAPONS[job]}` } }));
+  const classedFile = join(work, "classed.jsonl");
+  writeFileSync(classedFile, classed.map((row) => JSON.stringify(row)).join("\n"));
+  sh("npx", ["convex", "import", "--append", "--yes", "--table", "plainsProfiles", classedFile, "--env-file", envFile], { cwd: tree });
   startChild("room", "npx", ["--yes", "wrangler@4.164.0", "dev", "--ip", "127.0.0.1", "--port", String(ports.room), "--inspector-port", String(ports.inspector), "--persist-to", join(work, "room"), "--var", `CONVEX_SITE_URL:http://127.0.0.1:${ports.site}`, "--var", `PLAINS_SERVER_SECRET:${roomSecret}`], { cwd: join(tree, "plains-server") });
   await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${ports.room}/`)), 120_000);
   const appEnv = { EXPO_PUBLIC_CONVEX_URL: `http://127.0.0.1:${ports.convex}`, EXPO_PUBLIC_CONVEX_SITE_URL: `http://127.0.0.1:${ports.site}`, EXPO_PUBLIC_PLAINS_ROOM_URL: `ws://127.0.0.1:${ports.room}`, EXPO_PUBLIC_E2E: "1" };
@@ -301,11 +315,19 @@ const webRun = async () => {
   if (!base) throw new Error("--base <url> is required");
   const out = option("out", join(ROOT, ".verify/plains-perf-web"));
   const seconds = Number(option("seconds", 20));
+  const runs = Number(option("runs", 1));
+  const lagMs = Number(option("lag", 0));
+  const taps = Number(option("taps", 0));
+  const motions = option("motion", "no-preference,reduce").split(",");
   mkdirSync(out, { recursive: true });
   const { chromium } = await import("playwright");
   const { PINNED } = await import("./lib/pinnedBrowser.mjs");
-  const { CREEP_ARCHER, person } = await import("./lib/sweepSeedData.mjs");
-  const email = person(CREEP_ARCHER).email;
+  const { CREEP_ARCHER, BEACH_PERSON, SWEEP_PEOPLE, person } = await import("./lib/sweepSeedData.mjs");
+  const { hitAtMs } = await shared("shared/plains.ts");
+  const fighters = { beginner: SWEEP_PEOPLE.leader, archer: person(CREEP_ARCHER).email, warrior: person(BEACH_PERSON).email, ...Object.fromEntries(Object.entries(CLASS_FIGHTERS).map(([job, index]) => [job, person(index).email])) };
+  const who = option("person", "archer");
+  const email = fighters[who] ?? who;
+  const job = who in fighters && who !== "beginner" ? who : undefined;
   const hook = () => {
     window.__commits = 0;
     window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
@@ -331,88 +353,191 @@ const webRun = async () => {
     };
     requestAnimationFrame(tick);
   };
-  const results = {};
+  const nearest = () => {
+    const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
+    const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
+    if (!field || !me) return null;
+    const k = Math.max(44, Math.min(84, field.height / 6.5));
+    const tilt = (768 / 1376) * (24 / 21.6);
+    const all = [...document.querySelectorAll('[data-testid="plains-monster"], [data-testid="plains-monster-locked"]')].map((node) => {
+      const at = node.getBoundingClientRect();
+      const dx = (at.left - me.left) / k;
+      const dz = (at.top - me.top) / (k * tilt);
+      return { dx, dz, distance: Math.hypot(dx, dz) };
+    });
+    return all.sort((a, b) => a.distance - b.distance)[0] ?? null;
+  };
+  const results = { person: who, email, lagMs, runs: [] };
   const browser = await chromium.launch();
   try {
-    for (const motion of ["no-preference", "reduce"]) {
-      const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: motion });
-      await context.addInitScript(hook);
-      const page = await context.newPage();
-      page.setDefaultTimeout(60_000);
-      const wire = { down: 0, downBytes: 0, up: 0, upBytes: 0 };
-      const size = (frame) => (typeof frame.payload === "string" ? Buffer.byteLength(frame.payload) : frame.payload.length);
-      page.on("websocket", (socket) => {
-        if (!socket.url().includes("/rooms/")) return;
-        socket.on("framereceived", (frame) => {
-          wire.down += 1;
-          wire.downBytes += size(frame);
-        });
-        socket.on("framesent", (frame) => {
-          wire.up += 1;
-          wire.upBytes += size(frame);
-        });
-      });
-      await page.goto(`${base}/e2e-auth?email=${encodeURIComponent(email)}&secret=sweep-only-secret`);
-      await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
-      await page.goto(`${base}/world`);
-      await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-      if ((await page.getByTestId("plains-me").count()) > 0) {
-        await page.getByTestId("plains-leave").click();
-        await page.getByTestId("plains-leave-garden").click();
-        await page.getByTestId("world-me").waitFor({ state: "attached" });
-      }
-      if ((await page.getByTestId("world-map-open").count()) > 0) await page.getByTestId("world-map-open").click();
-      else {
-        await page.getByTestId("world-title").click();
-        await page.getByTestId("world-menu").waitFor();
-        await page.getByTestId("world-menu-world-map").click();
-      }
-      await page.getByTestId("world-map-spot-plains1").click();
-      await page.getByTestId("teleport-yes").click();
-      await page.getByTestId("plains-me").waitFor({ state: "attached" });
-      await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-      await page.keyboard.down("ArrowRight");
-      await page.waitForTimeout(2500);
-      await page.keyboard.up("ArrowRight");
-      await page.waitForTimeout(2000);
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("Performance.enable");
-      const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
-      const measure = async (name, act) => {
-        const before = await metrics();
-        await page.evaluate(() => {
-          window.__commits = 0;
-          window.__deltas = [];
-        });
-        const wireBefore = { ...wire };
-        await act();
-        const after = await metrics();
-        const { commits, deltas } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas }));
-        const frames = [...deltas].sort((a, b) => a - b);
-        const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
-        results[`${motion}/${name}`] = {
-          fps: +(deltas.length / seconds).toFixed(1),
-          frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
-          framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
-          commitsPerSec: +(commits / seconds).toFixed(1),
-          scriptMsPerSec: per("ScriptDuration"),
-          taskMsPerSec: per("TaskDuration"),
-          downBytesPerSec: Math.round((wire.downBytes - wireBefore.downBytes) / seconds),
-          downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
-          upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
-          upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
-          macLoad: +loadavg()[0].toFixed(1),
+    for (let run = 1; run <= runs; run++) {
+      const thisRun = {};
+      for (const motion of motions) {
+        const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: motion });
+        await context.addInitScript(hook);
+        const page = await context.newPage();
+        page.setDefaultTimeout(60_000);
+        const wire = { down: 0, downBytes: 0, up: 0, upBytes: 0, you: null, hits: 0, misses: 0, presses: [], landed: [] };
+        const size = (text) => (typeof text === "string" ? Buffer.byteLength(text) : text.length);
+        const later = (send) => {
+          let last = 0;
+          return (message) => {
+            const due = Math.max(last, Date.now() + (lagMs > 0 ? lagMs + (Math.random() * 2 - 1) * (lagMs / 3) : 0));
+            last = due;
+            setTimeout(() => send(message), due - Date.now());
+          };
         };
-        console.log(motion, name, JSON.stringify(results[`${motion}/${name}`]));
-      };
-      await measure("standing", () => page.waitForTimeout(seconds * 1000));
-      await measure("fighting", async () => {
-        await page.keyboard.down(" ");
-        await page.waitForTimeout(seconds * 1000);
-        await page.keyboard.up(" ");
-      });
-      await page.screenshot({ path: join(out, `plains-perf-${motion}.png`) });
-      await context.close();
+        await page.routeWebSocket(/\/rooms\//, (socket) => {
+          const server = socket.connectToServer();
+          const toServer = later((message) => server.send(message));
+          const toPage = later((message) => {
+            wire.down += 1;
+            wire.downBytes += size(message);
+            if (typeof message === "string") {
+              const parsed = JSON.parse(message);
+              if (parsed.t === "welcome") wire.you = parsed.you;
+              for (const event of parsed.t === "state" ? parsed.events : []) {
+                if (event.kind === "hit" && event.by === wire.you && !event.skill) {
+                  wire.hits += 1;
+                  wire.landed.push(Date.now());
+                }
+                if (event.kind === "miss" && event.fighter === wire.you) wire.misses += 1;
+              }
+            }
+            socket.send(message);
+          });
+          socket.onMessage((message) => {
+            wire.up += 1;
+            wire.upBytes += size(message);
+            if (typeof message === "string" && message.includes('"attack":true')) wire.presses.push(Date.now());
+            toServer(message);
+          });
+          server.onMessage(toPage);
+        });
+        await page.goto(`${base}/e2e-auth?email=${encodeURIComponent(email)}&secret=sweep-only-secret`);
+        await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+        await page.goto(`${base}/world`);
+        await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+        if ((await page.getByTestId("plains-me").count()) > 0) {
+          await page.getByTestId("plains-leave").click();
+          await page.getByTestId("plains-leave-garden").click();
+          await page.getByTestId("world-me").waitFor({ state: "attached" });
+        }
+        if ((await page.getByTestId("world-map-open").count()) > 0) await page.getByTestId("world-map-open").click();
+        else {
+          await page.getByTestId("world-title").click();
+          await page.getByTestId("world-menu").waitFor();
+          await page.getByTestId("world-menu-world-map").click();
+        }
+        await page.getByTestId("world-map-spot-plains1").click();
+        await page.getByTestId("teleport-yes").click();
+        await page.getByTestId("plains-me").waitFor({ state: "attached" });
+        await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+        await page.keyboard.down("ArrowRight");
+        await page.waitForTimeout(2500);
+        await page.keyboard.up("ArrowRight");
+        await page.waitForTimeout(2000);
+        const held = new Set();
+        const steer = async (reach) => {
+          const near = await page.evaluate(nearest);
+          const want = new Set(near && near.distance > reach ? [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(near.dz) > 0.4 ? (near.dz > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean) : []);
+          for (const key of [...held]) if (!want.has(key)) {
+            await page.keyboard.up(key);
+            held.delete(key);
+          }
+          for (const key of want) if (!held.has(key)) {
+            await page.keyboard.down(key);
+            held.add(key);
+          }
+          return near;
+        };
+        const stopSteering = async () => {
+          for (const key of [...held]) await page.keyboard.up(key);
+          held.clear();
+        };
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Performance.enable");
+        const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
+        const measure = async (name, act) => {
+          const before = await metrics();
+          await page.evaluate(() => {
+            window.__commits = 0;
+            window.__deltas = [];
+          });
+          const wireBefore = { ...wire };
+          await act();
+          const after = await metrics();
+          const { commits, deltas } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas }));
+          const frames = [...deltas].sort((a, b) => a - b);
+          const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
+          thisRun[`${motion}/${name}`] = {
+            fps: +(deltas.length / seconds).toFixed(1),
+            frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
+            framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
+            commitsPerSec: +(commits / seconds).toFixed(1),
+            scriptMsPerSec: per("ScriptDuration"),
+            taskMsPerSec: per("TaskDuration"),
+            hitsPerSec: +((wire.hits - wireBefore.hits) / seconds).toFixed(2),
+            missesPerSec: +((wire.misses - wireBefore.misses) / seconds).toFixed(2),
+            downBytesPerSec: Math.round((wire.downBytes - wireBefore.downBytes) / seconds),
+            downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
+            upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
+            upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
+            macLoad: +loadavg()[0].toFixed(1),
+          };
+          console.log(run, motion, name, JSON.stringify(thisRun[`${motion}/${name}`]));
+        };
+        await measure("standing", () => page.waitForTimeout(seconds * 1000));
+        await measure("fighting", async () => {
+          await page.keyboard.down(" ");
+          const until = Date.now() + seconds * 1000;
+          while (Date.now() < until) {
+            await steer(1);
+            await page.waitForTimeout(250);
+          }
+          await stopSteering();
+          await page.keyboard.up(" ");
+        });
+        if (taps > 0 && motion === motions[0]) {
+          const hitAt = hitAtMs(job);
+          const lateness = [];
+          let missed = 0;
+          for (let n = 0; n < taps; n++) {
+            for (let tries = 0; tries < 20; tries++) {
+              const near = await steer(1);
+              if (near && near.distance <= 1) break;
+              await page.waitForTimeout(250);
+            }
+            await stopSteering();
+            await page.waitForTimeout(1200);
+            const pressesBefore = wire.presses.length;
+            const landedBefore = wire.landed.length;
+            await page.keyboard.down(" ");
+            await page.waitForTimeout(80);
+            await page.keyboard.up(" ");
+            await page.waitForTimeout(hitAt + 4 * Math.max(lagMs, 25) + 600);
+            const press = wire.presses[pressesBefore];
+            const landed = wire.landed[landedBefore];
+            if (press === undefined || landed === undefined) missed += 1;
+            else lateness.push(landed - (press + hitAt));
+          }
+          const sorted = [...lateness].sort((a, b) => a - b);
+          thisRun.taps = {
+            hitAtMs: hitAt,
+            taps,
+            noHit: missed,
+            onImpactFrame: lateness.filter((ms) => ms <= 17).length,
+            late: lateness.filter((ms) => ms > 17).length,
+            latenessMedianMs: sorted.length === 0 ? null : Math.round(sorted[Math.floor(sorted.length / 2)]),
+            latenessMaxMs: sorted.length === 0 ? null : Math.round(sorted.at(-1)),
+            latenessMs: lateness.map(Math.round),
+          };
+          console.log(run, "taps", JSON.stringify(thisRun.taps));
+        }
+        await page.screenshot({ path: join(out, `plains-perf-${run}-${motion}.png`) });
+        await context.close();
+      }
+      results.runs.push(thisRun);
     }
   } finally {
     await browser.close();
