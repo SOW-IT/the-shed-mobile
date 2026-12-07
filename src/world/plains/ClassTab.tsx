@@ -24,6 +24,8 @@ import { KEEPER_JOB, type Keeper } from "../shopTabs";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { MovesCard } from "./MovesCard";
+import { classStats, isRanged } from "./skillStats";
+import { StatChips } from "./StatChips";
 import { TapBox } from "./TapBox";
 
 const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't go through.");
@@ -70,7 +72,7 @@ export const ClassTab = ({
   return (
     <>
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body}>
-        <View style={styles.card} testID={`class-tab-${npcJob}`}>
+        <View style={styles.card} testID={`class-tab-${npcJob}`} accessible accessibilityLabel={`${spec.name}. ${JOB_DESCRIPTIONS[npcJob]}`}>
           <View style={styles.headingRow}>
             <JobBadge job={npcJob} size={28} />
             <View style={styles.grow}>
@@ -78,7 +80,10 @@ export const ClassTab = ({
               <Text style={styles.detail}>{`Weapon: ${GEAR[weapon].name}`}</Text>
             </View>
           </View>
-          <Text style={styles.desc}>{JOB_DESCRIPTIONS[npcJob]}</Text>
+          <View style={styles.statRow}>
+            <Text style={styles.role}>{isRanged(npcJob) ? "Ranged" : "Melee"}</Text>
+            <StatChips stats={classStats(npcJob)} tone="dark" testID={`class-stats-${npcJob}`} />
+          </View>
         </View>
 
         <MovesCard key={npcJob} job={npcJob} />
@@ -268,6 +273,8 @@ const styles = StyleSheet.create({
   card: { gap: 8, padding: 12, borderRadius: 16, backgroundColor: glass.row },
   headingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1 },
+  statRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  role: { color: glass.text, fontWeight: "800", fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: "hidden", backgroundColor: glass.rowPressed },
   className: { color: glass.text, fontWeight: "800", fontSize: 16 },
   questTitle: { color: glass.text, fontWeight: "800", fontSize: 15 },
   desc: { color: glass.text, fontSize: 13, lineHeight: 18 },

@@ -234,10 +234,18 @@ export const ONE_KILL_TO_LV2 = 91;
 export const MAP_COUNT_TRAVELLER = LEVEL_UP_WATCHER;
 export const MAP_COUNT_VIEWER = 55;
 export const MAP_ZOOM_PERSON = 64;
+export const SKILLS_BEGINNER = 72;
+export const SKILLS_CLASSED = 73;
+export const SKILLS_SPENDER = 74;
+export const SKILLS_MAXED = 75;
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
+const SKILLS_BEGINNER_ROW = { level: 6, skills: [{ id: "heavy", level: 2 }, { id: "dash", level: 1 }], gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } };
+const SKILLS_CLASSED_ROW = { level: 16, job: "warrior", jobSkills: [{ id: "cleave", level: 4 }, { id: "rush", level: 2 }], gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
+const SKILLS_SPENDER_ROW = { level: 20, job: "rogue", jobSkills: [{ id: "twinstab", level: 1 }], gear: { "apprentice-dagger": 1 }, equipped: { sword: "apprentice-dagger" }, classQuest: { doneAt: 0 } };
+const SKILLS_MAXED_ROW = { level: 30, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 3 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
   { level: 4, gear: { "bronze-sword": 1, "leather-cap": 1 }, equipped: { sword: "bronze-sword", helmet: "leather-cap" } },
@@ -263,6 +271,10 @@ const plainsRows = (now) => [
   plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   plainsRow(person(HEAL_MAGE).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
   plainsRow(person(HEAL_FRIEND).email, now, { kills: 120, ...FIGHTER_GEAR[2], level: 12, hp: 5 }),
+  plainsRow(person(SKILLS_BEGINNER).email, now, { kills: 60, ...SKILLS_BEGINNER_ROW }),
+  plainsRow(person(SKILLS_CLASSED).email, now, { kills: 400, ...SKILLS_CLASSED_ROW, jobSince: now - DAY }),
+  plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),
+  plainsRow(person(SKILLS_MAXED).email, now, { kills: 900, ...SKILLS_MAXED_ROW, jobSince: now - DAY }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.

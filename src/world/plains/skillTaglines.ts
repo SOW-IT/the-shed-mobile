@@ -1,0 +1,26 @@
+import type { CastSkill, Job } from "../../../shared/plainsJobs";
+
+export const SKILL_TAGLINES: Record<CastSkill, string> = {
+  heavy: "A big swing across the whole arc.",
+  dash: "Burst forward the way you go.",
+  pierce: "Hold, then lunge through.",
+  twinclaw: "Two quick claw swipes.",
+  blink: "Vanish and reappear nearby.",
+  groupheal: "Hold to grow a healing circle.",
+  doubleshot: "Two arrows, one after another.",
+  rollshot: "Roll back and loose an arrow.",
+  arrowrain: "Hold to aim a rain of arrows.",
+  twinstab: "Lunge in and stab twice.",
+  dodge: "Sidestep. Nothing touches you.",
+  fanofknives: "Knives all around you.",
+  cleave: "Hold to widen a great swing.",
+  rush: "Rush in and knock them back.",
+  ironwall: "Brace and take less damage.",
+};
+
+export const BASIC_TAGLINES: Record<Job, string> = {
+  mage: "An arcane claw from range.",
+  archer: "An arrow from range.",
+  rogue: "A fast stab that can crit.",
+  warrior: "A wide greatsword arc.",
+};

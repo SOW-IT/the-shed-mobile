@@ -133,7 +133,7 @@ try {
     await page.getByTestId("plains-tab-skills").click();
     await page.getByTestId("plains-skill-learn-pierce").click();
     await page.getByTestId("plains-skill-confirm-yes").click();
-    await page.getByTestId("plains-skill-level-pierce").filter({ hasText: "Lv. 1" }).waitFor();
+    await page.getByTestId("plains-skill-level-pierce").filter({ hasText: "1/3" }).waitFor();
     await page.getByTestId("plains-skills-close").click();
     await page.getByTestId("plains-skills-card").waitFor({ state: "detached" });
   }
