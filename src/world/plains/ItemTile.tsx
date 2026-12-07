@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { glass, gold, hud, tiles } from "../palette";
+import { STAT_ICONS } from "./skillStats";
 
 const GAP = 8;
 const MIN_TILE = 104;
@@ -81,7 +82,9 @@ export const CoinText = ({ amount, size = 12, style }: { amount: number | string
   </View>
 );
 
-export const statIcon = (damage: boolean): keyof typeof Ionicons.glyphMap => (damage ? "flash" : "shield");
+export const restoreIcon = (restores: "hp" | "mp"): keyof typeof Ionicons.glyphMap => (restores === "hp" ? STAT_ICONS.hp : "water");
+
+export const statIcon = (damage: boolean): keyof typeof Ionicons.glyphMap => (damage ? STAT_ICONS.damage : STAT_ICONS.guard);
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },

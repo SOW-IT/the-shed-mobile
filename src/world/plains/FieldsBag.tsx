@@ -11,11 +11,12 @@ import { jobOf, JOBS, type Job } from "@shared/plainsJobs";
 import { SPOIL_ART } from "./plainsArt";
 import { BARE, canEquip, classOnlyLabel, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
 import { glass, gold, hud, tiles } from "../palette";
-import { CountBadge, ItemTile, Pill, StatChip, statIcon, TileGrid } from "./ItemTile";
+import { CountBadge, ItemTile, Pill, restoreIcon, StatChip, statIcon, TileGrid } from "./ItemTile";
 import { JobBadge } from "./JobBadge";
 import { GearThumb } from "./GearThumb";
 import { POTION_IDS, POTIONS, potionsOf, slotPotionOf, type PotionId, type Potions } from "@shared/plainsPotions";
 import { PotionIcon } from "./PotionIcon";
+import { STAT_ICONS } from "./skillStats";
 import { TapBox } from "./TapBox";
 import { NO_LOOT, withLoot, type Loot } from "./unsavedLoot";
 import { useHealingHp } from "./useHealingHp";
@@ -66,16 +67,16 @@ const Stats = ({ level, worn, hp, job }: { level: number; worn: Equipped; hp: nu
   const most = maxHp(level, job);
   const hpText = hp < most ? `${hp} / ${most}` : `${most}`;
   const items = [
-    ["star", "Lv.", `${level}`],
-    ["flash", "Damage", `${damage.min}-${damage.max}`],
-    ["shield", "Defence", `${defenceOf(worn)}`],
-    ["heart", "HP", hpText],
+    [null, "Lv.", `${level}`],
+    [STAT_ICONS.damage, "Damage", `${damage.min}-${damage.max}`],
+    [STAT_ICONS.guard, "Defence", `${defenceOf(worn)}`],
+    [STAT_ICONS.hp, "HP", hpText],
   ] as const;
   return (
     <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, Defence ${defenceOf(worn)}, ${hp < most ? `${hp} of ${most}` : most} HP`} testID="fields-stats">
       {items.map(([icon, label, value]) => (
         <View key={label} style={styles.stat}>
-          {icon === "star" ? <Text style={styles.statLevel}>Lv.</Text> : <Ionicons name={icon} size={14} color={icon === "heart" ? tiles.hp : glass.muted} />}
+          {icon === null ? <Text style={styles.statLevel}>Lv.</Text> : <Ionicons name={icon} size={14} color={icon === STAT_ICONS.hp ? tiles.hp : glass.muted} />}
           <Text style={styles.statValue}>{value}</Text>
         </View>
       ))}
@@ -148,7 +149,7 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
                       name={POTIONS[id].name}
                       lines={2}
                       badge={<CountBadge count={`×${count}`} />}
-                      stat={<StatChip icon="heart" value={`+${POTIONS[id].amount}`} />}
+                      stat={<StatChip icon={restoreIcon(POTIONS[id].restores)} value={`+${POTIONS[id].amount}`} />}
                       footer={
                         inSlot ? (
                           <View style={styles.slotChip}>

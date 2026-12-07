@@ -1063,20 +1063,17 @@ export const mapArt = {
 } as const;
 
 export const tiles = {
-  board: "#16362F",
+  board: plains.skillBoard,
   tile: "#21483F",
-  tileOn: "#2A5E52",
-  tileMax: "#4A3A12",
+  tileOn: plains.skillTile,
   tileLocked: "#1A3A33",
   edge: "rgba(245, 243, 227, 0.14)",
-  line: "rgba(245, 243, 227, 0.18)",
-  badge: "#0F2523",
+  line: plains.skillLine,
+  badge: plains.skillBadge,
   badgeLow: "#4A2322",
-  on: "#8FCB9B",
+  on: plains.skillLineOn,
   up: "#7DD87F",
   down: "#FFB4A6",
   track: "rgba(0, 0, 0, 0.28)",
   hp: "#E0514F",
-  exp: "#F6D365",
-  glow: "rgba(246, 211, 101, 0.35)",
 } as const;

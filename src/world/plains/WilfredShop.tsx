@@ -11,7 +11,7 @@ import { SPOIL_ART } from "./plainsArt";
 import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, type GearId, type GearSpec } from "@shared/plainsGear";
 import { JOBS } from "@shared/plainsJobs";
 import { glass, gold, hud, plains as colours, tiles } from "../palette";
-import { CoinText, CountBadge, ItemTile, Pill, StatChip, statIcon, TileGrid } from "./ItemTile";
+import { CoinText, CountBadge, ItemTile, Pill, restoreIcon, StatChip, statIcon, TileGrid } from "./ItemTile";
 import { JobBadge } from "./JobBadge";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
@@ -112,7 +112,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                       {spec.name}
                     </Text>
                     <View style={styles.facts}>
-                      <Pill icon="heart" text={`+${spec.amount} ${EFFECT_TEXT[spec.restores]}`} tone="on" />
+                      <Pill icon={restoreIcon(spec.restores)} text={`+${spec.amount} ${EFFECT_TEXT[spec.restores]}`} tone="on" />
                     </View>
                   </View>
                   {BUY_PACKS.map((packs) => buyButton(id, packs))}
