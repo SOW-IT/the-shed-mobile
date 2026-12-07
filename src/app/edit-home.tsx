@@ -18,6 +18,7 @@ import {
 } from "../../shared/homeContent";
 import { DISPLAY_ACRONYMS } from "../../shared/flow";
 import { HomeBlocks } from "@/components/home/HomeBlocks";
+import { SignInPrompt } from "@/components/SignInPrompt";
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { universityLogo } from "@/lib/universityLogos";
 import { sydneyDateTime } from "@/lib/sydneyTime";
@@ -65,16 +66,20 @@ export default function EditHomeScreen() {
   const me = useQuery(api.directory.me);
   const back = () => backOr(router, HOME_LINKS.home);
 
-  if (view === undefined) return <LoadingState />;
+  if (view === undefined || me === undefined) return <LoadingState />;
   const current = view.tabs.find((t) => t.key === tab) ?? view.tabs[0];
   if (!view.canEdit || !current) {
     return (
       <Screen title="Edit Home" onBack={back}>
-        <EmptyState
-          icon="lock-closed-outline"
-          title="You can't edit Home"
-          message={`Only admins, ${me?.teams?.design ?? "Marketing"} staff and the head of Engagement can edit the Home tab.`}
-        />
+        {me === null ? (
+          <SignInPrompt what="page" />
+        ) : (
+          <EmptyState
+            icon="lock-closed-outline"
+            title="You can't edit Home"
+            message={`Only admins, ${me.teams?.design ?? "Marketing"} staff and the head of Engagement can edit the Home tab.`}
+          />
+        )}
       </Screen>
     );
   }
