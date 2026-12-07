@@ -238,6 +238,8 @@ export const SKILLS_BEGINNER = 72;
 export const SKILLS_CLASSED = 73;
 export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
+export const QUEST_KILLER = 76;
+export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
 export const KIT_BEGINNER = 78;
 const KIT_ROW = {
@@ -287,6 +289,7 @@ const plainsRows = (now) => [
   plainsRow(person(SKILLS_CLASSED).email, now, { kills: 400, ...SKILLS_CLASSED_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_MAXED).email, now, { kills: 900, ...SKILLS_MAXED_ROW, jobSince: now - DAY }),
+  plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),
 ];

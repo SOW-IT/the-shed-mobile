@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.17] - 2026-12-08
+
+### Fixed
+- **A kill in the Plains shows progress only for the quest it counts toward.** The quest tracker that pops up after a kill used to list every quest you had taken, on any map and for any monster, and quests already claimed. It now lists only the quests on this map that the kill moved on.
+
 ## [2.17.16] - 2026-12-08
 
 ### Changed
