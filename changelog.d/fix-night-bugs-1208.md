@@ -1,2 +1,2 @@
 ### Fixed
-- **Verify: the Plains portal check walks back on.** When a monster's hit knocked the fighter off The Plains 1's portal, the check stood beside it until it timed out; it now walks back on until the portal takes the fighter to The Plains 2.
+- **Verify: five checks that failed for reasons outside the app.** The Plains portal check walks back onto the portal when a monster's hit knocks the fighter off; the iOS Arcade and sideways-game checks tap once more when a tap mid-turn opened nothing; the Chapel check goes back to the Garden when an earlier check left the admin in the backyard; and the person card check brings someone into the app itself rather than relying on the seed's two-and-a-half-minute window.
