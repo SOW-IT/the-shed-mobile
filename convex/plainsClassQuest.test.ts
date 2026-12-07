@@ -265,18 +265,69 @@ describe("class quest mutations", () => {
     expect(balanceAfterSecond).toBe(balanceBeforeRechoose);
   });
 
-  test("Wilfred sells class weapons and only matching class can equip them", async () => {
+  test("Wilfred sells a class weapon to its own class only, and that class can equip it", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     await seedLevel(t, ANNA, 10, 200);
     await anna.mutation(api.world.join, {});
 
     expect(GEAR["apprentice-staff"].price).toBe(80);
-    await anna.mutation(api.plains.buyGear, { item: "apprentice-staff" });
-    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "apprentice-staff" })).rejects.toThrow(/Only Mages/);
-
     await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" });
+    await anna.mutation(api.plains.buyGear, { item: "apprentice-staff" });
     const worn = await anna.mutation(api.plains.equip, { slot: "sword", item: "apprentice-staff" });
     expect(worn.sword).toBe("apprentice-staff");
+  });
+});
+
+describe("class weapons for another class (Daniel, 7 Dec: \"don't allow buying class weapons that you are not of\")", () => {
+  const balanceOf = (t: T) => t.run(async (ctx) => (await ctx.db.query("worldWallets").unique())?.balance);
+  const gearBuys = (t: T) => t.run(async (ctx) => (await ctx.db.query("coinLedger").collect()).filter((r) => r.kind === "gear-buy").map((r) => r.item));
+
+  test("a beginner can buy no class weapon, and is charged nothing", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await seedLevel(t, ANNA, 30, 1000);
+    await anna.mutation(api.world.join, {});
+    for (const [item, only] of [["apprentice-bow", "Archers"], ["sage-staff", "Mages"], ["phantom-dagger", "Rogues"], ["champion-greatsword", "Warriors"]] as const) {
+      await expect(anna.mutation(api.plains.buyGear, { item })).rejects.toThrow(new RegExp(`Only ${only} can buy the ${GEAR[item].name.toLowerCase()}`));
+    }
+    expect(await balanceOf(t)).toBe(1000);
+    expect(await gearBuys(t)).toEqual([]);
+    expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({});
+    await anna.mutation(api.plains.buyGear, { item: "steel-sword" });
+    expect(await gearBuys(t)).toEqual(["steel-sword"]);
+  });
+
+  test("a Rogue can buy Rogue weapons but not another class's", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await seedLevel(t, ANNA, 20, 1000);
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "rogue" });
+    await anna.mutation(api.world.join, {});
+    await expect(anna.mutation(api.plains.buyGear, { item: "hunter-bow" })).rejects.toThrow(/Only Archers can buy the hunter bow/);
+    await expect(anna.mutation(api.plains.buyGear, { item: "knight-greatsword" })).rejects.toThrow(/Only Warriors/);
+    expect(await balanceOf(t)).toBe(1000);
+    await anna.mutation(api.plains.buyGear, { item: "shadow-dagger" });
+    expect(await gearBuys(t)).toEqual(["shadow-dagger"]);
+  });
+
+  test("an off-class weapon already owned stays in the Bag, can't be equipped, and can still be sold", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await seedLevel(t, ANNA, 12, 0);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { gear: { "apprentice-staff": 1, "apprentice-bow": 1 }, equipped: { sword: "apprentice-staff" } });
+    });
+    await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "archer" });
+    await anna.mutation(api.world.join, {});
+
+    const mine = await anna.query(api.plains.mine, {});
+    expect(mine?.gear).toEqual({ "apprentice-staff": 1, "apprentice-bow": 1 });
+    expect(mine?.equipped?.sword).toBe("starter-sword");
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "apprentice-staff" })).rejects.toThrow(/Only Mages can equip that/);
+    expect((await anna.mutation(api.plains.equip, { slot: "sword", item: "apprentice-bow" })).sword).toBe("apprentice-bow");
+    expect(await anna.mutation(api.plains.sellGear, { item: "apprentice-staff" })).toMatchObject({ coins: 40 });
+    expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "apprentice-bow": 1 });
   });
 });

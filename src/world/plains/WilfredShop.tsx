@@ -7,7 +7,7 @@ import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
 import { SPOIL_ART } from "./plainsArt";
-import { canEquip, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId, type GearSpec } from "@shared/plainsGear";
+import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId, type GearSpec } from "@shared/plainsGear";
 import { JOBS } from "@shared/plainsJobs";
 import { glass, gold, hud, plains as colours } from "../palette";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
@@ -240,7 +240,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     if (worn[slot] === id) return <Text style={styles.equipped}>Equipped</Text>;
     if (ownedCount(owned, id) > 0) {
       const ready = canEquip(id, level, job);
-      const blockedLabel = level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? `${JOBS[spec.job].name} only` : "Can't equip";
+      const blockedLabel = level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? classOnlyLabel(spec.job) : "Can't equip";
       return (
         <TapBox
           onPress={() => {
@@ -256,6 +256,14 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
         >
           <Text style={styles.softText}>{ready ? "Equip" : blockedLabel}</Text>
         </TapBox>
+      );
+    }
+    const lockedTo = classLockOf(id, job);
+    if (lockedTo) {
+      return (
+        <View style={styles.locked} accessible accessibilityLabel={`${GEAR[id].name}: ${classOnlyLabel(lockedTo)}`} testID={`wilfred-locked-${id}`}>
+          <Text style={styles.lockedText}>{classOnlyLabel(lockedTo)}</Text>
+        </View>
       );
     }
     const short = balance < GEAR[id].price;
@@ -384,6 +392,8 @@ const styles = StyleSheet.create({
   buyPack: { height: 40, paddingHorizontal: 10, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   packPrice: { flexDirection: "row", alignItems: "center", gap: 3 },
   packPriceText: { color: hud.onAccent, fontWeight: "800", fontSize: 11 },
+  locked: { justifyContent: "center", height: 34, paddingHorizontal: 10, borderRadius: 17, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
+  lockedText: { color: glass.muted, fontWeight: "800", fontSize: 12 },
   buySmall: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: glass.edge },
   error: { color: glass.error, fontSize: 12, flex: 1 },
