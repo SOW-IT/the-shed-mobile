@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { CLASSED_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -194,6 +195,7 @@ try {
   else await expect(asker, `the ${ownerRole}, never in the fields, says so in one line`, ownerFighter.none && ownerFighter.level === null && ownerFighter.sword === null);
   const visit = asker.getByTestId("world-profile-visit");
   await expect(asker, "holding their invite, the profile's door says Go", (await visit.innerText()).includes("Go"));
+  await expect(asker, "someone beside you has no Walk over on their profile", (await asker.getByTestId("world-profile-walk").count()) === 0);
   await closeSheet(asker);
 
   // The People list opens the same profile, here with games.
@@ -226,7 +228,7 @@ try {
     await settled(admin.getByTestId("world-people-panel"));
   };
   const noRoomActions = async (who) => {
-    for (const id of ["world-profile-visit", "world-profile-invite", "world-profile-walk"])
+    for (const id of ["world-profile-visit", "world-profile-invite"])
       await expect(admin, `${who}'s profile has no ${id}`, (await admin.getByTestId(id).count()) === 0);
   };
   await openPeople();
@@ -270,6 +272,19 @@ try {
   const offlineFighter = await fighterOf(admin, "fighter-offline");
   if (seededFighter) await expect(admin, `someone offline shows their saved level and sword (got ${JSON.stringify(offlineFighter)})`, /^Lv\. \d+$/.test(offlineFighter.level ?? "") && offlineFighter.sword !== null);
   else await expect(admin, `someone offline shows a fighter or says they've never been (got ${JSON.stringify(offlineFighter)})`, offlineFighter.level !== null || offlineFighter.none);
+  await closeSheet(admin);
+
+  await openPeople();
+  const [classedFirst, classedLast] = person(CLASSED_PERSON).name.split(" ");
+  const classedRow = admin.locator('[data-testid^="world-offline-"]').filter({ has: admin.locator('[data-testid^="world-away-"]'), hasText: new RegExp(`${classedFirst} ${classedLast[0]}\\.`) });
+  if ((await classedRow.count()) === 0) await admin.getByTestId("world-offline-toggle").click();
+  await classedRow.first().waitFor({ timeout: 30_000 });
+  await classedRow.first().locator('[data-testid^="world-away-"]').click();
+  await admin.getByTestId("world-profile").waitFor();
+  await settled(admin.getByTestId("world-profile"));
+  await fighterOf(admin, "fighter-classed");
+  await expect(admin, "an Archer's profile names the class", (await admin.getByTestId("world-profile-fighter-class").innerText()) === "Archer");
+  await expect(admin, "a classed player's profile has no Walk over", (await admin.getByTestId("world-profile-walk").count()) === 0);
   await closeSheet(admin);
 } catch (error) {
   failures.push(failureLine(error));

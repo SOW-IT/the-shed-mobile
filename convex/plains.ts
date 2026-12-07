@@ -119,7 +119,7 @@ export const fighterOf = query({
   returns: v.union(
     v.null(),
     v.object({ entered: v.literal(false) }),
-    v.object({ entered: v.literal(true), level: v.number(), equipped: equippedShown }),
+    v.object({ entered: v.literal(true), level: v.number(), equipped: equippedShown, job: v.optional(jobValidator) }),
   ),
   handler: async (ctx, args) => {
     const email = await optionalEmail(ctx);
@@ -130,7 +130,7 @@ export const fighterOf = query({
     if (!row || !hasEntered(row)) return { entered: false as const };
     const { level } = settledProgress(row);
     const job = canChooseClassVersion(appVersion) ? jobOf(row.job) : undefined;
-    return { entered: true as const, level, equipped: equippedFor(row.equipped, level, row.gear ?? {}, job) };
+    return { entered: true as const, level, equipped: equippedFor(row.equipped, level, row.gear ?? {}, job), ...(job ? { job } : {}) };
   },
 });
 

@@ -58,8 +58,6 @@ import { AFRO_RISE, sitsOnAfro, tagRise } from "./hatHeight";
 import { strideBob, strideSwing } from "./gait";
 import { limbsFor } from "./limbs";
 import { seatedFoot, seatedLeg, sitRise } from "./sitFoot";
-import type { Job } from "@shared/plainsJobs";
-import { JobBadge } from "./plains/JobBadge";
 import { fonts } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -2207,7 +2205,6 @@ const TagView = ({
   napping = false,
   shout = false,
   calm = false,
-  job,
 }: {
   x: number;
   y: number;
@@ -2227,7 +2224,6 @@ const TagView = ({
   napping?: boolean;
   shout?: boolean;
   calm?: boolean;
-  job?: Job;
 }) => {
   const [bubbleWidth, setBubbleWidth] = useState(BUBBLE_MAX_WIDTH);
   const half = bubbleWidth / 2;
@@ -2282,7 +2278,6 @@ const TagView = ({
       ) : null}
       {/* Napping: "z z z" inside the name's own pill, so it never lands on a neighbour's tag. */}
       <View style={styles.nameRow}>
-        {job ? <JobBadge job={job} size={16} /> : null}
         <Text
           style={[styles.name, me && styles.meName, npc && styles.npcName]}
           numberOfLines={1}
