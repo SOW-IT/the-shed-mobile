@@ -216,6 +216,7 @@ type Player = {
   partyPeak: number;
   partyAt: number;
   partyDue?: boolean;
+  partyAsk: number;
 };
 
 type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
@@ -441,7 +442,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0 };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
@@ -521,6 +522,7 @@ export class PlainsRoom<Conn> {
     for (const id of party.members) {
       const here = this.connOf(id);
       if (!here || !here.player.partyable) continue;
+      here.player.partyAsk += 1;
       setParty(this.field, id, party);
       this.deps.send(here.conn, { t: "party", party });
     }
@@ -536,8 +538,9 @@ export class PlainsRoom<Conn> {
     }
     player.partyDue = false;
     player.partyAt = now;
+    const asking = ++player.partyAsk;
     const answer = await partyFn({ op: "of", userId: player.id }).catch(() => null);
-    if (this.players.get(conn) !== player || !this.field) return;
+    if (this.players.get(conn) !== player || !this.field || player.partyAsk !== asking) return;
     if (!answer || "refused" in answer) {
       player.partyDue = true;
       return;

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { acceptClaim, addFighter, advance, HIT_AT_MS, matesIn, MONSTERS, newField, newFighter, NOTHING_PENDING, pendingAfter, PLAINS, setParty, STEP_MS, type Claim, type Field, type FieldEvent, type Monster } from "./plains";
 import { PARTY_ASK_MS, PARTY_MIN_APP_VERSION, partyExp, rosterWith, rosterWithout, type PartyRoster, type PartyView } from "./plainsParty";
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
-import { BROADCAST_EVERY, PlainsRoom, type Joined, type PartyAsked, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, PlainsRoom, type Joined, type PartyAnswer, type PartyAsked, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
 import { mergeDelta, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
 
@@ -178,6 +178,8 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
   const saves: Claim[] = [];
   let refuse: string | null = null;
   let down = false;
+  let holdNext = false;
+  const held: (() => void)[] = [];
   const room = new PlainsRoom<Conn>("plains1", {
     now: () => clock,
     every: (_ms, run) => {
@@ -198,6 +200,11 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
       asked.push(ask);
       if (down) throw new Error("Convex is down");
       if (refuse) return { refused: refuse as "full" };
+      if (ask.op === "of" && holdNext) {
+        holdNext = false;
+        const then = parties.get(ask.userId) ?? null;
+        return await new Promise<PartyAnswer>((resolve) => held.push(() => resolve({ party: then })));
+      }
       if (ask.op === "of") return { party: parties.get(ask.userId) ?? null };
       const before = parties.get(ask.host);
       const next = party(before ? [...before.members, ask.guest] : [ask.host, ask.guest], before?.id ?? "p1", before?.leader ?? ask.host);
@@ -220,7 +227,7 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
   };
   const to = (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message);
   const last = (conn: Conn, t: ServerMessage["t"]) => to(conn).filter((m) => m.t === t).at(-1);
-  return { room, join, say, step, to, last, asked, saves, parties, refuseWith: (why: string | null) => (refuse = why), goDown: (is: boolean) => (down = is) };
+  return { room, join, say, step, to, last, asked, saves, parties, refuseWith: (why: string | null) => (refuse = why), goDown: (is: boolean) => (down = is), holdNextRefresh: () => (holdNext = true), releaseHeld: () => held.splice(0).forEach((release) => release()) };
 };
 
 describe("party invites in the room", () => {
@@ -258,6 +265,39 @@ describe("party invites in the room", () => {
     expect(matesIn(fieldOf(room), "a")).toEqual([]);
     const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).filter((f) => f.id === "b" && f.name !== undefined).at(-1);
     expect(seen?.party).toBeUndefined();
+  });
+
+  test("a slow refresh that comes back after a newer one doesn't bring the old party back", async () => {
+    const { room, join, say, step, parties, holdNextRefresh, releaseHeld } = roomSetup();
+    await join("a");
+    await join("b");
+    await say("a", { t: "party-ask", to: "b", kind: "invite" });
+    await say("b", { t: "party-answer", from: "a", accept: true });
+    step(2000);
+    holdNextRefresh();
+    const slow = say("a", { t: "party" });
+    step(2000);
+    parties.set("a", null);
+    parties.set("b", null);
+    await say("a", { t: "party" });
+    expect(matesIn(fieldOf(room), "a")).toEqual([]);
+    releaseHeld();
+    await slow;
+    expect(fieldOf(room).fighters.a.party ?? null).toBeNull();
+  });
+
+  test("a slow refresh doesn't undo a party the room has just made", async () => {
+    const { room, join, say, step, holdNextRefresh, releaseHeld } = roomSetup();
+    await join("a");
+    await join("b");
+    step(2000);
+    holdNextRefresh();
+    const slow = say("a", { t: "party" });
+    await say("a", { t: "party-ask", to: "b", kind: "invite" });
+    await say("b", { t: "party-answer", from: "a", accept: true });
+    releaseHeld();
+    await slow;
+    expect(matesIn(fieldOf(room), "a")).toEqual(["b"]);
   });
 
   test("an accept Convex can't answer tells the asker the other side is gone", async () => {
