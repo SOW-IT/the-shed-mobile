@@ -138,6 +138,18 @@ describe("the checked-in feature map", () => {
     for (const name of ["hop", "chase", "crossing", "slicer", "snakes", "swoop-letterbox", "cafe-memory", "arcade-podium"]) expect(listed.has(name), name).toBe(true);
   });
 
+  test("a Plains file or Plains art opens the Plains, not every World check or the whole app", () => {
+    for (const file of ["shared/plainsJobs.ts", "src/world/plains/PlainsView.tsx", "convex/plainsParty.ts", "plains-server/src/index.ts", "assets/images/plains/boar.png"]) {
+      expect(classify(file, realMap), file).toEqual({ kind: "area", areas: ["plains"] });
+    }
+    // The World still runs the Plains checks: a World change can break the way in.
+    const plains = realMap.areas.plains.checks;
+    expect(plains.filter((name) => !realMap.areas.world.checks.includes(name))).toEqual([]);
+    expect(planVerification({ changed: ["src/world/Garden.tsx"], map: realMap }).areas).toEqual(["world"]);
+    // The app's own images, fonts and sounds are still core.
+    for (const file of ["assets/images/icon.png", "assets/fonts/Inter.ttf", "assets/sounds/coin.mp3"]) expect(classify(file, realMap).kind, file).toBe("core");
+  });
+
   test("covers every tracked file", () => {
     const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
     expect(tracked.filter((file) => classify(file, realMap).kind === "unmapped")).toEqual([]);
