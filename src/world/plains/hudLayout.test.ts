@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { HudSpots } from "@shared/plainsHud";
-import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -8,6 +7,17 @@ test("the potion slot goes up above the bars only where it would cover them and 
   expect(potionsLifted(852, 24)).toBe(false);
   expect(potionsLifted(1280, 24)).toBe(false);
   expect(potionsLifted(1180, 24)).toBe(false);
+});
+
+test("the HP and EXP bars grow with the screen, from 280 to 360 wide, and stop short of the potion slot", () => {
+  expect(barsHalfWidth(667, 24)).toBe(140);
+  expect(barsHalfWidth(760, 24)).toBe(164);
+  expect(barsHalfWidth(852, 24)).toBe(180);
+  expect(barsHalfWidth(1280, 24)).toBe(180);
+  for (const width of [760, 852, 932]) {
+    const potionLeft = width - (POTIONS_RIGHT + 24) - POTION_RING_SIZE;
+    expect(width / 2 + barsHalfWidth(width, 24)).toBeLessThanOrEqual(potionLeft - 8);
+  }
 });
 
 test("a portal label stays on screen and below the top-right buttons", () => {
@@ -72,7 +82,7 @@ test("the four 50 pt skill rings clear each other, the attack button, the potion
   const rPot = POTION_RING_SIZE / 2;
   for (const phone of phones) {
     const lifted = potionsLifted(phone.width, phone.rightEdge);
-    const atk = { x: phone.width - (phone.rightEdge + rAtk), y: phone.bottomInset + ATTACK_BOTTOM + rAtk };
+    const atk = { x: phone.width - (phone.rightEdge + ATTACK_NUDGE + rAtk), y: phone.bottomInset + ATTACK_BOTTOM + rAtk };
     const pot = {
       x: phone.width - (POTIONS_RIGHT + phone.rightEdge + rPot),
       y: phone.bottomInset + (lifted ? POTIONS_LIFT : 0) + POTION_BOTTOM + rPot,
@@ -99,8 +109,8 @@ test("the four 50 pt skill rings clear each other, the attack button, the potion
 describe("the HUD editor's layout", () => {
   const narrow: HudScreen = { width: 667, height: 375, rightEdge: 24, insets: { top: 0, bottom: 0 } };
   const wide: HudScreen = { width: 932, height: 430, rightEdge: 41.5, insets: { top: 0, bottom: 21 } };
-  const placedOf = (spots: HudSpots) => HUD_PIECES.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
-  const valid = (spots: HudSpots, screen: HudScreen) => {
+  const placedOf = (spots: HudLayout) => HUD_PIECES.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
+  const valid = (spots: HudLayout, screen: HudScreen) => {
     for (const piece of HUD_PIECES) {
       const spot = spotOf(spots, piece);
       const bounds = spotBounds(piece, screen);
@@ -112,14 +122,16 @@ describe("the HUD editor's layout", () => {
     }
   };
 
-  test("the default layout is today's, on narrow and wide phones, and nothing in it overlaps", () => {
+  test("the default layout has the attack button 12 pt in from the edge (Daniel, 8 Dec), on narrow and wide phones, and nothing in it overlaps", () => {
     expect(defaultSpots(narrow)).toEqual({
-      skills: [{ right: 116, bottom: 34 }, { right: 112, bottom: 94 }, { right: 76, bottom: 142 }, { right: 18, bottom: 152 }],
+      skills: [{ right: 124, bottom: 40 }, { right: 112, bottom: 94 }, { right: 76, bottom: 142 }, { right: 18, bottom: 152 }],
       potion: { right: 172, bottom: 86 },
+      attack: { right: 36, bottom: 26 },
     });
     expect(defaultSpots(wide)).toEqual({
-      skills: [{ right: 133.5, bottom: 55 }, { right: 129.5, bottom: 115 }, { right: 93.5, bottom: 163 }, { right: 35.5, bottom: 173 }],
+      skills: [{ right: 141.5, bottom: 61 }, { right: 129.5, bottom: 115 }, { right: 93.5, bottom: 163 }, { right: 35.5, bottom: 173 }],
       potion: { right: 189.5, bottom: 43 },
+      attack: { right: 53.5, bottom: 47 },
     });
     for (const screen of [narrow, wide]) {
       const spots = defaultSpots(screen);
@@ -154,12 +166,40 @@ describe("the HUD editor's layout", () => {
       valid(onSlot, screen);
       expect(onSlot.skills[3]).not.toEqual(spots.skills[3]);
       expect(Math.abs(onSlot.skills[3].right - spots.skills[0].right) + Math.abs(onSlot.skills[3].bottom - spots.skills[0].bottom)).toBeLessThanOrEqual(10 * HUD_GRID);
-      const onAttack = placeSpot(spots, "potion", { right: screen.rightEdge + 20, bottom: ATTACK_BOTTOM + screen.insets.bottom + 20 }, screen);
+      const onAttack = placeSpot(spots, "potion", { right: spots.attack.right + 20, bottom: spots.attack.bottom + 20 }, screen);
       valid(onAttack, screen);
+      expect(onAttack.potion).not.toEqual({ right: spots.attack.right + 20, bottom: spots.attack.bottom + 20 });
     }
   });
 
-  test("slots stay off the HP bars and the Bag", () => {
+  test("the attack button moves like a ring: it snaps to the grid, stays in the right half and off the other rings", () => {
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      const up = placeSpot(spots, "attack", { right: 200, bottom: 180 }, screen);
+      valid(up, screen);
+      expect(up.attack).toEqual(snapSpot("attack", { right: 200, bottom: 180 }, screen));
+      expect(up.skills).toEqual(spots.skills);
+      const far = placeSpot(spots, "attack", { right: screen.width, bottom: 0 }, screen);
+      expect(far.attack.right + ATTACK_SIZE).toBeLessThanOrEqual(screen.width / 2);
+      valid(far, screen);
+      const onRing = placeSpot(spots, "attack", spots.skills[1], screen);
+      valid(onRing, screen);
+    }
+  });
+
+  test("a layout saved before the attack button moved keeps the button at its default, on the grid, and rings saved where it now sits step aside", () => {
+    for (const screen of [narrow, wide]) {
+      const { attack, ...older } = defaultSpots(screen);
+      const oldQ = { right: 92 + screen.rightEdge, bottom: 34 + screen.insets.bottom };
+      const fitted = fitSpots({ ...older, skills: [oldQ, ...older.skills.slice(1)] }, screen);
+      expect(fitted.attack).toEqual(snapSpot("attack", attack, screen));
+      valid(fitted, screen);
+      const moved = { ...defaultSpots(screen), attack: { right: 160, bottom: 160 } };
+      expect(fitSpots(moved, screen).attack).toEqual(snapSpot("attack", moved.attack, screen));
+    }
+  });
+
+  test("slots stay off the HP bars", () => {
     const moved = placeSpot(defaultSpots(wide), 0, { right: 256, bottom: 32 }, wide);
     expect(moved.skills[0]).not.toEqual({ right: 256, bottom: 32 });
     valid(moved, wide);
@@ -182,6 +222,7 @@ describe("the HUD editor's layout", () => {
     spots = placeSpot(spots, 1, { right: 400, bottom: 160 }, wide);
     spots = placeSpot(spots, 2, { right: 240, bottom: 96 }, wide);
     spots = placeSpot(spots, 3, { right: 160, bottom: 192 }, wide);
+    spots = placeSpot(spots, "attack", { right: 64, bottom: 48 }, wide);
     valid(spots, wide);
     expect(fitSpots(spots, wide)).toEqual(spots);
     const onNarrow = fitSpots(spots, narrow);
@@ -201,7 +242,7 @@ describe("the class advancement notice's span above the bars", () => {
     return [
       ...spots.skills.map((spot) => ({ right: spot.right - 2, bottom: spot.bottom - 2, size: SKILL_BOX_SIZE })),
       { right: spots.potion.right, bottom: spots.potion.bottom, size: POTION_RING_SIZE },
-      { right: rightEdge, bottom: ATTACK_BOTTOM, size: ATTACK_SIZE },
+      { right: spots.attack.right, bottom: spots.attack.bottom, size: ATTACK_SIZE },
     ];
   };
 

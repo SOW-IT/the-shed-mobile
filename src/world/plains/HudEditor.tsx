@@ -4,13 +4,13 @@ import { ConvexError } from "convex/values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
-import { assignSlot, slotsFor, type HudSpots, type Slots } from "@shared/plainsHud";
+import { assignSlot, slotsFor, type Slots } from "@shared/plainsHud";
 import { SKILLS, SLOT_KEYS, type Learned, type SkillId } from "@shared/plainsSkills";
 import { castName, type CastSkill } from "@shared/plainsJobs";
 import { RED_POTION } from "@shared/plainsPotions";
 import { api } from "../../../convex/_generated/api";
 import { garden, hud, plains as colours } from "../palette";
-import { ATTACK_BOTTOM, ATTACK_SIZE, defaultSpots, fitSpots, HUD_PIECES, pieceSize, placeSpot, sameSpots, SKILL_ICON_SIZE, spotOf, type HudPiece, type HudScreen } from "./hudLayout";
+import { defaultSpots, fitSpots, HUD_PIECES, pieceSize, placeSpot, sameSpots, SKILL_ICON_SIZE, spotOf, type HudLayout, type HudPiece, type HudScreen } from "./hudLayout";
 import { PotionIcon } from "./PotionIcon";
 import { SKILL_ICONS } from "./skillIcons";
 import { touchOf, unturnedTouches, type Touch } from "./touches";
@@ -29,7 +29,7 @@ type Props = {
   slots: Slots;
   /** A classed player's rings: their class skills in the order learned, shown as they are (only beginner skills are assigned here). */
   classSlots?: readonly (CastSkill | null)[];
-  spots: HudSpots;
+  spots: HudLayout;
   onCancel: () => void;
   onSaved: () => void;
 };
@@ -61,7 +61,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
   const panelTop = 14 + screen.insets.top;
   const panelWidth = Math.max(0, Math.min(PANEL_MAX, screen.width / 2 - panelLeft - 16));
   const chipAt = (i: number) => ({ x: panelLeft + PAD + i * (CHIP + CHIP_GAP), y: panelTop + PAD + TITLE_HEIGHT + 8 });
-  const boxOf = (piece: HudPiece, at: HudSpots) => {
+  const boxOf = (piece: HudPiece, at: HudLayout) => {
     const size = pieceSize(piece);
     const spot = spotOf(at, piece);
     return { x: screen.width - spot.right - size, y: screen.height - spot.bottom - size, size };
@@ -69,7 +69,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
 
   const pieceUnder = (touch: Touch, only?: "skills") => {
     for (const piece of HUD_PIECES) {
-      if (only === "skills" && piece === "potion") continue;
+      if (only === "skills" && typeof piece !== "number") continue;
       const box = boxOf(piece, draft.spots);
       const r = box.size / 2;
       if (Math.hypot(touch.x - (box.x + r), touch.y - (box.y + r)) <= r + DROP_SLOP) return piece;
@@ -187,18 +187,14 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
       .finally(() => setBusy(false));
   };
 
-  const attackBox = { right: screen.rightEdge, bottom: ATTACK_BOTTOM + screen.insets.bottom };
   const chipLook = (chip: Chip, size: number) =>
     chip === "clear" ? <Ionicons name="close" size={size} color={hud.card} /> : <Ionicons name={SKILL_ICONS[chip]} size={size} color={hud.card} />;
 
   return (
     <View style={StyleSheet.absoluteFill} testID="plains-hud-editor">
       <GestureDetector gesture={gesture} touchAction="none">
-        <View style={styles.scrim} accessibilityLabel="Edit HUD. Drag the rings to move them." />
+        <View style={styles.scrim} accessibilityLabel="Edit HUD. Drag the rings and the attack button to move them." />
       </GestureDetector>
-      <View pointerEvents="none" style={[styles.attack, attackBox]}>
-        <Ionicons name="flash" size={34} color={hud.card} />
-      </View>
       {HUD_PIECES.map((piece) => {
         const dragged = drag?.kind === "piece" && drag.piece === piece ? drag : null;
         const box = boxOf(piece, draft.spots);
@@ -207,11 +203,11 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
           <View
             key={String(piece)}
             pointerEvents="none"
-            style={[styles.ring, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
-            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece)}: ${skill ? castName(skill) : "empty"}` : undefined}
-            testID={piece === "potion" ? "plains-hud-potion" : `plains-hud-slot-${piece}`}
+            style={[styles.ring, piece === "attack" ? styles.attack : null, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
+            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : undefined}
+            testID={typeof piece === "number" ? `plains-hud-slot-${piece}` : `plains-hud-${piece}`}
           >
-            {piece === "potion" ? <PotionIcon potion={RED_POTION} size={24} /> : skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
+            {piece === "attack" ? <Ionicons name="flash" size={34} color={hud.card} /> : piece === "potion" ? <PotionIcon potion={RED_POTION} size={24} /> : skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
             {typeof piece === "number" ? <Text style={styles.slotName}>{slotName(piece)}</Text> : null}
           </View>
         );
@@ -224,7 +220,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
         {classSlots ? null : <View pointerEvents="none" style={styles.chipRow} testID="plains-hud-chip-row" />}
         <Text style={styles.hint}>
           {classSlots ? "Your class skills fill the rings in the order you learned them. " : learned.length === 0 ? "Learn skills in the Skills window to place them. " : "Drag a skill onto a ring, or tap a skill then a ring. "}
-          Drag the rings to move them.
+          Drag the rings and the attack button to move them.
         </Text>
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
         <View style={styles.buttons}>
@@ -267,7 +263,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
 
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim },
-  attack: { position: "absolute", width: ATTACK_SIZE, height: ATTACK_SIZE, borderRadius: ATTACK_SIZE / 2, borderWidth: 1.5, borderStyle: "dashed", borderColor: colours.ring, alignItems: "center", justifyContent: "center", opacity: 0.6 },
+  attack: { backgroundColor: colours.attack, borderWidth: 2 },
   ring: { position: "absolute", borderWidth: 1.5, borderColor: colours.rim, backgroundColor: colours.glass, alignItems: "center", justifyContent: "center" },
   ringHeld: { borderColor: hud.accent, borderWidth: 2.5 },
   ringTarget: { borderColor: hud.accent },
