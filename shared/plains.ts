@@ -1623,6 +1623,8 @@ const aloftThen = (field: Field, id: number, at: number) => {
 
 const outOfReachThen = (field: Field, m: Monster, at: number) => outOfReach(m, at) || (at < field.now && aloftThen(field, m.id, at));
 
+const aloftSinceThen = (field: Field, m: Monster, at: number) => outOfReach(m, field.now) || (at < field.now && (aloftThen(field, m.id, at) || field.trail.some((t) => t.at >= at && t.aloft.has(m.id))));
+
 const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => fightsWith(f, m) && !outOfReachThen(field, m, field.now - rewind)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
 
 const keepTrail = (field: Field) => {
@@ -1648,7 +1650,7 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
 const strike = (field: Field, f: Fighter, target: Monster, damage: number, push: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot) => {
   const spec = MONSTERS[target.kind];
   const boss = isBossKind(target.kind);
-  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || outOfReach(target, field.now);
+  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || aloftSinceThen(field, target, field.now - f.rewind);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
@@ -2305,6 +2307,12 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   const spec = MONSTERS[m.kind];
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
+  if (spec.move?.kind === "dive" && m.move && !m.chasing) {
+    m.move = null;
+    m.nextMoveAt = field.now + spec.move.cooldownMs;
+    land(m);
+    return;
+  }
   if (spec.move && m.move) {
     stepMove(field, m, m.move, spec.move, events);
     return;

@@ -394,8 +394,11 @@ Something a monster does besides walking at you, with a 0.6 s wind-up and a red
 **mark** on the ground where it will land: a lane for a lunge (the snake), a
 ring for a throw (the monkey's coconut) or a dive (the hawk), a longer, wider
 lane for a charge (the bull). A charge hurts everyone it runs over on the
-way, once each, and leaves the bull winded for 0.6 s. Whoever is still in the mark when it
-lands is hit; walking or dashing out of it dodges it. A monster making one isn't
+way, once each, and leaves the bull winded for 0.6 s; it hurts only where the
+bull is as it passes, so stepping into the lane behind it is safe. For the
+other moves, whoever is still in the mark when it lands is hit; walking or
+dashing out of it dodges it. A hawk whose target falls mid-dive comes down
+where it is. A monster making one isn't
 stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
 stomp came first and works much the same, but with a 1.2 s wind-up, and its
 body still hurts on touch while it stomps.

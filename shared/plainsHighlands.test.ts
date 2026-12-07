@@ -427,6 +427,50 @@ describe("the hawk dives", () => {
     expect(swingAt(0, (hitFrame) => hitFrame - STEP_MS).hits).toHaveLength(1);
   });
 
+  test("a dive whose target falls mid-flight ends where the hawk is: no landing at the old mark, nobody standing there hurt", () => {
+    const spec = moveOf("hawk");
+    const mark = { x: 0, z: 0 };
+    const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, move: { kind: "dive", at: START, from: { x: 4, z: 0 }, to: mark }, nextMoveAt: START + 60_000 });
+    const field = fieldWith("highlands2", [{ id: "target", at: { x: 6, z: 0 } }, { id: "bystander", at: mark }], m);
+    field.fighters.bystander.input.attack = false;
+    stepTo(field, START + spec.windupMs + STEP_MS);
+    field.fighters.target.dead = true;
+    const hp = field.fighters.bystander.hp;
+    const events = stepTo(field, START + spec.windupMs + spec.flightMs + 1000);
+    expect(m.move ?? null).toBeNull();
+    expect(m.aloftSince ?? null).toBeNull();
+    expect(ofKind(events, "landed")).toHaveLength(0);
+    expect(m.x).toBeGreaterThan(1);
+    expect(field.fighters.bystander.hp).toBe(hp);
+  });
+
+  test("a rewound swing on a hawk that took off and came down before it resolved still hurts, but neither stuns nor pushes", () => {
+    const probe = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 }));
+    probe.fighters.hitter.heading = Math.PI;
+    probe.fighters.hitter.input.attack = true;
+    const hitFrame = ofKind(stepTo(probe, START + 2000), "hit")[0].at;
+    const swing = (aloftBetween: boolean) => {
+      const m = monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 });
+      const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], m);
+      field.fighters.hitter.heading = Math.PI;
+      field.fighters.hitter.rewind = 6 * STEP_MS;
+      field.fighters.hitter.input.attack = true;
+      stepTo(field, hitFrame - 3 * STEP_MS);
+      if (aloftBetween) field.trail[field.trail.length - 1].aloft = new Set([m.id]);
+      const hits = ofKind(stepTo(field, hitFrame), "hit");
+      return { hits, m };
+    };
+    const grounded = swing(false);
+    expect(grounded.hits).toHaveLength(1);
+    expect(grounded.m.stunUntil).toBeGreaterThan(hitFrame);
+    const hopped = swing(true);
+    expect(hopped.hits).toHaveLength(1);
+    expect(hopped.m.hp).toBeLessThan(MONSTERS.hawk.hp);
+    expect(hopped.m.stunUntil).toBe(0);
+    expect(hopped.m.x).toBe(0);
+    expect(hopped.m.z).toBe(0.9);
+  });
+
   test("how high a phone draws it: rising over TAKEOFF_MS, at HAWK_HIGH while circling, coming down through the dive", () => {
     const spec = moveOf("hawk");
     expect(hawkHeight({ kind: "hawk", aloftSince: null }, 0)).toBe(0);
