@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.15] - 2026-12-08
+
+### Fixed
+- The Plains: each map keeps every one of its monster kinds at its own share, and a kill brings back the same kind, so a map no longer drifts to only one kind of monster.
+
 ## [2.17.14] - 2026-12-08
 
 ### Changed
