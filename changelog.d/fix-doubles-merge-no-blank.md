@@ -1,0 +1,2 @@
+### Fixed
+- **In Doubles, two blocks that combine no longer vanish before the new number shows.** The moving block slides all the way onto the block it meets, and that block turns straight into the new number and pops. Before, the moving block disappeared as soon as you swiped, the cell went empty for a moment, and the new number grew out of nothing. With Reduce Motion on, the block still changes to the new number in one step.
