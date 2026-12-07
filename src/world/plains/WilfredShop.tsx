@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState, type ReactNode } from "react";
@@ -263,7 +262,6 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     if (lockedTo) {
       return (
         <View style={styles.locked} accessible accessibilityLabel={`${GEAR[id].name}: ${classOnlyLabel(lockedTo)}`} testID={`wilfred-locked-${id}`}>
-          <Ionicons name="lock-closed" size={12} color={glass.muted} />
           <Text style={styles.lockedText}>{classOnlyLabel(lockedTo)}</Text>
         </View>
       );
@@ -394,7 +392,7 @@ const styles = StyleSheet.create({
   buyPack: { height: 40, paddingHorizontal: 10, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   packPrice: { flexDirection: "row", alignItems: "center", gap: 3 },
   packPriceText: { color: hud.onAccent, fontWeight: "800", fontSize: 11 },
-  locked: { flexDirection: "row", alignItems: "center", gap: 4, height: 34, paddingHorizontal: 10, borderRadius: 17, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
+  locked: { justifyContent: "center", height: 34, paddingHorizontal: 10, borderRadius: 17, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
   lockedText: { color: glass.muted, fontWeight: "800", fontSize: 12 },
   buySmall: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: glass.edge },

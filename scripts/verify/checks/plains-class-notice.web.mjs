@@ -97,7 +97,7 @@ try {
   await expect(page, "a beginner can still buy the steel sword", (await page.getByTestId("wilfred-buy-steel-sword").count()) === 1);
   await page.getByTestId("wilfred-item-apprentice-staff").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/wilfred-class-weapons.png` });
-  await page.getByTestId("world-shop-close").click();
+  await page.getByTestId("world-shop").getByRole("button", { name: "Close", exact: true }).click();
   await page.getByTestId("world-shop").waitFor({ state: "detached" });
 
   await page.getByTestId("world-map-open").click();
