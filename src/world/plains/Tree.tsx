@@ -1,11 +1,11 @@
 import { memo } from "react";
-import { Animated, Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
+import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { TreeKind } from "@shared/plains";
 import { garden } from "../palette";
 import { fadeFor } from "./fade";
 import { TREE_ART } from "./plainsArt";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
-import { useEased } from "./useEased";
 
 type Spot = { x: number; z: number };
 
@@ -38,18 +38,18 @@ export const treeFade = (cam: PlainsCamera, at: Spot, near: readonly { x: number
   return fadeFor(near, canopy, TREE_NEAR * k, TREE_FADED);
 };
 
-export const Tree = memo(function Tree({ cam, at, kind, fade }: { cam: PlainsCamera; at: Spot; kind: TreeKind; fade: number }) {
+export const Tree = memo(function Tree({ cam, at, kind, opacity }: { cam: PlainsCamera; at: Spot; kind: TreeKind; opacity: SharedValue<number> }) {
+  const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const foot = cam.project([at.x, 0, at.z]);
   const k = cam.k;
   const width = 2 * halfWidth(kind) * k;
   const height = tallness(kind) * k;
-  const opacity = useEased(fade);
   return (
     <View pointerEvents="none" style={[styles.at, { left: foot.x, top: foot.y, zIndex: depthOf(at.z) }]} testID="plains-tree">
       <TreeShadow k={k} kind={kind} />
-      <Animated.View style={[styles.at, { opacity, left: -width / 2, top: -height, width, height }]}>
+      <Reanimated.View style={[styles.at, { left: -width / 2, top: -height, width, height }, faded]}>
         <Image source={TREE_ART[kind].source} style={styles.art} resizeMode="stretch" />
-      </Animated.View>
+      </Reanimated.View>
     </View>
   );
 });

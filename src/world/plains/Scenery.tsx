@@ -1,8 +1,10 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
+import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { MAP_ART } from "@shared/plains";
 import { garden, plains as colours } from "../palette";
-import { depthOf, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
+import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
+import { useTicked, type Ticking } from "./drawn";
 
 const ART = { width: 1376, height: 768 };
 const toWorld = (px: number, py: number) => ({
@@ -64,46 +66,55 @@ const PLANT_GROUPS = 6;
 const GROUPED = Array.from({ length: PLANT_GROUPS }, (_, group) => PLANTS.filter((_, index) => index % PLANT_GROUPS === group));
 const BLADES = [-1, 0, 1] as const;
 
-const TuftArt = memo(function TuftArt({ k, plant, t }: { k: number; plant: Plant; t: number }) {
+type Clock = SharedValue<number>;
+
+const Blade = ({ k, plant, side, t }: { k: number; plant: Plant; side: (typeof BLADES)[number]; t: Clock }) => {
   const height = 0.32 * k * plant.size;
-  const sway = Math.sin(t * 1.6 + plant.phase) * 7;
+  const { phase } = plant;
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.6 + phase) * 7 + side * 18}deg` }] }));
+  return (
+    <Reanimated.View
+      style={[
+        styles.blade,
+        {
+          left: side * 0.06 * k - 0.025 * k,
+          top: -height * (side === 0 ? 1 : 0.8),
+          width: 0.05 * k,
+          height: height * (side === 0 ? 1 : 0.8),
+          backgroundColor: side === 0 ? colours.tuftLight : colours.tuft,
+          transformOrigin: "50% 100%",
+        },
+        turn,
+      ]}
+    />
+  );
+};
+
+const TuftArt = memo(function TuftArt({ k, plant, t }: { k: number; plant: Plant; t: Clock }) {
   return (
     <>
       {BLADES.map((side) => (
-        <View
-          key={side}
-          style={[
-            styles.blade,
-            {
-              left: side * 0.06 * k - 0.025 * k,
-              top: -height * (side === 0 ? 1 : 0.8),
-              width: 0.05 * k,
-              height: height * (side === 0 ? 1 : 0.8),
-              backgroundColor: side === 0 ? colours.tuftLight : colours.tuft,
-              transformOrigin: "50% 100%",
-              transform: [{ rotate: `${sway + side * 18}deg` }],
-            },
-          ]}
-        />
+        <Blade key={side} k={k} plant={plant} side={side} t={t} />
       ))}
     </>
   );
 });
 
-const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: Plant; t: number }) {
+const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: Plant; t: Clock }) {
   const stem = 0.36 * k * plant.size;
   const head = 0.16 * k * plant.size;
-  const sway = Math.sin(t * 1.3 + plant.phase) * 9;
+  const { phase } = plant;
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.3 + phase) * 9}deg` }] }));
   return (
-    <View style={[styles.abs, { transformOrigin: "0px 0px", transform: [{ rotate: `${sway}deg` }] }]}>
+    <Reanimated.View style={[styles.abs, { transformOrigin: "0px 0px" }, turn]}>
       <View style={[styles.abs, { left: -0.015 * k, top: -stem, width: 0.03 * k, height: stem, backgroundColor: colours.stem }]} />
       <View style={[styles.abs, styles.petals, { left: -head / 2, top: -stem - head / 2, width: head, height: head, borderRadius: head, backgroundColor: colours.petals[plant.tint] }]} />
       <View style={[styles.abs, { left: -head / 5, top: -stem - head / 5, width: head / 2.5, height: head / 2.5, borderRadius: head, backgroundColor: colours.flowerHeart }]} />
-    </View>
+    </Reanimated.View>
   );
 });
 
-const PlantAt = memo(function PlantAt({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: number }) {
+const PlantAt = memo(function PlantAt({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: Clock }) {
   const foot = cam.project([plant.x, 0, plant.z]);
   return (
     <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }]}>
@@ -114,54 +125,78 @@ const PlantAt = memo(function PlantAt({ cam, plant, t }: { cam: PlainsCamera; pl
 
 const swayTime = (now: number, group: number) => (Math.floor((now + (group * SWAY_STEP_MS) / PLANT_GROUPS) / SWAY_STEP_MS) * SWAY_STEP_MS) / 1000;
 
-const PlantGroup = memo(function PlantGroup({ cam, plants, sight, t }: { cam: PlainsCamera; plants: readonly Plant[]; sight: Sight; t: number }) {
+const PlantGroup = memo(function PlantGroup({ cam, plants, sight, group, clock }: { cam: PlainsCamera; plants: readonly Plant[]; sight: Sight; group: number; clock: Ticking<{ now: number }> }) {
+  const t = useTicked(clock, (frame) => swayTime(frame?.now ?? 0, group));
   return <>{plants.map((plant) => (inSight(sight, plant, PLANT_REACH, PLANT_REACH) ? <PlantAt key={plant.id} cam={cam} plant={plant} t={t} /> : null))}</>;
 });
 
-export const Ground = memo(function Ground({ cam, now }: { cam: PlainsCamera; now: number }) {
-  const t = now / 1000;
+const Cloud = ({ cam, cloud, now }: { cam: PlainsCamera; cloud: (typeof CLOUDS)[number]; now: Clock }) => {
+  const k = cam.k;
+  const origin = cam.project([0, 0, 0]).x;
+  const near = cam.project([0, 0, cloud.z - cloud.depth / 2]).y;
+  const far = cam.project([0, 0, cloud.z + cloud.depth / 2]).y;
+  const { start, speed, width } = cloud;
+  const minX = MAP_ART.minX;
+  const drift = useAnimatedStyle(() => {
+    const x = minX - 6 + ((start + (now.value / 1000) * speed) % CLOUD_SPAN);
+    return { transform: [{ translateX: origin + (x - width / 2) * k }] };
+  });
+  return <Reanimated.View style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near, borderRadius: 999, backgroundColor: colours.cloudShadow }, drift]} />;
+};
+
+export const Ground = memo(function Ground({ cam, now }: { cam: PlainsCamera; now: Clock }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {CLOUDS.map((cloud) => {
-        const x = MAP_ART.minX - 6 + ((cloud.start + t * cloud.speed) % CLOUD_SPAN);
-        const corner = cam.project([x - cloud.width / 2, 0, cloud.z - cloud.depth / 2]);
-        const far = cam.project([x + cloud.width / 2, 0, cloud.z + cloud.depth / 2]);
-        return <View key={cloud.id} style={[styles.abs, { left: corner.x, top: corner.y, width: far.x - corner.x, height: far.y - corner.y, borderRadius: 999, backgroundColor: colours.cloudShadow }]} />;
-      })}
+      {CLOUDS.map((cloud) => (
+        <Cloud key={cloud.id} cam={cam} cloud={cloud} now={now} />
+      ))}
     </View>
   );
 });
 
 const PLANT_REACH = 0.6;
 
-export const Plants = ({ cam, sight, now }: { cam: PlainsCamera; sight: Sight; now: number }) => (
-  <>
-    {GROUPED.map((plants, group) => (
-      <PlantGroup key={plants[0].id} cam={cam} plants={plants} sight={sight} t={swayTime(now, group)} />
-    ))}
-  </>
-);
-
-export const Butterflies = memo(function Butterflies({ cam, now }: { cam: PlainsCamera; now: number }) {
-  const t = now / 1000;
-  const k = cam.k;
+export const Plants = memo(function Plants({ cam, sight, clock }: { cam: PlainsCamera; sight: Sight; clock: Ticking<{ now: number }> }) {
   return (
     <>
-      {BUTTERFLIES.map((b, i) => {
-        const x = b.x + Math.sin(t * 0.5 + i * 1.7) * 1.4 + Math.sin(t * 1.3 + i) * 0.3;
-        const z = b.z + Math.sin(t * 0.7 + i * 2.3) * 0.9;
-        const y = 0.7 + Math.sin(t * 2.1 + i) * 0.18;
-        const at = cam.project([x, y, z]);
-        const flap = 0.25 + 0.75 * Math.abs(Math.sin(t * 13 + i));
-        const wing = 0.13 * k;
-        return (
-          <View key={b.id} style={[styles.abs, { left: at.x, top: at.y }]} testID="plains-butterfly">
-            <View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint], transformOrigin: "100% 50%", transform: [{ scaleX: flap }] }]} />
-            <View style={[styles.abs, styles.wing, { left: 0, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint], transformOrigin: "0% 50%", transform: [{ scaleX: flap }] }]} />
-            <View style={[styles.abs, { left: -0.015 * k, top: -0.06 * k, width: 0.03 * k, height: 0.12 * k, borderRadius: k, backgroundColor: colours.body }]} />
-          </View>
-        );
-      })}
+      {GROUPED.map((plants, group) => (
+        <PlantGroup key={plants[0].id} cam={cam} plants={plants} sight={sight} group={group} clock={clock} />
+      ))}
+    </>
+  );
+});
+
+const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: (typeof BUTTERFLIES)[number]; i: number; now: Clock }) => {
+  const k = cam.k;
+  const { x: originX, y: originY } = cam.project([0, 0, 0]);
+  const homeX = b.x;
+  const homeZ = b.z;
+  const wing = 0.13 * k;
+  const flight = useAnimatedStyle(() => {
+    const t = now.value / 1000;
+    const x = homeX + Math.sin(t * 0.5 + i * 1.7) * 1.4 + Math.sin(t * 1.3 + i) * 0.3;
+    const z = homeZ + Math.sin(t * 0.7 + i * 2.3) * 0.9;
+    const y = 0.7 + Math.sin(t * 2.1 + i) * 0.18;
+    const at = flatPoint(k, x, y, z);
+    return { transform: [{ translateX: originX + at.x }, { translateY: originY + at.y }] };
+  });
+  const flap = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
+  const flapOther = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
+  return (
+    <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]} testID="plains-butterfly">
+      <Reanimated.View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint], transformOrigin: "100% 50%" }, flap]} />
+      <Reanimated.View style={[styles.abs, styles.wing, { left: 0, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint], transformOrigin: "0% 50%" }, flapOther]} />
+      <View style={[styles.abs, { left: -0.015 * k, top: -0.06 * k, width: 0.03 * k, height: 0.12 * k, borderRadius: k, backgroundColor: colours.body }]} />
+    </Reanimated.View>
+  );
+};
+
+export const Butterflies = memo(function Butterflies({ cam, now }: { cam: PlainsCamera; now: Clock }) {
+  return (
+    <>
+      {BUTTERFLIES.map((b, i) => (
+        <Butterfly key={b.id} cam={cam} b={b} i={i} now={now} />
+      ))}
     </>
   );
 });
@@ -169,27 +204,35 @@ export const Butterflies = memo(function Butterflies({ cam, now }: { cam: Plains
 const BIRD_LAP = 26;
 const BIRD_CROSSING = 9;
 
-const Flock = memo(function Flock({ width, height, now }: { width: number; height: number; now: number }) {
-  const t = now / 1000;
-  const lap = t % BIRD_LAP;
+const Bird = ({ n, width, height, now }: { n: number; width: number; height: number; now: Clock }) => {
+  const flight = useAnimatedStyle(() => {
+    const t = now.value / 1000;
+    const lap = t % BIRD_LAP;
+    return { transform: [{ translateX: -width * 0.1 + (lap / BIRD_CROSSING) * width * 1.2 - n * 26 }, { translateY: height * 0.12 + n * 14 + Math.sin(t * 3 + n) * 4 }] };
+  });
+  const back = useAnimatedStyle(() => ({ transform: [{ rotate: `${18 + Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }));
+  const front = useAnimatedStyle(() => ({ transform: [{ rotate: `${-18 - Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }));
+  return (
+    <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]}>
+      <Reanimated.View style={[styles.birdWing, { left: -10, transformOrigin: "100% 50%" }, back]} />
+      <Reanimated.View style={[styles.birdWing, { left: 0, transformOrigin: "0% 50%" }, front]} />
+    </Reanimated.View>
+  );
+};
+
+const Flock = memo(function Flock({ width, height, now }: { width: number; height: number; now: Clock }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {FLOCK.map((n) => {
-        const x = -width * 0.1 + (lap / BIRD_CROSSING) * width * 1.2 - n * 26;
-        const y = height * 0.12 + n * 14 + Math.sin(t * 3 + n) * 4;
-        const flap = Math.sin(t * 9 + n) * 18;
-        return (
-          <View key={n} style={[styles.abs, { left: x, top: y }]}>
-            <View style={[styles.birdWing, { left: -10, transformOrigin: "100% 50%", transform: [{ rotate: `${18 + flap}deg` }] }]} />
-            <View style={[styles.birdWing, { left: 0, transformOrigin: "0% 50%", transform: [{ rotate: `${-18 - flap}deg` }] }]} />
-          </View>
-        );
-      })}
+      {FLOCK.map((n) => (
+        <Bird key={n} n={n} width={width} height={height} now={now} />
+      ))}
     </View>
   );
 });
 
-export const Birds = ({ width, height, now }: { width: number; height: number; now: number }) => ((now / 1000) % BIRD_LAP < BIRD_CROSSING ? <Flock width={width} height={height} now={now} /> : null);
+export const birdsFlying = (now: number) => (now / 1000) % BIRD_LAP < BIRD_CROSSING;
+
+export const Birds = ({ width, height, now, flying }: { width: number; height: number; now: Clock; flying: boolean }) => (flying ? <Flock width={width} height={height} now={now} /> : null);
 
 const styles = StyleSheet.create({
   abs: { position: "absolute" },
