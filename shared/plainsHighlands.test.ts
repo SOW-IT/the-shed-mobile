@@ -145,12 +145,16 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
   });
 
   test("the deer bounds: quick low hops, moving only while in the air", () => {
-    const paces = Array.from({ length: 20 }, (_, i) => gaitPace("deer", 3, i * 50));
-    expect(paces.filter((p) => p === 0).length).toBeGreaterThan(0);
-    expect(Math.max(...paces)).toBeCloseTo(1 / 0.6);
-    const lifts = Array.from({ length: 20 }, (_, i) => gaitLift("deer", 3, i * 50));
-    expect(Math.max(...lifts)).toBeLessThanOrEqual(1);
-    expect(Math.max(...lifts)).toBeGreaterThan(0.9);
+    const samples = Array.from({ length: 200 }, (_, i) => ({ at: i * 10, pace: gaitPace("deer", 3, i * 10), lift: gaitLift("deer", 3, i * 10) }));
+    expect(samples.filter((s) => s.pace === 0).length).toBeGreaterThan(0);
+    expect(Math.max(...samples.map((s) => s.pace))).toBeCloseTo(1 / 0.6);
+    expect(Math.max(...samples.map((s) => s.lift))).toBeLessThanOrEqual(1);
+    expect(Math.max(...samples.map((s) => s.lift))).toBeGreaterThan(0.9);
+    for (const { at, pace, lift } of samples) {
+      if (pace === 0) expect(lift, `grounded at ${at} ms`).toBe(0);
+      else if (lift === 0) expect(gaitLift("deer", 3, at + 5), `a bound starting at ${at} ms`).toBeGreaterThan(0);
+      else expect(pace, `in the air at ${at} ms`).toBeGreaterThan(0);
+    }
     expect(MONSTERS.boar.gait).toBe("trot");
     expect(MONSTERS.bull.gait).toBe("trot");
     expect(MONSTERS.hawk.gait).toBe("hop");
@@ -464,10 +468,14 @@ describe("the hawk dives", () => {
     const field = fieldWith("highlands2", [{ id: "target", at: { x: 6, z: 0 } }, { id: "bystander", at: mark }], m);
     field.fighters.bystander.input.attack = false;
     stepTo(field, START + spec.windupMs + STEP_MS);
+    const cutAt = { x: m.x, z: m.z };
+    expect(cutAt.x).toBeLessThan(4);
     field.fighters.target.dead = true;
     const hp = field.fighters.bystander.hp;
-    const events = stepTo(field, START + spec.windupMs + spec.flightMs + 1000);
+    const cancelled = stepTo(field, START + spec.windupMs + 2 * STEP_MS);
     expect(m.move ?? null).toBeNull();
+    expect({ x: m.x, z: m.z }).toEqual(cutAt);
+    const events = [...cancelled, ...stepTo(field, START + spec.windupMs + spec.flightMs + 1000)];
     expect(m.aloftSince ?? null).toBeNull();
     expect(ofKind(events, "landed")).toHaveLength(0);
     expect(m.x).toBeGreaterThan(1);

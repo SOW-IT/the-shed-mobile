@@ -436,8 +436,10 @@ Roll Shot arrow whose target took off flies on along its line instead and hits
 the first monster in reach on it, picked at that arrow's rewound time; a shot
 cast with no target picks along its line the same way.
 Arrow Rain picks its targets as each volley lands, so a rain cast while the hawk is in the air can hit it with a later
-volley once it has landed inside the ring. A lock on a hawk in the air doesn't
-turn you toward it, so with the stick at rest you aim where you already face.
+volley once it has landed inside the ring. On the phone, a lock on a hawk in the
+air doesn't turn you toward it, so with the stick at rest the phone aims where you
+already face; the room still turns your fighter toward the hawk it is locked on
+and sends that heading in its snapshots.
 After a dive that lands it sits on the ground for 3 s, in reach, then takes off
 again if whoever it chases is still standing. A dive cut short because its
 target fell has no such window: the hawk comes down where it is and takes off

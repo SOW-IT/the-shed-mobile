@@ -222,6 +222,7 @@ try {
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-highlands-2.png` });
   await expect(page, "walked onto the shut Ruins gate", walkOnto(page, "plains-minimap-shut", "plains-shut-note"));
+  await page.getByTestId("plains-shut-note").filter({ hasText: /^The Ruins aren't open yet$/ }).waitFor();
   await page.getByTestId("plains-portal-ruins").waitFor({ state: "attached" });
   await expect(page, "the Ruins gate counts nothing down", (await page.getByTestId("plains-portal-timer").count()) === 0);
   await page.screenshot({ path: `${OUT}/plains-highlands-ruins-gate.png` });
