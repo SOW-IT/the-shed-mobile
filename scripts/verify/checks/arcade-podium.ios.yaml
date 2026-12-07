@@ -39,6 +39,24 @@ onFlowComplete:
     retryTapIfNoChange: false
 - waitForAnimationToEnd:
     timeout: 5000
+# Now and then the tap lands while the panel is still settling and nothing
+# opens (the Arcade panel still showing, 8 Dec 2026). Tap once more only if it is still
+# there after a few seconds, so a game that did open is never tapped.
+- extendedWaitUntil:
+    notVisible:
+      id: games-open-runner
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: games-open-runner
+    commands:
+      - tapOn:
+          id: games-open-runner
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Back to the games"
@@ -101,6 +119,24 @@ onFlowComplete:
     retryTapIfNoChange: false
 - waitForAnimationToEnd:
     timeout: 5000
+# Now and then the tap lands while the panel is still settling and nothing
+# opens (the board still showing, 8 Dec 2026). Tap once more only if it is still
+# there after a few seconds, so a game that did open is never tapped.
+- extendedWaitUntil:
+    notVisible:
+      id: leaderboard-play
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: leaderboard-play
+    commands:
+      - tapOn:
+          id: leaderboard-play
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 5000
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible: "Back to the games"
