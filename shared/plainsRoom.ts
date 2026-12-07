@@ -123,7 +123,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; party?: boolean }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -206,6 +206,7 @@ type Player = {
   /** The smallest gap lately between this phone's clock on a message and the room's when it came (STALE_PRESS_MS). */
   usual: number | null;
   appVersion: string | undefined;
+  partyable: boolean;
   partyPeak: number;
   partyAt: number;
   partyDue?: boolean;
@@ -319,7 +320,7 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined);
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.party === true);
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
@@ -387,7 +388,7 @@ export class PlainsRoom<Conn> {
     this.drop(conn, true);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string, saysParty = false) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -425,7 +426,8 @@ export class PlainsRoom<Conn> {
     const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
     fighter.unseen = unseenBy(appVersion);
-    fighter.party = supports(appVersion, "party") ? (joined.party ?? null) : null;
+    const partyable = saysParty || supports(appVersion, "party");
+    fighter.party = partyable ? (joined.party ?? null) : null;
     const hp = hpAfter(joined.hp, queued.filter((sent) => this.hpAsOf.get(sent) === (left?.refills ?? 0)));
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
@@ -433,7 +435,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, partyPeak: 1, partyAt: now };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, partyable, partyPeak: 1, partyAt: now };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
@@ -458,7 +460,7 @@ export class PlainsRoom<Conn> {
   private askRefusal(player: Player, target: { player: Player } | null, kind: PartyAskKind): PartyRefusal | null {
     const field = this.field;
     if (!target || !field || target.player === player) return "gone";
-    if (!supports(target.player.appVersion, "party")) return "unsupported";
+    if (!target.player.partyable) return "unsupported";
     if (this.partyAsks.has(askKey(player.id, target.player.id)) || this.partyAsks.has(askKey(target.player.id, player.id))) return "asked";
     const mine = field.fighters[player.id]?.party ?? null;
     const theirs = field.fighters[target.player.id]?.party ?? null;
@@ -471,7 +473,7 @@ export class PlainsRoom<Conn> {
   }
 
   private askParty(conn: Conn, player: Player, to: unknown, kind: unknown) {
-    if (!supports(player.appVersion, "party") || typeof to !== "string" || !isPartyAskKind(kind)) return;
+    if (!player.partyable || typeof to !== "string" || !isPartyAskKind(kind)) return;
     const target = this.connOf(to);
     const why = this.askRefusal(player, target, kind);
     if (why || !target) {
@@ -512,7 +514,7 @@ export class PlainsRoom<Conn> {
     if (!party || !this.field) return;
     for (const id of party.members) {
       const here = this.connOf(id);
-      if (!here || !supports(here.player.appVersion, "party")) continue;
+      if (!here || !here.player.partyable) continue;
       setParty(this.field, id, party);
       this.deps.send(here.conn, { t: "party", party });
     }
@@ -520,7 +522,7 @@ export class PlainsRoom<Conn> {
 
   private async refreshParty(conn: Conn, player: Player) {
     const partyFn = this.deps.party;
-    if (!partyFn || !supports(player.appVersion, "party")) return;
+    if (!partyFn || !player.partyable) return;
     const now = this.deps.now();
     if (now - player.partyAt < PARTY_GAP_MS) {
       player.partyDue = true;
@@ -788,7 +790,7 @@ export class PlainsRoom<Conn> {
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
       };
-      const partyable = supports(player.appVersion, "party");
+      const partyable = player.partyable;
       const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}), ...(partyable ? { partyable: true as const } : {}), ...(partyable && f.party ? { party: f.party.id } : {}) };
       seen.push({ fighter, profile, key: JSON.stringify(profile) });
     }

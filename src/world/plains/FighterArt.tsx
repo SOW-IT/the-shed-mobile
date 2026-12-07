@@ -141,7 +141,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           {towardCamera ? sword : null}
         </View>
         {!bare && (name || fighter.job) ? (
-          <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : undefined}>
+          <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
             {fighter.job ? <JobBadge job={fighter.job} size={14} /> : null}
             <Text style={[styles.fighterName, mate && styles.mateName]} numberOfLines={1}>
               {name ?? fighter.name}

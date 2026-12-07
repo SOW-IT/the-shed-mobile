@@ -249,9 +249,19 @@ _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 **Spoil**:
 What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
-of whoever did the most damage. Wilfred buys each spoil for 2 SOW coins:
+of whoever did the most damage, and of each of their party members on the
+same copy of the map. Wilfred buys each spoil for 2 SOW coins:
 the Green, Blue and Red snail shells and the stump's Tree branch.
 _Avoid_: loot, drop (in copy)
+
+**Party**:
+Up to 4 people in the fields who share EXP, spoils, gear drops and quest
+kills from monsters killed on the copy of a map they're all on. Made by
+inviting someone, or asking to join their party, by tapping them; they
+accept or decline within 30 s. It lasts across maps, keeps someone who left
+the World for 5 minutes, and ends when one person is left. Its **leader**
+can kick; when the leader goes, whoever has been in it longest leads.
+_Avoid_: group, team (in copy)
 
 **Gear**:
 The weapons and armour someone owns for the fields: a sword, a helmet and

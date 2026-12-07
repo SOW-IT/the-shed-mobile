@@ -203,9 +203,9 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
     },
     seed: () => 7,
   });
-  const join = async (conn: Conn, appVersion = PARTY_MIN_APP_VERSION) => {
+  const join = async (conn: Conn, appVersion = PARTY_MIN_APP_VERSION, party?: boolean) => {
     room.open(conn);
-    await room.message(conn, JSON.stringify({ t: "hello", token: conn, appVersion }));
+    await room.message(conn, JSON.stringify({ t: "hello", token: conn, appVersion, ...(party === undefined ? {} : { party }) }));
   };
   const say = (conn: Conn, message: object) => room.message(conn, JSON.stringify(message));
   const step = (ms: number) => {
@@ -349,6 +349,16 @@ describe("party invites in the room", () => {
 });
 
 describe("older apps and parties", () => {
+  test("a phone that says it can party is partyable before its version number reaches 2.17.0", async () => {
+    const { room, join, say, last } = roomSetup();
+    await join("a", "2.16.18", true);
+    await join("b", "2.16.18", true);
+    await say("a", { t: "party-ask", to: "b", kind: "invite" });
+    await say("b", { t: "party-answer", from: "a", accept: true });
+    expect(last("a", "party-answered")).toEqual({ t: "party-answered", with: "b", ok: true });
+    expect(matesIn(fieldOf(room), "a")).toEqual(["b"]);
+  });
+
   test("a 2.16 phone can't be invited, can't ask, and plays solo even with a party saved", async () => {
     const parties = new Map<string, PartyView | null>([["a", party(["a", "old"])], ["old", party(["a", "old"])]]);
     const { room, join, say, last, to, step } = roomSetup(parties);
