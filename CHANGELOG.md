@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.2] - 2026-12-07
+
+### Added
+- The World map shows how many people are on each map, and in the Garden, with a small badge on its spot. An empty map shows none.
+- A check that other players' level ups show their burst and "Level up!" over them in the Plains, including party mates, and that nobody bursts for joining a map.
+
 ## [2.17.1] - 2026-12-07
 
 ### Added

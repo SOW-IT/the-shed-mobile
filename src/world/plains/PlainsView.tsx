@@ -107,6 +107,7 @@ type Props = {
   onBackSeen?: () => void;
   /** Opens the World's person card for someone tapped in the field (their card's Profile button). */
   onProfile?: (memberId: Id<"worldMembers">, name: string) => void;
+  placeCounts?: Readonly<Record<string, number>>;
   talkers?: readonly Talker[];
   talkNow?: () => number;
   onReact?: (id: EmoteId) => void;
@@ -131,7 +132,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, chatLog, onChat, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -724,7 +725,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           }}
         />
       ) : null}
-      {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} /> : null}
+      {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} counts={placeCounts} /> : null}
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu === "skills" ? <SkillsCard onClose={() => setMenu(null)} onLearned={relearn} tabs={<MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />} /> : null}
       {menu === "quests" ? <PlainsQuestCard frames={frames} map={map} maps={null} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} tabs={<MenuTabs tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} />} /> : null}
