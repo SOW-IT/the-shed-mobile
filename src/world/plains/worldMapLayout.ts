@@ -17,8 +17,8 @@ export const SPOTS: Record<MapPlace, At> = {
   forest1: { x: 322, y: MIDDLE_ROW },
   forest2: { x: 392, y: TOP_ROW },
   forest3: { x: 462, y: MIDDLE_ROW },
-  beach1: { x: 252, y: BRANCH_ROW },
-  beach2: { x: 362, y: BRANCH_ROW },
+  beach1: { x: 322, y: BRANCH_ROW },
+  beach2: { x: 432, y: BRANCH_ROW },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -27,13 +27,13 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["plains3", "forest1"],
   ["forest1", "forest2"],
   ["forest2", "forest3"],
-  ["plains3", "beach1"],
+  ["forest1", "beach1"],
   ["beach1", "beach2"],
 ];
 export const REGIONS: readonly Region[] = [
   { title: "The Plains", from: 0, to: 287, ground: null },
   { title: "The Forest", from: 287, to: 520, ground: "forest" },
-  { title: "The Beach", from: 200, to: 480, top: 188, titleX: 442, ground: "beach" },
+  { title: "The Beach", from: 200, to: 520, top: 188, titleX: 238, ground: "beach" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));
 export const REGION_TITLE_DROP = 8;

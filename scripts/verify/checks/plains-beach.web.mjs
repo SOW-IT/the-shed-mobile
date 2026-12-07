@@ -137,12 +137,16 @@ try {
 
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "plains3", "The Plains 3");
+  await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
+  await expect(page, "The Plains 3 has no gate to The Beach 1", (await page.getByTestId("plains-minimap-portal-beach1").count()) === 0);
+  await toGarden(page);
+  await teleportFromGarden(page, "forest1", "The Forest 1");
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
-  await page.screenshot({ path: `${OUT}/plains-beach-plains3-gate.png` });
-  await expect(page, "walked onto The Plains 3's branch gate to The Beach 1", walkOntoPortal(page, "beach1"));
+  await page.screenshot({ path: `${OUT}/plains-beach-forest1-gate.png` });
+  await expect(page, "walked onto The Forest 1's branch gate to The Beach 1", walkOntoPortal(page, "beach1"));
   await page.screenshot({ path: `${OUT}/plains-beach-branch-gate.png` });
   await arriveIn(page, "The Beach 1");
-  await page.getByTestId("plains-minimap-portal-plains3").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-beach2").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-beach-1.png` });
@@ -168,5 +172,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains beach: the World map shows The Beach under the main road, The Plains 3's branch gate walks into The Beach 1, and the World map teleports a Lv. 15 player to The Beach 2." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains beach: the World map shows The Beach under the main road, The Forest 1's branch gate walks into The Beach 1, and the World map teleports a Lv. 15 player to The Beach 2." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
