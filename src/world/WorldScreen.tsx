@@ -2119,6 +2119,8 @@ export const WorldScreen = ({
 
   if (away) return <View style={styles.fill} />;
 
+  const plainsTalkers = inPlains ? world.people.flatMap((p) => (muted.has(p.memberId) ? [] : [{ member: p.memberId, me: p.isMe, ...(p.say ? { say: p.say } : {}), ...(p.act ? { act: p.act } : {}) }])) : [];
+
   if (inPlains && isPlainsMap(world.place) && me) return (
       <View style={styles.fill}>
         <PlainsView
@@ -2135,6 +2137,9 @@ export const WorldScreen = ({
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
           placeCounts={world.placeCounts}
+          talkers={plainsTalkers}
+          talkNow={world.serverNow}
+          onReact={emote}
           onProfile={(memberId, name) => {
             setPerson(null);
             // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).

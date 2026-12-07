@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -1949,5 +1949,63 @@ describe("a phone that asks for changes only", () => {
     const states = sent.filter((s) => s.conn === "old" && s.message.t === "state");
     expect(states.length).toBeGreaterThan(0);
     expect(states.some((s) => "d" in s.message)).toBe(false);
+  });
+});
+
+describe("the World member on a fighter", () => {
+  const withMember = (id: string): Joined => ({ name: `Sweep ${id}`, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, member: `member-${id}` });
+  const membersSeenBy = (messages: WholeServerMessage[]) => new Map(messages.flatMap((m) => (m.t === "state" ? m.fighters : [])).flatMap((f) => (f.name === undefined ? [] : [[f.id, f.member]] as const)));
+
+  test("a phone from CHAT_MIN_APP_VERSION is sent each fighter's member with their profile, and an older phone is not", async () => {
+    const { room, join, step, to } = setup({ joined: withMember });
+    await join("fresh", "fresh", CHAT_MIN_APP_VERSION);
+    await join("old", "old", CLASS_MIN_APP_VERSION);
+    await join2(room, "missing");
+    step(BROADCAST_EVERY);
+    expect(membersSeenBy(to("fresh"))).toEqual(new Map([["fresh", "member-fresh"], ["old", "member-old"], ["missing", "member-missing"]]));
+    expect([...membersSeenBy(to("old")).values()]).toEqual([undefined, undefined, undefined]);
+    expect([...membersSeenBy(to("missing")).values()]).toEqual([undefined, undefined, undefined]);
+  });
+
+  test("a room whose Convex sends no member leaves it off, and the fighter is still drawn", async () => {
+    const { join, step, to } = setup();
+    await join("fresh", "fresh", CHAT_MIN_APP_VERSION);
+    step(BROADCAST_EVERY);
+    const seen = to("fresh").flatMap((m) => (m.t === "state" ? m.fighters : [])).find((f) => f.name !== undefined);
+    expect(seen).toBeDefined();
+    expect(seen && "member" in seen).toBe(false);
+  });
+
+  test("a changes-only phone puts together the same fighters, member and all, as a whole-state phone", async () => {
+    const { room, sent, join, step } = setup({ joined: withMember });
+    await join("fighter", "fighter", CHAT_MIN_APP_VERSION);
+    for (const [conn, delta] of [["whole", false], ["changes", true]] as const) {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CHAT_MIN_APP_VERSION, delta }));
+    }
+    for (let second = 0; second < 3; second++) {
+      await room.message("fighter", JSON.stringify({ t: "input", stick: { x: 1, z: 0 }, attack: false }));
+      step(1000 / STEP_MS);
+    }
+    const known: KnownFields = new Map();
+    const whole = sent.filter((s) => s.conn === "whole" && s.message.t === "state").map((s) => s.message);
+    const changes = sent.filter((s) => s.conn === "changes" && s.message.t === "state").map((s) => s.message);
+    expect(changes.length).toBe(whole.length);
+    for (const [n, m] of changes.entries()) {
+      const w = whole[n];
+      if (m.t !== "state" || w.t !== "state" || !("d" in m) || "d" in w) throw new Error("expected a state each");
+      expect(mergeDelta<object>(known, m.fighters, PROFILE_KEYS)).toEqual(w.fighters);
+    }
+    expect(whole.flatMap((m) => (m.t === "state" ? m.fighters : [])).filter((f) => f.member === "member-fighter").length).toBeGreaterThan(0);
+  });
+});
+
+describe("chat over fighters", () => {
+  test("is known from CHAT_MIN_APP_VERSION on, and not by 2.16.x apps before it or by a phone that sent no version", () => {
+    expect(supports(CHAT_MIN_APP_VERSION, "chat")).toBe(true);
+    expect(supports("2.17.0", "chat")).toBe(true);
+    expect(supports(CLASS_MIN_APP_VERSION, "chat")).toBe(false);
+    expect(supports("2.16.19", "chat")).toBe(false);
+    expect(supports(undefined, "chat")).toBe(false);
   });
 });
