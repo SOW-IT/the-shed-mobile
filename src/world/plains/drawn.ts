@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { cancelAnimation, Easing, ReduceMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { sameEntries, type Frames } from "./frames";
 
@@ -10,9 +10,11 @@ export const useDrawn = <T, S extends object>(frames: Ticking<T>, draw: (frame: 
   const value = useSharedValue<S>(draw(frames.get()));
   const drawRef = useRef(draw);
   const sameRef = useRef(same);
-  useEffect(() => {
+  const hearRef = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
     drawRef.current = draw;
     sameRef.current = same;
+    hearRef.current?.();
   });
   useEffect(() => {
     let shown: S | null = null;
@@ -23,7 +25,12 @@ export const useDrawn = <T, S extends object>(frames: Ticking<T>, draw: (frame: 
       value.value = next;
     };
     hear();
-    return frames.subscribe(hear);
+    hearRef.current = hear;
+    const stop = frames.subscribe(hear);
+    return () => {
+      hearRef.current = null;
+      stop();
+    };
   }, [frames, value]);
   return value;
 };
@@ -31,8 +38,10 @@ export const useDrawn = <T, S extends object>(frames: Ticking<T>, draw: (frame: 
 export const useEasedFrame = <T,>(frames: Ticking<T>, target: (frame: T | null) => number): SharedValue<number> => {
   const value = useSharedValue(target(frames.get()));
   const targetRef = useRef(target);
-  useEffect(() => {
+  const hearRef = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
     targetRef.current = target;
+    hearRef.current?.();
   });
   useEffect(() => {
     let aimed = Number.NaN;
@@ -43,8 +52,10 @@ export const useEasedFrame = <T,>(frames: Ticking<T>, target: (frame: T | null) 
       value.value = withTiming(next, EASING);
     };
     hear();
+    hearRef.current = hear;
     const stop = frames.subscribe(hear);
     return () => {
+      hearRef.current = null;
       stop();
       cancelAnimation(value);
     };
@@ -55,8 +66,10 @@ export const useEasedFrame = <T,>(frames: Ticking<T>, target: (frame: T | null) 
 export const useTicked = <T,>(frames: Ticking<T>, tick: (frame: T | null) => number): SharedValue<number> => {
   const value = useSharedValue(tick(frames.get()));
   const tickRef = useRef(tick);
-  useEffect(() => {
+  const hearRef = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
     tickRef.current = tick;
+    hearRef.current?.();
   });
   useEffect(() => {
     let shown = Number.NaN;
@@ -67,7 +80,12 @@ export const useTicked = <T,>(frames: Ticking<T>, tick: (frame: T | null) => num
       value.value = next;
     };
     hear();
-    return frames.subscribe(hear);
+    hearRef.current = hear;
+    const stop = frames.subscribe(hear);
+    return () => {
+      hearRef.current = null;
+      stop();
+    };
   }, [frames, value]);
   return value;
 };

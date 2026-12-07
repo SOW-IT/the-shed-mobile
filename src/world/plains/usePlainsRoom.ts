@@ -241,6 +241,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let shownAhead: number | null = null;
     let shownBehind: number | null = null;
     let late: number[] = [];
+    let behindOf: { late: number[]; ms: number } | null = null;
+    const behindNow = () => {
+      if (behindOf?.late !== late) behindOf = { late, ms: behindFor(late) };
+      return behindOf.ms;
+    };
     let roundTrips: number[] = [];
     let lastFrame: number | null = null;
     let ping: ReturnType<typeof setInterval> | null = null;
@@ -428,7 +433,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
       }
       shownAhead = glide(shownAhead, ahead, elapsed);
-      shownBehind = playout(shownBehind, behindFor(late), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
+      shownBehind = playout(shownBehind, behindNow(), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
       const serverNow = local + shownAhead;
       const shownAt = serverNow - shownBehind;
       const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);

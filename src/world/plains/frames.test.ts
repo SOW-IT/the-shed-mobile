@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { everyMs, newFrames, perFrame, sameEntries, sameList } from "./frames";
+import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList } from "./frames";
 
 describe("frames", () => {
   test("hands the latest frame to everyone listening, until they stop", () => {
@@ -81,5 +81,24 @@ describe("perFrame", () => {
     nothing(frame);
     nothing(frame);
     expect(made).toBe(1);
+  });
+});
+
+describe("gatedFrames", () => {
+  test("passes every frame until gated, then one a step, and catches up the moment it opens", () => {
+    const source = newFrames<{ now: number }>();
+    const { frames, gate } = gatedFrames(source, 100);
+    const heard: number[] = [];
+    const stop = frames.subscribe(() => heard.push(frames.get()?.now ?? -1));
+    source.set({ now: 0 });
+    source.set({ now: 16 });
+    gate(true);
+    for (const now of [32, 48, 64, 100, 116, 205]) source.set({ now });
+    gate(false);
+    source.set({ now: 221 });
+    expect(heard).toEqual([0, 16, 32, 100, 205, 205, 221]);
+    stop();
+    source.set({ now: 237 });
+    expect(heard).toHaveLength(7);
   });
 });

@@ -41,10 +41,10 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const { k, right, stomp } = still;
   const windup = still.windup ?? null;
   const height = ART[still.kind].width * k * ART[still.kind].aspect;
-  const body = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).body, [gait, k, height, right, stomp, windup]);
-  const shadow = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).shadow, [gait, k, height, right, stomp, windup]);
-  const ring = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).ring, [gait, k, height, right, stomp, windup]);
-  const arrow = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).arrow, [gait, k, height, right, stomp, windup]);
+  const body = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).body);
+  const shadow = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).shadow);
+  const ring = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).ring);
+  const arrow = useAnimatedStyle(() => poseOf(gait, k, height, right, stomp, windup, motion.value).arrow);
   return <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow }} />;
 });
 

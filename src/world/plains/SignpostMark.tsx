@@ -21,7 +21,7 @@ export const SignpostMark = ({ mark, now, left, bottom, size }: { mark: Mark; no
 );
 
 export const BobbingSignpostMark = ({ mark, now, left, bottom, size }: { mark: Mark; now: SharedValue<number>; left: number; bottom: number; size: number }) => {
-  const bob = useAnimatedStyle(() => ({ transform: [{ translateY: markBob(mark, now.value, size) }] }), [mark, size]);
+  const bob = useAnimatedStyle(() => ({ transform: [{ translateY: markBob(mark, now.value, size) }] }));
   return (
     <Reanimated.View pointerEvents="none" style={[markFace(mark, left, bottom - size, size), bob]} testID={`quest-mark-${mark}`}>
       <MarkText mark={mark} size={size} />

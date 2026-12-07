@@ -71,7 +71,7 @@ type Clock = SharedValue<number>;
 const Blade = ({ k, plant, side, t }: { k: number; plant: Plant; side: (typeof BLADES)[number]; t: Clock }) => {
   const height = 0.32 * k * plant.size;
   const { phase } = plant;
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.6 + phase) * 7 + side * 18}deg` }] }), [phase, side]);
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.6 + phase) * 7 + side * 18}deg` }] }));
   return (
     <Reanimated.View
       style={[
@@ -104,7 +104,7 @@ const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: P
   const stem = 0.36 * k * plant.size;
   const head = 0.16 * k * plant.size;
   const { phase } = plant;
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.3 + phase) * 9}deg` }] }), [phase]);
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.3 + phase) * 9}deg` }] }));
   return (
     <Reanimated.View style={[styles.abs, { transformOrigin: "0px 0px" }, turn]}>
       <View style={[styles.abs, { left: -0.015 * k, top: -stem, width: 0.03 * k, height: stem, backgroundColor: colours.stem }]} />
@@ -140,7 +140,7 @@ const Cloud = ({ cam, cloud, now }: { cam: PlainsCamera; cloud: (typeof CLOUDS)[
   const drift = useAnimatedStyle(() => {
     const x = minX - 6 + ((start + (now.value / 1000) * speed) % CLOUD_SPAN);
     return { transform: [{ translateX: origin + (x - width / 2) * k }] };
-  }, [minX, start, speed, origin, width, k]);
+  });
   return <Reanimated.View style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near, borderRadius: 999, backgroundColor: colours.cloudShadow }, drift]} />;
 };
 
@@ -179,9 +179,9 @@ const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: (typeof BUTTERFLI
     const y = 0.7 + Math.sin(t * 2.1 + i) * 0.18;
     const at = flatPoint(k, x, y, z);
     return { transform: [{ translateX: originX + at.x }, { translateY: originY + at.y }] };
-  }, [homeX, homeZ, i, k, originX, originY]);
-  const flap = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }), [i]);
-  const flapOther = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }), [i]);
+  });
+  const flap = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
+  const flapOther = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
   return (
     <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]} testID="plains-butterfly">
       <Reanimated.View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint], transformOrigin: "100% 50%" }, flap]} />
@@ -209,9 +209,9 @@ const Bird = ({ n, width, height, now }: { n: number; width: number; height: num
     const t = now.value / 1000;
     const lap = t % BIRD_LAP;
     return { transform: [{ translateX: -width * 0.1 + (lap / BIRD_CROSSING) * width * 1.2 - n * 26 }, { translateY: height * 0.12 + n * 14 + Math.sin(t * 3 + n) * 4 }] };
-  }, [n, width, height]);
-  const back = useAnimatedStyle(() => ({ transform: [{ rotate: `${18 + Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }), [n]);
-  const front = useAnimatedStyle(() => ({ transform: [{ rotate: `${-18 - Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }), [n]);
+  });
+  const back = useAnimatedStyle(() => ({ transform: [{ rotate: `${18 + Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }));
+  const front = useAnimatedStyle(() => ({ transform: [{ rotate: `${-18 - Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }));
   return (
     <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]}>
       <Reanimated.View style={[styles.birdWing, { left: -10, transformOrigin: "100% 50%" }, back]} />

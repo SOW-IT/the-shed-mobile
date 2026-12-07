@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
@@ -39,7 +39,7 @@ import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, B
 import { HudEditor } from "./HudEditor";
 import { fadeFor } from "./fade";
 import type { KillCount } from "./killCount";
-import { newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
+import { gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
@@ -559,7 +559,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || skillsOpen || questsOpen !== null || settingsOpen} />
           <StickView shown={stickShown} />
         </View>
       </GestureDetector>
@@ -943,7 +943,15 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
 
 type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow };
 
-const FieldStage = memo(function FieldStage({ frames, size, bottomClear, map, look, mark, buttons }: FieldProps) {
+const COVERED_STEP_MS = 100;
+
+const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: FieldProps & { covered: boolean }) {
+  const field = useMemo(() => gatedFrames(all, COVERED_STEP_MS), [all]);
+  useLayoutEffect(() => field.gate(covered), [field, covered]);
+  return <FieldShown frames={field.frames} {...rest} />;
+});
+
+const FieldShown = ({ frames, size, bottomClear, map, look, mark, buttons }: FieldProps) => {
   const joined = useFrame(frames, (frame) => frame !== null);
   if (!joined || size.width <= 0) return null;
   return (
@@ -952,9 +960,10 @@ const FieldStage = memo(function FieldStage({ frames, size, bottomClear, map, lo
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} />
     </>
   );
-});
+};
 
-const hasScreenEffects = (view: FieldView | null) => view !== null && view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail");
+const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && e.skill === "cleave") || (e.kind === "shot" && e.shot === "arrow");
+const hasScreenEffects = (view: FieldView | null) => view !== null && view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e));
 
 const FieldEffects = ({ frames, size, bottomClear }: { frames: Frames<FieldView>; size: Stage; bottomClear: number }) => {
   const live = useFrame(frames, hasScreenEffects);
@@ -1082,11 +1091,6 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons }: FieldPro
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const artNow = useTicked(frames, (view) => stepped(view?.now ?? 0, ART_STEP_MS));
   const cloudNow = useTicked(frames, (view) => stepped(view?.now ?? 0, CLOUD_STEP_MS));
-  const cell = useFrame(frames, (view) => cellKey(camFor(size, view, bottomClear)));
-  const sight = useMemo(() => {
-    const [x, z] = (cell ?? "0,0").split(",").map(Number);
-    return sightAround(size.width, size.height, { x, z });
-  }, [size.width, size.height, cell]);
   const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const sign = PLAINS[map].signpost;
   return (
@@ -1102,13 +1106,22 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons }: FieldPro
         ))}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
         <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} />
-        <Plants cam={flat} sight={sight} clock={frames} />
+        <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} />
         <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} />
       </Reanimated.View>
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldBirds frames={frames} size={size} now={artNow} />
     </View>
   );
+};
+
+const FieldPlants = ({ frames, size, bottomClear, flat }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera }) => {
+  const cell = useFrame(frames, (view) => cellKey(camFor(size, view, bottomClear)));
+  const sight = useMemo(() => {
+    const [x, z] = (cell ?? "0,0").split(",").map(Number);
+    return sightAround(size.width, size.height, { x, z });
+  }, [size.width, size.height, cell]);
+  return <Plants cam={flat} sight={sight} clock={frames} />;
 };
 
 const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
@@ -1190,7 +1203,7 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
     monsters: view.monsters.filter((m) => monsterInView(cam, m)).map((m) => m.id),
     others: view.others.map((f) => f.id),
     me: view.me.id,
-    under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && e.skill === "cleave") || (e.kind === "shot" && e.shot === "arrow")),
+    under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && e.skill === "cleave" && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
     rain: rainAimOf(view) !== null && view.me.charging !== null && view.me.charging !== undefined,
     timer: view.me.portalSince !== null && portalAt(map, view.me) !== null,
   };
@@ -1470,17 +1483,29 @@ const fighterLook = (cam: PlainsCamera, view: FieldView | null, id: string, myLo
 
 const sameFighterLook = (a: FighterArtProps | null, b: FighterArtProps | null) => (a === null || b === null ? a === b : sameFighterArt(a, b));
 
+const fighterTag = (view: FieldView | null, id: string, myLook: Look | null) => {
+  const fighter = fighterIn(view, id);
+  if (!view || !fighter || (fighter === view.me && !myLook)) return null;
+  return fighter === view.me ? `me:${gearSeen(fighter.gear).sword}` : "other";
+};
+
 const FieldFighter = ({ frames, flat, id, look }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null }) => {
   const place = useDrawn(frames, (view) => fighterPlace(flat, view, id));
-  const art = useFrame(frames, (view) => fighterLook(flat, view, id, look), sameFighterLook);
+  const tag = useFrame(frames, (view) => fighterTag(view, id, look));
   const style = useAnimatedStyle(() => placed(place));
-  if (!art) return null;
+  if (!tag) return null;
+  const mine = tag !== "other";
   return (
-    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.name ? "plains-other" : "plains-me"}>
-      <FighterArt {...art} />
-      {art.name ? null : <View pointerEvents="none" testID={`plains-me-sword-${gearSeen(art.fighter.gear).sword}`} />}
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={mine ? "plains-me" : "plains-other"}>
+      <FieldFighterArt frames={frames} flat={flat} id={id} look={look} />
+      {mine ? <View pointerEvents="none" testID={`plains-me-sword-${tag.slice(3)}`} /> : null}
     </Reanimated.View>
   );
+};
+
+const FieldFighterArt = ({ frames, flat, id, look }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null }) => {
+  const art = useFrame(frames, (view) => fighterLook(flat, view, id, look), sameFighterLook);
+  return art ? <FighterArt {...art} /> : null;
 };
 
 const OPEN_SHOT_RISE = 0.76;
@@ -1642,7 +1667,7 @@ const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => fadeFor(fi
 const MINIMAP_STEP_MS = 100;
 
 type Dot = { left: number; top: number };
-type MinimapDots = { step: number; sight: Dot & { width: number; height: number }; me: Dot; monsters: Readonly<Record<string, Dot>>; others: Readonly<Record<string, Dot>> };
+type MinimapDots = { step: number; k: number; sight: Dot & { width: number; height: number }; me: Dot; monsters: Readonly<Record<string, Dot>>; others: Readonly<Record<string, Dot>> };
 type MinimapRoster = { monsters: readonly string[]; bosses: readonly boolean[]; others: readonly string[] };
 
 const sameDot = (a: Dot | undefined, b: Dot | undefined) => a === b || (a !== undefined && b !== undefined && a.left === b.left && a.top === b.top);
@@ -1650,13 +1675,13 @@ const sameDotsIn = (a: Readonly<Record<string, Dot>>, b: Readonly<Record<string,
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => sameDot(a[key], b[key]));
 };
-const sameMinimapDots = (a: MinimapDots, b: MinimapDots) => a.step === b.step || (sameEntries(a.sight, b.sight) && sameDot(a.me, b.me) && sameDotsIn(a.monsters, b.monsters) && sameDotsIn(a.others, b.others));
+const sameMinimapDots = (a: MinimapDots, b: MinimapDots) => (a.step === b.step && a.k === b.k && a.sight.width === b.sight.width && a.sight.height === b.sight.height) || (sameEntries(a.sight, b.sight) && sameDot(a.me, b.me) && sameDotsIn(a.monsters, b.monsters) && sameDotsIn(a.others, b.others));
 const sameMinimapRoster = (a: MinimapRoster, b: MinimapRoster) => sameList(a.monsters, b.monsters) && sameList(a.bosses, b.bosses) && sameList(a.others, b.others);
 
 const minimapScale = (size: number) => size / (MAP_ART.maxX - MAP_ART.minX);
 const minimapDot = (k: number, x: number, z: number): Dot => ({ left: (x - MAP_ART.minX) * k, top: (z - MAP_ART.minZ) * k * TILT });
 
-const NO_DOTS: MinimapDots = { step: Number.NaN, sight: { left: 0, top: 0, width: 0, height: 0 }, me: { left: 0, top: 0 }, monsters: {}, others: {} };
+const NO_DOTS: MinimapDots = { step: Number.NaN, k: 0, sight: { left: 0, top: 0, width: 0, height: 0 }, me: { left: 0, top: 0 }, monsters: {}, others: {} };
 const NO_MINIMAP_ROSTER: MinimapRoster = { monsters: [], bosses: [], others: [] };
 
 const minimapDotsOf = (cam: PlainsCamera | null, view: FieldView | null, size: number): MinimapDots => {
@@ -1666,6 +1691,7 @@ const minimapDotsOf = (cam: PlainsCamera | null, view: FieldView | null, size: n
   const sightAt = minimapDot(k, cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
   return {
     step: Math.floor(view.now / MINIMAP_STEP_MS),
+    k,
     sight: { ...sightAt, width: sight.width * k, height: sight.depth * k * TILT },
     me: minimapDot(k, view.me.x, view.me.z),
     monsters: Object.fromEntries(view.monsters.map((m) => [String(m.id), minimapDot(k, m.x, m.z)])),
@@ -1733,7 +1759,7 @@ const MinimapDot = ({ dots, group, id, look, half, testID }: { dots: SharedValue
   const placedDot = useAnimatedStyle(() => {
     const at = group === "me" ? dots.value.me : dots.value[group][id];
     return at ? { opacity: 1, transform: [{ translateX: at.left }, { translateY: at.top }] } : { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }] };
-  }, [group, id]);
+  });
   return <Reanimated.View style={[look, { left: -half, top: -half }, placedDot]} testID={testID} />;
 };
 

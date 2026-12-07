@@ -20,6 +20,44 @@ export const newFrames = <T,>(): Frames<T> => {
   };
 };
 
+export const gatedFrames = <T extends { now: number }>(source: Frames<T>, stepMs: number) => {
+  const hearers = new Set<() => void>();
+  let gated = false;
+  let step = Number.NaN;
+  let stop: (() => void) | null = null;
+  const hear = () => {
+    const frame = source.get();
+    if (gated && frame) {
+      const now = Math.floor(frame.now / stepMs);
+      if (now === step) return;
+      step = now;
+    }
+    for (const heard of [...hearers]) heard();
+  };
+  const frames: Frames<T> = {
+    get: source.get,
+    set: source.set,
+    subscribe: (heard) => {
+      hearers.add(heard);
+      if (!stop) stop = source.subscribe(hear);
+      return () => {
+        hearers.delete(heard);
+        if (hearers.size === 0 && stop) {
+          stop();
+          stop = null;
+        }
+      };
+    },
+  };
+  const gate = (on: boolean) => {
+    if (on === gated) return;
+    gated = on;
+    step = Number.NaN;
+    if (!on) hear();
+  };
+  return { frames, gate };
+};
+
 export const sameEntries = <T extends object>(a: T | undefined, b: T | undefined) => {
   if (a === b) return true;
   if (!a || !b) return false;
