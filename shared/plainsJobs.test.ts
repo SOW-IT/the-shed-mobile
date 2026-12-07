@@ -336,12 +336,12 @@ describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage
       monsters: [
         { id: 1, kind: "green-snail", x: 0.858186107136081, z: -0.2109948823884547, hp: 2 },
         { id: 2, kind: "green-snail", x: 1.0889060570369906, z: -0.20651041406009293, hp: 7 },
-        { id: 3, kind: "green-snail", x: 4.224102310069613, z: 2.1506085757505806, hp: 24 },
-        { id: 4, kind: "green-snail", x: -8.670653029901338, z: -1.9796019075345157, hp: 24 },
-        { id: 5, kind: "green-snail", x: -5.188181299685513, z: 9.201242782564574, hp: 24 },
-        { id: 6, kind: "green-snail", x: 1.1574894954099828, z: 8.803732111999844, hp: 24 },
-        { id: 7, kind: "green-snail", x: -7.870131271783039, z: 4.67119005783294, hp: 24 },
-        { id: 8, kind: "green-snail", x: 4.711836124604831, z: 4.65970953827448, hp: 24 },
+        { id: 3, kind: "green-snail", x: 4.224102310069613, z: 2.7410130285997596, hp: 24 },
+        { id: 4, kind: "green-snail", x: 0.004152551324094311, z: 5.457630877748804, hp: 24 },
+        { id: 5, kind: "green-snail", x: -4.356501097053913, z: 8.214471215617861, hp: 24 },
+        { id: 6, kind: "green-snail", x: 1.2355558793162833, z: 8.689208753230577, hp: 24 },
+        { id: 7, kind: "green-snail", x: -1.2067777283282193, z: 1.5544833578281456, hp: 24 },
+        { id: 8, kind: "green-snail", x: 1.4819431353384735, z: 2.3493500211835006, hp: 24 },
       ],
       events: [
         { kind: "hit", monster: 1, by: "me", damage: 6, x: 0, z: 1, at: 11200, left: 18 },

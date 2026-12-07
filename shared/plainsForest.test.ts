@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   addFighter,
+  FIELD_TOP,
   advance,
   inBounds,
   inMoveMark,
@@ -22,6 +23,12 @@ import {
   type PlainsMap,
 } from "./plains";
 import { seenMonster } from "./plainsRoom";
+
+const sideTree = () => {
+  const tree = treesOf("forest3").find((t) => t.x === -11.1 && t.z === 4.4);
+  if (!tree) throw new Error("The Forest 3 has no tree at (-11.1, 4.4)");
+  return tree;
+};
 
 const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
@@ -135,7 +142,7 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
   });
 
   test("a snake's lunge stops at a trunk in its way instead of running through it (CodeRabbit on #787)", () => {
-    const tree = treesOf("forest3")[22];
+    const tree = sideTree();
     const m = monster("snake", { x: tree.x, z: tree.z - 1 }, "target");
     const field = fieldWith("forest3", [{ id: "target", at: { x: tree.x, z: tree.z + 0.9 } }], m);
     const spec = moveOf("snake");
@@ -149,8 +156,8 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
   });
 
   test("a snake by the edge lunges straight at you and stops at the edge, rather than sliding along it (CodeRabbit on #798)", () => {
-    const from = { x: 2, z: -8.7 };
-    const at = { x: 3.5, z: -9.2 };
+    const from = { x: 2, z: FIELD_TOP + 0.5 };
+    const at = { x: 3.5, z: FIELD_TOP };
     const m = monster("snake", from, "target");
     const field = fieldWith("forest3", [{ id: "target", at }], m);
     advance(field, START + STEP_MS);
@@ -161,7 +168,7 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
   });
 
   test("inBounds keeps every spot inside the map and out of every trunk, even by a tree that stands over the edge (CodeRabbit on #798)", () => {
-    const edge = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 };
+    const edge = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 };
     const maps = Object.keys(PLAINS) as PlainsMap[];
     for (const map of maps) {
       for (const tree of treesOf(map)) {
@@ -186,7 +193,7 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
   });
 
   test("reachPastTrees: full reach with nothing in the way, short of the first trunk otherwise", () => {
-    const tree = treesOf("forest3")[22];
+    const tree = sideTree();
     const below = { x: tree.x, z: tree.z - 1 };
     expect(reachPastTrees({ x: 0, z: 0 }, 0, 1, 2, "forest3")).toBe(2);
     expect(reachPastTrees(below, 0, 1, 2, "forest3")).toBeCloseTo(1 - TREE_TRUNK);

@@ -843,6 +843,8 @@ export const favouriteColour = (look: Look): string | null => {
 
 export const plains = {
   hp: "#E0514F",
+  fencePost: "#B98A5E",
+  fenceRail: "#D6AE7E",
   mate: "#1F6FC4",
   mateTag: "rgba(214, 234, 255, 0.92)",
   leader: "#E8B83A",
