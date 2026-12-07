@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { HudSpots } from "@shared/plainsHud";
-import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, noticeSpan, NOTICE_HEIGHT, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -226,5 +226,23 @@ describe("the class advancement notice's span above the bars", () => {
 
   test("a ring moved into the band on the left pushes the notice's left edge past it", () => {
     expect(noticeSpan(900, 64, [{ right: 560, bottom: 70, size: 50 }])).toEqual({ left: 346, width: 244 });
+  });
+
+  test("a ring near the middle that would leave it narrower than it reads moves the notice up above the ring, at full width", () => {
+    const ring = { right: 400, bottom: 96, size: 54 };
+    expect(noticeSpan(900, 64, [ring]).width).toBeLessThan(NOTICE_MIN_WIDTH);
+    expect(noticeSpot({ width: 900, height: 700, top: 0 }, 64, [ring])).toEqual({ left: 310, width: 280, bottom: 156 });
+  });
+
+  test("with room beside the rings it stays just above the bars", () => {
+    const screen = { width: 667, height: 375 };
+    expect(noticeSpot({ ...screen, top: 0 }, 64, boxesOf(screen))).toEqual({ ...noticeSpan(667, 64, boxesOf(screen)), bottom: 64 });
+  });
+
+  test("never lifts it past the top of the screen's HUD room; it keeps the widest spot it found", () => {
+    const ring = { right: 400, bottom: 220, size: 54 };
+    const low = { right: 400, bottom: 70, size: 54 };
+    const spot = noticeSpot({ width: 900, height: 375, top: 0 }, 64, [low, ring]);
+    expect(spot.bottom + NOTICE_HEIGHT).toBeLessThanOrEqual(375);
   });
 });
