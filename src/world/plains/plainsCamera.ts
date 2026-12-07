@@ -32,6 +32,11 @@ export const originCamera = (width: number, height: number): PlainsCamera => {
   return cameraOn(width, height, k, { x: width / 2 / k, z: height / 2 / (k * TILT) });
 };
 
+export const flatPoint = (k: number, x: number, y: number, z: number) => {
+  "worklet";
+  return { x: x * k, y: z * k * TILT - y * k * RISE };
+};
+
 export const fixedCamera = (width: number, height: number, k: number, focus: { x: number; z: number }): PlainsCamera => cameraOn(width, height, k, focus);
 
 const cameraOn = (width: number, height: number, k: number, focus: { x: number; z: number }): PlainsCamera => {
