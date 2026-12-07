@@ -15,10 +15,13 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const PIERCE_PERSON = 42;
 const RING = "plains-skill-q";
-const BRIEF_MS = 380;
+const BRIEF_MS = 360;
 const FULL_MS = 700;
 const FULL_REACH = 4;
 const FLOOR_REACH = 1.6;
+const PIERCE_MIN_MS = 300;
+const PIERCE_FULL_MS = 600;
+const reachFor = (held) => FLOOR_REACH + (FULL_REACH - FLOOR_REACH) * Math.min(1, Math.max(0, (held - PIERCE_MIN_MS) / (PIERCE_FULL_MS - PIERCE_MIN_MS)));
 
 mkdirSync(OUT, { recursive: true });
 const email = person(PIERCE_PERSON).email;
@@ -34,10 +37,13 @@ const expect = async (page, what, ok) => {
 };
 
 const traceFrames = () => {
-  window.pierceSeen = { last: null, trails: [] };
+  window.pierceSeen = { last: null, learned: [], monsters: [], trails: [] };
   window.plainsTrace = (frame) => {
     const seen = window.pierceSeen;
-    seen.last = { now: frame.now, x: frame.me.x, z: frame.me.z, charging: frame.skills.charging };
+    seen.learned = frame.skills.learned;
+    if (frame.skills.charging !== null) seen.chargedAt = frame.skills.charging;
+    seen.last = { now: frame.now, x: frame.me.x, z: frame.me.z, heading: frame.me.heading, charging: frame.skills.charging };
+    seen.monsters = frame.monsters.map((m) => ({ x: m.x, z: m.z }));
     for (const effect of frame.effects) {
       if (effect.kind !== "trail" || effect.skill !== "pierce" || seen.trails.some((t) => t.at === effect.at)) continue;
       seen.trails.push({ at: effect.at, from: effect.from, to: effect.to, length: Math.hypot(effect.to.x - effect.from.x, effect.to.z - effect.from.z) });
@@ -45,18 +51,49 @@ const traceFrames = () => {
   };
 };
 
-const pierceFor = async (page, holdMs, label) => {
+const WAYS = { ArrowRight: { x: 1, z: 0 }, ArrowUp: { x: 0, z: -1 }, ArrowDown: { x: 0, z: 1 }, ArrowLeft: { x: -1, z: 0 } };
+const OPPOSITE = { ArrowRight: "ArrowLeft", ArrowLeft: "ArrowRight", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" };
+
+const clearWay = ({ keys, ways, reach }) => {
+  const seen = window.pierceSeen;
+  if (seen.last === null) return null;
+  const open = (way) =>
+    !seen.monsters.some((m) => {
+      const dx = m.x - seen.last.x;
+      const dz = m.z - seen.last.z;
+      const along = dx * way.x + dz * way.z;
+      return along > -0.5 && along < reach + 1.5 && Math.abs(dx * way.z - dz * way.x) < 1.4;
+    });
+  return keys.find((key) => open(ways[key])) ?? null;
+};
+
+const faceThen = async (page, keys) => {
+  const key = await (await page.waitForFunction(clearWay, { keys, ways: WAYS, reach: FULL_REACH })).jsonValue();
+  const way = WAYS[key];
+  await page.keyboard.down(key);
+  await page.waitForFunction((target) => {
+    const last = window.pierceSeen.last;
+    const turn = Math.atan2(Math.sin(last.heading - target), Math.cos(last.heading - target));
+    return Math.abs(turn) < 0.1;
+  }, Math.atan2(way.x, way.z));
+  await page.keyboard.up(key);
+  return key;
+};
+
+const pierceFor = async (page, holdMs, label, keys) => {
   await page.waitForFunction((ring) => document.querySelector(`[data-testid="${ring}"]`)?.getAttribute("aria-label") === "Pierce, ready", RING, { timeout: 30_000 });
+  const key = await faceThen(page, keys);
   const before = await page.evaluate(() => window.pierceSeen.trails.length);
   await page.keyboard.down("q");
   await page.waitForFunction((ms) => {
     const last = window.pierceSeen.last;
     return last !== null && last.charging !== null && last.now - last.charging >= ms;
   }, holdMs);
-  await page.screenshot({ path: `${OUT}/plains-pierce-${label}-charge.png` });
+  if (holdMs >= PIERCE_FULL_MS) await page.screenshot({ path: `${OUT}/plains-pierce-${label}-charge.png` });
   await page.keyboard.up("q");
   await page.waitForFunction((count) => window.pierceSeen.trails.length > count, before);
-  const trail = await page.evaluate(() => window.pierceSeen.trails.at(-1));
+  await page.screenshot({ path: `${OUT}/plains-pierce-${label}-lunge.png` });
+  const trail = await page.evaluate(() => ({ ...window.pierceSeen.trails.at(-1), held: window.pierceSeen.trails.at(-1).at - window.pierceSeen.chargedAt }));
   await page.waitForFunction(
     (lunge) => {
       const last = window.pierceSeen.last;
@@ -67,8 +104,8 @@ const pierceFor = async (page, holdMs, label) => {
   await page.screenshot({ path: `${OUT}/plains-pierce-${label}-after.png` });
   const settled = await page.evaluate(() => window.pierceSeen.last);
   const drift = Math.hypot(settled.x - trail.to.x, settled.z - trail.to.z);
-  console.log(`${label}: held ${holdMs} ms, lunged ${trail.length.toFixed(2)} units, ${drift.toFixed(2)} from the lunge's end once the room had answered`);
-  return { ...trail, drift };
+  console.log(`${label}: held ${Math.round(trail.held)} ms toward ${key}, lunged ${trail.length.toFixed(2)} units, ${drift.toFixed(2)} from the lunge's end once the room had answered`);
+  return { ...trail, drift, key };
 };
 
 try {
@@ -89,8 +126,9 @@ try {
   }
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.getByTestId(RING).waitFor({ state: "attached" });
-  const ring = await page.getByTestId(RING).getAttribute("aria-label");
-  if (!ring?.startsWith("Pierce")) {
+  await page.waitForFunction(() => window.pierceSeen.last !== null);
+  const knowsPierce = () => window.pierceSeen.learned.some((skill) => skill.id === "pierce" && skill.level >= 1);
+  if (!(await page.evaluate(knowsPierce))) {
     await page.getByTestId("plains-skills").click();
     await page.getByTestId("plains-skill-learn-pierce").click();
     await page.getByTestId("plains-skill-confirm-yes").click();
@@ -98,12 +136,13 @@ try {
     await page.getByTestId("plains-skills-close").click();
     await page.getByTestId("plains-skills-card").waitFor({ state: "detached" });
   }
-  await page.waitForFunction(() => window.pierceSeen.last !== null);
+  await page.waitForFunction(knowsPierce);
 
-  const brief = await pierceFor(page, BRIEF_MS, "brief");
-  const full = await pierceFor(page, FULL_MS, "full");
-  await expect(page, `a brief hold lunges a part of the way (${brief.length.toFixed(2)} units, floor ${FLOOR_REACH})`, brief.length >= FLOOR_REACH - 0.6 && brief.length < FULL_REACH * 0.8);
-  await expect(page, `a full hold lunges further than a brief one (${full.length.toFixed(2)} against ${brief.length.toFixed(2)})`, full.length > brief.length + 0.5 && full.length <= FULL_REACH + 0.01);
+  const full = await pierceFor(page, FULL_MS, "full", ["ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft"]);
+  const brief = await pierceFor(page, BRIEF_MS, "brief", [OPPOSITE[full.key]]);
+  await expect(page, `a brief hold is a partial charge (${Math.round(brief.held)} ms)`, brief.held >= PIERCE_MIN_MS && brief.held < PIERCE_FULL_MS - 50);
+  await expect(page, `a brief hold lunges as far as its charge (${brief.length.toFixed(2)} units, ${reachFor(brief.held).toFixed(2)} for ${Math.round(brief.held)} ms)`, Math.abs(brief.length - reachFor(brief.held)) < 0.1);
+  await expect(page, `a full hold lunges the whole 4 units, further than a brief one (${full.length.toFixed(2)} against ${brief.length.toFixed(2)})`, full.length > FULL_REACH - 0.05 && full.length <= FULL_REACH + 0.01 && full.length > brief.length + 0.5);
   await expect(page, `the room agrees with the brief lunge (${brief.drift.toFixed(2)} units off)`, brief.drift < 0.3);
   await expect(page, `the room agrees with the full lunge (${full.drift.toFixed(2)} units off)`, full.drift < 0.3);
 } catch (error) {
