@@ -1377,6 +1377,19 @@ Built from the plan in `docs/plains/plans/beaches.md` (draft #794) on top of the
 - **Tests**: `shared/plainsBeach.test.ts` (maps, gate, trees, levels, monsters, spawns, gaits, quests, spoils, claims, room paths); updated `shared/plains.test.ts`, `shared/world.test.ts`, `shared/plainsPace.test.ts`, `convex/plains.test.ts` (branch gate walk at Lv. 6, teleports from Lv. 13 and 15, Pinch and oink pays 25 coins and 1,346 EXP), `convex/world.test.ts`, `src/world/plains/hudLayout.test.ts`. Web check `plains-beach` (seeded Lv. 15 Warrior, person 29): the World map on a 667x375 window, The Plains 3's branch gate walked by the minimap's dots into The Beach 1, "You are here" on The Beach 1, and a teleport from the Garden to The Beach 2.
 - **Schema**: none.
 
+## Monster and quest EXP rebalance (7 Dec 2026, `feat/plains-exp-rebalance`)
+
+Daniel, 7 Dec: "make mobs give more exp and quests give less, currently quests give like most of a lvl and around 50x what a mob gives, maybe reduce it to around 30x a mob, but make each mob give a bit more exp overall so it becomes around 40x overall (125%)". Then: "I don't want this just to be from level 10 maps, but overall all maps according to each level ... I want the mobs killing to also be satisfying. And the quest to be a nice bump to that."
+
+- **Monsters give 25% more** (`monsterExp`): 4 at Lv. 1 (was 3) and 25 at Lv. 10 (was 20), the same curve. Green snail 4, blue snail 6, red snail 9, stump 13, mushroom 20, slime 28, horned mushroom 30, crab 33, blue slime 37, pig 37, ribboned pig 40, monkey 44, lobster 44, snake 54. The Giant Snail stays at Daniel's 150 (6 Dec).
+- **One quest rule on every map, by level** (`questBarShare`): a first quest pays 30% of the bar at the map's middle level up to Lv. 10, easing to 20% at Lv. 25; follow-ups 20% more each (so a third quest is about 43% of a bar). It was a half to Lv. 10 and a quarter at Lv. 25, about 50% to 74% of a bar per quest. The Plains 3's own `firstQuestExp: 200` is gone: the rule gives it 225 / 270 / 324, inside Daniel's 200 to 300 for its first two.
+- **Numbers**: The Plains 1 36 / 43 / 51, The Plains 2 79 / 95 / 114, The Plains 3 225 / 270 / 324, The Forest 1 639 / 767 / 920, The Forest 2 and The Beach 1 838 / 1,005 / 1,206, The Forest 3 1,093 / 1,312 / 1,574, The Beach 2 1,001 / 1,201 / 1,442. A first quest is 9 to 28 kills of its map's average monster (was 20 to 59). Snail trouble no longer levels you up at Lv. 1 on its own.
+- **No step at Lv. 10**: the first draft cut only Lv. 10 maps, which made a Lv. 9 map pay more than The Forest 1 (Gemini's review). A test now checks `expToNext(L) * questBarShare(L)` rises every level, and that every map's first quest sits between 8 and 30 kills.
+- **Pace**, hunting only: Lv. 1 2.4 minutes (was 3.2), Lv. 10 14 (was 18), Lv. 1 to 10 53 minutes (was 65), Lv. 10 to 30 9.8 hours (was 12.3), now pinned between 9 and 11 hours.
+- **Older apps (2.16.x before this update)**: their quest card shows the old EXP, and Convex pays the new amount (lower everywhere but The Plains 3, which pays a little more); the claim's "+EXP" shows what was paid. `classQuestExp()` is unchanged.
+- **Claim ceilings** follow each map's best kill, so they rose with it; Convex deploys before the room and a higher ceiling needs no `LEGACY_EXP_PER_KILL` entry.
+- **Tests**: the Convex budget test's bot got stuck against an edge tree (bot and snail pinned at the top edge). It now steps 2.5 units sideways, alternating sides, when it hasn't closed in for 4 s, and must reach Lv. 6 with at least 48 saves (was Lv. 3 and 20). Checked on seeds 1, 5, 11, 20 and 38 (Gemini had 1, 20 and 38 stuck with a walk to the middle). The beginner replay starts at 88 EXP so it still levels to exactly 0, with the kill now worth 4.
+
 ## Mushroom and slime pace (7 Dec 2026, `fix/plains-mushroom-slime-speed`)
 
 Daniel, 7 Dec: "mushrooms shouldn't be as fast, and slime should be same speed and bounce as mushrooms".

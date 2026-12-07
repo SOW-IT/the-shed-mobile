@@ -237,8 +237,8 @@ Never an area.
 **Monster level**:
 The level shown over a monster. Monsters above your level take less damage
 from you and hit you harder. A monster's EXP comes from its level alone
-(`monsterExp`): 3 at level 1, about 23% more for each level up to 20 at level
-10 (rounded: 3, 5, 7, 11, 16 at levels 1, 3, 5, 7, 9), then 10% more for each
+(`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
+10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above. Your own level never changes it.
 
 **Map room**:
@@ -313,8 +313,8 @@ and portals.
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
 claimed, asking for more kills for better coins and EXP. A first quest pays a
-share of the EXP bar at the map's middle level (a half up to Lv. 10, easing to a
-quarter at Lv. 25), unless the map sets its own (The Plains 3: 200), and each
+share of the EXP bar at the map's middle level (30% up to Lv. 10, easing to 20%
+at Lv. 25), the same rule on every map unless a map sets its own, and each
 follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.

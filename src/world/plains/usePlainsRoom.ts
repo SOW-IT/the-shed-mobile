@@ -16,6 +16,7 @@ import {
   HEAVY_HIT_MS,
   HEAVY_MS,
   hitAtMs,
+  HIT_KNOCKBACK,
   HIT_STOP_MS,
   jobMotion,
   KNOCKBACK,
@@ -46,11 +47,11 @@ import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
-import { behindFor, drawnBehind, drawnLater, glide, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
+import { behindFor, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobReach, jobSkillLevel, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobReach, jobSkillLevel, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
@@ -293,9 +294,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const land = (monster: number, push?: Push) => {
         if (stale) return;
         const target = lastShown.get(monster);
-        if (target && aimFrom) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
+        if (target && aimFrom && !holdsGround(target)) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
       };
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
+      let answered = false;
       for (const event of events) {
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
         const known = event.kind === "hit" ? hpKnown.get(event.monster) : undefined;
@@ -313,9 +315,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           if (event.skill === "dodge") safeUntil = 0;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
-          awaiting.shift();
+          if (!answered) awaiting.shift();
+          answered = true;
           if (event.kind === "hit") {
-            land(event.monster);
+            const target = lastShown.get(event.monster);
+            const myJob = fighters.find((f) => f.id === me)?.job;
+            const knock = (myJob ? basicKnockbackOf(myJob) : undefined) ?? HIT_KNOCKBACK;
+            land(event.monster, target && aimFrom ? knockFor(aimFrom, target, aimFrom.heading, knock, HIT_STOP_MS) : undefined);
             if (localSwing.at !== null && !flown) stopFrom = { swing: localSwing.at, at: now };
           }
         }
@@ -509,6 +515,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
+      const swingStart = localSwing.at;
+      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
+        // The impact frame: whatever the room has said about this swing is shown now (the held events below); if it
+        // hasn't said yet, the swing shows nothing until it does.
+        landedSwing = swingStart;
+        awaiting = [...awaiting, local];
+      }
       // While the room is quiet no cast starts, and a charge you let go of is dropped, not thrust.
       const asks = freshAsks(asksRef.current, Date.now(), castWaitMs(myJob)).flatMap((ask): SkillAsk[] => (!stalled ? [ask] : ask.phase === "press" ? [] : [{ ...ask, phase: "drop" }]));
       asksRef.current = [];
@@ -584,13 +597,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       asksRef.current = [...kept, ...asksRef.current];
       if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) localCast = { ...localCast, landed: true };
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
-      const swingStart = localSwing.at;
-      if (swingStart !== null && swingStart !== landedSwing && now >= swingStart + hitAt) {
-        // The impact frame: whatever the room has said about this swing is shown now (the held events below); if it
-        // hasn't said yet, the swing shows nothing until it does.
-        landedSwing = swingStart;
-        awaiting = [...awaiting, local];
-      }
       const waiting = unlanded();
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at) && local >= (batch.landsAt ?? local));
       if (due.length > 0) {
