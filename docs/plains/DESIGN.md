@@ -1093,8 +1093,8 @@ Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogu
 
 | Class | Basic attack | Swing | Lands at | Reach | Damage | Targets |
 | --- | --- | --- | --- | --- | --- | --- |
-| Mage | Arcane Claw | 1400 ms (800, then 1050, before the second 7 Dec round) | 450 ms | 4.5 | 135% (85%, then 100%) | locked monster if in reach, else the closest in reach, any direction |
-| Archer | Arrow | 1700 ms (1000, then 1300, before the second 7 Dec round) | 650 ms | 5.5 | 130% (90%, then 100%) | as Arcane Claw |
+| Mage | Arcane Claw | 1200 ms (800, then 1050, then 1400 in the second 7 Dec round) | 450 ms | 4.5 | 116% (85%, then 100%, then 135%) | locked monster if in reach, else the closest in reach, any direction |
+| Archer | Arrow | 1500 ms (1000, then 1300, then 1700 in the second 7 Dec round) | 650 ms | 5.5 | 115% (90%, then 100%, then 130%) | as Arcane Claw |
 | Rogue | Stab | 715 / 1.3 = 550 ms | 241 ms | 1.5 | 100%, 15% crits for 150% | as the sword swing |
 | Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | 150% | every monster in a wide arc in front |
 
@@ -1492,7 +1492,11 @@ Daniel, 7 Dec: "mage/archer still allows too much knockback and attacks still to
   A chasing slime starting just inside reach closes to 1.2 units in 2.85 s when nobody attacks it from the Mage's reach; with a Mage holding attack it took 10.7 s before and 5.2 s now (1.82x). From the Archer's reach: 4.2 s free, 10.95 s before and 7.2 s now (1.71x). The test "a Mage or an Archer holding attack" pins 1.3x to 2.2x. A Warrior or Rogue still holds a monster where it is.
 - **Damage a second** (`sustainedDps`, ranks 1 / 5 / 10): Mage 1.107 / 1.177 / 1.302 to 1.082 / 1.135 / 1.230, Archer 1.049 / 1.168 / 1.383 to 0.982 / 1.074 / 1.240, Rogue 2.019 / 2.118 / 2.298 to 2.005 / 2.082 / 2.221, Warrior 1.459 / 1.565 / 1.750 to 1.437 / 1.520 / 1.663. Rogue > Warrior > Archer and Mage by 15% still holds.
 - **Levelling pace**: the model in `plainsPace.test.ts` lands one roll a second from Lv. 10 with no skills, so neither the slower basics nor the cooldowns move it (Lv. 1 to 10 about 53 minutes, Lv. 10 to 30 about 9.8 hours). Real play from Lv. 10 is a little slower for ranged classes: they kill 2% to 10% slower by `sustainedDps` (the Archer at rank 10 most), less once walking between monsters is counted.
-- **Older apps (2.16.19 and before)** keep their own copy of the numbers; the room is authoritative for all of them. Cooldowns are worked out on the phone (`castCooldownOf` in `usePlainsRoom`), not sent: an old phone lights a ring up to 30% early, and a press in that gap gets a `fizzle` (a local Dash, Blink or roll snaps back to where the room has you), after which the ring shows ready again. Its basic swings start every 1.05 or 1.3 s while the room swings every 1.4 or 1.7 s, and only the room's hits show damage, a flash and a push, so some local swings show nothing. Its push guess is unscaled, so a hit's slide on screen can be off by the factor below until the monster's next state places it.
+- **Older apps (2.16.19 and before)** keep their own copy of the numbers; the room is authoritative for all of them. Cooldowns are worked out on the phone (`castCooldownOf` in `usePlainsRoom`), not sent: an old phone lights a ring up to 30% early, and a press in that gap gets a `fizzle` (a local Dash, Blink or roll snaps back to where the room has you), after which the ring shows ready again. Its basic swings start every 1.05 or 1.3 s while the room swings every 1.2 or 1.5 s, and only the room's hits show damage, a flash and a push, so some local swings show nothing. Its push guess is unscaled, so a hit's slide on screen can be off by the factor below until the monster's next state places it.
+
+### Ranged basics a little faster (7 Dec 2026, `feat/ranged-basic-speed`)
+
+Daniel, 7 Dec: "mage and archer should attack a little faster with basic attack, but not as fast as previous". The Mage now swings every 1.2 s (was 1.4 s, 1.05 s before that) and the Archer every 1.5 s (was 1.7 s, 1.3 s before that), halfway back. Damage per hit drops in step (Mage 135% to 116%, Archer 130% to 115%), so damage a second stays where the slower round put it (Daniel's earlier "maybe a bit weaker"). The stun drops in step too (Mage 0.4 s to 0.34 s, Archer 0.45 s to 0.4 s), so a monster spends the same share of time stunned and still closes in at the pace `plainsJobSkills.test.ts` pins. The wind-up and the base knockback are unchanged.
 
 ### Knockback scale (`knockScale`)
 

@@ -54,8 +54,8 @@ type BasicShape = "ranged" | "stab" | "arc";
 type BasicSpec = { name: string; shape: BasicShape; ms: number; hitAtMs: number; reach: number; share: number; knockback?: number; stunMs?: number };
 
 export const JOB_BASICS = {
-  mage: { name: "Arcane Claw", shape: "ranged", ms: 1400, hitAtMs: 450, reach: 4.5, share: 1.35, knockback: 0.15, stunMs: 400 },
-  archer: { name: "Arrow", shape: "ranged", ms: 1700, hitAtMs: 650, reach: 5.5, share: 1.3, knockback: 0.15, stunMs: 450 },
+  mage: { name: "Arcane Claw", shape: "ranged", ms: 1200, hitAtMs: 450, reach: 4.5, share: 1.16, knockback: 0.15, stunMs: 340 },
+  archer: { name: "Arrow", shape: "ranged", ms: 1500, hitAtMs: 650, reach: 5.5, share: 1.15, knockback: 0.15, stunMs: 400 },
   rogue: { name: "Stab", shape: "stab", ms: 715, hitAtMs: 313, reach: 1.5, share: 1 },
   warrior: { name: "Greatsword arc", shape: "arc", ms: 1100, hitAtMs: 500, reach: 2, share: 1.5 },
 } as const satisfies Record<Job, BasicSpec>;
