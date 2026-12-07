@@ -41,6 +41,37 @@ const signIn = async (email) => {
   return page;
 };
 
+const PORTAL_CLEAR = 4;
+const MAP_SPAN = 24;
+
+const portalGap = ({ span }) => {
+  const me = document.querySelector('[data-testid="plains-minimap-me"]');
+  const dot = me?.getBoundingClientRect();
+  const board = me?.parentElement?.getBoundingClientRect();
+  if (!dot || !board) return null;
+  const perUnit = board.width / span;
+  let nearest = null;
+  for (const node of document.querySelectorAll('[data-testid^="plains-minimap-portal-"]')) {
+    const at = node.getBoundingClientRect();
+    const dx = (dot.x + dot.width / 2 - (at.x + at.width / 2)) / perUnit;
+    const dz = (dot.y + dot.height / 2 - (at.y + at.height / 2)) / perUnit;
+    const distance = Math.hypot(dx, dz);
+    if (!nearest || distance < nearest.distance) nearest = { dx, dz, distance };
+  }
+  return nearest;
+};
+
+const walkClearOfPortals = async (page) => {
+  await page.getByTestId("plains-minimap-me").waitFor({ state: "attached" });
+  const gap = await page.evaluate(portalGap, { span: MAP_SPAN });
+  if (!gap || gap.distance >= PORTAL_CLEAR) return;
+  const keys = Math.abs(gap.dx) >= Math.abs(gap.dz) ? [gap.dx >= 0 ? "ArrowRight" : "ArrowLeft"] : [gap.dz >= 0 ? "ArrowDown" : "ArrowUp"];
+  for (const key of keys) await page.keyboard.down(key);
+  await page.waitForFunction(({ span, clear }) => (window.__portalGap({ span })?.distance ?? 0) >= clear, { span: MAP_SPAN, clear: PORTAL_CLEAR }).finally(async () => {
+    for (const key of keys) await page.keyboard.up(key);
+  });
+};
+
 const toGarden = async (page) => {
   if ((await page.getByTestId("plains-me").count()) === 0) return;
   await page.getByTestId("plains-leave").click();
@@ -92,6 +123,8 @@ try {
   await going.getByTestId("teleport-yes").click();
   await going.getByTestId("plains-me").waitFor({ state: "attached" });
   await going.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await going.evaluate(`window.__portalGap = ${portalGap.toString()}`);
+  await walkClearOfPortals(going);
 
   await expect(watching, `${MAP}'s badge goes from ${before} to ${before + 1} when someone arrives`, countBecomes(watching, MAP, before + 1));
   await watching.screenshot({ path: `${OUT}/world-map-counts-1-arrived.png` });

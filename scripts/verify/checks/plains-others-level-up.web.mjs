@@ -174,18 +174,26 @@ const burstOver = ({ id, nearK }) => {
 };
 
 try {
-  const watching = await intoPlains(watcher.email);
-  await walkClearOfGate(watching);
   const levelling = await intoPlains(leveller.email);
   await walkClearOfGate(levelling);
   const id = await levelling.evaluate(() => window.levelSeen.me.id);
   const level = await levelling.evaluate(() => window.levelSeen.me.level);
   console.log(`${leveller.email} is ${id} at Lv. ${level}`);
+  const watching = await intoPlains(watcher.email);
+  await walkClearOfGate(watching);
+  const watcherId = await watching.evaluate(() => window.levelSeen.me.id);
+  const watcherLevel = await watching.evaluate(() => window.levelSeen.me.level);
+  console.log(`${watcher.email} joins at Lv. ${watcherLevel}, above the leveller's Lv. ${level}`);
+  await expect(watching, `the joining watcher is above Lv. ${level} (got Lv. ${watcherLevel})`, watcherLevel > level);
 
-  await watching.waitForFunction((id) => window.levelSeen.others.some((f) => f.id === id), id);
-  await framesPass(watching, JOIN_FRAMES);
-  const atJoin = await watching.evaluate((id) => window.levelSeen.bursts.filter((b) => b.fighter === id), id);
-  await expect(watching, `no burst for a player who joins the room (got ${JSON.stringify(atJoin)})`, atJoin.length === 0);
+  const quietAtJoin = async (page, joiner, what) => {
+    await page.waitForFunction((joiner) => window.levelSeen.others.some((f) => f.id === joiner), joiner);
+    await framesPass(page, JOIN_FRAMES);
+    const bursts = await page.evaluate((joiner) => window.levelSeen.bursts.filter((b) => b.fighter === joiner), joiner);
+    await expect(page, `no burst for ${what} (got ${JSON.stringify(bursts)})`, bursts.length === 0);
+  };
+  await quietAtJoin(levelling, watcherId, `a Lv. ${watcherLevel} player who joins the room`);
+  await quietAtJoin(watching, id, "a player already in the room when you join");
   await watching.screenshot({ path: `${OUT}/plains-others-level-up-0-joined.png` });
 
   await fightUntilLevelUp(levelling);
