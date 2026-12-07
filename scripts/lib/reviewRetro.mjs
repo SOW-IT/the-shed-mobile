@@ -20,6 +20,51 @@ export const removedRanges = (patch, skip = () => false) => {
   return ranges;
 };
 
+/** GitHub's passing failures: a 5xx, or "this diff is temporarily unavailable". A 404 or a 422 is an answer, not one of these. */
+export const isTransient = (error) => /HTTP 5\d\d|temporarily unavailable|timed? ?out|ECONNRESET|EAI_AGAIN/i.test(`${error?.stderr ?? ""} ${error?.message ?? ""}`);
+
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Run a GitHub call again when it fails in passing, so one 500 doesn't
+ * throw away a run that reads every PR of a window: on 8 Dec 2026 the
+ * retro died 24 PRs in on "this diff is temporarily unavailable".
+ */
+export const retrying = (call, { tries = 4, waitMs = 5000, wait = pause } = {}) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return call();
+    } catch (error) {
+      if (attempt >= tries || !isTransient(error)) throw error;
+      wait(waitMs * attempt);
+    }
+  }
+};
+
+const CHECK_PASSED = new Set(["success", "neutral", "skipped"]);
+
+/**
+ * The checks of a merged head that hadn't passed when it merged: for each
+ * check name, its latest run started by then, kept when that run failed or
+ * was still going. A rerun that started after the merge says nothing about
+ * what the merger saw.
+ * @param {{ name: string, conclusion: string | null, started: string | null, completed: string | null }[]} runs
+ * @param {string} mergedAt
+ * @returns {{ failed: string[], running: string[] }}
+ */
+export const checksAtMerge = (runs, mergedAt) => {
+  const latest = new Map();
+  for (const run of [...runs].sort((a, b) => (a.started ?? "").localeCompare(b.started ?? ""))) {
+    if (run.started && run.started <= mergedAt) latest.set(run.name, run);
+  }
+  const seen = [...latest.values()];
+  const done = (run) => Boolean(run.completed && run.completed <= mergedAt);
+  return {
+    failed: seen.filter((run) => done(run) && !CHECK_PASSED.has(run.conclusion ?? "")).map((run) => run.name),
+    running: seen.filter((run) => !done(run)).map((run) => run.name),
+  };
+};
+
 export const NOT_CODE = /(^|\/)(package(-lock)?\.json|app\.json|CHANGELOG\.md)$|^changelog\.d\/|^convex\/_generated\/|\.(png|jpe?g|webp|gif|mp4|snap)$/;
 
 export const isFixTitle = (title) => /^(fix|revert)\b|\bfix(es|ed)?\b|regression|follow-?up/i.test(title);
@@ -48,7 +93,9 @@ export const escapeCandidates = (prs) => {
 };
 
 /** What a merged head had changed since its nearest review. A reviewed commit can be gone (a force-push), and then nothing compares. */
-const sinceReview = ({ nearest, reviewedCommits = 0 }) => {
+const sinceReview = ({ nearest, reviewedCommits = 0 }, headOnly = false) => {
+  // A revert or a Plains netcode PR needs its head reviewed, however little changed since: "(over 100)" would be the wrong reason.
+  if (nearest && headOnly) return `the head itself needs a review: ${tailReason(nearest).replace(/ \(over \d+\)$/, "")}`;
   if (nearest) return tailReason(nearest);
   return reviewedCommits > 0 ? "reviewed, but no reviewed commit could be compared with the head" : "no review of any commit";
 };
@@ -64,12 +111,14 @@ export const renderReport = ({ since, prs }) => {
   const uncovered = prs.filter((pr) => pr.size.big && pr.gate && !pr.gate.covered);
   const pendingAtMerge = prs.filter((pr) => pr.gate?.atMerge === "pending");
   const candidates = escapeCandidates(prs);
+  const redAtMerge = prs.filter((pr) => pr.checks && pr.checks.failed.length + pr.checks.running.length > 0);
   const findings = prs.reduce((sum, pr) => sum + pr.review.findings, 0);
   const out = [];
   out.push(`# Review retro: ${prs.length} PRs merged since ${since}`, "");
   out.push(`- Reviewed by CodeRabbit or Greptile: ${reviewed.length} of ${prs.length}; ${findings} inline findings from CodeRabbit and Greptile, ${unanswered.length} with no reply.`);
   out.push(`- Big under AGENTS.md's rule but never reviewed: ${unreviewedBig.length}.`);
   out.push(`- Big PRs whose merged head no review covers: ${uncovered.length}. Merged while the review gate was pending: ${pendingAtMerge.length}.`);
+  out.push(`- Merged with a check failed or still running: ${redAtMerge.length}.`);
   out.push(`- Fix PRs that changed lines another PR in the window wrote: ${candidates.length}.`, "");
 
   out.push("## Big PRs with no CodeRabbit or Greptile review", "");
@@ -85,11 +134,20 @@ export const renderReport = ({ since, prs }) => {
   if (uncovered.length === 0) out.push("None.", "");
   else {
     out.push(row(["PR", "Gate at merge", "Since the nearest review", "Title"]), row(["---", "---", "---", "---"]));
-    for (const pr of uncovered) out.push(row([`#${pr.number}`, pr.gate.atMerge ?? "none", sinceReview(pr.gate), clip(pr.title, 60)]));
+    for (const pr of uncovered) out.push(row([`#${pr.number}`, pr.gate.atMerge ?? "none", sinceReview(pr.gate, pr.size.headOnly), clip(pr.title, 60)]));
     out.push("");
   }
   const waved = pendingAtMerge.filter((pr) => !uncovered.includes(pr));
   if (waved.length > 0) out.push(`Pending at merge, but covered under today's rule: ${waved.map((pr) => `#${pr.number}`).join(", ")}.`, "");
+
+  out.push("## Merged with a check failed or still running", "");
+  out.push("`ci` and the web sweep are required, so a row here is usually Verify web, which isn't. Read the failing check's log: a PR's own check, or one that is red on `main` for everyone.", "");
+  if (redAtMerge.length === 0) out.push("None.", "");
+  else {
+    out.push(row(["PR", "Failed", "Still running", "Title"]), row(["---", "---", "---", "---"]));
+    for (const pr of redAtMerge) out.push(row([`#${pr.number}`, pr.checks.failed.map((name) => clip(name, 90)).join("; ") || "none", pr.checks.running.map((name) => clip(name, 90)).join("; ") || "none", clip(pr.title, 60)]));
+    out.push("");
+  }
 
   out.push("## Escape candidates: a fix PR changed another PR's lines", "");
   out.push("Read each fix PR's description before calling it an escape: many are follow-ups that were planned, or a rule (like the 44pt sweep) catching old code.", "");
