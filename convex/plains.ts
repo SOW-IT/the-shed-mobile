@@ -305,6 +305,7 @@ export const claimQuestFor = internalMutation({
 const joinedFields = {
   name: v.string(),
   look: worldLookValidator,
+  member: v.optional(v.id("worldMembers")),
   level: v.number(),
   exp: v.number(),
   batch: v.number(),
@@ -332,7 +333,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const job = jobOf(row?.job);
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level, job), now) : maxHp(progress.level, job);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, member: member._id, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
 };
 
 export const joinFor = internalQuery({

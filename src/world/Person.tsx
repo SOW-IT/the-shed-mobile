@@ -2205,6 +2205,7 @@ const TagView = ({
   napping = false,
   shout = false,
   calm = false,
+  bare = false,
 }: {
   x: number;
   y: number;
@@ -2224,6 +2225,7 @@ const TagView = ({
   napping?: boolean;
   shout?: boolean;
   calm?: boolean;
+  bare?: boolean;
 }) => {
   const [bubbleWidth, setBubbleWidth] = useState(BUBBLE_MAX_WIDTH);
   const half = bubbleWidth / 2;
@@ -2236,7 +2238,9 @@ const TagView = ({
   return (
     <View pointerEvents="none" style={[styles.tag, { left: x - TAG_WIDTH / 2, top: y - 400 }]}>
       {emote ? (
-        <Text style={[styles.emote, { opacity: 1 - emoteRise * emoteRise, transform: [{ translateY: -emoteRise * 26 }] }]}>{emote}</Text>
+        <Text style={[styles.emote, { opacity: 1 - emoteRise * emoteRise, transform: [{ translateY: -emoteRise * 26 }] }]} testID="world-emote">
+          {emote}
+        </Text>
       ) : null}
       {line ? (
         <View
@@ -2277,7 +2281,7 @@ const TagView = ({
         </Text>
       ) : null}
       {/* Napping: "z z z" inside the name's own pill, so it never lands on a neighbour's tag. */}
-      <View style={styles.nameRow}>
+      <View style={[styles.nameRow, bare && styles.bare]}>
         <Text
           style={[styles.name, me && styles.meName, npc && styles.npcName]}
           numberOfLines={1}
@@ -2359,6 +2363,7 @@ const styles = StyleSheet.create({
     borderTopColor: hud.card,
   },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
+  bare: { display: "none" },
   name: {
     flexShrink: 1,
     minWidth: 0,

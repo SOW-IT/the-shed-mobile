@@ -198,6 +198,14 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
   });
 
+  test("joining a room names the World member, so phones can put that member's chat and reactions over the fighter", async () => {
+    const { t, userId } = await inThePlains();
+    const member = await t.run(async (ctx) => (await ctx.db.query("worldMembers").withIndex("by_email", (q) => q.eq("email", ANNA)).unique())?._id);
+    expect(member).toBeDefined();
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ member });
+    expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).toMatchObject({ member });
+  });
+
   test("each admission to a room is a new visit with its own batches, and a save names its visit", async () => {
     const { t, userId, save } = await inThePlains();
     expect(await t.mutation(internal.plains.admitFor, { userId, map: "garden" })).toBeNull();

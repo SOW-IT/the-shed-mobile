@@ -396,7 +396,9 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   },
 };
 
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "chat";
+
+export const CHAT_MIN_APP_VERSION = "2.16.20";
 
 const KNOWN_SINCE: Partial<Record<PlainsCapability, string>> = {
   "giant-snail": CLASS_MIN_APP_VERSION,
@@ -404,6 +406,7 @@ const KNOWN_SINCE: Partial<Record<PlainsCapability, string>> = {
   "class-skills": CLASS_MIN_APP_VERSION,
   /** Signpost claims: older apps were paid by the save that finished a quest, so the room claims for them. */
   "quest-claim": CLASS_MIN_APP_VERSION,
+  chat: CHAT_MIN_APP_VERSION,
 };
 
 export const supports = (version: string | undefined, capability: PlainsCapability): boolean => {
