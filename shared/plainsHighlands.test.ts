@@ -3,6 +3,7 @@ import {
   acceptClaim,
   addFighter,
   advance,
+  gapAfter,
   FIELD_TOP,
   askCast,
   gaitLift,
@@ -184,7 +185,7 @@ describe("the bull charges", () => {
     expect(field.fighters.side.hp).toBe(maxHp(LEVEL));
     expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "charge", x: 0, z: 5, radius: spec.radius }]);
     expect(m.stunUntil).toBe(field.now + 600);
-    expect(m.nextMoveAt).toBe(field.now + spec.cooldownMs);
+    expect(m.nextMoveAt).toBe(field.now + gapAfter(spec.gapMs, 7, field.now));
   });
 
   test("it throws whoever it runs over aside, off its lane, not on ahead of it", () => {
@@ -275,7 +276,7 @@ describe("the hawk dives", () => {
     advance(field, START + STEP_MS);
     const tookOff = START + STEP_MS;
     expect(m.aloftSince).toBe(tookOff);
-    const circle = spec.cooldownMs - (spec.lowMs ?? 0);
+    const circle = gapAfter(spec.gapMs, 7, tookOff) - (spec.lowMs ?? 0);
     expect(m.nextMoveAt).toBe(tookOff + circle);
     while (field.now + STEP_MS < tookOff + circle) {
       field.fighters.target.x = 0;
@@ -372,8 +373,8 @@ describe("the hawk dives", () => {
     expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
     expect(field.fighters.far.hp).toBe(maxHp(LEVEL));
     expect(m.aloftSince).toBeNull();
-    expect(m.lowUntil).toBe(field.now + 3000);
-    expect(m.nextMoveAt).toBe(field.now + spec.cooldownMs);
+    expect(m.lowUntil).toBe(field.now + 2500);
+    expect(m.nextMoveAt).toBe(field.now + gapAfter(spec.gapMs, 7, field.now));
     expect(m.x).toBeCloseTo(0);
     expect(m.z).toBeCloseTo(0);
   });
@@ -640,18 +641,18 @@ describe("the hawk dives", () => {
 
 describe("the bull and the trees", () => {
   test("a charge that starts against a trunk and heads into it stops there, and one heading away runs free", () => {
-    const trunk = PLAINS.highlands3.trees.find((t) => t.x === 10.7 && t.z === 0.7);
+    const trunk = PLAINS.highlands3.trees.find((t) => t.x === 4.4 && t.z === 2);
     expect(trunk).toBeDefined();
-    const against = { x: 10.7 - TREE_TRUNK, z: 0.7 };
-    expect(reachPastTrees(against, 1, 0, 5, "highlands3")).toBe(0);
+    const against = { x: 4.4 - TREE_TRUNK, z: 2 };
+    expect(reachPastTrees(against, 1, 0, 5, "highlands3")).toBeCloseTo(0, 9);
     expect(reachPastTrees(against, -1, 0, 5, "highlands3")).toBe(5);
-    expect(reachPastTrees({ x: 8, z: 0.7 }, 1, 0, 5, "highlands3")).toBeCloseTo(10.7 - TREE_TRUNK - 8, 9);
+    expect(reachPastTrees({ x: 1.6, z: 2 }, 1, 0, 5, "highlands3")).toBeCloseTo(4.4 - TREE_TRUNK - 1.6, 9);
     const spec = moveOf("bull");
     const m = monster("bull", against, "target", { nextMoveAt: START });
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 11.3, z: 0.7 } }], m);
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 5.2, z: 2 } }], m);
     const events = stepTo(field, START + STEP_MS + spec.windupMs + spec.flightMs);
     expect(ofKind(events, "landed").map((e) => e.move)).toEqual(["charge"]);
-    expect(m.x).toBeLessThanOrEqual(10.7 - TREE_TRUNK + 1e-9);
+    expect(m.x).toBeLessThanOrEqual(4.4 - TREE_TRUNK + 1e-9);
     expect(ofKind(events, "hurt").filter((e) => e.fighter === "target")).toHaveLength(0);
   });
 });
