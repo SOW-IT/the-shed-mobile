@@ -89,7 +89,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null };
+export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
 export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
@@ -151,7 +151,7 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     wallUntil?: number;
   };
 /** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
-export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true };
+export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null };
@@ -187,6 +187,7 @@ type Player = {
   id: string;
   name: string;
   look: Look;
+  member?: string;
   batch: number;
   pending: Pending;
   unsent: Claim[];
@@ -442,7 +443,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0 };
+    const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0 };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
@@ -801,7 +802,7 @@ export class PlainsRoom<Conn> {
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
       };
       const partyable = player.partyable;
-      const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}), ...(partyable ? { partyable: true as const } : {}), ...(partyable && f.party ? { party: f.party.id } : {}) };
+      const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}), ...(partyable ? { partyable: true as const } : {}), ...(partyable && f.party ? { party: f.party.id } : {}), ...(player.member === undefined ? {} : { member: player.member }) };
       seen.push({ fighter, profile, key: JSON.stringify(profile) });
     }
     return seen;
@@ -979,8 +980,16 @@ export const filterStateFor = (
     ? state.fighters
     : state.fighters.map((f) => (f.lockedOn !== null && hidden.has(f.lockedOn) ? { ...f, lockedOn: null } : f));
   const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
-  const fighters = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
+  const armed = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
+  const fighters = can(version, "chat") ? armed : armed.map(withoutMember);
   return { ...state, fighters, monsters, events };
+};
+
+const withoutMember = (f: SentFighter): SentFighter => {
+  if (f.member === undefined) return f;
+  const plain: SentFighter = { ...f };
+  delete plain.member;
+  return plain;
 };
 
 const isClassWeapon = (id: Equipped["sword"]) => {

@@ -30,3 +30,9 @@ export const mouthAt = (talking: number | null, heading: number): boolean | unde
   talking === null || Math.cos(heading) <= FACE_MIN ? undefined : Math.floor(talking / FLAP_MS) % 2 === 0;
 
 export const nextFlapAt = (saidAt: number, talking: number) => saidAt + (Math.floor(talking / FLAP_MS) + 1) * FLAP_MS;
+
+export const BUBBLE_IN_MS = 160;
+export const BUBBLE_OUT_MS = 400;
+
+export const bubbleFade = (age: number) =>
+  age < 0 || age >= BUBBLE_MS ? 0 : Math.min(1, (age + 16) / BUBBLE_IN_MS, (BUBBLE_MS - age) / BUBBLE_OUT_MS);

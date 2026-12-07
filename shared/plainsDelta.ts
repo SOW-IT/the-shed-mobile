@@ -6,7 +6,7 @@ export type Delta = { id: Id; [GONE]?: string[] } & Record<string, unknown>;
 export type SentFields = Map<Id, Map<string, string>>;
 export type KnownFields = Map<Id, Record<string, unknown>>;
 
-export const PROFILE_KEYS: ReadonlySet<string> = new Set(["name", "look", "gear", "job", "party", "partyable"]);
+export const PROFILE_KEYS: ReadonlySet<string> = new Set(["name", "look", "gear", "job", "party", "partyable", "member"]);
 export const NO_KEYS: ReadonlySet<string> = new Set();
 
 export type FieldTexts = WeakMap<Entity, Map<string, string>>;

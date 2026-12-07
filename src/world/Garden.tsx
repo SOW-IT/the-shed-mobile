@@ -74,7 +74,7 @@ import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/t
 import { myPoseLabel } from "./myPose";
 import { FountainHeal, FountainHp, type FountainRest } from "./plains/FountainHp";
 import { FOUNTAIN, FOUNTAIN_REACH } from "@shared/plainsFountain";
-import { bubbleAge, mouthAt, nextFlapAt, talkAge } from "./talk";
+import { BUBBLE_IN_MS, BUBBLE_OUT_MS, bubbleAge, bubbleFade, mouthAt, nextFlapAt, talkAge } from "./talk";
 import { BALL_PLACE, BALL_RADIUS, ballAt, KICK_GAP_MS, KICK_TAP_REACH, KICK_TOUCH, kickDirection, restingBall, type Ball, type RollingBall } from "@shared/ball";
 import { webStyle } from "@/lib/webOnly";
 
@@ -1426,10 +1426,6 @@ export const Garden = ({
   );
 };
 
-const BUBBLE_IN_MS = 160;
-const BUBBLE_OUT_MS = 400;
-const bubbleFade = (age: number) =>
-  age < 0 || age >= BUBBLE_MS ? 0 : Math.min(1, (age + 16) / BUBBLE_IN_MS, (BUBBLE_MS - age) / BUBBLE_OUT_MS);
 const bubbleMoving = (age: number) => age < BUBBLE_IN_MS || (age > BUBBLE_MS - BUBBLE_OUT_MS - 1100 && age < BUBBLE_MS);
 
 type Hit =
