@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.20] - 2026-12-08
+
+### Changed
+- A PR that changes a number the Archer's Moves card shows now fails `ci` until it updates the Moves card check too. Before, only Verify web noticed, a PR could merge with it red, and the check then failed on every later PR.
+- `node scripts/review-retro.mjs` lists the PRs that merged with a check failed or still running, and tries a GitHub call again when GitHub answers with a passing error instead of losing the run.
+
 ## [2.17.19] - 2026-12-08
 
 ### Changed
