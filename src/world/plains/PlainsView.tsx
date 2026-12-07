@@ -1004,6 +1004,8 @@ const LiveEffects = ({ frames, size, bottomClear }: { frames: Frames<FieldView>;
 const NO_TALKERS: readonly Talker[] = [];
 const TALK_ABOVE_FOOT = 1.9;
 const TALK_GAP = 4;
+const TALK_REACH = 0.5;
+const TALK_TALL = 2.2;
 
 type TalkProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; talkers: readonly Talker[]; talkNow: () => number; calm: boolean };
 
@@ -1032,7 +1034,7 @@ const LiveTalk = ({ frames, size, bottomClear, talkers, talkNow, calm }: TalkPro
         const me = fighter.id === view.me.id;
         const talker = talkerOf(talkers, fighter, me);
         const shown = talker ? overHeadOf(talker, now, calm) : null;
-        if (!shown) return null;
+        if (!shown || !inView(cam, fighter, TALK_REACH, TALK_TALL)) return null;
         const foot = cam.project([fighter.x, 0, fighter.z]);
         return (
           <View key={fighter.id} pointerEvents="none" style={StyleSheet.absoluteFill} testID={me ? "plains-talk-me" : "plains-talk-other"}>

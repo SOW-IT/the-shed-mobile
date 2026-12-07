@@ -40,7 +40,7 @@ export const MenuTabs = ({ tab, onTab, skillsWaiting }: { tab: MenuTab; onTab: (
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: "row", gap: 6, flexShrink: 1 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: hud.primarySoft },
+  tab: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, paddingHorizontal: 12, borderRadius: 999, backgroundColor: hud.primarySoft },
   tabOn: { backgroundColor: hud.primary },
   label: { color: hud.forest, fontSize: 13, fontWeight: "800" },
   labelOn: { color: hud.cream },
