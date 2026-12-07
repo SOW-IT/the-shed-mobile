@@ -1601,6 +1601,13 @@ Daniel, 7 Dec: "make heal by mage more for those around you, double for others a
 - **Older apps** (2.16.x and 2.17.x before this): the room is authoritative, so their players are healed the new amounts and see the right floating numbers and HP bars. Their Skills and Moves cards still show their own table ("Heals up to 20 HP") until they update.
 - **Tests**: `shared/plainsJobSkills.test.ts` (self and others at rank 1 and 10, short and full hold, the cap), `shared/plainsPartialCharge.test.ts`, `shared/plainsRoom.test.ts` (a rank 2 heal of a second player over the wire: 28 and 56).
 
+## Quest rewards (7 Dec 2026, `feat/plains-quest-rewards`)
+
+Daniel, 7 Dec: "make quests not give as much coins as it is now" (a third), and "the exp should be more for the higher levels", then "start at 60% in lvl 1 ish, then around 50% in lvl 3, around 40% in lvl 8 ... slowly taper off to around 20% as the minimum".
+
+- **Coins**: every quest in `QUESTS` pays a third of what it did, rounded, at least 1. The Plains 1: 1, 3, 6. The Forest 1: 7, 8, 10. The Beach 1: 8, 10, 12; The Beach 2: 10, 12, 13. The Highlands 1: 12, 13, 15; 2: 13, 15, 17; 3: 15, 17, 18. Each follow-up still pays more than the quest before it. The class quest (`CLASS_QUEST_COINS`, 25) is unchanged.
+- **EXP** (`questBarShare`): a first quest pays `20% + 40% / (1 + (L - 1) / 6)` of the bar at the map's middle level L: 60% at Lv. 1, 50% at Lv. 3, about 38% at Lv. 8, 30% at Lv. 19, 28% at Lv. 25 and 22% at Lv. 100, never under 20%. It replaces 30% to Lv. 10 easing to 20% at Lv. 25. Follow-ups still pay 20% more each. First quests: The Plains 1 65 (was 36), The Forest 1 767 (639), The Forest 2 997 (838), The Highlands 1 1,772 (1,418), 2 2,397 (1,826), 3 3,265 (2,332). Snail trouble now levels a Lv. 1 player on its own.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
