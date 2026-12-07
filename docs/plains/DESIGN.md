@@ -1418,6 +1418,14 @@ Built from the plan in `docs/plains/plans/highlands.md` (draft #795) on top of t
 - **Tests**: `shared/plainsHighlands.test.ts` (maps, trees, ladder, gaits, the charge, the dive, out of reach, the wire, the Ruins, quests, spoils); updated `shared/plains.test.ts`, `shared/plainsForest.test.ts`, `shared/plainsPace.test.ts`, `shared/world.test.ts`, `convex/plains.test.ts` (Forest 3 to Highlands walk, teleports from Lv. 18/21/24, Oh deer pays 35 coins and 1,418 EXP), `convex/world.test.ts`, `src/world/plains/worldMapLayout.test.ts`. Web check `plains-highlands` (seeded Lv. 24 Warrior, person 40): the World map with The Highlands and the Ruins, the Ruins notice, a teleport to The Highlands 2 and a walk onto its shut gate, The Highlands 3, and The Highlands 1's near gate walked back into The Forest 3, beside its new far gate. Each trip and leave retries when the room says to slow down (the act bucket holds 3 trips).
 - **Schema**: none.
 
+## Mushroom and slime pace (7 Dec 2026, `fix/plains-mushroom-slime-speed`)
+
+Daniel, 7 Dec: "mushrooms shouldn't be as fast, and slime should be same speed and bounce as mushrooms".
+
+- **Mushroom** wanders at `WALK_SPEED * 0.3` and chases at `0.46` (was 0.4 and 0.62, the fastest chaser below the monkey), a little slower than a red snail's chase (0.58) and quicker than a stump's (0.42).
+- **Slime** takes the same 0.3 / 0.46 (was 0.36 / 0.55) and the mushroom's `hop` gait (was `bounce`): it moves only in the air and rests on the ground between hops, like the mushroom. The blue slime keeps `bounce` and the horned mushroom keeps its speed.
+- Tests: the slime's pace and lift equal the mushroom's frame for frame, the two share speeds, and the mushroom chases slower than a red snail.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
