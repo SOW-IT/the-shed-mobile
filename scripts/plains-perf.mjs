@@ -353,20 +353,6 @@ const webRun = async () => {
     };
     requestAnimationFrame(tick);
   };
-  const nearest = () => {
-    const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
-    const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
-    if (!field || !me) return null;
-    const k = Math.max(44, Math.min(84, field.height / 6.5));
-    const tilt = (768 / 1376) * (24 / 21.6);
-    const all = [...document.querySelectorAll('[data-testid="plains-monster"], [data-testid="plains-monster-locked"]')].map((node) => {
-      const at = node.getBoundingClientRect();
-      const dx = (at.left - me.left) / k;
-      const dz = (at.top - me.top) / (k * tilt);
-      return { dx, dz, distance: Math.hypot(dx, dz) };
-    });
-    return all.sort((a, b) => a.distance - b.distance)[0] ?? null;
-  };
   const results = { person: who, email, lagMs, runs: [] };
   const browser = await chromium.launch();
   try {
@@ -377,7 +363,17 @@ const webRun = async () => {
         await context.addInitScript(hook);
         const page = await context.newPage();
         page.setDefaultTimeout(60_000);
-        const wire = { down: 0, downBytes: 0, up: 0, upBytes: 0, you: null, hits: 0, misses: 0, presses: [], landed: [] };
+        const wire = { down: 0, downBytes: 0, up: 0, upBytes: 0, you: null, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
+        const keep = (known, entries) => {
+          const present = new Set();
+          for (const entry of entries) {
+            present.add(entry.id);
+            const next = { ...known.get(entry.id), ...entry };
+            for (const key of entry["-"] ?? []) delete next[key];
+            known.set(entry.id, next);
+          }
+          for (const id of [...known.keys()]) if (!present.has(id)) known.delete(id);
+        };
         const size = (text) => (typeof text === "string" ? Buffer.byteLength(text) : text.length);
         const later = (send) => {
           let last = 0;
@@ -396,6 +392,10 @@ const webRun = async () => {
             if (typeof message === "string") {
               const parsed = JSON.parse(message);
               if (parsed.t === "welcome") wire.you = parsed.you;
+              if (parsed.t === "state") {
+                keep(wire.fighters, parsed.fighters);
+                keep(wire.monsters, parsed.monsters);
+              }
               for (const event of parsed.t === "state" ? parsed.events : []) {
                 if (event.kind === "hit" && event.by === wire.you && !event.skill) {
                   wire.hits += 1;
@@ -438,8 +438,14 @@ const webRun = async () => {
         await page.keyboard.up("ArrowRight");
         await page.waitForTimeout(2000);
         const held = new Set();
+        const nearestOnWire = () => {
+          const me = wire.fighters.get(wire.you);
+          if (!me) return null;
+          const all = [...wire.monsters.values()].filter((monster) => (monster.hp ?? 1) > 0).map((monster) => ({ dx: monster.x - me.x, dz: monster.z - me.z, distance: Math.hypot(monster.x - me.x, monster.z - me.z) }));
+          return all.sort((a, b) => a.distance - b.distance)[0] ?? null;
+        };
         const steer = async (reach) => {
-          const near = await page.evaluate(nearest);
+          const near = nearestOnWire();
           const want = new Set(near && near.distance > reach ? [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(near.dz) > 0.4 ? (near.dz > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean) : []);
           for (const key of [...held]) if (!want.has(key)) {
             await page.keyboard.up(key);
@@ -450,6 +456,12 @@ const webRun = async () => {
             held.add(key);
           }
           return near;
+        };
+        const face = async (near) => {
+          const key = Math.abs(near.dx) >= Math.abs(near.dz) ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : near.dz > 0 ? "ArrowDown" : "ArrowUp";
+          await page.keyboard.down(key);
+          await page.waitForTimeout(40);
+          await page.keyboard.up(key);
         };
         const stopSteering = async () => {
           for (const key of [...held]) await page.keyboard.up(key);
@@ -489,14 +501,26 @@ const webRun = async () => {
         };
         await measure("standing", () => page.waitForTimeout(seconds * 1000));
         await measure("fighting", async () => {
-          await page.keyboard.down(" ");
           const until = Date.now() + seconds * 1000;
+          let swinging = false;
           while (Date.now() < until) {
-            await steer(1);
-            await page.waitForTimeout(250);
+            const missesBefore = wire.misses;
+            const near = await steer(0.9);
+            const close = near !== null && near.distance <= 0.9;
+            if (close && (!swinging || wire.misses > missesBefore)) {
+              if (swinging) await page.keyboard.up(" ");
+              await face(near);
+              await page.keyboard.down(" ");
+              swinging = true;
+            }
+            if (!close && swinging) {
+              await page.keyboard.up(" ");
+              swinging = false;
+            }
+            await page.waitForTimeout(close ? 250 : 100);
           }
           await stopSteering();
-          await page.keyboard.up(" ");
+          if (swinging) await page.keyboard.up(" ");
         });
         if (taps > 0 && motion === motions[0]) {
           const hitAt = hitAtMs(job);
@@ -504,11 +528,13 @@ const webRun = async () => {
           let missed = 0;
           for (let n = 0; n < taps; n++) {
             for (let tries = 0; tries < 20; tries++) {
-              const near = await steer(1);
-              if (near && near.distance <= 1) break;
-              await page.waitForTimeout(250);
+              const near = await steer(0.9);
+              if (near && near.distance <= 0.9) break;
+              await page.waitForTimeout(100);
             }
             await stopSteering();
+            const close = nearestOnWire();
+            if (close) await face(close);
             await page.waitForTimeout(1200);
             const pressesBefore = wire.presses.length;
             const landedBefore = wire.landed.length;
