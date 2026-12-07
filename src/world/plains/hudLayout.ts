@@ -188,3 +188,38 @@ export const fitSpots = (saved: HudSpots | undefined, screen: HudScreen): HudSpo
   }
   return fitted;
 };
+
+export const NOTICE_GAP = 6;
+export const NOTICE_HEIGHT = 80;
+type HudBox = { right: number; bottom: number; size: number };
+
+const inBand = (box: HudBox, bottom: number, height: number) => box.bottom < bottom + height && box.bottom + box.size > bottom;
+
+export const noticeSpan = (width: number, bottom: number, boxes: readonly HudBox[], height = NOTICE_HEIGHT) => {
+  let left = width / 2 - BARS_HALF_WIDTH;
+  let right = width / 2 + BARS_HALF_WIDTH;
+  for (const box of boxes) {
+    const boxLeft = width - box.right - box.size;
+    const boxRight = width - box.right;
+    if (!inBand(box, bottom, height) || boxRight <= left || boxLeft >= right) continue;
+    if (boxLeft + box.size / 2 >= width / 2) right = Math.min(right, boxLeft - NOTICE_GAP);
+    else left = Math.max(left, boxRight + NOTICE_GAP);
+  }
+  return { left, width: Math.max(0, right - left) };
+};
+
+export const NOTICE_MIN_WIDTH = 240;
+
+export const noticeSpot = (screen: { width: number; height: number; top: number }, bottom: number, boxes: readonly HudBox[], height = NOTICE_HEIGHT) => {
+  let at = bottom;
+  let widest = { ...noticeSpan(screen.width, at, boxes, height), bottom: at };
+  for (let tries = 0; tries < boxes.length && widest.width < NOTICE_MIN_WIDTH; tries++) {
+    const blocking = boxes.filter((box) => inBand(box, at, height));
+    if (blocking.length === 0) break;
+    at = Math.max(...blocking.map((box) => box.bottom + box.size)) + NOTICE_GAP;
+    if (at + height > screen.height - screen.top - HUD_TOP_CLEAR) break;
+    const span = { ...noticeSpan(screen.width, at, boxes, height), bottom: at };
+    if (span.width > widest.width) widest = span;
+  }
+  return widest;
+};

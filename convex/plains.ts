@@ -2,14 +2,15 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
-import { canEquip, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
+import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
 import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobOf, jobPointsLeft, JOBS, jobSkillLevel, learnedJobSkillsOf, raisedJobSkill, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, PACK_PRICE, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { cleanHud, slotsAfterLearning } from "../shared/plainsHud";
-import { FARMER, JOSH_QUEK, NPC, PLACE_TITLES, WILFRED, type Place } from "../shared/world";
+import { PLACE_TITLES, WILFRED } from "../shared/world";
+import { CLASS_TRAINERS } from "../shared/plainsClassNotice";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
 import { Ctx, optionalEmail, requireEmail } from "./model";
@@ -430,16 +431,9 @@ const atWilfred = async (ctx: MutationCtx) => {
   return me;
 };
 
-const JOB_NPCS: Record<Job, { name: string; place: Place }> = {
-  mage: NPC,
-  archer: FARMER,
-  rogue: WILFRED,
-  warrior: JOSH_QUEK,
-};
-
 const atJobNpc = async (ctx: MutationCtx, job: Job) => {
   const me = await requireMe(ctx);
-  const npc = JOB_NPCS[job];
+  const npc = CLASS_TRAINERS[job];
   if (placeOf(me.member) !== npc.place) throw new ConvexError(`Find ${npc.name} in ${PLACE_TITLES[npc.place]} first.`);
   return me;
 };
@@ -485,6 +479,8 @@ export const buyGear = mutation({
     const row = await ensureProfile(ctx, me.email, now);
     const gear = row.gear ?? {};
     if ((gear[item] ?? 0) > 0) throw new ConvexError(`You already have a ${GEAR[item].name.toLowerCase()}.`);
+    const lockedTo = classLockOf(item, jobOf(row.job));
+    if (lockedTo) throw new ConvexError(`Only ${JOBS[lockedTo].name}s can buy the ${GEAR[item].name.toLowerCase()}.`);
     const price = GEAR[item].price;
     const wallet = await ensureWallet(ctx, me.email, now);
     if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);

@@ -43,6 +43,7 @@ export const ChatBar = ({
   savedDraft,
   keepDraft,
   onFocusChat,
+  onBlurChat,
   autoFocus,
 }: {
   keyboardOpen: boolean;
@@ -58,6 +59,7 @@ export const ChatBar = ({
   keepDraft: (text: string, onlyIfEmpty?: boolean) => void;
   /** The chat box took focus, which on a phone brings up the keyboard (web doesn't report that keyboard). */
   onFocusChat?: () => void;
+  onBlurChat?: () => void;
   /** Focus the box as soon as the bar shows (the bar was hidden behind a button). */
   autoFocus?: boolean;
 }) => {
@@ -146,7 +148,10 @@ export const ChatBar = ({
             onFocusChat?.();
             if (draft.trim()) markTyping(true);
           }}
-          onBlur={() => markTyping(false)}
+          onBlur={() => {
+            markTyping(false);
+            onBlurChat?.();
+          }}
           placeholder="Talk to everyone in the World…"
           placeholderTextColor={hud.placeholder}
           maxLength={MAX_SAY_LENGTH}
