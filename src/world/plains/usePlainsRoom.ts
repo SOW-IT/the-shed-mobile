@@ -47,7 +47,7 @@ import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
-import { behindFor, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
+import { cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
@@ -241,11 +241,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let shownAhead: number | null = null;
     let shownBehind: number | null = null;
     let late: number[] = [];
-    let behindOf: { late: number[]; ms: number } | null = null;
-    const behindNow = () => {
-      if (behindOf?.late !== late) behindOf = { late, ms: behindFor(late) };
-      return behindOf.ms;
-    };
+    const behindNow = cachedBehind();
     let roundTrips: number[] = [];
     let lastFrame: number | null = null;
     let ping: ReturnType<typeof setInterval> | null = null;
@@ -433,7 +429,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
       }
       shownAhead = glide(shownAhead, ahead, elapsed);
-      shownBehind = playout(shownBehind, behindNow(), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
+      shownBehind = playout(shownBehind, behindNow(late), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
       const serverNow = local + shownAhead;
       const shownAt = serverNow - shownBehind;
       const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
