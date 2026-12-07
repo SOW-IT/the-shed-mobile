@@ -33,6 +33,7 @@ import {
   questTargets,
   QUESTS,
   recommendedLabel,
+  removeFighter,
   RUINS,
   shutGateAt,
   SPOILS,
@@ -166,9 +167,14 @@ describe("the bull charges", () => {
     stepTo(field, began + MOVE_WINDUP_MS);
     expect(m.z).toBe(0);
     expect(field.fighters.target.hp).toBe(maxHp(LEVEL));
+    const midway = stepTo(field, began + MOVE_WINDUP_MS + spec.flightMs / 2);
+    expect(m.z).toBeGreaterThan(2);
+    expect(m.z).toBeLessThan(5);
+    expect(ofKind(midway, "landed")).toHaveLength(0);
+    expect(ofKind(midway, "hurt").filter((e) => e.fighter === "target")).toHaveLength(1);
     const events = stepTo(field, began + MOVE_WINDUP_MS + spec.flightMs);
     expect(m.z).toBeCloseTo(5);
-    expect(ofKind(events, "hurt").filter((e) => e.fighter === "target")).toHaveLength(1);
+    expect(ofKind([...midway, ...events], "hurt").filter((e) => e.fighter === "target")).toHaveLength(1);
     expect(field.fighters.side.hp).toBe(maxHp(LEVEL));
     expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "charge", x: 0, z: 5, radius: spec.radius }]);
     expect(m.stunUntil).toBe(field.now + 600);
@@ -524,6 +530,25 @@ describe("the hawk dives", () => {
     };
     expect(touchedOnlyAloft(false)).toBe(true);
     expect(touchedOnlyAloft(true)).toBe(false);
+  });
+
+  test("a dive ends when its target leaves the room, even if the same person joins again at once", () => {
+    const spec = moveOf("hawk");
+    const mark = { x: 0, z: 0 };
+    const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const field = fieldWith("highlands2", [{ id: "target", at: mark }, { id: "bystander", at: { x: 0.3, z: 0 } }], m);
+    advance(field, START + STEP_MS);
+    expect(m.move?.kind).toBe("dive");
+    stepTo(field, field.now + spec.windupMs);
+    removeFighter(field, "target");
+    expect(m.move ?? null).toBeNull();
+    expect(m.aloftSince ?? null).toBeNull();
+    addFighter(field, newFighter("target", { level: LEVEL, exp: 0 }, mark, field.now));
+    const hp = field.fighters.bystander.hp;
+    const events = stepTo(field, START + spec.windupMs + spec.flightMs + 1000);
+    expect(ofKind(events, "landed")).toHaveLength(0);
+    expect(field.fighters.bystander.hp).toBe(hp);
+    expect(field.fighters.target.hp).toBe(maxHp(LEVEL));
   });
 
   test("a dive goes on to its own mark when the fighter it has since turned on falls", () => {

@@ -425,7 +425,11 @@ only if it was on the ground when the attack picked its targets, which for a
 swing or skill is the room's rewound time (about when you aimed), not when
 you pressed or when the blow lands. So a swing aimed just before takeoff still
 lands, but without the usual stun or push, and one whose rewound time falls
-after takeoff misses even if you started it a moment earlier.
+after takeoff misses even if you started it a moment earlier. A skill that hits
+more than once (Twin Claw, Double Shot, Roll Shot, Twin Stab) keeps the target
+it picked when cast, but checks each hit at that hit's own rewound time, so a
+later hit passes over a hawk that took off after the first (a shot flies on
+along its line).
 Arrow Rain picks its targets as each volley lands, so a rain cast while the hawk is in the air can hit it with a later
 volley once it has landed inside the ring. A lock on a hawk in the air doesn't
 turn you toward it, so with the stick at rest you aim where you already face.

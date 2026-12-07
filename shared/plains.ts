@@ -1456,9 +1456,19 @@ export const reportTouch = (field: Field, id: string, monster: number) => {
   if (f && !f.dead && f.reportsTouch) f.reported = monster;
 };
 
+const endDive = (field: Field, m: Monster, cooldownMs: number) => {
+  m.move = null;
+  m.nextMoveAt = field.now + cooldownMs;
+  land(m);
+};
+
 export const removeFighter = (field: Field, id: string) => {
   delete field.fighters[id];
-  for (const m of field.monsters) if (m.chasing === id) stopChasing(m);
+  for (const m of field.monsters) {
+    const dive = MONSTERS[m.kind].move;
+    if (dive?.kind === "dive" && m.move?.chases === id) endDive(field, m, dive.cooldownMs);
+    if (m.chasing === id) stopChasing(m);
+  }
 };
 
 const regularMonsterCount = (field: Field) => field.monsters.filter((m) => !isBossKind(m.kind)).length;
@@ -2363,9 +2373,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;
   const diveTargetGone = !diveTarget || !field.fighters[diveTarget] || field.fighters[diveTarget].dead;
   if (spec.move?.kind === "dive" && m.move && diveTargetGone) {
-    m.move = null;
-    m.nextMoveAt = field.now + spec.move.cooldownMs;
-    land(m);
+    endDive(field, m, spec.move.cooldownMs);
     return;
   }
   if (spec.move && m.move) {
