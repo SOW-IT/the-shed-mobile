@@ -73,8 +73,8 @@ describe("partial charges (Daniel, 7 Dec)", () => {
 
   test("class charges start from their floor at the minimum hold and grow to full", () => {
     expect(healCircle(1, 300)).toEqual(healCircle(1, 0));
-    expect(healCircle(1, 900)).toEqual({ radius: 1.85, amount: 14 });
-    expect(healCircle(1, 1500)).toEqual({ radius: 2.5, amount: 20 });
+    expect(healCircle(1, 900)).toEqual({ radius: 1.85, amount: 18, others: 36 });
+    expect(healCircle(1, 1500)).toEqual({ radius: 2.5, amount: 25, others: 50 });
     expect(cleaveArea(1, 300)).toEqual({ reach: 1.8, share: 1.32 });
     expect(cleaveArea(1, 750)).toEqual({ reach: 2.3, share: 1.76 });
     expect(cleaveArea(1, 1200)).toEqual({ reach: 2.8, share: 2.2 });

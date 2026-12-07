@@ -1071,10 +1071,10 @@ describe("the map room", () => {
     expect(events.filter((e) => e.kind === "fizzle")).toMatchObject([{ fighter: "mage", skill: "dash" }]);
     expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ fighter: "mage", skill: "groupheal", size: 2.6 }]);
     expect(events.filter((e) => e.kind === "heal")).toEqual([
-      { kind: "heal", fighter: "mage", by: "mage", healed: 23 },
-      { kind: "heal", fighter: "friend", by: "mage", healed: 23 },
+      { kind: "heal", fighter: "mage", by: "mage", healed: 28 },
+      { kind: "heal", fighter: "friend", by: "mage", healed: 56 },
     ]);
-    expect(friend.hp).toBe(53);
+    expect(friend.hp).toBe(86);
   });
 
   test("an unknown class skill or phase from a phone fizzles or is dropped, and the room carries on", async () => {

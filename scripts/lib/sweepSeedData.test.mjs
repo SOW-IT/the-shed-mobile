@@ -4,11 +4,14 @@ import { life } from "../../shared/animals";
 import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
-import { gainExp, MONSTERS, settledProgress } from "../../shared/plains";
+import { gainExp, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
+import { healCircle } from "../../shared/plainsJobs";
 import {
   BAG_EQUIP_PERSON,
   BEACH_PERSON,
   FENCE_PERSON,
+  HEAL_FRIEND,
+  HEAL_MAGE,
   HIGHLANDS_PERSON,
   bulkRows,
   CLASSED_PERSON,
@@ -165,7 +168,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -199,6 +202,16 @@ describe("the Plains checks' fighters", () => {
       expect(settledProgress(row)).toEqual({ level: 1, exp: ONE_KILL_TO_LV2 });
       expect(gainExp(row, MONSTERS["green-snail"].exp).level).toBe(2);
     }
+  });
+
+  test("the Group Heal check's Mage knows Group Heal and both its fighters are hurt enough for three full heals", () => {
+    const mage = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_MAGE).email);
+    const friend = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_FRIEND).email);
+    expect(mage).toMatchObject({ level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
+    expect(friend).toMatchObject({ level: 12, hp: 5 });
+    expect(friend.job).toBeUndefined();
+    expect(maxHp(mage.level, "mage") - mage.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).amount);
+    expect(maxHp(friend.level) - friend.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).others);
   });
 
   test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {

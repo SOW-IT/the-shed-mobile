@@ -1867,10 +1867,10 @@ const RANGED_SLACK = 1.5;
 
 const castEvent = (f: Fighter, cast: Cast, from: Spot, extra: Partial<Extract<FieldEvent, { kind: "cast" }>> = {}): FieldEvent => ({ kind: "cast", fighter: f.id, skill: cast.skill, at: cast.at, x: from.x, z: from.z, heading: cast.heading, ...extra });
 
-const healAround = (field: Field, f: Fighter, at: Spot, radius: number, amount: number, events: FieldEvent[]) => {
+const healAround = (field: Field, f: Fighter, at: Spot, circle: { radius: number; amount: number; others: number }, events: FieldEvent[]) => {
   for (const other of Object.values(field.fighters)) {
-    if (other.dead || Math.hypot(other.x - at.x, other.z - at.z) > radius) continue;
-    const healed = Math.min(amount, maxHp(other.level, other.job) - other.hp);
+    if (other.dead || Math.hypot(other.x - at.x, other.z - at.z) > circle.radius) continue;
+    const healed = Math.min(other.id === f.id ? circle.amount : circle.others, maxHp(other.level, other.job) - other.hp);
     if (healed <= 0) continue;
     other.hp += healed;
     events.push({ kind: "heal", fighter: other.id, by: f.id, healed });
@@ -1911,7 +1911,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   if (skill === "groupheal") {
     const circle = healCircle(level, held);
     events.push(castEvent(f, cast, from, { size: circle.radius }));
-    healAround(field, f, from, circle.radius, circle.amount, events);
+    healAround(field, f, from, circle, events);
     return true;
   }
   if (skill === "arrowrain") {
