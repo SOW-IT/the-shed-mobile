@@ -128,10 +128,10 @@ const arriveIn = async (page, title) => {
 
 const walkThrough = async (page, dotId, title) => {
   for (let attempt = 1; ; attempt++) {
-    const walked = await walkOnto(page, dotId, "plains-portal-timer");
     try {
+      await walkOnto(page, dotId, "plains-portal-timer");
       await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS });
-      return walked;
+      return true;
     } catch (error) {
       if (attempt === MAX_WALK_TRIES) throw error;
     }
