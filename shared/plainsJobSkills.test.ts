@@ -773,7 +773,7 @@ describe("class damage and reach", () => {
 });
 
 describe("a Mage or an Archer slows a monster but can't hold it back (Daniel, 7 Dec)", () => {
-  const CREEP_MS = 6000;
+  const CREEP_MS = 4000;
   const KINDS = ["green-snail", "stump", "horned-mushroom"] as const satisfies readonly MonsterKind[];
 
   const creep = (job: Job, rank: number, kind: MonsterKind, skills: boolean) => {
@@ -874,5 +874,26 @@ describe("a Mage or an Archer slows a monster but can't hold it back (Daniel, 7 
     steer(field, "me", { attack: true });
     expect(ofKind(run(field, hitAtMs("mage") + STEP_MS), "hit")).toHaveLength(1);
     expect(monster.stunUntil).toBe(T0 + 5000);
+  });
+});
+
+describe("a Mage or an Archer holding attack", () => {
+  const closeIn = (job: Job, holding: boolean) => {
+    const field = classed(holding ? job : "warrior", []);
+    const [slime] = slimes(field, [{ x: 0, z: JOB_BASICS[job].reach - 0.3 }], { chasing: "me", restUntil: 0 });
+    if (holding) {
+      lockOn(field, "me", slime.id);
+      steer(field, "me", { attack: true });
+    }
+    const start = field.now;
+    while (field.now - start < 30_000 && Math.hypot(slime.x - field.fighters.me.x, slime.z - field.fighters.me.z) > 1.2) run(field, STEP_MS);
+    return field.now - start;
+  };
+
+  test.each(["mage", "archer"] as const)("a %s can't hold a chasing slime off: it closes in, only slower", (job) => {
+    const free = closeIn(job, false);
+    const held = closeIn(job, true);
+    expect(held).toBeGreaterThan(free * 1.3);
+    expect(held).toBeLessThan(free * 2.2);
   });
 });

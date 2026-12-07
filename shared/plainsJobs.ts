@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { cooldownOf, isSkillId, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
+import { cooldownOf, isSkillId, longerCooldown, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 
 export type WeaponKind = "bow" | "dagger" | "greatsword" | "staff";
 
@@ -54,8 +54,8 @@ type BasicShape = "ranged" | "stab" | "arc";
 type BasicSpec = { name: string; shape: BasicShape; ms: number; hitAtMs: number; reach: number; share: number; knockback?: number; stunMs?: number };
 
 export const JOB_BASICS = {
-  mage: { name: "Arcane Claw", shape: "ranged", ms: 1050, hitAtMs: 450, reach: 4.5, share: 1, knockback: 0.15, stunMs: 600 },
-  archer: { name: "Arrow", shape: "ranged", ms: 1300, hitAtMs: 650, reach: 5.5, share: 1, knockback: 0.15, stunMs: 750 },
+  mage: { name: "Arcane Claw", shape: "ranged", ms: 1400, hitAtMs: 450, reach: 4.5, share: 1.35, knockback: 0.15, stunMs: 400 },
+  archer: { name: "Arrow", shape: "ranged", ms: 1700, hitAtMs: 650, reach: 5.5, share: 1.3, knockback: 0.15, stunMs: 450 },
   rogue: { name: "Stab", shape: "stab", ms: 715, hitAtMs: 313, reach: 1.5, share: 1 },
   warrior: { name: "Greatsword arc", shape: "arc", ms: 1100, hitAtMs: 500, reach: 2, share: 1.5 },
 } as const satisfies Record<Job, BasicSpec>;
@@ -112,7 +112,7 @@ export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_
 const rankOf = (rank: number) => Math.min(JOB_SKILL_MAX, Math.max(1, Math.floor(rank)));
 export const atRank = (scale: Scale | undefined, rank: number) => (scale ? Math.round((scale[0] + scale[1] * (rankOf(rank) - 1)) * 10000) / 10000 : 0);
 
-export const jobCooldownOf = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).cooldownMs, rank);
+export const jobCooldownOf = (id: JobSkillId, rank: number) => longerCooldown(atRank(jobSkillRow(id).cooldownMs, rank));
 export const jobDamageShare = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).damage, rank);
 export const jobDistance = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).distance, rank);
 export const jobReach = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).reach, rank);
