@@ -18,6 +18,7 @@ const MAX_STEPS = 400;
 const LEVEL_TWO_PERSON = 9;
 const DEAD_ZONE_PX = 1.5;
 const TRAVEL_TRIES = 5;
+const ARRIVE_MS = 10_000;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(LEVEL_TWO_PERSON).email;
@@ -84,24 +85,30 @@ const walkOntoPortal = async (page, to) => {
   }
 };
 
-const minimapTitle = (page) => page.evaluate(() => document.querySelector('[data-testid="plains-minimap"]')?.lastElementChild?.textContent ?? null);
+const onField = async (page, title) => (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).count()) > 0;
 
 // A monster's hit restarts the portal's count and can knock the fighter off it (on purpose, shared/plains.ts
 // hurtWith), so a snail on The Plains 1's portal could leave the fighter standing beside it until the check timed
 // out. Walk back on until the field changes.
 const travelThrough = async (page, to, title) => {
+  const arrived = (timeout) =>
+    page
+      .getByTestId("plains-minimap")
+      .getByText(title, { exact: true })
+      .waitFor({ timeout })
+      .then(
+        () => true,
+        () => false
+      );
   for (let tries = 0; tries < TRAVEL_TRIES; tries++) {
-    if ((await minimapTitle(page)) === title) return true;
-    if (!(await walkOntoPortal(page, to))) return (await minimapTitle(page)) === title;
-    await page.waitForFunction(
-      (want) => !document.querySelector('[data-testid="plains-portal-timer"]') || document.querySelector('[data-testid="plains-minimap"]')?.lastElementChild?.textContent === want,
-      title,
-      { timeout: TIMEOUT_MS },
-    );
-    // Between fields the minimap is gone: wait for the one we're on now.
-    await page.getByTestId("plains-minimap").waitFor({ state: "attached" });
+    if (await onField(page, title)) return true;
+    // No way onto the portal: the field is changing under us (or the portal is gone), so the trip decides.
+    if (!(await walkOntoPortal(page, to))) return await arrived(TIMEOUT_MS);
+    await page.getByTestId("plains-portal-timer").waitFor({ state: "detached", timeout: TIMEOUT_MS });
+    // The count ran out (the trip is on) or a hit knocked the fighter off: give the trip a while, then walk back on.
+    if (await arrived(ARRIVE_MS)) return true;
   }
-  return (await minimapTitle(page)) === title;
+  return await onField(page, title);
 };
 
 try {
