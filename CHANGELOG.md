@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.8] - 2026-12-07
+
+### Added
+- Zoom the World map out to see all of it and back in, by pinching or with the zoom buttons, and drag to move round it.
+
+### Changed
+- The World map looks like a world: an island with a coast and sea, wavy borders between the areas, and trees, palms, rocks, roads, a compass and clouds drawn in.
+
 ## [2.17.7] - 2026-12-07
 
 ### Changed
