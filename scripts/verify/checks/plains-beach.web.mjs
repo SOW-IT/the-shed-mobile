@@ -175,6 +175,8 @@ try {
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-beach-2.png` });
+  // Back to the Garden, so The Beach 2 is empty again for world-map-counts, which expects nobody there (#828's shard ran it next).
+  await toGarden(page);
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
