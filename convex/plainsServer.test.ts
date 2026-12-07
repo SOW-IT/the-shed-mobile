@@ -43,6 +43,18 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/join", { userId, map: "garden" })).body).toBeNull();
   });
 
+  test("a signed party call reads a party and makes one", async () => {
+    const { t, userId } = await annaInThePlains();
+    const ben = await t.run(async (ctx) => await ctx.db.insert("users", { email: "ben@sow.org.au" }));
+    expect((await post(t, "/plains/party", { op: "of", userId })).body).toEqual({ party: null });
+    const made = await post(t, "/plains/party", { op: "join", host: userId, guest: ben });
+    expect(made.body).toMatchObject({ party: { leader: userId, members: [userId, ben] } });
+    expect((await post(t, "/plains/party", { op: "of", userId: ben })).body).toMatchObject({ party: { leader: userId } });
+    expect((await post(t, "/plains/party", { op: "join", host: userId, guest: ben })).body).toEqual({ refused: "same" });
+    expect((await post(t, "/plains/party", { op: "kick", userId })).status).toBe(400);
+    expect((await post(t, "/plains/party", { op: "of", userId }, "wrong")).status).toBe(401);
+  });
+
   test("a signed admission hands out a new visit, and a milestone names it", async () => {
     const { t, userId } = await annaInThePlains();
     expect((await post(t, "/plains/admit", { userId, map: "plains1" })).body).toMatchObject({ level: 1, visit: 1, visits: [{ visit: 1, batch: 0 }] });

@@ -57,6 +57,7 @@ import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isJobSkil
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
+import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
 import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
@@ -112,6 +113,9 @@ export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; ready
  */
 export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
 
+export type PartyAskShown = { from: string; name: string; kind: PartyAskKind; until: number };
+export type PartyNote = { text: string; at: number; with?: string };
+
 type PlainsRoomState = {
   frames: Frames<FieldView>;
   status: "connecting" | "in" | "denied" | "offline" | "unavailable" | "replaced";
@@ -131,6 +135,11 @@ type PlainsRoomState = {
   attacked: () => boolean;
   teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline" | "level" | "failed">;
   rejoin: () => void;
+  partyAsks: PartyAskShown[];
+  partyNote: PartyNote | null;
+  askParty: (to: string, kind: PartyAskKind) => void;
+  answerParty: (from: string, accept: boolean) => void;
+  refreshParty: () => void;
 };
 
 const quantizeStick = (stick: Stick | null): Stick | null => {
@@ -161,6 +170,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
   const [kills, setKills] = useState<KillCount>(NO_KILLS);
   const [loot, setLoot] = useState<Loot>(NO_LOOT);
+  const [partyAsks, setPartyAsks] = useState<PartyAskShown[]>([]);
+  const [partyNote, setPartyNote] = useState<PartyNote | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const sentStick = useRef<Stick | null>(null);
   const sentAttack = useRef(false);
@@ -655,6 +666,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       retry = null;
       if (closed || away) return;
       asksRef.current = [];
+      setPartyAsks([]);
       setStatus("connecting");
       const ws = new WebSocket(`${PLAINS_ROOM_URL}${roomPath(map, copy)}`);
       socket.current = ws;
@@ -662,7 +674,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), delta: true });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), delta: true, party: true });
         }
       };
       ws.onmessage = (event) => {
@@ -722,6 +734,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
           setKills((was) => killsAfterSave(was, message.batchKills, message.batchKillsBy));
           setLoot((was) => lootSaved(was, message));
+        } else if (message.t === "party-asked") {
+          setPartyAsks((was) => [...was.filter((a) => a.from !== message.from), { from: message.from, name: message.name, kind: message.kind, until: local + message.ms }]);
+        } else if (message.t === "party-ask-closed") {
+          setPartyAsks((was) => was.filter((a) => a.from !== message.from));
+        } else if (message.t === "party-answered") {
+          setPartyNote({ text: message.ok ? "You're in a party now." : PARTY_REFUSALS[message.why ?? "gone"], at: local, with: message.with });
         } else if (message.t === "state" && you) {
           seen.stateAt = local;
           const sample = message.now - local;
@@ -1025,6 +1043,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   );
 
   const rejoin = useCallback(() => connectRef.current(), []);
+  const askParty = useCallback((to: string, kind: PartyAskKind) => send({ t: "party-ask", to, kind }), [send]);
+  const answerParty = useCallback(
+    (from: string, accept: boolean) => {
+      setPartyAsks((was) => was.filter((a) => a.from !== from));
+      send({ t: "party-answer", from, accept });
+    },
+    [send]
+  );
+  const refreshParty = useCallback(() => send({ t: "party" }), [send]);
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, regear, claimQuest, flush, attacked, teleport, rejoin };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, regear, claimQuest, flush, attacked, teleport, rejoin, partyAsks, partyNote, askParty, answerParty, refreshParty };
 };

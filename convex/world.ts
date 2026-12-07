@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { partyBack, partyGone, partyRoomOn } from "./plainsParty";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { isPlainsMap, settledProgress, tooLowFor, tooLowNotice } from "../shared/plains";
 import { jobOf } from "../shared/plainsJobs";
@@ -422,6 +423,7 @@ const removeMember = async (ctx: MutationCtx, member: Doc<"worldMembers">, { kee
   await cafeMoved(ctx, member.email, null, Date.now());
   await mahjongMoved(ctx, member.email, null, Date.now());
   await dropWatchesOf(ctx, member.email);
+  await partyGone(ctx, member.email, Date.now());
   const presence = await presenceOf(ctx, member._id);
   if (presence) await ctx.db.delete("worldPresence", presence._id);
   const ping = await pingOf(ctx, member._id);
@@ -718,6 +720,7 @@ export const join = mutation({
       }
     }
     await touchPresence(ctx, member._id, now);
+    await partyBack(ctx, email);
     await ensureSweeper(ctx, now);
     if (placeOf(member) === BACKYARD && room.owner === email) await giveStarterSeeds(ctx, email, now);
     return { roomId: room._id, memberId: member._id, instance: room.instance, place: placeOf(member), serverNow: now };
@@ -900,7 +903,7 @@ export const travel = mutation({
     }
     const token = spend("act", state, now);
     if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
-    const room = (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await roomFor(ctx, to, owner));
+    const room = (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await partyRoomOn(ctx, email, to)) ?? (await roomFor(ctx, to, owner));
     if (!room) throw new ConvexError(`Their ${to === BACKYARD ? "backyard" : "home"} is full. Try again in a bit.`);
     await switchRoom(ctx, member, here, room, to);
     if (from === WORLD_PLACE) await restAt(ctx, email, false, now);
