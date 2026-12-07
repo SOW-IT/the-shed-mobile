@@ -8,7 +8,7 @@ import { WILFRED } from "@shared/world";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
 import { jobOf, JOBS, type Job } from "@shared/plainsJobs";
 import { SPOIL_ART } from "./plainsArt";
-import { BARE, canEquip, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
+import { BARE, canEquip, classOnlyLabel, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
 import { glass, gold, hud } from "../palette";
 import { GearThumb } from "./GearThumb";
 import { POTION_IDS, POTIONS, potionsOf, slotPotionOf, type PotionId, type Potions } from "@shared/plainsPotions";
@@ -169,7 +169,7 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
             const allowed = canEquip(id, level, job);
             const saving = ownedCount(saved, id) < 1;
             const ready = allowed && !saving;
-            const blockedLabel = allowed ? "Saving" : level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? `${JOBS[spec.job].name} only` : "Can't equip";
+            const blockedLabel = allowed ? "Saving" : level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? classOnlyLabel(spec.job) : "Can't equip";
             const count = ownedCount(owned, id);
             return (
               <View key={id} style={[styles.row, wearing && styles.rowOn]} testID={`fields-gear-${id}`}>
