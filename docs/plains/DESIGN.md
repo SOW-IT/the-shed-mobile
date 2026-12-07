@@ -1399,6 +1399,14 @@ Daniel, 7 Dec: "make mobs give more exp and quests give less, currently quests g
 - **Claim ceilings** follow each map's best kill, so they rose with it; Convex deploys before the room and a higher ceiling needs no `LEGACY_EXP_PER_KILL` entry.
 - **Tests**: the Convex budget test's bot got stuck against an edge tree (bot and snail pinned at the top edge). It now steps 2.5 units sideways, alternating sides, when it hasn't closed in for 4 s, and must reach Lv. 6 with at least 48 saves (was Lv. 3 and 20). Checked on seeds 1, 5, 11, 20 and 38 (Gemini had 1, 20 and 38 stuck with a walk to the middle). The beginner replay starts at 88 EXP so it still levels to exactly 0, with the kill now worth 4.
 
+## Mushroom and slime pace (7 Dec 2026, `fix/plains-mushroom-slime-speed`)
+
+Daniel, 7 Dec: "mushrooms shouldn't be as fast, and slime should be same speed and bounce as mushrooms".
+
+- **Mushroom** wanders at `WALK_SPEED * 0.3` and chases at `0.46` (was 0.4 and 0.62, the fastest chaser below the monkey), a little slower than a red snail's chase (0.58) and quicker than a stump's (0.42).
+- **Slime** takes the same 0.3 / 0.46 (was 0.36 / 0.55) and the mushroom's `hop` gait (was `bounce`): it moves only in the air and rests on the ground between hops, like the mushroom. The blue slime keeps `bounce` and the horned mushroom keeps its speed.
+- Tests: the slime's pace and lift equal the mushroom's frame for frame, the two share speeds, and the mushroom chases slower than a red snail.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
