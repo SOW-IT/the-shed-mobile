@@ -4,7 +4,7 @@ import { PARTY_ASK_MS, PARTY_MIN_APP_VERSION, partyExp, rosterWith, rosterWithou
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { BROADCAST_EVERY, PlainsRoom, type Joined, type PartyAsked, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
-import { mergeDelta, PROFILE_KEYS, type Delta, type KnownFields } from "./plainsDelta";
+import { mergeDelta, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
 
 const T0 = 1_000_000;
 const SNAIL_EXP = MONSTERS["green-snail"].exp;
@@ -177,6 +177,7 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
   const asked: PartyAsked[] = [];
   const saves: Claim[] = [];
   let refuse: string | null = null;
+  let down = false;
   const room = new PlainsRoom<Conn>("plains1", {
     now: () => clock,
     every: (_ms, run) => {
@@ -195,6 +196,7 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
     },
     party: async (ask) => {
       asked.push(ask);
+      if (down) throw new Error("Convex is down");
       if (refuse) return { refused: refuse as "full" };
       if (ask.op === "of") return { party: parties.get(ask.userId) ?? null };
       const before = parties.get(ask.host);
@@ -218,7 +220,7 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
   };
   const to = (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message);
   const last = (conn: Conn, t: ServerMessage["t"]) => to(conn).filter((m) => m.t === t).at(-1);
-  return { room, join, say, step, to, last, asked, saves, parties, refuseWith: (why: string | null) => (refuse = why) };
+  return { room, join, say, step, to, last, asked, saves, parties, refuseWith: (why: string | null) => (refuse = why), goDown: (is: boolean) => (down = is) };
 };
 
 describe("party invites in the room", () => {
@@ -258,6 +260,36 @@ describe("party invites in the room", () => {
     expect(seen?.party).toBeUndefined();
   });
 
+  test("an accept Convex can't answer tells the asker the other side is gone", async () => {
+    const { room, join, say, last, goDown } = roomSetup();
+    await join("a");
+    await join("b");
+    await say("a", { t: "party-ask", to: "b", kind: "invite" });
+    goDown(true);
+    await say("b", { t: "party-answer", from: "a", accept: true });
+    expect(last("a", "party-answered")).toEqual({ t: "party-answered", with: "b", ok: false, why: "gone" });
+    expect(matesIn(fieldOf(room), "a")).toEqual([]);
+  });
+
+  test.each(["refused", "down"])("a refresh Convex can't answer (%s) is tried again a moment later", async (how) => {
+    const { room, join, say, step, asked, parties, refuseWith, goDown } = roomSetup();
+    await join("a");
+    await join("b");
+    step(2000);
+    parties.set("a", party(["a", "b"]));
+    parties.set("b", party(["a", "b"]));
+    if (how === "down") goDown(true);
+    else refuseWith("gone");
+    await say("a", { t: "party" });
+    expect(matesIn(fieldOf(room), "a")).toEqual([]);
+    refuseWith(null);
+    goDown(false);
+    const before = asked.length;
+    step(2000);
+    await Promise.resolve();
+    expect(asked.slice(before)).toContainEqual({ op: "of", userId: "a" });
+  });
+
   test("a phone on deltas sees a mate's party arrive and go with the profile", async () => {
     const { join, say, step, to, parties } = roomSetup();
     await join("a", PARTY_MIN_APP_VERSION, true, true);
@@ -268,7 +300,7 @@ describe("party invites in the room", () => {
     const partyOfB = () => {
       for (const m of to("a").slice(read)) {
         if (m.t !== "state") continue;
-        for (const f of mergeDelta<Record<string, unknown>>(known, m.fighters as Delta[], PROFILE_KEYS)) if (f.name !== undefined) profiles.set(f.id as string, f);
+        for (const f of mergeDelta<Record<string, unknown>>(known, m.fighters, PROFILE_KEYS)) if (f.name !== undefined) profiles.set(f.id as string, f);
       }
       read = to("a").length;
       return profiles.get("b")?.party;

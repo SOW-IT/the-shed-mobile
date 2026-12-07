@@ -5,6 +5,7 @@ import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { MONSTERS, STEP_MS } from "../shared/plains";
 import { PARTY_MIN_APP_VERSION, PARTY_RECONNECT_MS } from "../shared/plainsParty";
 import { CLASS_MIN_APP_VERSION } from "../shared/plainsJobs";
+import { ROOM_CAP } from "../shared/world";
 import { PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
 
 const PEOPLE = ["anna", "ben", "cara", "dan", "eve"] as const;
@@ -211,12 +212,15 @@ describe("parties in Convex", () => {
     expect(rows.find((r) => r.email === emailOf("ben"))?.kills ?? 0).toBe(0);
   });
 
-  test("travelling to a map lands you in a party mate's copy of it", async () => {
+  test.each([
+    { mateCopyHolds: 1, lands: 2 },
+    { mateCopyHolds: ROOM_CAP, lands: 1 },
+  ])("travelling to a map lands you in a party mate's copy of it when it has room ($mateCopyHolds there)", async ({ mateCopyHolds, lands }) => {
     const { t, ids } = await inThePlains(["anna", "ben"]);
     await t.mutation(internal.plainsParty.joinParty, { host: ids.anna, guest: ids.ben });
     const anna = await t.run(async (ctx) => await ctx.db.query("worldMembers").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique());
     if (!anna) throw new Error("anna isn't in the World");
-    const second = await t.run(async (ctx) => await ctx.db.insert("worldRooms", { place: "plains2", instance: 2, memberCount: 1 }));
+    const second = await t.run(async (ctx) => await ctx.db.insert("worldRooms", { place: "plains2", instance: 2, memberCount: mateCopyHolds }));
     await t.run(async (ctx) => await ctx.db.patch("worldMembers", anna._id, { place: "plains2", roomId: second }));
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("ben"))).unique();
@@ -224,6 +228,6 @@ describe("parties in Convex", () => {
       else await ctx.db.insert("plainsProfiles", { email: emailOf("ben"), level: 5, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 0, creditAt: Date.now(), savedAt: Date.now() });
     });
     const travelled = await asUser(t, emailOf("ben")).mutation(api.world.travel, { to: "plains2" });
-    expect(travelled).toMatchObject({ ok: true, instance: 2 });
+    expect(travelled).toMatchObject({ ok: true, instance: lands });
   });
 });
