@@ -2,6 +2,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { connect, createServer as createTcpServer } from "node:net";
 import { homedir, loadavg } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -203,12 +204,32 @@ const serveStatic = (dir, port) =>
     createReadStream(file).pipe(response);
   }).listen(port, "127.0.0.1");
 
+const answers = (port) =>
+  new Promise((done) => {
+    const socket = connect(port, "127.0.0.1");
+    socket.once("connect", () => {
+      socket.destroy();
+      done(true);
+    });
+    socket.once("error", () => done(false));
+  });
+const bindable = (port) =>
+  new Promise((done) => {
+    const probe = createTcpServer();
+    probe.once("error", () => done(false));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => done(true)));
+  });
+const portBusy = async (port) => (await answers(port)) || !(await bindable(port));
+
 const stack = async () => {
   const first = Number(option("port"));
   if (!first) throw new Error("--port <first> is required");
   const tree = resolve(option("tree", ROOT));
   const ports = { convex: first, site: first + 1, room: first + 2, inspector: first + 3, web: first + 4 };
   const work = join(ROOT, ".verify", `plains-perf-${first}`);
+  const busy = [];
+  for (const port of Object.values(ports)) if (await portBusy(port)) busy.push(port);
+  if (busy.length > 0) throw new Error(`in use: ${busy.join(", ")}; pick another --port (stack uses ${first} to ${first + 4})`);
   rmSync(work, { recursive: true, force: true });
   mkdirSync(join(work, "convex/storage"), { recursive: true });
   process.on("SIGINT", () => {
