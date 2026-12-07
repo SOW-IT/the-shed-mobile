@@ -1877,6 +1877,50 @@ describe("a phone that asks for changes only", () => {
     expect(smaller).toBeGreaterThan(changes.length * 0.9);
   });
 
+  test("a phone that loses its socket and says hello again with back: true puts together the same states as a whole-state phone back at the same moment", async () => {
+    const { room, sent, join, step } = setup();
+    await join("fighter");
+    const hello = async (conn: string, delta: boolean, back = false) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, delta, ...(back ? { back: true } : {}) }));
+    };
+    await hello("whole", false);
+    await hello("changes", true);
+    const fight = async (seconds: number) => {
+      for (let second = 0; second < seconds; second++) {
+        await room.message("fighter", JSON.stringify({ t: "input", stick: { x: Math.cos(second), z: Math.sin(second) }, attack: true }));
+        for (const conn of ["whole", "changes"]) await room.message(conn, JSON.stringify({ t: "ping", at: second }));
+        step(1000 / STEP_MS);
+      }
+    };
+    await fight(3);
+    const before = sent.filter((s) => s.conn === "changes" && s.message.t === "state").map((s) => s.message);
+    const lastBefore = before.at(-1);
+    if (!lastBefore || lastBefore.t !== "state" || !("d" in lastBefore)) throw new Error("expected delta states before the drop");
+    room.closed("changes");
+    room.closed("whole");
+    step(4);
+    const mark = sent.length;
+    await hello("whole", false, true);
+    await hello("changes", true, true);
+    await fight(3);
+    const after = sent.slice(mark);
+    const whole = after.filter((s) => s.conn === "whole" && s.message.t === "state").map((s) => s.message);
+    const changes = after.filter((s) => s.conn === "changes" && s.message.t === "state").map((s) => s.message);
+    expect(changes.length).toBeGreaterThan(20);
+    expect(changes.length).toBe(whole.length);
+    const known: { fighters: KnownFields; monsters: KnownFields } = { fighters: new Map(), monsters: new Map() };
+    for (const [n, m] of changes.entries()) {
+      const w = whole[n];
+      if (m.t !== "state" || w.t !== "state" || !("d" in m) || "d" in w) throw new Error("expected a state each");
+      expect({ fighters: mergeDelta<object>(known.fighters, m.fighters, PROFILE_KEYS), monsters: mergeDelta<object>(known.monsters, m.monsters, NO_KEYS) }).toEqual({ fighters: w.fighters, monsters: w.monsters });
+    }
+    expect(whole.every((w) => w.t === "state" && w.fighters.some((f) => f.id === "changes"))).toBe(true);
+    const stoodAt = (m: ServerMessage | undefined) => (m?.t === "state" ? m.fighters.find((f) => f.id === "changes") : undefined);
+    const lastWholeBefore = sent.slice(0, mark).filter((s) => s.conn === "whole" && s.message.t === "state").at(-1)?.message;
+    expect({ x: stoodAt(whole[0])?.x, z: stoodAt(whole[0])?.z }).toEqual({ x: stoodAt(lastWholeBefore)?.x, z: stoodAt(lastWholeBefore)?.z });
+  });
+
   test("an older phone that doesn't ask is sent every state whole", async () => {
     const { join, step, sent } = setup();
     await join("old", "old", "2.16.0");
