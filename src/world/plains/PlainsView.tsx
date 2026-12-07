@@ -45,6 +45,7 @@ import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFr
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
+import { Fence } from "./Fence";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -1216,6 +1217,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Fi
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         <FieldArt cam={flat} map={map} />
+        <Fence cam={flat} />
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
           <Ground cam={flat} now={cloudNow} />
         </View>
