@@ -10,6 +10,7 @@ import { isChasePreview } from "@/lib/games/chase";
 import { isCrossingPreview } from "@/lib/games/crossing";
 import { isSlicerPreview } from "@/lib/games/slicer";
 import { isSnakesPreview } from "@/lib/games/snakes";
+import { isDoublesDrill } from "@/lib/games/doubles";
 import { isGameId } from "@shared/games";
 import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter, usePreventRemove } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -50,6 +51,7 @@ export default function GameScreen() {
   const slicerWave = testBuild && game === "slicer" ? practiceStart(wave) : undefined;
   // And Snakes (?preview=long).
   const snakesScene = testBuild && game === "snakes" && preview && isSnakesPreview(preview) ? preview : undefined;
+  const doublesDrill = testBuild && game === "doubles" && drill && isDoublesDrill(drill) ? drill : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
   // And Hop, Garden Dash, Crossing, Slicer or Snakes on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
@@ -123,6 +125,7 @@ export default function GameScreen() {
       hang={hangStart}
       slicerWave={slicerWave}
       snakesScene={snakesScene}
+      doublesDrill={doublesDrill}
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
       chaseMeter={chaseMeter}
