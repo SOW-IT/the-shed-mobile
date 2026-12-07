@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.16.17] - 2026-12-07
+
+### Changed
+- **The Plains: mushrooms are slower, and slimes hop like them.** Mushrooms wander and chase about a quarter slower. Slimes in The Forest 1 now move at the same speed as mushrooms and hop the same way, instead of bouncing.
+
 ## [2.16.16] - 2026-12-07
 
 ### Changed
