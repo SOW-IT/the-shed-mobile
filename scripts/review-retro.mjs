@@ -81,7 +81,7 @@ for (const { number, title, mergeCommit, mergedAt, headRefOid: head, labels } of
     ? gh(["api", "--paginate", `repos/${owner}/${repo}/commits/${head}/statuses?per_page=100`, "--jq", `.[] | select(.context == "${GATE_CONTEXT}" and .created_at <= "${mergedAt}") | .state`]).split("\n")[0].trim() || null
     : null;
   const gate = { atMerge, covered: covered && { commit: covered.commit, how: covered.how, by: covered.by }, nearest, reviewedCommits: reviewedShas.length + greptileShas.length };
-  const checks = checksAtMerge(paged(`repos/${owner}/${repo}/commits/${head}/check-runs?per_page=100`, "[.check_runs[] | {name, conclusion, started: .started_at, completed: .completed_at}]"), mergedAt);
+  const checks = checksAtMerge(paged(`repos/${owner}/${repo}/commits/${head}/check-runs?per_page=100&filter=all`, "[.check_runs[] | {name, conclusion, started: .started_at, completed: .completed_at}]"), mergedAt);
   prs.push({ number, title, merge, head, review, size: { big: size.big, lines: size.lines, reasons: size.reasons, headOnly: size.headOnly }, gate, checks, origins: originsOf(number, merge) });
 }
 process.stderr.write("\n");
