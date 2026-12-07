@@ -411,8 +411,8 @@ lane for a charge (the bull). A charge hurts everyone it runs over on the
 way, once each, and leaves the bull winded for 0.6 s; it hurts only where the
 bull is as it passes, so stepping into the lane behind it is safe. For the
 other moves, whoever is still in the mark when it lands is hit; walking or
-dashing out of it dodges it. A hawk whose target falls mid-dive comes down
-where it is. A monster making one isn't
+dashing out of it dodges it. A hawk whose target falls or leaves mid-dive
+comes down where it is instead, and its mark hurts nobody. A monster making one isn't
 stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
 stomp came first and works much the same, but with a 1.2 s wind-up, and its
 body still hurts on touch while it stomps.
@@ -428,8 +428,10 @@ lands, but without the usual stun or push, and one whose rewound time falls
 after takeoff misses even if you started it a moment earlier. A skill that hits
 more than once (Twin Claw, Double Shot, Roll Shot, Twin Stab) keeps the target
 it picked when cast, but checks each hit at that hit's own rewound time, so a
-later hit passes over a hawk that took off after the first (a shot flies on
-along its line).
+later hit passes over a hawk that took off after the first. A Double Shot or
+Roll Shot arrow whose target took off flies on along its line instead and hits
+the first monster in reach on it, picked at that arrow's rewound time; a shot
+cast with no target picks along its line the same way.
 Arrow Rain picks its targets as each volley lands, so a rain cast while the hawk is in the air can hit it with a later
 volley once it has landed inside the ring. A lock on a hawk in the air doesn't
 turn you toward it, so with the stick at rest you aim where you already face.

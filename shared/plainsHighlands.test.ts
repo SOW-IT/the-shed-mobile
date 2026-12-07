@@ -32,6 +32,7 @@ import {
   questsOn,
   questTargets,
   QUESTS,
+  reachPastTrees,
   recommendedLabel,
   removeFighter,
   RUINS,
@@ -39,6 +40,7 @@ import {
   SPOILS,
   STEP_MS,
   TAKEOFF_MS,
+  TREE_TRUNK,
   tooLowFor,
   type Field,
   type FieldEvent,
@@ -615,6 +617,24 @@ describe("the hawk dives", () => {
     expect("aloftSince" in seenMonster(low)).toBe(false);
     const state = filterStateFor("2.17.0", { t: "state", now: 0, fighters: [], monsters: [seenMonster(aloft)], events: [] }, new Map([[7, "hawk"]]));
     expect(state.monsters[0]).toMatchObject({ aloftSince: 1234 });
+  });
+});
+
+describe("the bull and the trees", () => {
+  test("a charge that starts against a trunk and heads into it stops there, and one heading away runs free", () => {
+    const trunk = PLAINS.highlands3.trees.find((t) => t.x === 10.7 && t.z === 0.7);
+    expect(trunk).toBeDefined();
+    const against = { x: 10.7 - TREE_TRUNK, z: 0.7 };
+    expect(reachPastTrees(against, 1, 0, 5, "highlands3")).toBe(0);
+    expect(reachPastTrees(against, -1, 0, 5, "highlands3")).toBe(5);
+    expect(reachPastTrees({ x: 8, z: 0.7 }, 1, 0, 5, "highlands3")).toBeCloseTo(10.7 - TREE_TRUNK - 8, 9);
+    const spec = moveOf("bull");
+    const m = monster("bull", against, "target", { nextMoveAt: START });
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 11.3, z: 0.7 } }], m);
+    const events = stepTo(field, START + STEP_MS + spec.windupMs + spec.flightMs);
+    expect(ofKind(events, "landed").map((e) => e.move)).toEqual(["charge"]);
+    expect(m.x).toBeLessThanOrEqual(10.7 - TREE_TRUNK + 1e-9);
+    expect(ofKind(events, "hurt").filter((e) => e.fighter === "target")).toHaveLength(0);
   });
 });
 

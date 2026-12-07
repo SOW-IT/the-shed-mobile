@@ -2267,6 +2267,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
  * How far along a straight line from `from` (heading `dx`, `dz`, a unit vector) you get before a tree trunk stops
  * you, up to `reach`: a lunge stops at the first trunk in its way rather than running through it (CodeRabbit on #787).
  */
+const TRUNK_EDGE = 1e-6;
+
 export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number, map: PlainsMap) => {
   let clear = reach;
   for (const tree of PLAINS[map].trees) {
@@ -2276,7 +2278,8 @@ export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number
     const gap = along * along - (cx * cx + cz * cz - TREE_TRUNK * TREE_TRUNK);
     if (along <= 0 || gap < 0) continue;
     const enters = along - Math.sqrt(gap);
-    if (enters >= 0 && enters < clear) clear = enters;
+    const onEdge = cx * cx + cz * cz >= (TREE_TRUNK - TRUNK_EDGE) * (TREE_TRUNK - TRUNK_EDGE);
+    if (enters >= 0 || onEdge) clear = Math.min(clear, Math.max(0, enters));
   }
   return clear;
 };
