@@ -24,6 +24,8 @@ const OUT = arg("out") ?? "check-person-card";
 const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
+// One of the seed's PLAYING people (scripts/lib/sweepSeedData.mjs): in a game, never in the Plains.
+const IN_APP_PERSON = 2;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -231,6 +233,16 @@ try {
     for (const id of ["world-profile-visit", "world-profile-invite"])
       await expect(admin, `${who}'s profile has no ${id}`, (await admin.getByTestId(id).count()) === 0);
   };
+  // "In the app" is seen in the last 150 s (IN_APP_MS), and the seed's
+  // appSeenAt is the seed's own time, so late in a long run nobody was left in
+  // the list (8 Dec nightly). Someone the seed has playing, and who has never
+  // been to the Plains, opens the Games tab in their own browser: their
+  // heartbeat puts them in the app, not in the World.
+  const inAppPage = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
+  inAppPage.setDefaultTimeout(TIMEOUT_MS);
+  await inAppPage.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(IN_APP_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await inAppPage.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await inAppPage.goto(`${BASE}/games`);
   await openPeople();
   const inApp = admin.getByTestId("world-in-app").locator('[data-testid^="world-away-"]').first();
   await inApp.waitFor({ timeout: 30_000 });
