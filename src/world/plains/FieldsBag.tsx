@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { fonts } from "@/theme";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -8,11 +9,14 @@ import { WILFRED } from "@shared/world";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
 import { jobOf, JOBS, type Job } from "@shared/plainsJobs";
 import { SPOIL_ART } from "./plainsArt";
-import { BARE, canEquip, classOnlyLabel, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, statOf, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
-import { glass, gold, hud } from "../palette";
+import { BARE, canEquip, classOnlyLabel, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
+import { glass, gold, hud, tiles } from "../palette";
+import { CountBadge, ItemTile, Pill, restoreIcon, StatChip, statIcon, TileGrid } from "./ItemTile";
+import { JobBadge } from "./JobBadge";
 import { GearThumb } from "./GearThumb";
 import { POTION_IDS, POTIONS, potionsOf, slotPotionOf, type PotionId, type Potions } from "@shared/plainsPotions";
 import { PotionIcon } from "./PotionIcon";
+import { STAT_ICONS } from "./skillStats";
 import { TapBox } from "./TapBox";
 import { NO_LOOT, withLoot, type Loot } from "./unsavedLoot";
 import { useHealingHp } from "./useHealingHp";
@@ -63,16 +67,16 @@ const Stats = ({ level, worn, hp, job }: { level: number; worn: Equipped; hp: nu
   const most = maxHp(level, job);
   const hpText = hp < most ? `${hp} / ${most}` : `${most}`;
   const items = [
-    ["Lv.", `${level}`],
-    ["Damage", `${damage.min}-${damage.max}`],
-    ["Defence", `${defenceOf(worn)}`],
-    ["HP", hpText],
+    [null, "Lv.", `${level}`],
+    [STAT_ICONS.damage, "Damage", `${damage.min}-${damage.max}`],
+    [STAT_ICONS.guard, "Defence", `${defenceOf(worn)}`],
+    [STAT_ICONS.hp, "HP", hpText],
   ] as const;
   return (
     <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, Defence ${defenceOf(worn)}, ${hp < most ? `${hp} of ${most}` : most} HP`} testID="fields-stats">
-      {items.map(([label, value]) => (
+      {items.map(([icon, label, value]) => (
         <View key={label} style={styles.stat}>
-          <Text style={styles.statLabel}>{label}</Text>
+          {icon === null ? <Text style={styles.statLevel}>Lv.</Text> : <Ionicons name={icon} size={14} color={icon === STAT_ICONS.hp ? tiles.hp : glass.muted} />}
           <Text style={styles.statValue}>{value}</Text>
         </View>
       ))}
@@ -106,17 +110,15 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
       {spoils.length === 0 ? (
         <Text style={styles.empty}>No spoils yet. Beat monsters in The Plains.</Text>
       ) : (
-        <View style={styles.spoils}>
-          {spoils.map(([id, count]) => (
-            <View key={id} style={styles.spoil} accessible accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}`} testID={`fields-spoil-${id}`}>
-              <Image source={SPOIL_ART[id]} style={styles.shell} />
-              <Text style={styles.name} numberOfLines={1}>
-                {SPOIL_NAMES[id]}
-              </Text>
-              <Text style={styles.count}>×{count}</Text>
-            </View>
-          ))}
-        </View>
+        <TileGrid min={78}>
+          {(width) =>
+            spoils.map(([id, count]) => (
+              <View key={id} accessible accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}`} testID={`fields-spoil-${id}`}>
+                <ItemTile width={width} art={<Image source={SPOIL_ART[id]} style={styles.shell} />} name={SPOIL_NAMES[id]} lines={2} badge={<CountBadge count={`×${count}`} />} />
+              </View>
+            ))
+          }
+        </TileGrid>
       )}
       <Text style={styles.section} accessibilityRole="header">
         Potions
@@ -125,123 +127,142 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
         <Text style={styles.empty}>{`No potions. ${WILFRED_FIRST} sells them in the Garden.`}</Text>
       ) : (
         <>
-          <Text style={styles.note}>Tap a potion to put it in your potion slot.</Text>
-          <View style={styles.spoils}>
-            {potions.map((id) => {
-              const inSlot = id === slotPotion;
-              const count = held[id] ?? 0;
-              return (
-                <TapBox
-                  key={id}
-                  onPress={() => putInSlot(id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: inSlot }}
-                  accessibilityLabel={`${POTIONS[id].name}, ${count}, heals ${POTIONS[id].amount}${inSlot ? ", in your potion slot" : ", put it in your potion slot"}`}
-                  testID={`fields-potion-${id}`}
-                  look={[styles.potion, inSlot && styles.potionOn]}
-                >
-                  <PotionIcon potion={id} size={28} />
-                  <Text style={styles.name} numberOfLines={1}>
-                    {POTIONS[id].name}
-                  </Text>
-                  <Text style={styles.count}>×{count}</Text>
-                  {inSlot ? (
-                    <Text style={styles.inSlot} testID={`fields-potion-${id}-in-slot`}>
-                      In slot
-                    </Text>
-                  ) : null}
-                </TapBox>
-              );
-            })}
-          </View>
+          <TileGrid min={78}>
+            {(width) =>
+              potions.map((id) => {
+                const inSlot = id === slotPotion;
+                const count = held[id] ?? 0;
+                return (
+                  <TapBox
+                    key={id}
+                    onPress={() => putInSlot(id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: inSlot }}
+                    accessibilityLabel={`${POTIONS[id].name}, ${count}, heals ${POTIONS[id].amount}${inSlot ? ", in your potion slot" : ", put it in your potion slot"}`}
+                    testID={`fields-potion-${id}`}
+                    look={null}
+                  >
+                    <ItemTile
+                      width={width}
+                      look={inSlot ? "on" : "plain"}
+                      art={<PotionIcon potion={id} size={36} />}
+                      name={POTIONS[id].name}
+                      lines={2}
+                      badge={<CountBadge count={`×${count}`} />}
+                      stat={<StatChip icon={restoreIcon(POTIONS[id].restores)} value={`+${POTIONS[id].amount}`} />}
+                      footer={
+                        inSlot ? (
+                          <View style={styles.slotChip}>
+                            <Ionicons name="flask" size={11} color={tiles.badge} />
+                            <Text style={styles.slotText} testID={`fields-potion-${id}-in-slot`}>
+                              In slot
+                            </Text>
+                          </View>
+                        ) : (
+                          <View style={styles.slotEmpty}>
+                            <Text style={styles.slotEmptyText}>Use</Text>
+                          </View>
+                        )
+                      }
+                    />
+                  </TapBox>
+                );
+              })
+            }
+          </TileGrid>
           {potionError ? <Text style={styles.error}>{potionError}</Text> : null}
         </>
       )}
       <Text style={styles.section} accessibilityRole="header">
         Gear
       </Text>
-      {GEAR_SLOTS.flatMap((slot) =>
-        gearOfSlot(slot)
-          .filter((id) => ownedCount(owned, id) > 0)
-          .map((id) => {
-            const spec: GearSpec = GEAR[id];
-            const wearing = worn[slot] === id;
-            const allowed = canEquip(id, level, job);
-            const saving = ownedCount(saved, id) < 1;
-            const ready = allowed && !saving;
-            const blockedLabel = allowed ? "Saving" : level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? classOnlyLabel(spec.job) : "Can't equip";
-            const count = ownedCount(owned, id);
-            return (
-              <View key={id} style={[styles.row, wearing && styles.rowOn]} testID={`fields-gear-${id}`}>
-                <GearThumb item={id} size={40} />
-                <View style={styles.rowText}>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {spec.name}
-                    {count > 1 ? ` ×${count}` : ""}
-                  </Text>
-                  <View style={styles.facts}>
-                    <Text style={styles.detail}>{`Lv. ${spec.level}`}</Text>
-                    {spec.job ? <Text style={styles.detail}>{JOBS[spec.job].name}</Text> : null}
-                    <Text style={styles.detail}>{statOf(id)}</Text>
-                  </View>
-                </View>
-                {wearing ? (
-                  slot !== "sword" ? (
-                    <TapBox onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${spec.name}`} testID={`fields-unequip-${id}`} look={[styles.chip, styles.chipOn]}>
-                      <Text style={styles.chipOnText}>Equipped</Text>
-                    </TapBox>
-                  ) : (
-                    <View style={[styles.chip, styles.chipOn]} testID={`fields-equipped-${id}`}>
-                      <Text style={styles.chipOnText}>Equipped</Text>
-                    </View>
-                  )
-                ) : (
-                  <TapBox
-                    onPress={() => void send(slot, id)}
-                    disabled={busy || !ready}
-                    accessibilityRole="button"
-                    accessibilityLabel={ready ? `Equip the ${spec.name}` : blockedLabel}
-                    testID={`fields-equip-${id}`}
-                    look={styles.chip}
-                    dim={busy || !ready}
-                  >
-                    <Text style={styles.chipText}>{ready ? "Equip" : blockedLabel}</Text>
-                  </TapBox>
-                )}
-              </View>
-            );
-          }),
-      )}
+      <TileGrid>
+        {(width) =>
+          GEAR_SLOTS.flatMap((slot) =>
+            gearOfSlot(slot)
+              .filter((id) => ownedCount(owned, id) > 0)
+              .map((id) => {
+                const spec: GearSpec = GEAR[id];
+                const wearing = worn[slot] === id;
+                const allowed = canEquip(id, level, job);
+                const saving = ownedCount(saved, id) < 1;
+                const ready = allowed && !saving;
+                const blockedLabel = allowed ? "Saving" : level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? classOnlyLabel(spec.job) : "Can't equip";
+                const blockedShort = allowed ? "Saving" : level < spec.level ? `Lv. ${spec.level}` : spec.job ? JOBS[spec.job].name : "Locked";
+                const count = ownedCount(owned, id);
+                const value = spec.damage ? `${spec.damage.min}-${spec.damage.max}` : `${spec.defence ?? 0}`;
+                return (
+                  <ItemTile
+                    key={id}
+                    width={width}
+                    testID={`fields-gear-${id}`}
+                    look={wearing ? "on" : "plain"}
+                    art={<GearThumb item={id} size={44} />}
+                    name={spec.name}
+                    lines={2}
+                    corner={<Pill text={`Lv. ${spec.level}`} tone={level < spec.level ? "low" : "dark"} />}
+                    badge={spec.job ? <JobBadge job={spec.job} size={18} /> : count > 1 ? <CountBadge count={`×${count}`} /> : null}
+                    stat={<StatChip icon={statIcon(slot === "sword")} value={value} />}
+                    footer={
+                      wearing ? (
+                        slot !== "sword" ? (
+                          <TapBox onPress={() => void send(slot, null)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Take off the ${spec.name}`} testID={`fields-unequip-${id}`} look={[styles.chip, styles.chipOn]}>
+                            <Ionicons name="checkmark-circle" size={13} color={gold.light} />
+                            <Text style={styles.chipOnText}>Equipped</Text>
+                          </TapBox>
+                        ) : (
+                          <View style={styles.chipBox}>
+                            <View style={[styles.chip, styles.chipOn]} testID={`fields-equipped-${id}`}>
+                              <Ionicons name="checkmark-circle" size={13} color={gold.light} />
+                              <Text style={styles.chipOnText}>Equipped</Text>
+                            </View>
+                          </View>
+                        )
+                      ) : (
+                        <TapBox
+                          onPress={() => void send(slot, id)}
+                          disabled={busy || !ready}
+                          accessibilityRole="button"
+                          accessibilityLabel={ready ? `Equip the ${spec.name}` : blockedLabel}
+                          testID={`fields-equip-${id}`}
+                          look={styles.chip}
+                          dim={busy || !ready}
+                        >
+                          {ready || allowed ? null : <Ionicons name="lock-closed" size={11} color={hud.onAccent} />}
+                          <Text style={styles.chipText} numberOfLines={1}>
+                            {ready ? "Equip" : blockedShort}
+                          </Text>
+                        </TapBox>
+                      )
+                    }
+                  />
+                );
+              }),
+          )
+        }
+      </TileGrid>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  body: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
+  body: { gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
   stats: { flexDirection: "row", gap: 6 },
-  stat: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 14, backgroundColor: glass.row },
-  statLabel: { color: glass.muted, fontWeight: "700", fontSize: 11 },
+  stat: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8, borderRadius: 12, backgroundColor: tiles.tile, borderWidth: 1, borderColor: tiles.edge },
+  statLevel: { color: gold.light, fontWeight: "900", fontSize: 12 },
   statValue: { color: glass.text, fontFamily: fonts.display, fontSize: 16 },
   section: { color: glass.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", paddingTop: 6 },
   empty: { color: glass.muted, fontSize: 13, fontWeight: "600" },
-  note: { color: glass.muted, fontSize: 12.5, fontWeight: "600" },
-  spoils: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  spoil: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row },
-  potion: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, backgroundColor: glass.row, borderWidth: 2, borderColor: "transparent" },
-  potionOn: { borderColor: gold.light },
-  inSlot: { color: gold.light, fontWeight: "800", fontSize: 11 },
-  shell: { width: 30, height: 26 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row, borderWidth: 2, borderColor: "transparent" },
-  rowOn: { borderColor: gold.light },
-  rowText: { flex: 1 },
-  name: { color: glass.text, fontWeight: "700", fontSize: 14 },
-  facts: { flexDirection: "row", gap: 10 },
-  detail: { color: glass.muted, fontWeight: "600", fontSize: 12 },
-  count: { color: glass.text, fontWeight: "800", fontSize: 14 },
-  chip: { height: 32, paddingHorizontal: 12, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
-  chipText: { color: hud.onAccent, fontWeight: "800", fontSize: 13 },
+  shell: { width: 40, height: 35 },
+  slotChip: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, height: 24, borderRadius: 12, backgroundColor: gold.light },
+  slotText: { color: tiles.badge, fontWeight: "900", fontSize: 11 },
+  slotEmpty: { alignItems: "center", justifyContent: "center", height: 24, borderRadius: 12, backgroundColor: glass.rowPressed },
+  slotEmptyText: { color: glass.text, fontWeight: "800", fontSize: 11 },
+  chipBox: { minHeight: 44, justifyContent: "center" },
+  chip: { flexDirection: "row", gap: 4, height: 30, paddingHorizontal: 8, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent, alignSelf: "stretch" },
+  chipText: { color: hud.onAccent, fontWeight: "800", fontSize: 12 },
   chipOn: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: gold.light },
-  chipOnText: { color: gold.light, fontWeight: "800", fontSize: 13 },
+  chipOnText: { color: gold.light, fontWeight: "800", fontSize: 12 },
   error: { color: glass.error, fontSize: 12.5, textAlign: "center" },
 });
