@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { HudSpots } from "@shared/plainsHud";
-import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ATTACK_BOTTOM, ATTACK_SIZE, clashes, noticeSpan, NOTICE_HEIGHT, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -187,5 +187,44 @@ describe("the HUD editor's layout", () => {
     const onNarrow = fitSpots(spots, narrow);
     valid(onNarrow, narrow);
     expect(onNarrow.potion.right).toBeLessThan(spots.potion.right);
+  });
+});
+
+describe("the class advancement notice's span above the bars", () => {
+  const screens = [
+    { width: 900, height: 700 },
+    { width: 667, height: 375 },
+  ];
+  const rightEdge = 24;
+  const boxesOf = (screen: { width: number; height: number }) => {
+    const spots = defaultSpots({ ...screen, rightEdge, insets: { top: 0, bottom: 0 } });
+    return [
+      ...spots.skills.map((spot) => ({ right: spot.right - 2, bottom: spot.bottom - 2, size: SKILL_BOX_SIZE })),
+      { right: spots.potion.right, bottom: spots.potion.bottom, size: POTION_RING_SIZE },
+      { right: rightEdge, bottom: ATTACK_BOTTOM, size: ATTACK_SIZE },
+    ];
+  };
+
+  test("sits over the bars' width when nothing is beside it", () => {
+    expect(noticeSpan(900, 64, [])).toEqual({ left: 310, width: 280 });
+  });
+
+  test("keeps clear of every default ring at 900x700 and 667x375, with or without a party", () => {
+    for (const screen of screens) {
+      for (const bottom of [64, 64 + 34]) {
+        const span = noticeSpan(screen.width, bottom, boxesOf(screen));
+        expect(span.width).toBeGreaterThan(240);
+        for (const box of boxesOf(screen)) {
+          const boxLeft = screen.width - box.right - box.size;
+          const overlapsAcross = boxLeft < span.left + span.width && screen.width - box.right > span.left;
+          const overlapsUp = box.bottom < bottom + NOTICE_HEIGHT && box.bottom + box.size > bottom;
+          expect(overlapsAcross && overlapsUp).toBe(false);
+        }
+      }
+    }
+  });
+
+  test("a ring moved into the band on the left pushes the notice's left edge past it", () => {
+    expect(noticeSpan(900, 64, [{ right: 560, bottom: 70, size: 50 }])).toEqual({ left: 346, width: 244 });
   });
 });

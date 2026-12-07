@@ -188,3 +188,21 @@ export const fitSpots = (saved: HudSpots | undefined, screen: HudScreen): HudSpo
   }
   return fitted;
 };
+
+export const NOTICE_GAP = 6;
+export const NOTICE_HEIGHT = 80;
+type HudBox = { right: number; bottom: number; size: number };
+
+export const noticeSpan = (width: number, bottom: number, boxes: readonly HudBox[], height = NOTICE_HEIGHT) => {
+  let left = width / 2 - BARS_HALF_WIDTH;
+  let right = width / 2 + BARS_HALF_WIDTH;
+  for (const box of boxes) {
+    const boxLeft = width - box.right - box.size;
+    const boxRight = width - box.right;
+    const besideBand = box.bottom >= bottom + height || box.bottom + box.size <= bottom;
+    if (besideBand || boxRight <= left || boxLeft >= right) continue;
+    if (boxLeft + box.size / 2 >= width / 2) right = Math.min(right, boxLeft - NOTICE_GAP);
+    else left = Math.max(left, boxRight + NOTICE_GAP);
+  }
+  return { left, width: Math.max(0, right - left) };
+};

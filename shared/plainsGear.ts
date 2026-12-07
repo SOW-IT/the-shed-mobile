@@ -75,6 +75,13 @@ export const canEquip = (id: string, level: number, job?: Job, catalogue: GearCa
   return spec !== undefined && level >= spec.level && (spec.job === undefined || spec.job === job);
 };
 
+export const classLockOf = (id: GearId, job: Job | undefined): Job | null => {
+  const wanted = (GEAR[id] as GearSpec).job;
+  return wanted !== undefined && wanted !== job ? wanted : null;
+};
+
+export const classOnlyLabel = (job: Job) => `${JOBS[job].name}s only`;
+
 export const ownedCount = (owned: Partial<Record<string, number>>, id: GearId) => (id === STARTER_SWORD ? Math.max(1, owned[id] ?? 0) : (owned[id] ?? 0));
 
 const pick = (slot: GearSlot, id: unknown, level: number, owned?: Partial<Record<string, number>>, job?: Job, catalogue: GearCatalogue = GEAR): GearId | null => {
