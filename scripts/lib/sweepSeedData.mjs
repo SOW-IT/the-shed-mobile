@@ -238,6 +238,8 @@ export const SKILLS_BEGINNER = 72;
 export const SKILLS_CLASSED = 73;
 export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
+export const QUEST_KILLER = 76;
+export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
@@ -275,6 +277,7 @@ const plainsRows = (now) => [
   plainsRow(person(SKILLS_CLASSED).email, now, { kills: 400, ...SKILLS_CLASSED_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_MAXED).email, now, { kills: 900, ...SKILLS_MAXED_ROW, jobSince: now - DAY }),
+  plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.

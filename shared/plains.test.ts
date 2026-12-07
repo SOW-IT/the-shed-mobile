@@ -1030,6 +1030,14 @@ describe("quests", () => {
     expect(isQuestId(5)).toBe(false);
   });
 
+  test("a save's kills count only toward quests of the map they were made on: red snails in The Plains 3 don't move The Plains 2's quest", () => {
+    const quests = { "still-feeling-blue": { kills: 0, killsBy: { "blue-snail": 0, "red-snail": 0 }, acceptedAt: 1 }, "still-stumped": { kills: 0, killsBy: { stump: 0, "red-snail": 0 }, acceptedAt: 1 } };
+    const after = questsAfterKills(quests, { "red-snail": 2 }, undefined, "plains3");
+    expect(after.quests["still-feeling-blue"]).toBe(quests["still-feeling-blue"]);
+    expect(after.quests["still-stumped"]).toMatchObject({ kills: 2, killsBy: { stump: 0, "red-snail": 2 } });
+    expect(questsAfterKills(quests, { "red-snail": 2 }).quests["still-feeling-blue"]).toMatchObject({ kills: 2 });
+  });
+
   test("every map has three quests; follow-ups mix both monsters where a map has two, grow, and pay more, never over 30", () => {
     for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
       const [first, next, last] = questsOn(map);
