@@ -359,6 +359,7 @@ export const WorldScreen = ({
   const [leftIds, setLeftIds] = useState<ReadonlySet<string>>(new Set());
   const [bagOpen, setBagOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [chatFocused, setChatFocused] = useState(false);
   const [pickPlot, setPickPlot] = useState<number | null>(null);
   const [offerOpen, setOfferOpen] = useState(false);
   const [offer, setOffer] = useState<{ plot: number; price: number | null }>({ plot: 0, price: null });
@@ -2521,7 +2522,7 @@ export const WorldScreen = ({
             </View>
           </>
         ) : null}
-        {classNoticeShown && !keyboard.open && !decorating && !(tableSideways || tableTurned) ? <ClassNotice where="world" style={styles.classNotice} /> : null}
+        {classNoticeShown && !keyboard.open && !chatFocused && !decorating && !(tableSideways || tableTurned) ? <ClassNotice where="world" style={styles.classNotice} /> : null}
         {!(tableSideways || tableTurned) || tableChat ? (
           <ChatBar
             keyboardOpen={keyboard.open}
@@ -2539,7 +2540,11 @@ export const WorldScreen = ({
             savedDraft={savedDraft}
             keepDraft={keepDraft}
             // Typing puts How to farm away, on web too, where the keyboard isn't reported.
-            onFocusChat={() => setGuideOpen(false)}
+            onFocusChat={() => {
+              setGuideOpen(false);
+              setChatFocused(true);
+            }}
+            onBlurChat={() => setChatFocused(false)}
             autoFocus={tableSideways}
           />
         ) : null}
