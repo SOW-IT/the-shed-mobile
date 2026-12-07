@@ -240,6 +240,18 @@ export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
 export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
+export const KIT_PERSON = 77;
+export const KIT_BEGINNER = 78;
+const KIT_ROW = {
+  kills: 400,
+  level: 15,
+  job: "warrior",
+  classQuest: { doneAt: 0 },
+  gear: { "apprentice-greatsword": 1, "steel-sword": 1, "bronze-helmet": 1, "iron-mail": 1, "leather-cap": 1 },
+  equipped: { sword: "apprentice-greatsword", helmet: "bronze-helmet" },
+  spoils: { "green-snail-shell": 14, "blue-snail-shell": 6, "tree-branch": 3, "mushroom-cap": 9 },
+  potions: { "red-potion": 12, "greater-potion": 3 },
+};
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
@@ -278,6 +290,8 @@ const plainsRows = (now) => [
   plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_MAXED).email, now, { kills: 900, ...SKILLS_MAXED_ROW, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
+  plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
+  plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.

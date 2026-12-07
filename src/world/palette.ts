@@ -1061,3 +1061,19 @@ export const mapArt = {
   labelPaper: "rgba(255, 252, 240, 0.88)",
   halo: "rgba(255, 255, 255, 0.85)",
 } as const;
+
+export const tiles = {
+  board: plains.skillBoard,
+  tile: "#21483F",
+  tileOn: plains.skillTile,
+  tileLocked: "#1A3A33",
+  edge: "rgba(245, 243, 227, 0.14)",
+  line: plains.skillLine,
+  badge: plains.skillBadge,
+  badgeLow: "#4A2322",
+  on: plains.skillLineOn,
+  up: "#7DD87F",
+  down: "#FFB4A6",
+  track: "rgba(0, 0, 0, 0.28)",
+  hp: "#E0514F",
+} as const;

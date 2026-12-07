@@ -12,7 +12,7 @@ import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJ
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
-import { garden, hud, plains as colours } from "../palette";
+import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { Toggle } from "../SettingsPanel";
 import { useBatterySaver, useWorldSetting, WORLD_SETTINGS } from "../settings";
@@ -835,18 +835,25 @@ const Bars = ({ frames, bottom, level, job, joined }: { frames: Frames<FieldView
   const need = expToNext(level);
   return (
     <View pointerEvents="none" style={[styles.bars, { bottom }]} testID="plains-bars">
-      <View style={styles.barText}>
-        <View style={styles.barLevel}>
-          {job ? <JobBadge job={job} size={14} /> : null}
-          <Text style={styles.small}>{`Lv. ${level}`}</Text>
+      <View style={styles.barLevel}>
+        {job ? <JobBadge job={job} size={14} /> : null}
+        <Text style={styles.levelText}>{`Lv. ${level}`}</Text>
+      </View>
+      <View style={styles.barStack}>
+        <View style={styles.barLine}>
+          <Ionicons name="heart" size={11} color={colours.hp} />
+          <View style={styles.hpTrack}>
+            <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
+          </View>
+          <Text style={styles.barNumber}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
         </View>
-        <Text style={styles.small}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
-      </View>
-      <View style={styles.hpTrack}>
-        <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
-      </View>
-      <View style={styles.expTrack} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
-        <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
+        <View style={styles.barLine} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
+          <Ionicons name="sparkles" size={11} color={colours.exp} />
+          <View style={styles.expTrack}>
+            <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
+          </View>
+          <Text style={styles.barNumber}>{level >= MAX_LEVEL ? "Top" : `${Math.floor((100 * exp) / need)}%`}</Text>
+        </View>
       </View>
     </View>
   );
@@ -1991,7 +1998,12 @@ const Minimap = ({ frames, stage, bottomClear, map, size, top, left, onPress }: 
         ))}
         <MinimapDot dots={dots} group="me" id="" look={styles.dotMe} half={5} testID="plains-minimap-me" />
       </View>
-      <Text style={styles.small}>{PLAINS[map].title}</Text>
+      <View style={styles.mapName}>
+        <Text style={styles.mapNameText} numberOfLines={1}>
+          {PLAINS[map].title}
+        </Text>
+        <Text style={styles.mapLevel}>{recommendedLabel(map)}</Text>
+      </View>
     </AnimatedPressable>
   );
 };
@@ -2021,17 +2033,23 @@ const styles = StyleSheet.create({
   cardButtonQuietText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, alignItems: "center", justifyContent: "center" },
-  bars: { position: "absolute", left: "50%", marginLeft: -140, width: 280, gap: 4 },
+  bars: { position: "absolute", left: "50%", marginLeft: -140, width: 280, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1, borderColor: colours.ring },
   classNotice: { position: "absolute" },
   partyRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   partyToast: { position: "absolute", alignSelf: "center", top: 140, backgroundColor: colours.pill, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   partyToastText: { color: hud.card, fontSize: 13, fontWeight: "800" },
-  barText: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  barLevel: { flexDirection: "row", alignItems: "center", gap: 4 },
+  barLevel: { flexDirection: "row", alignItems: "center", gap: 4, height: 30, paddingHorizontal: 8, borderRadius: 10, backgroundColor: colours.pill },
+  levelText: { color: gold.light, fontSize: 13, fontWeight: "900", fontVariant: ["tabular-nums"] },
+  barStack: { flex: 1, gap: 4 },
+  barLine: { flexDirection: "row", alignItems: "center", gap: 5 },
+  barNumber: { color: hud.card, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"], minWidth: 50, textAlign: "right", ...textShadow },
+  mapName: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: colours.pill },
+  mapNameText: { color: hud.card, fontSize: 11, fontWeight: "800" },
+  mapLevel: { color: gold.light, fontSize: 10, fontWeight: "900" },
   small: { color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
-  hpTrack: { height: 8, borderRadius: 4, backgroundColor: colours.track, overflow: "hidden" },
+  hpTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colours.track, overflow: "hidden" },
   hpFill: { height: "100%", backgroundColor: colours.hp },
-  expTrack: { height: 4, borderRadius: 2, backgroundColor: colours.track, overflow: "hidden" },
+  expTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colours.track, borderWidth: 1, borderColor: tiles.line, overflow: "hidden" },
   expFill: { height: "100%", backgroundColor: colours.exp },
   bagBox: { position: "absolute" },
   bag: { height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },

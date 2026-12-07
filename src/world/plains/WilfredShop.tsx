@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState, type ReactNode } from "react";
@@ -7,9 +8,11 @@ import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
 import { SPOIL_ART } from "./plainsArt";
-import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, statOf, type GearId, type GearSpec } from "@shared/plainsGear";
+import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, type GearId, type GearSpec } from "@shared/plainsGear";
 import { JOBS } from "@shared/plainsJobs";
-import { glass, gold, hud, plains as colours } from "../palette";
+import { glass, gold, hud, plains as colours, tiles } from "../palette";
+import { CoinText, CountBadge, ItemTile, Pill, restoreIcon, StatChip, statIcon, TileGrid } from "./ItemTile";
+import { JobBadge } from "./JobBadge";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
 import { PACK_PRICE, packsThatFit, POTION_CARRY_MAX, POTION_IDS, POTIONS, potionsOf, type PotionId } from "@shared/plainsPotions";
@@ -22,14 +25,6 @@ type WilfredTab = "swords" | "armour" | "potions" | "sell";
 const BUY_PACKS = [1, 5] as const;
 const EFFECT_TEXT = { hp: "HP", mp: "MP" } as const;
 
-const Price = ({ amount }: { amount: number }) => (
-  <View style={styles.price}>
-    <GoldCoin size={14} />
-    <Text style={styles.priceText}>{amount === 0 ? "Free" : amount}</Text>
-  </View>
-);
-
-const ARROWS = { up: "▲", down: "▼", same: "" } as const;
 
 const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't go through.");
 
@@ -90,7 +85,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
           look={styles.buyPack}
           dim={blocked}
         >
-          <Text style={styles.buyText}>{`Buy ${count}`}</Text>
+          <Text style={styles.buyText}>{`×${count}`}</Text>
           <View style={styles.packPrice}>
             <GoldCoin size={12} />
             <Text style={styles.packPriceText}>{cost}</Text>
@@ -106,13 +101,19 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
             return (
               <Animated.View key={id} style={itemStyle(2 + i)}>
                 <View style={styles.row} testID={`wilfred-item-${id}`}>
-                  <PotionIcon potion={id} size={44} />
+                  <View style={styles.potionArt}>
+                    <PotionIcon potion={id} size={40} />
+                    <View style={styles.potionHeld}>
+                      <CountBadge count={`${held[id] ?? 0}/${POTION_CARRY_MAX}`} testID={`wilfred-held-${id}`} />
+                    </View>
+                  </View>
                   <View style={styles.grow}>
                     <Text style={styles.name} numberOfLines={1}>
                       {spec.name}
                     </Text>
-                    <Text style={styles.detail} numberOfLines={1}>{`Heals ${spec.amount} ${EFFECT_TEXT[spec.restores]}`}</Text>
-                    <Text style={styles.detail} numberOfLines={1} testID={`wilfred-held-${id}`}>{`You have ${held[id] ?? 0} / ${POTION_CARRY_MAX}`}</Text>
+                    <View style={styles.facts}>
+                      <Pill icon={restoreIcon(spec.restores)} text={`+${spec.amount} ${EFFECT_TEXT[spec.restores]}`} tone="on" />
+                    </View>
                   </View>
                   {BUY_PACKS.map((packs) => buyButton(id, packs))}
                 </View>
@@ -141,53 +142,70 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
       <>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>
           {spoils.length + spare.length === 0 ? (
-            <Text style={styles.empty} testID="wilfred-sell-empty">
-              Nothing to sell
+            <View style={styles.emptyBox}>
+              <Ionicons name="basket-outline" size={28} color={glass.muted} />
+              <Text style={styles.empty} testID="wilfred-sell-empty">
+                Nothing to sell
+              </Text>
+            </View>
+          ) : null}
+          {spoils.length > 0 && spare.length > 0 ? (
+            <Text style={styles.section} accessibilityRole="header">
+              Spoils
             </Text>
           ) : null}
-          {spoils.map(([id, count], i) => (
-            <Animated.View key={id} style={itemStyle(2 + i)}>
-              <Pressable
-                onPress={() => setPicked(choice === id ? null : id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: choice === id }}
-                accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${spoilPrice(id)} ${spoilPrice(id) === 1 ? "coin" : "coins"} each`}
-                testID={`wilfred-spoil-${id}`}
-                style={({ pressed }) => [styles.row, choice === id && styles.rowOn, pressed && styles.pressed]}
-              >
-                <Image source={SPOIL_ART[id]} style={styles.shell} />
-                <Text style={[styles.name, styles.grow]} numberOfLines={1}>
-                  {SPOIL_NAMES[id]}
-                </Text>
-                <Text style={styles.count}>×{count}</Text>
-                <Price amount={spoilPrice(id)} />
-              </Pressable>
-            </Animated.View>
-          ))}
-          {spare.map((id, i) => (
-            <Animated.View key={id} style={[styles.row, itemStyle(2 + spoils.length + i)]} testID={`wilfred-spare-${id}`}>
-              <GearThumb item={id} size={40} />
-              <View style={styles.grow}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {GEAR[id].name}
-                </Text>
-                <Text style={styles.detail}>{statOf(id)}</Text>
-              </View>
-              <TapBox
-                onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id })).coins} coins.`)}
-                disabled={working}
-                accessibilityRole="button"
-                accessibilityLabel={`Sell the ${GEAR[id].name} for ${sellPrice(id)} coins`}
-                testID={`wilfred-sell-${id}`}
-                look={styles.soft}
-                dim={working}
-              >
-                <Text style={styles.softText}>Sell for</Text>
-                <GoldCoin size={14} />
-                <Text style={styles.softText}>{sellPrice(id)}</Text>
-              </TapBox>
-            </Animated.View>
-          ))}
+          <TileGrid min={96}>
+            {(width) =>
+              spoils.map(([id, count], i) => (
+                <Animated.View key={id} style={itemStyle(2 + i)}>
+                  <Pressable
+                    onPress={() => setPicked(choice === id ? null : id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: choice === id }}
+                    accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${spoilPrice(id)} ${spoilPrice(id) === 1 ? "coin" : "coins"} each`}
+                    testID={`wilfred-spoil-${id}`}
+                    style={({ pressed }) => [pressed && styles.pressed]}
+                  >
+                    <ItemTile width={width} look={choice === id ? "on" : "plain"} art={<Image source={SPOIL_ART[id]} style={styles.shell} />} name={SPOIL_NAMES[id]} lines={2} badge={<CountBadge count={`×${count}`} />} footer={<CoinText amount={spoilPrice(id)} style={styles.tilePrice} />} />
+                  </Pressable>
+                </Animated.View>
+              ))
+            }
+          </TileGrid>
+          {spoils.length > 0 && spare.length > 0 ? (
+            <Text style={styles.section} accessibilityRole="header">
+              Gear
+            </Text>
+          ) : null}
+          <TileGrid>
+            {(width) =>
+              spare.map((id, i) => (
+                <Animated.View key={id} style={itemStyle(2 + spoils.length + i)} testID={`wilfred-spare-${id}`}>
+                  <ItemTile
+                    width={width}
+                    art={<GearThumb item={id} size={44} />}
+                    name={GEAR[id].name}
+                    stat={<StatChip icon={statIcon(GEAR[id].slot === "sword")} value={statValue(id)} />}
+                    footer={
+                      <TapBox
+                        onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id })).coins} coins.`)}
+                        disabled={working}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Sell the ${GEAR[id].name} for ${sellPrice(id)} coins`}
+                        testID={`wilfred-sell-${id}`}
+                        look={styles.tileSoft}
+                        dim={working}
+                      >
+                        <Text style={styles.softText}>Sell</Text>
+                        <GoldCoin size={12} />
+                        <Text style={styles.softText}>{sellPrice(id)}</Text>
+                      </TapBox>
+                    }
+                  />
+                </Animated.View>
+              ))
+            }
+          </TileGrid>
         </SharpScrollView>
         {spoils.length > 0 || shownError ? (
           <View style={styles.bar}>
@@ -222,7 +240,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                 box={styles.push}
                 dim={working}
               >
-                <Text style={styles.buyText}>Sell all</Text>
+                <Text style={styles.buyText}>Sell spoils</Text>
                 <GoldCoin size={18} />
                 <Text style={styles.buyText}>{allSpoils}</Text>
               </TapBox>
@@ -237,7 +255,13 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   const action = (id: GearId) => {
     const spec: GearSpec = GEAR[id];
     const slot = spec.slot;
-    if (worn[slot] === id) return <Text style={styles.equipped}>Equipped</Text>;
+    if (worn[slot] === id)
+      return (
+        <View style={styles.equipped}>
+          <Ionicons name="checkmark-circle" size={14} color={gold.light} />
+          <Text style={styles.equippedText}>Equipped</Text>
+        </View>
+      );
     if (ownedCount(owned, id) > 0) {
       const ready = canEquip(id, level, job);
       const blockedLabel = level < spec.level ? `Lv. ${spec.level} to equip` : spec.job ? classOnlyLabel(spec.job) : "Can't equip";
@@ -251,18 +275,24 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
           accessibilityRole="button"
           accessibilityLabel={ready ? `Equip the ${spec.name}` : blockedLabel}
           testID={`wilfred-equip-${id}`}
-          look={styles.soft}
+          look={styles.tileSoft}
           dim={working || !ready}
         >
-          <Text style={styles.softText}>{ready ? "Equip" : blockedLabel}</Text>
+          {ready ? null : <Ionicons name="lock-closed" size={11} color={glass.text} />}
+          <Text style={styles.softText} numberOfLines={1}>
+            {ready ? "Equip" : level < spec.level ? `Lv. ${spec.level}` : spec.job ? JOBS[spec.job].name : "Locked"}
+          </Text>
         </TapBox>
       );
     }
     const lockedTo = classLockOf(id, job);
     if (lockedTo) {
       return (
-        <View style={styles.locked} accessible accessibilityLabel={`${GEAR[id].name}: ${classOnlyLabel(lockedTo)}`} testID={`wilfred-locked-${id}`}>
-          <Text style={styles.lockedText}>{classOnlyLabel(lockedTo)}</Text>
+        <View style={styles.locked} accessible accessibilityLabel={`${GEAR[id].name}: ${classOnlyLabel(lockedTo)}`}>
+          <Ionicons name="lock-closed" size={11} color={glass.muted} />
+          <Text style={styles.lockedText} numberOfLines={1} testID={`wilfred-locked-${id}`}>
+            {classOnlyLabel(lockedTo)}
+          </Text>
         </View>
       );
     }
@@ -274,49 +304,53 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
         accessibilityRole="button"
         accessibilityLabel={`Buy the ${GEAR[id].name} for ${GEAR[id].price} coins`}
         testID={`wilfred-buy-${id}`}
-        look={styles.buySmall}
+        look={styles.tileBuy}
         dim={working || short}
       >
-        <Text style={styles.buyText}>Buy</Text>
+        <GoldCoin size={13} />
+        <Text style={styles.tileBuyText}>{GEAR[id].price}</Text>
       </TapBox>
     );
   };
+  const groups = tab === "swords" ? [ids] : [ids.filter((id) => GEAR[id].slot === "helmet"), ids.filter((id) => GEAR[id].slot === "body")];
   return (
     <>
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>
-        {ids.map((id, i) => {
-          const spec: GearSpec = GEAR[id];
-          const versus = compareToWorn(id, worn);
-          const header = tab === "armour" && (i === 0 || GEAR[ids[i - 1]].slot !== spec.slot);
-          const wrongJob = spec.job !== undefined && spec.job !== job;
-          return (
-            <Animated.View key={id} style={itemStyle(2 + i)}>
-              {header ? (
-                <Text style={styles.section} accessibilityRole="header">
-                  {SLOT_NAMES[spec.slot]}
-                </Text>
-              ) : null}
-              <View style={[styles.row, worn[spec.slot] === id && styles.rowOn]} testID={`wilfred-item-${id}`}>
-                <GearThumb item={id} size={44} />
-                <View style={styles.grow}>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {spec.name}
-                  </Text>
-                  <View style={styles.facts}>
-                    <Text style={[styles.detail, level < spec.level && styles.tooLow]}>{`Lv. ${spec.level}`}</Text>
-                    {spec.job ? <Text style={[styles.detail, wrongJob && styles.tooLow]}>{JOBS[spec.job].name}</Text> : null}
-                    <Text style={styles.detail}>
-                      {statOf(id)}
-                      {versus === "same" ? null : <Text style={versus === "up" ? styles.up : styles.down}>{` ${ARROWS[versus]}`}</Text>}
-                    </Text>
-                  </View>
-                </View>
-                {ownedCount(owned, id) > 0 ? null : <Price amount={GEAR[id].price} />}
-                {action(id)}
-              </View>
-            </Animated.View>
-          );
-        })}
+        {groups.map((group, g) => (
+          <View key={GEAR[group[0]].slot} style={styles.group}>
+            {tab === "armour" ? (
+              <Text style={styles.section} accessibilityRole="header">
+                {SLOT_NAMES[GEAR[group[0]].slot]}
+              </Text>
+            ) : null}
+            <TileGrid>
+              {(width) =>
+                group.map((id, i) => {
+                  const spec: GearSpec = GEAR[id];
+                  const wearing = worn[spec.slot] === id;
+                  const has = ownedCount(owned, id) > 0;
+                  const lockedTo = has ? null : classLockOf(id, job);
+                  return (
+                    <Animated.View key={id} style={itemStyle(2 + g * 10 + i)}>
+                      <ItemTile
+                        width={width}
+                        testID={`wilfred-item-${id}`}
+                        look={wearing ? "on" : lockedTo ? "locked" : "plain"}
+                        art={<GearThumb item={id} size={48} />}
+                        name={spec.name}
+                        lines={2}
+                        corner={<Pill text={`Lv. ${spec.level}`} tone={level < spec.level ? "low" : "dark"} />}
+                        badge={spec.job ? <JobBadge job={spec.job} size={18} /> : has && !wearing ? <Pill icon="checkmark" text="Owned" tone="on" /> : null}
+                        stat={<StatChip icon={statIcon(spec.slot === "sword")} value={statValue(id)} trend={compareToWorn(id, worn)} />}
+                        footer={action(id)}
+                      />
+                    </Animated.View>
+                  );
+                })
+              }
+            </TileGrid>
+          </View>
+        ))}
       </SharpScrollView>
       {shownError ? (
         <View style={styles.bar}>
@@ -330,6 +364,11 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
   );
 };
 
+const statValue = (id: GearId) => {
+  const spec: GearSpec = GEAR[id];
+  return spec.damage ? `${spec.damage.min}-${spec.damage.max}` : `${spec.defence ?? 0}`;
+};
+
 type Asking = { name: string; price: number; art: ReactNode; buy: () => Promise<string> };
 
 const BuyConfirm = ({ asking, balance, onBuy, onCancel }: { asking: Asking; balance: number; onBuy: () => void; onCancel: () => void }) => (
@@ -337,18 +376,16 @@ const BuyConfirm = ({ asking, balance, onBuy, onCancel }: { asking: Asking; bala
     <View style={styles.confirmCard} accessibilityViewIsModal>
       {asking.art}
       <Text style={styles.confirmTitle} accessibilityRole="header">{`Buy the ${asking.name}?`}</Text>
-      <View style={styles.confirmLine}>
-        <Text style={styles.detail}>Price</Text>
+      <View style={styles.confirmLine} accessible accessibilityLabel={`${asking.price} coins, leaving ${balance - asking.price}`}>
         <View style={styles.price}>
-          <GoldCoin size={14} />
-          <Text style={styles.priceText} testID="wilfred-confirm-price">{asking.price}</Text>
+          <GoldCoin size={16} />
+          <Text style={styles.confirmPrice} testID="wilfred-confirm-price">{asking.price}</Text>
         </View>
-      </View>
-      <View style={styles.confirmLine}>
-        <Text style={styles.detail}>Your coins after</Text>
-        <View style={styles.price}>
-          <GoldCoin size={14} />
-          <Text style={styles.priceText} testID="wilfred-confirm-after">{balance - asking.price}</Text>
+        <View style={styles.after}>
+          <GoldCoin size={12} />
+          <Text style={styles.afterText}>{balance}</Text>
+          <Ionicons name="arrow-forward" size={12} color={glass.muted} />
+          <Text style={styles.afterText} testID="wilfred-confirm-after">{balance - asking.price}</Text>
         </View>
       </View>
       <View style={styles.confirmButtons}>
@@ -365,35 +402,40 @@ const BuyConfirm = ({ asking, balance, onBuy, onCancel }: { asking: Asking; bala
 
 const styles = StyleSheet.create({
   confirmScrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: colours.confirmScrim, borderRadius: 24 },
-  confirmCard: { width: 260, alignItems: "center", gap: 10, padding: 16, borderRadius: 20, backgroundColor: glass.panelSolid, borderWidth: 1, borderColor: glass.edge },
+  confirmCard: { width: 260, alignItems: "center", gap: 10, padding: 16, borderRadius: 20, backgroundColor: tiles.board, borderWidth: 2, borderColor: gold.light },
   confirmTitle: { color: glass.text, fontWeight: "800", fontSize: 16, textAlign: "center" },
-  confirmLine: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-between", alignItems: "center" },
+  confirmLine: { alignItems: "center", gap: 4 },
+  confirmPrice: { color: gold.light, fontWeight: "900", fontSize: 22, fontVariant: ["tabular-nums"] },
+  after: { flexDirection: "row", alignItems: "center", gap: 4 },
+  afterText: { color: glass.muted, fontWeight: "800", fontSize: 12, fontVariant: ["tabular-nums"] },
   confirmButtons: { flexDirection: "row", gap: 10, marginTop: 4 },
   scroll: { flexGrow: 0 },
-  list: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
-  empty: { color: glass.muted, fontSize: 14, fontWeight: "600", textAlign: "center", paddingVertical: 18 },
-  section: { color: glass.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", paddingTop: 6, paddingBottom: 6 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: glass.row, borderWidth: 2, borderColor: "transparent" },
-  rowOn: { borderColor: gold.light },
-  grow: { flex: 1 },
-  shell: { width: 40, height: 35 },
-  name: { color: glass.text, fontWeight: "700", fontSize: 14 },
-  facts: { flexDirection: "row", gap: 10 },
-  detail: { color: glass.muted, fontWeight: "600", fontSize: 12 },
-  tooLow: { color: glass.error },
-  up: { color: colours.better },
-  down: { color: glass.error },
-  count: { color: glass.text, fontWeight: "800", fontSize: 14 },
-  price: { flexDirection: "row", alignItems: "center", gap: 3 },
-  priceText: { color: gold.light, fontWeight: "800", fontSize: 13 },
-  equipped: { color: gold.light, fontWeight: "800", fontSize: 13, paddingHorizontal: 6 },
+  list: { gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
+  group: { gap: 6 },
+  emptyBox: { alignItems: "center", gap: 6, paddingVertical: 18 },
+  empty: { color: glass.muted, fontSize: 14, fontWeight: "600", textAlign: "center" },
+  section: { color: glass.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", paddingTop: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, backgroundColor: tiles.tile, borderWidth: 2, borderColor: tiles.edge },
+  grow: { flex: 1, gap: 4 },
+  shell: { width: 44, height: 38 },
+  potionArt: { width: 60, height: 56, alignItems: "center", justifyContent: "flex-start" },
+  potionHeld: { position: "absolute", bottom: 0, left: 0, right: 0, alignItems: "center" },
+  name: { color: glass.text, fontWeight: "800", fontSize: 14 },
+  facts: { flexDirection: "row", gap: 6 },
+  price: { flexDirection: "row", alignItems: "center", gap: 4 },
+  tilePrice: { alignSelf: "center", height: 30 },
+  equipped: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, height: 30, marginVertical: 7, borderRadius: 15, borderWidth: 1.5, borderColor: gold.light },
+  equippedText: { color: gold.light, fontWeight: "900", fontSize: 12 },
   soft: { flexDirection: "row", gap: 5, height: 34, paddingHorizontal: 12, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed },
+  tileSoft: { flexDirection: "row", gap: 4, height: 30, paddingHorizontal: 10, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed, alignSelf: "stretch" },
   softText: { color: glass.text, fontWeight: "800", fontSize: 13 },
-  buyPack: { height: 40, paddingHorizontal: 10, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
+  tileBuy: { flexDirection: "row", gap: 4, height: 30, paddingHorizontal: 10, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent, alignSelf: "stretch" },
+  tileBuyText: { color: hud.onAccent, fontWeight: "900", fontSize: 14, fontVariant: ["tabular-nums"] },
+  buyPack: { height: 44, minWidth: 54, paddingHorizontal: 8, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   packPrice: { flexDirection: "row", alignItems: "center", gap: 3 },
   packPriceText: { color: hud.onAccent, fontWeight: "800", fontSize: 11 },
-  locked: { justifyContent: "center", height: 34, paddingHorizontal: 10, borderRadius: 17, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
-  lockedText: { color: glass.muted, fontWeight: "800", fontSize: 12 },
+  locked: { flexDirection: "row", gap: 3, alignItems: "center", justifyContent: "center", height: 30, marginVertical: 7, paddingHorizontal: 4, borderRadius: 15, backgroundColor: tiles.badge, borderWidth: 1, borderColor: tiles.line },
+  lockedText: { flexShrink: 1, color: glass.muted, fontWeight: "800", fontSize: 10 },
   buySmall: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: glass.edge },
   error: { color: glass.error, fontSize: 12, flex: 1 },
