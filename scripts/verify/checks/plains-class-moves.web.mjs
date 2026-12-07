@@ -24,7 +24,7 @@ const FRAME_TRIES = 20;
 const CLEAR = "rgba(0, 0, 0, 0)";
 const RANK_ONE = {
   basic: /115% damage, 5\.5 units away, every 1\.5 s/,
-  doubleshot: /2 x 70% damage, 5\.5 units away, 7\.8 s cooldown/,
+  doubleshot: /2 x 130% damage, 5\.5 units away, 7\.8 s cooldown/,
   rollshot: /90% damage, 5\.5 units away, 10\.4 s cooldown/,
   arrowrain: /40% damage a volley, up to 6, 5\.5 units away, 18\.2 s cooldown/,
 };

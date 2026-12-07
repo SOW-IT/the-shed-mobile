@@ -708,23 +708,23 @@ describe("the Ruins: a gate that takes no one", () => {
 });
 
 describe("Highlands quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, coins +5 a step and a map", () => {
+  test("three quests on each signpost, each after the one before, more coins each step and each map", () => {
     for (const map of HIGHLANDS) {
       const ids = questsOn(map);
       expect(ids).toHaveLength(3);
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        expect(QUESTS[ids[i]].coins).toBe(QUESTS[ids[i - 1]].coins + 5);
+        expect(QUESTS[ids[i]].coins).toBeGreaterThan(QUESTS[ids[i - 1]].coins);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [35, 40, 45],
-      [40, 45, 50],
-      [45, 50, 55],
+      [12, 13, 15],
+      [13, 15, 17],
+      [15, 17, 18],
     ]);
     expect(questExp("oh-deer")).toBeGreaterThan(questExp("monkey-business"));
     expect(questExp("boar-hunt")).toBeGreaterThan(questExp("oh-deer"));

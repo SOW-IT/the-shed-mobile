@@ -37,7 +37,7 @@ describe("the Skills card's stat chips", () => {
   });
 
   test("class skills show hits, areas, heals and guards in one chip each", () => {
-    expect(statsOf("twinclaw", 1)[0]).toEqual({ kind: "damage", value: "2×75%" });
+    expect(statsOf("twinclaw", 1)[0]).toEqual({ kind: "damage", value: "2×100%" });
     expect(statsOf("arrowrain", 1)[0]).toEqual({ kind: "damage", value: "6×40%" });
     expect(statsOf("groupheal", 1).slice(0, 2)).toEqual([{ kind: "heal", value: "+25" }, { kind: "healOthers", value: "+50" }]);
     expect(statsOf("ironwall", 1)[0]).toEqual({ kind: "guard", value: "-30% 6s" });

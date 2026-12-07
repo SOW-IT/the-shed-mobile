@@ -110,8 +110,10 @@ describe("the class skill table", () => {
   });
 
   test("damage grows modestly with rank", () => {
-    expect(jobDamageShare("twinclaw", 1)).toBe(0.75);
-    expect(jobDamageShare("twinclaw", 10)).toBe(1.02);
+    expect(jobDamageShare("twinclaw", 1)).toBe(1);
+    expect(jobDamageShare("twinclaw", 10)).toBe(1.45);
+    expect(jobDamageShare("doubleshot", 1)).toBe(1.3);
+    expect(jobDamageShare("doubleshot", 10)).toBe(1.345);
     expect(jobDamageShare("rush", 5)).toBe(1.9);
     expect(atRank(JOB_SKILL_TABLE.fanofknives.radius, 10)).toBe(3.1);
     expect(isCastSkill("cleave")).toBe(true);
@@ -770,8 +772,8 @@ describe("class damage and reach", () => {
     const rogueBasic = (1 * (1 - 0.75 / 10.75 - 0.4 / 11.7) * 1.3) / 0.715;
     expect(sustainedDps("rogue", 1)).toBeCloseTo((rogueBasic + (2 * 0.9) / 10.75 + 0.8 / 11.7) * 1.075, 9);
     const archerBasic = (1.15 * (1 - 0.65 / 7.8 - 0.5 / 10.4 - 1.8 / 19.7)) / 1.5;
-    expect(sustainedDps("archer", 1)).toBeCloseTo(archerBasic + (2 * 0.7) / 7.8 + 0.9 / 10.4 + (6 * 0.4) / 19.7, 9);
-    expect(sustainedDps("mage", 1)).toBeCloseTo((1.16 * (1 - 0.6 / 7.8)) / 1.2 + (2 * 0.75) / 7.8, 9);
+    expect(sustainedDps("archer", 1)).toBeCloseTo(archerBasic + (2 * 1.3) / 7.8 + 0.9 / 10.4 + (6 * 0.4) / 19.7, 9);
+    expect(sustainedDps("mage", 1)).toBeCloseTo((1.16 * (1 - 0.6 / 7.8)) / 1.2 + (2 * 1) / 7.8, 9);
   });
 
   test("a Warrior's swing hits harder than a beginner's sword; a Mage's and an Archer's hit harder but much slower, so still softer a second", () => {
@@ -784,14 +786,19 @@ describe("class damage and reach", () => {
     }
   });
 
+  test("the Mage and the Archer do level damage a second at every rank, within 2% (Daniel, 8 Dec: \"balance it with archer dmg\")", () => {
+    for (let rank = 1; rank <= JOB_SKILL_MAX; rank++) {
+      const ratio = sustainedDps("mage", rank) / sustainedDps("archer", rank);
+      expect(ratio).toBeGreaterThan(0.98);
+      expect(ratio).toBeLessThan(1.02);
+    }
+  });
+
   test.each([
-    ["mage", [1.206, 1.275, 1.396]],
-    ["archer", [1.142, 1.256, 1.46]],
-  ] as const)("the %s's slower attacks hit harder, for 8 to 16%% less damage a second than before at ranks 1, 5 and 10 (Daniel, 7 Dec: \"maybe a bit weaker\")", (job, before) => {
-    [1, 5, 10].forEach((rank, n) => {
-      expect(sustainedDps(job, rank)).toBeLessThan(before[n] * 0.92);
-      expect(sustainedDps(job, rank)).toBeGreaterThan(before[n] * 0.84);
-    });
+    ["mage", [1.085, 1.137, 1.232]],
+    ["archer", [0.984, 1.076, 1.242]],
+  ] as const)("the %s does more damage a second than before Twin Claw's 8 Dec raise at ranks 1, 5 and 10 (Daniel: \"make twin claw do more dmg overall\")", (job, before) => {
+    [1, 5, 10].forEach((rank, n) => expect(sustainedDps(job, rank)).toBeGreaterThan(before[n] * 1.05));
   });
 
   test("no ranged skill reaches farther than its class's basic attack, at any rank", () => {
@@ -802,7 +809,7 @@ describe("class damage and reach", () => {
         for (let rank = 1; rank <= JOB_SKILL_MAX; rank++) expect(jobReach(id, rank)).toBeLessThanOrEqual(JOB_BASICS[job].reach);
       }
     }
-    expect(jobSkillNumbers("twinclaw", 1)).toBe("2 x 75% damage, 4.5 units away, 7.8 s cooldown");
+    expect(jobSkillNumbers("twinclaw", 1)).toBe("2 x 100% damage, 4.5 units away, 7.8 s cooldown");
     expect(jobSkillNumbers("arrowrain", 1)).toBe("40% damage a volley, up to 6, 5.5 units away, 18.2 s cooldown");
     expect(jobSkillNumbers("rollshot", 1)).toBe("90% damage, 5.5 units away, 10.4 s cooldown");
     expect(jobSkillNumbers("cleave", 1)).toBe("Up to 220% damage, 13 s cooldown");
