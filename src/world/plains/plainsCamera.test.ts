@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { inBounds } from "../../../shared/plains";
-import { depthOf, fixedCamera, inSight, inView, laneOnScreen, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
+import { depthOf, fixedCamera, flatPoint, inSight, inView, laneOnScreen, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
 
 const bottomEdge = inBounds({ x: 0, z: 99 }, "plains1");
 
@@ -41,6 +41,16 @@ test("the origin camera draws the world where the following camera does, less on
     const drawn = flat.project([...point]);
     expect(drawn.x + shift.x).toBeCloseTo(seen.x, 9);
     expect(drawn.y + shift.y).toBeCloseTo(seen.y, 9);
+  }
+});
+
+test("the shared-value drawing puts a point where the origin camera does", () => {
+  const flat = originCamera(844, 390);
+  for (const [x, y, z] of [[2, 0, 5], [-7.5, 1.4, 0.25], [9, 2.9, -6]] as const) {
+    const drawn = flat.project([x, y, z]);
+    const point = flatPoint(flat.k, x, y, z);
+    expect(point.x).toBeCloseTo(drawn.x, 9);
+    expect(point.y).toBeCloseTo(drawn.y, 9);
   }
 });
 
