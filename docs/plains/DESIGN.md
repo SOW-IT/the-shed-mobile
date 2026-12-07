@@ -1102,10 +1102,10 @@ Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's tim
 
 | Skill | Class | Kind | Cooldown | Numbers |
 | --- | --- | --- | --- | --- |
-| Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 75% to 102% each, reach 4.5 (the Mage's basic reach); fizzles with no target |
+| Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 100% to 145% each (75% to 102% before 8 Dec 2026), reach 4.5 (the Mage's basic reach); fizzles with no target |
 | Blink | Mage | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
 | Group Heal | Mage | charge | 19.5 s to 13.7 s (15 to 10.5) | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 25..52 HP for you and twice that, 50..104 HP, for every other living player inside (since 7 Dec 2026, was 20..47 for everyone); never monsters |
-| Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 70% to 88% each, reach 5.5 (the Archer's basic reach); fizzles with no target |
+| Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 130% to 134.5% each (70% to 88% before 8 Dec 2026), reach 5.5 (the Archer's basic reach); fizzles with no target |
 | Roll Shot | Archer | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
 | Arrow Rain | Archer | charge | 18.2 s to 12.4 s (14 to 9.5) | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 40% to 54% a volley, at reach 5.5: the stick's direction while pushed, else the lock in reach, else facing (`rainSpot`) |
 | Twin Stab | Rogue | charge | 10.4 s to 6.9 s (8 to 5.3) | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge |
@@ -1572,6 +1572,26 @@ Daniel, 7 Dec: "make heal by mage more for those around you, double for others a
 - **Copy**: the blurb says others get twice as much; the Skills and Moves cards read "Heals you 25 HP and others 50 HP in 2.5 units, 19.5 s cooldown" (`jobSkillNumbers`).
 - **Older apps** (2.16.x and 2.17.x before this): the room is authoritative, so their players are healed the new amounts and see the right floating numbers and HP bars. Their Skills and Moves cards still show their own table ("Heals up to 20 HP") until they update.
 - **Tests**: `shared/plainsJobSkills.test.ts` (self and others at rank 1 and 10, short and full hold, the cap), `shared/plainsPartialCharge.test.ts`, `shared/plainsRoom.test.ts` (a rank 2 heal of a second player over the wire: 28 and 56).
+
+## Twin Claw hits harder, level with the Archer (8 Dec 2026, `feat/plains-twin-claw-damage`)
+
+Daniel, 8 Dec: "make twin claw do more dmg overall (maybe start at 100%x2 and go up?) balance it with archer dmg". Read as: each claw does 100% of a weapon roll at rank 1 and more with each rank, and the Mage's damage a second (`sustainedDps`) sits level with the Archer's at every rank, both still under the Warrior and the Rogue (the 6 Dec order).
+
+- **Twin Claw** (`JOB_SKILL_TABLE.twinclaw.damage`, `[1, 0.05]`, was `[0.75, 0.03]`): 100% a claw at rank 1, 5 points more a rank, 145% at rank 10.
+- **Why the Archer moved too.** Twin Claw is the Mage's only damaging skill, and 100% x2 alone put the Mage 17% above the Archer at rank 1 (1.149 to 0.984); the Archer, with three damaging skills, grows faster with rank, and the two met near rank 10. Raising the Archer is what keeps both wishes, so **Double Shot** (`[1.3, 0.005]`, was `[0.7, 0.02]`) does 130% an arrow at rank 1, rising to 134.5% at rank 10. It hits harder a hit than a claw because the Archer's basic is slower (1.5 s to the Mage's 1.2 s); over a fight the two classes do the same. Twin Claw's per-rank growth was then chosen to keep the two within 2% at every rank (worst 1.6%, at rank 10). Nothing else changed: basics, cooldowns, reach, Roll Shot and Arrow Rain are as they were.
+- **Damage a second** (`sustainedDps`):
+
+| Rank | Mage before | Mage | Archer before | Archer | Warrior | Rogue |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1.085 | 1.149 | 0.984 | 1.138 | 1.437 | 2.005 |
+| 5 | 1.137 | 1.234 | 1.076 | 1.235 | 1.520 | 2.082 |
+| 10 | 1.232 | 1.388 | 1.242 | 1.411 | 1.663 | 2.221 |
+
+  Rogue > Warrior > Archer and Mage by 15% still holds (the Archer at rank 10 is closest: 1.663 / 1.411 = 1.18). Rank 10 is the top rank (`JOB_SKILL_MAX`).
+- **Closing pace**: the tests that let a monster still creep up on a Mage or Archer holding attack with every damaging skill pass unchanged.
+- **Copy**: the blurbs give no percentage. The Skills and Moves cards read "2 x 100% damage, 4.5 units away, 7.8 s cooldown" for Twin Claw and "2 x 130% damage, 5.5 units away, 7.8 s cooldown" for Double Shot at rank 1 (`jobSkillNumbers`).
+- **Older apps** (2.16.x and 2.17.x before this): the room decides every hit and sends every damage number, so their players deal and see the new damage. Their Skills and Moves cards show their own table (Twin Claw "2 x 75%", Double Shot "2 x 70%") until they update. No wire change.
+- **Tests**: `shared/plainsJobSkills.test.ts` pins the shares at rank 1 and 10, the Mage and the Archer within 2% at every rank, both at least 5% above their old damage a second at ranks 1, 5 and 10, and the order. Verify: `plains-class-moves` expects Double Shot's "2 x 130%".
 
 ## Next agent: start here
 
