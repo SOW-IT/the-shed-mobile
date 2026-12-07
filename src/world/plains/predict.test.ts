@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, FIELD_TOP, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
+import { addFighter, advance, FIELD_TOP, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
 import { dodgeSafeMs } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { bumpProof, headingToLock, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
+import { bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -374,6 +374,26 @@ describe("auto-lock facing after a kill", () => {
     expect(headingToLock(undefined, me, 5000)).toBeNull();
     const airborne = headingToLock({ x: 1, z: 0, aloftSince: 4000 }, me, 5000);
     expect(nextAttackFacing(null, null, airborne, -1.5).heading).toBeCloseTo(-1.5);
+  });
+
+  test("the room follows the same rule: a lock on a hawk in the air doesn't turn your fighter, and turns it again once the hawk is down", () => {
+    const field = newField("highlands2", 1_000_000, 11);
+    addFighter(field, newFighter("me", { level: 23, exp: 0 }, { x: 0, z: 0 }, field.now));
+    field.monsters = [{ id: 7, kind: "hawk", x: 2, z: 0, heading: 0, moving: false, hp: 400, chasing: "me", farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity, aloftSince: field.now }];
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    lockOn(field, "me", 7);
+    field.fighters.me.heading = -1.5;
+    advance(field, field.now + 50);
+    const hawk = field.monsters[0];
+    expect(field.fighters.me.lockedOn).toBe(7);
+    expect(field.fighters.me.heading).toBeCloseTo(-1.5);
+    expect(headingToLock(hawk, field.fighters.me, field.now)).toBeNull();
+    hawk.aloftSince = null;
+    hawk.chasing = null;
+    advance(field, field.now + 50);
+    const me = field.fighters.me;
+    expect(me.heading).toBeCloseTo(Math.atan2(hawk.x - me.x, hawk.z - me.z));
+    expect(me.heading).toBeCloseTo(Math.PI / 2, 1);
   });
 
   test("heavy and pierce hold their cast heading through the animation even after the target dies", () => {

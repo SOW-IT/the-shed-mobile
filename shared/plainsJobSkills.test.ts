@@ -561,6 +561,54 @@ describe("Archer skills", () => {
   });
 });
 
+describe("a twin skill whose first hit kills turns its second on a monster nearby", () => {
+  const twinRun = (job: Job, skill: JobSkillId, spots: { x: number; z: number }[]) => {
+    const field = classed(job, [{ id: skill, level: 1 }]);
+    const [first, ...others] = slimes(field, spots);
+    first.hp = 1;
+    if (skill === "twinstab") {
+      askCast(field, "me", skill, "charge", null);
+      run(field, 400);
+      askCast(field, "me", skill, "release", { x: 0, z: 1 });
+    } else askCast(field, "me", skill, "cast", null);
+    const events = run(field, 800);
+    return { first, others, hits: ofKind(events, "hit"), kills: ofKind(events, "kill") };
+  };
+
+  test.each([
+    ["mage", "twinclaw", { x: 0, z: 3 }, { x: 1.5, z: 3.5 }],
+    ["archer", "doubleshot", { x: 0, z: 4 }, { x: -2, z: 4.5 }],
+    ["rogue", "twinstab", { x: 0, z: 2.5 }, { x: 0.8, z: 2.9 }],
+  ] as const)("%s's %s: the second hit lands on the neighbour in reach", (job, skill, target, neighbour) => {
+    const { first, others, hits, kills } = twinRun(job, skill, [target, neighbour]);
+    expect(kills.map((k) => k.monster)).toEqual([first.id]);
+    expect(hits.map((h) => [h.monster, h.skill])).toEqual([[first.id, skill], [others[0].id, skill]]);
+    expect(others[0].hp).toBeLessThan(2000);
+    if (skill !== "twinstab") expect(hits[1].from).toEqual({ x: 0, z: 0 });
+  });
+
+  test.each([
+    ["mage", "twinclaw", { x: 0, z: 3 }, { x: 0, z: 7 }],
+    ["archer", "doubleshot", { x: 0, z: 4 }, { x: 0, z: 8 }],
+    ["rogue", "twinstab", { x: 0, z: 2.5 }, { x: 0, z: 5 }],
+    ["rogue", "twinstab", { x: 0, z: 2.5 }, { x: 1, z: 1 }],
+  ] as const)("%s's %s: a neighbour out of reach or behind the blade is left alone", (job, skill, target, neighbour) => {
+    const { first, others, hits } = twinRun(job, skill, [target, neighbour]);
+    expect(hits.map((h) => h.monster)).toEqual([first.id]);
+    expect(others[0].hp).toBe(2000);
+  });
+
+  test.each([
+    ["mage", "twinclaw", { x: 0, z: 3 }],
+    ["archer", "doubleshot", { x: 0, z: 4 }],
+    ["rogue", "twinstab", { x: 0, z: 2.5 }],
+  ] as const)("%s's %s: with no neighbour the second hit lands nothing", (job, skill, target) => {
+    const { first, hits, kills } = twinRun(job, skill, [target]);
+    expect(kills.map((k) => k.monster)).toEqual([first.id]);
+    expect(hits.map((h) => h.monster)).toEqual([first.id]);
+  });
+});
+
 describe("Rogue skills", () => {
   test("Twin Stab charges briefly, lunges to the first monster and stabs it twice", () => {
     const field = classed("rogue", [{ id: "twinstab", level: 1 }]);

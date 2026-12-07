@@ -1661,6 +1661,9 @@ export const spawning = (field: Pick<Field, "now">, m: Pick<Monster, "bornAt">) 
 
 const lockedTarget = (field: Field, f: Fighter) => (f.lockedOn === null ? undefined : field.monsters.find((m) => m.id === f.lockedOn));
 
+export const headingToLock = (lock: (Spot & { aloftSince?: number | null }) | undefined, from: Spot, now: number): number | null =>
+  lock && !outOfReach(lock, now) && Math.hypot(lock.x - from.x, lock.z - from.z) > 1e-3 ? Math.atan2(lock.x - from.x, lock.z - from.z) : null;
+
 const faceLock = (field: Field, f: Fighter) => {
   const target = lockedTarget(field, f);
   if (!target || Math.hypot(target.x - f.x, target.z - f.z) > LOCK_RANGE) {
@@ -1668,10 +1671,10 @@ const faceLock = (field: Field, f: Fighter) => {
     return;
   }
   if (f.cast && castHoldsFacing(f.cast.skill)) return;
-  if (Math.hypot(target.x - f.x, target.z - f.z) > 1e-6) {
-    f.heading = Math.atan2(target.x - f.x, target.z - f.z);
-    if (f.swingAt !== null) f.facingHold = f.heading;
-  }
+  const heading = headingToLock(target, f, field.now);
+  if (heading === null) return;
+  f.heading = heading;
+  if (f.swingAt !== null) f.facingHold = heading;
 };
 
 const releaseFacingHold = (f: Fighter) => {
@@ -2024,6 +2027,18 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
   strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, jobSkillRow(skill).knockback ?? HIT_KNOCKBACK, HIT_STOP_MS), events, skill, crit, f, field.now - ledRewind(f));
 };
 
+const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "doubleshot" | "twinstab"): Monster | undefined => {
+  if (cast.target === undefined || cast.target === null) return undefined;
+  const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
+  const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : { x: f.x, z: f.z };
+  const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level);
+  const nearby = skill === "twinstab" ? arcTargets(field.now, { ...from, heading: cast.heading }, seen, reach) : seen;
+  const next = rangedTarget(field.now, { ...from, lockedOn: f.lockedOn }, nearby, reach);
+  if (!next) return undefined;
+  cast.target = next.id;
+  return next.real;
+};
+
 const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: FieldEvent[]) => {
   if (!isJobSkillId(cast.skill)) return;
   const skill = cast.skill;
@@ -2035,7 +2050,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
       landLineShot(field, f, cast, skill, prefix, events);
       return;
     }
-    const target = field.monsters.find((m) => m.id === cast.target);
+    const target = field.monsters.find((m) => m.id === cast.target) ?? (skill === "rollshot" ? undefined : followUpTarget(field, f, cast, skill));
     const flownOff = target !== undefined && outOfReachThen(field, target, field.now - ledRewind(f));
     if (flownOff && (skill === "doubleshot" || skill === "rollshot")) {
       landLineShot(field, f, cast, skill, prefix, events);

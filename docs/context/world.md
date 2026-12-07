@@ -431,15 +431,18 @@ lands, but without the usual stun or push, and one whose rewound time falls
 after takeoff misses even if you started it a moment earlier. A skill that hits
 more than once (Twin Claw, Double Shot, Roll Shot, Twin Stab) keeps the target
 it picked when cast, but checks each hit at that hit's own rewound time, so a
-later hit passes over a hawk that took off after the first. A Double Shot or
+later hit passes over a hawk that took off after the first. If the target has
+died by a later hit of Twin Claw, Double Shot or Twin Stab, that hit goes to
+another monster in the skill's reach (Twin Stab: on the blade's side of where
+the lunge ends), or lands nothing if there's none. A Double Shot or
 Roll Shot arrow whose target took off flies on along its line instead and hits
 the first monster in reach on it, picked at that arrow's rewound time; a shot
 cast with no target picks along its line the same way.
 Arrow Rain picks its targets as each volley lands, so a rain cast while the hawk is in the air can hit it with a later
-volley once it has landed inside the ring. On the phone, a lock on a hawk in the
-air doesn't turn you toward it, so with the stick at rest the phone aims where you
-already face; the room still turns your fighter toward the hawk it is locked on
-and sends that heading in its snapshots.
+volley once it has landed inside the ring. A lock on a hawk in the air doesn't
+turn you toward it, on the phone or in the room (both use `headingToLock`), so
+with the stick at rest you aim where you already face; the lock turns you again
+once the hawk has landed.
 After a dive that lands it sits on the ground for 3 s, in reach, then takes off
 again if whoever it chases is still standing. A dive cut short because its
 target fell has no such window: the hawk comes down where it is and takes off
