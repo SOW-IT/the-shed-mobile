@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.22] - 2026-12-08
+
+### Fixed
+- **Verify: five checks that failed for reasons outside the app.** The Plains portal check walks back onto the portal when a monster's hit knocks the fighter off; the iOS Arcade and sideways-game checks tap once more when a tap mid-turn opened nothing; the Chapel check goes back to the Garden when an earlier check left the admin in the backyard; and the person card check brings someone into the app itself rather than relying on the seed's two-and-a-half-minute window.
+
 ## [2.17.21] - 2026-12-08
 
 ### Fixed
