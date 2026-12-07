@@ -1387,6 +1387,8 @@ export const knockScale = (fighterLevel: number, kind: MonsterKind, damage: numb
 
 export const scaledPush = (push: Push, by: number): Push => ({ ...push, speed: push.speed * by, left: push.left * by });
 
+export const hitPush = (aimed: Push, fighterLevel: number, kind: MonsterKind, damage: number) => scaledPush(aimed, knockScale(fighterLevel, kind, damage));
+
 export const slideStep = (at: Spot, push: Push, dt: number, map: PlainsMap): { at: Spot; push: Push | null } => {
   const waited = Math.min(push.wait, dt * 1000);
   const moving = dt - waited / 1000;
@@ -1558,7 +1560,7 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
 
 const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot) => {
   const spec = MONSTERS[target.kind];
-  const push = scaledPush(aimed, knockScale(f.level, target.kind, damage));
+  const push = hitPush(aimed, f.level, target.kind, damage);
   const boss = isBossKind(target.kind);
   const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target);
   target.hp -= damage;

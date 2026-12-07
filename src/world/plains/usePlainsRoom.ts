@@ -15,12 +15,12 @@ import {
   dashPush,
   HEAVY_MS,
   hitAtMs,
+  hitPush,
   HIT_KNOCKBACK,
   HIT_STOP_MS,
   jobMotion,
   KNOCKBACK,
   knockFor,
-  knockScale,
   lungeMs,
   lungePush,
   maxHp,
@@ -29,7 +29,6 @@ import {
   pushEnd,
   PIERCE_MS,
   rainSpot,
-  scaledPush,
   skillAim,
   stickPushed,
   portalAt,
@@ -301,7 +300,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const land = (monster: number, damage: number, aimed?: Push) => {
         if (stale) return;
         const target = lastShown.get(monster);
-        const push = aimed && target ? scaledPush(aimed, knockScale(myLevel, target.kind, damage)) : aimed;
+        const push = aimed && target ? hitPush(aimed, myLevel, target.kind, damage) : aimed;
         if (target && aimFrom && !holdsGround(target)) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
       };
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });

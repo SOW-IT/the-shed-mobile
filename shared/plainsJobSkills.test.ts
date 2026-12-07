@@ -742,7 +742,7 @@ describe("class damage and reach", () => {
   test.each([
     ["mage", [1.206, 1.275, 1.396]],
     ["archer", [1.142, 1.256, 1.46]],
-  ] as const)("the %s's slower attacks hit harder, for 10 to 15%% less damage a second than before at ranks 1, 5 and 10 (Daniel, 7 Dec: \"maybe a bit weaker\")", (job, before) => {
+  ] as const)("the %s's slower attacks hit harder, for 8 to 16%% less damage a second than before at ranks 1, 5 and 10 (Daniel, 7 Dec: \"maybe a bit weaker\")", (job, before) => {
     [1, 5, 10].forEach((rank, n) => {
       expect(sustainedDps(job, rank)).toBeLessThan(before[n] * 0.92);
       expect(sustainedDps(job, rank)).toBeGreaterThan(before[n] * 0.84);

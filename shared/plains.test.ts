@@ -87,6 +87,7 @@ import {
   HIT_STOP_MS,
   HIT_KNOCKBACK,
   knockFor,
+  hitPush,
   knockScale,
   scaledPush,
   MAX_LEAD_MS,
@@ -1662,7 +1663,7 @@ describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
     const snail = only(field, { x: 0, z: 0.8 });
     me.input.attack = true;
     const [hit] = ofKind(run(field, HIT_AT_MS + STEP_MS), "hit");
-    const predicted = scaledPush(knockFor({ x: me.x, z: me.z }, { x: 0, z: 0.8 }, me.heading, HIT_KNOCKBACK, HIT_STOP_MS), knockScale(me.level, "green-snail", hit.damage));
+    const predicted = hitPush(knockFor({ x: me.x, z: me.z }, { x: 0, z: 0.8 }, me.heading, HIT_KNOCKBACK, HIT_STOP_MS), me.level, "green-snail", hit.damage);
     expect(snail.push?.left).toBeCloseTo(predicted.left, 9);
     expect(snail.push?.speed).toBeCloseTo(predicted.speed, 9);
   });
