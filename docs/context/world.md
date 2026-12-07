@@ -424,8 +424,16 @@ what it does and its rank-1 numbers. One preview plays at a time; Reduce Motion
 shows still frames.
 
 **Class weapon**:
-A weapon only one job can equip, drawn in the hand by its kind: bow, dagger,
-greatsword or staff.
+A weapon only one job can buy and equip, drawn in the hand by its kind: bow,
+dagger, greatsword or staff. A beginner can buy none. One already owned by
+someone of another job (bought before 7 Dec 2026, or kept after a class reset)
+stays in their Bag and can be sold, but not equipped.
+
+**Class advancement notice**:
+The card a beginner sees from Lv. 10 until they accept a Class quest: above
+the HP bar in the fields ("go back to the Garden"), and above the chat bar in
+the Garden and the Café. It names each class's trainer, by place.
+_Avoid_: job notice, banner (that's the Giant Snail's)
 
 **Milestone**:
 A lasting change to someone's progress in the fields: EXP gained, a level, a

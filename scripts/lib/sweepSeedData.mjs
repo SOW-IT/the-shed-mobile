@@ -238,8 +238,8 @@ const plainsRows = (now) => [
   plainsRow(person(CREEP_ARCHER).email, now, { kills: 10 * CREEP_ARCHER, job: "archer", classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(BEACH_PERSON).email, now, { kills: 10 * BEACH_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
-  plainsRow(person(CLASS_NOTICE_PERSON).email, now, { level: 10, kills: 300, ...FIGHTER_GEAR[2] }),
-  plainsRow(person(CLASS_QUESTED_PERSON).email, now, { level: 10, kills: 300, ...FIGHTER_GEAR[2], classQuest: { accepted: { archer: now - DAY } } }),
+  plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
+  plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.
