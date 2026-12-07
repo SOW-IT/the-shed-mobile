@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { BUCKETS } from "../../shared/world";
-import { arrivedAt, retryTripIn, sceneFor, TRIP_RETRY_WITHIN_MS, walkAfterTrip, type Here } from "./trip";
+import { arrivedAt, FADE_OUT_MS, retryTripIn, sceneFor, TRIP_GIVE_UP_MS, TRIP_RETRY_WITHIN_MS, walkAfterTrip, type Here } from "./trip";
 
 const here = (over: Partial<Here> = {}): Here => ({ place: "garden", status: "in", hasMe: true, homeLoading: false, plainsReady: false, ...over });
 
@@ -18,6 +18,11 @@ describe("a trip between areas", () => {
     expect(retryTripIn(refill, TRIP_RETRY_WITHIN_MS - refill)).not.toBeNull();
     expect(retryTripIn(refill, TRIP_RETRY_WITHIN_MS - refill + 1)).toBeNull();
     expect(TRIP_RETRY_WITHIN_MS).toBeGreaterThanOrEqual(2 * refill);
+  });
+
+  test("a trip that never hears back gives the screen back after a bounded wait, longer than any retry", () => {
+    expect(TRIP_GIVE_UP_MS).toBeGreaterThan(FADE_OUT_MS + TRIP_RETRY_WITHIN_MS + BUCKETS.act.refillMs);
+    expect(TRIP_GIVE_UP_MS).toBeLessThanOrEqual(20_000);
   });
 
   test("the next area fades in only once it can be drawn", () => {

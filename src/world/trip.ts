@@ -5,6 +5,7 @@ export const FADE_OUT_MS = 260;
 export const FADE_IN_MS = 340;
 export const ARRIVE_WAIT_MS = 6000;
 export const TRIP_RETRY_WITHIN_MS = 9000;
+export const TRIP_GIVE_UP_MS = 15_000;
 const RETRY_PAD_MS = 150;
 
 type Scene = "plains" | "garden" | "between";

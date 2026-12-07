@@ -39,7 +39,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyboardLift } from "@/hooks/keyboardOverlap";
 import { useKeyboardHeight } from "@/hooks/useKeyboardInset";
 import { announce } from "./announce";
-import { ARRIVE_WAIT_MS, arrivedAt, FADE_IN_MS, FADE_OUT_MS, sceneFor } from "./trip";
+import { ARRIVE_WAIT_MS, arrivedAt, FADE_IN_MS, FADE_OUT_MS, sceneFor, TRIP_GIVE_UP_MS } from "./trip";
 import { APPROACH_MS, approachStep } from "./approach";
 import { CharacterEditor } from "./CharacterEditor";
 import { Garden, type GardenFarm, type GardenYard } from "./Garden";
@@ -922,6 +922,7 @@ export const WorldScreen = ({
     }
     tripping.current = true;
     setArriving(null);
+    setPlainsDrawn(null);
     setCameByTeleport(teleport);
     setPerson(null);
     setPlotTrip(null);
@@ -949,9 +950,20 @@ export const WorldScreen = ({
     setChosenItem(null);
     setDraft(null);
     setWatching(null);
+    let settled = false;
+    const giveUp = setTimeout(() => {
+      settled = true;
+      tripping.current = false;
+      lighten();
+      setNote("Couldn't get there. Check your connection and try again.");
+      onFailed?.();
+    }, TRIP_GIVE_UP_MS);
     void darken()
       .then(() => live.current.world.travel(to, { invite, door, teleport }))
       .then((problem) => {
+        clearTimeout(giveUp);
+        if (settled) return;
+        settled = true;
         tripping.current = false;
         if (problem) {
           lighten();
