@@ -1,21 +1,47 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useRef, useState } from "react";
-import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
+import { Image, type ImageSourcePropType, type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
-import { garden, hud, plains as colours } from "../palette";
+import { domNode } from "@/lib/webOnly";
+import { garden, hud, mapArt, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
-import { HEIGHT, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, SPOTS, WIDTH } from "./worldMapLayout";
+import {
+  type Camera,
+  canZoom,
+  COMPACT_LABEL_SIZE,
+  detailAt,
+  DOT,
+  DRAG_TAP_GRACE_MS,
+  fitCamera,
+  HERE_RING,
+  isFit,
+  markScale,
+  openingCamera,
+  panCamera,
+  pinchCamera,
+  REGION_TITLE_FONT,
+  REGION_TITLE_TALL,
+  regionTitleHalf,
+  regionTitleScale,
+  shortName,
+  stepCamera,
+  wheelCamera,
+  zoomRange,
+} from "./worldMapView";
+
+const WORLD_MAP_ART = require("../../../assets/images/plains/world-map.png") as ImageSourcePropType;
 
 type Place = MapPlace;
 type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
 
 const dotStyleOf = (id: Place) => (id === "garden" ? "garden" : (regionOf(id)?.ground ?? "field"));
 
-const spread = (at: { x: number; y: number }, stretch: number, zoom: number) => ({ x: at.x * stretch, y: at.y * zoom });
-const spots = (stretch: number, zoom: number): Spot[] => [
-  { id: "garden", title: "The Garden", level: null, ...spread(SPOTS.garden, stretch, zoom) },
-  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...spread(SPOTS[map], stretch, zoom) })),
+const spots = (): Spot[] => [
+  { id: "garden", title: "The Garden", level: null, ...SPOTS.garden },
+  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...SPOTS[map] })),
 ];
 
 const ATTACKED_NOTICE = "You're being attacked: you can't teleport right now";
@@ -38,35 +64,82 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const screen = useWindowDimensions();
   const [laidOut, setLaidOut] = useState<{ width: number; height: number } | null>(null);
   const room = laidOut ?? screen;
-  const zoom = worldMapZoom(room.height, HEIGHT);
-  const boardWidth = worldBoardWidth(room.width, WIDTH * zoom);
-  const boardHeight = HEIGHT * zoom;
-  const stretch = boardWidth / WIDTH;
-  const windowWidth = mapWindowWidth(room.width, boardWidth);
-  const windowHeight = mapWindowHeight(room.height, boardHeight);
+  const startScale = worldMapZoom(room.height, HEIGHT);
+  const window = { width: mapWindowWidth(room.width, worldBoardWidth(room.width, WIDTH * startScale)), height: mapWindowHeight(room.height, HEIGHT * startScale) };
+  const range = zoomRange(window, startScale);
+  const hereAt = here ? SPOTS[here] : null;
+  const frame = `${window.width}x${window.height}@${startScale}:${here ?? ""}`;
+  const [view, setView] = useState<{ frame: string; camera: Camera } | null>(null);
+  const camera = view?.frame === frame ? view.camera : openingCamera(startScale, hereAt, window);
+  const move = (next: Camera) => setView({ frame, camera: next });
   const measure = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLaidOut((was) => (was && was.width === width && was.height === height ? was : { width, height }));
   };
-  const sized = sizesFor(zoom);
-  const all = spots(stretch, zoom);
-  const byId = new Map(all.map((spot) => [spot.id, spot]));
-  const scroller = useRef<ScrollViewInstance>(null);
-  const upDown = useRef<ScrollViewInstance>(null);
-  // Opens on where you are: the board is wider than most screens.
-  const hereX = here ? SPOTS[here].x * stretch : 0;
-  const hereY = here ? SPOTS[here].y * zoom : 0;
-  useEffect(() => {
-    scroller.current?.scrollTo({ x: Math.max(0, Math.min(boardWidth - windowWidth, hereX - windowWidth / 2)), animated: false });
-  }, [hereX, windowWidth, boardWidth]);
-  useEffect(() => {
-    upDown.current?.scrollTo({ y: Math.max(0, Math.min(boardHeight - windowHeight, hereY - windowHeight / 2)), animated: false });
-  }, [hereY, windowHeight, boardHeight]);
+  const { scale } = camera;
+  const detail = detailAt(scale);
+  const sized = sizesFor(markScale(scale), regionTitleScale(scale));
+  const all = spots();
   const [asking, setAsking] = useState<Spot | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
+  const justDragged = useRef(false);
+  const gestureStart = useRef<{ camera: Camera; focal: { x: number; y: number } }>({ camera, focal: { x: 0, y: 0 } });
+  const live = useRef({ camera, window, range, frame });
+  useEffect(() => {
+    live.current = { camera, window, range, frame };
+  });
+  const board = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const node = domNode(board.current);
+    if (!node) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const box = node.getBoundingClientRect();
+      const now = live.current;
+      setView({ frame: now.frame, camera: wheelCamera(now.camera, { deltaX: event.deltaX, deltaY: event.deltaY, zoom: event.ctrlKey, at: { x: event.clientX - box.left, y: event.clientY - box.top } }, now.window, now.range) });
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, []);
+  /* eslint-disable react-hooks/refs -- the gestures read the refs only when a touch arrives, never while rendering */
+  const gestures = useMemo(() => {
+    const settle = () => {
+      justDragged.current = true;
+      setTimeout(() => {
+        justDragged.current = false;
+      }, DRAG_TAP_GRACE_MS);
+    };
+    const pan = Gesture.Pan()
+      .runOnJS(true)
+      .maxPointers(1)
+      .minDistance(6)
+      .onStart(() => {
+        gestureStart.current = { camera: live.current.camera, focal: { x: 0, y: 0 } };
+      })
+      .onUpdate((event) => {
+        const now = live.current;
+        setView({ frame: now.frame, camera: panCamera(gestureStart.current.camera, event.translationX, event.translationY, now.window) });
+      })
+      .onEnd(settle);
+    const pinch = Gesture.Pinch()
+      .runOnJS(true)
+      .onStart((event) => {
+        gestureStart.current = { camera: live.current.camera, focal: { x: event.focalX, y: event.focalY } };
+      })
+      .onUpdate((event) => {
+        const now = live.current;
+        const start = gestureStart.current;
+        setView({ frame: now.frame, camera: pinchCamera(start.camera, event.scale, start.focal, { x: event.focalX, y: event.focalY }, now.window, now.range) });
+      })
+      .onEnd(settle);
+    return Gesture.Simultaneous(pinch, pan);
+  }, []);
+  /* eslint-enable react-hooks/refs */
+  const zoom = (direction: 1 | -1) => move(stepCamera(camera, direction, hereAt, window, range));
   const locked = (id: Spot["id"]) => teleport?.level != null && id !== "garden" && tooLowFor(teleport.level, id);
   const pick = (spot: Spot) => {
+    if (justDragged.current) return;
     if (!teleport || spot.id === here || going) return;
     if (spot.id !== "garden" && teleport.level === null) return;
     if (spot.id !== "garden" && locked(spot.id)) {
@@ -92,6 +165,8 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
       else setNotice(how === "attacked" ? ATTACKED_NOTICE : how === "level" && asking.id !== "garden" ? tooLowNotice(asking.id) : "That didn't work. Try again.");
     });
   };
+  const fit = fitCamera(window, range);
+  const fitted = isFit(camera, window, range);
   return (
     <View style={styles.scrim} testID="world-map" onLayout={measure}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
@@ -104,78 +179,77 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
         </View>
-        <ScrollView ref={upDown} style={[styles.board, { width: windowWidth, height: windowHeight }]} contentContainerStyle={{ height: boardHeight }} nestedScrollEnabled showsVerticalScrollIndicator={false} testID="world-map-window">
-        <ScrollView ref={scroller} horizontal style={{ width: windowWidth, height: boardHeight }} contentContainerStyle={{ width: boardWidth, height: boardHeight }} nestedScrollEnabled showsHorizontalScrollIndicator={false} testID="world-map-board">
-          {REGIONS.map((region) =>
-            region.ground ? (
-              <View key={`ground-${region.title}`} style={[styles.ground, region.ground === "beach" ? styles.beachGround : styles.forestGround, { left: region.from * stretch, width: (region.to - region.from) * stretch, top: (region.top ?? 0) * zoom }]} />
-            ) : null,
-          )}
-          {REGIONS.map((region) => (
-            <Text key={region.title} style={[styles.fieldLabel, sized.fieldLabel, { left: regionTitleX(region) * stretch - sized.fieldLabel.width / 2, top: ((region.top ?? 0) + REGION_TITLE_DROP) * zoom }]} numberOfLines={1}>
-              {region.title}
-            </Text>
-          ))}
-          {ROADS.map(([a, b]) => {
-            const from = byId.get(a);
-            const spot = byId.get(b);
-            if (!from || !spot) return null;
-            const dx = spot.x - from.x;
-            const dy = spot.y - from.y;
-            const length = Math.hypot(dx, dy);
-            return (
-              <View
-                key={`path-${a}-${b}`}
-                style={[styles.path, sized.path, { left: (from.x + spot.x) / 2 - length / 2, top: (from.y + spot.y) / 2 - sized.path.height / 2, width: length, transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }]}
-              />
-            );
-          })}
-          {all.map((spot) => {
-            const mine = spot.id === here;
-            const need = spot.id !== "garden" && locked(spot.id) ? levelToEnter(spot.id) : null;
-            const shut = need !== null;
-            const people = peopleOn(counts, spot.id);
-            return (
-              <Pressable
-                key={spot.id}
-                style={[styles.spotWrap, sized.spotWrap, { left: spot.x - sized.spotWrap.width / 2, top: spot.y - sized.dot.height / 2 }]}
-                accessibilityRole={teleport && !mine ? "button" : undefined}
-                accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${people ? `, ${people} here` : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
-                accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
-                disabled={!teleport || mine}
-                onPress={() => pick(spot)}
-                testID={`world-map-spot-${spot.id}`}
-              >
-                {mine ? (
-                  <View style={[styles.here, sized.here]}>
-                    <Ionicons name="location" size={12 * zoom} color={hud.onAccent} />
-                    <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
-                  </View>
-                ) : null}
-                <View style={[styles.dot, sized.dot, DOT_STYLES[dotStyleOf(spot.id)], mine ? styles.mineDot : null]}>
-                  {people ? (
-                    <View style={[styles.count, sized.count]} aria-hidden testID={`world-map-count-${spot.id}`}>
-                      <Ionicons name="person" size={9 * zoom} color={garden.ink} />
-                      <Text style={[styles.countText, sized.countText]}>{people}</Text>
-                    </View>
-                  ) : null}
+        <GestureDetector gesture={gestures} touchAction="none">
+          <View ref={board} style={[styles.board, { width: window.width, height: window.height }]} testID="world-map-window">
+            <View style={[styles.world, { left: camera.x, top: camera.y, width: WIDTH * scale, height: HEIGHT * scale }]} testID="world-map-board">
+              <Image source={WORLD_MAP_ART} style={styles.art} resizeMode="stretch" accessibilityIgnoresInvertColors />
+              {REGIONS.map((region) => (
+                <View key={region.title} pointerEvents="none" style={[styles.fieldLabelWrap, sized.fieldLabelWrap, { width: 2 * regionTitleHalf(region.title) * sized.titleM, left: regionTitleX(region) * scale - regionTitleHalf(region.title) * sized.titleM, top: ((region.top ?? 0) + REGION_TITLE_DROP) * scale }]}>
+                  <Text style={[styles.fieldLabel, sized.fieldLabel]}>
+                    {region.title}
+                  </Text>
                 </View>
-                <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
-                  {spot.title}
-                </Text>
-                {spot.level ? (
-                  <View style={styles.levelRow}>
-                    {shut ? <Ionicons name="lock-closed" size={10 * zoom} color={colours.tooLow} /> : null}
-                    <Text style={[styles.level, sized.level, shut ? styles.levelLocked : null]} testID={shut ? `world-map-locked-${spot.id}` : undefined}>
-                      {spot.level}
+              ))}
+              {all.map((spot) => {
+                const mine = spot.id === here;
+                const need = spot.id !== "garden" && locked(spot.id) ? levelToEnter(spot.id) : null;
+                const shut = need !== null;
+                const people = peopleOn(counts, spot.id);
+                return (
+                  <Pressable
+                    key={spot.id}
+                    style={[styles.spotWrap, sized.spotWrap, { left: spot.x * scale - sized.spotWrap.width / 2, top: spot.y * scale - sized.dot.height / 2 }]}
+                    accessibilityRole={teleport && !mine ? "button" : undefined}
+                    accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${people ? `, ${people} here` : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
+                    accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
+                    disabled={!teleport || mine}
+                    onPress={() => pick(spot)}
+                    testID={`world-map-spot-${spot.id}`}
+                  >
+                    {mine && detail === "full" ? (
+                      <View style={[styles.here, sized.here]} testID="world-map-here">
+                        <Ionicons name="location" size={sized.hereIcon} color={hud.onAccent} />
+                        <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
+                      </View>
+                    ) : null}
+                    {mine && detail === "compact" ? <View style={[styles.hereRing, sized.hereRing]} testID="world-map-here" /> : null}
+                    <View style={[styles.dot, sized.dot, DOT_STYLES[dotStyleOf(spot.id)], mine ? styles.mineDot : null]}>
+                      {shut && detail === "compact" ? <Ionicons name="lock-closed" size={sized.lockIcon} color={colours.tooLow} testID={`world-map-locked-${spot.id}`} /> : null}
+                      {people ? (
+                        <View style={[styles.count, sized.count]} aria-hidden testID={`world-map-count-${spot.id}`}>
+                          {detail === "full" ? <Ionicons name="person" size={sized.countIcon} color={garden.ink} /> : null}
+                          <Text style={[styles.countText, sized.countText]}>{people}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
+                      {detail === "full" ? spot.title : shortName(spot.title)}
                     </Text>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        </ScrollView>
+                    {spot.level && detail === "full" ? (
+                      <View style={styles.levelRow}>
+                        {shut ? <Ionicons name="lock-closed" size={sized.lockIcon} color={colours.tooLow} /> : null}
+                        <Text style={[styles.level, sized.level, shut ? styles.levelLocked : null]} testID={shut ? `world-map-locked-${spot.id}` : undefined}>
+                          {spot.level}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={styles.zoomBar}>
+              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, 1, range)} disabled={!canZoom(camera, 1, range)} accessibilityRole="button" accessibilityLabel="Zoom in" onPress={() => zoom(1)} testID="world-map-zoom-in">
+                <Ionicons name="add" size={20} color={garden.ink} />
+              </TapBox>
+              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, -1, range)} disabled={!canZoom(camera, -1, range)} accessibilityRole="button" accessibilityLabel="Zoom out" onPress={() => zoom(-1)} testID="world-map-zoom-out">
+                <Ionicons name="remove" size={20} color={garden.ink} />
+              </TapBox>
+              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={fitted} disabled={fitted} accessibilityRole="button" accessibilityLabel="Show the whole map" onPress={() => move(fit)} testID="world-map-fit">
+                <Ionicons name="scan-outline" size={18} color={garden.ink} />
+              </TapBox>
+            </View>
+          </View>
+        </GestureDetector>
         {notice ? (
           <Text style={styles.notice} accessibilityRole="alert" testID="world-map-notice">
             {notice}
@@ -201,17 +275,24 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   );
 };
 
-const sizesFor = (zoom: number) => ({
-  dot: { width: 28 * zoom, height: 28 * zoom, borderRadius: 14 * zoom },
-  spotWrap: { width: 120 * zoom },
-  spotTitle: { fontSize: 12 * zoom, marginTop: 4 * zoom },
-  level: { fontSize: 11 * zoom },
-  fieldLabel: { width: 100 * zoom, fontSize: 10 * zoom },
-  here: { top: -26 * zoom, paddingHorizontal: 8 * zoom },
-  hereText: { fontSize: 10 * zoom },
-  path: { height: 4 * zoom, borderRadius: 2 * zoom },
-  count: { right: -16 * zoom, top: -4 * zoom, paddingHorizontal: 4 * zoom },
-  countText: { fontSize: 10 * zoom },
+const readable = (px: number) => Math.max(COMPACT_LABEL_SIZE, px);
+
+const sizesFor = (m: number, titleM: number) => ({
+  dot: { width: DOT * m, height: DOT * m, borderRadius: (DOT / 2) * m },
+  spotWrap: { width: 120 * m },
+  spotTitle: { fontSize: readable(12 * m), marginTop: 4 * m },
+  level: { fontSize: readable(11 * m) },
+  titleM,
+  fieldLabelWrap: { height: REGION_TITLE_TALL * titleM, borderRadius: (REGION_TITLE_TALL / 2) * titleM },
+  fieldLabel: { fontSize: REGION_TITLE_FONT * titleM, letterSpacing: 0.6 * titleM },
+  here: { top: -26 * m, paddingHorizontal: 8 * m },
+  hereIcon: 12 * m,
+  hereText: { fontSize: readable(10 * m) },
+  hereRing: { top: -HERE_RING, width: (DOT + 2 * HERE_RING) * m, height: (DOT + 2 * HERE_RING) * m, borderRadius: (DOT / 2 + HERE_RING) * m },
+  count: { left: -16 * m, top: -4 * m, paddingHorizontal: 4 * m },
+  countIcon: 9 * m,
+  countText: { fontSize: readable(10 * m) },
+  lockIcon: 10 * m,
 });
 
 const styles = StyleSheet.create({
@@ -221,30 +302,33 @@ const styles = StyleSheet.create({
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
   close: { marginRight: -10, marginTop: -8, marginBottom: -8 },
   closeIcon: { alignItems: "center", justifyContent: "center" },
-  board: { borderRadius: 14, backgroundColor: colours.mapGround, overflow: "hidden", height: HEIGHT, flexGrow: 0 },
-  path: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.mapPath, borderWidth: 1, borderColor: colours.mapEdge },
-  spotWrap: { position: "absolute", width: 120, alignItems: "center" },
-  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: garden.ink },
+  board: { borderRadius: 14, backgroundColor: mapArt.sea, overflow: "hidden", flexGrow: 0 },
+  world: { position: "absolute" },
+  art: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
+  spotWrap: { position: "absolute", alignItems: "center" },
+  dot: { borderWidth: 2, borderColor: garden.ink, alignItems: "center", justifyContent: "center" },
   gardenDot: { backgroundColor: colours.gardenSpot },
   fieldDot: { backgroundColor: colours.fieldSpot },
   forestDot: { backgroundColor: colours.forestSpot },
-  ground: { position: "absolute", bottom: 0 },
-  forestGround: { backgroundColor: colours.forestGround },
-  beachGround: { backgroundColor: colours.beachGround },
   beachDot: { backgroundColor: colours.beachSpot },
-  fieldLabel: { position: "absolute", width: 100, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.6, textTransform: "uppercase" },
+  fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center", backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
+  fieldLabel: { textAlign: "center", color: garden.ink, fontWeight: "800", textTransform: "uppercase", flexShrink: 0 },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
-  count: { position: "absolute", right: -16, top: -4, flexDirection: "row", alignItems: "center", gap: 1, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 999, borderWidth: 1.5, borderColor: garden.ink, backgroundColor: hud.card },
-  countText: { color: garden.ink, fontSize: 10, fontWeight: "800" },
-  spotTitle: { marginTop: 4, color: garden.ink, fontSize: 12, fontWeight: "800" },
-  level: { color: garden.ink, fontSize: 11, opacity: 0.75 },
-  here: { position: "absolute", top: -26, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
-  hereText: { color: hud.onAccent, fontSize: 10, fontWeight: "800" },
+  hereRing: { position: "absolute", borderWidth: 3, borderColor: hud.accent },
+  count: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 1, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 999, borderWidth: 1.5, borderColor: garden.ink, backgroundColor: hud.card },
+  countText: { color: garden.ink, fontWeight: "800" },
+  spotTitle: { color: garden.ink, fontWeight: "800", textShadowColor: mapArt.halo, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  level: { color: garden.ink, fontWeight: "700", textShadowColor: mapArt.halo, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  here: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
+  hereText: { color: hud.onAccent, fontWeight: "800" },
   notice: { color: colours.tooLow, fontSize: 13, fontWeight: "700", textAlign: "center" },
   askScrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
   ask: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8, minWidth: 260, alignItems: "center" },
   levelRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  levelLocked: { color: colours.tooLow, opacity: 1, fontWeight: "800" },
+  levelLocked: { color: colours.tooLow, fontWeight: "800" },
+  zoomBar: { position: "absolute", right: 2, bottom: 2 },
+  zoomBox: { minWidth: 44, minHeight: 40 },
+  zoomButton: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.card, borderWidth: 1.5, borderColor: garden.ink },
   askRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   askButton: { minHeight: 44, minWidth: 100, paddingHorizontal: 20, borderRadius: 22, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center" },
   askNo: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },

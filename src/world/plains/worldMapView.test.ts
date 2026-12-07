@@ -1,0 +1,202 @@
+import { describe, expect, test } from "vitest";
+import { PLAINS } from "../../../shared/plains";
+import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionTitleX, SPOTS, WIDTH } from "./worldMapLayout";
+import {
+  type Box,
+  canZoom,
+  clampCamera,
+  COMPACT_BELOW,
+  COMPACT_LABEL_SIZE,
+  COMPACT_MARK,
+  detailAt,
+  fitCamera,
+  fitScale,
+  isFit,
+  markScale,
+  MAX_SCALE,
+  MIN_SCALE,
+  onScreen,
+  openingCamera,
+  panCamera,
+  pinchCamera,
+  revealHere,
+  regionTitleBox,
+  shortName,
+  spotBoxes,
+  stepCamera,
+  wheelCamera,
+  ZOOM_STEP,
+  zoomAt,
+  zoomRange,
+} from "./worldMapView";
+
+const PHONE = { width: 619, height: 267 };
+const TABLET = { width: 852, height: 389 };
+const places = Object.keys(SPOTS) as MapPlace[];
+const titleOf = (place: MapPlace) => (place === "garden" ? "The Garden" : PLAINS[place].title);
+const TOUCH = 0.5;
+const apart = (a: Box, b: Box) => a.right <= b.left + TOUCH || b.right <= a.left + TOUCH || a.bottom <= b.top + TOUCH || b.bottom <= a.top + TOUCH;
+const at = (b: Box, point: { x: number; y: number }): Box => ({ left: b.left + point.x, right: b.right + point.x, top: b.top + point.y, bottom: b.bottom + point.y });
+const scales = Array.from({ length: 40 }, (_, i) => MIN_SCALE + ((MAX_SCALE - MIN_SCALE) * i) / 39);
+
+describe("the World map's camera", () => {
+  test("opens at the given scale centred on where you are, and never leaves the board's edge inside the window", () => {
+    const camera = openingCamera(1.5, SPOTS.plains3, PHONE);
+    expect(camera.scale).toBe(1.5);
+    expect(onScreen(camera, SPOTS.plains3).x).toBeCloseTo(PHONE.width / 2, 5);
+    expect(openingCamera(1.5, SPOTS.garden, PHONE).x).toBe(0);
+    expect(openingCamera(1.5, null, PHONE)).toEqual({ scale: 1.5, x: 0, y: 0 });
+    const far = openingCamera(1.5, { x: WIDTH, y: HEIGHT }, PHONE);
+    expect(far.x).toBe(PHONE.width - WIDTH * 1.5);
+    expect(far.y).toBe(PHONE.height - HEIGHT * 1.5);
+  });
+
+  test("a board smaller than the window sits in its middle, with sea round it", () => {
+    const small = clampCamera({ scale: 0.5, x: -300, y: 40 }, TABLET);
+    expect(small.x).toBe((TABLET.width - WIDTH * 0.5) / 2);
+    expect(small.y).toBe((TABLET.height - HEIGHT * 0.5) / 2);
+  });
+
+  test("zooming keeps the point under the fingers or pointer where it was", () => {
+    const range = zoomRange(PHONE, 1);
+    const start = openingCamera(1, SPOTS.plains3, PHONE);
+    const focal = onScreen(start, SPOTS.plains3);
+    const zoomed = zoomAt(start, 2, focal, PHONE, range);
+    expect(zoomed.scale).toBe(2);
+    expect(onScreen(zoomed, SPOTS.plains3).x).toBeCloseTo(focal.x, 5);
+    expect(onScreen(zoomed, SPOTS.plains3).y).toBeCloseTo(focal.y, 5);
+  });
+
+  test("a pinch follows its fingers as they move, from where it started", () => {
+    const range = zoomRange(PHONE, 1);
+    const start = openingCamera(1.5, SPOTS.plains2, PHONE);
+    const startFocal = onScreen(start, SPOTS.plains2);
+    const moved = { x: startFocal.x + 20, y: startFocal.y - 10 };
+    const pinched = pinchCamera(start, 1.2, startFocal, moved, PHONE, range);
+    expect(pinched.scale).toBeCloseTo(1.8, 5);
+    expect(onScreen(pinched, SPOTS.plains2).x).toBeCloseTo(moved.x, 5);
+    expect(onScreen(pinched, SPOTS.plains2).y).toBeCloseTo(moved.y, 5);
+  });
+
+  test("zoom stays between the whole board fitting the window and the most zoom, and never below today's framing's own floor", () => {
+    const range = zoomRange(PHONE, 1);
+    expect(range.least).toBeCloseTo(fitScale(PHONE), 5);
+    expect(range.least).toBeLessThan(1);
+    expect(range.most).toBe(MAX_SCALE);
+    const start = openingCamera(1, SPOTS.garden, PHONE);
+    expect(zoomAt(start, 99, { x: 0, y: 0 }, PHONE, range).scale).toBe(MAX_SCALE);
+    expect(zoomAt(start, 0.01, { x: 0, y: 0 }, PHONE, range).scale).toBe(range.least);
+    expect(fitScale({ width: 100, height: 100 })).toBe(MIN_SCALE);
+    expect(zoomRange({ width: 3000, height: 3000 }, 1.4)).toEqual({ least: 1.4, most: 2.8 });
+  });
+
+  test("fit all shows the whole board inside the window", () => {
+    const range = zoomRange(PHONE, 1);
+    const fit = fitCamera(PHONE, range);
+    expect(fit.x).toBeGreaterThanOrEqual(0);
+    expect(fit.y).toBeGreaterThanOrEqual(0);
+    expect(fit.x + WIDTH * fit.scale).toBeLessThanOrEqual(PHONE.width + 1e-9);
+    expect(fit.y + HEIGHT * fit.scale).toBeLessThanOrEqual(PHONE.height + 1e-9);
+    expect(isFit(fit, PHONE, range)).toBe(true);
+    expect(isFit(openingCamera(1.5, null, PHONE), PHONE, range)).toBe(false);
+  });
+
+  test("the buttons step by a set factor, round where you are while you're in the window, and stop at the ends", () => {
+    const range = zoomRange(PHONE, 1);
+    const start = openingCamera(1, SPOTS.plains2, PHONE);
+    const mine = onScreen(start, SPOTS.plains2);
+    const closer = stepCamera(start, 1, SPOTS.plains2, PHONE, range);
+    expect(closer.scale).toBeCloseTo(ZOOM_STEP, 5);
+    expect(onScreen(closer, SPOTS.plains2).x).toBeCloseTo(mine.x, 5);
+    expect(onScreen(closer, SPOTS.plains2).y).toBeCloseTo(mine.y, 5);
+    const away = stepCamera(openingCamera(2, SPOTS.garden, PHONE), -1, SPOTS.forest3, PHONE, range);
+    expect(away.scale).toBeCloseTo(2 / ZOOM_STEP, 5);
+    let camera = start;
+    for (let i = 0; i < 10; i++) camera = stepCamera(camera, 1, null, PHONE, range);
+    expect(camera.scale).toBe(MAX_SCALE);
+    expect(canZoom(camera, 1, range)).toBe(false);
+    expect(canZoom(camera, -1, range)).toBe(true);
+    for (let i = 0; i < 10; i++) camera = stepCamera(camera, -1, null, PHONE, range);
+    expect(camera.scale).toBe(range.least);
+    expect(canZoom(camera, -1, range)).toBe(false);
+  });
+
+  test("zooming in with the buttons keeps your 'You are here' mark whole in the window, not only your dot", () => {
+    const range = zoomRange(PHONE, 1);
+    let camera = openingCamera(1, SPOTS.garden, PHONE);
+    for (let i = 0; i < 4; i++) {
+      camera = stepCamera(camera, 1, SPOTS.garden, PHONE, range);
+      const at = onScreen(camera, SPOTS.garden);
+      const tag = spotBoxes(camera.scale, "The Garden").here;
+      expect(at.x + tag.left, `step ${i}`).toBeGreaterThanOrEqual(0);
+      expect(at.y + tag.top, `step ${i}`).toBeGreaterThanOrEqual(0);
+      expect(at.x + tag.right, `step ${i}`).toBeLessThanOrEqual(PHONE.width);
+    }
+    const tucked = revealHere({ scale: 2, x: -60, y: 0 }, SPOTS.garden, PHONE);
+    expect(onScreen(tucked, SPOTS.garden).x + spotBoxes(2, "The Garden").here.left).toBeGreaterThanOrEqual(0);
+    const wide = { width: 40, height: 40 };
+    expect(revealHere({ scale: 2, x: -60, y: -20 }, SPOTS.garden, wide)).toEqual(clampCamera({ scale: 2, x: -60, y: -20 }, wide));
+  });
+
+  test("dragging pans, and stops at the board's edges", () => {
+    const start = openingCamera(1.5, SPOTS.plains2, PHONE);
+    const moved = panCamera(start, -30, 10, PHONE);
+    expect(moved.x).toBeCloseTo(start.x - 30, 5);
+    expect(panCamera(start, 5000, 5000, PHONE)).toMatchObject({ x: 0, y: 0 });
+  });
+
+  test("the wheel pans, and with ctrl (a trackpad pinch) zooms round the pointer", () => {
+    const range = zoomRange(PHONE, 1);
+    const start = openingCamera(1.5, SPOTS.plains2, PHONE);
+    expect(wheelCamera(start, { deltaX: 20, deltaY: 0, zoom: false, at: { x: 0, y: 0 } }, PHONE, range).x).toBeCloseTo(start.x - 20, 5);
+    const pointer = onScreen(start, SPOTS.plains2);
+    const zoomed = wheelCamera(start, { deltaX: 0, deltaY: -50, zoom: true, at: pointer }, PHONE, range);
+    expect(zoomed.scale).toBeGreaterThan(start.scale);
+    expect(onScreen(zoomed, SPOTS.plains2).x).toBeCloseTo(pointer.x, 5);
+  });
+});
+
+describe("the World map's marks as you zoom", () => {
+  test("they grow with the board, and keep a floor once zoomed out, where names shorten", () => {
+    expect(markScale(1)).toBe(1);
+    expect(markScale(1.2)).toBe(1.2);
+    expect(markScale(MAX_SCALE)).toBe(MAX_SCALE);
+    expect(detailAt(COMPACT_BELOW)).toBe("full");
+    expect(detailAt(COMPACT_BELOW - 0.01)).toBe("compact");
+    expect(markScale(MIN_SCALE)).toBe(COMPACT_MARK);
+    expect(COMPACT_LABEL_SIZE).toBeGreaterThanOrEqual(10);
+    expect(12 * COMPACT_BELOW).toBeGreaterThanOrEqual(10);
+    expect(shortName("The Plains 3")).toBe("3");
+    expect(shortName("The Garden")).toBe("Garden");
+  });
+
+  test("at every zoom, no spot's dot, badge, names or 'You are here' mark covers another spot's", () => {
+    for (const scale of scales) {
+      const camera = { scale, x: 0, y: 0 };
+      for (const a of places) {
+        const mine = spotBoxes(scale, titleOf(a));
+        const where = onScreen(camera, SPOTS[a]);
+        for (const b of places) {
+          if (a === b) continue;
+          const theirs = spotBoxes(scale, titleOf(b));
+          const there = onScreen(camera, SPOTS[b]);
+          for (const one of [mine.here, mine.badge, ...mine.labels]) for (const other of [theirs.dot, theirs.badge, ...theirs.labels]) expect(apart(at(one, where), at(other, there)), `${a} over ${b} at ${scale.toFixed(2)}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  test("at every zoom, no region's name covers a spot", () => {
+    for (const scale of scales) {
+      const camera = { scale, x: 0, y: 0 };
+      for (const region of REGIONS) {
+        const title = at(regionTitleBox(scale, region.title), onScreen(camera, { x: regionTitleX(region), y: (region.top ?? 0) + REGION_TITLE_DROP }));
+        for (const place of places) {
+          const boxes = spotBoxes(scale, titleOf(place));
+          const there = onScreen(camera, SPOTS[place]);
+          for (const one of [boxes.here, boxes.badge, boxes.dot, ...boxes.labels]) expect(apart(title, at(one, there)), `${region.title} over ${place} at ${scale.toFixed(2)}`).toBe(true);
+        }
+      }
+    }
+  });
+});
