@@ -300,19 +300,29 @@ describe("the hawk dives", () => {
     expect(m.push).toBeNull();
   });
 
-  test("aloft, a swing passes over it, and standing under it doesn't hurt", () => {
-    const m = monster("hawk", { x: 0, z: 0.9 }, "hitter", { aloftSince: START, nextMoveAt: START + 60_000 });
+  test("aloft, a swing hits it and stuns it in the air without pushing it or bringing it down, and standing under it doesn't hurt", () => {
+    const m = monster("hawk", { x: 0, z: 0.9 }, "hitter", { aloftSince: START - TAKEOFF_MS, nextMoveAt: START + 60_000 });
     const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.6 } }, { id: "under", at: { x: 0, z: 0.9 } }], m);
     field.fighters.hitter.heading = Math.PI;
     field.fighters.hitter.input.attack = true;
     const events = stepTo(field, START + STEP_MS + HIT_AT_MS + STEP_MS);
-    expect(ofKind(events, "hit")).toHaveLength(0);
-    expect(ofKind(events, "miss").length).toBeGreaterThan(0);
-    expect(m.hp).toBe(MONSTERS.hawk.hp);
+    field.fighters.hitter.input.attack = false;
+    expect(ofKind(events, "hit").length).toBeGreaterThan(0);
+    expect(m.hp).toBeLessThan(MONSTERS.hawk.hp);
+    expect(m.push).toBeNull();
+    expect(m.aloftSince).toBe(START - TAKEOFF_MS);
+    const stunnedTill = m.stunUntil;
+    expect(stunnedTill).toBeGreaterThan(field.now + 4 * STEP_MS);
+    const held = { x: m.x, z: m.z };
+    stepTo(field, field.now + 4 * STEP_MS);
+    expect({ x: m.x, z: m.z }).toEqual(held);
+    stepTo(field, stunnedTill + 300);
+    expect(distance(m, held)).toBeGreaterThan(0);
+    expect(m.aloftSince).toBe(START - TAKEOFF_MS);
     expect(field.fighters.under.hp).toBe(maxHp(LEVEL));
   });
 
-  test("Fan of Knives and an Arrow Rain volley pass over a hawk in the air, but not over one on the ground", () => {
+  test("Fan of Knives and an Arrow Rain volley hit a hawk in the air as they do one on the ground", () => {
     const fan = (aloft: boolean) => {
       const field = newField("highlands2", START, 3);
       addFighter(field, newFighter("r", { level: LEVEL, exp: 0 }, { x: 0, z: 0 }, START, undefined, {}, [], "rogue", [{ id: "fanofknives", level: 1 }]));
@@ -322,14 +332,14 @@ describe("the hawk dives", () => {
       askCast(field, "r", "fanofknives", "cast", null);
       return ofKind(stepTo(field, START + TAKEOFF_MS - STEP_MS), "hit").length;
     };
-    expect(fan(true)).toBe(0);
+    expect(fan(true)).toBeGreaterThan(0);
     expect(fan(false)).toBeGreaterThan(0);
     const rain = (aloft: boolean) => {
       const field = fieldWith("highlands2", [{ id: "archer", at: { x: -5, z: 0 } }], monster("hawk", { x: 0, z: 0 }, aloft ? "archer" : null, aloft ? { aloftSince: START, nextMoveAt: START + 60_000 } : {}));
       field.fighters.archer.volley = { x: 0, z: 0, at: START, every: 100, ticks: 3, landed: 0, radius: 1.5, share: 0.5 };
       return ofKind(stepTo(field, START + TAKEOFF_MS - STEP_MS), "hit").length;
     };
-    expect(rain(true)).toBe(0);
+    expect(rain(true)).toBeGreaterThan(0);
     expect(rain(false)).toBeGreaterThan(0);
   });
 
@@ -437,7 +447,7 @@ describe("the hawk dives", () => {
     expect(ofKind(events, "hit").length).toBeGreaterThan(0);
   });
 
-  test("a swing landing just after the hawk lands, rewound to while it was still diving, passes over it; unrewound it hits", () => {
+  test("a swing landing just after the hawk lands hits it, rewound to while it was still diving or not", () => {
     const spec = moveOf("hawk");
     const swingAt = (rewind: number, landsAt: (hitFrame: number) => number) => {
       const probe = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 }));
@@ -457,7 +467,7 @@ describe("the hawk dives", () => {
     const rewound = swingAt(200, (hitFrame) => hitFrame - STEP_MS);
     expect(rewound.landing).toBeLessThan(rewound.hitFrame);
     expect(rewound.m.aloftSince ?? null).toBeNull();
-    expect(rewound.hits).toHaveLength(0);
+    expect(rewound.hits).toHaveLength(1);
     expect(swingAt(0, (hitFrame) => hitFrame - STEP_MS).hits).toHaveLength(1);
   });
 
@@ -576,7 +586,7 @@ describe("the hawk dives", () => {
     expect(field.fighters.target.hp).toBeLessThan(maxHp(LEVEL));
   });
 
-  test("a rewound swing on a hawk that took off and came down before it resolved still hurts, but neither stuns nor pushes", () => {
+  test("a rewound swing on a hawk that took off and came down before it resolved hurts and stuns it, but doesn't push it", () => {
     const probe = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 }));
     probe.fighters.hitter.heading = Math.PI;
     probe.fighters.hitter.input.attack = true;
@@ -599,7 +609,7 @@ describe("the hawk dives", () => {
     const hopped = swing(true);
     expect(hopped.hits).toHaveLength(1);
     expect(hopped.m.hp).toBeLessThan(MONSTERS.hawk.hp);
-    expect(hopped.m.stunUntil).toBe(0);
+    expect(hopped.m.stunUntil).toBeGreaterThan(hitFrame);
     expect(hopped.m.push).toBeNull();
     expect(hopped.m.x).toBe(0);
     expect(hopped.m.z).toBe(0.9);

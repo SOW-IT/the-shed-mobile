@@ -365,18 +365,15 @@ describe("auto-lock facing after a kill", () => {
     expect(turned.heading).toBeCloseTo(-Math.PI / 2);
   });
 
-  test("a lock on a hawk in the air doesn't turn you, so a neutral stick aims where you already face; on the ground it does", () => {
+  test("a lock turns you toward the locked monster, a hawk in the air included", () => {
     const me = { x: 0, z: 0 };
-    expect(headingToLock({ x: 1, z: 0, aloftSince: null }, me, 5000)).toBeCloseTo(Math.PI / 2);
-    expect(headingToLock({ x: 1, z: 0, aloftSince: 6000 }, me, 5000)).toBeCloseTo(Math.PI / 2);
-    expect(headingToLock({ x: 1, z: 0, aloftSince: 4000 }, me, 5000)).toBeNull();
-    expect(headingToLock({ x: 0, z: 0 }, me, 5000)).toBeNull();
-    expect(headingToLock(undefined, me, 5000)).toBeNull();
-    const airborne = headingToLock({ x: 1, z: 0, aloftSince: 4000 }, me, 5000);
-    expect(nextAttackFacing(null, null, airborne, -1.5).heading).toBeCloseTo(-1.5);
+    expect(headingToLock({ x: 1, z: 0 }, me)).toBeCloseTo(Math.PI / 2);
+    expect(headingToLock({ x: 0, z: 0 }, me)).toBeNull();
+    expect(headingToLock(undefined, me)).toBeNull();
+    expect(nextAttackFacing(null, null, headingToLock({ x: 1, z: 0 }, me), -1.5).heading).toBeCloseTo(Math.PI / 2);
   });
 
-  test("the room follows the same rule: a lock on a hawk in the air doesn't turn your fighter, and turns it again once the hawk is down", () => {
+  test("the room follows the same rule: a lock on a hawk in the air turns your fighter toward it, as on the phone", () => {
     const field = newField("highlands2", 1_000_000, 11);
     addFighter(field, newFighter("me", { level: 23, exp: 0 }, { x: 0, z: 0 }, field.now));
     field.monsters = [{ id: 7, kind: "hawk", x: 2, z: 0, heading: 0, moving: false, hp: 400, chasing: "me", farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity, aloftSince: field.now }];
@@ -385,15 +382,10 @@ describe("auto-lock facing after a kill", () => {
     field.fighters.me.heading = -1.5;
     advance(field, field.now + 50);
     const hawk = field.monsters[0];
-    expect(field.fighters.me.lockedOn).toBe(7);
-    expect(field.fighters.me.heading).toBeCloseTo(-1.5);
-    expect(headingToLock(hawk, field.fighters.me, field.now)).toBeNull();
-    hawk.aloftSince = null;
-    hawk.chasing = null;
-    advance(field, field.now + 50);
     const me = field.fighters.me;
-    expect(me.heading).toBeCloseTo(Math.atan2(hawk.x - me.x, hawk.z - me.z));
-    expect(me.heading).toBeCloseTo(Math.PI / 2, 1);
+    expect(hawk.aloftSince).not.toBeNull();
+    expect(me.lockedOn).toBe(7);
+    expect(me.heading).toBeCloseTo(headingToLock(hawk, me) ?? NaN);
   });
 
   test("heavy and pierce hold their cast heading through the animation even after the target dies", () => {

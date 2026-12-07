@@ -1661,8 +1661,8 @@ export const spawning = (field: Pick<Field, "now">, m: Pick<Monster, "bornAt">) 
 
 const lockedTarget = (field: Field, f: Fighter) => (f.lockedOn === null ? undefined : field.monsters.find((m) => m.id === f.lockedOn));
 
-export const headingToLock = (lock: (Spot & { aloftSince?: number | null }) | undefined, from: Spot, now: number): number | null =>
-  lock && !outOfReach(lock, now) && Math.hypot(lock.x - from.x, lock.z - from.z) > 1e-3 ? Math.atan2(lock.x - from.x, lock.z - from.z) : null;
+export const headingToLock = (lock: Spot | undefined, from: Spot): number | null =>
+  lock && Math.hypot(lock.x - from.x, lock.z - from.z) > 1e-3 ? Math.atan2(lock.x - from.x, lock.z - from.z) : null;
 
 const faceLock = (field: Field, f: Fighter) => {
   const target = lockedTarget(field, f);
@@ -1671,7 +1671,7 @@ const faceLock = (field: Field, f: Fighter) => {
     return;
   }
   if (f.cast && castHoldsFacing(f.cast.skill)) return;
-  const heading = headingToLock(target, f, field.now);
+  const heading = headingToLock(target, f);
   if (heading === null) return;
   f.heading = heading;
   if (f.swingAt !== null) f.facingHold = heading;
@@ -1737,7 +1737,7 @@ const outOfReachThen = (field: Field, m: Monster, at: number) => outOfReach(m, a
 
 const aloftSinceThen = (field: Field, m: Monster, at: number) => outOfReach(m, field.now) || (at < field.now && (aloftThen(field, m.id, at) || field.trail.some((t) => t.at >= at && t.aloft.has(m.id))));
 
-const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => fightsWith(f, m) && !outOfReachThen(field, m, field.now - rewind)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
+const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => fightsWith(f, m)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
 
 const keepTrail = (field: Field) => {
   field.trail = field.trail.filter((t) => t.at >= field.now - TRAIL_MS);
@@ -1763,12 +1763,12 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   const spec = MONSTERS[target.kind];
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   const boss = isBossKind(target.kind);
-  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || aloftSinceThen(field, target, seenAt);
+  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
     target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
-    target.push = push;
+    if (!aloftSinceThen(field, target, seenAt)) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
   if (f.autoLock && f.lockedOn === null) f.lockedOn = target.id;
@@ -2053,14 +2053,9 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
       return;
     }
     const target = field.monsters.find((m) => m.id === cast.target) ?? (skill === "rollshot" ? undefined : followUpTarget(field, f, cast, skill));
-    const flownOff = target !== undefined && outOfReachThen(field, target, field.now - ledRewind(f));
-    if (flownOff && (skill === "doubleshot" || skill === "rollshot")) {
-      landLineShot(field, f, cast, skill, prefix, events);
-      return;
-    }
     const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
     const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
-    if (!target || spawning(field, target) || flownOff || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
+    if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f, field.now - ledRewind(f));
     return;
@@ -2081,7 +2076,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
   while (volley.landed < volley.ticks && field.now >= volley.at + volley.landed * volley.every - f.lead) {
     const n = volley.landed;
     volley.landed += 1;
-    for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target) && !outOfReach(target, field.now)), volley.radius)) {
+    for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
       const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share);
       strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback("arrowrain"), HIT_STOP_MS), events, "arrowrain", crit, undefined, field.now);
@@ -2421,7 +2416,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     m.moving = false;
     return true;
   }
-  if (now - (m.aloftSince ?? now) < TAKEOFF_MS) {
+  if (now - (m.aloftSince ?? now) < TAKEOFF_MS || now < m.stunUntil) {
     m.moving = false;
     return true;
   }

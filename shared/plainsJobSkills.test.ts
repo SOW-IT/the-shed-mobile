@@ -377,18 +377,19 @@ describe("Archer skills", () => {
     expect(hits[1].at - hits[0].at).toBe(200);
   });
 
-  test("a Double Shot arrow at a hawk that has flown up since passes under it along the line", () => {
+  test("both Double Shot arrows hit a hawk that has flown up since, and stun it without bringing it down", () => {
     const field = classed("archer", [{ id: "doubleshot", level: 1 }]);
     const [hawk] = slimes(field, [{ x: -5, z: 0 }], { kind: "hawk" });
     askCast(field, "me", "doubleshot", "cast", null);
-    const before = ofKind(run(field, STEP_MS), "hit");
+    run(field, STEP_MS);
     hawk.aloftSince = field.now;
     hawk.chasing = "me";
+    hawk.nextMoveAt = Infinity;
     const events = run(field, 700);
-    expect(before).toHaveLength(0);
-    expect(ofKind(events, "hit")).toHaveLength(0);
-    expect(ofKind(events, "shot").map((s) => s.skill)).toEqual(["doubleshot", "doubleshot"]);
-    expect(hawk.hp).toBe(2000);
+    expect(ofKind(events, "hit").map((h) => [h.monster, h.skill])).toEqual([[hawk.id, "doubleshot"], [hawk.id, "doubleshot"]]);
+    expect(hawk.hp).toBeLessThan(2000);
+    expect(hawk.stunUntil).toBeGreaterThan(0);
+    expect(hawk.aloftSince).not.toBeNull();
   });
 
   test("Roll Shot rolls away from the target while an arrow hits it", () => {
