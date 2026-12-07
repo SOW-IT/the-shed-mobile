@@ -66,10 +66,14 @@ export async function uploadLocalFileToUrl(
     throw new Error("That file could not be read. Try picking it again.");
   }
   const contentType = resolveContentType(source.mimeType, source.uri);
+  // A foreground session: in expo-file-system 58.0.15 on iOS, the first upload through the
+  // default background session reads a main-thread-only registry from a module queue and the
+  // app crashes (fixed in 58.0.16). Receipts and profile photos upload while the app is open.
   const result = await file.upload(uploadUrl, {
     httpMethod: "POST",
     mimeType: contentType,
     headers: { "Content-Type": contentType },
+    sessionType: "foreground",
   });
   if (result.status < 200 || result.status >= 300) {
     throw new UploadFailedError();
