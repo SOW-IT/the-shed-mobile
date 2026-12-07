@@ -46,7 +46,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean };
+type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean; combat?: { readyAt?: Record<string, number> } };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -196,6 +196,19 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
     await saver(t, userId)(claim(1, { exp: 102, kills: 55 }));
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
+  });
+
+  test("the cooldowns a leaving save carries are kept on the profile and come back with the next join until they run out", async () => {
+    const { t, userId, save } = await inThePlains();
+    const now = Date.now();
+    await save({ ...claim(1, { exp: 0, kills: 0 }), combat: { readyAt: { dash: now + 4000, heavy: now - 1, bogus: now + 4000 } } });
+    expect((await profileRow(t))?.combat).toEqual({ readyAt: { dash: now + 4000 } });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ combat: { readyAt: { dash: now + 4000 } } });
+    await save(claim(2, { exp: 2, kills: 1 }));
+    expect((await profileRow(t))?.combat).toEqual({ readyAt: { dash: now + 4000 } });
+    later(5000);
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).not.toHaveProperty("combat");
+    expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).not.toHaveProperty("combat");
   });
 
   test("joining a room names the World member, so phones can put that member's chat and reactions over the fighter", async () => {

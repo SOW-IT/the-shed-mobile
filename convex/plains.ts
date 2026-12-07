@@ -18,6 +18,8 @@ import { blockedEither, fountainArrival, memberByEmail, personArgs, personEmail,
 import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 import { plainsHudValidator } from "./plainsHudData";
+import { plainsCombatValidator } from "./plainsCombatData";
+import { combatOf } from "../shared/plainsCombat";
 import { partyOfUser, partyViewValidator } from "./plainsParty";
 
 
@@ -209,6 +211,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(after.level, jobOf(saved.job)));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
   const kept = stale ? {} : claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
+  const combat = claim.combat === undefined || stale ? {} : { combat: { ...(saved.combat ?? {}), readyAt: combatOf(claim.combat, now).readyAt ?? {} } };
   const next = {
     level: after.level,
     exp: after.exp,
@@ -218,6 +221,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     ...(Object.keys(after.gear).length > 0 ? { gear } : {}),
     ...(drank ? { potions } : {}),
     ...kept,
+    ...combat,
     batch: visit ? saved.batch : claim.batch,
     ...(visit ? { visits: visitSaved(visits, visit.visit, claim.batch) } : {}),
     quests: progressed.quests,
@@ -245,6 +249,7 @@ const claimArgs = {
   died: v.boolean(),
   fled: v.optional(v.boolean()),
   party: v.optional(v.number()),
+  combat: v.optional(plainsCombatValidator),
 };
 
 const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()) });
@@ -324,6 +329,12 @@ const joinedFields = {
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
   party: v.optional(v.union(partyViewValidator, v.null())),
+  combat: v.optional(plainsCombatValidator),
+};
+
+const combatFieldOf = (stored: Doc<"plainsProfiles">["combat"], now: number) => {
+  const combat = combatOf(stored, now);
+  return combat.readyAt ? { combat } : {};
 };
 
 const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
@@ -337,7 +348,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const job = jobOf(row?.job);
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level, job), now) : maxHp(progress.level, job);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, member: member._id, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })), party: await partyOfUser(ctx, userId) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, member: member._id, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })), party: await partyOfUser(ctx, userId), ...combatFieldOf(row?.combat, now) } };
 };
 
 export const joinFor = internalQuery({

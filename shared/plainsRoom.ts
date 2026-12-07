@@ -60,6 +60,7 @@ import { isCastSkill, isJobSkillId, jobOf, jobSkillLevel, learnedJobSkillsOf, ty
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
+import { combatOf, cooldownsMoved, runningCooldowns, type ReadyAt } from "./plainsCombat";
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
@@ -89,7 +90,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null };
+export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
 export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
@@ -157,7 +158,7 @@ export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null; aloftSince?: number | null; lowUntil?: number };
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
@@ -218,6 +219,7 @@ type Player = {
   partyAt: number;
   partyDue?: boolean;
   partyAsk: number;
+  readySaved: ReadyAt;
 };
 
 type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
@@ -433,6 +435,8 @@ export class PlainsRoom<Conn> {
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
     const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
+    const readyAt = combatOf(joined.combat, now).readyAt ?? {};
+    fighter.readyAt = { ...readyAt };
     fighter.unseen = unseenBy(appVersion);
     const partyable = saysParty || supports(appVersion, "party");
     fighter.party = partyable ? (joined.party ?? null) : null;
@@ -443,10 +447,10 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0 };
+    const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0, readySaved: readyAt };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt } : {}) });
     this.start();
     this.claimForOldApp(conn, player);
   }
@@ -813,7 +817,9 @@ export class PlainsRoom<Conn> {
     const fighter = this.field?.fighters[player.id];
     const hp = fighter && !fighter.dead ? fighter.hp : undefined;
     const hpMoved = leaving && hp !== undefined && hp !== player.hpSaved;
-    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0 || hpMoved;
+    const running = leaving && fighter ? runningCooldowns(fighter.readyAt, this.deps.now()) : null;
+    const cooling = running !== null && cooldownsMoved(running, player.readySaved) ? running : null;
+    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0 || hpMoved || cooling !== null;
     if (!fresh && player.unsent.length === 0) return;
     player.lastSaveAt = this.deps.now();
     const resend = player.unsent;
@@ -839,7 +845,9 @@ export class PlainsRoom<Conn> {
       ...(potionsDrunk(claim) > 0 ? { potions: claim.potions } : {}),
       ...(hp === undefined || claim.died ? {} : { hp }),
       ...(party > 1 ? { party } : {}),
+      ...(cooling ? { combat: { readyAt: cooling } } : {}),
     };
+    if (cooling) player.readySaved = cooling;
     if (hp !== undefined && !claim.died) player.hpSaved = hp;
     this.hpAsOf.set(sent, player.refills ?? 0);
     player.unsavedExp += sent.exp;

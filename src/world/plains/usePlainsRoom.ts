@@ -694,6 +694,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           heldRef.current = message.potions ?? {};
           learned = message.skills ?? [];
           jobLearned = message.jobSkills ?? [];
+          readyAt = message.readyAt ?? {};
           drinkRef.current = null;
           unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0, unsavedBy: {} }));

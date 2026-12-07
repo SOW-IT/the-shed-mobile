@@ -65,6 +65,7 @@ import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
+import { offButton, touchAsk } from "./skillQueue";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -172,6 +173,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [questsOpen, setQuestsOpen] = useState<PlainsMap | null>(null);
   const [fighterOpen, setFighterOpen] = useState<string | null>(null);
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
+  const [offKey, setOffKey] = useState<string | null>(null);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, through, autoLockSetting === "on", from, instance);
   const party: PartyShown | null | undefined = useQuery(api.plainsParty.mine, {});
@@ -505,14 +507,23 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           manager.activate();
           setAttack(true);
         })
+        .onTouchesMove((event) => {
+          const finger = event.allTouches[0];
+          if (!finger) return;
+          const off = offButton(finger, ATTACK_SIZE);
+          setOffKey((was) => (off ? ATTACK_KEY : was === ATTACK_KEY ? null : was));
+          setAttack(!off);
+        })
         .onTouchesUp((event, manager) => {
           if (event.numberOfTouches === 0) {
             setAttack(false);
+            setOffKey((was) => (was === ATTACK_KEY ? null : was));
             manager.end();
           }
         })
         .onTouchesCancelled((_event, manager) => {
           setAttack(false);
+          setOffKey((was) => (was === ATTACK_KEY ? null : was));
           manager.fail();
         })
         .simultaneousWithExternalGesture(stage),
@@ -540,26 +551,39 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     () =>
       SKILL_RINGS.map((spot, slot) => {
         const skillHere = () => slotsRef.current[slot];
-        const up = () => {
+        const ask = (skill: CastSkill, phase: ReturnType<typeof touchAsk>) => {
+          if (phase === "press") pressSkill(skill);
+          else if (phase !== null) releaseSkill(skill, phase === "drop");
+        };
+        const up = (off: boolean) => {
           setSkillHeld((was) => (was === spot.key ? null : was));
+          setOffKey((was) => (was === spot.key ? null : was));
           const skill = skillHere();
-          if (skill) releaseSkill(skill);
+          if (skill) ask(skill, touchAsk(skill, "up", off));
         };
         return Gesture.Manual()
           .runOnJS(true)
           .onTouchesDown((_event, manager) => {
             manager.activate();
             setSkillHeld(spot.key);
+            setOffKey((was) => (was === spot.key ? null : was));
             const skill = skillHere();
-            if (skill) pressSkill(skill);
+            if (skill) ask(skill, touchAsk(skill, "down", false));
+          })
+          .onTouchesMove((event) => {
+            const finger = event.allTouches[0];
+            if (!finger) return;
+            const off = offButton(finger, SKILL_BOX_SIZE);
+            setOffKey((was) => (off ? spot.key : was === spot.key ? null : was));
           })
           .onTouchesUp((event, manager) => {
             if (event.numberOfTouches > 0) return;
-            up();
+            const finger = event.changedTouches[0] ?? event.allTouches[0];
+            up(finger ? offButton(finger, SKILL_BOX_SIZE) : false);
             manager.end();
           })
           .onTouchesCancelled((_event, manager) => {
-            up();
+            up(true);
             manager.fail();
           })
           .simultaneousWithExternalGesture(stage);
@@ -651,6 +675,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             gesture={skillGestures[slot]}
             box={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }, editingHud ? styles.hiddenWhileEditing : null]}
             held={skillHeld === spot.key}
+            off={offKey === spot.key}
             still={stillFlash}
             onAccessibilityTap={() => {
               if (!skill) return;
@@ -668,7 +693,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       })}
       <GestureDetector gesture={attack}>
         <View
-          style={[styles.attack, { right: rightEdge, bottom: ATTACK_BOTTOM + insets.bottom }]}
+          style={[styles.attack, { right: rightEdge, bottom: ATTACK_BOTTOM + insets.bottom }, offKey === ATTACK_KEY ? styles.cancelling : null]}
           accessible
           accessibilityRole="button"
           accessibilityLabel="Attack"
@@ -933,11 +958,12 @@ type SkillRingProps = {
   gesture: ReturnType<typeof Gesture.Manual>;
   box: StyleProp<ViewStyle>;
   held: boolean;
+  off: boolean;
   still: boolean;
   onAccessibilityTap: () => void;
 };
 
-const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccessibilityTap }: SkillRingProps) => {
+const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onAccessibilityTap }: SkillRingProps) => {
   const state = useFrame(
     frames,
     (view) => ({ cooling: skill !== null && view !== null && skillLevel(view, skill) >= 1 && cooldownLeft(view.skills.readyAt[skill], view.now) > 0, rejoins: view?.skills.rejoins ?? 0 }),
@@ -956,7 +982,7 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccess
         testID={`plains-skill-${spotKey}`}
       >
         {skill ? <ReadyHalo flash={flash} still={still} /> : null}
-        <View style={[styles.skillRing, state.cooling ? styles.skillRingCooling : null, held ? styles.skillRingHeld : null]}>
+        <View style={[styles.skillRing, state.cooling ? styles.skillRingCooling : null, held ? styles.skillRingHeld : null, off ? styles.cancelling : null]}>
           {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
           {skill ? (
             <ReadyIcon flash={flash} fade={fade} still={still}>
@@ -970,6 +996,7 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccess
     </GestureDetector>
   );
 };
+const ATTACK_KEY = "attack";
 const TRACKER_MS = 6000;
 
 type Stage = { width: number; height: number };
@@ -2071,6 +2098,7 @@ const styles = StyleSheet.create({
   skillRing: { width: SKILL_RING_SIZE, height: SKILL_RING_SIZE, borderRadius: SKILL_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingCooling: { borderColor: colours.well },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
+  cancelling: { backgroundColor: colours.cancelFill, borderColor: colours.cancelRim, borderWidth: 2.5 },
   skillKey: { color: hud.card, fontSize: 15, fontWeight: "800", opacity: 0.85 },
   tracker: { position: "absolute", gap: 6, padding: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, minWidth: 160 },
   trackerRow: { gap: 2 },

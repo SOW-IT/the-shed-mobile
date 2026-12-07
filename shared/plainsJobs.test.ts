@@ -149,12 +149,21 @@ describe("class HP multipliers", () => {
   });
 });
 
-describe("rogue crits", () => {
-  test("only rogue crits, deterministically at roughly 15% with x1.5 damage", () => {
+describe("crits", () => {
+  test("every class crits for x1.5: Mage and Warrior 5%, Archer 7%, Rogue 15%; a beginner never does", () => {
     expect(critChanceOf(undefined)).toBe(0);
-    expect(critChanceOf("warrior")).toBe(0);
-    expect(critChanceOf("rogue")).toBe(0.15);
-    expect(critMultiplierOf("rogue")).toBe(1.5);
+    expect(critMultiplierOf(undefined)).toBe(1);
+    const rates = { mage: 0.05, warrior: 0.05, archer: 0.07, rogue: 0.15 } as const;
+    for (const job of JOB_IDS) {
+      expect(critChanceOf(job)).toBe(rates[job]);
+      expect(critMultiplierOf(job)).toBe(1.5);
+      let landed = 0;
+      for (let hp = 1; hp <= 4000; hp++) if (isCrit({ id: "a", job }, { id: 1, hp }, "sword")) landed += 1;
+      expect(Math.abs(landed / 4000 - rates[job])).toBeLessThan(0.02);
+    }
+  });
+
+  test("the Rogue crits deterministically at roughly 15% with x1.5 damage", () => {
 
     let crits = 0;
     const total = 2000;
@@ -162,7 +171,6 @@ describe("rogue crits", () => {
     let firstPlainHp: number | null = null;
     for (let hp = 1; hp <= total; hp++) {
       const m = { id: 1, kind: "green-snail" as const, hp };
-      expect(isCrit({ id: "a", job: "warrior" }, m, "sword")).toBe(false);
       expect(isCrit({ id: "a" }, m, "sword")).toBe(false);
       const hit = isCrit({ id: "a", job: "rogue" }, m, "sword");
       expect(isCrit({ id: "a", job: "rogue" }, m, "sword")).toBe(hit);
@@ -369,10 +377,10 @@ describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage
 
 describe("the Class tab's Moves card copy", () => {
   test("each class's basic attack reads its rank-1 numbers from the tables", () => {
-    expect(basicNumbers("mage")).toBe("116% damage, 4.5 units away, every 1.2 s");
-    expect(basicNumbers("archer")).toBe("115% damage, 5.5 units away, every 1.5 s");
+    expect(basicNumbers("mage")).toBe("116% damage, 4.5 units away, 5% critical hits for 150%, every 1.2 s");
+    expect(basicNumbers("archer")).toBe("115% damage, 5.5 units away, 7% critical hits for 150%, every 1.5 s");
     expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.55 s");
-    expect(basicNumbers("warrior")).toBe("150% damage, 2 units, every 1.1 s");
+    expect(basicNumbers("warrior")).toBe("150% damage, 2 units, 5% critical hits for 150%, every 1.1 s");
   });
 
   test("every class has a line on what its basic attack does", () => {
