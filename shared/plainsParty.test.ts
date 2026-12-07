@@ -238,6 +238,25 @@ describe("party invites in the room", () => {
     expect(seen).toMatchObject({ party: "p1", partyable: true });
   });
 
+  test("after leaving, a refresh clears the party from the field and from what others see", async () => {
+    const { room, join, say, step, to, parties } = roomSetup();
+    await join("a");
+    await join("b");
+    await say("a", { t: "party-ask", to: "b", kind: "invite" });
+    await say("b", { t: "party-answer", from: "a", accept: true });
+    step(BROADCAST_EVERY * STEP_MS);
+    step(2000);
+    parties.set("a", null);
+    parties.set("b", null);
+    await say("b", { t: "party" });
+    await say("a", { t: "party" });
+    step(BROADCAST_EVERY * STEP_MS);
+    step(2000);
+    expect(matesIn(fieldOf(room), "a")).toEqual([]);
+    const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).filter((f) => f.id === "b" && f.name !== undefined).at(-1);
+    expect(seen?.party).toBeUndefined();
+  });
+
   test("asking to join makes the tapped player the host, and their party takes you in", async () => {
     const parties = new Map<string, PartyView | null>([["b", party(["b", "c"], "p9")], ["c", party(["b", "c"], "p9")]]);
     const { join, say, last, asked } = roomSetup(parties);

@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { person } from "../../lib/sweepSeedData.mjs";
+import { PARTY_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -13,9 +13,7 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-party";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const LEADER = 48;
-const INVITED = 49;
-const ASKER = 50;
+const [LEADER, INVITED, ASKER] = PARTY_PEOPLE;
 
 mkdirSync(OUT, { recursive: true });
 
@@ -31,7 +29,7 @@ const expect = async (page, what, ok) => {
 const traceFrames = () => {
   window.partySeen = { me: null, others: [] };
   window.plainsTrace = (frame) => {
-    window.partySeen = { me: { id: frame.me.id, x: frame.me.x, z: frame.me.z }, others: frame.others.map((f) => ({ id: f.id, party: f.party ?? null })) };
+    window.partySeen = { me: { id: frame.me.id, x: frame.me.x, z: frame.me.z, party: frame.me.party ?? null }, others: frame.others.map((f) => ({ id: f.id, party: f.party ?? null })) };
   };
 };
 
@@ -145,7 +143,10 @@ try {
   await invited.getByTestId("plains-party-leave").click();
   await expect(invited, "leaving takes the panel away", invited.getByTestId("plains-party").waitFor({ state: "detached" }).then(() => true, () => false));
   await expect(leader, "a party of one disbands", leader.getByTestId("plains-party").waitFor({ state: "detached" }).then(() => true, () => false));
-  await expect(leader, "no name tag stays in party colours", leader.getByTestId("plains-mate-tag").waitFor({ state: "detached" }).then(() => true, () => false));
+  await expect(leader, "no name tag stays in party colours", leader.waitForFunction(() => document.querySelectorAll('[data-testid="plains-mate-tag"]').length === 0).then(() => true, async () => {
+    console.log(`leader still sees mates: ${JSON.stringify(await leader.evaluate(() => window.partySeen))}`);
+    return false;
+  }));
   await leader.screenshot({ path: `${OUT}/plains-party-left.png` });
 } catch (error) {
   failures.push(failureLine(error));
