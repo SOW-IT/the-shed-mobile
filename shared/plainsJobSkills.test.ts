@@ -57,6 +57,7 @@ import {
   jobSkillNumbers,
   jobSkillRow,
   jobSlotsOf,
+  legacyGrowthHold,
   rainVolley,
   raisedJobSkill,
   skillsOfJob,
@@ -117,7 +118,8 @@ describe("the class skill table", () => {
   });
 
   test("charges grow with the hold and stop at the cap", () => {
-    expect(chargeGrowth("groupheal", 750)).toBe(0.5);
+    expect(chargeGrowth("groupheal", 300)).toBe(0);
+    expect(chargeGrowth("groupheal", 900)).toBe(0.5);
     expect(chargeGrowth("groupheal", 99_000)).toBe(1);
     expect(healCircle(1, 0)).toEqual({ radius: 1.2, amount: 8 });
     expect(healCircle(1, 1500)).toEqual({ radius: 2.5, amount: 20 });
@@ -327,7 +329,7 @@ describe("Mage skills", () => {
     askCast(field, "me", "groupheal", "release", null);
     const heals = ofKind(run(field, STEP_MS), "heal");
     expect(heals.map((e) => e.fighter)).toEqual(["me"]);
-    expect(heals[0].healed).toBe(healCircle(1, 350).amount);
+    expect(heals[0].healed).toBe(healCircle(1, legacyGrowthHold("groupheal", 350)).amount);
   });
 
   test("letting go of Group Heal too soon fizzles and spends nothing", () => {
@@ -376,7 +378,7 @@ describe("Archer skills", () => {
     expect(ofKind(shortEvents, "cast")[0].to).toBeUndefined();
     const shortHits = ofKind(shortEvents, "hit");
     expect(new Set(shortHits.map((h) => h.monster))).toEqual(new Set([100, 101]));
-    expect(shortHits.length).toBe(2 * rainVolley(1, 350).ticks);
+    expect(shortHits.length).toBe(2 * rainVolley(1, legacyGrowthHold("arrowrain", 350)).ticks);
     const quiet = classed("archer", [{ id: "arrowrain", level: 1 }]);
     slimes(quiet, [{ x: 4, z: 0 }], { chasing: null });
     lockOn(quiet, "me", 100);
@@ -385,7 +387,7 @@ describe("Archer skills", () => {
     askCast(quiet, "me", "arrowrain", "release", null);
     run(quiet, STEP_MS);
     setAway(quiet, "me", true);
-    expect(ofKind(run(quiet, 4000), "hit").length).toBe(rainVolley(1, 350).ticks);
+    expect(ofKind(run(quiet, 4000), "hit").length).toBe(rainVolley(1, legacyGrowthHold("arrowrain", 350)).ticks);
 
     const long = classed("archer", [{ id: "arrowrain", level: 1 }]);
     slimes(long, [{ x: 4, z: 0 }]);

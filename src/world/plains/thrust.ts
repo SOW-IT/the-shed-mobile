@@ -1,4 +1,4 @@
-import { PIERCE_MS } from "../../../shared/plains";
+import { PIERCE_MIN_HOLD_MS, PIERCE_MS, pierceCharge } from "../../../shared/plains";
 
 type SwordPose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 
@@ -20,3 +20,10 @@ export const thrustPose = (age: number, rest: SwordPose): SwordPose => {
   const mix = (a: number, b: number) => a + (b - a) * k;
   return { hand: [mix(rest.hand[0], THRUST.hand[0]), mix(rest.hand[1], THRUST.hand[1])], angle: mix(rest.angle, THRUST.angle), lean: mix(rest.lean, THRUST.lean), lunge: mix(rest.lunge, THRUST.lunge) };
 };
+
+const AIM_START = 0.4;
+
+export const lungeAimLength = (heldMs: number, minMs: number, floor: number, sized: number) =>
+  heldMs < minMs ? AIM_START + (floor - AIM_START) * Math.max(0, heldMs / minMs) : sized;
+
+export const pierceAimLength = (heldMs: number) => lungeAimLength(heldMs, PIERCE_MIN_HOLD_MS, pierceCharge(1, PIERCE_MIN_HOLD_MS).reach, pierceCharge(1, heldMs).reach);

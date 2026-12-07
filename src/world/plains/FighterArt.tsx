@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { castLasts, HEAVY_MS, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS, swingMs } from "@shared/plains";
+import { castLasts, chargeNeeds, HEAVY_MS, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS, swingMs } from "@shared/plains";
 import { cleaveArea, healCircle, isJobSkillId, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
@@ -9,7 +9,7 @@ import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing
 import { garden, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
-import { thrustPose } from "./thrust";
+import { lungeAimLength, pierceAimLength, thrustPose } from "./thrust";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
@@ -128,8 +128,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
       {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={cleaveArea(rank, heldFor).reach} /> : null}
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
-      {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} /> : null}
-      {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} distance={jobDistance("twinstab", rank)} /> : null}
+      {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} length={pierceAimLength(heldFor)} /> : null}
+      {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds("twinstab"), jobDistance("twinstab", rank), jobDistance("twinstab", rank))} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
