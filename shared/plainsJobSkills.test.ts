@@ -123,10 +123,11 @@ describe("the class skill table", () => {
     expect(chargeGrowth("groupheal", 300)).toBe(0);
     expect(chargeGrowth("groupheal", 900)).toBe(0.5);
     expect(chargeGrowth("groupheal", 99_000)).toBe(1);
-    expect(healCircle(1, 0)).toEqual({ radius: 1.2, amount: 8 });
-    expect(healCircle(1, 1500)).toEqual({ radius: 2.5, amount: 20 });
+    expect(healCircle(1, 0)).toEqual({ radius: 1.2, amount: 10, others: 20 });
+    expect(healCircle(1, 1500)).toEqual({ radius: 2.5, amount: 25, others: 50 });
     expect(healCircle(1, 60_000)).toEqual(healCircle(1, 1500));
-    expect(healCircle(10, 1500)).toEqual({ radius: 3.4, amount: 47 });
+    expect(healCircle(10, 0)).toEqual({ radius: 1.2, amount: 21, others: 42 });
+    expect(healCircle(10, 1500)).toEqual({ radius: 3.4, amount: 52, others: 104 });
     expect(rainVolley(1, 0).ticks).toBe(2);
     expect(rainVolley(1, 750).ticks).toBe(4);
     expect(rainVolley(1, 10_000).ticks).toBe(6);
@@ -294,7 +295,7 @@ describe("Mage skills", () => {
     expect(edge.fighters.me.x).toBeCloseTo(11.4, 5);
   });
 
-  test("Group Heal heals you and every player inside the circle, never monsters, by the hold", () => {
+  test("Group Heal heals you and, twice as much, every other player inside the circle, never monsters, by the hold", () => {
     const field = classed("mage", [{ id: "groupheal", level: 1 }]);
     slimes(field, []);
     addFighter(field, newFighter("near", { level: 10, exp: 0 }, { x: 2, z: 0 }, T0));
@@ -312,26 +313,44 @@ describe("Mage skills", () => {
     askCast(field, "me", "groupheal", "release", null);
     const events = run(field, STEP_MS);
     expect(ofKind(events, "cast")).toMatchObject([{ skill: "groupheal", size: 2.5 }]);
-    expect(ofKind(events, "heal").map((e) => [e.fighter, e.healed]).sort()).toEqual([["me", 20], ["near", 20]]);
+    expect(ofKind(events, "heal").map((e) => [e.fighter, e.healed]).sort()).toEqual([["me", 25], ["near", 50]]);
     expect(field.fighters.far.hp).toBe(50);
     expect(field.fighters.full.hp).toBe(maxHp(10));
     expect(slime.hp).toBe(100);
     expect(me.readyAt.groupheal).toBe(field.now + 19500);
   });
 
-  test("a short Group Heal hold heals less in a smaller circle", () => {
+  test("a short Group Heal hold heals less in a smaller circle, still twice as much for the others", () => {
     const field = classed("mage", [{ id: "groupheal", level: 1 }]);
     slimes(field, []);
     addFighter(field, newFighter("near", { level: 10, exp: 0 }, { x: 2, z: 0 }, T0));
+    addFighter(field, newFighter("close", { level: 10, exp: 0 }, { x: 1, z: 0 }, T0));
     slimes(field, []);
     field.fighters.me.hp = 10;
     field.fighters.near.hp = 10;
+    field.fighters.close.hp = 10;
     askCast(field, "me", "groupheal", "charge", null);
     run(field, 350);
     askCast(field, "me", "groupheal", "release", null);
     const heals = ofKind(run(field, STEP_MS), "heal");
-    expect(heals.map((e) => e.fighter)).toEqual(["me"]);
-    expect(heals[0].healed).toBe(healCircle(1, legacyGrowthHold("groupheal", 350)).amount);
+    const circle = healCircle(1, legacyGrowthHold("groupheal", 350));
+    expect(heals.map((e) => [e.fighter, e.healed]).sort()).toEqual([["close", circle.others], ["me", circle.amount]]);
+    expect(circle.others).toBe(circle.amount * 2);
+  });
+
+  test("a higher rank Group Heal heals more, others double, and never past their max HP", () => {
+    const field = classed("mage", [{ id: "groupheal", level: 10 }]);
+    slimes(field, []);
+    addFighter(field, newFighter("near", { level: 10, exp: 0 }, { x: 2, z: 0 }, T0));
+    addFighter(field, newFighter("topped", { level: 10, exp: 0 }, { x: 0, z: 2 }, T0));
+    field.fighters.me.hp = 1;
+    field.fighters.near.hp = 1;
+    field.fighters.topped.hp = maxHp(10) - 30;
+    askCast(field, "me", "groupheal", "charge", null);
+    run(field, 1600);
+    askCast(field, "me", "groupheal", "release", null);
+    const heals = ofKind(run(field, STEP_MS), "heal");
+    expect(heals.map((e) => [e.fighter, e.healed]).sort()).toEqual([["me", 52], ["near", 104], ["topped", 30]]);
   });
 
   test("letting go of Group Heal too soon fizzles and spends nothing", () => {
@@ -773,6 +792,8 @@ describe("class damage and reach", () => {
     expect(jobSkillNumbers("arrowrain", 1)).toBe("40% damage a volley, up to 6, 5.5 units away, 18.2 s cooldown");
     expect(jobSkillNumbers("rollshot", 1)).toBe("90% damage, 5.5 units away, 10.4 s cooldown");
     expect(jobSkillNumbers("cleave", 1)).toBe("Up to 220% damage, 13 s cooldown");
+    expect(jobSkillNumbers("groupheal", 1)).toBe("Heals you 25 HP and others 50 HP in 2.5 units, 19.5 s cooldown");
+    expect(jobSkillNumbers("groupheal", 10)).toBe("Heals you 52 HP and others 104 HP in 3.4 units, 13.7 s cooldown");
   });
 
   test("a monster just past the Mage's reach is out of reach of Arcane Claw and Twin Claw", () => {

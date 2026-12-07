@@ -91,7 +91,7 @@ const RAIN_STUN_MS = 200;
 export const JOB_SKILL_TABLE = {
   twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [0.75, 0.03], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
-  groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you and everyone else inside it.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [20, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
+  groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [0.7, 0.02], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target, or straight ahead.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
@@ -136,11 +136,14 @@ export const legacyGrowthHold = (id: JobSkillId, heldMs: number) => {
 
 const between = (low: number, high: number, share: number) => Math.round((low + (high - low) * share) * 10000) / 10000;
 
+const HEAL_OTHERS_TIMES = 2;
+
 export const healCircle = (rank: number, heldMs: number) => {
   const row = JOB_SKILL_TABLE.groupheal;
   const grown = chargeGrowth("groupheal", heldMs);
   const most = atRank(row.heal, rank);
-  return { radius: between(row.smallest, atRank(row.radius, rank), grown), amount: Math.round(between(most * row.weakest, most, grown)) };
+  const amount = Math.round(between(most * row.weakest, most, grown));
+  return { radius: between(row.smallest, atRank(row.radius, rank), grown), amount, others: amount * HEAL_OTHERS_TIMES };
 };
 
 const RAIN_FIRST_MS = 300;
@@ -314,7 +317,10 @@ export const basicNumbers = (job: Job) => {
 export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   const cooldown = `${jobCooldownOf(id, rank) / 1000} s cooldown`;
   const percent = (share: number) => `${Math.round(share * 100)}%`;
-  if (id === "groupheal") return `Heals up to ${healCircle(rank, Infinity).amount} HP in ${healCircle(rank, Infinity).radius.toFixed(1)} units, ${cooldown}`;
+  if (id === "groupheal") {
+    const full = healCircle(rank, Infinity);
+    return `Heals you ${full.amount} HP and others ${full.others} HP in ${full.radius.toFixed(1)} units, ${cooldown}`;
+  }
   if (id === "blink") return `${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
   if (id === "dodge") return `${dodgeSafeMs(rank) / 1000} s untouchable, ${cooldown}`;
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
