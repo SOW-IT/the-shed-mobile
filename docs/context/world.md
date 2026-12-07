@@ -422,25 +422,23 @@ body still hurts on touch while it stomps.
 _Avoid_: attack, skill (those are yours)
 
 **Out of reach**:
-A hawk in the air: from the moment it takes off, through circling you and its
-dive, until it lands, and it can't hurt you by touch. An attack can hit it
-only if it was on the ground when the attack picked its targets, which for a
-swing or skill is the room's rewound time (about when you aimed), not when
-you pressed or when the blow lands. So a swing aimed just before takeoff still
-lands, but without the usual stun or push, and one whose rewound time falls
-after takeoff misses even if you started it a moment earlier. A skill that hits
-more than once (Twin Claw, Double Shot, Roll Shot, Twin Stab) keeps the target
-it picked when cast, but checks each hit at that hit's own rewound time, so a
-later hit passes over a hawk that took off after the first. A Double Shot or
-Roll Shot arrow whose target took off flies on along its line instead and hits
-the first monster in reach on it, picked at that arrow's rewound time; a shot
-cast with no target picks along its line the same way.
-Arrow Rain picks its targets as each volley lands, so a rain cast while the hawk is in the air can hit it with a later
-volley once it has landed inside the ring. On the phone, a lock on a hawk in the
-air doesn't turn you toward it, so with the stick at rest the phone aims where you
-already face; the room still turns your fighter toward the hawk it is locked on
-and sends that heading in its snapshots.
-After a dive that lands it sits on the ground for 3 s, in reach, then takes off
+A hawk in the air, from the moment it takes off, through circling you and its
+dive, until it lands. Since 8 Dec 2026 (Daniel) this only means it can't hurt
+you by touch: attacks reach it. Any basic attack or skill whose hitbox overlaps
+where the hawk is (its spot on the ground, under where it is drawn) hits it for
+the usual damage and stuns it, and a hawk stunned in the air hovers where it is
+until the stun ends. A hit never pushes a hawk in the air or brings it down; it
+lands only from its own dive or when it gives up. As with any monster mid-move,
+a hit during the dive itself doesn't stun it. A lock on a hawk in the air turns
+you toward it, on the phone and in the room alike (both use `headingToLock`),
+and aims and lunges pick it like any other monster.
+A skill that hits more than once (Twin Claw, Double Shot, Twin Stab) keeps the
+target it picked when cast. If the target has died by a later hit, that hit
+goes to another monster in the skill's reach (Twin Stab: on the blade's side of
+where the lunge ends), or lands nothing if there's none. A Double Shot or Roll
+Shot cast with no target flies along its line and hits the first monster in
+reach on it.
+After a dive that lands it sits on the ground for 3 s, then takes off
 again if whoever it chases is still standing. A dive cut short because its
 target fell has no such window: the hawk comes down where it is and takes off
 again whenever it chases someone still standing, which can be at once.
