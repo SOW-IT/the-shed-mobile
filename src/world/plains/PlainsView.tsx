@@ -30,7 +30,6 @@ import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
-import { JobBadge } from "./JobBadge";
 import { PotionIcon } from "./PotionIcon";
 import { POTION_IDS, POTIONS, RED_POTION, slotPotionOf, type PotionId } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
@@ -39,9 +38,9 @@ import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { TapBox } from "./TapBox";
-import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, BARS_CLEAR, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
-import { fadeFor } from "./fade";
+import { CROWD_FADED, fadeFor, gapToBox } from "./fade";
 import { questsThisKillCounts, trackedQuests, type KillCount } from "./killCount";
 import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
@@ -73,6 +72,8 @@ const TAP_SLOP = 10;
 const DAMAGE_MS = 800;
 const SPOIL_FLY_MS = 650;
 const SPOIL_BAG_MS = 300;
+const BAG_CENTRE = 28;
+const LEVEL_CHIP_RISE = 8;
 const LABEL_MS = 1500;
 const MINIMAP = 176;
 const MINIMAP_EDGE = 8;
@@ -240,6 +241,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const hudScreen: HudScreen = useMemo(() => ({ width: size.width, height: size.height, rightEdge, insets: { top: insets.top, bottom: insets.bottom } }), [size.width, size.height, rightEdge, insets.top, insets.bottom]);
   const savedSpots = savedHud?.spots;
   const spots = useMemo(() => fitSpots(savedSpots, hudScreen), [savedSpots, hudScreen]);
+  const barsHalf = barsHalfWidth(size.width, rightEdge);
+  const bagRight = size.width / 2 + barsHalf + BAG_GAP;
   useEffect(() => {
     flushRef.current = flush;
     rejoinRef.current = game.rejoin;
@@ -352,16 +355,14 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   }, [stickShown]);
   const monsterAt = useCallback((x: number, y: number) => {
     const view = camNow();
-    if (!view) return null;
+    const frame = frames.get();
+    if (!view || !frame) return null;
     let best: SeenMonster | null = null;
     let bestGap = Infinity;
-    const frame = frames.get();
-    for (const m of frame?.monsters ?? []) {
-      const limit = Math.max(0.9, ART[m.kind].width * 0.65) * view.k;
-      const foot = view.project([m.x, 0, m.z]);
-      const raised = frame ? hawkHeight(m, frame.now) : 0;
-      const gap = Math.hypot(foot.x - x, foot.y - (0.4 + raised) * view.k - y);
-      if (gap < limit && gap < bestGap) {
+    for (const m of frame.monsters) {
+      const spot = monsterTapSpot(view, m, frame.now);
+      const gap = Math.hypot(spot.x - x, spot.y - y);
+      if (gap < spot.r && gap < bestGap) {
         best = m;
         bestGap = gap;
       }
@@ -409,8 +410,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         setFighterOpen(fighter.fighter.id);
         return;
       }
+      const onStickSide = x < stageRef.current.width / 2;
       const locked = frames.get()?.me.lockedOn;
-      if (locked !== null && locked !== undefined) lockOnto(null);
+      if (!onStickSide && locked !== null && locked !== undefined) lockOnto(null);
     },
     [lockOnto, map, monsterAt, fighterAt, camNow, setQuestsOpen, setFighterOpen, frames]
   );
@@ -578,11 +580,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
   const level = myLevel ?? 1;
   const noticeDue = progress ? classNoticeDue({ level: myLevel ?? settledProgress(progress).level, job: myJob, classQuest: progress.classQuest }) : false;
-  const noticeBottom = BARS_CLEAR + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0) + NOTICE_GAP;
+  const noticeBottom = BARS_CLEAR + LEVEL_CHIP_RISE + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0) + NOTICE_GAP;
   const noticeBox = noticeSpot({ width: size.width, height: size.height, top: insets.top }, noticeBottom, [
     ...spots.skills.map((spot) => ({ right: spot.right - 2, bottom: spot.bottom - 2, size: SKILL_BOX_SIZE })),
     { right: spots.potion.right, bottom: spots.potion.bottom, size: POTION_RING_SIZE },
-    { right: rightEdge, bottom: ATTACK_BOTTOM + insets.bottom, size: ATTACK_SIZE },
+    { right: spots.attack.right, bottom: spots.attack.bottom, size: ATTACK_SIZE },
   ]);
   const editHud = () => {
     setMenu(null);
@@ -597,7 +599,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
@@ -636,9 +638,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <PartyPanel party={party} frames={frames} onOpen={() => setPartyOpen(true)} />
         </View>
       ) : null}
-      <Bars frames={frames} bottom={16 + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} level={level} job={myJob} joined={joined} />
+      <Bars frames={frames} bottom={16 + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 - barsHalf} width={2 * barsHalf} level={level} job={myJob} joined={joined} />
       {noticeDue && !editingHud ? <ClassNotice where="plains" style={[styles.classNotice, { bottom: noticeBox.bottom, left: noticeBox.left, width: noticeBox.width }]} /> : null}
-      <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 + BAG_FROM_CENTRE} onPress={() => setBagOpen(true)} />
+      <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} right={bagRight} onPress={() => setBagOpen(true)} />
       <PotionButton frames={frames} spot={spots.potion} hidden={editingHud} gesture={potionTap} potion={slotPotion} onDrink={() => drink(slotPotion)} />
       {SKILL_RINGS.map((spot, slot) => {
         const skill = slots[slot] ?? null;
@@ -668,7 +670,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       })}
       <GestureDetector gesture={attack}>
         <View
-          style={[styles.attack, { right: rightEdge, bottom: ATTACK_BOTTOM + insets.bottom }]}
+          style={[styles.attack, { right: spots.attack.right, bottom: spots.attack.bottom }, editingHud ? styles.hiddenWhileEditing : null]}
           accessible
           accessibilityRole="button"
           accessibilityLabel="Attack"
@@ -828,17 +830,14 @@ const StickView = ({ shown }: { shown: Frames<Joystick> }) => {
   ) : null;
 };
 
-const Bars = ({ frames, bottom, level, job, joined }: { frames: Frames<FieldView>; bottom: number; level: number; job: ReturnType<typeof jobOf>; joined: boolean }) => {
+const Bars = ({ frames, bottom, left, width, level, job, joined }: { frames: Frames<FieldView>; bottom: number; left: number; width: number; level: number; job: ReturnType<typeof jobOf>; joined: boolean }) => {
   const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
   const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
   const topHp = maxHp(level, job);
   const need = expToNext(level);
   return (
-    <View pointerEvents="none" style={[styles.bars, { bottom }]} testID="plains-bars">
-      <View style={styles.barLevel}>
-        {job ? <JobBadge job={job} size={14} /> : null}
-        <Text style={styles.levelText}>{`Lv. ${level}`}</Text>
-      </View>
+    <View pointerEvents="none" style={[styles.bars, { bottom, left, width }]} testID="plains-bars">
+      <Text style={styles.levelChip} testID="plains-level">{`Lv. ${level}`}</Text>
       <View style={styles.barStack}>
         <View style={styles.barLine}>
           <Ionicons name="heart" size={11} color={colours.hp} />
@@ -859,10 +858,10 @@ const Bars = ({ frames, bottom, level, job, joined }: { frames: Frames<FieldView
   );
 };
 
-const BagButton = ({ frames, bottom, left, onPress }: { frames: Frames<FieldView>; bottom: number; left: number; onPress: () => void }) => {
+const BagButton = ({ frames, bottom, right, onPress }: { frames: Frames<FieldView>; bottom: number; right: number; onPress: () => void }) => {
   const bag = useFrame(frames, (view) => view?.bag ?? 0);
   return (
-    <TapBox box={[styles.bagBox, { bottom, left }]} look={styles.bag} accessibilityRole="button" accessibilityLabel={`Bag, ${bag} spoils`} onPress={onPress} testID="plains-bag">
+    <TapBox box={[styles.bagBox, { bottom, right }]} look={styles.bag} accessibilityRole="button" accessibilityLabel={`Bag, ${bag} spoils`} onPress={onPress} testID="plains-bag">
       <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
       <Text style={styles.bagCount}>{bag}</Text>
     </TapBox>
@@ -1020,15 +1019,19 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
     const cam = camFor(stage, view, bottomClear);
     return cam && view && height > 0 ? overlayFade(cam, view, { left, top, width, height }) : 1;
   });
+  const overMonster = useFrame(frames, (view) => {
+    const cam = camFor(stage, view, bottomClear);
+    return cam !== null && view !== null && height > 0 && monsterUnder(cam, view, { left, top, width, height });
+  });
   const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
-    <Reanimated.View pointerEvents="box-none" style={[styles.chat, { top, left, width }, faded]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} testID="plains-chat">
+    <Reanimated.View pointerEvents={overMonster ? "none" : "box-none"} style={[styles.chat, { top, left, width }, faded]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} testID="plains-chat">
       {children}
     </Reanimated.View>
   );
 };
 
-type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean };
+type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean };
 
 const CALM_STEP_MS = 1000 / 30;
 
@@ -1039,13 +1042,13 @@ const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: F
   return <FieldShown frames={field.frames} {...rest} />;
 });
 
-const FieldShown = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: FieldProps) => {
+const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons, calm }: FieldProps) => {
   const joined = useFrame(frames, (frame) => frame !== null);
   if (!joined || size.width <= 0) return null;
   return (
     <>
       <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} />
-      <FieldEffects frames={frames} size={size} bottomClear={bottomClear} />
+      <FieldEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} />
     </>
   );
 };
@@ -1053,16 +1056,16 @@ const FieldShown = ({ frames, size, bottomClear, map, look, mark, buttons, calm 
 const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && e.skill === "cleave") || (e.kind === "shot" && e.shot === "arrow");
 const hasScreenEffects = (view: FieldView | null) => view !== null && view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e));
 
-const FieldEffects = ({ frames, size, bottomClear }: { frames: Frames<FieldView>; size: Stage; bottomClear: number }) => {
+const FieldEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number }) => {
   const live = useFrame(frames, hasScreenEffects);
-  return live ? <LiveEffects frames={frames} size={size} bottomClear={bottomClear} /> : null;
+  return live ? <LiveEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} /> : null;
 };
 
-const LiveEffects = ({ frames, size, bottomClear }: { frames: Frames<FieldView>; size: Stage; bottomClear: number }) => {
+const LiveEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number }) => {
   const view = useFrame(frames, (frame) => frame);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
-  return <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />;
+  return <Effects cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />;
 };
 
 const NO_TALKERS: readonly Talker[] = [];
@@ -1245,7 +1248,7 @@ const NO_POINTS: ReturnType<typeof fieldPoints> = [];
 
 const STILL = newFrames<FieldView>();
 
-const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: FieldProps) => {
+const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Omit<FieldProps, "bagX">) => {
   const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
   const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
@@ -1907,7 +1910,23 @@ const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
   });
 
 /** An overlay's opacity: faded over you or a snail, clear from a tile and a half away, gradual between (Daniel, 4 Dec). */
-const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => fadeFor(fieldPoints(cam, view), box, OVERLAY_NEAR * cam.k);
+const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
+  const near = OVERLAY_NEAR * cam.k;
+  const mine = [0, 0.8, 1.5].map((y) => cam.project([view.me.x, y, view.me.z]));
+  const monsters = view.monsters.flatMap((m) => [0, 0.8, 1.5].map((y) => cam.project([m.x, y + hawkHeight(m, view.now), m.z])));
+  return Math.min(fadeFor(mine, box, near), fadeFor(monsters, box, near, CROWD_FADED));
+};
+
+const monsterTapSpot = (cam: PlainsCamera, m: SeenMonster, now: number) => {
+  const foot = cam.project([m.x, 0, m.z]);
+  return { x: foot.x, y: foot.y - (0.4 + hawkHeight(m, now)) * cam.k, r: Math.max(0.9, ART[m.kind].width * 0.65) * cam.k };
+};
+
+const monsterUnder = (cam: PlainsCamera, view: FieldView, box: Box) =>
+  view.monsters.some((m) => {
+    const spot = monsterTapSpot(cam, m, view.now);
+    return gapToBox(spot, box) < spot.r;
+  });
 
 const MINIMAP_STEP_MS = 100;
 
@@ -2033,13 +2052,12 @@ const styles = StyleSheet.create({
   cardButtonQuietText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, alignItems: "center", justifyContent: "center" },
-  bars: { position: "absolute", left: "50%", marginLeft: -140, width: 280, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1, borderColor: colours.ring },
+  bars: { position: "absolute", flexDirection: "row", alignItems: "center", paddingTop: 6, paddingBottom: 4, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1, borderColor: colours.ring },
   classNotice: { position: "absolute" },
   partyRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   partyToast: { position: "absolute", alignSelf: "center", top: 140, backgroundColor: colours.pill, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   partyToastText: { color: hud.card, fontSize: 13, fontWeight: "800" },
-  barLevel: { flexDirection: "row", alignItems: "center", gap: 4, height: 30, paddingHorizontal: 8, borderRadius: 10, backgroundColor: colours.pill },
-  levelText: { color: gold.light, fontSize: 13, fontWeight: "900", fontVariant: ["tabular-nums"] },
+  levelChip: { position: "absolute", left: 10, top: -LEVEL_CHIP_RISE, height: 16, lineHeight: 16, paddingHorizontal: 7, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: gold.light, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
   barStack: { flex: 1, gap: 4 },
   barLine: { flexDirection: "row", alignItems: "center", gap: 5 },
   barNumber: { color: hud.card, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"], minWidth: 50, textAlign: "right", ...textShadow },

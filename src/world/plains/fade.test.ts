@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FADED, fadeFor, gapToBox } from "./fade";
+import { CROWD_FADED, FADED, fadeFor, gapToBox } from "./fade";
 
 const box = { left: 100, top: 100, width: 100, height: 50 };
 
@@ -17,4 +17,9 @@ test("the fade is gradual: faded over something, clear from `near` away, in prop
   for (let i = 1; i < steps.length; i++) expect(steps[i] - steps[i - 1]).toBeLessThan(0.16);
   expect(fadeFor([], box, 60)).toBe(1);
   expect(fadeFor([{ x: 1000, y: 1000 }, { x: 150, y: 120 }], box, 60)).toBe(FADED);
+});
+
+test("a monster under the map or the chat fades it only a little, so they stay readable (Daniel, 8 Dec)", () => {
+  expect(fadeFor([{ x: 150, y: 120 }], box, 60, CROWD_FADED)).toBe(0.85);
+  expect(CROWD_FADED - FADED).toBeGreaterThan(0.5);
 });
