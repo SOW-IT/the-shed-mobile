@@ -9,6 +9,7 @@ import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { backOr } from "@/lib/goBack";
 import { sydneyDateTime } from "@/lib/sydneyTime";
 import { EmptyState, Facts, LoadingState, LoadMoreFooter, Screen } from "@/components/ui";
+import { SignInPrompt } from "@/components/SignInPrompt";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 const PAGE_SIZE = 30;
@@ -46,11 +47,15 @@ export default function CalendarHistoryScreen() {
   if (!isAdmin) {
     return (
       <Screen title="Calendar history" onBack={goBack}>
-        <EmptyState
-          icon="lock-closed-outline"
-          title="Admins only"
-          message="Only admins can see who changed the calendar."
-        />
+        {me === null ? (
+          <SignInPrompt what="page" />
+        ) : (
+          <EmptyState
+            icon="lock-closed-outline"
+            title="Admins only"
+            message="Only admins can see who changed the calendar."
+          />
+        )}
       </Screen>
     );
   }
