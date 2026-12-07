@@ -1573,6 +1573,16 @@ Daniel, 7 Dec: "make heal by mage more for those around you, double for others a
 - **Older apps** (2.16.x and 2.17.x before this): the room is authoritative, so their players are healed the new amounts and see the right floating numbers and HP bars. Their Skills and Moves cards still show their own table ("Heals up to 20 HP") until they update.
 - **Tests**: `shared/plainsJobSkills.test.ts` (self and others at rank 1 and 10, short and full hold, the cap), `shared/plainsPartialCharge.test.ts`, `shared/plainsRoom.test.ts` (a rank 2 heal of a second player over the wire: 28 and 56).
 
+## Each monster kind keeps its share (8 Dec 2026, `fix/plains-spawn-per-kind`)
+
+Daniel, 7 Dec: "for an area control the different lvld mobs separately instead of it choosing randomly after killing a mob, because sometimes there's just one type of mob".
+
+- **Before**: every spawn rolled its kind from the map's list, so a few kills could leave a map all one kind.
+- **Shares** (`monsterShares`): a map's `monsterCount` split by how often its `monsters` list names each kind, by largest remainder, ties to the kind listed first. The Plains 1 is all green snails; every other map lists one kind twice (2 to 1), so one person gets 5 and 3, two get 7 and 3, three 8 and 4, and the 20 cap 13 and 7. The total, `RESPAWN_MS`, `spawnSpot` and bosses are unchanged.
+- **Respawns**: a kill pushes its kind onto `Field.owed` beside its `respawns` time; every respawn waits the same 4 s, so they come due in kill order and each brings back the kind that died. The first fill, and places that open when someone joins, go to the kind furthest under its share. A due respawn whose kind is already at its share (someone left, or a field from before shares) goes to the kind furthest under instead, so a lopsided field evens out as kills happen.
+- **Older apps**: nothing they read changes: the same monsters, kinds and messages, only fewer runs of one kind.
+- **Tests**: `shared/plainsSpawnKinds.test.ts` (shares on every map and people count; the first fill at shares on every map; 300 kills, faster than respawns, on two-kind maps and a three-kind list keep alive plus owed at the shares, with respawns in kill order and of the killed kind; killing only red snails 100 times; a field of all one kind evens out; a join and a leave). A spawn still draws the random number that used to pick the kind, so spots, headings and the pinned replays are unchanged.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
