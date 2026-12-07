@@ -36,6 +36,8 @@ import {
   tooLowFor,
   unseenBy,
   claimAim,
+  matesIn,
+  setParty,
   STEP_MS,
   type Cast,
   type CastPhase,
@@ -60,6 +62,7 @@ import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
 import { slotsFor, type Slots } from "./plainsHud";
 import type { Look } from "./world";
+import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
 export const ROOM_CAP = 20;
 /** The most copies of a map's room a phone looks through when one is full; the worker opens no others. */
@@ -85,8 +88,10 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[] };
+export type Joined = { name: string; look: Look; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
+export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
+export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
 export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
 
 type RoomDeps<Conn> = {
@@ -100,6 +105,7 @@ type RoomDeps<Conn> = {
   admit?: (userId: string) => Promise<Joined | null>;
   save: (userId: string, map: PlainsMap, claim: Claim) => Promise<Saved | "rejected" | null>;
   claim?: (userId: string, map: PlainsMap, quest: QuestId) => Promise<Claimed | null>;
+  party?: (asked: PartyAsked) => Promise<PartyAnswer | null>;
   seed: () => number;
   wait?: (ms: number) => Promise<void>;
   /** Where the dev room writes swings it didn't land, and why. Production leaves it out. */
@@ -111,6 +117,7 @@ const RESEND_MS = 10_000;
 const KEEP_DEPARTED_MS = 30 * 60_000;
 const SAVE_RETRY_MS = 1000;
 export const SKILLS_GAP_MS = 2000;
+export const PARTY_GAP_MS = 1000;
 
 export type Stick = { x: number; z: number };
 
@@ -129,6 +136,9 @@ export type ClientMessage =
   | { t: "claim"; quest: string }
   | { t: "leave"; fled: boolean }
   | { t: "teleport"; to: string }
+  | { t: "party-ask"; to: string; kind: PartyAskKind }
+  | { t: "party-answer"; from: string; accept: boolean }
+  | { t: "party" }
   | { t: "ping"; at: number; rewind?: number; lead?: number };
 
 export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking" | "level" | "exp" | "hp" | "swingAt" | "guardUntil" | "lockedOn" | "portalSince" | "dead"> &
@@ -140,7 +150,7 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     wallUntil?: number;
   };
 /** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
-export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job };
+export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null };
@@ -155,7 +165,11 @@ export type ServerMessage =
   | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   /** `why: "level"`: the map is above your level (tooLowFor); older apps read it as any refusal. */
-  | { t: "teleport"; to: string; ok: boolean; why?: "level" };
+  | { t: "teleport"; to: string; ok: boolean; why?: "level" }
+  | { t: "party-asked"; from: string; name: string; kind: PartyAskKind; ms: number }
+  | { t: "party-ask-closed"; from: string }
+  | { t: "party-answered"; with: string; ok: boolean; why?: PartyRefusal }
+  | { t: "party"; party: PartyView | null };
 
 const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
 
@@ -192,7 +206,13 @@ type Player = {
   /** The smallest gap lately between this phone's clock on a message and the room's when it came (STALE_PRESS_MS). */
   usual: number | null;
   appVersion: string | undefined;
+  partyPeak: number;
+  partyAt: number;
+  partyDue?: boolean;
 };
+
+type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
+const askKey = (from: string, to: string) => `${from}\n${to}`;
 
 /** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -256,6 +276,7 @@ export class PlainsRoom<Conn> {
   private readonly saving = new Map<string, Promise<unknown>>();
   private saves = new Map<string, { flying: number; landed: number }>();
   private hpAsOf = new WeakMap<Claim, number>();
+  private readonly partyAsks = new Map<string, PartyAskOpen>();
 
   constructor(map: PlainsMap, deps: RoomDeps<Conn>) {
     this.map = map;
@@ -329,6 +350,9 @@ export class PlainsRoom<Conn> {
       if (isCastSkill(message.skill) && CAST_PHASES.includes(message.phase)) askCast(field, player.id, message.skill, message.phase, spotOf(message.aim), message.steered === true, finite(message.heldMs) ? message.heldMs : undefined);
     } else if (message.t === "skills" || message.t === "gear") await this.relearn(conn, player);
     else if (message.t === "claim") await this.claimQuest(conn, player, message.quest);
+    else if (message.t === "party-ask") this.askParty(conn, player, message.to, message.kind);
+    else if (message.t === "party-answer") await this.answerParty(conn, player, message.from, message.accept === true);
+    else if (message.t === "party") await this.refreshParty(conn, player);
     else if (message.t === "teleport") {
       // The room decides, not the phone: refused while a snail hurt you in the last TELEPORT_CALM_MS.
       const fighter = field.fighters[player.id];
@@ -401,6 +425,7 @@ export class PlainsRoom<Conn> {
     const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
     fighter.unseen = unseenBy(appVersion);
+    fighter.party = supports(appVersion, "party") ? (joined.party ?? null) : null;
     const hp = hpAfter(joined.hp, queued.filter((sent) => this.hpAsOf.get(sent) === (left?.refills ?? 0)));
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
     addFighter(this.field, fighter);
@@ -408,7 +433,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, partyPeak: 1, partyAt: now };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
@@ -423,6 +448,116 @@ export class PlainsRoom<Conn> {
   private claimForOldApp(conn: Conn, player: Player) {
     if (supports(player.appVersion, "quest-claim") || !player.quests) return;
     for (const id of questsOn(this.map)) if (questReady(id, player.quests[id])) void this.claimQuest(conn, player, id, true);
+  }
+
+  private connOf(userId: string) {
+    for (const [conn, p] of this.players) if (p.id === userId) return { conn, player: p };
+    return null;
+  }
+
+  private askRefusal(player: Player, target: { player: Player } | null, kind: PartyAskKind): PartyRefusal | null {
+    const field = this.field;
+    if (!target || !field || target.player === player) return "gone";
+    if (!supports(target.player.appVersion, "party")) return "unsupported";
+    if (this.partyAsks.has(askKey(player.id, target.player.id)) || this.partyAsks.has(askKey(target.player.id, player.id))) return "asked";
+    const mine = field.fighters[player.id]?.party ?? null;
+    const theirs = field.fighters[target.player.id]?.party ?? null;
+    if (mine && theirs && mine.id === theirs.id) return "same";
+    const host = kind === "invite" ? mine : theirs;
+    const guest = kind === "invite" ? theirs : mine;
+    if (guest) return "busy";
+    if (host && host.members.length >= PARTY_MAX) return "full";
+    return null;
+  }
+
+  private askParty(conn: Conn, player: Player, to: unknown, kind: unknown) {
+    if (!supports(player.appVersion, "party") || typeof to !== "string" || !isPartyAskKind(kind)) return;
+    const target = this.connOf(to);
+    const why = this.askRefusal(player, target, kind);
+    if (why || !target) {
+      this.deps.send(conn, { t: "party-answered", with: to, ok: false, why: why ?? "gone" });
+      return;
+    }
+    this.partyAsks.set(askKey(player.id, to), { from: player.id, to, kind, at: this.deps.now() });
+    this.deps.send(target.conn, { t: "party-asked", from: player.id, name: player.name, kind, ms: PARTY_ASK_MS });
+  }
+
+  private async answerParty(conn: Conn, player: Player, from: unknown, accept: boolean) {
+    if (typeof from !== "string") return;
+    const ask = this.partyAsks.get(askKey(from, player.id));
+    if (!ask) {
+      this.deps.send(conn, { t: "party-ask-closed", from });
+      return;
+    }
+    this.partyAsks.delete(askKey(from, player.id));
+    const asker = this.connOf(from);
+    const tell = (why: PartyRefusal) => {
+      if (asker) this.deps.send(asker.conn, { t: "party-answered", with: player.id, ok: false, why });
+      if (why !== "declined") this.deps.send(conn, { t: "party-answered", with: from, ok: false, why });
+    };
+    if (!accept) return tell("declined");
+    if (!asker) return tell("gone");
+    const partyFn = this.deps.party;
+    if (!partyFn) return tell("gone");
+    const host = ask.kind === "invite" ? from : player.id;
+    const guest = ask.kind === "invite" ? player.id : from;
+    const answer = await partyFn({ op: "join", host, guest }).catch(() => null);
+    if (!answer) return tell("gone");
+    if ("refused" in answer) return tell(answer.refused);
+    this.partyChanged(answer.party);
+    this.deps.send(asker.conn, { t: "party-answered", with: player.id, ok: true });
+  }
+
+  private partyChanged(party: PartyView | null) {
+    if (!party || !this.field) return;
+    for (const id of party.members) {
+      const here = this.connOf(id);
+      if (!here || !supports(here.player.appVersion, "party")) continue;
+      setParty(this.field, id, party);
+      this.deps.send(here.conn, { t: "party", party });
+    }
+  }
+
+  private async refreshParty(conn: Conn, player: Player) {
+    const partyFn = this.deps.party;
+    if (!partyFn || !supports(player.appVersion, "party")) return;
+    const now = this.deps.now();
+    if (now - player.partyAt < PARTY_GAP_MS) {
+      player.partyDue = true;
+      return;
+    }
+    player.partyDue = false;
+    player.partyAt = now;
+    const answer = await partyFn({ op: "of", userId: player.id }).catch(() => null);
+    if (this.players.get(conn) !== player || !this.field) return;
+    if (!answer || "refused" in answer) {
+      player.partyDue = true;
+      return;
+    }
+    setParty(this.field, player.id, answer.party);
+    this.deps.send(conn, { t: "party", party: answer.party });
+  }
+
+  private closeAsksOf(userId: string) {
+    for (const [key, ask] of this.partyAsks) {
+      if (ask.from !== userId && ask.to !== userId) continue;
+      this.partyAsks.delete(key);
+      const other = this.connOf(ask.from === userId ? ask.to : ask.from);
+      if (!other) continue;
+      if (ask.from === userId) this.deps.send(other.conn, { t: "party-ask-closed", from: userId });
+      else this.deps.send(other.conn, { t: "party-answered", with: userId, ok: false, why: "gone" });
+    }
+  }
+
+  private expireAsks(now: number) {
+    for (const [key, ask] of this.partyAsks) {
+      if (now - ask.at < PARTY_ASK_MS) continue;
+      this.partyAsks.delete(key);
+      const asker = this.connOf(ask.from);
+      const target = this.connOf(ask.to);
+      if (asker) this.deps.send(asker.conn, { t: "party-answered", with: ask.to, ok: false, why: "timeout" });
+      if (target) this.deps.send(target.conn, { t: "party-ask-closed", from: ask.from });
+    }
   }
 
   private turnAway(conn: Conn, why: "full" | "denied") {
@@ -537,6 +672,7 @@ export class PlainsRoom<Conn> {
     if (player && lost && fighter && !fighter.dead) this.lost.set(player.id, { x: fighter.x, z: fighter.z, heading: fighter.heading, at: this.deps.now() });
     else if (player) this.lost.delete(player.id);
     if (player && this.field) removeFighter(this.field, player.id);
+    if (player) this.closeAsksOf(player.id);
     if (player && player.unsent.length > 0) this.depart(player);
     this.haltIfIdle();
   }
@@ -586,11 +722,14 @@ export class PlainsRoom<Conn> {
     const field = this.field;
     if (!field) return;
     for (const player of this.players.values()) setAway(field, player.id, now - player.heardAt >= AWAY_MS);
+    this.expireAsks(now);
     const events = advance(field, now);
     for (const line of field.refused.splice(0)) this.deps.log?.(line);
     this.events.push(...events);
     for (const [conn, player] of this.players) {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
+      if (player.partyDue && now - player.partyAt >= PARTY_GAP_MS) void this.refreshParty(conn, player);
+      player.partyPeak = Math.max(player.partyPeak, 1 + matesIn(field, player.id).length);
       for (const [n, part] of splitAfterDeath(events, player.id).entries()) {
         if (n > 0) this.flush(player);
         player.pending = pendingAfter(player.pending, part, player.id);
@@ -649,7 +788,8 @@ export class PlainsRoom<Conn> {
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
       };
-      const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}) };
+      const partyable = supports(player.appVersion, "party");
+      const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}), ...(partyable ? { partyable: true as const } : {}), ...(partyable && f.party ? { party: f.party.id } : {}) };
       seen.push({ fighter, profile, key: JSON.stringify(profile) });
     }
     return seen;
@@ -671,6 +811,8 @@ export class PlainsRoom<Conn> {
     player.pending = NOTHING_PENDING;
     player.killedAt = {};
     player.batch += 1;
+    const party = player.partyPeak;
+    player.partyPeak = 1 + (this.field ? matesIn(this.field, player.id).length : 0);
     const sent: Claim = {
       ...(player.visit === undefined ? {} : { visit: player.visit }),
       batch: player.batch,
@@ -683,6 +825,7 @@ export class PlainsRoom<Conn> {
       ...(Object.keys(claim.gear).length > 0 ? { gear: claim.gear } : {}),
       ...(potionsDrunk(claim) > 0 ? { potions: claim.potions } : {}),
       ...(hp === undefined || claim.died ? {} : { hp }),
+      ...(party > 1 ? { party } : {}),
     };
     if (hp !== undefined && !claim.died) player.hpSaved = hp;
     this.hpAsOf.set(sent, player.refills ?? 0);

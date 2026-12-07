@@ -17,6 +17,7 @@ import { blockedEither, fountainArrival, memberByEmail, personArgs, personEmail,
 import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 import { plainsHudValidator } from "./plainsHudData";
+import { partyOfUser, partyViewValidator } from "./plainsParty";
 
 
 const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
@@ -242,6 +243,7 @@ const claimArgs = {
   hp: v.optional(v.number()),
   died: v.boolean(),
   fled: v.optional(v.boolean()),
+  party: v.optional(v.number()),
 };
 
 const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()) });
@@ -319,6 +321,7 @@ const joinedFields = {
   hud: v.optional(plainsHudValidator),
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
+  party: v.optional(v.union(partyViewValidator, v.null())),
 };
 
 const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
@@ -332,7 +335,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const job = jobOf(row?.job);
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level, job), now) : maxHp(progress.level, job);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })), party: await partyOfUser(ctx, userId) } };
 };
 
 export const joinFor = internalQuery({
