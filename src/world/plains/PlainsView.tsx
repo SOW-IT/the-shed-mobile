@@ -363,6 +363,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (!view) return null;
     let best: SeenFighter | null = null;
     let bestGap = 0.7 * view.k;
+    let tagged = false;
     for (const f of frames.get()?.others ?? []) {
       const foot = view.project([f.x, 0, f.z]);
       const onTag = Math.abs(foot.x - x) <= NAME_TAG_HALF_WIDTH && Math.abs(foot.y - 1.9 * view.k + NAME_TAG_HALF_HEIGHT - y) <= NAME_TAG_HALF_HEIGHT + 6;
@@ -370,9 +371,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       if (gap < bestGap) {
         best = f;
         bestGap = gap;
+        tagged = onTag;
       }
     }
-    return best;
+    return best ? { fighter: best, tagged } : null;
   }, [camNow, frames]);
   // Daniel, 5 Dec: a tap never walks you in the Plains. A signpost opens its quests, a monster is locked on to with
   // one tap, another player opens their card, and the ground only lets go of a lock.
@@ -383,14 +385,18 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         setQuestsOpen(sign.quests);
         return;
       }
+      const fighter = fighterAt(x, y);
+      if (fighter?.tagged) {
+        setFighterOpen(fighter.fighter.id);
+        return;
+      }
       const target = monsterAt(x, y);
       if (target) {
         lockOnto(target.id);
         return;
       }
-      const fighter = fighterAt(x, y);
       if (fighter) {
-        setFighterOpen(fighter.id);
+        setFighterOpen(fighter.fighter.id);
         return;
       }
       const locked = frames.get()?.me.lockedOn;

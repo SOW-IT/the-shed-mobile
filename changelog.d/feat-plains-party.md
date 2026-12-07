@@ -8,5 +8,6 @@ bump: minor
 - If the leader leaves, the longest-standing member leads. A party of one disbands.
 
 ### Changed
+- Tapping a player's name tag opens their card even when a monster stands behind it.
 - Travelling to a map puts you in the same copy of it as a party member already there, when it has room.
 - Apps on 2.16 can't be invited and play solo; they see no party controls.

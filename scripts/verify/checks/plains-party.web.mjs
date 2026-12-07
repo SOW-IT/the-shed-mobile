@@ -70,15 +70,19 @@ const walkBy = async (page, key, axis, distance) => {
 };
 
 const tapTagOf = async (page, id) => {
-  const index = await page.waitForFunction((id) => {
-    const at = window.partySeen.others.findIndex((f) => f.id === id);
-    return at >= 0 && document.querySelectorAll('[data-testid="plains-other"]').length > at ? { at } : null;
-  }, id);
-  const tag = page.getByTestId("plains-other").nth((await index.jsonValue()).at).getByTestId(/plains-(fighter|mate)-tag/);
-  const box = await tag.boundingBox();
-  if (!box) throw new Error(`no name tag drawn for ${id}`);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await page.getByTestId("fighter-card").waitFor();
+  for (let tries = 1; ; tries += 1) {
+    const index = await page.waitForFunction((id) => {
+      const at = window.partySeen.others.findIndex((f) => f.id === id);
+      return at >= 0 && document.querySelectorAll('[data-testid="plains-other"]').length > at ? { at } : null;
+    }, id);
+    const tag = page.getByTestId("plains-other").nth((await index.jsonValue()).at).getByTestId(/plains-(fighter|mate)-tag/);
+    const box = await tag.boundingBox();
+    if (!box) throw new Error(`no name tag drawn for ${id}`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const opened = await page.getByTestId("fighter-card").waitFor({ timeout: 3000 }).then(() => true, () => false);
+    if (opened) return;
+    if (tries === 5) throw new Error(`tapping ${id}'s name tag five times opened no card`);
+  }
 };
 
 const membersShown = (page, count) =>
