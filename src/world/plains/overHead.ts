@@ -5,7 +5,7 @@ const AHEAD_MS = 1000;
 
 export type Talker = { member: string; me: boolean; say?: { text: string; at: number }; act?: { emote: string; at: number } };
 
-export type OverHead = { line?: string; lineFade: number; emote?: string; emoteRise: number };
+type OverHead = { line?: string; lineFade: number; emote?: string; emoteRise: number };
 
 export const overHeadOf = (talker: Talker, now: number, calm: boolean): OverHead | null => {
   const age = bubbleAge(talker.say, now);
