@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
+import { KIT_PERSON, person } from "../../lib/sweepSeedData.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-quest-maps";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const HERE = "forest1";
+const TOP_DOWN = ["highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
+const PORTRAIT = { width: 390, height: 844 };
+const LANDSCAPE = { width: 844, height: 390 };
+
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+const failures = [];
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
+
+const intoForest = async (viewport) => {
+  const page = await (await browser.newContext({ ...PINNED, viewport, deviceScaleFactor: 2 })).newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(KIT_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) > 0) {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+    await page.getByTestId("world-me").waitFor({ state: "attached" });
+  }
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId(`world-map-spot-${HERE}`).click();
+  await page.getByTestId("teleport-yes").click();
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  return page;
+};
+
+const openQuests = async (page) => {
+  await page.getByTestId("plains-settings").click();
+  await page.getByTestId("plains-settings-card").waitFor();
+  await page.getByTestId("plains-tab-quests").click();
+  await page.getByTestId("quest-maps").waitFor();
+  await page.getByTestId("quest-map-done-plains1").filter({ hasText: "1/3" }).waitFor();
+};
+
+const headerOrder = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid^="quest-map-"]')].map((node) => node.dataset.testid).filter((id) => /^quest-map-[a-z]+\d$/.test(id)).map((id) => id.replace("quest-map-", "")));
+const expanded = (page, map) => page.getByTestId(`quest-map-${map}`).getAttribute("aria-expanded");
+const inView = async (page, testId, viewport) => {
+  const box = await page.getByTestId(testId).boundingBox();
+  return box !== null && box.y >= 0 && box.y + box.height <= viewport.height;
+};
+
+try {
+  const page = await intoForest(PORTRAIT);
+  await openQuests(page);
+  const order = await headerOrder(page);
+  await expect(page, `the maps run from The Highlands 3 down to The Plains 1 (got ${order.join(", ")})`, order.join() === TOP_DOWN.join());
+  await expect(page, "the map you are on starts open", (await expanded(page, HERE)) === "true");
+  for (const map of TOP_DOWN.filter((map) => map !== HERE)) await expect(page, `${map} starts closed`, (await expanded(page, map)) === "false");
+  await expect(page, "the map you are on is scrolled into view", inView(page, `quest-map-${HERE}`, PORTRAIT));
+  await expect(page, "the map you are on is marked Here", (await page.getByTestId(`quest-map-here-${HERE}`).count()) === 1);
+  await expect(page, "Into the woods shows under the open map", (await page.getByTestId("quest-into-the-woods").count()) === 1);
+  await expect(page, "closed maps hide their quests", (await page.getByTestId("quest-more-snail-trouble").count()) === 0);
+  const badge = await page.getByTestId("plains-tab-quests-badge").textContent();
+  await expect(page, `the Quests tab counts the 1 quest ready to claim (got "${badge}")`, badge === "1");
+  await page.screenshot({ path: `${OUT}/plains-quest-maps-open.png` });
+
+  await page.getByTestId("quest-map-plains1").click();
+  await page.getByTestId("quest-more-snail-trouble").waitFor();
+  await expect(page, "tapping The Plains 1 opens it", (await expanded(page, "plains1")) === "true");
+  await expect(page, "the claimed and ready quests show under The Plains 1", (await page.getByTestId("quest-snail-trouble").count()) === 1);
+  await expect(page, "the ready quest says to claim it at the signpost", (await page.getByTestId("quest-ready-more-snail-trouble").count()) === 1);
+  await page.screenshot({ path: `${OUT}/plains-quest-maps-plains1.png` });
+
+  await page.getByTestId(`quest-map-${HERE}`).click();
+  await page.getByTestId("quest-into-the-woods").waitFor({ state: "detached" });
+  await expect(page, "tapping the open map closes it", (await expanded(page, HERE)) === "false");
+
+  await page.getByTestId("plains-tab-settings").click();
+  await page.getByTestId("plains-setting-edit-hud").waitFor();
+  await page.screenshot({ path: `${OUT}/plains-menu-settings.png` });
+  await page.getByTestId("plains-tab-skills").click();
+  await page.getByTestId("plains-skill-board").waitFor();
+  await page.screenshot({ path: `${OUT}/plains-menu-skills.png` });
+  await page.context().close();
+
+  const wide = await intoForest(LANDSCAPE);
+  await openQuests(wide);
+  await expect(wide, "the map you are on is in view in landscape", inView(wide, `quest-map-${HERE}`, LANDSCAPE));
+  await expect(wide, "the menu card fits a landscape phone", inView(wide, "plains-menu-tabs", LANDSCAPE));
+  await wide.screenshot({ path: `${OUT}/plains-quest-maps-landscape.png` });
+} catch (error) {
+  failures.push(failureLine(error));
+  for (const [i, context] of browser.contexts().entries())
+    for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-quest-maps-failed-${i + 1}.png` }).catch(() => {});
+} finally {
+  await browser.close();
+}
+
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Quests tab: maps from the highest down, the map you're on open and in view, done counts, a ready badge, and maps that open and close." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

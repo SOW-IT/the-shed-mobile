@@ -367,6 +367,13 @@ describe("the HUD editor's saveHud", () => {
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hud: saved });
   });
 
+  test("saves where the attack button was moved to", async () => {
+    const { t, anna } = await inThePlains();
+    const saved = await anna.mutation(api.plains.saveHud, { slots: [], spots: { ...spots, attack: { right: 48, bottom: 64 } } });
+    expect(saved).toEqual({ slots: [null, null, null, null], spots: { ...spots, attack: { right: 48, bottom: 64 } } });
+    expect((await profileRow(t))?.hud).toEqual(saved);
+  });
+
   test("a player who never saved one gets no hud, and a skill learned after saving fills the first empty slot", async () => {
     const { t, anna, userId } = await inThePlains();
     await anna.mutation(api.plains.learnSkill, { skill: "dash" });

@@ -3,6 +3,7 @@ type Point = { x: number; y: number };
 
 /** How faint an overlay or tree gets with something right under or behind it. */
 export const FADED = 0.25;
+export const CROWD_FADED = 0.85;
 
 /** Screen distance from a point to a box: 0 inside it. */
 export const gapToBox = (p: Point, box: Box) => Math.hypot(Math.max(box.left - p.x, 0, p.x - (box.left + box.width)), Math.max(box.top - p.y, 0, p.y - (box.top + box.height)));
