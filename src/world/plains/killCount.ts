@@ -38,7 +38,7 @@ export const questsThisKillCounts = (map: PlainsMap, quests: Quests | undefined,
     });
   });
 
-export type TrackedQuest = { id: QuestId; kills: Kills; ready: boolean };
+type TrackedQuest = { id: QuestId; kills: Kills; ready: boolean };
 
 export const trackedQuests = (ids: readonly QuestId[], quests: Quests | undefined, unsaved: Kills): TrackedQuest[] =>
   ids.flatMap((id) => {
