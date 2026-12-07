@@ -79,14 +79,6 @@ const claimFor = async (env: Env, userId: string, map: PlainsMap, quest: QuestId
   return (await res.json()) as Claimed | null;
 };
 
-const shut = (socket: Socket, code: number, reason: string) => {
-  try {
-    socket.close(code, reason);
-  } catch {
-    return;
-  }
-};
-
 export class MapRoom {
   private readonly env: Env;
   private room: PlainsRoom<Socket> | null = null;
@@ -106,11 +98,16 @@ export class MapRoom {
         try {
           socket.send(JSON.stringify(message));
         } catch {
-          shut(socket, 1011, "send failed");
-          queueMicrotask(() => this.room?.closed(socket));
+          return;
         }
       },
-      close: (socket, reason) => shut(socket, 1000, reason),
+      close: (socket, reason) => {
+        try {
+          socket.close(1000, reason);
+        } catch {
+          return;
+        }
+      },
       verify: (token) => verify(token, env.CONVEX_SITE_URL),
       // Only the dev room sets LOG_REFUSED_HITS (wrangler.toml); read with `wrangler tail`.
       ...(env.LOG_REFUSED_HITS === "1" ? { log: (line: string) => console.log(`[plains] ${line}`) } : {}),

@@ -22,17 +22,7 @@ const rankInClass = (id: GearId) => {
   return GEAR_IDS.filter((other) => specOf(other).job === job && specOf(other).level < level).length;
 };
 
-const weaponLooks = new Map<GearId, WeaponLook>();
-
 export const weaponLook = (id: GearId): WeaponLook => {
-  const known = weaponLooks.get(id);
-  if (known) return known;
-  const look = drawnWeapon(id);
-  weaponLooks.set(id, look);
-  return look;
-};
-
-const drawnWeapon = (id: GearId): WeaponLook => {
   const kind = weaponKindOf(id);
   if (kind === "sword") {
     const tier = Math.min(SWORD_SIZES.length - 1, GEAR[id].tier);
@@ -48,8 +38,7 @@ export const gearColour = (id: GearId) => (id === "padded-tunic" ? colours.tunic
 
 const rgbOf = (hex: string) => parseInt(hex.slice(1), 16);
 
-export const gearedLook = (look: Look, gear: Pick<Equipped, "body" | "helmet">): { look: Look; capColour?: string } => {
-  if (!gear.body && !gear.helmet) return { look };
+export const gearedLook = (look: Look, gear: Equipped): { look: Look; capColour?: string } => {
   const worn: Look = { ...look };
   if (gear.body) worn.shirt = customColour(rgbOf(gearColour(gear.body)));
   if (!gear.helmet) return { look: worn };

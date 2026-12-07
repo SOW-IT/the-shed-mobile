@@ -44,12 +44,4 @@ describe("everyMs", () => {
     expect(same({ now: 1090 }, { now: 1100 })).toBe(false);
     expect(same(null, { now: 1100 })).toBe(false);
   });
-
-  test("a 30 fps step keeps one 60 fps frame in two", () => {
-    const same = everyMs(1000 / 30);
-    const frames = Array.from({ length: 60 }, (_, n) => ({ now: 10_000 + n * (1000 / 60) }));
-    const drawn = frames.filter((frame, n) => n === 0 || !same(frames[n - 1], frame));
-    expect(drawn.length).toBeGreaterThanOrEqual(29);
-    expect(drawn.length).toBeLessThanOrEqual(31);
-  });
 });

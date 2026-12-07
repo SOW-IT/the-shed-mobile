@@ -3,8 +3,7 @@ import { acceptClaim, advance, arrivalSpot, AWAY_MS, BOSS_FIRST_MAX_MS, BOSS_FIR
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
-import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
 
@@ -95,7 +94,7 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
     if (!current) throw new Error("the room has no field");
     return current;
   };
-  return { room, sent, closed, saves, claims, timers, join, step, field, quiet, to: (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message).filter(isWhole) };
+  return { room, sent, closed, saves, claims, timers, join, step, field, quiet, to: (conn: Conn) => sent.filter((s) => s.conn === conn).map((s) => s.message) };
 };
 
 const join2 = async (room: PlainsRoom<Conn>, conn: Conn) => {
@@ -1464,7 +1463,7 @@ describe("the map room", () => {
       expect(me).toMatchObject({ level: 2, exp: 3, hp: maxHp(2) });
       expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "snail-trouble", ok: true, coins: 3, exp: 8, level: 2 });
       step(1);
-      const statesForB = to("b").filter((m): m is Extract<WholeServerMessage, { t: "state" }> => m.t === "state");
+      const statesForB = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state");
       expect(statesForB.some((s) => s.events.some((e) => e.kind === "level" && e.fighter === "a" && e.level === 2))).toBe(true);
       await room.message("a", JSON.stringify({ t: "claim", quest: "snail-trouble" }));
       expect(claims).toHaveLength(1);
@@ -1605,12 +1604,12 @@ describe("the map room", () => {
       step(1);
       await room.message("a", JSON.stringify({ t: "input", stick: { x: -1, z: 0 }, attack: false }));
       step(HIT_AT_MS / STEP_MS + 2);
-      const midSwing = to("b").filter((m): m is Extract<WholeServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const midSwing = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
       const seenMid = midSwing?.fighters.find((f) => f.id === "a");
       expect(seenMid?.swingAt).not.toBeNull();
       expect(seenMid?.heading).toBeCloseTo(Math.PI / 2, 1);
       step(SWING_MS / STEP_MS);
-      const afterSwing = to("b").filter((m): m is Extract<WholeServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const afterSwing = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
       const seenAfter = afterSwing?.fighters.find((f) => f.id === "a");
       expect(seenAfter?.swingAt).toBeNull();
       expect(seenAfter?.heading).toBeCloseTo(-Math.PI / 2, 1);
@@ -1689,7 +1688,7 @@ describe("the map room", () => {
       expect(field().fighters.b.job).toBeUndefined();
       expect(field().fighters.b.hp).toBe(maxHp(10));
       step(BROADCAST_EVERY);
-      const stateForB = to("b").filter((m): m is Extract<WholeServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const stateForB = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
       const seenA = stateForB?.fighters.find((f) => f.id === "a");
       const seenB = stateForB?.fighters.find((f) => f.id === "b");
       expect(seenA?.job).toBe("warrior");
@@ -1717,7 +1716,7 @@ describe("the map room", () => {
       await join("b");
       expect(field().fighters.a.hp).toBe(175);
       step(BROADCAST_EVERY);
-      const before = to("b").filter((m): m is Extract<WholeServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const before = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
       expect(before?.fighters.find((f) => f.id === "a")?.job).toBe("warrior");
 
       current = {
@@ -1735,7 +1734,7 @@ describe("the map room", () => {
       expect(field().fighters.a.hp).toBe(140);
       expect(field().fighters.a.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
       step(BROADCAST_EVERY);
-      const after = to("b").filter((m): m is Extract<WholeServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const after = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
       const refreshedA = after?.fighters.find((f) => f.id === "a");
       expect(refreshedA?.name).toBe("Warrior A");
       expect(refreshedA?.job).toBeUndefined();
@@ -1795,7 +1794,7 @@ describe("the map room", () => {
       expect(field().fighters.a.job).toBe("warrior");
       expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }]);
       step(BROADCAST_EVERY);
-      const after = to("b").filter((m): m is Extract<WholeServerMessage, { t: "state" }> => m.t === "state").at(-1);
+      const after = to("b").filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1);
       expect(after?.fighters.find((f) => f.id === "a")?.gear).toEqual({ sword: "bronze-sword", helmet: null, body: "padded-tunic" });
 
       current = { ...current, equipped: { sword: "steel-sword", helmet: "steel-helmet", body: null } };
@@ -1837,52 +1836,5 @@ describe("the map room", () => {
       expect(reads).toBe(refused);
       expect(field().fighters.a.gear).toEqual({ sword: "bronze-sword", helmet: null, body: null });
     });
-  });
-});
-
-describe("a phone that asks for changes only", () => {
-  test("puts together the same states a phone sent them whole sees, through a fight and a player coming and going", async () => {
-    const { room, sent, join, step } = setup();
-    await join("fighter");
-    for (const [conn, delta] of [["whole", false], ["changes", true]] as const) {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, delta }));
-    }
-    for (let second = 0; second < 8; second++) {
-      if (second === 2) await join("visitor");
-      if (second === 5) room.closed("visitor");
-      await room.message("fighter", JSON.stringify({ t: "input", stick: { x: Math.cos(second), z: Math.sin(second) }, attack: true }));
-      for (const conn of ["whole", "changes"]) await room.message(conn, JSON.stringify({ t: "ping", at: second }));
-      step(1000 / STEP_MS);
-    }
-    const known: { fighters: KnownFields; monsters: KnownFields } = { fighters: new Map(), monsters: new Map() };
-    const whole = sent.filter((s) => s.conn === "whole" && s.message.t === "state").map((s) => s.message);
-    const changes = sent.filter((s) => s.conn === "changes" && s.message.t === "state").map((s) => s.message);
-    expect(changes.length).toBe(whole.length);
-    expect(changes.length).toBeGreaterThan(50);
-    expect(changes.every((m) => "d" in m)).toBe(true);
-    expect(whole.some((m) => "d" in m)).toBe(false);
-    const counts = whole.map((m) => (m.t === "state" ? m.fighters.length : 0));
-    expect(Math.max(...counts)).toBeGreaterThan(counts.at(-1) ?? 0);
-    let smaller = 0;
-    for (const [n, m] of changes.entries()) {
-      const w = whole[n];
-      if (m.t !== "state" || w.t !== "state" || !("d" in m) || "d" in w) throw new Error("expected a state each");
-      const merged = { fighters: mergeDelta<object>(known.fighters, m.fighters, PROFILE_KEYS), monsters: mergeDelta<object>(known.monsters, m.monsters, NO_KEYS) };
-      expect(merged.monsters).toEqual(w.monsters);
-      expect(merged.fighters).toEqual(w.fighters);
-      expect(m.events).toEqual(w.events);
-      if (JSON.stringify(m).length < JSON.stringify(w).length) smaller += 1;
-    }
-    expect(smaller).toBeGreaterThan(changes.length * 0.9);
-  });
-
-  test("an older phone that doesn't ask is sent every state whole", async () => {
-    const { join, step, sent } = setup();
-    await join("old", "old", "2.16.0");
-    step(BROADCAST_EVERY * 3);
-    const states = sent.filter((s) => s.conn === "old" && s.message.t === "state");
-    expect(states.length).toBeGreaterThan(0);
-    expect(states.some((s) => "d" in s.message)).toBe(false);
   });
 });
