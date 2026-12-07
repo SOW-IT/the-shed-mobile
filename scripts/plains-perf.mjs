@@ -21,7 +21,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
   web --base <url> [--out dir]  Playwright against a stack's web export: frame rate, script time, React
                                 commits and socket traffic, standing and fighting, with Reduce Motion off and on
   ios-cpu --process <name>      the CPU share of a simulator app process (its executable's name, e.g.
-                                TheSHED), sampled every second
+          | --pid <pid>         TheSHED; refused when more than one matches), sampled every second
           [--seconds 20]        (the app open in The Plains first, by hand or baguette)
 `;
 
@@ -112,7 +112,6 @@ const latencyModel = async () => {
   const samples = Number(option("samples", 40_000));
   const { STEP_MS, MAX_LEAD_MS, hitAtMs } = await shared("shared/plains.ts");
   const { JOBS } = await shared("shared/plainsJobs.ts");
-  const { leadOf } = await shared("src/world/plains/earlyHits.ts");
   const { behindFor } = await shared("src/world/plains/smooth.ts");
   const HOLD_MS = 150;
   const FRAME_MS = 16;
@@ -122,7 +121,7 @@ const latencyModel = async () => {
   const sorted = (trips) => [...trips].sort((a, b) => a - b);
   const leads = {
     "median + 60 (main)": (trips) => sorted(trips)[2] + 60,
-    "4th of 5 + 100, under the rewind (this PR)": (trips, rewind) => leadOf(trips, 150, rewind),
+    "4th of 5 + 100, under the rewind (perf/plains-room-deltas)": (trips, rewind) => Math.min(sorted(trips)[3] + 2 * STEP_MS, rewind),
   };
   const links = [
     { name: "25 ms each way, +-8", base: 25, jitter: 8, spike: 0 },
@@ -244,7 +243,7 @@ const stack = async () => {
   const builds = readdirSync(join(homedir(), ".cache/convex/binaries")).filter((name) => name.startsWith("precompiled-")).sort();
   const binary = join(homedir(), ".cache/convex/binaries", builds.at(-1), "convex-local-backend");
   const adminKey = sh(binary, ["keygen", "admin-key", "--instance-name", instance.name, "--instance-secret", instance.secret]);
-  startChild("convex", binary, ["--port", String(ports.convex), "--site-proxy-port", String(ports.site), "--instance-name", instance.name, "--instance-secret", instance.secret, "--local-storage", join(work, "convex/storage"), "--disable-beacon", join(work, "convex/db.sqlite3")], {});
+  startChild("convex", binary, ["--interface", "127.0.0.1", "--port", String(ports.convex), "--site-proxy-port", String(ports.site), "--instance-name", instance.name, "--instance-secret", instance.secret, "--local-storage", join(work, "convex/storage"), "--disable-beacon", join(work, "convex/db.sqlite3")], {});
   await waitFor("Convex backend", async () => (await fetch(`http://127.0.0.1:${ports.convex}/version`)).ok, 60_000);
   const envFile = join(work, "convex/env");
   writeFileSync(envFile, `CONVEX_SELF_HOSTED_URL=http://127.0.0.1:${ports.convex}\nCONVEX_SELF_HOSTED_ADMIN_KEY=${adminKey}\n`);
@@ -418,15 +417,19 @@ const webRun = async () => {
 
 const iosCpu = async () => {
   const name = option("process");
-  if (!name) throw new Error("--process <name> is required");
+  const given = option("pid");
+  if (!name && !given) throw new Error("--process <name> or --pid <pid> is required");
   const seconds = Number(option("seconds", 20));
-  const pid = sh("ps", ["-axo", "pid=,comm="])
-    .split("\n")
-    .map((line) => line.trim().split(/\s+(.*)/))
-    .filter(([, comm]) => comm === name || comm?.endsWith(`/${name}`))
-    .map(([found]) => found)
-    .at(-1);
-  if (!pid) throw new Error(`no process named ${name}`);
+  const matches = given
+    ? [given]
+    : sh("ps", ["-axo", "pid=,comm="])
+        .split("\n")
+        .map((line) => line.trim().split(/\s+(.*)/))
+        .filter(([, comm]) => comm === name || comm?.endsWith(`/${name}`))
+        .map(([found]) => found);
+  if (matches.length === 0) throw new Error(`no process named ${name}`);
+  if (matches.length > 1) throw new Error(`${matches.length} processes named ${name} (${matches.join(", ")}); pass --pid`);
+  const [pid] = matches;
   const cpuSeconds = () => sh("ps", ["-o", "time=", "-p", pid]).split(":").reduce((total, part) => total * 60 + Number(part), 0);
   const readings = [];
   let last = cpuSeconds();
