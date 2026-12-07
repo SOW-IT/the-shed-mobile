@@ -131,6 +131,8 @@ Greptile reviews), so check that yourself.
    seconds). Then comment `@coderabbitai review` and continue from step 2.
    A Greptile review covers a big PR as well (AGENTS.md, Greptile reviews), and
    isn't rate limited: when the wait is long, ask Greptile instead of waiting.
+   Once Greptile has reviewed the head and its threads are answered, the PR
+   is ready when CI is green; it doesn't wait for CodeRabbit as well.
    #801 waited an hour on a rate-limited CodeRabbit before Greptile was asked
    and found the PR's one real bug. When the orchestrator runs the agents, it
    is the one that asks; an agent says it is ready for review and waits.

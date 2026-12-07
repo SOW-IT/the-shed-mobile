@@ -123,6 +123,13 @@ when the PR is **big**:
   deploys, the EAS workflows, `deploy-web-dev.yml`, or the scripts they run.
   Two unreviewed deploy PRs needed follow-ups (#616's key check refused the
   real key, fixed in #622; #624 tested every merge twice, fixed in #653).
+- it is a revert, or it touches the Plains netcode
+  (`src/world/plains/usePlainsRoom.ts`, `shared/plains*.ts`,
+  `plains-server/`), whatever its size. These need a review of the head
+  itself: a review of an earlier commit doesn't cover them. #805 reverted
+  #788 (20 lines in, 232 out), merged 11 minutes after opening with no
+  review, and shipped a Mage and Archer push bug that was live from 2.16.15
+  (21:46Z) to 2.16.16 (00:10Z), fixed in #807.
 
 Do not request a review on any other PR. A commit that only merges `main`
 in cleanly, without conflicts and without `main` changing the same files or
@@ -139,7 +146,10 @@ and the status says what changed (#696 took on 628 lines after its last
 review and #721 had to turn its Dash renderer off; #716 pushed 67 lines of
 `eas-update-legacy.yml` after its review and #742 went back over them). When CodeRabbit's slot is taken, a Greptile
 review alone covers a big PR (Daniel, 30 Nov 2026: "if coderabbit is too busy,
-just use greptile"); before the gate counted it, #679 was reported BLOCKED
+just use greptile"). Once Greptile has reviewed the head with its threads
+answered, don't wait for CodeRabbit too: the PR merges when CI is green
+(Daniel, 7 Dec 2026: "if greptile reviewed, skip coderrabbit and just merge
+once ci is green"). Before the gate counted Greptile, #679 was reported BLOCKED
 with a clean Greptile review on its head. Don't merge past a pending one:
 #590 (608 app lines) and #594 (383) merged with no review while
 `pr-status.mjs` said NOT DONE. When
