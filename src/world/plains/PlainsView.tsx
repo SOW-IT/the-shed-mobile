@@ -617,7 +617,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         </Pressable>
       </View>
 
-      <QuestTracker frames={frames} kills={game.kills} quests={progress?.quests} top={70 + insets.top} right={14 + insets.right} />
+      <QuestTracker frames={frames} map={map} kills={game.kills} quests={progress?.quests} top={70 + insets.top} right={14 + insets.right} />
       <BossBanner frames={frames} top={68 + insets.top} />
 
       {party ? (
@@ -972,13 +972,13 @@ const BossBanner = ({ frames, top }: { frames: Frames<FieldView>; top: number })
   );
 };
 
-const QuestTracker = ({ frames, kills, quests, top, right }: { frames: Frames<FieldView>; kills: KillCount; quests: Partial<Record<QuestId, QuestState>> | undefined; top: number; right: number }) => {
+const QuestTracker = ({ frames, map, kills, quests, top, right }: { frames: Frames<FieldView>; map: PlainsMap; kills: KillCount; quests: Partial<Record<QuestId, QuestState>> | undefined; top: number; right: number }) => {
   const lastKill = kills.lastAt;
   const shownAt = useFrame(frames, (view) => (view && lastKill !== null && view.now - lastKill < TRACKER_MS ? Math.floor(view.now / TRACKER_STEP_MS) * TRACKER_STEP_MS : null));
   if (shownAt === null) return null;
   const tracked = QUEST_IDS.flatMap((id) => {
     const saved = quests?.[id];
-    const done = questProgress(id, saved, kills.unsavedBy);
+    const done = questProgress(id, saved, QUESTS[id].map === map ? kills.unsavedBy : {});
     if (done === null || (saved?.doneAt !== undefined && shownAt - saved.doneAt > TRACKER_MS)) return [];
     return [{ id, kills: done, claimed: saved?.doneAt !== undefined }];
   });

@@ -8,6 +8,7 @@ import {
   gaitPace,
   GATE_SPOTS,
   HAWK_HIGH,
+  HIT_AT_MS,
   hawkHeight,
   inMoveMark,
   isPlainsMap,
@@ -26,6 +27,7 @@ import {
   questBefore,
   questExp,
   questGoal,
+  questsAfterKills,
   questsOn,
   questTargets,
   QUESTS,
@@ -286,12 +288,13 @@ describe("the hawk dives", () => {
   });
 
   test("aloft, a swing passes over it, and standing under it doesn't hurt", () => {
-    const m = monster("hawk", { x: 0, z: 0.9 }, "hitter", { aloftSince: START });
+    const m = monster("hawk", { x: 0, z: 0.9 }, "hitter", { aloftSince: START, nextMoveAt: START + 60_000 });
     const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.6 } }, { id: "under", at: { x: 0, z: 0.9 } }], m);
     field.fighters.hitter.heading = Math.PI;
     field.fighters.hitter.input.attack = true;
-    const events = stepTo(field, START + TAKEOFF_MS - STEP_MS);
+    const events = stepTo(field, START + STEP_MS + HIT_AT_MS + STEP_MS);
     expect(ofKind(events, "hit")).toHaveLength(0);
+    expect(ofKind(events, "miss").length).toBeGreaterThan(0);
     expect(m.hp).toBe(MONSTERS.hawk.hp);
     expect(field.fighters.under.hp).toBe(maxHp(LEVEL));
   });
@@ -479,13 +482,71 @@ describe("the hawk dives", () => {
     expect(field.fighters.bystander.hp).toBe(hp);
   });
 
+  test("a swing aimed after the hawk landed stuns it even when the room's wider rewind still reaches back to its flight", () => {
+    const lead = 3 * STEP_MS;
+    const probe = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 }));
+    probe.fighters.hitter.heading = Math.PI;
+    probe.fighters.hitter.lead = lead;
+    probe.fighters.hitter.input.attack = true;
+    const hitFrame = ofKind(stepTo(probe, START + 2000), "hit")[0].at;
+    const m = monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000, lowUntil: hitFrame + 1000 });
+    const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], m);
+    field.fighters.hitter.heading = Math.PI;
+    field.fighters.hitter.rewind = 6 * STEP_MS;
+    field.fighters.hitter.lead = lead;
+    field.fighters.hitter.input.attack = true;
+    stepTo(field, hitFrame - 4 * STEP_MS);
+    field.trail[field.trail.length - 1].aloft = new Set([m.id]);
+    const hits = ofKind(stepTo(field, hitFrame), "hit");
+    expect(hits).toHaveLength(1);
+    expect(m.stunUntil).toBeGreaterThan(hitFrame);
+    expect(m.push).not.toBeNull();
+  });
+
+  test("a late touch report only counts contact while the hawk was on the ground", () => {
+    const touchedOnlyAloft = (aloft: boolean) => {
+      const m = monster("hawk", { x: 0, z: 0 }, null, { nextMoveAt: START + 60_000 });
+      const field = fieldWith("highlands2", [{ id: "toucher", at: { x: 5, z: 0 } }], m);
+      const f = field.fighters.toucher;
+      f.reportsTouch = true;
+      f.guardUntil = 0;
+      stepTo(field, START + 5 * STEP_MS);
+      for (const t of field.trail.slice(-3, -1)) {
+        t.fighters.set("toucher", { x: 0, z: 0.3 });
+        if (aloft) t.aloft = new Set([m.id]);
+      }
+      f.rewind = 0;
+      f.reported = m.id;
+      const hp = f.hp;
+      advance(field, field.now + STEP_MS);
+      return f.hp < hp;
+    };
+    expect(touchedOnlyAloft(false)).toBe(true);
+    expect(touchedOnlyAloft(true)).toBe(false);
+  });
+
+  test("a dive goes on to its own mark when the fighter it has since turned on falls", () => {
+    const spec = moveOf("hawk");
+    const mark = { x: 0, z: 0 };
+    const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const field = fieldWith("highlands2", [{ id: "target", at: mark }, { id: "other", at: { x: 8, z: 0 } }], m);
+    advance(field, START + STEP_MS);
+    expect(m.move?.kind).toBe("dive");
+    stepTo(field, field.now + spec.windupMs);
+    m.chasing = "other";
+    field.fighters.other.dead = true;
+    const events = stepTo(field, START + spec.windupMs + spec.flightMs + 2 * STEP_MS);
+    expect(ofKind(events, "landed")).toHaveLength(1);
+    expect(field.fighters.target.hp).toBeLessThan(maxHp(LEVEL));
+  });
+
   test("a rewound swing on a hawk that took off and came down before it resolved still hurts, but neither stuns nor pushes", () => {
     const probe = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 }));
     probe.fighters.hitter.heading = Math.PI;
     probe.fighters.hitter.input.attack = true;
     const hitFrame = ofKind(stepTo(probe, START + 2000), "hit")[0].at;
     const swing = (aloftBetween: boolean) => {
-      const m = monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000 });
+      const m = monster("hawk", { x: 0, z: 0.9 }, null, { nextMoveAt: START + 60_000, lowUntil: hitFrame + 1000 });
       const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], m);
       field.fighters.hitter.heading = Math.PI;
       field.fighters.hitter.rewind = 6 * STEP_MS;
@@ -498,10 +559,12 @@ describe("the hawk dives", () => {
     const grounded = swing(false);
     expect(grounded.hits).toHaveLength(1);
     expect(grounded.m.stunUntil).toBeGreaterThan(hitFrame);
+    expect(grounded.m.push).not.toBeNull();
     const hopped = swing(true);
     expect(hopped.hits).toHaveLength(1);
     expect(hopped.m.hp).toBeLessThan(MONSTERS.hawk.hp);
     expect(hopped.m.stunUntil).toBe(0);
+    expect(hopped.m.push).toBeNull();
     expect(hopped.m.x).toBe(0);
     expect(hopped.m.z).toBe(0.9);
   });
@@ -577,6 +640,12 @@ describe("Highlands quests and spoils", () => {
     expect(questExp("seeing-red")).toBeGreaterThan(questExp("boar-hunt"));
     expect(questGoal("oh-deer")).toBe("Beat 10 deer and 5 boars in The Highlands 1");
     expect(questGoal("top-of-the-world")).toBe("Beat 32 hawks and 16 bulls in The Highlands 3");
+  });
+
+  test("a quest counts only kills saved in its own map", () => {
+    const started = { "boar-hunt": { kills: 0, acceptedAt: 0 } };
+    expect(questsAfterKills(started, { boar: 3 }, undefined, "highlands1").quests).toEqual(started);
+    expect(questsAfterKills(started, { boar: 3 }, undefined, "highlands2").quests["boar-hunt"]).toMatchObject({ kills: 3 });
   });
 
   test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {

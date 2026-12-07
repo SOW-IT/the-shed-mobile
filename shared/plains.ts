@@ -1686,11 +1686,11 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
   }
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot) => {
+const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind) => {
   const spec = MONSTERS[target.kind];
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   const boss = isBossKind(target.kind);
-  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || aloftSinceThen(field, target, field.now - f.rewind);
+  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || aloftSinceThen(field, target, seenAt);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
@@ -1764,7 +1764,7 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = weaponHit(f, hit.real, "sword", basic.share);
-    strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined);
+    strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
 };
 
@@ -1784,7 +1784,7 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   }
   const seenAt = rewind > 0 ? monsterAt(field, target, field.now - rewind) : target;
   const { damage, crit } = weaponHit(f, target, "sword", 1);
-  strike(field, f, target, damage, knockFor(aimer, seenAt, aimer.heading, HIT_KNOCKBACK, HIT_STOP_MS), events, undefined, crit);
+  strike(field, f, target, damage, knockFor(aimer, seenAt, aimer.heading, HIT_KNOCKBACK, HIT_STOP_MS), events, undefined, crit, undefined, field.now - rewind);
 };
 
 const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) => {
@@ -1792,7 +1792,7 @@ const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) =
   for (const hit of heavyTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen)) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = weaponHit(f, hit.real, "heavy", damageShare("heavy", cast.level));
-    strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS), events, "heavy", crit);
+    strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS), events, "heavy", crit, undefined, field.now - ledRewind(f));
   }
 };
 
@@ -1948,7 +1948,7 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
     return;
   }
   const { damage, crit } = weaponHit(f, hit.real, prefix, jobDamageShare(skill, cast.level));
-  strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, jobSkillRow(skill).knockback ?? HIT_KNOCKBACK, HIT_STOP_MS), events, skill, crit, f);
+  strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, jobSkillRow(skill).knockback ?? HIT_KNOCKBACK, HIT_STOP_MS), events, skill, crit, f, field.now - ledRewind(f));
 };
 
 const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: FieldEvent[]) => {
@@ -1972,7 +1972,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || flownOff || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
-    strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f);
+    strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f, field.now - ledRewind(f));
     return;
   }
   const seen = seenBy(field, f, ledRewind(f));
@@ -1981,7 +1981,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   for (const hit of hits) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = weaponHit(f, hit.real, prefix, share);
-    strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, knock, HIT_STOP_MS), events, skill, crit);
+    strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, knock, HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
   }
 };
 
@@ -1994,7 +1994,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
     for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target) && !outOfReach(target, field.now)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
       const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share);
-      strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback("arrowrain"), HIT_STOP_MS), events, "arrowrain", crit);
+      strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback("arrowrain"), HIT_STOP_MS), events, "arrowrain", crit, undefined, field.now);
     }
   }
   if (volley.landed >= volley.ticks) f.volley = null;
@@ -2151,6 +2151,7 @@ const touchedLately = (field: Field, f: Fighter, m: Monster) => {
   const from = field.now - f.rewind - TOUCH_WINDOW_MS;
   const times = [...field.trail.map((t) => t.at).filter((at) => at >= from), field.now];
   return times.some((at) => {
+    if (outOfReachThen(field, m, at)) return false;
     const seen = monsterAt(field, m, at);
     const when = Math.min(field.now, at + f.rewind);
     // A late report of a bump during Pierce's lunge doesn't count either (Greptile on #771).
@@ -2359,7 +2360,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (m.chasing && (!target || target.dead)) stopChasing(m);
   const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;
   const diveTargetGone = !diveTarget || !field.fighters[diveTarget] || field.fighters[diveTarget].dead;
-  if (spec.move?.kind === "dive" && m.move && (!m.chasing || diveTargetGone)) {
+  if (spec.move?.kind === "dive" && m.move && diveTargetGone) {
     m.move = null;
     m.nextMoveAt = field.now + spec.move.cooldownMs;
     land(m);
@@ -2735,13 +2736,13 @@ export const questProgressText = (id: QuestId, progress: Kills) =>
  * (rooms since #764), only those after the quest was accepted count, so kills
  * waiting in the room's batch when you accept don't finish it (Greptile on #764).
  */
-export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: KillTimes) => {
+export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: KillTimes, map?: PlainsMap) => {
   const next: Quests = { ...quests };
   const ready: QuestId[] = [];
   for (const id of QUEST_IDS) {
     const quest = next[id];
     const targets = questTargets(id);
-    if (!quest || quest.doneAt !== undefined || questReady(id, quest)) continue;
+    if (!quest || quest.doneAt !== undefined || questReady(id, quest) || (map !== undefined && QUESTS[id].map !== map)) continue;
     const since = quest.acceptedAt;
     const counts = (kind: MonsterKind) => {
       const all = Math.max(0, killsBy[kind] ?? 0);
