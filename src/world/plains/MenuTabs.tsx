@@ -19,7 +19,7 @@ export const MenuTabs = ({ tab, onTab, skillsWaiting }: { tab: MenuTab; onTab: (
           key={id}
           onPress={() => onTab(id)}
           accessibilityRole="tab"
-          accessibilityState={{ selected: on }}
+          aria-selected={on}
           accessibilityLabel={waiting ? `${label}, ${skillsWaiting} points to spend` : label}
           testID={`plains-tab-${id}`}
           style={[styles.tab, on && styles.tabOn]}
