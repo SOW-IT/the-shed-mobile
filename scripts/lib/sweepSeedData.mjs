@@ -219,6 +219,8 @@ export const HURT_PEOPLE = [30, 31, 32];
 export const HP_WATCHER = 34;
 export const HURT_HP = 24;
 export const PARTY_PEOPLE = [48, 49, 50];
+export const CLASS_NOTICE_PERSON = 56;
+export const CLASS_QUESTED_PERSON = 57;
 export const LEVEL_UP_WATCHER = 52;
 export const LEVEL_UP_PEOPLE = [53, 54, 55];
 export const ONE_KILL_TO_LV2 = 91;
@@ -244,6 +246,8 @@ const plainsRows = (now) => [
   plainsRow(person(BEACH_PERSON).email, now, { kills: 10 * BEACH_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   plainsRow(person(FENCE_PERSON).email, now, { kills: 10 * FENCE_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
+  plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
+  plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),
   plainsRow(person(LEVEL_UP_WATCHER).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2 })),
   plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),

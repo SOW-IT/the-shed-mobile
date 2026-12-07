@@ -47,7 +47,7 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
 - **Accounts**: Google and Apple sign-in through Convex Auth, delete account
   from Profile, push notifications and the in-app bell.
 - **Games** (`src/components/games/`, `convex/gameScores.ts`, rules in
-  `shared/games.ts`): eight arcade games that work offline (`GAME_IDS`),
+  `shared/games.ts`): ten arcade games that work offline (`GAME_IDS`),
   opened from the offline screen, Games, the World's arcade or three taps on
   the version at the foot of Profile, each with a leaderboard whose top three
   are paid in SOW coins (`shared/coins.ts`,

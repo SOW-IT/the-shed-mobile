@@ -100,6 +100,8 @@ import { SkillsCard } from "./plains/SkillsCard";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
+import { ClassNotice } from "./plains/ClassNotice";
+import { classNoticeDue } from "@shared/plainsClassNotice";
 import { classNpcMark, jobOf, jobPointsLeft, learnedJobSkillsOf } from "@shared/plainsJobs";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
@@ -357,6 +359,7 @@ export const WorldScreen = ({
   const [leftIds, setLeftIds] = useState<ReadonlySet<string>>(new Set());
   const [bagOpen, setBagOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [chatFocused, setChatFocused] = useState(false);
   const [pickPlot, setPickPlot] = useState<number | null>(null);
   const [offerOpen, setOfferOpen] = useState(false);
   const [offer, setOffer] = useState<{ plot: number; price: number | null }>({ plot: 0, price: null });
@@ -390,6 +393,7 @@ export const WorldScreen = ({
     [fieldsProgress, world.serverNow]
   );
   const fieldsLearned = learnedOf(fieldsProgress?.skills);
+  const classNoticeShown = (world.place === WORLD_PLACE || world.place === "cafe") && !!fieldsProgress && classNoticeDue({ level: settledProgress(fieldsProgress).level, job: fieldsProgress.job, classQuest: fieldsProgress.classQuest });
   const fieldsJob = jobOf(fieldsProgress?.job);
   const skillsWaiting = !fieldsProgress
     ? 0
@@ -2518,6 +2522,7 @@ export const WorldScreen = ({
             </View>
           </>
         ) : null}
+        {classNoticeShown && !keyboard.open && !chatFocused && !decorating && !(tableSideways || tableTurned) ? <ClassNotice where="world" style={styles.classNotice} /> : null}
         {!(tableSideways || tableTurned) || tableChat ? (
           <ChatBar
             keyboardOpen={keyboard.open}
@@ -2535,7 +2540,11 @@ export const WorldScreen = ({
             savedDraft={savedDraft}
             keepDraft={keepDraft}
             // Typing puts How to farm away, on web too, where the keyboard isn't reported.
-            onFocusChat={() => setGuideOpen(false)}
+            onFocusChat={() => {
+              setGuideOpen(false);
+              setChatFocused(true);
+            }}
+            onBlurChat={() => setChatFocused(false)}
             autoFocus={tableSideways}
           />
         ) : null}
@@ -2645,5 +2654,6 @@ const styles = StyleSheet.create({
     ...ink,
   },
   bottom: { position: "absolute", left: 14, right: 14, bottom: 0, gap: 10 },
+  classNotice: { alignSelf: "center", maxWidth: 360 },
   underChat: { position: "absolute", left: 0, right: 0, bottom: 0 },
 });
