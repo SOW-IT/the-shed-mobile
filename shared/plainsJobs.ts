@@ -121,8 +121,17 @@ export const dodgeSafeMs = (rank: number) => atRank(JOB_SKILL_TABLE.dodge.safeMs
 export const ironWallOf = (rank: number) => ({ cut: atRank(JOB_SKILL_TABLE.ironwall.cut, rank), ms: atRank(JOB_SKILL_TABLE.ironwall.wallMs, rank) });
 
 export const chargeGrowth = (id: JobSkillId, heldMs: number) => {
-  const full = jobSkillRow(id).fullMs ?? 1;
-  return Math.min(1, Math.max(0, heldMs / full));
+  const row = jobSkillRow(id);
+  const full = row.fullMs ?? 0;
+  const least = row.minHoldMs ?? 0;
+  return full <= least ? 1 : Math.min(1, Math.max(0, (heldMs - least) / (full - least)));
+};
+
+export const legacyGrowthHold = (id: JobSkillId, heldMs: number) => {
+  const row = jobSkillRow(id);
+  const full = row.fullMs ?? 0;
+  const least = row.minHoldMs ?? 0;
+  return full > least ? least + Math.min(1, Math.max(0, heldMs / full)) * (full - least) : heldMs;
 };
 
 const between = (low: number, high: number, share: number) => Math.round((low + (high - low) * share) * 10000) / 10000;

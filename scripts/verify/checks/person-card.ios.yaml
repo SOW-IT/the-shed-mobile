@@ -42,8 +42,6 @@ appId: au.org.sow.theshed
     timeout: 5000
 - assertNotVisible:
     id: world-profile-visit
-- assertNotVisible:
-    id: world-profile-walk
 - takeScreenshot: "${OUT}/check-person-card-away"
 # Their Plains fighter, from what Convex saved, or one line saying they've
 # never been (the first person here is in the app, seeded with no fighter).

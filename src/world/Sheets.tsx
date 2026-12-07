@@ -29,7 +29,6 @@ export const PersonSheet = ({
   visit,
   onVisit,
   onInvite,
-  onWalkOver,
   safetyOnly = false,
   muted,
   onToggleMute,
@@ -49,8 +48,6 @@ export const PersonSheet = ({
   visit?: VisitButton | null;
   onVisit?: (to: Id<"worldMembers">, name: string) => void;
   onInvite?: (to: Id<"worldMembers">, name: string) => void;
-  /** Only for someone in your room. */
-  onWalkOver?: (to: Id<"worldMembers">) => void;
   safetyOnly?: boolean;
   muted: boolean;
   onToggleMute: (memberId: string) => void;
@@ -121,16 +118,13 @@ export const PersonSheet = ({
             </Text>
             {where ? <Muted>{where}</Muted> : null}
           </View>
-          {person && (visit || onInvite || onWalkOver) ? (
+          {person && (visit || onInvite) ? (
             <View style={styles.actions}>
               {visit && onVisit ? (
                 <ProfileAction icon="home-outline" label={visit.label} hint={visit.hint} testID="world-profile-visit" onPress={() => onVisit(person.memberId, person.name)} />
               ) : null}
               {onInvite ? (
                 <ProfileAction icon="mail-outline" label="Invite" hint={`Invite ${name} to your home`} testID="world-profile-invite" onPress={() => onInvite(person.memberId, person.name)} />
-              ) : null}
-              {onWalkOver ? (
-                <ProfileAction icon="walk-outline" label="Walk over" hint={`Walk over to ${name}`} testID="world-profile-walk" onPress={() => onWalkOver(person.memberId)} />
               ) : null}
             </View>
           ) : null}

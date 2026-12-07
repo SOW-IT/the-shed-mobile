@@ -13,7 +13,6 @@ import {
   castWaitMs,
   chargeNeeds,
   dashPush,
-  HEAVY_HIT_MS,
   HEAVY_MS,
   hitAtMs,
   HIT_KNOCKBACK,
@@ -24,6 +23,7 @@ import {
   lungeMs,
   lungePush,
   maxHp,
+  pierceCharge,
   pierceTarget,
   pushEnd,
   PIERCE_MS,
@@ -43,10 +43,10 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
 } from "../../../shared/plains";
-import { flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadFor, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { behindFor, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -57,7 +57,7 @@ import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
-import { afterStall, firstCopy, linkStalled, retryWait, roomStalled, STALL_MS, withProfiles } from "./roomWire";
+import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
 export const BANNER_MS = 5000;
@@ -76,7 +76,7 @@ const STRIKE_KEEP_MS = 1000;
 const DIM_MS = 250;
 const AWAIT_MS = 2000;
 const GONE_MS = 3000;
-const NOTHING_UNLANDED: Unlanded = { sword: false, heavy: false };
+const NOTHING_UNLANDED: Unlanded = { sword: false, cast: null };
 const FLASH_KEEP_MS = 2000;
 
 
@@ -235,6 +235,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let tries = 0;
     let away = AppState.currentState === "background";
     let profiles = new Map<string, Profile>();
+    let known = newKnownState();
     let latestAck: number | null = null;
     let own: Own | null = null;
     let heardAt: number | null = null;
@@ -267,7 +268,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const outbound = laggedLine();
     const inbound = laggedLine();
     const rewind = () => Math.round(roundTrip() + (shownBehind ?? 0));
-    const timing = () => ({ rewind: rewind(), lead: leadFor(roundTrip()) });
+    const timing = () => {
+      const back = rewind();
+      return { rewind: back, lead: leadOf(roundTrips, ROUND_TRIP_MS, back) };
+    };
     /** `kept`: each struck snail as it was before the held hits, shown until they're released, so its bar doesn't drop and a killed one doesn't vanish before its number (Greptile and CodeRabbit on #765). */
     /** `stale`: from a state skipped after a stall (`afterStall`), so its hits play no knockback (Greptile on #774). */
     let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; landsAt: number | null; kept: SeenMonster[]; stale: boolean }[] = [];
@@ -277,7 +281,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const shotTimes = new WeakMap<FieldEvent, ShotTime>();
     const unlanded = (): Unlanded => ({
       sword: localSwing.at !== null && landedSwing !== localSwing.at && awaiting.length === 0,
-      heavy: localCast !== null && localCast.skill === "heavy" && !localCast.landed,
+      cast: localCast !== null && !localCast.landed ? localCast.skill : null,
     });
     /** `stale`: these events come from a backlog the field skipped, so a hit in them keeps its number and rewards but plays no knockback or flash from where the snail was drawn seconds ago (Greptile on #774). */
     const applyEvents = (events: readonly FieldEvent[], stamp: number, fighters: readonly SeenFighter[], effectAt: number, stale = false, flown = false) => {
@@ -312,7 +316,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (event.skill === "dodge") safeUntil = 0;
+          if (event.skill === "dodge" || event.skill === "pierce") safeUntil = 0;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
           if (!answered) awaiting.shift();
@@ -545,7 +549,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             kept = kept.filter((waiting) => waiting.skill !== skill);
             continue;
           }
-          const held = now - localCharge;
+          const held = Math.round(now - localCharge);
           charge(null, null);
           if (held < chargeNeeds(skill) || ask.phase === "drop") {
             put(ws0, { t: "skill", skill, phase: "cancel", ...timing(), at: Date.now() });
@@ -553,14 +557,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           }
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
-          localCast = { skill, at: now, heading, level, landed: true, ...(stab ? { moveMs: stab.moveMs } : {}) };
+          localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
+          safeUntil = safeAfterRelease(skill, held, now, safeUntil);
           if (skill === "pierce" || skill === "twinstab") {
-            const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters).distance);
+            const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters, pierceCharge(level, held).reach).distance);
             if (lunge) own = pushOwn(own, lunge);
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
             effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now }];
           }
-          put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...timing(), at: Date.now() });
+          put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), heldMs: held, ...timing(), at: Date.now() });
           continue;
         }
         const swingBusy = localSwing.at !== null && now < localSwing.at + hitAt;
@@ -580,7 +585,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
-        localCast = { skill, at: now, heading: castHeading, level, landed: skill !== "heavy", ...(motion && skill === "rush" ? { moveMs: motion.moveMs } : {}) };
+        localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && skill === "rush" ? { moveMs: motion.moveMs } : {}) };
         safeUntil = safeAfterCast(skill, level, now, safeUntil);
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && skill === "blink") {
@@ -595,7 +600,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
       asksRef.current = [...kept, ...asksRef.current];
-      if (localCast && !localCast.landed && now >= localCast.at + HEAVY_HIT_MS) localCast = { ...localCast, landed: true };
+      if (localCast && !localCast.landed && now >= localCast.at + (firstHitMs(localCast.skill) ?? 0)) localCast = { ...localCast, landed: true };
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const waiting = unlanded();
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at) && local >= (batch.landsAt ?? local));
@@ -650,7 +655,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}) });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), delta: true });
         }
       };
       ws.onmessage = (event) => {
@@ -665,6 +670,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (message.t === "welcome") {
           you = message.you;
           wasIn = true;
+          known = newKnownState();
           tries = 0;
           bag = message.bag;
           heldRef.current = message.potions ?? {};
@@ -709,14 +715,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
           setKills((was) => killsAfterSave(was, message.batchKills, message.batchKillsBy));
           setLoot((was) => lootSaved(was, message));
-        } else if (you) {
+        } else if (message.t === "state" && you) {
           seen.stateAt = local;
           const sample = message.now - local;
           const lateness = (ahead ?? sample) - sample;
           const stalled = linkStalled(freshAt, local);
           const step = afterStall(stalled, lateness, catchingFrom === null ? null : local - catchingFrom);
           if (stalled) catchingFrom ??= local;
-          const fighters = withProfiles(message.fighters, profiles);
+          const whole = wholeState(message, known);
+          const fighters = withProfiles(whole.fighters, profiles);
           const before = snapshots.at(-1);
           if (step === "restart") {
             // Nothing from before the stall is played on: a knockback started from a snail's old place would slide it across.
@@ -736,7 +743,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             ahead = serverAhead(ahead, sample);
             late = keepLate(late, ahead - sample);
             latestAck = message.ack ?? null;
-            snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: message.monsters });
+            snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: whole.monsters });
           }
           for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys, localCast)) shotTimes.set(event, time);
           const early = splitEarly(message.events, you, unlanded());
@@ -800,6 +807,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         dim = 0;
         pingsFrom = 0;
         profiles = new Map();
+        known = newKnownState();
         latestAck = null;
         // A leave you asked for (portal, exit, Leave the World) travels on: no reconnect to this map behind it (agy on #764).
         if (done) return;
