@@ -327,8 +327,8 @@ and portals.
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
 claimed, asking for more kills for better coins and EXP. A first quest pays a
-share of the EXP bar at the map's middle level (30% up to Lv. 10, easing to 20%
-at Lv. 25), the same rule on every map unless a map sets its own, and each
+share of the EXP bar at the map's middle level (60% at Lv. 1, 50% at Lv. 3,
+tapering toward 20%), the same rule on every map unless a map sets its own, and each
 follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.

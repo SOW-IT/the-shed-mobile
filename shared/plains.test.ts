@@ -1043,7 +1043,7 @@ describe("quests", () => {
         for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters).toContain(kind);
       }
     }
-    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 9 });
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 3 });
     expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 20, "red-snail": 10 } });
     expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { stump: 25, "red-snail": 20 } });
     expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
@@ -1056,31 +1056,36 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
-  test("quest EXP is a share of the bar at the map's middle level on every map: 30% to Lv. 10 easing to 20% from Lv. 25, 20% more for each follow-up, a bump on top of 8 to 30 kills' worth (Daniel, 6 Dec, Q92; 7 Dec: all maps by level); The Plains 3's land in 200 to 330", () => {
+  test("quest EXP is a share of the bar at the map's middle level on every map: 60% at Lv. 1 tapering to 20%, 20% more for each follow-up, a bump on top of 8 to 40 kills' worth (Daniel, 6 Dec, Q92; 7 Dec: all maps by level, then 60% / 50% / 40% at Lv. 1 / 3 / 8 down toward 20%); The Plains 3's land in 200 to 330", () => {
     const table: Record<PlainsMap, [number, number, number]> = {
-      plains1: [36, 43, 51],
-      plains2: [79, 95, 114],
-      plains3: [225, 270, 324],
-      forest1: [639, 767, 920],
-      forest2: [838, 1005, 1206],
-      forest3: [1093, 1312, 1574],
-      beach1: [838, 1005, 1206],
-      beach2: [1001, 1201, 1442],
-      highlands1: [1418, 1701, 2041],
-      highlands2: [1826, 2191, 2629],
-      highlands3: [2332, 2798, 3358],
+      plains1: [65, 78, 93],
+      plains2: [123, 147, 177],
+      plains3: [300, 360, 431],
+      forest1: [767, 920, 1104],
+      forest2: [997, 1197, 1436],
+      forest3: [1321, 1586, 1903],
+      beach1: [997, 1197, 1436],
+      beach2: [1201, 1442, 1730],
+      highlands1: [1772, 2127, 2552],
+      highlands2: [2397, 2877, 3452],
+      highlands3: [3265, 3917, 4701],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
-    expect(questBarShare(1)).toBe(0.3);
-    expect(questBarShare(10)).toBe(0.3);
-    expect(questBarShare(20)).toBeCloseTo(0.2333, 3);
-    expect(questBarShare(25)).toBe(0.2);
-    expect(questBarShare(30)).toBe(0.2);
+    expect(questBarShare(1)).toBeCloseTo(0.6, 6);
+    expect(questBarShare(3)).toBeCloseTo(0.5, 6);
+    expect(questBarShare(8)).toBeCloseTo(0.385, 3);
+    expect(questBarShare(19)).toBeCloseTo(0.3, 3);
+    expect(questBarShare(100)).toBeCloseTo(0.223, 3);
+    for (let level = 2; level <= 100; level++) {
+      expect(questBarShare(level), `Lv. ${level}`).toBeLessThan(questBarShare(level - 1));
+      expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.2);
+    }
     for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
+    for (const map of PLAINS_MAPS) expect(questExp(questsOn(map)[0]) / expToNext(questLevel(map)), map).toBeCloseTo(questBarShare(questLevel(map)), 2);
     for (const map of PLAINS_MAPS) {
       const kills = questExp(questsOn(map)[0]) / (PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length);
       expect(kills, map).toBeGreaterThan(8);
-      expect(kills, map).toBeLessThan(30);
+      expect(kills, map).toBeLessThan(40);
     }
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
@@ -1448,8 +1453,8 @@ describe("The Forest 1", () => {
   test("a two-kind quest counts each kind to its own goal, and becomes ready when both are met", () => {
     expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
-    expect(QUESTS["into-the-woods"].coins).toBe(20);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 25 });
+    expect(QUESTS["into-the-woods"].coins).toBe(7);
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 8 });
     const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
     const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
     expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });

@@ -1452,6 +1452,13 @@ From the retro on #796 to #805 (`docs/retros/2026-12-07-plains-prs-796-805.md`).
 - **The field under the battery saver.** With the World's Motion setting on "saver", or on "auto" with the system's Reduce Motion on, the field is drawn at most 30 times a second (`SAVER_FRAMES`), and the clouds, plant sway, butterflies and the signpost's mark hold still; the birds aren't drawn. Monsters, players and hits still animate. Daniel, 7 Dec 2026, asked whether players who only turned on Reduce Motion should get this: "keep it".
 - **Cheaper fighters.** A fighter's worn and weapon looks are the same objects frame to frame (`gearedLook` memoised, `weaponLook` cached), and a fighter only blinking after a hit redraws once a blink, 10 times a second (`artClock.ts`).
 
+## Quest rewards (7 Dec 2026, `feat/plains-quest-rewards`)
+
+Daniel, 7 Dec: "make quests not give as much coins as it is now" (a third), and "the exp should be more for the higher levels", then "start at 60% in lvl 1 ish, then around 50% in lvl 3, around 40% in lvl 8 ... slowly taper off to around 20% as the minimum".
+
+- **Coins**: every quest in `QUESTS` pays a third of what it did, rounded, at least 1. The Plains 1: 1, 3, 6. The Forest 1: 7, 8, 10. The Beach 1: 8, 10, 12; The Beach 2: 10, 12, 13. The Highlands 1: 12, 13, 15; 2: 13, 15, 17; 3: 15, 17, 18. Each follow-up still pays more than the quest before it. The class quest (`CLASS_QUEST_COINS`, 25) is unchanged.
+- **EXP** (`questBarShare`): a first quest pays `20% + 40% / (1 + (L - 1) / 6)` of the bar at the map's middle level L: 60% at Lv. 1, 50% at Lv. 3, about 38% at Lv. 8, 30% at Lv. 19, 28% at Lv. 25 and 22% at Lv. 100, never under 20%. It replaces 30% to Lv. 10 easing to 20% at Lv. 25. Follow-ups still pay 20% more each. First quests: The Plains 1 65 (was 36), The Forest 1 767 (639), The Forest 2 997 (838), The Highlands 1 1,772 (1,418), 2 2,397 (1,826), 3 3,265 (2,332). Snail trouble now levels a Lv. 1 player on its own.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
