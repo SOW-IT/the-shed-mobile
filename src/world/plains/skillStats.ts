@@ -1,0 +1,135 @@
+import type Ionicons from "@expo/vector-icons/Ionicons";
+import { DASH_DISTANCE, PIERCE_DISTANCE } from "../../../shared/plains";
+import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSkills";
+import {
+  cleaveArea,
+  dodgeSafeMs,
+  healCircle,
+  ironWallOf,
+  isJobSkillId,
+  JOB_BASICS,
+  jobCooldownOf,
+  jobDamageShare,
+  jobDistance,
+  jobRadius,
+  jobReach,
+  JOBS,
+  jobSkillRow,
+  rainVolley,
+  type CastSkill,
+  type Job,
+  type JobSkillId,
+} from "../../../shared/plainsJobs";
+
+export type StatKind = "hp" | "damage" | "heal" | "healOthers" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+
+export type Stat = { kind: StatKind; value: string };
+
+export type StatChange = { kind: StatKind; now: string | null; next: string | null };
+
+export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
+  hp: "heart",
+  damage: "flash",
+  heal: "medkit",
+  healOthers: "people",
+  guard: "shield-half",
+  safe: "sparkles",
+  crit: "star",
+  reach: "locate",
+  area: "radio-button-on",
+  distance: "arrow-forward",
+  speed: "speedometer",
+  cooldown: "time",
+};
+
+export const STAT_TAGS: Record<StatKind, string> = {
+  hp: "HP",
+  damage: "Dmg",
+  heal: "Heal you",
+  healOthers: "Others",
+  guard: "Guard",
+  safe: "Safe",
+  crit: "Crit",
+  reach: "Range",
+  area: "Area",
+  distance: "Move",
+  speed: "Every",
+  cooldown: "CD",
+};
+
+export const STAT_NAMES: Record<StatKind, string> = {
+  hp: "max HP",
+  damage: "damage",
+  heal: "heals you",
+  healOthers: "heals others",
+  guard: "less damage taken",
+  safe: "untouchable",
+  crit: "critical hits",
+  reach: "reach",
+  area: "area",
+  distance: "distance",
+  speed: "attack speed",
+  cooldown: "cooldown",
+};
+
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+const seconds = (ms: number) => `${ms / 1000}s`;
+const units = (n: number) => n.toFixed(1);
+
+const beginnerStats = (id: SkillId, rank: number): Stat[] => {
+  const cooldown: Stat = { kind: "cooldown", value: seconds(cooldownOf(id, rank)) };
+  if (id === "dash") return [{ kind: "distance", value: units(DASH_DISTANCE) }, cooldown];
+  const damage: Stat = { kind: "damage", value: percent(damageShare(id, rank)) };
+  if (id === "pierce") return [damage, { kind: "distance", value: units(PIERCE_DISTANCE) }, cooldown];
+  return [damage, cooldown];
+};
+
+const TWO_HITS: readonly JobSkillId[] = ["twinclaw", "doubleshot", "twinstab"];
+
+const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
+  const cooldown: Stat = { kind: "cooldown", value: seconds(jobCooldownOf(id, rank)) };
+  const reach: Stat[] = jobSkillRow(id).reach && id !== "cleave" ? [{ kind: "reach", value: units(jobReach(id, rank)) }] : [];
+  if (id === "groupheal") {
+    const full = healCircle(rank, Infinity);
+    return [{ kind: "heal", value: `+${full.amount}` }, { kind: "healOthers", value: `+${full.others}` }, { kind: "area", value: units(full.radius) }, cooldown];
+  }
+  if (id === "blink") return [{ kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  if (id === "dodge") return [{ kind: "safe", value: seconds(dodgeSafeMs(rank)) }, cooldown];
+  if (id === "ironwall") {
+    const wall = ironWallOf(rank);
+    return [{ kind: "guard", value: `-${percent(wall.cut)} ${seconds(wall.ms)}` }, cooldown];
+  }
+  if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
+  if (id === "arrowrain") {
+    const volley = rainVolley(rank, Infinity);
+    return [{ kind: "damage", value: `${volley.ticks}×${percent(volley.share)}` }, { kind: "area", value: units(volley.radius) }, ...reach, cooldown];
+  }
+  if (id === "cleave") return [{ kind: "damage", value: percent(cleaveArea(rank, Infinity).share) }, { kind: "reach", value: units(jobReach(id, rank)) }, cooldown];
+  if (id === "fanofknives") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "area", value: units(jobRadius(id, rank)) }, cooldown];
+  if (id === "rush") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, ...reach, cooldown];
+};
+
+export const statsOf = (id: CastSkill, rank: number): Stat[] => (isJobSkillId(id) ? jobSkillStats(id, rank) : beginnerStats(id, rank));
+
+export const basicStats = (job: Job): Stat[] => {
+  const basic = JOB_BASICS[job];
+  const spec = JOBS[job];
+  const every: Stat = { kind: "speed", value: seconds(Math.round(basic.ms / spec.swingSpeed)) };
+  const damage: Stat = { kind: "damage", value: percent(basic.share) };
+  if (spec.critChance > 0) return [damage, { kind: "crit", value: `${percent(spec.critChance)} ×${spec.critMultiplier}` }, every];
+  return [damage, { kind: "reach", value: units(basic.reach) }, every];
+};
+
+export const classStats = (job: Job): Stat[] => [{ kind: "hp", value: percent(JOBS[job].hpMultiplier) }];
+
+export const isRanged = (job: Job) => JOB_BASICS[job].shape === "ranged";
+
+export const statChanges = (id: CastSkill, at: number, max: number): StatChange[] => {
+  const now = at > 0 ? statsOf(id, at) : [];
+  const next = at < max ? statsOf(id, at + 1) : [];
+  const kinds = [...(next.length > 0 ? next : now)].map((stat) => stat.kind);
+  return kinds.map((kind) => ({ kind, now: now.find((stat) => stat.kind === kind)?.value ?? null, next: next.find((stat) => stat.kind === kind)?.value ?? null }));
+};
+
+export const statLabel = ({ kind, value }: Stat) => `${STAT_NAMES[kind]} ${value}`;

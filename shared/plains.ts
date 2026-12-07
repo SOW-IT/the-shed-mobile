@@ -946,6 +946,13 @@ export type Field = {
   fighters: Record<string, Fighter>;
   monsters: Monster[];
   respawns: number[];
+  /**
+   * The kind each kill took, oldest first, beside `respawns` (every respawn
+   * waits the same RESPAWN_MS, so they come due in this order): a kill brings
+   * back its own kind, and a map never drifts to one kind (Daniel, 7 Dec:
+   * "sometimes there's just one type of mob").
+   */
+  owed: MonsterKind[];
   nextId: number;
   seed: number;
   trail: Trail[];
@@ -1282,9 +1289,60 @@ const spawnSpot = (field: Field): Spot => {
   return best;
 };
 
-const spawn = (field: Field) => {
-  const kinds = PLAINS[field.map].monsters;
-  const kind = kinds[Math.floor(random(field) * kinds.length)];
+/**
+ * How many of a map's `want` monsters are each kind: split by how often the
+ * map lists the kind (["blue-snail", "blue-snail", "red-snail"] is 2 to 1),
+ * rounded by largest remainder, ties to the kind listed first.
+ */
+export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, number> => {
+  const listed = PLAINS[map].monsters;
+  const weights = new Map<MonsterKind, number>();
+  for (const kind of listed) weights.set(kind, (weights.get(kind) ?? 0) + 1);
+  const exact = [...weights].map(([kind, weight]) => ({ kind, exact: (want * weight) / listed.length }));
+  const shares = new Map(exact.map(({ kind, exact: e }) => [kind, Math.floor(e)]));
+  let left = want - [...shares.values()].reduce((sum, n) => sum + n, 0);
+  const byRemainder = exact.map((e, order) => ({ ...e, order })).sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || a.order - b.order);
+  for (const { kind } of byRemainder) {
+    if (left <= 0) break;
+    shares.set(kind, (shares.get(kind) ?? 0) + 1);
+    left--;
+  }
+  return shares;
+};
+
+/** Each regular kind's count: alive, plus owed respawns not yet due. */
+const kindsHeld = (field: Field) => {
+  const held = new Map<MonsterKind, number>();
+  for (const m of field.monsters) if (!isBossKind(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
+  for (const kind of field.owed) held.set(kind, (held.get(kind) ?? 0) + 1);
+  return held;
+};
+
+/**
+ * The kind to spawn next: `owed` (the kind a kill took) while it is under its
+ * share, else the kind furthest under its share. A field left lopsided (by
+ * people leaving, or a room from before shares) evens out as kills happen.
+ */
+const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
+  const shares = monsterShares(field.map, monsterCount(Object.keys(field.fighters).length));
+  const held = kindsHeld(field);
+  if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
+  let best = PLAINS[field.map].monsters[0];
+  let bestShort = -Infinity;
+  for (const [kind, share] of shares) {
+    const short = share - (held.get(kind) ?? 0);
+    if (short > bestShort) {
+      best = kind;
+      bestShort = short;
+    }
+  }
+  return best;
+};
+
+const spawn = (field: Field, owed?: MonsterKind) => {
+  const kind = kindToSpawn(field, owed);
+  // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
+  random(field);
   const at = spawnSpot(field);
   field.monsters.push({
     id: field.nextId++,
@@ -1338,7 +1396,7 @@ const spawnBoss = (field: Field, events: FieldEvent[]) => {
 };
 
 export const newField = (map: PlainsMap, now: number, seed: number): Field => {
-  const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], nextId: 1, seed, trail: [], refused: [] };
+  const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], owed: [], nextId: 1, seed, trail: [], refused: [] };
   if (PLAINS[map].boss) field.bossAt = firstBossAt(field);
   return field;
 };
@@ -1732,7 +1790,10 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   }
   field.monsters = field.monsters.filter((m) => m !== target);
   if (boss) field.bossAt = nextBossAt(field);
-  else field.respawns.push(field.now + RESPAWN_MS);
+  else {
+    field.respawns.push(field.now + RESPAWN_MS);
+    field.owed.push(target.kind);
+  }
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
@@ -2470,7 +2531,10 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   if (due.length > 0) {
     field.respawns = field.respawns.filter((at) => at > field.now);
     const want = monsterCount(Object.keys(field.fighters).length);
-    for (let i = 0; i < due.length && regularMonsterCount(field) < want; i++) spawn(field);
+    for (let i = 0; i < due.length; i++) {
+      const owed = field.owed.shift();
+      if (regularMonsterCount(field) < want) spawn(field, owed);
+    }
   }
   fillMonsters(field);
   const boss = PLAINS[field.map].boss;
@@ -2623,40 +2687,40 @@ export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 
 export const QUESTS = {
-  "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 3 },
-  "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 9, after: "snail-trouble" },
-  "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 4 },
-  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 12, after: "feeling-blue" },
-  stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 5 },
-  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 15, after: "stumped" },
-  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 20 },
-  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 25, after: "into-the-woods" },
+  "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 1 },
+  "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 3, after: "snail-trouble" },
+  "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 1 },
+  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 4, after: "feeling-blue" },
+  stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 2 },
+  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 5, after: "stumped" },
+  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 7 },
+  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 8, after: "into-the-woods" },
   // A third on every signpost (Daniel, 5 Dec: "have 3 quests per sign post"), after the second, about twice its size.
-  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 18, after: "more-snail-trouble" },
-  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 24, after: "still-feeling-blue" },
-  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 30, after: "still-stumped" },
-  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 30, after: "deeper-into-the-woods" },
-  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 25 },
-  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 30, after: "horns-and-goo" },
-  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 35, after: "more-horns-and-goo" },
-  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 30 },
-  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 35, after: "monkey-business" },
-  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 40, after: "snakes-in-the-grass" },
-  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 25 },
-  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 30, after: "pinch-and-oink" },
-  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 35, after: "snip-snap" },
-  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 30 },
-  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 35, after: "pretty-in-pink" },
-  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 40, after: "lobster-pot" },
-  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 35 },
-  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 40, after: "oh-deer" },
-  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 45, after: "tusks-and-antlers" },
-  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 40 },
-  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 45, after: "boar-hunt" },
-  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 50, after: "hawkeye" },
-  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 45 },
-  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 50, after: "seeing-red" },
-  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 55, after: "by-the-horns" },
+  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 6, after: "more-snail-trouble" },
+  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 8, after: "still-feeling-blue" },
+  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 10, after: "still-stumped" },
+  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 10, after: "deeper-into-the-woods" },
+  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 8 },
+  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 10, after: "horns-and-goo" },
+  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 12, after: "more-horns-and-goo" },
+  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 10 },
+  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 12, after: "monkey-business" },
+  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 13, after: "snakes-in-the-grass" },
+  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 8 },
+  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 10, after: "pinch-and-oink" },
+  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 12, after: "snip-snap" },
+  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 10 },
+  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 12, after: "pretty-in-pink" },
+  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 13, after: "lobster-pot" },
+  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 12 },
+  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 13, after: "oh-deer" },
+  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 15, after: "tusks-and-antlers" },
+  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 13 },
+  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 15, after: "boar-hunt" },
+  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 17, after: "hawkeye" },
+  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 15 },
+  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 17, after: "seeing-red" },
+  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 18, after: "by-the-horns" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
@@ -2677,12 +2741,10 @@ export const questLevel = (map: PlainsMap) => {
   const [low, high] = PLAINS[map].recommended;
   return Math.floor((low + (high ?? low)) / 2);
 };
-const SHARE_HIGH = 0.3;
-const SHARE_LOW = 0.2;
-const EASE_FROM = 10;
-const EASE_TO = 25;
-export const questBarShare = (level: number) =>
-  level <= EASE_FROM ? SHARE_HIGH : level >= EASE_TO ? SHARE_LOW : SHARE_HIGH - ((SHARE_HIGH - SHARE_LOW) * (level - EASE_FROM)) / (EASE_TO - EASE_FROM);
+const QUEST_SHARE_FLOOR = 0.2;
+const QUEST_SHARE_TOP = 0.4;
+const QUEST_SHARE_HALVES_AFTER = 6;
+export const questBarShare = (level: number) => QUEST_SHARE_FLOOR + QUEST_SHARE_TOP / (1 + (Math.max(1, level) - 1) / QUEST_SHARE_HALVES_AFTER);
 const NEXT_QUEST = 1.2;
 const questStep = (id: QuestId): number => {
   const before = questBefore(id);

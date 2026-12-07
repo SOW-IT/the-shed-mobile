@@ -5,7 +5,8 @@ import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
 import { gainExp, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
-import { healCircle } from "../../shared/plainsJobs";
+import { healCircle, jobPoints, jobPointsLeft } from "../../shared/plainsJobs";
+import { pointsLeft } from "../../shared/plainsSkills";
 import {
   BAG_EQUIP_PERSON,
   BEACH_PERSON,
@@ -32,6 +33,10 @@ import {
   ONE_KILL_TO_LV2,
   person,
   POTION_PERSON,
+  SKILLS_BEGINNER,
+  SKILLS_CLASSED,
+  SKILLS_MAXED,
+  SKILLS_SPENDER,
   staffYearAt,
   SWEEP_PEOPLE,
   sydneyDay,
@@ -169,7 +174,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, QUEST_KILLER];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -213,6 +218,15 @@ describe("the Plains checks' fighters", () => {
     expect(friend.job).toBeUndefined();
     expect(maxHp(mage.level, "mage") - mage.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).amount);
     expect(maxHp(friend.level) - friend.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).others);
+  });
+
+  test("the skills HUD check's fighters: a beginner with 3 points, a Warrior with 3, a Rogue with room to spend on every run, and a Mage with none", () => {
+    const row = (i) => rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+    expect(pointsLeft(row(SKILLS_BEGINNER).level, row(SKILLS_BEGINNER).skills)).toBe(3);
+    expect(jobPointsLeft(row(SKILLS_CLASSED).level, row(SKILLS_CLASSED).jobSkills)).toBe(3);
+    expect(jobPointsLeft(row(SKILLS_SPENDER).level, row(SKILLS_SPENDER).jobSkills)).toBeGreaterThanOrEqual(10);
+    expect(jobPoints(row(SKILLS_MAXED).level)).toBe(23);
+    expect(jobPointsLeft(row(SKILLS_MAXED).level, row(SKILLS_MAXED).jobSkills)).toBe(0);
   });
 
   test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {

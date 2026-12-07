@@ -1102,10 +1102,10 @@ Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's tim
 
 | Skill | Class | Kind | Cooldown | Numbers |
 | --- | --- | --- | --- | --- |
-| Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 75% to 102% each, reach 4.5 (the Mage's basic reach); fizzles with no target |
+| Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 100% to 145% each (75% to 102% before 8 Dec 2026), reach 4.5 (the Mage's basic reach); fizzles with no target |
 | Blink | Mage | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
 | Group Heal | Mage | charge | 19.5 s to 13.7 s (15 to 10.5) | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 25..52 HP for you and twice that, 50..104 HP, for every other living player inside (since 7 Dec 2026, was 20..47 for everyone); never monsters |
-| Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 70% to 88% each, reach 5.5 (the Archer's basic reach); fizzles with no target |
+| Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 130% to 134.5% each (70% to 88% before 8 Dec 2026), reach 5.5 (the Archer's basic reach); fizzles with no target |
 | Roll Shot | Archer | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
 | Arrow Rain | Archer | charge | 18.2 s to 12.4 s (14 to 9.5) | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 40% to 54% a volley, at reach 5.5: the stick's direction while pushed, else the lock in reach, else facing (`rainSpot`) |
 | Twin Stab | Rogue | charge | 10.4 s to 6.9 s (8 to 5.3) | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge |
@@ -1600,6 +1600,54 @@ Daniel, 7 Dec: "make heal by mage more for those around you, double for others a
 - **Copy**: the blurb says others get twice as much; the Skills and Moves cards read "Heals you 25 HP and others 50 HP in 2.5 units, 19.5 s cooldown" (`jobSkillNumbers`).
 - **Older apps** (2.16.x and 2.17.x before this): the room is authoritative, so their players are healed the new amounts and see the right floating numbers and HP bars. Their Skills and Moves cards still show their own table ("Heals up to 20 HP") until they update.
 - **Tests**: `shared/plainsJobSkills.test.ts` (self and others at rank 1 and 10, short and full hold, the cap), `shared/plainsPartialCharge.test.ts`, `shared/plainsRoom.test.ts` (a rank 2 heal of a second player over the wire: 28 and 56).
+
+## The Skills window as a skill tree (8 Dec 2026, `feat/skills-hud`)
+
+Daniel, 8 Dec: "improve the skills UI so it looks more appealing instead of too much text, and you can see the level clearly on a top right of the icon, etc." UI only: learning, ranks, points, locks and the Convex calls are unchanged. Designed over three rounds with agy (gemini-4-neon-high) as a second pair of eyes; the PR lists what was taken and what wasn't.
+
+- **The tree** (`SkillsCard.tsx`, `SkillTile.tsx`): a dark board inside the cream card (the card stays cream because it shares the Plains menu's tab strip with Quests and Settings). A class's basic attack sits on top with lines down to its three skills; a beginner's three skills sit in a row. Each tile shows the skill's icon, its rank at the top right (`2/3`, `4/10`, `plains-skill-level-<id>`), its key (Q, E, R, F on the web) or slot number at the bottom left, and a rank bar. States: locked (dashed, with a lock: no rank and no points), learnable (gold edge), learned (green edge), maxed (gold tile, gold badge, MAX under it).
+- **Spending**: "+" under a tile (`plains-skill-learn-<id>`, only while a point is free) or the panel's Raise button asks once more inside the panel (`plains-skill-confirm`), then spends. The tile punches up with a gold ring and a rising +1, and the points counter pulses.
+- **Numbers**: tapping a tile (or the basic attack) fills the detail panel with a one-line summary (`skillTaglines.ts`) and labelled stat chips (`skillStats.ts`: Dmg, Range, Area, Move, Safe, Guard, Heal, CD), each showing now and the next rank. The full blurb is the accessibility hint. `skillStats.test.ts` holds the chips to the shared `skillNumbers`/`jobSkillNumbers` lines. Dash's chip uses `DASH_DISTANCE` (2.5); the shared line still says 3.
+- **Landscape** (wider than tall and at least 600 pt): the tree and the panel sit side by side and fit a 667x375 phone without scrolling. Portrait stacks them.
+- **Class tab**: the class card shows Ranged or Melee and its HP share instead of the paragraph (the paragraph is its accessibility label); each Moves row has a one-line summary and chips instead of the blurb and the numbers line (the full line stays in its accessibility label).
+- **Check**: `plains-skills-hud` (persons 72 to 75: a beginner with 3 points, a Warrior with 3, a Rogue who spends one each run, a Mage at 0 with two maxed skills) checks the badges sit at the top right, the panel, a confirmed spend, maxed and locked tiles, and the 667x375 fit.
+
+## Each monster kind keeps its share (8 Dec 2026, `fix/plains-spawn-per-kind`)
+
+Daniel, 7 Dec: "for an area control the different lvld mobs separately instead of it choosing randomly after killing a mob, because sometimes there's just one type of mob".
+
+- **Before**: every spawn rolled its kind from the map's list, so a few kills could leave a map all one kind.
+- **Shares** (`monsterShares`): a map's `monsterCount` split by how often its `monsters` list names each kind, by largest remainder, ties to the kind listed first. The Plains 1 is all green snails; every other map lists one kind twice (2 to 1), so one person gets 5 and 3, two get 7 and 3, three 8 and 4, and the 20 cap 13 and 7. The total, `RESPAWN_MS`, `spawnSpot` and bosses are unchanged.
+- **Respawns**: a kill pushes its kind onto `Field.owed` beside its `respawns` time; every respawn waits the same 4 s, so they come due in kill order and each brings back the kind that died. The first fill, and places that open when someone joins, go to the kind furthest under its share. A due respawn whose kind is already at its share (someone left, or a field from before shares) goes to the kind furthest under instead, so a lopsided field evens out as kills happen.
+- **Older apps**: nothing they read changes: the same monsters, kinds and messages, only fewer runs of one kind.
+- **Tests**: `shared/plainsSpawnKinds.test.ts` (shares on every map and people count; the first fill at shares on every map; 300 kills, faster than respawns, on two-kind maps and a three-kind list keep alive plus owed at the shares, with respawns in kill order and of the killed kind; killing only red snails 100 times; a field of all one kind evens out; a join and a leave). A spawn still draws the random number that used to pick the kind, so spots, headings and the pinned replays are unchanged.
+
+## Quest rewards (7 Dec 2026, `feat/plains-quest-rewards`)
+
+Daniel, 7 Dec: "make quests not give as much coins as it is now" (a third), and "the exp should be more for the higher levels", then "start at 60% in lvl 1 ish, then around 50% in lvl 3, around 40% in lvl 8 ... slowly taper off to around 20% as the minimum".
+
+- **Coins**: every quest in `QUESTS` pays a third of what it did, rounded, at least 1. The Plains 1: 1, 3, 6. The Forest 1: 7, 8, 10. The Beach 1: 8, 10, 12; The Beach 2: 10, 12, 13. The Highlands 1: 12, 13, 15; 2: 13, 15, 17; 3: 15, 17, 18. Each follow-up still pays more than the quest before it. The class quest (`CLASS_QUEST_COINS`, 25) is unchanged.
+- **EXP** (`questBarShare`): a first quest pays `20% + 40% / (1 + (L - 1) / 6)` of the bar at the map's middle level L: 60% at Lv. 1, 50% at Lv. 3, about 38% at Lv. 8, 30% at Lv. 19, 28% at Lv. 25 and 22% at Lv. 100, never under 20%. It replaces 30% to Lv. 10 easing to 20% at Lv. 25. Follow-ups still pay 20% more each. First quests: The Plains 1 65 (was 36), The Forest 1 767 (639), The Forest 2 997 (838), The Highlands 1 1,772 (1,418), 2 2,397 (1,826), 3 3,265 (2,332). Snail trouble now levels a Lv. 1 player on its own.
+
+## Twin Claw hits harder, level with the Archer (8 Dec 2026, `feat/plains-twin-claw-damage`)
+
+Daniel, 8 Dec: "make twin claw do more dmg overall (maybe start at 100%x2 and go up?) balance it with archer dmg". Read as: each claw does 100% of a weapon roll at rank 1 and more with each rank, and the Mage's damage a second (`sustainedDps`) sits level with the Archer's at every rank, both still under the Warrior and the Rogue (the 6 Dec order).
+
+- **Twin Claw** (`JOB_SKILL_TABLE.twinclaw.damage`, `[1, 0.05]`, was `[0.75, 0.03]`): 100% a claw at rank 1, 5 points more a rank, 145% at rank 10.
+- **Why the Archer moved too.** Twin Claw is the Mage's only damaging skill, and 100% x2 alone put the Mage 17% above the Archer at rank 1 (1.149 to 0.984); the Archer, with three damaging skills, grows faster with rank, and the two met near rank 10. Raising the Archer is what keeps both wishes, so **Double Shot** (`[1.3, 0.005]`, was `[0.7, 0.02]`) does 130% an arrow at rank 1, rising to 134.5% at rank 10. It hits harder a hit than a claw because the Archer's basic is slower (1.5 s to the Mage's 1.2 s); over a fight the two classes do the same. Twin Claw's per-rank growth was then chosen to keep the two within 2% at every rank (worst 1.6%, at rank 10). Nothing else changed: basics, cooldowns, reach, Roll Shot and Arrow Rain are as they were.
+- **Damage a second** (`sustainedDps`):
+
+| Rank | Mage before | Mage | Archer before | Archer | Warrior | Rogue |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1.085 | 1.149 | 0.984 | 1.138 | 1.437 | 2.005 |
+| 5 | 1.137 | 1.234 | 1.076 | 1.235 | 1.520 | 2.082 |
+| 10 | 1.232 | 1.388 | 1.242 | 1.411 | 1.663 | 2.221 |
+
+  Rogue > Warrior > Archer and Mage by 15% still holds (the Archer at rank 10 is closest: 1.663 / 1.411 = 1.18). Rank 10 is the top rank (`JOB_SKILL_MAX`).
+- **Closing pace**: the tests that let a monster still creep up on a Mage or Archer holding attack with every damaging skill pass unchanged.
+- **Copy**: the blurbs give no percentage. The Skills and Moves cards read "2 x 100% damage, 4.5 units away, 7.8 s cooldown" for Twin Claw and "2 x 130% damage, 5.5 units away, 7.8 s cooldown" for Double Shot at rank 1 (`jobSkillNumbers`).
+- **Older apps** (2.16.x and 2.17.x before this): the room decides every hit and sends every damage number, so their players deal and see the new damage. Their Skills and Moves cards show their own table (Twin Claw "2 x 75%", Double Shot "2 x 70%") until they update. No wire change.
+- **Tests**: `shared/plainsJobSkills.test.ts` pins the shares at rank 1 and 10, the Mage and the Archer within 2% at every rank, both at least 5% above their old damage a second at ranks 1, 5 and 10, and the order. Verify: `plains-class-moves` expects Double Shot's "2 x 130%".
 
 ## Next agent: start here
 

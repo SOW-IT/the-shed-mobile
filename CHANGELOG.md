@@ -8,6 +8,30 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.16] - 2026-12-08
+
+### Changed
+- **The Plains: the Skills window is a skill tree.** Each skill is an icon tile with its rank at the top right (2/3, 4/10), its key or slot, and a rank bar; a class's basic attack sits at the top of its tree. Tap a tile for its numbers as chips (damage, range, cooldown, now and at the next rank), and tap "+" to spend a point: the spend asks once more in the panel, then the tile pops with a +1. Points to spend show as a gold counter, maxed skills read MAX, and the long explanations are gone.
+- **The Plains: the Class tab says less.** The class card shows Ranged or Melee with its HP, and each move on the Moves card has a one-line summary and stat chips instead of a paragraph.
+
+### Fixed
+- **The Plains: Dash's distance reads 2.5.** The Skills window gave it as 3 units after the skill-feel changes shortened it.
+
+## [2.17.15] - 2026-12-08
+
+### Fixed
+- The Plains: each map keeps every one of its monster kinds at its own share, and a kill brings back the same kind, so a map no longer drifts to only one kind of monster.
+
+## [2.17.14] - 2026-12-08
+
+### Changed
+- The Plains: the Mage's Twin Claw hits harder. Each claw now does 100% damage at rank 1 (was 75%), rising to 145% at rank 10 (was 102%). The Archer's Double Shot rises to match: 130% an arrow at rank 1 (was 70%), up to 134.5% at rank 10, so a Mage and an Archer do about the same damage over a fight at every rank, still less than a Warrior or a Rogue.
+
+## [2.17.13] - 2026-12-08
+
+### Changed
+- feat(plains): quest coins cut to a third, quest EXP tapers from 60% of a bar at Lv. 1 toward 20% (#831)
+
 ## [2.17.12] - 2026-12-08
 
 ### Added
