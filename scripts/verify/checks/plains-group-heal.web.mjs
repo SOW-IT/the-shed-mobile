@@ -32,6 +32,11 @@ const expect = async (page, what, ok) => {
 
 const traceFrames = () => {
   window.healSeen = { me: null, others: [], heals: [], charging: null, now: 0 };
+  window.healGap = (id) => {
+    const { me, others } = window.healSeen;
+    const them = others.find((f) => f.id === id);
+    return me && them ? { dx: them.x - me.x, dz: them.z - me.z } : null;
+  };
   window.plainsTrace = (frame) => {
     const seen = window.healSeen;
     seen.now = frame.now;
@@ -73,23 +78,23 @@ const intoPlains = async (email) => {
   return page;
 };
 
-// Walks the friend up to the Mage, a short step at a time along whichever axis is further off.
+// Walks the friend up to the Mage: along whichever axis is further off, holding the key until that axis lines up.
 const walkTo = async (page, id) => {
-  for (let step = 0; step < 40; step += 1) {
-    const gap = await page.evaluate((id) => {
-      const { me, others } = window.healSeen;
-      const them = others.find((f) => f.id === id);
-      return them ? { dx: them.x - me.x, dz: them.z - me.z } : null;
-    }, id);
-    if (!gap) throw new Error(`the friend never sees the Mage (${id})`);
+  for (let step = 0; step < 12; step += 1) {
+    const gap = await (await page.waitForFunction((id) => window.healGap(id), id)).jsonValue();
     if (Math.hypot(gap.dx, gap.dz) <= CLOSE_ENOUGH) return Math.hypot(gap.dx, gap.dz);
-    const key = Math.abs(gap.dx) >= Math.abs(gap.dz) ? (gap.dx > 0 ? "ArrowRight" : "ArrowLeft") : gap.dz > 0 ? "ArrowDown" : "ArrowUp";
+    const axis = Math.abs(gap.dx) >= Math.abs(gap.dz) ? "dx" : "dz";
+    const key = axis === "dx" ? (gap.dx > 0 ? "ArrowRight" : "ArrowLeft") : gap.dz > 0 ? "ArrowDown" : "ArrowUp";
     await page.keyboard.down(key);
-    await page.waitForTimeout(Math.min(400, 120 + 150 * Math.max(Math.abs(gap.dx), Math.abs(gap.dz))));
+    await page
+      .waitForFunction(({ id, axis, close }) => {
+        const gap = window.healGap(id);
+        return gap !== null && (Math.abs(gap[axis]) < 0.4 || Math.hypot(gap.dx, gap.dz) <= close);
+      }, { id, axis, close: CLOSE_ENOUGH }, { timeout: 6000 })
+      .catch(() => console.log(`walking ${key} stopped short`));
     await page.keyboard.up(key);
-    await page.waitForTimeout(150);
   }
-  throw new Error("the friend didn't reach the Mage in 40 steps");
+  throw new Error("the friend didn't reach the Mage in 12 walks");
 };
 
 const healRingKey = (page) =>
@@ -117,7 +122,6 @@ try {
 
   const healOf = (page, id) => page.waitForFunction((id) => window.healSeen.heals.find((h) => h.fighter === id) ?? null, id, { timeout: 10_000 }).then((h) => h.jsonValue(), () => null);
   const [mageSelf, mageSawFriend, friendSelf] = await Promise.all([healOf(mage, mageId), healOf(mage, friendId), healOf(friend, friendId)]);
-  await mage.waitForTimeout(250);
   await mage.screenshot({ path: `${OUT}/plains-group-heal-mage.png` });
   await friend.screenshot({ path: `${OUT}/plains-group-heal-friend.png` });
   console.log(`heals: Mage +${mageSelf?.amount}, the Mage sees the friend +${mageSawFriend?.amount}, the friend sees itself +${friendSelf?.amount}`);
