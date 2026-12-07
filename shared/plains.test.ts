@@ -1320,7 +1320,7 @@ describe("potions", () => {
 describe("The Forest 1", () => {
   test("the mushroom and the slime have the agreed numbers, and their spoils sell for 2 coins", () => {
     expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 160, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
-    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 28, gait: "bounce" });
+    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 28, gait: "hop" });
     expect(spoilPrice("mushroom-cap")).toBe(2);
     expect(spoilPrice("slime-gel")).toBe(2);
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
@@ -1360,15 +1360,25 @@ describe("The Forest 1", () => {
     expect(paces.some((pace) => pace === 0)).toBe(true);
     expect(paces.reduce((a, b) => a + b, 0) / paces.length).toBeCloseTo(1, 1);
     expect(gaitPace("green-snail", 4, 123)).toBe(1);
-    expect(gaitPace("slime", 4, 123)).toBe(1);
+    expect(gaitPace("blue-slime", 4, 123)).toBe(1);
     const lifts = Array.from({ length: 900 }, (_, t) => gaitLift("mushroom", 4, t));
     expect(Math.max(...lifts)).toBeGreaterThan(0.99);
     expect(lifts.filter((lift) => lift === 0).length).toBeGreaterThan(300);
     expect(gaitLift("mushroom", 4, -50)).toBeGreaterThanOrEqual(0);
   });
 
-  test("a slime bounces in place and a snail doesn't", () => {
-    const lifts = Array.from({ length: 640 }, (_, t) => gaitLift("slime", 2, t));
+  test("a slime hops like a mushroom, at a mushroom's speed (Daniel, 7 Dec)", () => {
+    for (let t = 0; t < 900; t += 7) {
+      expect(gaitPace("slime", 4, t)).toBe(gaitPace("mushroom", 4, t));
+      expect(gaitLift("slime", 4, t)).toBe(gaitLift("mushroom", 4, t));
+    }
+    expect(MONSTERS.slime.wanderSpeed).toBe(MONSTERS.mushroom.wanderSpeed);
+    expect(MONSTERS.slime.chaseSpeed).toBe(MONSTERS.mushroom.chaseSpeed);
+    expect(MONSTERS.mushroom.chaseSpeed).toBeLessThan(MONSTERS["red-snail"].chaseSpeed);
+  });
+
+  test("a blue slime bounces in place and a snail doesn't", () => {
+    const lifts = Array.from({ length: 640 }, (_, t) => gaitLift("blue-slime", 2, t));
     expect(Math.max(...lifts)).toBeGreaterThan(0.99);
     expect(Math.min(...lifts)).toBeLessThan(0.01);
     expect(gaitLift("stump", 2, 300)).toBe(0);
