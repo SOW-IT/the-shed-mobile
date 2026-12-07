@@ -1330,9 +1330,9 @@ describe("The Forest 1", () => {
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
   });
 
-  test("it is reached from The Plains 3's far portal, leads on to The Forest 2, recommends Lv. 9-12 and drops no sword", () => {
-    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1", "beach1"]);
-    expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2"]);
+  test("it is reached from The Plains 3's far portal, leads on to The Forest 2 and The Beach 1, recommends Lv. 9-12 and drops no sword", () => {
+    expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
+    expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2", "beach1"]);
     expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12], gearDrop: null });
     expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
     expect(PLAINS.forest1.signpost?.quests).toBe("forest1");

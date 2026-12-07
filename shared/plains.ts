@@ -573,7 +573,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "plains2", ...NEAR_GATE, title: "The Plains 2" },
       { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
-      { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
     trees: edgeTrees("plains3", ["autumn"], [[-11, -8.8], [-8, -8.9], [-5.5, -8.9], [-2.3, -8.8], [0.1, -8.9], [3.2, -8.7], [5.8, -8.9], [-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
@@ -590,6 +589,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "plains3", ...NEAR_GATE, title: "The Plains 3" },
       { to: "forest2", ...FAR_GATE, title: "The Forest 2" },
+      { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
     trees: edgeTrees("forest1", ["pine", "round"], [[-11, -8.9], [-9.1, -8.8], [-7, -8.9], [-5, -8.6], [-3.1, -8.7], [-1, -9], [0.9, -8.7], [3.3, -8.9], [5.3, -8.7], [7.2, -8.9], [-10.9, -6.7], [-10.9, -4.7], [10.9, -5], [-10.8, -2.9], [11, -3], [-11, -1], [10.9, -0.8], [-10.7, 1.3], [11, 1.3], [-11, 3.2], [11, 3.1], [10.9, 5.4], [11.1, 7.3], [-2.1, -7.5], [2.1, -7.6], [6.3, -7.5]]),
@@ -627,7 +627,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     monsters: ["crab", "crab", "pig"],
     start: { x: -9.4, z: 6.4 },
     portals: [
-      { to: "plains3", ...NEAR_GATE, title: "The Plains 3" },
+      { to: "forest1", ...NEAR_GATE, title: "The Forest 1" },
       { to: "beach2", ...FAR_GATE, title: "The Beach 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "beach1" },
