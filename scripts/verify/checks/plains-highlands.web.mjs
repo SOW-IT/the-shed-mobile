@@ -170,16 +170,20 @@ const quiet = (page) =>
 const panInto = async (page, testId) => {
   const window = await page.getByTestId("world-map-window").boundingBox();
   const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && Math.abs(at.y - middle.y) <= window.height / 4;
   await page.mouse.move(middle.x, middle.y);
   for (let pan = 0; pan < MAX_PANS; pan++) {
     const box = await page.getByTestId(testId).boundingBox();
     const at = { x: box.x + box.width / 2, y: box.y + Math.min(box.height, 28) / 2 };
-    if (at.x >= window.x && at.x <= window.x + window.width && at.y >= window.y && at.y <= window.y + window.height) return;
+    if (nearMiddle(at)) return;
+    const board = await page.getByTestId("world-map-board").boundingBox();
     const clampStep = (d) => Math.sign(d) * Math.min(Math.abs(d), PAN_STEP_PX);
     await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
     await quiet(page);
+    const moved = await page.getByTestId("world-map-board").boundingBox();
+    if (moved.x === board.x && moved.y === board.y) return;
   }
-  throw new Error(`${testId} never came into the World map's window`);
+  throw new Error(`${testId} never came into the middle of the World map's window`);
 };
 
 const insideWindow = (page) =>
