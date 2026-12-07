@@ -2,12 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Image, type ImageSourcePropType, type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
+import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, RUINS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
-import { HEIGHT, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, SPOTS, WIDTH } from "./worldMapLayout";
 import {
   type Camera,
   canZoom,
@@ -239,6 +239,30 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                   </View>
                 );
               })}
+              {LOCKED_SPOTS.map((spot) => (
+                <View key={spot.id} pointerEvents="box-none" style={[styles.spotWrap, sized.spotWrap, { left: spot.x * scale - sized.spotWrap.width / 2, top: spot.y * scale - sized.dot.height / 2 }]}>
+                  <Pressable
+                    style={styles.spotPress}
+                    accessibilityRole={teleport ? "button" : undefined}
+                    accessibilityLabel={`${spot.title}, ${spot.note.toLowerCase()}, locked`}
+                    disabled={!teleport}
+                    onPress={() => {
+                      if (justDragged.current) return;
+                      setAsking(null);
+                      setNotice(`${RUINS.closed}.`);
+                    }}
+                    testID={`world-map-spot-${spot.id}`}
+                  >
+                    <View style={[styles.dot, sized.dot, styles.ruinsDot]}>
+                      <Ionicons name="lock-closed" size={sized.shutIcon} color={garden.ink} />
+                    </View>
+                    <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
+                      {detail === "full" ? spot.title : shortName(spot.title)}
+                    </Text>
+                    {detail === "full" ? <Text style={[styles.level, sized.level]}>{spot.note}</Text> : null}
+                  </Pressable>
+                </View>
+              ))}
             </View>
             <View style={styles.zoomBar}>
               <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, 1, range)} disabled={!canZoom(camera, 1, range)} accessibilityRole="button" accessibilityLabel="Zoom in" onPress={() => zoom(1)} testID="world-map-zoom-in">
@@ -296,6 +320,7 @@ const sizesFor = (m: number, titleM: number, spacing: number) => ({
   countIcon: 9 * m,
   countText: { fontSize: readable(10 * m) },
   lockIcon: 10 * m,
+  shutIcon: 13 * m,
 });
 
 const styles = StyleSheet.create({
@@ -315,6 +340,8 @@ const styles = StyleSheet.create({
   fieldDot: { backgroundColor: colours.fieldSpot },
   forestDot: { backgroundColor: colours.forestSpot },
   beachDot: { backgroundColor: colours.beachSpot },
+  highlandsDot: { backgroundColor: colours.highlandsSpot },
+  ruinsDot: { backgroundColor: colours.ruinsSpot },
   fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center", backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
   fieldLabel: { textAlign: "center", color: garden.ink, fontWeight: "800", textTransform: "uppercase", flexShrink: 0 },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
@@ -340,4 +367,4 @@ const styles = StyleSheet.create({
   askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
 });
 
-const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot } as const;
+const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot } as const;
