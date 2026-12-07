@@ -232,6 +232,8 @@ export const ONE_KILL_TO_LV2 = 91;
 export const MAP_COUNT_TRAVELLER = LEVEL_UP_WATCHER;
 export const MAP_COUNT_VIEWER = 55;
 export const MAP_ZOOM_PERSON = 64;
+export const QUEST_KILLER = 76;
+export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
@@ -259,6 +261,7 @@ const plainsRows = (now) => [
   plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   plainsRow(person(HEAL_MAGE).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
   plainsRow(person(HEAL_FRIEND).email, now, { kills: 120, ...FIGHTER_GEAR[2], level: 12, hp: 5 }),
+  plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
 ];
 // World looks for the top three of each board, so its podium shows their
 // characters cheering rather than initials.

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, progressTotal, QUEST_IDS, questCount, questMark, questProgress, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -42,7 +42,7 @@ import { TapBox } from "./TapBox";
 import { ATTACK_BOTTOM, ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_FROM_CENTRE, BARS_CLEAR, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { fadeFor } from "./fade";
-import type { KillCount } from "./killCount";
+import { questsThisKillCounts, trackedQuests, type KillCount } from "./killCount";
 import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -626,7 +626,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         </Pressable>
       </View>
 
-      <QuestTracker frames={frames} kills={game.kills} quests={progress?.quests} top={70 + insets.top} right={14 + insets.right} />
+      <QuestTracker frames={frames} map={map} kills={game.kills} quests={progress?.quests} top={70 + insets.top} right={14 + insets.right} />
       <BossBanner frames={frames} top={68 + insets.top} />
 
       {party ? (
@@ -962,7 +962,6 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccess
   );
 };
 const TRACKER_MS = 6000;
-const TRACKER_STEP_MS = 250;
 
 type Stage = { width: number; height: number };
 
@@ -982,16 +981,13 @@ const BossBanner = ({ frames, top }: { frames: Frames<FieldView>; top: number })
   );
 };
 
-const QuestTracker = ({ frames, kills, quests, top, right }: { frames: Frames<FieldView>; kills: KillCount; quests: Partial<Record<QuestId, QuestState>> | undefined; top: number; right: number }) => {
+const QuestTracker = ({ frames, map, kills, quests, top, right }: { frames: Frames<FieldView>; map: PlainsMap; kills: KillCount; quests: Partial<Record<QuestId, QuestState>> | undefined; top: number; right: number }) => {
   const lastKill = kills.lastAt;
-  const shownAt = useFrame(frames, (view) => (view && lastKill !== null && view.now - lastKill < TRACKER_MS ? Math.floor(view.now / TRACKER_STEP_MS) * TRACKER_STEP_MS : null));
-  if (shownAt === null) return null;
-  const tracked = QUEST_IDS.flatMap((id) => {
-    const saved = quests?.[id];
-    const done = questProgress(id, saved, kills.unsavedBy);
-    if (done === null || (saved?.doneAt !== undefined && shownAt - saved.doneAt > TRACKER_MS)) return [];
-    return [{ id, kills: done, claimed: saved?.doneAt !== undefined }];
-  });
+  const [counted, setCounted] = useState<{ at: number | null; ids: QuestId[] }>({ at: null, ids: [] });
+  if (counted.at !== lastKill) setCounted({ at: lastKill, ids: questsThisKillCounts(map, quests, kills) });
+  const shown = useFrame(frames, (view) => view !== null && lastKill !== null && view.now - lastKill < TRACKER_MS);
+  if (!shown) return null;
+  const tracked = trackedQuests(counted.at === lastKill ? counted.ids : [], quests, kills.unsavedBy);
   if (tracked.length === 0) return null;
   return (
     <View pointerEvents="none" style={[styles.tracker, { top, right }]} testID="plains-quest-tracker">
@@ -1001,7 +997,7 @@ const QuestTracker = ({ frames, kills, quests, top, right }: { frames: Frames<Fi
             {QUESTS[quest.id].title}
           </Text>
           <Text style={styles.trackerCount} testID={`plains-quest-tracker-${quest.id}`}>
-            {quest.claimed ? "Claimed" : progressTotal(quest.kills) >= questCount(quest.id) ? "Ready, return to the signpost" : questProgressText(quest.id, quest.kills)}
+            {quest.ready ? "Ready, return to the signpost" : questProgressText(quest.id, quest.kills)}
           </Text>
         </View>
       ))}

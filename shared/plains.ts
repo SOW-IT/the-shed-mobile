@@ -2489,13 +2489,13 @@ export const questProgressText = (id: QuestId, progress: Kills) =>
  * (rooms since #764), only those after the quest was accepted count, so kills
  * waiting in the room's batch when you accept don't finish it (Greptile on #764).
  */
-export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: KillTimes) => {
+export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: KillTimes, map?: PlainsMap) => {
   const next: Quests = { ...quests };
   const ready: QuestId[] = [];
   for (const id of QUEST_IDS) {
     const quest = next[id];
     const targets = questTargets(id);
-    if (!quest || quest.doneAt !== undefined || questReady(id, quest)) continue;
+    if (!quest || quest.doneAt !== undefined || questReady(id, quest) || (map !== undefined && QUESTS[id].map !== map)) continue;
     const since = quest.acceptedAt;
     const counts = (kind: MonsterKind) => {
       const all = Math.max(0, killsBy[kind] ?? 0);
