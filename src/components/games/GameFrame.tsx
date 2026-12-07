@@ -44,7 +44,7 @@ const WIDE_MIN_WIDTH =
 
 /** Each game's Go back button. Crossing's and Snakes' colours are the World's (src/worldColours.ts). */
 const goBackTint = (game: GameId) =>
-  game === "crossing" ? worldColours.crossing.goBack : game === "snakes" ? worldColours.snakes.goBack : g[game].goBack;
+  game === "crossing" || game === "snakes" || game === "doubles" ? worldColours[game].goBack : g[game].goBack;
 
 type Phase = "ready" | "playing" | "over";
 
@@ -186,6 +186,7 @@ export const GameFrame = ({
   statusBar = "auto",
   titleExtra = null,
   underBar = null,
+  savesRun = false,
   children,
 }: {
   game: GameId;
@@ -218,13 +219,14 @@ export const GameFrame = ({
   statusBar?: "auto" | "light" | "dark";
   titleExtra?: ReactNode;
   underBar?: ReactNode;
+  savesRun?: boolean;
   children: ReactNode;
 }) => {
   const { isAuthenticated } = useConvexAuth();
   const offline = useOffline();
   useNoSwipeBack();
   const { phase, result, best, askToLeave, keepPlaying } = session;
-  const playing = phase === "playing";
+  const playing = phase === "playing" && !savesRun;
   const onPlayingChange = guard?.onPlayingChange;
   useEffect(() => {
     onPlayingChange?.(playing);
@@ -237,7 +239,7 @@ export const GameFrame = ({
     seenAsks.current = leaveAsks;
     if (playing) askToLeave();
   }, [leaveAsks, playing, askToLeave]);
-  const back = () => (needsLeaveConfirm(phase) ? askToLeave() : onExit());
+  const back = () => (needsLeaveConfirm(phase) && !savesRun ? askToLeave() : onExit());
   const stay = () => {
     keepPlaying();
     guard?.onStay();
