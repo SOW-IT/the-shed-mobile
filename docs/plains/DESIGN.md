@@ -1398,6 +1398,15 @@ Daniel, 7 Dec: "mushrooms shouldn't be as fast, and slime should be same speed a
 - **Slime** takes the same 0.3 / 0.46 (was 0.36 / 0.55) and the mushroom's `hop` gait (was `bounce`): it moves only in the air and rests on the ground between hops, like the mushroom. The blue slime keeps `bounce` and the horned mushroom keeps its speed.
 - Tests: the slime's pace and lift equal the mushroom's frame for frame, the two share speeds, and the mushroom chases slower than a red snail.
 
+## Room deltas, the lead and the battery saver's field (7 Dec 2026, `perf/plains-room-deltas`)
+
+From the retro on #796 to #805 (`docs/retros/2026-12-07-plains-prs-796-805.md`).
+
+- **Changes only on the wire.** A phone that says `delta: true` in its hello gets each state's fighters and monsters as the fields that changed since the last state it was sent, with `-` naming fields an entity lost (`shared/plainsDelta.ts`); profile fields (`name`, `look`, `gear`, `job`) pass through as before. States like that carry `d: 1`; the phone rebuilds them (`roomWire.ts`). A new socket starts whole. Older apps never ask and keep getting whole states. A send that throws closes that socket with 1011 and drops the player once the step is done (`sendOrDrop`), so the phone reconnects whole rather than running a state behind.
+- **The lead.** The phone asks the room to land a swing `lead` early: the 4th fastest of its last five round trips plus two steps (`leadOf`, `earlyHits.ts`), never more than its rewind and never more than `MAX_LEAD_MS`. Its own Fan of Knives and Cleave hits wait for the skill's first hit frame (`firstHitMs`), as the Heavy attack's do; lunges keep their own hold.
+- **The field under the battery saver.** With the World's Motion setting on "saver", or on "auto" with the system's Reduce Motion on, the field is drawn at most 30 times a second (`SAVER_FRAMES`), and the clouds, plant sway, butterflies and the signpost's mark hold still; the birds aren't drawn. Monsters, players and hits still animate. Daniel, 7 Dec 2026, asked whether players who only turned on Reduce Motion should get this: "keep it".
+- **Cheaper fighters.** A fighter's worn and weapon looks are the same objects frame to frame (`gearedLook` memoised, `weaponLook` cached), and a fighter only blinking after a hit redraws once a blink, 10 times a second (`artClock.ts`).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
