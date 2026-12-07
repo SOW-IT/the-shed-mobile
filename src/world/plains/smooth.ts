@@ -1,4 +1,4 @@
-import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, slideStep, STEP_MS, type PlainsMap, type Push } from "../../../shared/plains";
+import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, slideStep, STEP_MS, type MonsterKind, type PlainsMap, type Push } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
@@ -17,7 +17,13 @@ const STARVE_SLEW = 0.5;
 
 export type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
 
-type Placed = { id: string | number; x: number; z: number; move?: unknown; aloftSince?: number | null };
+type Placed = { id: string | number; x: number; z: number; kind?: string; move?: unknown; aloftSince?: number | null };
+
+const moveOverBy = (item: Placed, move: unknown, at: number) => {
+  const startedAt = (move as { at?: number } | undefined)?.at;
+  const spec = item.kind !== undefined && item.kind in MONSTERS ? MONSTERS[item.kind as MonsterKind].move : undefined;
+  return spec !== undefined && startedAt !== undefined && at >= startedAt + spec.windupMs + spec.flightMs;
+};
 
 export const keepSnapshot = (buffer: readonly Snapshot[], snapshot: Snapshot): Snapshot[] =>
   [...buffer.filter((s) => s.at < snapshot.at), snapshot].filter((s) => s.at >= snapshot.at - KEEP_MS);
@@ -52,11 +58,11 @@ export const behindFor = (late: readonly number[]) => {
   return Math.min(BEHIND_MAX_MS, BEHIND_MS + worst + BEHIND_MARGIN_MS);
 };
 
-const blend = <T extends Placed>(from: T | undefined, to: T, share: number): T => {
+const blend = <T extends Placed>(from: T | undefined, to: T, share: number, at: number): T => {
   // The room clears a special move when it lands, so the later snapshot may have none while the shown time is still
   // before the landing: keep the earlier snapshot's move, and let the mark and the coconut end it on their own clock
   // (CodeRabbit on #787).
-  const kept = from?.move && !to.move ? { ...to, move: from.move, ...(from.aloftSince === undefined ? {} : { aloftSince: from.aloftSince }) } : to;
+  const kept = from?.move && !to.move ? { ...to, move: from.move, ...(from.aloftSince === undefined || moveOverBy(to, from.move, at) ? {} : { aloftSince: from.aloftSince }) } : to;
   if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return kept;
   return { ...kept, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
 };
@@ -86,7 +92,7 @@ export const sampleAt = <T extends Placed>(buffer: readonly Snapshot[], pick: (s
   const span = after.at - before.at;
   const share = next === -1 ? 1 + Math.min(at - last.at, AHEAD_MAX_MS) / span : (at - before.at) / span;
   const was = new Map(pick(before).map((item) => [item.id, item]));
-  return pick(after).map((item) => blend(was.get(item.id), item, share));
+  return pick(after).map((item) => blend(was.get(item.id), item, share, at));
 };
 
 export type Strike = {
