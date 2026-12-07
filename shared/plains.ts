@@ -41,7 +41,9 @@ export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
 
-const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -9.2, maxZ: 9.3 } as const;
+export const FENCE_Z = -8.5;
+export const FIELD_TOP = -8;
+const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
 /** Lv. 30 since Daniel, 5 Dec ("lvl cap is now 30"). */
@@ -583,11 +585,11 @@ export const RUINS = { title: "The Ruins", recommended: [23, 32] as const, note:
 
 export type TreeKind = "round" | "autumn" | "pine" | "palm";
 type FieldTree = Spot & { id: string; kind: TreeKind };
-const edgeOf = (x: number, z: number) => (z <= -7.2 ? "top" : x < 0 ? "left" : "right");
+const edgeOf = (x: number) => (x < 0 ? "left" : "right");
 const edgeTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (readonly [number, number])[]): FieldTree[] => {
-  const along = { top: 0, left: 0, right: 0 };
+  const along = { left: 0, right: 0 };
   return spots.map(([x, z], i) => {
-    const edge = edgeOf(x, z);
+    const edge = edgeOf(x);
     const kind = kinds[along[edge] % kinds.length];
     along[edge] += 1;
     return { id: `${map}-${i}`, kind, x, z };
@@ -596,7 +598,7 @@ const edgeTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (
 
 const SWORD_DROP = 1 / 3000;
 const NEAR_GATE = { x: -10.6, z: 7.6 };
-const FAR_GATE = { x: 10.6, z: -8.0 };
+const FAR_GATE = { x: 10.6, z: -7.4 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
 /**
@@ -617,7 +619,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "plains2", ...FAR_GATE, title: "The Plains 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains1" },
-    trees: edgeTrees("plains1", ["round"], [[-11, -8.9], [-8.2, -9], [-5.2, -8.7], [-2.7, -8.7], [0.1, -8.9], [3.2, -8.9], [5.8, -8.9], [-11, -6], [-11.1, -3.1], [11, -3.4], [-11, -0.5], [10.9, -0.6], [-11, 2.6], [11.1, 2.5], [10.8, 5.3], [11.1, 7.9]]),
+    trees: edgeTrees("plains1", ["round"], [[-11, -6], [-11.1, -3.1], [11, -3.4], [-11, -0.5], [10.9, -0.6], [-11, 2.6], [11.1, 2.5], [10.8, 5.3], [11.1, 7.9]]),
     maxKillsPerMinute: 60,
     gearDrop: { id: "bronze-sword", chance: SWORD_DROP },
   },
@@ -631,7 +633,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "plains3", ...FAR_GATE, title: "The Plains 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains2" },
-    trees: edgeTrees("plains2", ["round"], [[-11, -8.9], [-8.3, -9], [-5.4, -8.8], [-2.5, -8.7], [0.4, -8.9], [3, -8.6], [5.8, -8.9], [-10.9, -6], [-10.7, -3.3], [10.9, -3.4], [-10.9, -0.4], [10.7, -0.3], [-11.1, 2.4], [10.8, 2.6], [11, 5.3], [11, 7.9]]),
+    trees: edgeTrees("plains2", ["round"], [[-10.9, -6], [-10.7, -3.3], [10.9, -3.4], [-10.9, -0.4], [10.7, -0.3], [-11.1, 2.4], [10.8, 2.6], [11, 5.3], [11, 7.9]]),
     maxKillsPerMinute: 40,
     gearDrop: { id: "iron-sword", chance: SWORD_DROP },
   },
@@ -645,7 +647,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "forest1", ...FAR_GATE, title: "The Forest 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
-    trees: edgeTrees("plains3", ["autumn"], [[-11, -8.8], [-8, -8.9], [-5.5, -8.9], [-2.3, -8.8], [0.1, -8.9], [3.2, -8.7], [5.8, -8.9], [-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
+    trees: edgeTrees("plains3", ["autumn"], [[-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
     maxKillsPerMinute: 30,
     gearDrop: { id: "steel-sword", chance: SWORD_DROP },
     boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: GIANT_SNAIL_DROP_CHANCE },
@@ -662,7 +664,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
-    trees: edgeTrees("forest1", ["pine", "round"], [[-11, -8.9], [-9.1, -8.8], [-7, -8.9], [-5, -8.6], [-3.1, -8.7], [-1, -9], [0.9, -8.7], [3.3, -8.9], [5.3, -8.7], [7.2, -8.9], [-10.9, -6.7], [-10.9, -4.7], [10.9, -5], [-10.8, -2.9], [11, -3], [-11, -1], [10.9, -0.8], [-10.7, 1.3], [11, 1.3], [-11, 3.2], [11, 3.1], [10.9, 5.4], [11.1, 7.3], [-2.1, -7.5], [2.1, -7.6], [6.3, -7.5]]),
+    trees: edgeTrees("forest1", ["pine", "round"], [[-10.9, -6.7], [-10.9, -4.7], [10.9, -5], [-10.8, -2.9], [11, -3], [-11, -1], [10.9, -0.8], [-10.7, 1.3], [11, 1.3], [-11, 3.2], [11, 3.1], [10.9, 5.4], [11.1, 7.3]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -676,7 +678,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "forest3", ...FAR_GATE, title: "The Forest 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest2" },
-    trees: edgeTrees("forest2", ["pine", "round"], [[-11, -8.9], [-8.7, -8.8], [-7.1, -9], [-4.7, -8.7], [-2.8, -8.7], [-0.8, -8.7], [0.9, -8.7], [2.9, -8.7], [4.9, -8.7], [7.3, -8.9], [-11.1, -6.7], [-11.1, -4.8], [10.8, -4.7], [-11, -2.8], [10.9, -2.7], [-10.8, -0.6], [10.9, -0.9], [-10.8, 1.3], [10.8, 1.3], [-10.7, 3], [10.8, 3.1], [11.1, 5.1], [10.7, 7.3], [-7.8, -7.4], [-5.8, -7.5], [4, -7.4], [6.2, -7.7]]),
+    trees: edgeTrees("forest2", ["pine", "round"], [[-11.1, -6.7], [-11.1, -4.8], [10.8, -4.7], [-11, -2.8], [10.9, -2.7], [-10.8, -0.6], [10.9, -0.9], [-10.8, 1.3], [10.8, 1.3], [-10.7, 3], [10.8, 3.1], [11.1, 5.1], [10.7, 7.3]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -690,7 +692,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "highlands1", ...FAR_GATE, title: "The Highlands 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "forest3" },
-    trees: edgeTrees("forest3", ["palm"], [[-11, -8.9], [-8.7, -8.8], [-6.4, -8.7], [-4.4, -8.7], [-2.2, -8.6], [0, -8.8], [2.1, -8.7], [4.4, -8.9], [6.6, -8.7], [-10.9, -6.6], [-10.8, -4.4], [11, -4.5], [-11.1, -2.3], [11.1, -2.2], [-10.9, -0.1], [10.7, 0.1], [-11, 2], [11, 2.4], [-11.1, 4.4], [10.9, 4.4], [10.8, 6.6], [10.9, 9], [3.6, -7.6]]),
+    trees: edgeTrees("forest3", ["palm"], [[-10.9, -6.6], [-10.8, -4.4], [11, -4.5], [-11.1, -2.3], [11.1, -2.2], [-10.9, -0.1], [10.7, 0.1], [-11, 2], [11, 2.4], [-11.1, 4.4], [10.9, 4.4], [10.8, 6.6], [10.9, 9]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -704,7 +706,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "beach2", ...FAR_GATE, title: "The Beach 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "beach1" },
-    trees: edgeTrees("beach1", ["palm"], [[-11, -9], [-8.5, -8.7], [-5.9, -8.7], [-3, -9], [-0.6, -8.9], [2.3, -8.6], [4.9, -8.8], [7.1, -8.6], [-10.8, -6.3], [-11.1, -3.6], [11, -3.4], [-10.9, -1], [10.9, -1.1], [-10.9, 1.7], [10.8, 1.5], [-11, 4.1], [10.7, 4.3], [11.1, 6.9]]),
+    trees: edgeTrees("beach1", ["palm"], [[-10.8, -6.3], [-11.1, -3.6], [11, -3.4], [-10.9, -1], [10.9, -1.1], [-10.9, 1.7], [10.8, 1.5], [-11, 4.1], [10.7, 4.3], [11.1, 6.9]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -715,7 +717,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     start: { x: -9.4, z: 6.4 },
     portals: [{ to: "beach1", ...NEAR_GATE, title: "The Beach 1" }],
     signpost: { ...SIGNPOST_SPOT, quests: "beach2" },
-    trees: edgeTrees("beach2", ["palm"], [[-11, -8.9], [-8.2, -8.7], [-5.6, -8.8], [-3.3, -8.6], [-0.4, -8.8], [2, -8.7], [4.9, -8.9], [7.2, -8.8], [-10.7, -6.4], [-10.7, -3.6], [11, -3.6], [-11.1, -1.1], [10.8, -0.8], [-11.1, 1.8], [10.7, 1.7], [-10.8, 4.1], [10.7, 4.2], [11, 6.8]]),
+    trees: edgeTrees("beach2", ["palm"], [[-10.7, -6.4], [-10.7, -3.6], [11, -3.6], [-11.1, -1.1], [10.8, -0.8], [-11.1, 1.8], [10.7, 1.7], [-10.8, 4.1], [10.7, 4.2], [11, 6.8]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -729,7 +731,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "highlands2", ...FAR_GATE, title: "The Highlands 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "highlands1" },
-    trees: edgeTrees("highlands1", ["pine", "round"], [[-11, -8.6], [-8.3, -8.9], [-6, -8.9], [-3.9, -8.9], [-1.4, -8.6], [1, -8.7], [3.6, -8.6], [5.8, -8.8], [-10.7, -6.4], [-10.7, -4], [10.9, -4.2], [-10.8, -1.6], [10.9, -1.6], [-10.7, 0.7], [10.8, 0.8], [-10.8, 3.3], [11.1, 3.2], [10.9, 5.7], [10.8, 8.1]]),
+    trees: edgeTrees("highlands1", ["pine", "round"], [[-10.7, -6.4], [-10.7, -4], [10.9, -4.2], [-10.8, -1.6], [10.9, -1.6], [-10.7, 0.7], [10.8, 0.8], [-10.8, 3.3], [11.1, 3.2], [10.9, 5.7], [10.8, 8.1]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },
@@ -743,7 +745,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "highlands3", ...FAR_GATE, title: "The Highlands 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "highlands2" },
-    trees: edgeTrees("highlands2", ["pine", "round"], [[-11, -9], [-8.5, -8.9], [-6.2, -9], [-3.7, -9], [-1.1, -8.6], [1.3, -8.8], [3.6, -8.7], [5.9, -9], [-10.9, -6.5], [-10.7, -3.9], [10.7, -3.9], [-10.9, -1.8], [10.7, -1.6], [-10.7, 0.9], [11, 0.8], [-10.9, 3.3], [11, 3.3], [10.7, 5.5], [11, 8]]),
+    trees: edgeTrees("highlands2", ["pine", "round"], [[-10.9, -6.5], [-10.7, -3.9], [10.7, -3.9], [-10.9, -1.8], [10.7, -1.6], [-10.7, 0.9], [11, 0.8], [-10.9, 3.3], [11, 3.3], [10.7, 5.5], [11, 8]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
     shut: { ...BRANCH_GATE, title: RUINS.title, note: RUINS.note },
@@ -755,7 +757,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     start: { x: -9.4, z: 6.4 },
     portals: [{ to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" }],
     signpost: { ...SIGNPOST_SPOT, quests: "highlands3" },
-    trees: edgeTrees("highlands3", ["pine", "round"], [[-11, -8.9], [-8.6, -8.9], [-6.3, -8.7], [-3.5, -9], [-1.4, -9], [1, -8.9], [3.6, -8.7], [6.1, -8.8], [-11, -6.3], [-11.1, -4.1], [11, -4], [-11, -1.5], [11, -1.5], [-10.8, 0.8], [10.7, 0.7], [-10.9, 3.2], [11, 3.3], [11, 5.7], [10.7, 7.9]]),
+    trees: edgeTrees("highlands3", ["pine", "round"], [[-11, -6.3], [-11.1, -4.1], [11, -4], [-11, -1.5], [11, -1.5], [-10.8, 0.8], [10.7, 0.7], [-10.9, 3.2], [11, 3.3], [11, 5.7], [10.7, 7.9]]),
     maxKillsPerMinute: 20,
     gearDrop: null,
   },

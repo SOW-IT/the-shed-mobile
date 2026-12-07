@@ -3,6 +3,7 @@ import {
   acceptClaim,
   addFighter,
   advance,
+  FIELD_TOP,
   askCast,
   gaitLift,
   gaitPace,
@@ -589,6 +590,43 @@ describe("the hawk dives", () => {
     expect("aloftSince" in seenMonster(low)).toBe(false);
     const state = filterStateFor("2.17.0", { t: "state", now: 0, fighters: [], monsters: [seenMonster(aloft)], events: [] }, new Map([[7, "hawk"]]));
     expect(state.monsters[0]).toMatchObject({ aloftSince: 1234 });
+  });
+});
+
+describe("the Highlands and the fence along the top", () => {
+  test("a charge toward the top stops at the bound", () => {
+    const spec = moveOf("bull");
+    const m = monster("bull", { x: 0, z: -4 }, "target", { nextMoveAt: START });
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: FIELD_TOP } }], m);
+    advance(field, START + STEP_MS);
+    expect(m.move?.kind).toBe("charge");
+    expect(m.move?.to.z).toBeCloseTo(FIELD_TOP, 9);
+    for (let t = 0; t < spec.windupMs + spec.flightMs + 600; t += STEP_MS) {
+      advance(field, field.now + STEP_MS);
+      expect(m.z).toBeGreaterThanOrEqual(FIELD_TOP);
+    }
+    expect(m.z).toBeCloseTo(FIELD_TOP, 9);
+  });
+
+  test("a dive at someone past the bound lands on the bound", () => {
+    const spec = moveOf("hawk");
+    const m = monster("hawk", { x: 0, z: FIELD_TOP + 2 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: FIELD_TOP } }], m);
+    field.fighters.target.z = FIELD_TOP - 1.5;
+    advance(field, START + STEP_MS);
+    expect(m.move?.kind).toBe("dive");
+    expect(m.move?.to.z).toBeCloseTo(FIELD_TOP, 9);
+    const landed = ofKind(stepTo(field, START + STEP_MS + spec.windupMs + spec.flightMs), "landed");
+    expect(landed).toHaveLength(1);
+    expect(landed[0].z).toBeGreaterThanOrEqual(FIELD_TOP);
+    expect(m.z).toBeGreaterThanOrEqual(FIELD_TOP);
+  });
+
+  test("every Highlands gate, the shut Ruins gate, the signpost and the start stand in front of the fence", () => {
+    for (const map of HIGHLANDS) {
+      const spec = PLAINS[map];
+      for (const spot of [...spec.portals, spec.start, ...(spec.signpost ? [spec.signpost] : []), ...(spec.shut ? [spec.shut] : [])]) expect(spot.z, map).toBeGreaterThanOrEqual(-7.4);
+    }
   });
 });
 
