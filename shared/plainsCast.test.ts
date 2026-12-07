@@ -12,6 +12,7 @@ import {
   dashPush,
   HEAVY_HIT_MS,
   HEAVY_KNOCKBACK,
+  knockScale,
   HEAVY_MS,
   heavyTargets,
   HIT_KNOCKBACK,
@@ -39,7 +40,7 @@ import {
   type FieldEvent,
   type Monster,
 } from "./plains";
-import type { Learned } from "./plainsSkills";
+import { cooldownOf, type Learned } from "./plainsSkills";
 
 const T0 = 1_000_000;
 const ALL: Learned = [{ id: "heavy", level: 1 }, { id: "dash", level: 2 }, { id: "pierce", level: 3 }];
@@ -69,13 +70,14 @@ describe("Heavy attack", () => {
     askCast(field, "me", "heavy", "cast", { x: 0, z: 1 });
     const started = run(field, STEP_MS);
     expect(ofKind(started, "cast")).toMatchObject([{ fighter: "me", skill: "heavy", heading: 0 }]);
-    expect(me.readyAt.heavy).toBe(field.now + 8000);
+    expect(me.readyAt.heavy).toBe(field.now + cooldownOf("heavy", 1));
     expect(ofKind(run(field, HEAVY_HIT_MS - 2 * STEP_MS), "hit")).toHaveLength(0);
     const hits = ofKind(run(field, 3 * STEP_MS), "hit");
     expect(hits.map((h) => h.monster).sort()).toEqual([front.id, side.id]);
     expect(hits.every((h) => h.skill === "heavy")).toBe(true);
     expect(hits.find((h) => h.monster === front.id)?.damage).toBe(skillRoll(me, hpBefore, "heavy", 1));
-    expect(front.push?.left).toBeCloseTo(HEAVY_KNOCKBACK, 5);
+    const frontHit = hits.find((h) => h.monster === front.id);
+    expect(front.push?.left).toBeCloseTo(HEAVY_KNOCKBACK * knockScale(me.level, "green-snail", frontHit?.damage ?? 0), 5);
     expect(HEAVY_KNOCKBACK).toBeCloseTo(1.5 * HIT_KNOCKBACK, 5);
     expect(far.hp).toBe(MONSTERS["green-snail"].hp);
     expect(behind.hp).toBe(MONSTERS["green-snail"].hp);
@@ -143,7 +145,7 @@ describe("Dash", () => {
     expect(cast.to?.x).toBeCloseTo(DASH_DISTANCE, 5);
     run(field, DASH_MS);
     expect(me.x).toBeCloseTo(DASH_DISTANCE, 5);
-    expect(me.readyAt.dash).toBe(cast.at + 8000);
+    expect(me.readyAt.dash).toBe(cast.at + cooldownOf("dash", 2));
     askCast(field, "me", "dash", "cast", { x: -1, z: 0 });
     expect(ofKind(run(field, STEP_MS), "fizzle")).toEqual([{ kind: "fizzle", fighter: "me", skill: "dash" }]);
     expect(me.x).toBeCloseTo(DASH_DISTANCE, 5);
@@ -189,7 +191,7 @@ describe("Pierce", () => {
     expect(cast).toMatchObject({ skill: "pierce", target: near.id });
     const [hit] = ofKind(events, "hit");
     expect(hit).toMatchObject({ monster: near.id, skill: "pierce", damage: skillRoll(me, before, "pierce", 3) });
-    expect(me.readyAt.pierce).toBe(cast.at + 10000);
+    expect(me.readyAt.pierce).toBe(cast.at + cooldownOf("pierce", 3));
     me.input.stick = null;
     run(field, PIERCE_MS);
     expect(me.x).toBeLessThan(2);
