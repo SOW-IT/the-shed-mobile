@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
+import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
 import { MAX_LEVEL } from "./plains";
 
 describe("Wilfred's catalogue", () => {
@@ -167,4 +167,29 @@ test("buying from 10 coins asks first: all the gear and 50 potions for 10 coins,
   expect(needsConfirm(9)).toBe(false);
   expect(needsConfirm(10)).toBe(true);
   expect(Object.values(GEAR).filter((g) => g.price > 0).every((g) => needsConfirm(g.price))).toBe(true);
+});
+
+describe("class weapons are sold to their own class only (Daniel, 7 Dec)", () => {
+  test("a class weapon is locked to everyone but its class, a beginner included", () => {
+    expect(classLockOf("apprentice-bow", "archer")).toBeNull();
+    expect(classLockOf("apprentice-bow", "mage")).toBe("archer");
+    expect(classLockOf("apprentice-bow", undefined)).toBe("archer");
+    expect(classLockOf("archmage-staff", "rogue")).toBe("mage");
+    expect(classLockOf("shadow-dagger", "rogue")).toBeNull();
+  });
+
+  test("gear with no class is never locked", () => {
+    for (const id of ["starter-sword", "steel-sword", "runed-helmet", "runed-plate"] as const) {
+      expect(classLockOf(id, undefined)).toBeNull();
+      expect(classLockOf(id, "warrior")).toBeNull();
+    }
+  });
+
+  test("every class weapon names its class in the plural", () => {
+    expect(classOnlyLabel("archer")).toBe("Archers only");
+    expect(classOnlyLabel("mage")).toBe("Mages only");
+    expect(classOnlyLabel("rogue")).toBe("Rogues only");
+    expect(classOnlyLabel("warrior")).toBe("Warriors only");
+    expect(GEAR_IDS.filter((id) => classLockOf(id, undefined) !== null)).toHaveLength(12);
+  });
 });
