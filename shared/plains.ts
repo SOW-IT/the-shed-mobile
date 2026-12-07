@@ -2280,7 +2280,7 @@ const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kill
   return counted;
 };
 
-export const partySizeOf = (party: unknown) => (typeof party === "number" && Number.isFinite(party) ? Math.min(PARTY_MAX, Math.max(1, Math.floor(party))) : 1);
+const partySizeOf = (party: unknown) => (typeof party === "number" && Number.isFinite(party) ? Math.min(PARTY_MAX, Math.max(1, Math.floor(party))) : 1);
 
 const creditNow = (map: PlainsMap, saved: Pick<Saved, "credit" | "creditAt">, now: number, party: number) => {
   const perMinute = PLAINS[map].maxKillsPerMinute * party;

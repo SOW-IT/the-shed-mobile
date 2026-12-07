@@ -117,7 +117,7 @@ const RESEND_MS = 10_000;
 const KEEP_DEPARTED_MS = 30 * 60_000;
 const SAVE_RETRY_MS = 1000;
 export const SKILLS_GAP_MS = 2000;
-export const PARTY_GAP_MS = 1000;
+const PARTY_GAP_MS = 1000;
 
 export type Stick = { x: number; z: number };
 

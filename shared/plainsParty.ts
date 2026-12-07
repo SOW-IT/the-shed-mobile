@@ -1,8 +1,8 @@
 export const PARTY_MAX = 4;
 export const PARTY_ASK_MS = 30_000;
 export const PARTY_RECONNECT_MS = 5 * 60_000;
-export const PARTY_DEALT_SHARE = 0.85;
-export const PARTY_MATE_SHARE = 0.35;
+const PARTY_DEALT_SHARE = 0.85;
+const PARTY_MATE_SHARE = 0.35;
 export const PARTY_MIN_APP_VERSION = "2.17.0";
 
 export type PartyAskKind = "invite" | "join";
@@ -26,14 +26,12 @@ export const PARTY_REFUSALS: Record<PartyRefusal, string> = {
   asked: "You've already asked them.",
 };
 
-const longestStanding = (members: readonly PartyMember[]) =>
-  members.reduce<PartyMember | null>((best, m) => (best === null || m.since < best.since ? m : best), null);
 
 export const rosterWithout = (roster: PartyRoster, userId: string): PartyRoster | null => {
   const members = roster.members.filter((m) => m.userId !== userId);
   if (members.length === roster.members.length) return roster;
   if (members.length <= 1) return null;
-  const leader = roster.leader === userId ? longestStanding(members)!.userId : roster.leader;
+  const leader = roster.leader === userId ? members.reduce((best, m) => (m.since < best.since ? m : best)).userId : roster.leader;
   return { leader, members };
 };
 

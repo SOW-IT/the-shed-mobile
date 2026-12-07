@@ -90,7 +90,8 @@ export const joinParty = internalMutation({
     const partyId = party?._id ?? (await ctx.db.insert("plainsParties", { leader: host, createdAt: now }));
     if (!party) await ctx.db.insert("plainsPartyMembers", { partyId, userId: host, email: hostEmail, since: now });
     await ctx.db.insert("plainsPartyMembers", { partyId, userId: guest, email: guestEmail, since: now });
-    return { party: (await viewOf(ctx, partyId))! };
+    const view = await viewOf(ctx, partyId);
+    return view ? { party: view } : { refused: "gone" as const };
   },
 });
 

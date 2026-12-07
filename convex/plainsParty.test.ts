@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { MONSTERS, STEP_MS } from "../shared/plains";
 import { PARTY_MIN_APP_VERSION, PARTY_RECONNECT_MS } from "../shared/plainsParty";
@@ -72,7 +73,7 @@ const roomOn = (t: T) => {
     await say(guest, { t: "party-answer", from: host, accept: true });
   };
   const killOne = async (userId: string) => {
-    const field = room.current!;
+    const field = fieldOf(room);
     const me = field.fighters[userId];
     field.monsters = [{ ...field.monsters[0], kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity, damage: {} }];
     me.heading = 0;
@@ -81,6 +82,18 @@ const roomOn = (t: T) => {
     await say(userId, { t: "input", stick: null, attack: false });
   };
   return { room, sent, step, enter, say, party, killOne, to: (conn: string) => sent.filter((s) => s.conn === conn).map((s) => s.message) };
+};
+
+const fieldOf = (room: PlainsRoom<string>) => {
+  const field = room.current;
+  if (!field) throw new Error("the room has no field");
+  return field;
+};
+
+const dropArgs = (scheduled: { name: string; args: unknown[] }[]) => {
+  const drop = scheduled.find((s) => s.name.includes("dropGone"));
+  if (!drop) throw new Error("no drop was scheduled");
+  return drop.args[0] as { member: Id<"plainsPartyMembers">; goneAt: number };
 };
 
 const membersOf = (t: T, who: Person) => asUser(t, emailOf(who)).query(api.plainsParty.mine, {});
@@ -147,7 +160,7 @@ describe("parties in Convex", () => {
     vi.setSystemTime(Date.now() + PARTY_RECONNECT_MS - 1000);
     await asUser(t, emailOf("ben")).mutation(api.world.join, {});
     expect((await membersOf(t, "anna"))?.members.find((m) => m.userId === ids.ben)).toMatchObject({ away: false });
-    await t.mutation(internal.plainsParty.dropGone, drop!.args[0] as never);
+    await t.mutation(internal.plainsParty.dropGone, dropArgs(scheduled));
     expect((await membersOf(t, "anna"))?.members).toHaveLength(3);
   });
 
@@ -157,9 +170,9 @@ describe("parties in Convex", () => {
     vi.setSystemTime(Date.now() + 1000);
     await t.mutation(internal.plainsParty.joinParty, { host: ids.anna, guest: ids.cara });
     await asUser(t, emailOf("anna")).mutation(api.world.leave, {});
-    const drop = (await t.run(async (ctx) => await ctx.db.system.query("_scheduled_functions").collect())).find((s) => s.name.includes("dropGone"));
+    const scheduled = await t.run(async (ctx) => await ctx.db.system.query("_scheduled_functions").collect());
     vi.setSystemTime(Date.now() + PARTY_RECONNECT_MS);
-    await t.mutation(internal.plainsParty.dropGone, drop!.args[0] as never);
+    await t.mutation(internal.plainsParty.dropGone, dropArgs(scheduled));
     expect(await membersOf(t, "anna")).toBeNull();
     expect(await membersOf(t, "cara")).toMatchObject({ leader: ids.ben, members: [{ userId: ids.ben }, { userId: ids.cara }] });
   });
@@ -176,11 +189,11 @@ describe("parties in Convex", () => {
     await room.say(ids.ben, { t: "leave", fled: false });
     await room.room.settled;
     const rows = await t.run(async (ctx) => await ctx.db.query("plainsProfiles").collect());
-    const anna = rows.find((r) => r.email === emailOf("anna"))!;
-    const ben = rows.find((r) => r.email === emailOf("ben"))!;
+    const anna = rows.find((r) => r.email === emailOf("anna"));
+    const ben = rows.find((r) => r.email === emailOf("ben"));
     expect(anna).toMatchObject({ kills: 3, exp: 3 * 3 });
     expect(ben).toMatchObject({ kills: 3, exp: 3 * 1 });
-    expect(ben.quests?.["snail-trouble"]?.kills).toBe(3);
+    expect(ben?.quests?.["snail-trouble"]?.kills).toBe(3);
   });
 
   test("a 2.16 phone with a party saved plays solo: its kill pays only it", async () => {
@@ -202,8 +215,9 @@ describe("parties in Convex", () => {
     const { t, ids } = await inThePlains(["anna", "ben"]);
     await t.mutation(internal.plainsParty.joinParty, { host: ids.anna, guest: ids.ben });
     const anna = await t.run(async (ctx) => await ctx.db.query("worldMembers").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique());
+    if (!anna) throw new Error("anna isn't in the World");
     const second = await t.run(async (ctx) => await ctx.db.insert("worldRooms", { place: "plains2", instance: 2, memberCount: 1 }));
-    await t.run(async (ctx) => await ctx.db.patch("worldMembers", anna!._id, { place: "plains2", roomId: second }));
+    await t.run(async (ctx) => await ctx.db.patch("worldMembers", anna._id, { place: "plains2", roomId: second }));
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("ben"))).unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 5 });

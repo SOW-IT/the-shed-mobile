@@ -26,9 +26,10 @@ describe("a party's roster", () => {
   test("when the leader leaves the longest-standing member leads, and a party of one disbands", () => {
     const roster: PartyRoster = { leader: "a", members: [{ userId: "a", since: 1 }, { userId: "c", since: 30 }, { userId: "b", since: 20 }] };
     const afterLeader = rosterWithout(roster, "a");
+    if (!afterLeader) throw new Error("the party disbanded");
     expect(afterLeader).toEqual({ leader: "b", members: [{ userId: "c", since: 30 }, { userId: "b", since: 20 }] });
     expect(rosterWithout(roster, "c")?.leader).toBe("a");
-    expect(rosterWithout(afterLeader!, "c")).toBeNull();
+    expect(rosterWithout(afterLeader, "c")).toBeNull();
     expect(rosterWithout(roster, "nobody")).toBe(roster);
   });
 });
@@ -161,6 +162,12 @@ describe("Convex's claim ceiling with parties", () => {
 
 type Conn = string;
 
+const fieldOf = (room: PlainsRoom<Conn>) => {
+  const field = room.current;
+  if (!field) throw new Error("the room has no field");
+  return field;
+};
+
 const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
   let clock = T0;
   const timers = new Map<number, () => void>();
@@ -225,7 +232,7 @@ describe("party invites in the room", () => {
     expect(last("a", "party-answered")).toEqual({ t: "party-answered", with: "b", ok: true });
     expect(last("a", "party")).toEqual({ t: "party", party: party(["a", "b"]) });
     expect(last("b", "party")).toEqual({ t: "party", party: party(["a", "b"]) });
-    expect(matesIn(room.current!, "a")).toEqual(["b"]);
+    expect(matesIn(fieldOf(room), "a")).toEqual(["b"]);
     step(BROADCAST_EVERY * STEP_MS);
     const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).filter((f) => f.id === "b" && f.name !== undefined).at(-1);
     expect(seen).toMatchObject({ party: "p1", partyable: true });
@@ -313,12 +320,12 @@ describe("party invites in the room", () => {
     const { room, join, say, asked, step, last } = roomSetup(parties);
     await join("a");
     await join("b");
-    expect(matesIn(room.current!, "a")).toEqual(["b"]);
+    expect(matesIn(fieldOf(room), "a")).toEqual(["b"]);
     parties.set("b", null);
     step(1000);
     await say("b", { t: "party" });
     expect(last("b", "party")).toEqual({ t: "party", party: null });
-    expect(matesIn(room.current!, "a")).toEqual([]);
+    expect(matesIn(fieldOf(room), "a")).toEqual([]);
     await say("b", { t: "party" });
     expect(asked.filter((a) => a.op === "of")).toHaveLength(1);
     step(1000);
@@ -334,7 +341,7 @@ describe("party invites in the room", () => {
     step(STEP_MS);
     room.closed("c");
     room.closed("b");
-    room.current!.fighters.a.hp -= 5;
+    fieldOf(room).fighters.a.hp -= 5;
     room.closed("a");
     await room.settled;
     expect(saves.at(-1)?.party).toBe(3);
@@ -348,8 +355,8 @@ describe("older apps and parties", () => {
     await join("a");
     await join("old", CLASS_MIN_APP_VERSION);
     await join("b");
-    expect(room.current!.fighters.old.party).toBeNull();
-    expect(matesIn(room.current!, "a")).toEqual([]);
+    expect(fieldOf(room).fighters.old.party).toBeNull();
+    expect(matesIn(fieldOf(room), "a")).toEqual([]);
     await say("b", { t: "party-ask", to: "old", kind: "invite" });
     expect(last("b", "party-answered")).toMatchObject({ with: "old", ok: false, why: "unsupported" });
     await say("old", { t: "party-ask", to: "b", kind: "invite" });
