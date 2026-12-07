@@ -122,6 +122,15 @@ describe("assessSize", () => {
     expect(assessSize([file("src/lib/b.ts", 0, { status: "renamed", previous_filename: "src/lib/a.ts" })]).lines).toBe(0);
   });
 
+  it("a rename out of the Plains netcode is still a netcode change, however few lines move", () => {
+    const moved = assessSize([file("docs/old/usePlainsRoom.ts", 0, { status: "renamed", previous_filename: "src/world/plains/usePlainsRoom.ts" })]);
+    expect(moved.big).toBe(true);
+    expect(moved.headOnly).toBe(true);
+    expect(moved.reasons.join(" ")).toContain("src/world/plains/usePlainsRoom.ts");
+    expect(assessSize([file("tools/plainsRoom.ts", 120, { status: "renamed", previous_filename: "shared/plainsRoom.ts" })]).lines).toBe(120);
+    expect(assessSize([file("docs/old/usePlainsRoom.ts", 0, { status: "renamed", previous_filename: "src/world/plains/usePlainsRoom.ts" })], false).big).toBe(false);
+  });
+
   it("falls back to additions plus deletions", () => {
     expect(assessSize([{ filename: "src/a.ts", status: "modified", additions: 250, deletions: 60 }]).big).toBe(true);
   });

@@ -58,11 +58,11 @@ const lineCount = (file) => file.changes ?? (file.additions ?? 0) + (file.deleti
  * @returns {Size}
  */
 export const assessSize = (files, override = null, { revert = false } = {}) => {
-  const lines = files.filter((f) => isAppCode(f.filename)).reduce((sum, f) => sum + lineCount(f), 0);
+  const lines = files.filter((f) => isAppCode(f.filename) || Boolean(f.previous_filename && isAppCode(f.previous_filename))).reduce((sum, f) => sum + lineCount(f), 0);
   const reasons = [
     ...(revert ? ["a revert"] : []),
     ...(lines > BIG_LINES ? [`${lines} changed lines of app or Convex code (over ${BIG_LINES})`] : []),
-    ...files.flatMap(sensitiveReasons),
+    ...new Set(files.flatMap(reasonsOf)),
   ];
   const headOnly = revert || files.some((f) => isPlainsNetcode(f.filename) || (f.previous_filename !== undefined && isPlainsNetcode(f.previous_filename)));
   if (override !== null) return { big: override, lines, reasons: [override ? "--big" : "--not-big", ...reasons], overridden: true, headOnly: override && headOnly };
