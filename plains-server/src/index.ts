@@ -3,7 +3,7 @@ import { verifyConvexToken, type Jwk } from "../../shared/plainsToken";
 import { signedHeaders } from "../../shared/plainsSignature";
 import type { Claim, PlainsMap, QuestId } from "../../shared/plains";
 
-type Socket = {
+export type Socket = {
   accept: () => void;
   send: (data: string) => void;
   close: (code?: number, reason?: string) => void;
@@ -86,6 +86,23 @@ const partyFor = async (env: Env, asked: PartyAsked): Promise<PartyAnswer | null
   return (await res.json()) as PartyAnswer;
 };
 
+export const shut = (socket: Socket, code: number, reason: string) => {
+  try {
+    socket.close(code, reason);
+  } catch {
+    return;
+  }
+};
+
+export const sendOrDrop = (socket: Socket, text: string, drop: () => void) => {
+  try {
+    socket.send(text);
+  } catch {
+    shut(socket, 1011, "send failed");
+    queueMicrotask(drop);
+  }
+};
+
 export class MapRoom {
   private readonly env: Env;
   private room: PlainsRoom<Socket> | null = null;
@@ -101,20 +118,8 @@ export class MapRoom {
       now: () => Date.now(),
       every: (ms, run) => setInterval(run, ms),
       stop: (timer) => clearInterval(timer as ReturnType<typeof setInterval>),
-      send: (socket, message: ServerMessage) => {
-        try {
-          socket.send(JSON.stringify(message));
-        } catch {
-          return;
-        }
-      },
-      close: (socket, reason) => {
-        try {
-          socket.close(1000, reason);
-        } catch {
-          return;
-        }
-      },
+      send: (socket, message: ServerMessage) => sendOrDrop(socket, JSON.stringify(message), () => this.room?.closed(socket)),
+      close: (socket, reason) => shut(socket, 1000, reason),
       verify: (token) => verify(token, env.CONVEX_SITE_URL),
       // Only the dev room sets LOG_REFUSED_HITS (wrangler.toml); read with `wrangler tail`.
       ...(env.LOG_REFUSED_HITS === "1" ? { log: (line: string) => console.log(`[plains] ${line}`) } : {}),

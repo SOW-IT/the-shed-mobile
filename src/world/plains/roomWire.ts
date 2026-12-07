@@ -1,4 +1,5 @@
-import { MAX_COPY, type Profile, type SeenFighter, type SentFighter } from "../../../shared/plainsRoom";
+import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "../../../shared/plainsDelta";
+import { MAX_COPY, type Profile, type SeenFighter, type SeenMonster, type SentFighter, type ServerMessage } from "../../../shared/plainsRoom";
 
 const RETRY_MIN_MS = 1000;
 const RETRY_MAX_MS = 15_000;
@@ -67,4 +68,15 @@ export const roomStalled = (seen: { welcomedAt: number | null; stateAt: number |
   const heard = Math.max(seen.welcomedAt, seen.stateAt ?? seen.welcomedAt);
   const drawn = Math.max(seen.welcomedAt, seen.drawnAt ?? seen.welcomedAt);
   return now - heard > LINK_QUIET_MS || now - drawn > ROOM_QUIET_MS;
+};
+
+type KnownState = { fighters: KnownFields; monsters: KnownFields };
+
+export const newKnownState = (): KnownState => ({ fighters: new Map(), monsters: new Map() });
+
+export const wholeState = (message: Extract<ServerMessage, { t: "state" }>, known: KnownState): { fighters: SentFighter[]; monsters: SeenMonster[] } => {
+  if ("d" in message) return { fighters: mergeDelta<SentFighter>(known.fighters, message.fighters, PROFILE_KEYS), monsters: mergeDelta<SeenMonster>(known.monsters, message.monsters, NO_KEYS) };
+  known.fighters.clear();
+  known.monsters.clear();
+  return { fighters: message.fighters, monsters: message.monsters };
 };

@@ -61,6 +61,7 @@ import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPoti
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
 import { slotsFor, type Slots } from "./plainsHud";
+import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
 import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
@@ -123,7 +124,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; party?: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -160,6 +161,7 @@ export type ServerMessage =
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
+  | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
   | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
@@ -170,6 +172,9 @@ export type ServerMessage =
   | { t: "party-ask-closed"; from: string }
   | { t: "party-answered"; with: string; ok: boolean; why?: PartyRefusal }
   | { t: "party"; party: PartyView | null };
+
+export type WholeServerMessage = Exclude<ServerMessage, { d: 1 }>;
+export const isWhole = (message: ServerMessage): message is WholeServerMessage => !("d" in message);
 
 const inVisit = (player: Player, sent: Claim) => (player.visit === undefined ? sent.batch >= player.visitFrom : sent.visit === player.visit);
 
@@ -206,6 +211,7 @@ type Player = {
   /** The smallest gap lately between this phone's clock on a message and the room's when it came (STALE_PRESS_MS). */
   usual: number | null;
   appVersion: string | undefined;
+  delta: { fighters: SentFields; monsters: SentFields } | null;
   partyable: boolean;
   partyPeak: number;
   partyAt: number;
@@ -320,7 +326,7 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.party === true);
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.delta === true, message.party === true);
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
@@ -388,7 +394,7 @@ export class PlainsRoom<Conn> {
     this.drop(conn, true);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string, saysParty = false) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string, delta = false, saysParty = false) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -435,7 +441,7 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagOf(joined.spoils);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, partyable, partyPeak: 1, partyAt: now };
+    const fresh = { name: joined.name, look: joined.look, batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
@@ -746,6 +752,7 @@ export class PlainsRoom<Conn> {
     const monsterKinds = new Map<number, MonsterKind>();
     for (const m of field.monsters) monsterKinds.set(m.id, m.kind);
     for (const e of this.events) if (e.kind === "kill") monsterKinds.set(e.monster, e.monsterKind);
+    const texts: FieldTexts = new WeakMap();
     for (const [conn, to] of this.players) {
       const sent = fighters.map(({ fighter, profile, key }): SentFighter => {
         if (to.known.get(fighter.id) === key) return fighter;
@@ -760,7 +767,7 @@ export class PlainsRoom<Conn> {
         { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) },
         monsterKinds,
       );
-      this.deps.send(conn, state);
+      this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
     this.events = [];
   }
@@ -935,7 +942,7 @@ const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly F
   return after > 0 && after < events.length ? [events.slice(0, after), events.slice(after)] : [events];
 };
 
-type StateMessage = Extract<ServerMessage, { t: "state" }>;
+type StateMessage = Extract<ServerMessage, { t: "state"; monsters: SeenMonster[] }>;
 
 export const filterStateFor = (
   version: string | undefined,

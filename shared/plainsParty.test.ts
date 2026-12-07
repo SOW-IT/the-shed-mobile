@@ -4,6 +4,7 @@ import { PARTY_ASK_MS, PARTY_MIN_APP_VERSION, partyExp, rosterWith, rosterWithou
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
 import { BROADCAST_EVERY, PlainsRoom, type Joined, type PartyAsked, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
+import { mergeDelta, PROFILE_KEYS, type Delta, type KnownFields } from "./plainsDelta";
 
 const T0 = 1_000_000;
 const SNAIL_EXP = MONSTERS["green-snail"].exp;
@@ -203,9 +204,9 @@ const roomSetup = (parties: Map<string, PartyView | null> = new Map()) => {
     },
     seed: () => 7,
   });
-  const join = async (conn: Conn, appVersion = PARTY_MIN_APP_VERSION, party?: boolean) => {
+  const join = async (conn: Conn, appVersion = PARTY_MIN_APP_VERSION, party?: boolean, delta?: boolean) => {
     room.open(conn);
-    await room.message(conn, JSON.stringify({ t: "hello", token: conn, appVersion, ...(party === undefined ? {} : { party }) }));
+    await room.message(conn, JSON.stringify({ t: "hello", token: conn, appVersion, ...(party === undefined ? {} : { party }), ...(delta ? { delta } : {}) }));
   };
   const say = (conn: Conn, message: object) => room.message(conn, JSON.stringify(message));
   const step = (ms: number) => {
@@ -255,6 +256,35 @@ describe("party invites in the room", () => {
     expect(matesIn(fieldOf(room), "a")).toEqual([]);
     const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).filter((f) => f.id === "b" && f.name !== undefined).at(-1);
     expect(seen?.party).toBeUndefined();
+  });
+
+  test("a phone on deltas sees a mate's party arrive and go with the profile", async () => {
+    const { join, say, step, to, parties } = roomSetup();
+    await join("a", PARTY_MIN_APP_VERSION, true, true);
+    await join("b", PARTY_MIN_APP_VERSION, true, true);
+    const known: KnownFields = new Map();
+    const profiles = new Map<string, Record<string, unknown>>();
+    let read = 0;
+    const partyOfB = () => {
+      for (const m of to("a").slice(read)) {
+        if (m.t !== "state") continue;
+        for (const f of mergeDelta<Record<string, unknown>>(known, m.fighters as Delta[], PROFILE_KEYS)) if (f.name !== undefined) profiles.set(f.id as string, f);
+      }
+      read = to("a").length;
+      return profiles.get("b")?.party;
+    };
+    step(BROADCAST_EVERY * STEP_MS);
+    expect(partyOfB()).toBeUndefined();
+    await say("a", { t: "party-ask", to: "b", kind: "invite" });
+    await say("b", { t: "party-answer", from: "a", accept: true });
+    step(BROADCAST_EVERY * STEP_MS * 3);
+    expect(partyOfB()).toBe("p1");
+    step(2000);
+    parties.set("a", null);
+    parties.set("b", null);
+    await say("b", { t: "party" });
+    step(BROADCAST_EVERY * STEP_MS * 3);
+    expect(partyOfB()).toBeUndefined();
   });
 
   test("asking to join makes the tapped player the host, and their party takes you in", async () => {

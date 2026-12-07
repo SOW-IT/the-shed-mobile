@@ -1,6 +1,6 @@
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { castLasts, chargeNeeds, HEAVY_MS, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS, swingMs } from "@shared/plains";
+import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
 import { cleaveArea, healCircle, isJobSkillId, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
@@ -10,6 +10,7 @@ import { garden, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 import { lungeAimLength, pierceAimLength, thrustPose } from "./thrust";
+import { artClock, BLINK_MS } from "./artClock";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
@@ -19,19 +20,10 @@ import { fighterHpShare } from "./overheadHp";
 import { ChargeGlow, PierceAim, PortalAura, PortalRing } from "./SkillFx";
 
 const FALL_MS = 700;
-const SETTLED = Number.MAX_SAFE_INTEGER;
 const HERE = { x: 0, z: 0 };
 
 type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean };
 
-export const artClock = (fighter: SeenFighter, now: number) => {
-  const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
-  const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + Math.max(HEAVY_MS, castLasts(fighter.cast.skill));
-  const charging = fighter.charging !== null && fighter.charging !== undefined;
-  const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
-  const travelling = fighter.portalSince !== null;
-  return fighter.dead || fighter.walking || swinging || casting || charging || walled || travelling || now < fighter.guardUntil ? now : SETTLED;
-};
 
 const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.cam === b.cam &&
@@ -74,7 +66,7 @@ export const FighterView = ({ cam, fighter, look, now, name, rank, aim, mate }: 
 export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false }: FighterArtProps) {
   const rank = myRank ?? fighter.chargedRank ?? 1;
   const gear = gearSeen(fighter.gear);
-  const { look, capColour } = gearedLook(plainLook, gear);
+  const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
   const [deadAt, setDeadAt] = useState<number | null>(null);
   const [anchor, setAnchor] = useState<{ swingAt: number; side: number; aim: number | null } | null>(null);
   if (fighter.dead && deadAt === null) setDeadAt(now);
@@ -91,7 +83,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const hitShare = swinging ? swinging.hitShare : HIT_SHARE;
   const side = Math.sin(pierce ? pierce.heading : fighter.heading) < -0.2 ? -1 : 1;
   const swing = swinging ? Math.min(1, (now - swinging.at) / swinging.ms) : null;
-  const hurt = now < fighter.guardUntil && Math.floor(now / 100) % 2 === 0;
+  const hurt = now < fighter.guardUntil && Math.floor(now / BLINK_MS) % 2 === 0;
   const aimNow = sweepAim(cam, { ...HERE, heading: fighter.heading });
   const anchored = anchor !== null && anchor.swingAt === swingAt ? anchor : null;
   const swingAim = anchored ? anchored.aim : aimNow;

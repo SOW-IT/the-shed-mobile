@@ -580,7 +580,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} calm={stillFlash} />
           {stick ? (
             <View pointerEvents="none" style={[styles.stickRing, { left: stick.x - STICK_RADIUS, top: stick.y - STICK_RADIUS }]} testID="plains-joystick">
               <View style={[styles.stickKnob, { left: STICK_RADIUS - 20 + stick.dx, top: STICK_RADIUS - 20 + stick.dy }]} />
@@ -952,17 +952,18 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
   );
 };
 
-const FieldStage = ({ frames, size, bottomClear, map, look, mark, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow }) => {
-  const view = useFrame(frames, (frame) => frame);
+const FieldStage = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean }) => {
+  const view = useFrame(frames, (frame) => frame, calm ? SAVER_FRAMES : Object.is);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
   return (
     <>
-      <Scene cam={cam} map={map} view={view} look={look} mark={mark} buttons={buttons} />
+      <Scene cam={cam} map={map} view={view} look={look} mark={mark} buttons={buttons} calm={calm} />
       <Effects cam={cam} view={view} bagAt={{ x: cam.width / 2 + 160, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />
     </>
   );
 };
+const SAVER_FRAMES = everyMs(1000 / 30);
 const SIGN_TAP = 0.9;
 const SIGN_TAP_MIN = 22;
 
@@ -1053,8 +1054,9 @@ const PortalView = memo(function PortalView({ cam, portal, labelLeft, labelTop }
   );
 });
 
-const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark; buttons: ButtonRow }) => {
+const Scene = ({ cam, map, view, look, mark, buttons, calm }: { cam: PlainsCamera; map: PlainsMap; view: FieldView; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean }) => {
   const { now } = view;
+  const scenery = calm ? 0 : now;
   const flat = useMemo(() => originCamera(cam.width, cam.height), [cam.width, cam.height]);
   const cell = sightCell(cam);
   const sight = useMemo(() => sightAround(cam.width, cam.height, { x: cell.x, z: cell.z }), [cam.width, cam.height, cell.x, cell.z]);
@@ -1069,7 +1071,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: shift.x }, { translateY: shift.y }] }]} testID="plains-world">
         <FieldArt cam={flat} map={map} />
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
-          <Ground cam={flat} now={stepped(now, CLOUD_STEP_MS)} />
+          <Ground cam={flat} now={stepped(scenery, CLOUD_STEP_MS)} />
         </View>
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
           {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
@@ -1079,9 +1081,9 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
           const label = portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam) ? portalLabelAt(cam, portal, buttons) : null;
           return <PortalView key={`portal-${portal.to}`} cam={flat} portal={portal} labelLeft={label ? grained(label.left - shift.x) : null} labelTop={label ? grained(label.top - shift.y) : null} />;
         })}
-        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(now, ART_STEP_MS) : 0} /> : null}
+        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={mark === "gold" || mark === "ready" ? stepped(scenery, ART_STEP_MS) : 0} /> : null}
         {treesOf(map).map((tree) => (inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind)) ? <Tree key={tree.id} cam={flat} at={tree} kind={tree.kind} fade={treeFade(flat, tree, near, tree.kind)} /> : null))}
-        <Plants cam={flat} sight={sight} now={now} />
+        <Plants cam={flat} sight={sight} now={scenery} />
         {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
         {view.effects.map((e) =>
           e.kind === "trail" && now - e.at <= TRAIL_MS ? (
@@ -1113,7 +1115,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         ) : null}
         <FighterView key={view.me.id} cam={flat} fighter={view.me} look={look} now={now} name={null} rank={view.me.charged && isJobSkillId(view.me.charged) ? Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)) : 1} aim={view.skills.aim?.heading} />
         <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-          <Butterflies cam={flat} now={stepped(now, ART_STEP_MS)} />
+          <Butterflies cam={flat} now={stepped(scenery, ART_STEP_MS)} />
         </View>
         {PLAINS[map].portals.map((portal) => {
           if (standing === null || onPortal !== portal) return null;
@@ -1127,7 +1129,7 @@ const Scene = ({ cam, map, view, look, mark, buttons }: { cam: PlainsCamera; map
         })}
       </View>
       {onPortal && tooLowFor(view.me.level, onPortal.to) ? <TooLow cam={cam} portal={onPortal} buttons={buttons} /> : null}
-      <Birds width={cam.width} height={cam.height} now={stepped(now, ART_STEP_MS)} />
+      {calm ? null : <Birds width={cam.width} height={cam.height} now={stepped(now, ART_STEP_MS)} />}
     </View>
   );
 };
