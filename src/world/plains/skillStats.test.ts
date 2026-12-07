@@ -5,7 +5,7 @@ import { basicStats, classStats, isRanged, statChanges, statLabel, statsOf, STAT
 import { SKILL_ICONS } from "./skillIcons";
 import { BASIC_TAGLINES, SKILL_TAGLINES } from "./skillTaglines";
 
-const SAID: readonly StatKind[] = ["damage", "cooldown", "heal", "guard", "safe"];
+const SAID: readonly StatKind[] = ["damage", "cooldown", "heal", "healOthers", "guard", "safe"];
 const numbersIn = (text: string) => (text.match(/\d+(\.\d+)?/g) ?? []).map(Number);
 
 describe("the Skills card's stat chips", () => {
@@ -39,7 +39,7 @@ describe("the Skills card's stat chips", () => {
   test("class skills show hits, areas, heals and guards in one chip each", () => {
     expect(statsOf("twinclaw", 1)[0]).toEqual({ kind: "damage", value: "2×75%" });
     expect(statsOf("arrowrain", 1)[0]).toEqual({ kind: "damage", value: "6×40%" });
-    expect(statsOf("groupheal", 1)[0]).toEqual({ kind: "heal", value: "+25 / +50" });
+    expect(statsOf("groupheal", 1).slice(0, 2)).toEqual([{ kind: "heal", value: "+25" }, { kind: "healOthers", value: "+50" }]);
     expect(statsOf("ironwall", 1)[0]).toEqual({ kind: "guard", value: "-30% 6s" });
     expect(statsOf("dodge", 1)[0]).toEqual({ kind: "safe", value: "0.4s" });
     expect(statsOf("cleave", 1).map((stat) => stat.kind)).toEqual(["damage", "reach", "cooldown"]);

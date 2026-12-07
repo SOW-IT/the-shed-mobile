@@ -21,7 +21,7 @@ import {
   type JobSkillId,
 } from "../../../shared/plainsJobs";
 
-export type StatKind = "hp" | "damage" | "heal" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "heal" | "healOthers" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -31,6 +31,7 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   hp: "heart",
   damage: "flash",
   heal: "medkit",
+  healOthers: "people",
   guard: "shield-half",
   safe: "sparkles",
   crit: "star",
@@ -44,7 +45,8 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
 export const STAT_TAGS: Record<StatKind, string> = {
   hp: "HP",
   damage: "Dmg",
-  heal: "Heal",
+  heal: "Heal you",
+  healOthers: "Others",
   guard: "Guard",
   safe: "Safe",
   crit: "Crit",
@@ -58,7 +60,8 @@ export const STAT_TAGS: Record<StatKind, string> = {
 export const STAT_NAMES: Record<StatKind, string> = {
   hp: "max HP",
   damage: "damage",
-  heal: "heal",
+  heal: "heals you",
+  healOthers: "heals others",
   guard: "less damage taken",
   safe: "untouchable",
   crit: "critical hits",
@@ -88,7 +91,7 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   const reach: Stat[] = jobSkillRow(id).reach && id !== "cleave" ? [{ kind: "reach", value: units(jobReach(id, rank)) }] : [];
   if (id === "groupheal") {
     const full = healCircle(rank, Infinity);
-    return [{ kind: "heal", value: `+${full.amount} / +${full.others}` }, { kind: "area", value: units(full.radius) }, cooldown];
+    return [{ kind: "heal", value: `+${full.amount}` }, { kind: "healOthers", value: `+${full.others}` }, { kind: "area", value: units(full.radius) }, cooldown];
   }
   if (id === "blink") return [{ kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
   if (id === "dodge") return [{ kind: "safe", value: seconds(dodgeSafeMs(rank)) }, cooldown];
