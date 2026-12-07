@@ -1,3 +1,0 @@
-### Changed
-- **Wilfred's shop is a grid of item tiles.** Each tile shows the item's art, its level, its damage or defence with an arrow against what you wear, and one clear action: the price to buy, Equip, Equipped, or a lock with the reason ("Archers only", "Lv. 20"). Potions show what they heal and how many you carry, and the Sell tab splits spoils from spare gear.
-- **The Bag, quests and HUD match.** The Bag shows spoils, potions and gear as tiles, quests show each monster with its own bar and the rewards as coin and EXP chips, the level, HP and EXP sit on one plate, and the map name under the minimap carries its level range.
