@@ -56,7 +56,10 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const k = size > 0 ? Math.min(1, most / size) : 0;
   const corrected = inBounds({ x: x + own.fix.x * k, z: z + own.fix.z * k }, moving.map);
   const shift = { x: corrected.x - x, z: corrected.z - z };
-  const history = [...own.history.filter((h) => h.at >= now - HISTORY_MS).map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z })), { at: now, x: x + shift.x, z: z + shift.z }];
+  const from = own.history.findIndex((h) => h.at >= now - HISTORY_MS);
+  const kept = from === -1 ? [] : own.history.slice(from);
+  const history = shift.x === 0 && shift.z === 0 ? kept : kept.map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z }));
+  history.push({ at: now, x: x + shift.x, z: z + shift.z });
   return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, history };
 };
 

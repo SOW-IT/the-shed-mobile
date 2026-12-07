@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -58,6 +58,23 @@ describe("drawing the room between its updates", () => {
     expect(behindFor(Array.from({ length: 50 }, () => 5000))).toBe(400);
     expect(keepLate(Array.from({ length: 60 }, () => 1), -3)).toHaveLength(50);
     expect(keepLate([], -3)).toEqual([0]);
+  });
+
+  test("works out how far back to draw once per new set of late samples, not every frame", () => {
+    let measured = 0;
+    const behind = cachedBehind((late) => {
+      measured += 1;
+      return behindFor(late);
+    });
+    const steady = Array.from({ length: 50 }, () => 5);
+    for (let frame = 0; frame < 60; frame++) expect(behind(steady)).toBe(behindFor(steady));
+    expect(measured).toBe(1);
+    const later = keepLate(steady, 300);
+    expect(behind(later)).toBe(behindFor(later));
+    expect(behind(later)).toBe(behindFor(later));
+    expect(measured).toBe(2);
+    expect(behind([])).toBe(BEHIND_MS);
+    expect(measured).toBe(3);
   });
 });
 
