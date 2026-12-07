@@ -15,7 +15,9 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const COUNT_MS = 15_000;
 const MAP = "plains2";
-const EMPTY_MAP = "beach2";
+// No other check goes to The Forest 2. A check sharing this backend leaves its player on its map for up to
+// PRESENCE_TTL_MS (90 s), and plains-beach ends in The Beach 2, which this check used to call empty (#827).
+const EMPTY_MAP = "forest2";
 
 mkdirSync(OUT, { recursive: true });
 const viewer = person(MAP_COUNT_VIEWER);
