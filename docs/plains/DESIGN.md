@@ -1601,6 +1601,17 @@ Daniel, 7 Dec: "make heal by mage more for those around you, double for others a
 - **Older apps** (2.16.x and 2.17.x before this): the room is authoritative, so their players are healed the new amounts and see the right floating numbers and HP bars. Their Skills and Moves cards still show their own table ("Heals up to 20 HP") until they update.
 - **Tests**: `shared/plainsJobSkills.test.ts` (self and others at rank 1 and 10, short and full hold, the cap), `shared/plainsPartialCharge.test.ts`, `shared/plainsRoom.test.ts` (a rank 2 heal of a second player over the wire: 28 and 56).
 
+## The Skills window as a skill tree (8 Dec 2026, `feat/skills-hud`)
+
+Daniel, 8 Dec: "improve the skills UI so it looks more appealing instead of too much text, and you can see the level clearly on a top right of the icon, etc." UI only: learning, ranks, points, locks and the Convex calls are unchanged. Designed over three rounds with agy (gemini-4-neon-high) as a second pair of eyes; the PR lists what was taken and what wasn't.
+
+- **The tree** (`SkillsCard.tsx`, `SkillTile.tsx`): a dark board inside the cream card (the card stays cream because it shares the Plains menu's tab strip with Quests and Settings). A class's basic attack sits on top with lines down to its three skills; a beginner's three skills sit in a row. Each tile shows the skill's icon, its rank at the top right (`2/3`, `4/10`, `plains-skill-level-<id>`), its key (Q, E, R, F on the web) or slot number at the bottom left, and a rank bar. States: locked (dashed, with a lock: no rank and no points), learnable (gold edge), learned (green edge), maxed (gold tile, gold badge, MAX under it).
+- **Spending**: "+" under a tile (`plains-skill-learn-<id>`, only while a point is free) or the panel's Raise button asks once more inside the panel (`plains-skill-confirm`), then spends. The tile punches up with a gold ring and a rising +1, and the points counter pulses.
+- **Numbers**: tapping a tile (or the basic attack) fills the detail panel with a one-line summary (`skillTaglines.ts`) and labelled stat chips (`skillStats.ts`: Dmg, Range, Area, Move, Safe, Guard, Heal, CD), each showing now and the next rank. The full blurb is the accessibility hint. `skillStats.test.ts` holds the chips to the shared `skillNumbers`/`jobSkillNumbers` lines. Dash's chip uses `DASH_DISTANCE` (2.5); the shared line still says 3.
+- **Landscape** (wider than tall and at least 600 pt): the tree and the panel sit side by side and fit a 667x375 phone without scrolling. Portrait stacks them.
+- **Class tab**: the class card shows Ranged or Melee and its HP share instead of the paragraph (the paragraph is its accessibility label); each Moves row has a one-line summary and chips instead of the blurb and the numbers line (the full line stays in its accessibility label).
+- **Check**: `plains-skills-hud` (persons 72 to 75: a beginner with 3 points, a Warrior with 3, a Rogue who spends one each run, a Mage at 0 with two maxed skills) checks the badges sit at the top right, the panel, a confirmed spend, maxed and locked tiles, and the 667x375 fit.
+
 ## Each monster kind keeps its share (8 Dec 2026, `fix/plains-spawn-per-kind`)
 
 Daniel, 7 Dec: "for an area control the different lvld mobs separately instead of it choosing randomly after killing a mob, because sometimes there's just one type of mob".
