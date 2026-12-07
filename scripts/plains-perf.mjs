@@ -505,8 +505,8 @@ const webRun = async () => {
           let swinging = false;
           while (Date.now() < until) {
             const missesBefore = wire.misses;
-            const near = await steer(0.9);
-            const close = near !== null && near.distance <= 0.9;
+            const near = await steer(1.1);
+            const close = near !== null && near.distance <= 1.1;
             if (close && (!swinging || wire.misses > missesBefore)) {
               if (swinging) await page.keyboard.up(" ");
               await face(near);
@@ -527,15 +527,15 @@ const webRun = async () => {
           const lateness = [];
           let missed = 0;
           for (let n = 0; n < taps; n++) {
-            for (let tries = 0; tries < 20; tries++) {
-              const near = await steer(0.9);
-              if (near && near.distance <= 0.9) break;
+            if (wire.fighters.get(wire.you)?.dead) break;
+            for (let tries = 0; tries < 60; tries++) {
+              const near = await steer(1.1);
+              if (near && near.distance <= 1.1) break;
               await page.waitForTimeout(100);
             }
             await stopSteering();
             const close = nearestOnWire();
             if (close) await face(close);
-            await page.waitForTimeout(1200);
             const pressesBefore = wire.presses.length;
             const landedBefore = wire.landed.length;
             await page.keyboard.down(" ");
