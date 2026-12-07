@@ -8,7 +8,7 @@ import type { Look } from "@shared/world";
 import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
 import { garden, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
-import { depthOf, type PlainsCamera } from "./plainsCamera";
+import type { PlainsCamera } from "./plainsCamera";
 import { thrustPose } from "./thrust";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
@@ -22,7 +22,7 @@ const FALL_MS = 700;
 const SETTLED = Number.MAX_SAFE_INTEGER;
 const HERE = { x: 0, z: 0 };
 
-type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean };
+export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean };
 
 export const artClock = (fighter: SeenFighter, now: number) => {
   const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
@@ -33,7 +33,7 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   return fighter.dead || fighter.walking || swinging || casting || charging || walled || travelling || now < fighter.guardUntil ? now : SETTLED;
 };
 
-const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
+export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.cam === b.cam &&
   a.look === b.look &&
   a.now === b.now &&
@@ -59,16 +59,6 @@ const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.skill === b.fighter.cast?.skill &&
   a.fighter.cast?.heading === b.fighter.cast?.heading &&
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
-
-export const FighterView = ({ cam, fighter, look, now, name, rank, aim }: FighterArtProps) => {
-  const foot = cam.project([fighter.x, 0, fighter.z]);
-  return (
-    <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(fighter.z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID={name ? "plains-other" : "plains-me"}>
-      <FighterArt cam={cam} fighter={fighter} look={look} now={artClock(fighter, now)} name={name} rank={rank} aim={aim} />
-      {name ? null : <View pointerEvents="none" testID={`plains-me-sword-${gearSeen(fighter.gear).sword}`} />}
-    </View>
-  );
-};
 
 export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false }: FighterArtProps) {
   const rank = myRank ?? fighter.chargedRank ?? 1;

@@ -50,3 +50,16 @@ export const useFrame = <T, S>(frames: Frames<T>, pick: (frame: T | null) => S, 
   }, [frames]);
   return picked.value;
 };
+
+export const sameList = <T,>(a: readonly T[], b: readonly T[]) => a === b || (a.length === b.length && a.every((item, n) => Object.is(item, b[n])));
+
+export const perFrame = <F extends object, R>(make: (frame: F) => R) => {
+  const made = new WeakMap<F, R>();
+  return (frame: F): R => {
+    const known = made.get(frame);
+    if (known !== undefined || made.has(frame)) return known as R;
+    const fresh = make(frame);
+    made.set(frame, fresh);
+    return fresh;
+  };
+};

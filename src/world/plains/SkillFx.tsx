@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle, useReducedMotion, type SharedValue } from "react-native-reanimated";
 import { PIERCE_CHARGE_MS, PIERCE_DISTANCE, PORTAL_STAND_MS } from "@shared/plains";
 import { flatQuad } from "../Shapes";
 import { plains as colours } from "../palette";
@@ -206,21 +206,22 @@ export const PierceAim = ({ cam, at, heading, since, now, fullMs = PIERCE_CHARGE
   );
 };
 
-export const CooldownPie = ({ size, share }: { size: number; share: number }) => {
-  const turn = 360 * Math.min(1, Math.max(0, share));
+export const CooldownPie = ({ size, share }: { size: number; share: SharedValue<number> }) => {
   const half = size / 2;
   const disc = { width: half, height: size, backgroundColor: colours.cooldown };
+  const first = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(360 * Math.min(1, Math.max(0, share.value)), 180)}deg` }] }));
+  const second = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(0, 360 * Math.min(1, Math.max(0, share.value)) - 180)}deg` }] }));
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pie, { borderRadius: half }]} testID="plains-skill-cooldown">
       <View style={{ position: "absolute", left: half, top: 0, width: half, height: size, overflow: "hidden" }}>
-        <View style={{ position: "absolute", left: -half, top: 0, width: size, height: size, transform: [{ rotate: `${Math.min(turn, 180)}deg` }] }}>
+        <Reanimated.View style={[{ position: "absolute", left: -half, top: 0, width: size, height: size }, first]}>
           <View style={[disc, { borderTopLeftRadius: half, borderBottomLeftRadius: half }]} />
-        </View>
+        </Reanimated.View>
       </View>
       <View style={{ position: "absolute", left: 0, top: 0, width: half, height: size, overflow: "hidden" }}>
-        <View style={{ position: "absolute", left: 0, top: 0, width: size, height: size, transform: [{ rotate: `${Math.max(0, turn - 180)}deg` }] }}>
+        <Reanimated.View style={[{ position: "absolute", left: 0, top: 0, width: size, height: size }, second]}>
           <View style={[disc, { marginLeft: half, borderTopRightRadius: half, borderBottomRightRadius: half }]} />
-        </View>
+        </Reanimated.View>
       </View>
     </View>
   );
