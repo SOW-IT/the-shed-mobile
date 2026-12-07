@@ -277,8 +277,16 @@ try {
   await openPeople();
   const [classedFirst, classedLast] = person(CLASSED_PERSON).name.split(" ");
   const classedRow = admin.locator('[data-testid^="world-offline-"]').filter({ has: admin.locator('[data-testid^="world-away-"]'), hasText: new RegExp(`${classedFirst} ${classedLast[0]}\\.`) });
-  if ((await classedRow.count()) === 0) await admin.getByTestId("world-offline-toggle").click();
+  if ((await admin.locator('[data-testid^="world-offline-"]').filter({ has: admin.locator('[data-testid^="world-away-"]') }).count()) === 0) await admin.getByTestId("world-offline-toggle").click();
+  await admin.locator('[data-testid^="world-offline-"]').filter({ has: admin.locator('[data-testid^="world-away-"]') }).first().waitFor({ timeout: 30_000 });
+  const showMore = admin.getByTestId("world-offline-more");
+  while ((await classedRow.count()) === 0 && (await showMore.count()) > 0) {
+    const shown = await admin.locator('[data-testid^="world-offline-"]').count();
+    await showMore.click();
+    await admin.waitForFunction((was) => document.querySelectorAll('[data-testid^="world-offline-"]').length > was, shown, { timeout: 30_000 });
+  }
   await classedRow.first().waitFor({ timeout: 30_000 });
+  await classedRow.first().scrollIntoViewIfNeeded();
   await classedRow.first().locator('[data-testid^="world-away-"]').click();
   await admin.getByTestId("world-profile").waitFor();
   await settled(admin.getByTestId("world-profile"));
