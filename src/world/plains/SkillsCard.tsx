@@ -212,7 +212,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   );
   return wide ? (
     <View style={styles.wideBody}>
-      <View style={styles.wideBoard}>{board}</View>
+      <ScrollView style={styles.wideBoard}>{board}</ScrollView>
       <ScrollView style={styles.wideDetail} contentContainerStyle={styles.detailScroll}>
         {inspector}
       </ScrollView>

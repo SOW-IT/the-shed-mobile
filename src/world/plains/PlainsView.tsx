@@ -56,7 +56,7 @@ import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
 import { SkillsBody } from "./SkillsCard";
-import { MenuPanel } from "./MenuPanel";
+import { MenuPanel, PanelInsets } from "./MenuPanel";
 import { questsReadyIn } from "./questMaps";
 import type { MenuTab } from "./MenuTabs";
 import { SettingsTab } from "./SettingsTab";
@@ -597,6 +597,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
 
   return (
     <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
+      <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
           <FieldStage frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
@@ -793,6 +794,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           </View>
         </View>
       ) : null}
+      </PanelInsets>
     </View>
   );
 };

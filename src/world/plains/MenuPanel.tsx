@@ -13,6 +13,12 @@ const isWide = (size: { width: number; height: number }) => size.width > size.he
 
 const PanelSize = createContext<{ width: number; height: number } | null>(null);
 
+type Insets = { top: number; right: number; bottom: number; left: number };
+
+const PanelInsetsContext = createContext<Insets | null>(null);
+
+export const PanelInsets = PanelInsetsContext.Provider;
+
 export const usePanelSize = () => {
   const window = useWindowDimensions();
   const size = useContext(PanelSize) ?? window;
@@ -32,7 +38,8 @@ type FrameProps = {
 
 export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, fill = false, wideMax = 720, children }: FrameProps) => {
   const window = useWindowDimensions();
-  const safe = useSafeAreaInsets();
+  const deviceSafe = useSafeAreaInsets();
+  const safe = useContext(PanelInsetsContext) ?? deviceSafe;
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
   const screen = measured ?? window;
   const wide = isWide(screen);
