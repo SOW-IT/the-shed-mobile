@@ -6,6 +6,9 @@ import { useBatterySaver } from "../settings";
 import { useForeground } from "../useForeground";
 import { MovePreview } from "./MovePreview";
 import { movesOf, nextPlaying, PREVIEW_HEIGHT, PREVIEW_WIDTH, stillAt, type MoveId, type Playing } from "./moveTimeline";
+import { basicStats, statsOf } from "./skillStats";
+import { BASIC_TAGLINES, SKILL_TAGLINES } from "./skillTaglines";
+import { StatChips } from "./StatChips";
 import { TapBox } from "./TapBox";
 
 const CLOCK_STEP_MS = 50;
@@ -30,11 +33,11 @@ const usePreviewClock = (running: boolean) => {
 
 const copyOf = (job: Job, move: MoveId) =>
   move === "basic"
-    ? { name: JOB_BASICS[job].name, line: JOB_BASIC_BLURBS[job], numbers: basicNumbers(job) }
-    : { name: JOB_SKILL_TABLE[move].name, line: JOB_SKILL_TABLE[move].blurb, numbers: jobSkillNumbers(move, 1) };
+    ? { name: JOB_BASICS[job].name, line: JOB_BASIC_BLURBS[job], numbers: basicNumbers(job), tagline: BASIC_TAGLINES[job], stats: basicStats(job) }
+    : { name: JOB_SKILL_TABLE[move].name, line: JOB_SKILL_TABLE[move].blurb, numbers: jobSkillNumbers(move, 1), tagline: SKILL_TAGLINES[move], stats: statsOf(move, 1) };
 
 const MoveRow = memo(function MoveRow({ job, move, index, t, playing, still, onPlay }: { job: Job; move: MoveId; index: number; t: number; playing: boolean; still: boolean; onPlay: (index: number) => void }) {
-  const { name, line, numbers } = copyOf(job, move);
+  const { name, line, numbers, tagline, stats } = copyOf(job, move);
   return (
     <TapBox
       onPress={() => onPlay(index)}
@@ -51,10 +54,10 @@ const MoveRow = memo(function MoveRow({ job, move, index, t, playing, still, onP
       <View style={styles.words}>
         <View style={styles.nameRow}>
           <Text style={styles.name}>{name}</Text>
-          {move === "basic" ? <Text style={styles.tag}>Basic attack</Text> : null}
+          {move === "basic" ? <Text style={styles.tag}>Basic</Text> : null}
         </View>
-        <Text style={styles.desc}>{line}</Text>
-        <Text style={styles.detail}>{numbers}</Text>
+        <Text style={styles.desc}>{tagline}</Text>
+        <StatChips stats={stats} tone="dark" />
       </View>
     </TapBox>
   );
@@ -91,10 +94,9 @@ const styles = StyleSheet.create({
   preview: { width: PREVIEW_WIDTH + 2 * BOX_EDGE, height: PREVIEW_HEIGHT + 2 * BOX_EDGE, borderRadius: 12, borderWidth: BOX_EDGE, borderColor: "transparent", overflow: "hidden", backgroundColor: glass.rowPressed },
   previewPlaying: { borderColor: hud.accent },
   ground: { position: "absolute", left: 6, right: 6, top: PREVIEW_HEIGHT * 0.55, height: PREVIEW_HEIGHT * 0.36, borderRadius: PREVIEW_WIDTH, backgroundColor: colours.previewGround },
-  words: { flex: 1, gap: 2 },
+  words: { flex: 1, gap: 4 },
   nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6 },
   name: { color: glass.text, fontWeight: "800", fontSize: 15 },
-  tag: { color: glass.muted, fontWeight: "700", fontSize: 11 },
+  tag: { color: hud.onAccent, fontWeight: "800", fontSize: 10, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: hud.accent },
   desc: { color: glass.text, fontSize: 13, lineHeight: 18 },
-  detail: { color: glass.muted, fontWeight: "600", fontSize: 12 },
 });

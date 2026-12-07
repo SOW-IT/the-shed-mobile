@@ -24,6 +24,8 @@ import { KEEPER_JOB, type Keeper } from "../shopTabs";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { MovesCard } from "./MovesCard";
+import { classStats } from "./skillStats";
+import { StatChips } from "./StatChips";
 import { TapBox } from "./TapBox";
 
 const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't go through.");
@@ -70,7 +72,7 @@ export const ClassTab = ({
   return (
     <>
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body}>
-        <View style={styles.card} testID={`class-tab-${npcJob}`}>
+        <View style={styles.card} testID={`class-tab-${npcJob}`} accessible accessibilityLabel={`${spec.name}. ${JOB_DESCRIPTIONS[npcJob]}`}>
           <View style={styles.headingRow}>
             <JobBadge job={npcJob} size={28} />
             <View style={styles.grow}>
@@ -78,7 +80,7 @@ export const ClassTab = ({
               <Text style={styles.detail}>{`Weapon: ${GEAR[weapon].name}`}</Text>
             </View>
           </View>
-          <Text style={styles.desc}>{JOB_DESCRIPTIONS[npcJob]}</Text>
+          <StatChips stats={classStats(npcJob)} tone="dark" testID={`class-stats-${npcJob}`} />
         </View>
 
         <MovesCard key={npcJob} job={npcJob} />

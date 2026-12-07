@@ -2,9 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
-import { beginnerPoints, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, SKILLS, SLOT_KEYS } from "@shared/plainsSkills";
+import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKILLS, SLOT_KEYS } from "@shared/plainsSkills";
 import {
   canRaiseJobSkill,
   isJobSkillId,
@@ -12,35 +12,49 @@ import {
   JOB_SKILL_MAX,
   JOB_SKILL_TABLE,
   jobOf,
-  jobPoints,
   jobPointsLeft,
   JOBS,
   jobSkillLevel,
-  jobSkillNumbers,
   jobSlotsOf,
   learnedJobSkillsOf,
   skillsOfJob,
   type CastSkill,
+  type Job,
 } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import { settledProgress } from "@shared/plains";
-import { garden, hud } from "../palette";
-import { TapBox } from "./TapBox";
+import { garden, gold, hud, plains as colours } from "../palette";
+import { JobBadge } from "./JobBadge";
+import { basicStats, statChanges } from "./skillStats";
 import { SKILL_ICONS } from "./skillIcons";
+import { BASIC_TAGLINES, SKILL_TAGLINES } from "./skillTaglines";
+import { SkillTile, tileState } from "./SkillTile";
+import { ChangeChips, StatChips } from "./StatChips";
+import { TapBox } from "./TapBox";
 
 type Props = { onClose: () => void; onLearned?: () => void; tabs?: ReactNode };
 
-type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; numbers: (rank: number) => string };
+type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean };
 
-const slotLabel = (slot: number) => (Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `Slot ${slot + 1}`);
+type Pick = CastSkill | "basic";
+
+const slotKey = (slot: number) => (slot < 0 ? null : Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `${slot + 1}`);
+
+const WIDE_MIN = 600;
+const SHORT_MAX = 400;
 
 export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
   const mine = useQuery(api.plains.mine, {});
   const learn = useMutation(api.plains.learnSkill);
   const learnJob = useMutation(api.plains.learnJobSkill);
+  const window = useWindowDimensions();
+  const wide = window.width > window.height && window.width >= WIDE_MIN;
+  const tileSize = wide && window.height < SHORT_MAX ? 54 : 62;
+  const [picked, setPicked] = useState<Pick | null>(null);
   const [asking, setAsking] = useState<CastSkill | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [pop, setPop] = useState<{ id: CastSkill | null; n: number }>({ id: null, n: 0 });
   const learned = learnedOf(mine?.skills);
   const level = mine ? settledProgress(mine).level : 1;
   const left = pointsLeft(level, learned);
@@ -50,26 +64,131 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
   const slots: (CastSkill | null)[] = job ? jobSlotsOf(jobLearned) : slotsFor(learned, mine && "hud" in mine ? mine.hud : undefined);
   const unassigned = job ? savedForJobs : left;
   const rows: Row[] = job
-    ? skillsOfJob(job).map((id) => ({ id, name: JOB_SKILL_TABLE[id].name, blurb: JOB_SKILL_TABLE[id].blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id), numbers: (rank) => jobSkillNumbers(id, rank) }))
-    : SKILL_IDS.map((id) => ({ id, name: SKILLS[id].name, blurb: SKILLS[id].blurb, at: skillLevel(learned, id), max: SKILL_MAX, open: mine !== undefined && canRaise(level, learned, id), numbers: (rank) => skillNumbers(id, rank) }));
+    ? skillsOfJob(job).map((id) => ({ id, name: JOB_SKILL_TABLE[id].name, blurb: JOB_SKILL_TABLE[id].blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id) }))
+    : SKILL_IDS.map((id) => ({ id, name: SKILLS[id].name, blurb: SKILLS[id].blurb, at: skillLevel(learned, id), max: SKILL_MAX, open: mine !== undefined && canRaise(level, learned, id) }));
+  const shown: Pick = picked === "basic" && job ? "basic" : (rows.find((row) => row.id === picked) ?? rows.find((row) => row.open) ?? rows[0]).id;
+  const ask = (id: CastSkill) => {
+    setProblem(null);
+    setPicked(id);
+    setAsking(id);
+  };
+  const pick = (id: Pick) => {
+    setProblem(null);
+    setPicked(id);
+    setAsking(null);
+  };
   const confirm = () => {
     if (!asking) return;
+    const id = asking;
     setBusy(true);
     setProblem(null);
-    (isJobSkillId(asking) ? learnJob({ skill: asking }) : learn({ skill: asking }))
+    (isJobSkillId(id) ? learnJob({ skill: id }) : learn({ skill: id }))
       .then(() => {
         setAsking(null);
+        setPop((was) => ({ id, n: was.n + 1 }));
         onLearned?.();
       })
       .catch((error: unknown) => setProblem(error instanceof ConvexError && typeof error.data === "string" ? error.data : "Couldn't learn that. Try again."))
       .finally(() => setBusy(false));
   };
-  const askedRow = rows.find((row) => row.id === asking) ?? null;
-  const askedLevel = askedRow?.at ?? 0;
+  const pointWord = `${job ? "class " : "skill "}${unassigned === 1 ? "point" : "points"}`;
+  const board = (
+    <View style={styles.board} testID="plains-skill-board">
+      <View style={styles.boardTop}>
+        {job ? <JobBadge job={job} size={22} /> : <Ionicons name="leaf" size={16} color={colours.skillLineOn} />}
+        <Text style={styles.boardTitle} numberOfLines={1}>{job ? JOBS[job].name : "Beginner"}</Text>
+        <Text style={styles.boardLevel}>{`Lv. ${level}`}</Text>
+        {!job && savedForJobs > 0 ? <Text style={styles.saved} numberOfLines={1}>{`+${savedForJobs} saved for a class`}</Text> : null}
+      </View>
+      {job ? <BasicNode job={job} selected={shown === "basic"} onPress={() => pick("basic")} /> : null}
+      {job ? (
+        <View style={styles.rail} pointerEvents="none">
+          <View style={styles.trunk} />
+          <View style={[styles.railBar, rows.some((row) => row.at > 0) ? styles.lineOn : null]} />
+          <View style={styles.stubs}>
+            {rows.map((row) => (
+              <View key={row.id} style={styles.stubColumn}>
+                <View style={[styles.stub, row.at > 0 ? styles.lineOn : null]} />
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.tiles}>
+        {rows.map((row) => {
+          const state = tileState(row.at, row.max, row.open);
+          const key = slotKey(slots.indexOf(row.id));
+          return (
+            <View key={row.id} style={styles.column}>
+              <SkillTile
+                icon={SKILL_ICONS[row.id]}
+                at={row.at}
+                max={row.max}
+                state={state}
+                size={tileSize}
+                selected={shown === row.id}
+                slotKey={key}
+                pop={pop.id === row.id ? pop.n : 0}
+                label={`${row.name}, rank ${row.at} of ${row.max}${key ? `, on ${key}` : ""}`}
+                onPress={() => pick(row.id)}
+                testID={`plains-skill-row-${row.id}`}
+                levelTestID={`plains-skill-level-${row.id}`}
+              />
+              <Text style={styles.tileName} numberOfLines={1}>{row.name}</Text>
+              {row.at < row.max ? (
+                <TapBox
+                  look={[styles.plus, row.open ? null : styles.plusOff]}
+                  dim={!row.open}
+                  disabled={!row.open}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.at === 0 ? "Learn" : "Raise"} ${row.name}`}
+                  onPress={() => ask(row.id)}
+                  testID={`plains-skill-learn-${row.id}`}
+                >
+                  <Ionicons name="add" size={20} color={row.open ? hud.onAccent : hud.cream} />
+                </TapBox>
+              ) : (
+                <View style={styles.maxTag}>
+                  <Ionicons name="star" size={10} color={colours.skillBadge} />
+                  <Text style={styles.maxText}>MAX</Text>
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+  const shownRow = shown === "basic" ? null : (rows.find((row) => row.id === shown) ?? null);
+  const inspector = (
+    <View style={styles.inspector} testID="plains-skill-detail">
+      {job && shown === "basic" ? (
+        <>
+          <View style={styles.detailTop}>
+            <Text style={styles.detailName}>{JOB_BASICS[job].name}</Text>
+            <Text style={styles.detailTag}>Basic attack</Text>
+          </View>
+          <Text style={styles.tagline}>{BASIC_TAGLINES[job]}</Text>
+          <StatChips stats={basicStats(job)} />
+        </>
+      ) : shownRow ? (
+        <Detail
+          row={shownRow}
+          job={job}
+          asking={asking === shownRow.id}
+          busy={busy}
+          problem={problem}
+          onAsk={() => ask(shownRow.id)}
+          onCancel={() => setAsking(null)}
+          onConfirm={confirm}
+        />
+      ) : null}
+    </View>
+  );
   return (
     <View style={styles.scrim} testID="plains-skills-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close skills" onPress={onClose} />
-      <View style={styles.card} accessibilityViewIsModal>
+      <View style={[styles.card, wide ? styles.cardWide : null]} accessibilityViewIsModal>
         <View style={styles.header}>
           {tabs ?? (
             <>
@@ -82,120 +201,140 @@ export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
             </>
           )}
           <View style={styles.grow} />
+          <View style={[styles.points, unassigned > 0 ? styles.pointsOn : null]} testID="plains-skill-points" accessible accessibilityLabel={`${unassigned} ${pointWord} to spend`}>
+            <Ionicons name="star" size={13} color={unassigned > 0 ? colours.skillBadge : garden.ink} />
+            <Text style={styles.pointsBig}>{unassigned}</Text>
+            <Text style={styles.pointsWord}>{wide || !tabs ? pointWord : "pts"}</Text>
+          </View>
           <TapBox box={styles.closeBox} look={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="plains-skills-close">
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
         </View>
-        <View style={styles.points} testID="plains-skill-points">
-          <Text style={styles.pointsBig}>{job ? `${unassigned} class ${unassigned === 1 ? "point" : "points"} unassigned` : `${left} unassigned`}</Text>
-          {job ? (
-            <Text style={styles.text}>
-              {`${JOBS[job].name}, Lv. ${level}: ${jobPoints(level)} class points in all, 3 at Lv. 10 and one a level after. Your basic attack is ${JOB_BASICS[job].name}; beginner skills rest while you have a class.`}
-            </Text>
-          ) : (
-            <Text style={styles.text}>
-              {savedForJobs > 0 ? `${savedForJobs} ${savedForJobs === 1 ? "point" : "points"} saved for jobs. ` : ""}
-              {`Lv. ${level}: ${beginnerPoints(level)} skill ${beginnerPoints(level) === 1 ? "point" : "points"} in all, one a level up to Lv. 10.`}
-            </Text>
-          )}
-        </View>
-        <ScrollView contentContainerStyle={styles.body}>
-          {rows.map(({ id, name, blurb, at, max, open, numbers }) => {
-            const slot = slots.indexOf(id);
-            return (
-              <View key={id} style={styles.skill} testID={`plains-skill-row-${id}`}>
-                <View style={styles.skillTop}>
-                  <View style={[styles.skillIcon, at === 0 ? styles.skillIconOff : null]}>
-                    <Ionicons name={SKILL_ICONS[id]} size={18} color={hud.onAccent} />
-                  </View>
-                  <View style={styles.grow}>
-                    <Text style={styles.skillName}>{name}</Text>
-                    <Text style={styles.level} testID={`plains-skill-level-${id}`}>{`Lv. ${at} / ${max}`}</Text>
-                  </View>
-                  {slot >= 0 ? (
-                    <View style={styles.slot}>
-                      <Text style={styles.slotText}>{slotLabel(slot)}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={styles.text}>{blurb}</Text>
-                {at > 0 ? <Text style={styles.text}>{`Now: ${numbers(at)}`}</Text> : null}
-                <Text style={[styles.text, styles.next]} testID={`plains-skill-next-${id}`}>
-                  {at >= max ? "Top level" : `${at === 0 ? "Lv. 1" : `Lv. ${at + 1}`}: ${numbers(at + 1)}`}
-                </Text>
-                {at < max ? (
-                  <TapBox
-                    box={styles.learnBox}
-                    look={styles.learn}
-                    dim={!open}
-                    disabled={!open}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${at === 0 ? "Learn" : "Raise"} ${name}`}
-                    onPress={() => {
-                      setProblem(null);
-                      setAsking(id);
-                    }}
-                    testID={`plains-skill-learn-${id}`}
-                  >
-                    <Text style={styles.learnText}>{at === 0 ? "Learn" : "Raise"}</Text>
-                  </TapBox>
-                ) : null}
-              </View>
-            );
-          })}
-        </ScrollView>
-      </View>
-      {asking && askedRow ? (
-        <View style={styles.scrim} testID="plains-skill-confirm">
-          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => setAsking(null)} />
-          <View style={styles.dialog}>
-            <Text style={styles.title}>{askedLevel === 0 ? `Learn ${askedRow.name}?` : `Raise ${askedRow.name} to Lv. ${askedLevel + 1}?`}</Text>
-            <Text style={styles.text}>{`Lv. ${askedLevel + 1}: ${askedRow.numbers(askedLevel + 1)}.`}</Text>
-            <Text style={styles.text}>{job ? "This spends 1 class point, and you can't take it back." : "This spends 1 skill point, and you can't take it back."}</Text>
-            {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-            <View style={styles.dialogButtons}>
-              <TapBox look={styles.quiet} accessibilityRole="button" onPress={() => setAsking(null)} testID="plains-skill-confirm-cancel">
-                <Text style={styles.quietText}>Cancel</Text>
-              </TapBox>
-              <TapBox look={styles.learn} dim={busy} disabled={busy} accessibilityRole="button" onPress={confirm} testID="plains-skill-confirm-yes">
-                <Text style={styles.learnText}>{askedLevel === 0 ? "Learn" : "Raise"}</Text>
-              </TapBox>
-            </View>
+        {wide ? (
+          <View style={styles.wideBody}>
+            <View style={styles.wideBoard}>{board}</View>
+            <ScrollView style={styles.wideDetail} contentContainerStyle={styles.detailScroll}>
+              {inspector}
+            </ScrollView>
           </View>
-        </View>
-      ) : null}
+        ) : (
+          <ScrollView contentContainerStyle={styles.body}>
+            {board}
+            {inspector}
+          </ScrollView>
+        )}
+      </View>
     </View>
   );
 };
 
+const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; onPress: () => void }) => (
+  <Pressable
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityLabel={`${JOB_BASICS[job].name}, basic attack`}
+    accessibilityState={{ selected }}
+    testID="plains-skill-basic"
+    style={({ pressed }) => [styles.basic, selected ? styles.basicOn : null, pressed && styles.pressed]}
+  >
+    <Ionicons name="flash" size={14} color={gold.light} />
+    <Text style={styles.basicText} numberOfLines={1}>{JOB_BASICS[job].name}</Text>
+  </Pressable>
+);
+
+type DetailProps = { row: Row; job: Job | undefined; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+
+const Detail = ({ row, job, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
+  const { id, name, blurb, at, max, open } = row;
+  const verb = at === 0 ? "Learn" : "Raise";
+  return (
+    <>
+      <View style={styles.detailTop}>
+        <Text style={styles.detailName}>{name}</Text>
+        <Text style={styles.detailTag}>{at >= max ? "Max rank" : at === 0 ? "Not learned" : `Lv. ${at} → ${at + 1}`}</Text>
+      </View>
+      <Text style={styles.tagline} accessibilityHint={blurb}>
+        {SKILL_TAGLINES[id]}
+      </Text>
+      <ChangeChips changes={statChanges(id, at, max)} testID={`plains-skill-next-${id}`} />
+      {at >= max ? null : asking ? (
+        <View style={styles.confirm} testID="plains-skill-confirm">
+          <Text style={styles.confirmText}>{`${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}</Text>
+          {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+          <View style={styles.confirmButtons}>
+            <TapBox look={styles.quiet} accessibilityRole="button" onPress={onCancel} testID="plains-skill-confirm-cancel">
+              <Text style={styles.quietText}>Cancel</Text>
+            </TapBox>
+            <TapBox look={styles.spend} dim={busy} disabled={busy} accessibilityRole="button" onPress={onConfirm} testID="plains-skill-confirm-yes">
+              <Ionicons name="arrow-up-circle" size={16} color={hud.onAccent} />
+              <Text style={styles.spendText}>{verb}</Text>
+            </TapBox>
+          </View>
+        </View>
+      ) : (
+        <TapBox box={styles.spendBox} look={styles.spend} dim={!open} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
+          <Ionicons name={open ? "add-circle" : "lock-closed"} size={16} color={hud.onAccent} />
+          <Text style={styles.spendText}>{open ? `${verb} for 1 point` : "No points left"}</Text>
+        </TapBox>
+      )}
+    </>
+  );
+};
+
 const styles = StyleSheet.create({
-  scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center", padding: 16 },
-  card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 10, width: "100%", maxWidth: 440, maxHeight: "94%" },
+  scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center", padding: 12 },
+  card: { backgroundColor: hud.card, borderRadius: 20, padding: 14, gap: 10, width: "100%", maxWidth: 440, maxHeight: "96%" },
+  cardWide: { maxWidth: 720, padding: 12, gap: 8 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   icon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
   grow: { flex: 1 },
   closeBox: { marginRight: -10, marginTop: -8, marginBottom: -8 },
   close: { alignItems: "center", justifyContent: "center" },
-  points: { gap: 2, padding: 10, borderRadius: 14, backgroundColor: hud.primarySoft },
-  pointsBig: { color: garden.ink, fontSize: 15, fontWeight: "900" },
+  points: { flexDirection: "row", alignItems: "center", gap: 4, height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: hud.primarySoft },
+  pointsOn: { backgroundColor: gold.light },
+  pointsBig: { color: garden.ink, fontSize: 16, fontWeight: "900", fontVariant: ["tabular-nums"] },
+  pointsWord: { color: garden.ink, fontSize: 11, fontWeight: "800" },
   body: { gap: 10 },
-  skill: { gap: 4, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: hud.primarySoft },
-  skillTop: { flexDirection: "row", alignItems: "center", gap: 10 },
-  skillIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.primary },
-  skillIconOff: { opacity: 0.45 },
-  skillName: { color: garden.ink, fontSize: 15, fontWeight: "800" },
-  level: { color: garden.ink, fontSize: 12, fontWeight: "700", opacity: 0.75 },
-  slot: { minWidth: 26, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: hud.accent, alignItems: "center" },
-  slotText: { color: hud.onAccent, fontSize: 11, fontWeight: "900" },
-  text: { color: garden.ink, fontSize: 13, flexShrink: 1 },
-  next: { fontWeight: "700" },
-  learnBox: { alignSelf: "flex-start" },
-  learn: { justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.accent },
-  learnText: { color: hud.onAccent, fontWeight: "800" },
-  quiet: { justifyContent: "center", paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: hud.primary },
+  wideBody: { flexDirection: "row", gap: 10, flexShrink: 1 },
+  wideBoard: { flexGrow: 11, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  wideDetail: { flexGrow: 10, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  detailScroll: { flexGrow: 1 },
+  board: { alignItems: "center", paddingHorizontal: 10, paddingTop: 10, paddingBottom: 6, borderRadius: 16, backgroundColor: colours.skillBoard, borderWidth: 2, borderColor: colours.skillBoardEdge },
+  boardTop: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "stretch" },
+  boardTitle: { color: hud.cream, fontSize: 13, fontWeight: "800", flexShrink: 1 },
+  boardLevel: { color: colours.skillBadge, fontSize: 11, fontWeight: "900", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: colours.skillLineOn },
+  saved: { marginLeft: "auto", color: gold.light, fontSize: 11, fontWeight: "800" },
+  basic: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, marginTop: 4, paddingHorizontal: 14, borderRadius: 22, borderWidth: 2, borderColor: colours.skillLineOn, backgroundColor: colours.skillTile },
+  basicOn: { borderColor: hud.accent },
+  basicText: { color: hud.cream, fontSize: 12, fontWeight: "800" },
+  pressed: { opacity: 0.8 },
+  rail: { alignSelf: "stretch", height: 20, alignItems: "center" },
+  trunk: { width: 2, height: 8, backgroundColor: colours.skillLineOn },
+  railBar: { position: "absolute", top: 8, left: "16.67%", right: "16.67%", height: 2, backgroundColor: colours.skillLine },
+  stubs: { position: "absolute", top: 8, left: 0, right: 0, flexDirection: "row" },
+  stubColumn: { flex: 1, alignItems: "center" },
+  stub: { width: 2, height: 12, backgroundColor: colours.skillLine },
+  lineOn: { backgroundColor: colours.skillLineOn },
+  tiles: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: 2 },
+  column: { alignItems: "center", flex: 1, minWidth: 0 },
+  tileName: { color: hud.cream, fontSize: 11, fontWeight: "800", maxWidth: "100%", marginTop: -2 },
+  plus: { width: 34, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
+  plusOff: { backgroundColor: colours.skillTileLocked },
+  maxTag: { flexDirection: "row", alignItems: "center", gap: 3, height: 22, marginVertical: 11, paddingHorizontal: 8, borderRadius: 11, backgroundColor: gold.light },
+  maxText: { color: colours.skillBadge, fontSize: 10, fontWeight: "900" },
+  inspector: { gap: 8, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: hud.primarySoft },
+  detailTop: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 },
+  detailName: { color: garden.ink, fontSize: 16, fontWeight: "900" },
+  detailTag: { color: hud.primary, fontSize: 12, fontWeight: "800", opacity: 0.8 },
+  tagline: { color: garden.ink, fontSize: 13 },
+  spendBox: { alignSelf: "stretch" },
+  spend: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
+  spendText: { color: hud.onAccent, fontWeight: "900", fontSize: 14 },
+  confirm: { gap: 6, padding: 10, borderRadius: 12, borderWidth: 2, borderColor: gold.light, backgroundColor: hud.accentSoft },
+  confirmText: { color: garden.ink, fontSize: 13, fontWeight: "700" },
+  confirmButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+  quiet: { justifyContent: "center", paddingHorizontal: 16, minHeight: 36, borderRadius: 999, borderWidth: 1.5, borderColor: hud.primary },
   quietText: { color: hud.primary, fontWeight: "800" },
-  dialog: { backgroundColor: hud.card, borderRadius: 20, padding: 20, gap: 8, width: "100%", maxWidth: 360 },
-  dialogButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 6 },
   problem: { color: hud.accent, fontSize: 12, fontWeight: "700" },
 });
