@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { beginnerPoints, canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, skillNumbers, SKILLS, SLOT_KEYS } from "@shared/plainsSkills";
@@ -28,13 +28,13 @@ import { garden, hud } from "../palette";
 import { TapBox } from "./TapBox";
 import { SKILL_ICONS } from "./skillIcons";
 
-type Props = { onClose: () => void; onLearned?: () => void };
+type Props = { onClose: () => void; onLearned?: () => void; tabs?: ReactNode };
 
 type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; numbers: (rank: number) => string };
 
 const slotLabel = (slot: number) => (Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `Slot ${slot + 1}`);
 
-export const SkillsCard = ({ onClose, onLearned }: Props) => {
+export const SkillsCard = ({ onClose, onLearned, tabs }: Props) => {
   const mine = useQuery(api.plains.mine, {});
   const learn = useMutation(api.plains.learnSkill);
   const learnJob = useMutation(api.plains.learnJobSkill);
@@ -71,12 +71,16 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => {
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close skills" onPress={onClose} />
       <View style={styles.card} accessibilityViewIsModal>
         <View style={styles.header}>
-          <View style={styles.icon}>
-            <Ionicons name="sparkles" size={18} color={hud.onAccent} />
-          </View>
-          <Text style={styles.title} accessibilityRole="header">
-            Skills
-          </Text>
+          {tabs ?? (
+            <>
+              <View style={styles.icon}>
+                <Ionicons name="sparkles" size={18} color={hud.onAccent} />
+              </View>
+              <Text style={styles.title} accessibilityRole="header">
+                Skills
+              </Text>
+            </>
+          )}
           <View style={styles.grow} />
           <TapBox box={styles.closeBox} look={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="plains-skills-close">
             <Ionicons name="close" size={20} color={garden.ink} />

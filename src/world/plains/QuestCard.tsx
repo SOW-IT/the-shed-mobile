@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
@@ -20,12 +20,12 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the potion slot to drink, or rest by the Garden fountain. Choose which potion it drinks in your Bag. Wilfred sells red potions 10 for 1 coin, greater 4 and mega 2." },
   { icon: "exit", text: "Stand on a portal to leave and keep your EXP. Leaving any other way costs 10%." },
   { icon: "alert-circle", text: "Each map has a signpost near where you arrive, with that map's quests. A gold ! means a quest is waiting, grey means in progress, and a bouncing ? means a reward is waiting: claim it at the signpost." },
-  { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills from the Skills button, then use them with Q, E and R." : "You get a skill point each level. Learn skills from the Skills button, then use them from the rings by the sword button." },
+  { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills on the Skills tab of the Settings button, then use them with Q, E and R." : "You get a skill point each level. Learn skills on the Skills tab of the Settings button, then use them from the rings by the sword button." },
 ];
 
-type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; acceptIn?: PlainsMap | null; atSignpost?: boolean; onClaim?: (quest: QuestId) => Promise<boolean>; onClose: () => void };
+type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; acceptIn?: PlainsMap | null; atSignpost?: boolean; onClaim?: (quest: QuestId) => Promise<boolean>; onClose: () => void; tabs?: ReactNode };
 
-export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = null, atSignpost = false, onClaim, onClose }: Props) => {
+export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = null, atSignpost = false, onClaim, onClose, tabs }: Props) => {
   const mine = useQuery(api.plains.mine, {});
   const accept = useMutation(api.plains.acceptQuest);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,11 +51,13 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = nu
   return (
     <View style={styles.scrim} testID="quest-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-      <View style={[styles.card, wide ? styles.cardWide : null]}>
+      <View style={[styles.card, wide ? styles.cardWide : null, tabs ? styles.cardTabbed : null]}>
         <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">
-            {intro ? "The Plains" : "Quests"}
-          </Text>
+          {tabs ?? (
+            <Text style={styles.title} accessibilityRole="header">
+              {intro ? "The Plains" : "Quests"}
+            </Text>
+          )}
           <TapBox box={styles.close} look={styles.closeIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="quest-card-close">
             <Ionicons name="close" size={20} color={garden.ink} />
           </TapBox>
@@ -177,6 +179,7 @@ const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center", padding: 16 },
   card: { backgroundColor: hud.card, borderRadius: 20, padding: 16, gap: 8, width: "100%", maxWidth: 420, maxHeight: "92%" },
   cardWide: { maxWidth: 720 },
+  cardTabbed: { maxWidth: 440 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
   close: { marginRight: -10, marginTop: -8, marginBottom: -8 },

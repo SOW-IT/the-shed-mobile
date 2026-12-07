@@ -208,6 +208,7 @@ const HOP_CROWD = [3, 4, 5, 6, 7];
 // runs each check up to three times on one backend): Lv. 1, 12 HP short of
 // their 50, so the fountain heals them for two ticks and then they're full.
 export const FOUNTAIN_PEOPLE = [37, 38, 39];
+export const CHAT_PEOPLE = [46, 47];
 export const CLASSED_PERSON = 36;
 export const CREEP_ARCHER = 33;
 export const POTION_PERSON = 35;

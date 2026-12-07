@@ -129,7 +129,8 @@ try {
   await page.waitForFunction(() => window.pierceSeen.last !== null);
   const knowsPierce = () => window.pierceSeen.learned.some((skill) => skill.id === "pierce" && skill.level >= 1);
   if (!(await page.evaluate(knowsPierce))) {
-    await page.getByTestId("plains-skills").click();
+    await page.getByTestId("plains-settings").click();
+    await page.getByTestId("plains-tab-skills").click();
     await page.getByTestId("plains-skill-learn-pierce").click();
     await page.getByTestId("plains-skill-confirm-yes").click();
     await page.getByTestId("plains-skill-level-pierce").filter({ hasText: "Lv. 1" }).waitFor();
