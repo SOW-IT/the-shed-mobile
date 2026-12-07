@@ -165,13 +165,15 @@ await run("resume", { width: 390, height: 844 }, async (page) => {
   await page.waitForURL(/\/games\/doubles/);
   await ready(page);
   await blur(page);
-  for (const key of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
-    await page.keyboard.press(key);
-    if (await until(async () => (await savedMoves(page)) === 1, 1500)) break;
+  for (const target of [1, 2]) {
+    let moved = false;
+    for (const key of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]) {
+      await page.keyboard.press(key);
+      moved = await until(async () => (await savedMoves(page)) === target, 1500);
+      if (moved) break;
+    }
+    await expect(page, `the run is saved on the device after move ${target}`, moved);
   }
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowLeft");
-  await expect(page, "the run is saved on the device after its moves", until(async () => (await savedMoves(page)) >= 2));
   const moves = await savedMoves(page);
   const board = await cells(page);
   const points = await score(page);
