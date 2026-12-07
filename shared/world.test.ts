@@ -497,11 +497,11 @@ describe("places and the pads between them", () => {
       library: ["garden"],
       plains1: ["garden", "plains2"],
       plains2: ["plains1", "plains3"],
-      plains3: ["beach1", "forest1", "plains2"],
-      forest1: ["forest2", "plains3"],
+      plains3: ["forest1", "plains2"],
+      forest1: ["beach1", "forest2", "plains3"],
       forest2: ["forest1", "forest3"],
       forest3: ["forest2", "highlands1"],
-      beach1: ["beach2", "plains3"],
+      beach1: ["beach2", "forest1"],
       beach2: ["beach1"],
       highlands1: ["forest3", "highlands2"],
       highlands2: ["highlands1", "highlands3"],
@@ -563,8 +563,10 @@ describe("places and the pads between them", () => {
     expect(canTravel("plains3", "forest1", "garden")).toBe(true);
     expect(canTravel("forest1", "plains3", "garden")).toBe(true);
     expect(canTravel("plains2", "forest1", "garden")).toBe(false);
-    expect(canTravel("plains3", "beach1", "garden")).toBe(true);
-    expect(canTravel("beach1", "plains3", "garden")).toBe(true);
+    expect(canTravel("forest1", "beach1", "garden")).toBe(true);
+    expect(canTravel("beach1", "forest1", "garden")).toBe(true);
+    expect(canTravel("plains3", "beach1", "garden")).toBe(false);
+    expect(canTravel("beach1", "plains3", "garden")).toBe(false);
     expect(canTravel("beach1", "beach2", "garden")).toBe(true);
     expect(canTravel("beach2", "beach1", "garden")).toBe(true);
     expect(canTravel("plains2", "beach1", "garden")).toBe(false);

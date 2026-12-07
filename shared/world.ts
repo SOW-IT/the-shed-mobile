@@ -560,11 +560,11 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   plains3: [
     { to: "plains2", x: 0, z: 7 },
     { to: "forest1", x: 0, z: -10 },
-    { to: "beach1", x: 3.2, z: 3 },
   ],
   forest1: [
     { to: "plains3", x: 0, z: 7 },
     { to: "forest2", x: 0, z: -10 },
+    { to: "beach1", x: 3.2, z: 3 },
   ],
   forest2: [
     { to: "forest1", x: 0, z: 7 },
@@ -575,7 +575,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "highlands1", x: 0, z: -10 },
   ],
   beach1: [
-    { to: "plains3", x: 0, z: 7 },
+    { to: "forest1", x: 0, z: 7 },
     { to: "beach2", x: 0, z: -10 },
   ],
   beach2: [{ to: "beach1", x: 0, z: 7 }],

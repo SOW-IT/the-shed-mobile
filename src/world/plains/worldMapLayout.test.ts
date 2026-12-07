@@ -39,6 +39,8 @@ describe("the World map's layout", () => {
       expect(a).not.toBe(b);
     }
     for (const place of places) expect(ROADS.some((road) => road.includes(place)), place).toBe(true);
+    expect(ROADS).toContainEqual(["forest1", "beach1"]);
+    expect(ROADS.some((road) => road.includes("plains3") && road.includes("beach1"))).toBe(false);
   });
 
   test("every spot sits on the board, inside its own region", () => {
@@ -55,8 +57,9 @@ describe("the World map's layout", () => {
     expect(["garden", "plains1", "plains2", "plains3"].map((place) => regionOf(place as MapPlace)?.title)).toEqual(["The Plains", "The Plains", "The Plains", "The Plains"]);
   });
 
-  test("the branch row hangs under the main road: The Beach 1 straight below The Plains 3, its region boxed below the main road's names", () => {
-    expect(SPOTS.beach1.x).toBe(SPOTS.plains3.x);
+  test("the branch row hangs under the main road: The Beach 1 straight below The Forest 1, its region boxed below the main road's names", () => {
+    expect(SPOTS.beach1.x).toBe(SPOTS.forest1.x);
+    expect(SPOTS.beach1.x).not.toBe(SPOTS.plains3.x);
     expect(SPOTS.beach1.y).toBeGreaterThan(SPOTS.plains2.y);
     expect(SPOTS.beach2.y).toBe(SPOTS.beach1.y);
     const top = REGIONS.find((region) => region.title === "The Beach")?.top ?? -1;

@@ -806,16 +806,21 @@ describe("The Plains 2 and 3", () => {
     await expect(anna.mutation(api.world.travel, { to: "ruins", teleport: true })).rejects.toThrow();
   });
 
-  test("The Plains 3's branch gate walks to The Beach 1 at any level; the World map takes you there from Lv. 13 and to The Beach 2 from Lv. 15", async () => {
+  test("The Forest 1's branch gate walks to The Beach 1 at any level, The Plains 3 has none; the World map takes you there from Lv. 13 and to The Beach 2 from Lv. 15", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 6);
     expect(await anna.mutation(api.world.travel, { to: "plains3", teleport: true })).toMatchObject({ ok: true, place: "plains3" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "beach1" })).rejects.toThrow("Reach Lv. 13 to go to The Beach 1.");
+    expect(await anna.mutation(api.world.travel, { to: "forest1" })).toMatchObject({ ok: true, place: "forest1" });
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "beach1" })).toMatchObject({ ok: true, place: "beach1" });
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "beach2" })).toMatchObject({ ok: true, place: "beach2" });
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "beach1" })).toMatchObject({ ok: true, place: "beach1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "forest1" })).toMatchObject({ ok: true, place: "forest1" });
     later(10_000);
     expect(await anna.mutation(api.world.travel, { to: "plains3" })).toMatchObject({ ok: true, place: "plains3" });
     later(10_000);
