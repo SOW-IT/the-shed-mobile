@@ -1657,6 +1657,13 @@ describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
     expect(scaled.left / scaled.speed).toBeCloseTo(aimed.left / aimed.speed, 9);
   });
 
+  test("Twin Stab's stabs never push past their base, so the second stab stays in reach; a weaker one still pushes less", () => {
+    const aimed = knockFor({ x: 0, z: 0 }, { x: 0, z: 1 }, 0, 0.6, 50);
+    expect(hitPush(aimed, 100, "green-snail", hp * 100).left).toBeCloseTo(0.6 * 1.5 * 1.4, 9);
+    expect(hitPush(aimed, 100, "green-snail", hp * 100, "twinstab").left).toBeCloseTo(0.6, 9);
+    expect(hitPush(aimed, 1, "green-snail", 0, "twinstab").left).toBeCloseTo(0.3, 9);
+  });
+
   test("the push the room gives a hit monster is the push the phone predicts", () => {
     const field = fieldWith();
     const me = field.fighters.me;

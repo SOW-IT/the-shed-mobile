@@ -297,10 +297,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
        * lands your swing early by your lag (`lead`), so its word is normally here by the impact frame.
        */
       const myLevel = fighters.find((f) => f.id === me)?.level ?? 1;
-      const land = (monster: number, damage: number, aimed?: Push) => {
+      const land = (monster: number, damage: number, aimed?: Push, skill?: CastSkill) => {
         if (stale) return;
         const target = lastShown.get(monster);
-        const push = aimed && target ? hitPush(aimed, myLevel, target.kind, damage) : aimed;
+        const push = aimed && target ? hitPush(aimed, myLevel, target.kind, damage, skill) : aimed;
         if (target && aimFrom && !holdsGround(target)) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
       };
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
@@ -314,8 +314,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const target = lastShown.get(event.monster);
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || event.skill === "twinstab" || event.skill === "rush";
-          if (!target || !aimFrom) land(event.monster, event.damage);
-          else land(event.monster, event.damage, knockFor(aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS));
+          if (!target || !aimFrom) land(event.monster, event.damage, undefined, event.skill);
+          else land(event.monster, event.damage, knockFor(aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS), event.skill);
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;

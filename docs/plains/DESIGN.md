@@ -1449,6 +1449,7 @@ Every push a player's hit gives a monster, basic or skill, beginner or classed, 
 - `byDamage = clamp(0.5 + 3 * damage / MONSTERS[kind].hp, 0.5, 1.5)`. It reads the monster's full HP from its spec, not what's left. A hit worth a sixth of the monster's HP is neutral (1x), a third or more pushes 1.5x, a tiny hit half.
 - `byLevel = clamp(1 + 0.06 * (fighterLevel - MONSTERS[kind].level), 0.4, 1.4)`. Each level you're above the monster adds 6%, each level below takes 6% off, down to 0.4x at 10 levels under.
 - The factor is `byDamage * byLevel`, so 0.2x to 2.1x. `scaledPush` multiplies distance and speed together, so a slide still lasts `KNOCK_MS` and the hit-stop wait is unchanged. A stomping boss or a monster mid-move still takes no push, as before.
+- **Twin Stab** caps the factor at 1x: its second stab checks a fixed 1.5-unit reach 150 ms after the first, and a bigger first push slid a surviving monster out of it (Greptile on #815: a Lv. 20 Rogue's dagger on a Stump 2.5 ahead and 0.6 aside). A weak stab still pushes less.
 - Examples: a Lv. 1 beginner's 6 on a green snail (24 HP, Lv. 1) is 1.25x; a Lv. 15 Mage's 25 on a horned mushroom (250 HP, Lv. 12) is 0.8 * 1.18 = 0.94x; a Lv. 10 player's hit on a Lv. 16 lobster is at most 1.5 * 0.64 = 0.96x.
 - **Phone and room agree**: the room's `strike` and the phone's `land` in `usePlainsRoom` both call `hitPush(aimed, level, kind, damage)`, the phone with the damage on the room's `hit` event and its own level from the same state. `plains.test.ts` checks the room's push equals `hitPush` of the same hit.
 

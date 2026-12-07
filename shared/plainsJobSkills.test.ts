@@ -564,6 +564,18 @@ describe("Rogue skills", () => {
     }
   });
 
+  test("Twin Stab's second stab still lands on a monster its first stab pushed hard (Greptile on #815: a Lv. 20 Rogue's dagger on a Stump 2.5 ahead, 0.6 aside)", () => {
+    const field = newField("forest1", T0, 11);
+    addFighter(field, newFighter("me", { level: 20, exp: 0 }, { x: 0, z: 0 }, T0, { sword: "apprentice-dagger", helmet: null, body: null }, {}, BEGINNER, "rogue", [{ id: "twinstab", level: 1 }]));
+    const [stump] = slimes(field, [{ x: 0.6, z: 2.5 }], { kind: "stump" });
+    askCast(field, "me", "twinstab", "charge", null);
+    run(field, 400);
+    askCast(field, "me", "twinstab", "release", { x: 0, z: 1 });
+    const hits = ofKind(run(field, 600), "hit");
+    expect(hits.map((h) => [h.monster, h.skill])).toEqual([[stump.id, "twinstab"], [stump.id, "twinstab"]]);
+    expect(hits[0].left).toBeGreaterThan(0);
+  });
+
   test("Twin Stab with nothing in reach lunges and stabs nothing", () => {
     const field = classed("rogue", [{ id: "twinstab", level: 1 }]);
     slimes(field, []);
