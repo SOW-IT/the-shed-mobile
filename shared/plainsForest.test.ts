@@ -73,7 +73,7 @@ describe("The Forest 2 and 3 (Daniel, 6 Dec)", () => {
   test("the forest runs on, Lv. 9-12, 12-15 and 15-18, each map leading to the next and back", () => {
     expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2", "beach1"]);
     expect(PLAINS.forest2.portals.map((p) => p.to)).toEqual(["forest1", "forest3"]);
-    expect(PLAINS.forest3.portals.map((p) => p.to)).toEqual(["forest2"]);
+    expect(PLAINS.forest3.portals.map((p) => p.to)).toEqual(["forest2", "highlands1"]);
     expect([PLAINS.forest1.recommended, PLAINS.forest2.recommended, PLAINS.forest3.recommended]).toEqual([
       [9, 12],
       [12, 15],

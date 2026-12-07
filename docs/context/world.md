@@ -180,8 +180,8 @@ Teh becomes a Shop that sells gear and buys spoils.
 **Field**:
 A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden), The Forest
-(through the far portal of The Plains 3) and The Beach (through The Forest 1's
-branch gate).
+(through the far portal of The Plains 3), The Beach (through The Forest 1's
+branch gate) and The Highlands (through the far portal of The Forest 3).
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
@@ -199,6 +199,20 @@ crabs that scuttle sideways and trotting pigs) and The Beach 2 (Lv. 15-16,
 pigs with ribbons and lobsters). Not the Garden-side Beach older apps reach,
 which is a place of its own and keeps its name.
 _Avoid_: Beach (alone, for these maps), coast
+
+**The Highlands**:
+The third field on the main road, for levels 18 to 27, after The Forest 3: The
+Highlands 1 (Lv. 18-21, deer that bound and boars), The Highlands 2 (Lv.
+21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
+bulls that charge), each reached through the far portal of the one before.
+_Avoid_: hills, mountains
+
+**The Ruins**:
+Three maps for levels 23 to 32 that branch off The Highlands 2, not open yet.
+For now The Highlands 2 has a **shut gate** where its branch gate would be: it
+looks like a greyed portal with a lock, says "The Ruins / Coming soon", and
+takes no one ("The Ruins aren't open yet"). The World map shows it as a
+locked spot that can't be teleported to. The Ruins are not a map or a place.
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -330,8 +344,8 @@ and portals.
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
 claimed, asking for more kills for better coins and EXP. A first quest pays a
-share of the EXP bar at the map's middle level (30% up to Lv. 10, easing to 20%
-at Lv. 25), the same rule on every map unless a map sets its own, and each
+share of the EXP bar at the map's middle level (60% at Lv. 1, 50% at Lv. 3,
+tapering toward 20%), the same rule on every map unless a map sets its own, and each
 follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.
@@ -395,12 +409,41 @@ class can be chosen straight away.
 **Special move**:
 Something a monster does besides walking at you, with a 0.6 s wind-up and a red
 **mark** on the ground where it will land: a lane for a lunge (the snake), a
-ring for a throw (the monkey's coconut). Whoever is still in the mark when it
-lands is hit; walking or dashing out of it dodges it. A monster making one isn't
+ring for a throw (the monkey's coconut) or a dive (the hawk), a longer, wider
+lane for a charge (the bull). A charge hurts everyone it runs over on the
+way, once each, and leaves the bull winded for 0.6 s; it hurts only where the
+bull is as it passes, so stepping into the lane behind it is safe. For the
+other moves, whoever is still in the mark when it lands is hit; walking or
+dashing out of it dodges it. A hawk whose target falls or leaves mid-dive
+comes down where it is instead, and its mark hurts nobody. A monster making one isn't
 stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
 stomp came first and works much the same, but with a 1.2 s wind-up, and its
 body still hurts on touch while it stomps.
 _Avoid_: attack, skill (those are yours)
+
+**Out of reach**:
+A hawk in the air: from the moment it takes off, through circling you and its
+dive, until it lands, and it can't hurt you by touch. An attack can hit it
+only if it was on the ground when the attack picked its targets, which for a
+swing or skill is the room's rewound time (about when you aimed), not when
+you pressed or when the blow lands. So a swing aimed just before takeoff still
+lands, but without the usual stun or push, and one whose rewound time falls
+after takeoff misses even if you started it a moment earlier. A skill that hits
+more than once (Twin Claw, Double Shot, Roll Shot, Twin Stab) keeps the target
+it picked when cast, but checks each hit at that hit's own rewound time, so a
+later hit passes over a hawk that took off after the first. A Double Shot or
+Roll Shot arrow whose target took off flies on along its line instead and hits
+the first monster in reach on it, picked at that arrow's rewound time; a shot
+cast with no target picks along its line the same way.
+Arrow Rain picks its targets as each volley lands, so a rain cast while the hawk is in the air can hit it with a later
+volley once it has landed inside the ring. On the phone, a lock on a hawk in the
+air doesn't turn you toward it, so with the stick at rest the phone aims where you
+already face; the room still turns your fighter toward the hawk it is locked on
+and sends that heading in its snapshots.
+After a dive that lands it sits on the ground for 3 s, in reach, then takes off
+again if whoever it chases is still standing. A dive cut short because its
+target fell has no such window: the hawk comes down where it is and takes off
+again whenever it chases someone still standing, which can be at once.
 
 **Giant Snail**:
 A Lv. 10 mini boss exclusive to The Plains 3 (840 HP, slow telegraphed stomp,
