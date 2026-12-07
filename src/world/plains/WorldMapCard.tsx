@@ -25,6 +25,7 @@ import {
   REGION_TITLE_FONT,
   REGION_TITLE_TALL,
   regionTitleHalf,
+  regionTitleSpacing,
   regionTitleScale,
   shortName,
   stepCamera,
@@ -78,7 +79,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   };
   const { scale } = camera;
   const detail = detailAt(scale);
-  const sized = sizesFor(markScale(scale), regionTitleScale(scale));
+  const sized = sizesFor(markScale(scale), regionTitleScale(scale), regionTitleSpacing(scale));
   const all = spots();
   const [asking, setAsking] = useState<Spot | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -184,7 +185,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
             <View style={[styles.world, { left: camera.x, top: camera.y, width: WIDTH * scale, height: HEIGHT * scale }]} testID="world-map-board">
               <Image source={WORLD_MAP_ART} style={styles.art} resizeMode="stretch" accessibilityIgnoresInvertColors />
               {REGIONS.map((region) => (
-                <View key={region.title} pointerEvents="none" style={[styles.fieldLabelWrap, sized.fieldLabelWrap, { width: 2 * regionTitleHalf(region.title) * sized.titleM, left: regionTitleX(region) * scale - regionTitleHalf(region.title) * sized.titleM, top: ((region.top ?? 0) + REGION_TITLE_DROP) * scale }]}>
+                <View key={region.title} pointerEvents="none" testID={`world-map-region-${region.ground ?? "plains"}`} style={[styles.fieldLabelWrap, sized.fieldLabelWrap, { width: 2 * regionTitleHalf(scale, region.title) * sized.titleM, left: regionTitleX(region) * scale - regionTitleHalf(scale, region.title) * sized.titleM, top: ((region.top ?? 0) + REGION_TITLE_DROP) * scale }]}>
                   <Text style={[styles.fieldLabel, sized.fieldLabel]}>
                     {region.title}
                   </Text>
@@ -196,44 +197,45 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                 const shut = need !== null;
                 const people = peopleOn(counts, spot.id);
                 return (
-                  <Pressable
-                    key={spot.id}
-                    style={[styles.spotWrap, sized.spotWrap, { left: spot.x * scale - sized.spotWrap.width / 2, top: spot.y * scale - sized.dot.height / 2 }]}
-                    accessibilityRole={teleport && !mine ? "button" : undefined}
-                    accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${people ? `, ${people} here` : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
-                    accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
-                    disabled={!teleport || mine}
-                    onPress={() => pick(spot)}
-                    testID={`world-map-spot-${spot.id}`}
-                  >
-                    {mine && detail === "full" ? (
-                      <View style={[styles.here, sized.here]} testID="world-map-here">
-                        <Ionicons name="location" size={sized.hereIcon} color={hud.onAccent} />
-                        <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
-                      </View>
-                    ) : null}
-                    {mine && detail === "compact" ? <View style={[styles.hereRing, sized.hereRing]} testID="world-map-here" /> : null}
-                    <View style={[styles.dot, sized.dot, DOT_STYLES[dotStyleOf(spot.id)], mine ? styles.mineDot : null]}>
-                      {shut && detail === "compact" ? <Ionicons name="lock-closed" size={sized.lockIcon} color={colours.tooLow} testID={`world-map-locked-${spot.id}`} /> : null}
-                      {people ? (
-                        <View style={[styles.count, sized.count]} aria-hidden testID={`world-map-count-${spot.id}`}>
-                          {detail === "full" ? <Ionicons name="person" size={sized.countIcon} color={garden.ink} /> : null}
-                          <Text style={[styles.countText, sized.countText]}>{people}</Text>
+                  <View key={spot.id} pointerEvents="box-none" style={[styles.spotWrap, sized.spotWrap, { left: spot.x * scale - sized.spotWrap.width / 2, top: spot.y * scale - sized.dot.height / 2 }]}>
+                    <Pressable
+                      style={styles.spotPress}
+                      accessibilityRole={teleport && !mine ? "button" : undefined}
+                      accessibilityLabel={`${spot.title}${spot.level ? `, recommended ${spot.level}` : ""}${mine ? ", you are here" : ""}${people ? `, ${people} here` : ""}${shut ? `, locked until Lv. ${need}` : ""}`}
+                      accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
+                      disabled={!teleport || mine}
+                      onPress={() => pick(spot)}
+                      testID={`world-map-spot-${spot.id}`}
+                    >
+                      {mine && detail === "full" ? (
+                        <View style={[styles.here, sized.here]} testID="world-map-here">
+                          <Ionicons name="location" size={sized.hereIcon} color={hud.onAccent} />
+                          <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
                         </View>
                       ) : null}
-                    </View>
-                    <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
-                      {detail === "full" ? spot.title : shortName(spot.title)}
-                    </Text>
-                    {spot.level && detail === "full" ? (
-                      <View style={styles.levelRow}>
-                        {shut ? <Ionicons name="lock-closed" size={sized.lockIcon} color={colours.tooLow} /> : null}
-                        <Text style={[styles.level, sized.level, shut ? styles.levelLocked : null]} testID={shut ? `world-map-locked-${spot.id}` : undefined}>
-                          {spot.level}
-                        </Text>
+                      {mine && detail === "compact" ? <View style={[styles.hereRing, sized.hereRing]} testID="world-map-here" /> : null}
+                      <View style={[styles.dot, sized.dot, DOT_STYLES[dotStyleOf(spot.id)], mine ? styles.mineDot : null]}>
+                        {shut && detail === "compact" ? <Ionicons name="lock-closed" size={sized.lockIcon} color={colours.tooLow} testID={`world-map-locked-${spot.id}`} /> : null}
+                        {people ? (
+                          <View style={[styles.count, sized.count]} aria-hidden testID={`world-map-count-${spot.id}`}>
+                            {detail === "full" ? <Ionicons name="person" size={sized.countIcon} color={garden.ink} /> : null}
+                            <Text style={[styles.countText, sized.countText]}>{people}</Text>
+                          </View>
+                        ) : null}
                       </View>
-                    ) : null}
-                  </Pressable>
+                      <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
+                        {detail === "full" ? spot.title : shortName(spot.title)}
+                      </Text>
+                      {spot.level && detail === "full" ? (
+                        <View style={styles.levelRow}>
+                          {shut ? <Ionicons name="lock-closed" size={sized.lockIcon} color={colours.tooLow} /> : null}
+                          <Text style={[styles.level, sized.level, shut ? styles.levelLocked : null]} testID={shut ? `world-map-locked-${spot.id}` : undefined}>
+                            {spot.level}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  </View>
                 );
               })}
             </View>
@@ -277,14 +279,14 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
 
 const readable = (px: number) => Math.max(COMPACT_LABEL_SIZE, px);
 
-const sizesFor = (m: number, titleM: number) => ({
+const sizesFor = (m: number, titleM: number, spacing: number) => ({
   dot: { width: DOT * m, height: DOT * m, borderRadius: (DOT / 2) * m },
   spotWrap: { width: 120 * m },
   spotTitle: { fontSize: readable(12 * m), marginTop: 4 * m },
   level: { fontSize: readable(11 * m) },
   titleM,
   fieldLabelWrap: { height: REGION_TITLE_TALL * titleM, borderRadius: (REGION_TITLE_TALL / 2) * titleM },
-  fieldLabel: { fontSize: REGION_TITLE_FONT * titleM, letterSpacing: 0.6 * titleM },
+  fieldLabel: { fontSize: REGION_TITLE_FONT * titleM, letterSpacing: spacing * titleM },
   here: { top: -26 * m, paddingHorizontal: 8 * m },
   hereIcon: 12 * m,
   hereText: { fontSize: readable(10 * m) },
@@ -306,6 +308,7 @@ const styles = StyleSheet.create({
   world: { position: "absolute" },
   art: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   spotWrap: { position: "absolute", alignItems: "center" },
+  spotPress: { alignItems: "center" },
   dot: { borderWidth: 2, borderColor: garden.ink, alignItems: "center", justifyContent: "center" },
   gardenDot: { backgroundColor: colours.gardenSpot },
   fieldDot: { backgroundColor: colours.fieldSpot },
@@ -327,7 +330,7 @@ const styles = StyleSheet.create({
   levelRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   levelLocked: { color: colours.tooLow, fontWeight: "800" },
   zoomBar: { position: "absolute", right: 2, bottom: 2 },
-  zoomBox: { minWidth: 44, minHeight: 40 },
+  zoomBox: { minWidth: 44, minHeight: 44 },
   zoomButton: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.card, borderWidth: 1.5, borderColor: garden.ink },
   askRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   askButton: { minHeight: 44, minWidth: 100, paddingHorizontal: 20, borderRadius: 22, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center" },

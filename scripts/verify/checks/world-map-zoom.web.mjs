@@ -46,9 +46,14 @@ const scaleBecomes = (page, test) =>
     { height: BOARD_HEIGHT, test }
   );
 const quiet = (page) => page.evaluate((frames) => new Promise((done) => { let left = frames; const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick)); requestAnimationFrame(tick); }), QUIET_FRAMES);
-const smallestLabel = (page) =>
+const smallestLabel = async (page) => {
+  const regions = await page.locator('[data-testid^="world-map-region-"]').count();
+  if (regions === 0) return 0;
+  return labelSizes(page);
+};
+const labelSizes = (page) =>
   page.evaluate(() => {
-    const spots = [...document.querySelectorAll('[data-testid^="world-map-spot-"]')];
+    const spots = [...document.querySelectorAll('[data-testid^="world-map-spot-"], [data-testid^="world-map-region-"]')];
     const sizes = spots.flatMap((spot) => [...spot.querySelectorAll("div")].filter((node) => node.children.length === 0 && node.textContent.trim() && !/ionicons/i.test(getComputedStyle(node).fontFamily)).map((node) => parseFloat(getComputedStyle(node).fontSize)));
     return Math.min(...sizes);
   });
@@ -86,7 +91,7 @@ try {
   await expect(page, "the whole board fits in the window", inside(await boxOf(page, "world-map-board"), await boxOf(page, "world-map-window")));
   await expect(page, "zoomed all the way out, Zoom out and Show the whole map are off", (await page.getByTestId("world-map-zoom-out").isDisabled()) && (await page.getByTestId("world-map-fit").isDisabled()));
   const least = await smallestLabel(page);
-  await expect(page, `zoomed out, no place's name is smaller than ${LEAST_LABEL_PX} px (smallest ${least})`, least >= LEAST_LABEL_PX);
+  await expect(page, `zoomed out, no place's or region's name is smaller than ${LEAST_LABEL_PX} px (smallest ${least})`, least >= LEAST_LABEL_PX);
   await expect(page, "zoomed out, the Garden's player count still shows", (await page.getByTestId("world-map-count-garden").count()) === 1);
   await expect(page, "zoomed out, The Forest 1 still shows its lock", (await page.getByTestId("world-map-locked-forest1").count()) === 1);
   await page.screenshot({ path: `${OUT}/world-map-zoom-1-whole-map.png` });

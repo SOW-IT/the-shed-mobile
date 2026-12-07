@@ -20,10 +20,13 @@ import {
   panCamera,
   pinchCamera,
   revealHere,
+  REGION_TITLE_FONT,
   regionTitleBox,
+  regionTitleScale,
   shortName,
   spotBoxes,
   stepCamera,
+  touchBox,
   wheelCamera,
   ZOOM_STEP,
   zoomAt,
@@ -184,6 +187,24 @@ describe("the World map's marks as you zoom", () => {
         }
       }
     }
+  });
+
+  test("at every zoom, no spot's touch area lies over the dot or names of a spot drawn under it, so a tap picks the spot it lands on", () => {
+    for (const scale of scales) {
+      const camera = { scale, x: 0, y: 0 };
+      for (const [drawn, a] of places.entries()) {
+        const touch = at(touchBox(scale, titleOf(a)), onScreen(camera, SPOTS[a]));
+        for (const b of places.slice(0, drawn)) {
+          const theirs = spotBoxes(scale, titleOf(b));
+          const there = onScreen(camera, SPOTS[b]);
+          for (const other of [theirs.dot, ...theirs.labels]) expect(apart(touch, at(other, there)), `${a}'s touch area over ${b} at ${scale.toFixed(2)}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  test("region names never drop below the smallest readable size", () => {
+    for (const scale of scales) expect(REGION_TITLE_FONT * regionTitleScale(scale), scale.toFixed(2)).toBeGreaterThanOrEqual(COMPACT_LABEL_SIZE);
   });
 
   test("at every zoom, no region's name covers a spot", () => {

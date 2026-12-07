@@ -7,12 +7,11 @@ type ZoomRange = { least: number; most: number };
 type Detail = "full" | "compact";
 export type Box = { left: number; right: number; top: number; bottom: number };
 
-export const MIN_SCALE = 0.55;
+export const MIN_SCALE = 0.6;
 export const MAX_SCALE = 2;
 export const ZOOM_STEP = 1.5;
 export const COMPACT_BELOW = 0.9;
 export const COMPACT_MARK = 0.75;
-const COMPACT_REGION_MARK = 0.8;
 export const COMPACT_LABEL_SIZE = 10;
 export const DRAG_TAP_GRACE_MS = 250;
 const WHEEL_ZOOM_RATE = 0.01;
@@ -114,14 +113,21 @@ export const spotBoxes = (scale: number, title: string): SpotBoxes => {
   return { dot, badge: { left: -30 * m, right: -4 * m, top: -18 * m, bottom: -2 * m }, here: box(45 * m, -40 * m, -23 * m), labels: [box(37 * m, 18 * m, 34 * m), box(25 * m, 34 * m, 48 * m)] };
 };
 
+export const touchBox = (scale: number, title: string): Box => {
+  const { dot, labels } = spotBoxes(scale, title);
+  return [dot, ...labels].reduce((all, one) => ({ left: Math.min(all.left, one.left), right: Math.max(all.right, one.right), top: Math.min(all.top, one.top), bottom: Math.max(all.bottom, one.bottom) }));
+};
+
 export const REGION_TITLE_TALL = 12;
 export const REGION_TITLE_FONT = 9;
 
-export const regionTitleHalf = (title: string) => title.length * 3.4 + 6;
+export const regionTitleSpacing = (scale: number) => (detailAt(scale) === "compact" ? 0 : 0.6);
 
-export const regionTitleScale = (scale: number) => (detailAt(scale) === "compact" ? COMPACT_REGION_MARK : scale);
+export const regionTitleHalf = (scale: number, title: string) => title.length * (2.8 + regionTitleSpacing(scale)) + 6;
+
+export const regionTitleScale = (scale: number) => Math.max(detailAt(scale) === "compact" ? 0 : scale, COMPACT_LABEL_SIZE / REGION_TITLE_FONT);
 
 export const regionTitleBox = (scale: number, title: string): Box => {
   const m = regionTitleScale(scale);
-  return box(regionTitleHalf(title) * m, 0, REGION_TITLE_TALL * m);
+  return box(regionTitleHalf(scale, title) * m, 0, REGION_TITLE_TALL * m);
 };
