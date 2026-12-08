@@ -24,10 +24,10 @@ export const canChooseClassVersion = (version: string | undefined): boolean =>
   typeof version === "string" && isAppVersion(version) && compareVersions(version, CLASS_MIN_APP_VERSION) >= 0;
 
 export const JOBS = {
-  mage: { name: "Mage", npc: "npc:sijin", weapon: "staff", hpMultiplier: 0.8, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
-  archer: { name: "Archer", npc: "npc:josh", weapon: "bow", hpMultiplier: 0.85, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
+  mage: { name: "Mage", npc: "npc:sijin", weapon: "staff", hpMultiplier: 0.8, critChance: 0.05, critMultiplier: 1.5, swingSpeed: 1, walkMultiplier: 1 },
+  archer: { name: "Archer", npc: "npc:josh", weapon: "bow", hpMultiplier: 0.85, critChance: 0.07, critMultiplier: 1.5, swingSpeed: 1, walkMultiplier: 1 },
   rogue: { name: "Rogue", npc: "npc:wilfred", weapon: "dagger", hpMultiplier: 0.85, critChance: 0.15, critMultiplier: 1.5, swingSpeed: 1.2, walkMultiplier: 1.15 },
-  warrior: { name: "Warrior", npc: "npc:joshq", weapon: "greatsword", hpMultiplier: 1.25, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
+  warrior: { name: "Warrior", npc: "npc:joshq", weapon: "greatsword", hpMultiplier: 1.25, critChance: 0.05, critMultiplier: 1.5, swingSpeed: 1, walkMultiplier: 1 },
 } as const satisfies Record<string, JobSpec>;
 
 export type Job = keyof typeof JOBS;
@@ -309,9 +309,10 @@ export const basicNumbers = (job: Job) => {
   const spec = JOBS[job];
   const percent = (share: number) => `${Math.round(share * 100)}%`;
   const every = `every ${Math.round(basic.ms / spec.swingSpeed) / 1000} s`;
-  if (basic.shape === "ranged") return `${percent(basic.share)} damage, ${basic.reach} units away, ${every}`;
-  if (basic.shape === "stab") return `${percent(basic.share)} damage, ${percent(spec.critChance)} critical hits for ${percent(spec.critMultiplier)}, ${every}`;
-  return `${percent(basic.share)} damage, ${basic.reach} units, ${every}`;
+  const crits = `${percent(spec.critChance)} critical hits for ${percent(spec.critMultiplier)}`;
+  if (basic.shape === "ranged") return `${percent(basic.share)} damage, ${basic.reach} units away, ${crits}, ${every}`;
+  if (basic.shape === "stab") return `${percent(basic.share)} damage, ${crits}, ${every}`;
+  return `${percent(basic.share)} damage, ${basic.reach} units, ${crits}, ${every}`;
 };
 
 export const jobSkillNumbers = (id: JobSkillId, rank: number) => {

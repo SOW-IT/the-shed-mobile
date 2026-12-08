@@ -861,6 +861,8 @@ export const plains = {
   track: "rgba(31, 58, 51, 0.45)",
   monsterTrack: "rgba(31, 58, 51, 0.5)",
   attack: "rgba(201, 96, 58, 0.85)",
+  cancelFill: "rgba(214, 40, 40, 0.8)",
+  cancelRim: "#FF7A7A",
   pill: "rgba(31, 58, 51, 0.72)",
   textShadow: "rgba(31, 58, 51, 0.8)",
   damageShadow: "rgba(31, 58, 51, 0.6)",

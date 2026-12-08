@@ -16,13 +16,14 @@ export const lagFor = (random: () => number = Math.random) => LAG_MS + (random()
 
 export const laggedLine = (wait: (run: () => void, ms: number) => void = (run, ms) => setTimeout(run, ms), random: () => number = Math.random) => {
   let last = 0;
+  const queued: (() => void)[] = [];
+  const next = () => queued.shift()?.();
   return (run: () => void, now = Date.now()) => {
     if (!lagging()) {
-      if (last <= now) return run();
+      if (last <= now && queued.length === 0) return run();
       last = Math.max(last, now);
-      return wait(run, last - now);
-    }
-    last = Math.max(last, now + lagFor(random));
-    wait(run, last - now);
+    } else last = Math.max(last, now + lagFor(random));
+    queued.push(run);
+    wait(next, last - now);
   };
 };

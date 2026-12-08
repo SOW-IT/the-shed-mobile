@@ -12,6 +12,7 @@ import {
   advance,
   askCast,
   hitAtMs,
+  isCrit,
   jobSkillRoll,
   lockOn,
   maxHp,
@@ -49,6 +50,7 @@ import {
   ironWallOf,
   isCastSkill,
   JOB_BASICS,
+  JOBS,
   JOB_SKILL_IDS,
   JOB_SKILL_MAX,
   JOB_SKILL_TABLE,
@@ -827,6 +829,50 @@ describe("a class change mid-charge", () => {
   });
 });
 
+describe("class skill crits", () => {
+  const castAt = (job: Job, skill: "twinclaw" | "doubleshot" | "cleave", hp: number) => {
+    const field = classed(job, [{ id: skill, level: 1 }]);
+    const [target] = slimes(field, [skill === "cleave" ? { x: 0, z: 1.5 } : { x: 4, z: 0 }], { hp });
+    if (skill === "cleave") {
+      askCast(field, "me", "cleave", "charge", null);
+      run(field, 1300);
+      askCast(field, "me", "cleave", "release", { x: 0, z: 1 });
+    } else askCast(field, "me", skill, "cast", null);
+    const hits = ofKind(run(field, 1500), "hit").filter((h) => h.monster === target.id);
+    return { me: field.fighters.me, target, hits };
+  };
+
+  test.each([
+    ["mage", "twinclaw", 2],
+    ["archer", "doubleshot", 2],
+    ["warrior", "cleave", 1],
+  ] as const)("the %s's %s rolls its class's crit on each hit, for x1.5", (job, skill, perCast) => {
+    let crits = 0;
+    let hits = 0;
+    let split = false;
+    for (let hp = 2000; hp < 2300; hp++) {
+      const cast = castAt(job, skill, hp);
+      expect(cast.hits).toHaveLength(perCast);
+      let before = hp;
+      const rolled = cast.hits.map((hit, n) => {
+        const seen = { id: cast.target.id, kind: cast.target.kind, hp: before };
+        const prefix = skill === "cleave" ? `${skill}:1` : `${skill}:${n + 1}`;
+        const crit = isCrit(cast.me, seen, prefix);
+        expect(hit.crit === true).toBe(crit);
+        if (skill !== "cleave") expect(hit.damage).toBe(jobSkillRoll(cast.me, seen, skill, 1, n + 1));
+        before -= hit.damage;
+        return crit;
+      });
+      hits += rolled.length;
+      crits += rolled.filter(Boolean).length;
+      if (rolled.length === 2 && rolled[0] !== rolled[1]) split = true;
+    }
+    expect(crits).toBeGreaterThan(0);
+    expect(crits / hits).toBeLessThan(0.15);
+    if (perCast === 2) expect(split).toBe(true);
+  });
+});
+
 describe("class damage and reach", () => {
   test.each([1, 5, 10])("at rank %i the Rogue deals the most damage a second to one monster, then the Warrior, then the Archer and the Mage", (rank) => {
     const dps = (job: Job) => sustainedDps(job, rank);
@@ -837,12 +883,12 @@ describe("class damage and reach", () => {
 
   test("damage a second counts basic swings left between skills, every hit of a skill, full charges and crits", () => {
     const warriorBasic = (1.5 * (1 - 1.7 / 14.2 - 0.4 / 11.7)) / 1.1;
-    expect(sustainedDps("warrior", 1)).toBeCloseTo(warriorBasic + 2.2 / 14.2 + 1.5 / 11.7, 9);
+    expect(sustainedDps("warrior", 1)).toBeCloseTo((warriorBasic + 2.2 / 14.2 + 1.5 / 11.7) * 1.025, 9);
     const rogueBasic = (1 * (1 - 0.75 / 10.75 - 0.4 / 11.7) * 1.2) / 0.72;
     expect(sustainedDps("rogue", 1)).toBeCloseTo((rogueBasic + (2 * 0.9) / 10.75 + 0.8 / 11.7) * 1.075, 9);
     const archerBasic = (1.15 * (1 - 0.65 / 7.8 - 0.5 / 10.4 - 1.8 / 19.7)) / 1.5;
-    expect(sustainedDps("archer", 1)).toBeCloseTo(archerBasic + (2 * 1.3) / 7.8 + 0.9 / 10.4 + (6 * 0.4) / 19.7, 9);
-    expect(sustainedDps("mage", 1)).toBeCloseTo((1.16 * (1 - 0.6 / 7.8)) / 1.2 + (2 * 1) / 7.8, 9);
+    expect(sustainedDps("archer", 1)).toBeCloseTo((archerBasic + (2 * 1.3) / 7.8 + 0.9 / 10.4 + (6 * 0.4) / 19.7) * 1.035, 9);
+    expect(sustainedDps("mage", 1)).toBeCloseTo(((1.16 * (1 - 0.6 / 7.8)) / 1.2 + (2 * 1) / 7.8) * 1.025, 9);
   });
 
   test("a Warrior's swing hits harder than a beginner's sword; a Mage's and an Archer's hit harder but much slower, so still softer a second", () => {
@@ -855,9 +901,10 @@ describe("class damage and reach", () => {
     }
   });
 
-  test("the Mage and the Archer do level damage a second at every rank, within 2% (Daniel, 8 Dec: \"balance it with archer dmg\")", () => {
+  test("the Mage and the Archer do level damage a second before crits at every rank, within 2% (Daniel, 8 Dec: \"balance it with archer dmg\")", () => {
+    const critShare = (job: Job) => 1 + JOBS[job].critChance * (JOBS[job].critMultiplier - 1);
     for (let rank = 1; rank <= JOB_SKILL_MAX; rank++) {
-      const ratio = sustainedDps("mage", rank) / sustainedDps("archer", rank);
+      const ratio = sustainedDps("mage", rank) / critShare("mage") / (sustainedDps("archer", rank) / critShare("archer"));
       expect(ratio).toBeGreaterThan(0.98);
       expect(ratio).toBeLessThan(1.02);
     }

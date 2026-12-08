@@ -117,8 +117,9 @@ export const basicStats = (job: Job): Stat[] => {
   const spec = JOBS[job];
   const every: Stat = { kind: "speed", value: seconds(Math.round(basic.ms / spec.swingSpeed)) };
   const damage: Stat = { kind: "damage", value: percent(basic.share) };
-  if (spec.critChance > 0) return [damage, { kind: "crit", value: `${percent(spec.critChance)} ×${spec.critMultiplier}` }, every];
-  return [damage, { kind: "reach", value: units(basic.reach) }, every];
+  const crit: Stat = { kind: "crit", value: `${percent(spec.critChance)} ×${spec.critMultiplier}` };
+  if (basic.shape === "stab") return [damage, crit, every];
+  return [damage, { kind: "reach", value: units(basic.reach) }, crit, every];
 };
 
 export const classStats = (job: Job): Stat[] => [{ kind: "hp", value: percent(JOBS[job].hpMultiplier) }];
