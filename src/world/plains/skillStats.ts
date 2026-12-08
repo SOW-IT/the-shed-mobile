@@ -4,6 +4,7 @@ import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSki
 import {
   cleaveArea,
   dodgeSafeMs,
+  guardianLight,
   healCircle,
   ironWallOf,
   isJobSkillId,
@@ -17,12 +18,15 @@ import {
   JOBS,
   jobSkillRow,
   rainVolley,
+  safeSeconds,
+  sanctuaryCircle,
+  wormhole,
   type CastSkill,
   type Job,
   type JobSkillId,
 } from "../../../shared/plainsJobs";
 
-export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "shield" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -35,6 +39,8 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   heal: "medkit",
   healOthers: "people",
   guard: "shield-half",
+  shield: "shield-checkmark",
+  lasts: "hourglass",
   safe: "sparkles",
   crit: "star",
   reach: "locate",
@@ -51,6 +57,8 @@ export const STAT_TAGS: Record<StatKind, string> = {
   heal: "Heal you",
   healOthers: "Others",
   guard: "Guard",
+  shield: "Shield",
+  lasts: "Lasts",
   safe: "Safe",
   crit: "Crit",
   reach: "Range",
@@ -67,6 +75,8 @@ export const STAT_NAMES: Record<StatKind, string> = {
   heal: "heals you",
   healOthers: "heals others",
   guard: "less damage taken",
+  shield: "shield",
+  lasts: "lasts",
   safe: "untouchable",
   crit: "critical hits",
   reach: "reach",
@@ -98,6 +108,19 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
     return [{ kind: "heal", value: `+${full.amount}` }, { kind: "healOthers", value: `+${full.others}` }, { kind: "area", value: units(full.radius) }, cooldown];
   }
   if (id === "blink") return [{ kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  if (id === "warp") {
+    const hole = wormhole(rank);
+    return [{ kind: "distance", value: units(jobDistance(id, rank)) }, { kind: "damage", value: `${hole.ticks}×${percent(hole.share)}` }, { kind: "area", value: units(hole.radius) }, cooldown];
+  }
+  if (id === "novastep") return [{ kind: "distance", value: units(jobDistance(id, rank)) }, { kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "area", value: units(jobRadius(id, rank)) }, { kind: "safe", value: `${safeSeconds(id, rank)}s` }, cooldown];
+  if (id === "sanctuary") {
+    const circle = sanctuaryCircle(rank);
+    return [{ kind: "heal", value: `+${circle.amount}/s` }, { kind: "healOthers", value: `+${circle.others}/s` }, { kind: "lasts", value: seconds(circle.lastsMs) }, { kind: "area", value: units(circle.radius) }, ...reach, cooldown];
+  }
+  if (id === "guardianlight") {
+    const light = guardianLight(rank);
+    return [{ kind: "heal", value: `+${light.amount}` }, { kind: "healOthers", value: `+${light.others}` }, { kind: "shield", value: `${light.shield} ${seconds(light.shieldMs)}` }, { kind: "area", value: units(light.radius) }, cooldown];
+  }
   if (id === "dodge") return [{ kind: "safe", value: seconds(dodgeSafeMs(rank)) }, cooldown];
   if (id === "ironwall") {
     const wall = ironWallOf(rank);

@@ -1,21 +1,30 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
-import type { CastSkill, Job } from "../../../shared/plainsJobs";
+import { isBlinkSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "fanofknives", "cleave"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "fanofknives", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
+/** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
+const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "cleave", "warp", "sanctuary"];
+/** How long Nova Step's burst shows where the Mage lands. */
+export const NOVA_MS = 450;
 const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill);
+/** The trail a cast leaves: Blink's for its upgrades too. */
+const trailOf = (skill: CastSkill): TrailSkill | null => (isBlinkSkill(skill) ? "blink" : isTrail(skill) ? skill : null);
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
+/** Zones drawn on the ground, under everyone standing on them. */
+const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight"];
+export const isGroundZone = (skill: ZoneSkill) => GROUND_ZONES.includes(skill);
 export const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
 export const ARROW_FLIGHT_MS = 160;
 
 const droppedNotice = (item: GearId) => `Dropped: ${GEAR[item].name}`;
 
-export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" ? lasts + ZONE_FADE_MS : lasts);
+export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" || skill === "warp" || skill === "sanctuary" ? lasts + ZONE_FADE_MS : lasts);
 
 export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : otherwise);
 
@@ -78,7 +87,9 @@ export const effectsOf = (
     if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
-      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text: `${event.damage}`, at: hurtAt, mine: event.fighter === me }] : [];
+      // A shield that took the whole hit shows that, not a 0.
+      const text = event.damage === 0 && (event.blocked ?? 0) > 0 ? "Blocked" : `${event.damage}`;
+      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text, at: hurtAt, mine: event.fighter === me }] : [];
     }
     if (event.kind === "spoil" && event.to === me) {
       return [
@@ -92,11 +103,16 @@ export const effectsOf = (
     }
     if (event.kind === "drink" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(isPotionId(event.potion) ? { potion: event.potion } : {}) }];
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
+    // Someone else's Blink (or an upgrade of it) shows its trail; your own was drawn when you pressed it.
+    const trailed = event.kind === "cast" && event.fighter !== me && event.to ? trailOf(event.skill) : null;
+    const trail: Effect[] = event.kind === "cast" && event.to && trailed ? [{ id: id(), kind: "trail", skill: trailed, from: { x: event.x, z: event.z }, to: event.to, at: event.at + shown.behind }] : [];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
-      const spot = event.spot ?? { x: event.x, z: event.z };
-      return [{ id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts: event.lasts ?? ZONE_MS, at: event.fighter !== me ? event.at + shown.behind : event.skill === "arrowrain" || event.skill === "cleave" ? event.at : at }];
+      // Nova Step bursts where the Mage lands; a wormhole, a rain or a Sanctuary where the room put it; the rest around the caster.
+      const spot = event.skill === "novastep" ? (event.to ?? { x: event.x, z: event.z }) : (event.spot ?? { x: event.x, z: event.z });
+      const lasts = event.lasts ?? (event.skill === "novastep" ? NOVA_MS : ZONE_MS);
+      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at }];
     }
-    if (event.kind === "cast" && event.fighter !== me && event.to && isTrail(event.skill)) return [{ id: id(), kind: "trail", skill: event.skill, from: { x: event.x, z: event.z }, to: event.to, at: event.at + shown.behind }];
+    if (trail.length > 0) return trail;
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
     if (event.kind === "stomp" || event.kind === "landed") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
     return [];

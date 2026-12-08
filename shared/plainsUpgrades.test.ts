@@ -55,12 +55,11 @@ const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => 
 const aCast = (id: JobSkillId, rank: number) => jobDamageShare(id, rank) * (jobSkillRow(id).hitsAtMs?.length ?? 0);
 
 describe("which skills are upgrades", () => {
-  test("Twin Claw opens Triple Claw and Fireball; no other skill has a pair yet", () => {
+  test("Twin Claw opens Triple Claw and Fireball (the other pairs: plainsMageUpgrades.test.ts)", () => {
     expect(upgradesOf("twinclaw")).toEqual(["tripleclaw", "fireball"]);
     expect(upgradeFrom("tripleclaw")).toBe("twinclaw");
     expect(upgradeFrom("fireball")).toBe("twinclaw");
     expect(upgradeFrom("twinclaw")).toBeUndefined();
-    for (const id of JOB_SKILL_IDS.filter((skill) => skill !== "twinclaw")) expect(upgradesOf(id)).toEqual([]);
     // A class still has three class skills: upgrades aren't among them.
     expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal"]);
     // Every upgrade comes from a skill of its own class.

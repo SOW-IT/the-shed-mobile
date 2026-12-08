@@ -42,7 +42,7 @@ export const groundAim = (skill: CastSkill, level: number, stick: Spot | null, m
   const aim = groundAimOf(skill, level);
   if (!aim) return null;
   const landsOn = aim.lockWins && locked && !spawning({ now }, locked) ? locked : undefined;
-  const aimed = stickGroundAim(stick, me.heading, aim.reach);
+  const aimed = stickGroundAim(stick, me.heading, aim.reach, aim.rest);
   const landed = aimedGroundSpot(me, aimed.offset, landsOn, aim.reach);
   const offset = { x: thousandths(landed.x - me.x), z: thousandths(landed.z - me.z) };
   return { spot: aimedGroundSpot(me, offset, undefined, aim.reach), offset, heading: aimHeading(offset, me.heading), source: landsOn ? "lock" : aimed.source };

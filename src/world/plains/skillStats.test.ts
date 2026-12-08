@@ -49,6 +49,18 @@ describe("the Skills card's stat chips", () => {
     expect(statsOf("rollshot", 1).map((stat) => stat.kind)).toEqual(["damage", "reach", "cooldown"]);
   });
 
+  test("the Mage's second upgrades show what they add: a wormhole, a burst, a heal a second, a shield", () => {
+    expect(statsOf("warp", 1)).toEqual([{ kind: "distance", value: "5.0" }, { kind: "damage", value: "6×10%" }, { kind: "area", value: "1.6" }, { kind: "cooldown", value: "6.9s" }]);
+    expect(statsOf("warp", 10).slice(0, 3)).toEqual([{ kind: "distance", value: "5.5" }, { kind: "damage", value: "6×20%" }, { kind: "area", value: "2.2" }]);
+    expect(statsOf("novastep", 1)).toEqual([{ kind: "distance", value: "5.0" }, { kind: "damage", value: "150%" }, { kind: "area", value: "1.5" }, { kind: "safe", value: "0.4s" }, { kind: "cooldown", value: "6.9s" }]);
+    expect(statsOf("novastep", 10)).toContainEqual({ kind: "safe", value: "0.7s" });
+    expect(statsOf("sanctuary", 1)).toEqual([{ kind: "heal", value: "+12/s" }, { kind: "healOthers", value: "+24/s" }, { kind: "lasts", value: "6s" }, { kind: "area", value: "3.4" }, { kind: "reach", value: "4.5" }, { kind: "cooldown", value: "13.7s" }]);
+    expect(statsOf("guardianlight", 1)).toEqual([{ kind: "heal", value: "+56" }, { kind: "healOthers", value: "+112" }, { kind: "shield", value: "20 5s" }, { kind: "area", value: "3.4" }, { kind: "cooldown", value: "13.7s" }]);
+    expect(statsOf("guardianlight", 10)).toContainEqual({ kind: "shield", value: "50 5s" });
+    expect(statLabel({ kind: "shield", value: "20 5s" })).toBe("shield 20 5s");
+    expect(statLabel({ kind: "lasts", value: "6s" })).toBe("lasts 6s");
+  });
+
   test("a basic attack shows its reach and crits, the Rogue's stab its crits alone", () => {
     expect(basicStats("warrior")).toEqual([{ kind: "damage", value: "150%" }, { kind: "reach", value: "2.0" }, { kind: "crit", value: "5% ×1.5" }, { kind: "speed", value: "1.1s" }]);
     expect(basicStats("archer")).toEqual([{ kind: "damage", value: "115%" }, { kind: "reach", value: "5.5" }, { kind: "crit", value: "7% ×1.5" }, { kind: "speed", value: "1.5s" }]);

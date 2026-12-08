@@ -505,6 +505,24 @@ under it, and under each of those its two **Upgrades**, shown even while
 locked.
 _Avoid_: skill board, talent tree
 
+**Wormhole**:
+What a Mage's Warp leaves where they blinked from: for about two seconds it
+drags the monsters on it toward its middle and hurts them a little each
+pulse. A boss is hurt but never dragged.
+_Avoid_: black hole, vortex, portal (a portal joins two maps)
+
+**Sanctuary**:
+A healing circle a Mage lays on the ground. It stays where it was laid for
+6 seconds and heals whoever stands in it each second. Aimed by the joystick
+alone, never the lock; with the stick at rest it lands on the Mage.
+_Avoid_: heal zone, healing field
+
+**Shield**:
+What a Mage's Guardian Light puts on everyone it reaches: it takes the next
+damage in their place, up to its HP, and is gone after 5 seconds. A new one
+replaces the old; they don't add up. A hit it takes whole shows "Blocked".
+_Avoid_: barrier, guard (a guard, as Iron Wall's, cuts every hit by a share)
+
 **Arrow Rain aim**:
 Where an Archer's Arrow Rain lands. While it's held the joystick aims the
 ring instead of walking: the stick's direction is the bearing and its tilt the

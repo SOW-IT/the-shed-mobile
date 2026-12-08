@@ -9,10 +9,12 @@ import {
   critChanceOf,
   critMultiplierOf,
   dodgeSafeMs,
+  guardianLight,
   healCircle,
   hitStunOf,
   hpMultiplier,
   ironWallOf,
+  isBlinkSkill,
   isChargeSkill,
   isJobSkillId,
   JOB_BASICS,
@@ -22,9 +24,12 @@ import {
   jobDistance,
   jobRadius,
   jobReach,
+  jobSafeMs,
   jobSkillRow,
   legacyGrowthHold,
   rainVolley,
+  sanctuaryCircle,
+  wormhole,
   swingSpeedOf,
   walkMultiplier,
   type CastSkill,
@@ -857,7 +862,11 @@ export type Fighter = {
   charged: CastSkill | null;
   safe: { from: number; until: number } | null;
   wall: { until: number; cut: number } | null;
+  /** Guardian Light's shield: the HP it still soaks up, until it runs out or its time is up. */
+  shield?: { until: number; left: number } | null;
   volley: Volley | null;
+  /** The Sanctuary this Mage laid, while it heals. */
+  haven?: Haven | null;
   /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
   lungedAt: number | null;
   asks: CastAsk[];
@@ -868,7 +877,10 @@ export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
 export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number };
 type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; heldMs?: number; spot?: Spot; at: number };
-export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number };
+/** Pulses on a spot: Arrow Rain's volleys, or (`skill: "warp"`) a wormhole, whose pulses drag `pull` units toward its middle. */
+export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number; skill?: JobSkillId; pull?: number };
+/** A healing circle that stays: heals everyone on it each `every` ms, `ticks` times. */
+export type Haven = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; amount: number; others: number };
 
 export type Push = { x: number; z: number; speed: number; left: number; wait: number };
 
@@ -902,13 +914,14 @@ export type Monster = {
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number }
   | { kind: "miss"; fighter: string; from?: Spot; to?: Spot }
   | { kind: "shot"; fighter: string; skill: CastSkill; from: Spot; to: Spot }
-  | { kind: "hurt"; fighter: string; damage: number }
+  /** `blocked`: how much of the hit a shield took (Guardian Light); `damage` is what got through, 0 when it took it all. */
+  | { kind: "hurt"; fighter: string; damage: number; blocked?: number }
   /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
   | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
@@ -1060,7 +1073,7 @@ const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball",
 const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
 export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "cleave";
-const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || (isJobSkillId(skill) && skill !== "blink" && skill !== "dodge" && skill !== "ironwall");
+const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || (isJobSkillId(skill) && !isBlinkSkill(skill) && skill !== "dodge" && skill !== "ironwall");
 export const castKnockback = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
 export const chargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
 const legacyChargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? chargeNeeds(skill) : PIERCE_CHARGE_MS);
@@ -1086,7 +1099,7 @@ export const stickPushed = (stick: Spot | null): stick is Spot => stick !== null
 export const skillAim = (skill: CastSkill, stick: Spot | null, me: Spot & { heading: number }, locked: Spot | undefined): Spot => {
   if (stickPushed(stick)) return stick;
   if (skill === "dodge") return facing(me.heading + Math.PI / 2);
-  const toLock = locked && skill !== "dash" && skill !== "blink" ? { x: locked.x - me.x, z: locked.z - me.z } : null;
+  const toLock = locked && skill !== "dash" && !isBlinkSkill(skill) ? { x: locked.x - me.x, z: locked.z - me.z } : null;
   if (toLock && Math.hypot(toLock.x, toLock.z) > 1e-6 && Math.hypot(toLock.x, toLock.z) <= LOCK_RANGE) return toLock;
   return facing(me.heading);
 };
@@ -1187,7 +1200,7 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
   const row = jobSkillRow(skill);
   const moveMs = row.moveMs ?? 0;
   const full = jobDistance(skill, level);
-  if (skill === "blink" || skill === "dodge") return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
+  if (isBlinkSkill(skill) || skill === "dodge") return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
   if (AIMED_SHOTS.includes(skill)) {
     const target = rangedTarget(now, from, monsters, jobReach(skill, level));
     const heading = target ? headingTo(from, target, aimed) : aimed;
@@ -1202,6 +1215,18 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
 
 const isSafe = (f: Pick<Fighter, "safe">, at: number) => f.safe !== null && at >= f.safe.from && at < f.safe.until;
 export const wallTaken = (damage: number, wall: Fighter["wall"], now: number) => (wall && now < wall.until ? Math.max(1, Math.round(damage * (1 - wall.cut))) : damage);
+/** How much of a hit the fighter's shield takes; the shield is that much smaller after, and gone at 0 or when its time is up. */
+const shieldTakes = (f: Pick<Fighter, "shield">, damage: number, now: number) => {
+  const shield = f.shield;
+  if (!shield || now >= shield.until || shield.left <= 0) {
+    f.shield = null;
+    return 0;
+  }
+  const blocked = Math.min(shield.left, damage);
+  f.shield = shield.left > blocked ? { ...shield, left: shield.left - blocked } : null;
+  return blocked;
+};
+export const shieldLeft = (f: Pick<Fighter, "shield">, now: number) => (f.shield && now < f.shield.until ? f.shield.left : 0);
 
 export const skillBusy = (f: Pick<Fighter, "cast" | "charging" | "swingAt" | "swingLanded">, now: number) =>
   (f.cast !== null && now < f.cast.at + castLasts(f.cast.skill)) || f.charging !== null || (f.swingAt !== null && !f.swingLanded);
@@ -1248,7 +1273,9 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   charged: null,
   safe: null,
   wall: null,
+  shield: null,
   volley: null,
+  haven: null,
   lungedAt: null,
   asks: [],
 });
@@ -1448,7 +1475,12 @@ export const askCast = (field: Field, id: string, skill: CastSkill, phase: CastP
   const held = heldMs !== undefined && Number.isFinite(heldMs) ? { heldMs } : {};
   // An app from before upgrades presses the skill it knows: that casts the upgrade taken from it.
   const aimed = spot ? { spot } : {};
-  if (f && !f.dead) f.asks = [...f.asks, { skill: castAs(f, skill), phase, aim, steered, ...held, ...aimed, at: field.now }].slice(-CAST_ASKS);
+  if (!f || f.dead) return;
+  const cast = castAs(f, skill);
+  // It holds and lets go of a skill whose upgrade is a single press (Group Heal for Guardian Light): the letting go casts it.
+  const pressOnly = cast !== skill && isChargeSkill(skill) && !isChargeSkill(cast);
+  if (pressOnly && phase !== "release") return;
+  f.asks = [...f.asks, { skill: cast, phase: pressOnly ? "cast" : phase, aim, steered, ...held, ...aimed, at: field.now }].slice(-CAST_ASKS);
 };
 
 export const setSkills = (field: Field, id: string, skills: Learned) => {
@@ -1969,6 +2001,14 @@ const healAround = (field: Field, f: Fighter, at: Spot, circle: { radius: number
   }
 };
 
+const shieldAround = (field: Field, at: Spot, light: { radius: number; shield: number; shieldMs: number }) => {
+  for (const other of Object.values(field.fighters)) {
+    if (other.dead || Math.hypot(other.x - at.x, other.z - at.z) > light.radius) continue;
+    // A new shield replaces what's left of the last one; two don't add up.
+    other.shield = { until: field.now + light.shieldMs, left: Math.max(light.shield, shieldLeft(other, field.now)) };
+  }
+};
+
 const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId, level: number, held: number, events: FieldEvent[]) => {
   const at = field.now;
   const row = jobSkillRow(skill);
@@ -1990,13 +2030,39 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
   const to = motion.push ? { to: pushEnd(from, motion.push, field.map) } : {};
-  if (skill === "blink" && motion.push) {
+  if (isBlinkSkill(skill) && motion.push) {
     const landed = pushEnd(from, motion.push, field.map);
     f.x = landed.x;
     f.z = landed.z;
     f.push = null;
   } else if (motion.push) f.push = motion.push;
   if (skill === "dodge") f.safe = { from: at, until: at + dodgeSafeMs(level) };
+  if (skill === "novastep") {
+    f.safe = { from: at, until: at + jobSafeMs(skill, level) };
+    events.push(castEvent(f, cast, from, { ...to, size: jobRadius(skill, level) }));
+    return true;
+  }
+  if (skill === "warp") {
+    const hole = wormhole(level);
+    f.volley = { ...from, at: at + hole.firstMs, every: hole.everyMs, ticks: hole.ticks, landed: 0, radius: hole.radius, share: hole.share, skill, pull: hole.pull };
+    events.push(castEvent(f, cast, from, { ...to, spot: from, size: hole.radius, lasts: hole.lastsMs }));
+    return true;
+  }
+  if (skill === "sanctuary") {
+    const circle = sanctuaryCircle(level);
+    // A phone that can't aim it (one from before this upgrade, holding Group Heal) lays it where it stands.
+    const spot = aimed ?? from;
+    f.haven = { ...spot, at: at + circle.firstMs, every: circle.everyMs, ticks: circle.ticks, landed: 0, radius: circle.radius, amount: circle.amount, others: circle.others };
+    events.push(castEvent(f, cast, from, { spot, size: circle.radius, lasts: circle.lastsMs }));
+    return true;
+  }
+  if (skill === "guardianlight") {
+    const light = guardianLight(level);
+    events.push(castEvent(f, cast, from, { size: light.radius }));
+    healAround(field, f, from, light, events);
+    shieldAround(field, from, light);
+    return true;
+  }
   if (skill === "ironwall") {
     const wall = ironWallOf(level);
     f.wall = { until: at + wall.ms, cut: wall.cut };
@@ -2129,7 +2195,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     return;
   }
   const seen = seenBy(field, f, ledRewind(f));
-  const hits = skill === "fanofknives" ? ringTargets(field.now, f, seen, jobRadius(skill, cast.level)) : skill === "cleave" ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0) : [];
+  const hits = skill === "fanofknives" || skill === "novastep" ? ringTargets(field.now, f, seen, jobRadius(skill, cast.level)) : skill === "cleave" ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0) : [];
   const share = skill === "cleave" ? (cast.share ?? 0) : jobDamageShare(skill, cast.level);
   const struck: Monster[] = [];
   for (const hit of hits) {
@@ -2141,22 +2207,47 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   followHits(field, f, struck);
 };
 
+/** A drag toward `to`, never past it: what a wormhole's pulse does in place of a knockback. */
+export const pullFor = (to: Spot, from: Spot, distance: number): Push | null => {
+  const gap = Math.hypot(to.x - from.x, to.z - from.z);
+  if (gap <= 1e-6) return null;
+  return { x: (to.x - from.x) / gap, z: (to.z - from.z) / gap, speed: distance / (KNOCK_MS / 1000), left: Math.min(distance, gap), wait: HIT_STOP_MS };
+};
+
 const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const volley = f.volley;
   if (!volley) return;
+  const skill = volley.skill ?? "arrowrain";
   while (volley.landed < volley.ticks && field.now >= volley.at + volley.landed * volley.every - f.lead) {
     const n = volley.landed;
     volley.landed += 1;
     const struck: Monster[] = [];
     for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
-      const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share);
+      const { damage, crit } = weaponHit(f, m, `${skill}:${n}`, volley.share);
       struck.push(m);
-      strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback("arrowrain"), HIT_STOP_MS), events, "arrowrain", crit, undefined, field.now);
+      const pushed = m.push;
+      strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback(skill), HIT_STOP_MS), events, skill, crit, undefined, field.now);
+      if (volley.pull === undefined || m.push === pushed) continue;
+      // The hit pushed it (it wasn't stomping, mid-move or in the air): a wormhole drags it in instead. A boss is never dragged.
+      m.push = isBossKind(m.kind) ? pushed : pullFor(volley, m, volley.pull);
+      const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+      if (landed?.kind === "hit" && !isBossKind(m.kind)) landed.pull = { x: volley.x, z: volley.z };
     }
     if (f.lockedOn === null) followHits(field, f, struck);
   }
   if (volley.landed >= volley.ticks) f.volley = null;
+};
+
+/** Sanctuary's heals: everyone standing on the circle, each time it comes due. */
+const shelter = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const haven = f.haven;
+  if (!haven) return;
+  while (haven.landed < haven.ticks && field.now >= haven.at + haven.landed * haven.every) {
+    haven.landed += 1;
+    healAround(field, f, haven, haven, events);
+  }
+  if (haven.landed >= haven.ticks) f.haven = null;
 };
 
 const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
@@ -2173,6 +2264,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     }
   }
   rain(field, f, events);
+  shelter(field, f, events);
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
     f.cast = null;
     if (f.swingAt === null) releaseFacingHold(f);
@@ -2273,7 +2365,9 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.charged = null;
   f.safe = null;
   f.wall = null;
+  f.shield = null;
   f.volley = null;
+  f.haven = null;
   f.asks = [];
   const after = deathPenalty(f);
   f.exp = after.exp;
@@ -2282,7 +2376,9 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
 };
 
 const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading) => {
-  const damage = wallTaken(rolled, f.wall, field.now);
+  const walled = wallTaken(rolled, f.wall, field.now);
+  const blocked = shieldTakes(f, walled, field.now);
+  const damage = walled - blocked;
   f.hp = Math.max(0, f.hp - damage);
   f.guardUntil = field.now + BUMP_GUARD_MS;
   f.hurtAt = field.now;
@@ -2290,7 +2386,7 @@ const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockbac
   f.input.walkTo = null;
   f.push = knockFor(knockFrom, f, fallback, knockback);
   if (f.portalSince !== null) f.portalSince = field.now;
-  events.push({ kind: "hurt", fighter: f.id, damage });
+  events.push({ kind: "hurt", fighter: f.id, damage, ...(blocked > 0 ? { blocked } : {}) });
   if (f.hp <= 0) die(field, f, events);
 };
 
@@ -2643,6 +2739,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       // A knockback already under way finishes; nothing new starts.
       if (f.push) moveFighter(f, dt, field.map);
       rain(field, f, events);
+      shelter(field, f, events);
       continue;
     }
     moveFighter(f, dt, field.map);

@@ -13,6 +13,7 @@ import { lungeAimLength, pierceAimLength, thrustPose } from "./thrust";
 import { BLINK_MS } from "./artClock";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
+import { ShieldBubble } from "./MageFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
@@ -41,6 +42,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.charged === b.fighter.charged &&
   a.fighter.chargedRank === b.fighter.chargedRank &&
   a.fighter.wallUntil === b.fighter.wallUntil &&
+  a.fighter.shieldUntil === b.fighter.shieldUntil &&
   a.rank === b.rank &&
   a.aim === b.aim &&
   a.bare === b.bare &&
@@ -95,6 +97,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const chargeFull = isJobSkillId(charged) ? (jobSkillRow(charged).fullMs ?? PIERCE_CHARGE_MS) : PIERCE_CHARGE_MS;
   const heldFor = charging === null ? 0 : now - charging;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
+  const shielded = fighter.shieldUntil !== undefined && now < fighter.shieldUntil && !fighter.dead ? fighter.shieldUntil - now : null;
   const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
   const previewHeading = aim ?? fighter.heading;
   const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
@@ -113,6 +116,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} length={pierceAimLength(heldFor)} /> : null}
       {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds("twinstab"), jobDistance("twinstab", rank), jobDistance("twinstab", rank))} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
+      {shielded !== null ? <ShieldBubble cam={cam} at={HERE} now={now} left={shielded} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>

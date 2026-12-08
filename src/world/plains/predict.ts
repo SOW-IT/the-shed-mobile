@@ -1,5 +1,5 @@
 import { inBounds, maxHp, moveToward, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
-import { dodgeSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isJobSkillId, jobSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 
@@ -144,7 +144,8 @@ export const nextAttackFacing = (
   return { held: null, heading: fallback };
 };
 
-export const safeAfterCast = (skill: CastSkill, level: number, now: number, safeUntil: number) => (skill === "dodge" ? now + dodgeSafeMs(level) : safeUntil);
+/** Dodge and Nova Step: nothing touches you for a moment after the press. */
+export const safeAfterCast = (skill: CastSkill, level: number, now: number, safeUntil: number) => (isJobSkillId(skill) && jobSafeMs(skill, level) > 0 ? now + jobSafeMs(skill, level) : safeUntil);
 
 export const safeAfterRelease = (skill: CastSkill, heldMs: number, now: number, safeUntil: number) => (skill === "pierce" ? Math.max(safeUntil, now + pierceSafeMs(heldMs)) : safeUntil);
 

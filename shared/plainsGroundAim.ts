@@ -2,10 +2,11 @@ import { isJobSkillId, jobReach, type CastSkill } from "./plainsJobs";
 
 type Spot = { x: number; z: number };
 
-type GroundAimSpec = { reach: number; lockWins: boolean };
+/** `rest`: where it lands with the stick at rest: straight ahead at full reach (Arrow Rain), or on you (Sanctuary). */
+type GroundAimSpec = { reach: number; lockWins: boolean; rest: "ahead" | "here" };
 export type GroundAimSource = "stick" | "default";
 
-const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean }>> = { arrowrain: { lockWins: true } };
+const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean; rest: "ahead" | "here" }>> = { arrowrain: { lockWins: true, rest: "ahead" }, sanctuary: { lockWins: false, rest: "here" } };
 
 export const GROUND_AIM_NEAR = 1;
 export const GROUND_AIM_DEAD_ZONE = 0.15;
@@ -14,7 +15,7 @@ export const isGroundAimed = (skill: CastSkill) => GROUND_AIMED[skill] !== undef
 
 export const groundAimOf = (skill: CastSkill, level: number): GroundAimSpec | null => {
   const aimed = GROUND_AIMED[skill];
-  return aimed && isJobSkillId(skill) ? { reach: jobReach(skill, level), lockWins: aimed.lockWins } : null;
+  return aimed && isJobSkillId(skill) ? { reach: jobReach(skill, level), lockWins: aimed.lockWins, rest: aimed.rest } : null;
 };
 
 export const tiltDistance = (tilt: number, reach: number) => {
@@ -28,9 +29,10 @@ export const withinReach = (offset: Spot, reach: number): Spot => {
   return length > reach ? { x: (offset.x / length) * reach, z: (offset.z / length) * reach } : { x: offset.x, z: offset.z };
 };
 
-export const stickGroundAim = (stick: Spot | null, heading: number, reach: number): { offset: Spot; source: GroundAimSource } => {
-  if (!stick) return { offset: { x: Math.sin(heading) * reach, z: Math.cos(heading) * reach }, source: "default" };
+export const stickGroundAim = (stick: Spot | null, heading: number, reach: number, rest: "ahead" | "here" = "ahead"): { offset: Spot; source: GroundAimSource } => {
+  if (!stick) return { offset: rest === "here" ? { x: 0, z: 0 } : { x: Math.sin(heading) * reach, z: Math.cos(heading) * reach }, source: "default" };
   const tilt = Math.hypot(stick.x, stick.z);
+  if (rest === "here" && tilt <= GROUND_AIM_DEAD_ZONE) return { offset: { x: 0, z: 0 }, source: "default" };
   const distance = tiltDistance(Math.min(1, tilt), reach);
   const bearing = tilt > 1e-6 ? { x: stick.x / tilt, z: stick.z / tilt } : { x: Math.sin(heading), z: Math.cos(heading) };
   return { offset: { x: bearing.x * distance, z: bearing.z * distance }, source: "stick" };
