@@ -41,7 +41,7 @@ import { blendIn, headFor, rebaseLocalWalk, type LocalWalk } from "./blend";
 import { nextClockOffset, type ClockOffset } from "./clockSync";
 import { restingGait, type Gait } from "./gait";
 import { canRecover, keepWalkOnRejoin, shouldAdoptServerWalk } from "./resumeRecovery";
-import { retryTripIn, walkAfterTrip } from "./trip";
+import { retryTripIn, tripStanding, walkAfterTrip } from "./trip";
 import { isAppActive, subscribeForeground } from "./useForeground";
 import type { Id } from "../../convex/_generated/dataModel";
 
@@ -244,6 +244,7 @@ export const useWorld = (
   const [sitRefused, setSitRefused] = useState<{ text: string; at: number } | null>(null);
   const travelling = useRef(false);
   const trip = useRef(0);
+  const abandonedTrip = useRef<number | null>(null);
   const arrivedWalkAt = useRef<number | null>(null);
   // Every action shows at once on this phone (optimistic updates, below),
   // before the server answers.
@@ -836,6 +837,8 @@ export const useWorld = (
       if (travelling.current) return "You're already on your way.";
       travelling.current = true;
       trip.current += 1;
+      const thisTrip = trip.current;
+      const standing = () => tripStanding(thisTrip, trip.current, abandonedTrip.current);
       pending.current = null;
       predicting.current = false;
       holding.current = false;
@@ -849,13 +852,14 @@ export const useWorld = (
         for (;;) {
           const sentAt = Date.now();
           const reply = await travelM({ to, ...(invite ? { invite } : {}), ...(door ? { door } : {}), ...(teleport ? { teleport: true } : {}) });
-          if (sentIn !== visit.current) return null;
+          if (sentIn !== visit.current || standing() === "superseded") return null;
           heard(reply.serverNow, sentAt);
           if (!reply.ok) {
+            if (standing() === "abandoned") return null;
             const wait = retryTripIn(reply.retryInMs, Date.now() - firstAsked);
             if (wait === null) return turnedAwayText(reply);
             await new Promise((resolve) => setTimeout(resolve, wait));
-            if (sentIn !== visit.current) return null;
+            if (sentIn !== visit.current || standing() !== "current") return null;
             continue;
           }
           spendAct();
@@ -879,15 +883,21 @@ export const useWorld = (
           return null;
         }
       } catch (e) {
-        if (sentIn !== visit.current) return null;
+        if (sentIn !== visit.current || standing() !== "current") return null;
         if (leftGarden(e)) recover(session.memberId);
         return e instanceof ConvexError ? String(e.data) : "Couldn't get there.";
       } finally {
-        travelling.current = false;
+        if (standing() === "current") travelling.current = false;
       }
     },
     [session, travelM, heard, recover, spendAct]
   );
+
+  const abandonTrip = useCallback(() => {
+    if (!travelling.current) return;
+    abandonedTrip.current = trip.current;
+    travelling.current = false;
+  }, []);
 
   const typing = useCallback(
     (on: boolean) => {
@@ -1164,6 +1174,7 @@ export const useWorld = (
     answerKnock,
     ping: pingMs,
     travel,
+    abandonTrip,
     roomId: session?.roomId ?? null,
     memberId: session?.memberId ?? null,
     sitRefused,

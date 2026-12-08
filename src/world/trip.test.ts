@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { BUCKETS } from "../../shared/world";
-import { arrivedAt, FADE_OUT_MS, retryTripIn, sceneFor, TRIP_GIVE_UP_MS, TRIP_RETRY_WITHIN_MS, walkAfterTrip, type Here } from "./trip";
+import { arrivedAt, FADE_OUT_MS, retryTripIn, sceneFor, TRIP_GIVE_UP_MS, TRIP_RETRY_WITHIN_MS, tripStanding, walkAfterTrip, type Here } from "./trip";
 
 const here = (over: Partial<Here> = {}): Here => ({ place: "garden", status: "in", hasMe: true, homeLoading: false, plainsReady: false, ...over });
 
@@ -44,5 +44,13 @@ describe("a trip between areas", () => {
     expect(walkAfterTrip({ startedAt: 2500 }, 2000)).toEqual({ startedAt: 2500 });
     expect(walkAfterTrip(old, null)).toBe(old);
     expect(walkAfterTrip(null, 2000)).toBeNull();
+  });
+
+  test("a trip the screen gave up on can still land, but never over a newer trip", () => {
+    expect(tripStanding(3, 3, null)).toBe("current");
+    expect(tripStanding(3, 3, 2)).toBe("current");
+    expect(tripStanding(3, 3, 3)).toBe("abandoned");
+    expect(tripStanding(3, 4, 3)).toBe("superseded");
+    expect(tripStanding(3, 4, null)).toBe("superseded");
   });
 });

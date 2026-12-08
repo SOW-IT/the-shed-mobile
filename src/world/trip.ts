@@ -20,3 +20,5 @@ export const arrivedAt = (to: Place, here: Here) =>
   here.place === to && (isPlainsMap(to) ? here.plainsReady : here.status === "error" || (here.status === "in" && here.hasMe && !here.homeLoading));
 
 export const walkAfterTrip = <T extends { startedAt: number }>(walk: T | null, arrivedAt: number | null): T | null => (walk && (arrivedAt === null || walk.startedAt >= arrivedAt) ? walk : null);
+export const tripStanding = (thisTrip: number, latestTrip: number, abandonedTrip: number | null): "current" | "abandoned" | "superseded" =>
+  thisTrip !== latestTrip ? "superseded" : abandonedTrip === thisTrip ? "abandoned" : "current";

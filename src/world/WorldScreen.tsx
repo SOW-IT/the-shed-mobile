@@ -954,6 +954,7 @@ export const WorldScreen = ({
     const giveUp = setTimeout(() => {
       settled = true;
       tripping.current = false;
+      live.current.world.abandonTrip();
       lighten();
       setNote("Couldn't get there. Check your connection and try again.");
       onFailed?.();
@@ -1163,6 +1164,13 @@ export const WorldScreen = ({
     onStay();
     goRef.current(backTarget, undefined, undefined, backDoor);
   }, [backTarget, backDoor, onStay]);
+  const stuckBetween = sceneFor(world.place, inPlains && me !== undefined) === "between";
+  const backFromBetween = stuckBetween && backToPlace?.kind === "ask";
+  useEffect(() => {
+    if (!backFromBetween) return;
+    onStay();
+    goRef.current(WORLD_PLACE);
+  }, [backFromBetween, onStay]);
   const myWalkStart = me?.walk?.startedAt ?? null;
   const myArrival = me?.walk ? posAt(me.walk, me.walk.startedAt).arrivesAt : null;
   useEffect(() => {
@@ -2188,6 +2196,15 @@ export const WorldScreen = ({
   if (scene === "between") return (
       <View style={[styles.fill, styles.between]} testID="world-between">
         <Text style={styles.betweenText}>Joining the field…</Text>
+        <Pressable
+          onPress={() => go(WORLD_PLACE)}
+          accessibilityRole="button"
+          testID="world-between-leave"
+          hitSlop={6}
+          style={({ pressed }) => [styles.betweenLeave, pressed && styles.pressed]}
+        >
+          <Text style={styles.betweenLeaveText}>Back to the Garden</Text>
+        </Pressable>
         {note ? (
           <View style={[styles.noteOver, { top: insets.top + 8 }]} pointerEvents="none">
             <Text style={styles.note} accessibilityLiveRegion={NOTE_LIVE_REGION}>
@@ -2659,6 +2676,8 @@ const styles = StyleSheet.create({
   veil: { backgroundColor: garden.ink },
   between: { backgroundColor: garden.ink, alignItems: "center", justifyContent: "center" },
   betweenText: { color: hud.cream, fontFamily: fonts.displaySemi, fontSize: 15 },
+  betweenLeave: { marginTop: 18, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: hud.cream },
+  betweenLeaveText: { color: hud.forest, fontFamily: fonts.displaySemi, fontSize: 14 },
   pressed: { opacity: 0.75 },
   badge: {
     position: "absolute",
