@@ -8,7 +8,13 @@ const HOLD_MAX_MS = 150;
 
 export type Unlanded = { sword: boolean; cast: CastSkill | null };
 
-const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "rush"];
+const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "rush", "stunningcharge", "trample"];
+
+/**
+ * Whether your hit with `skill` lands where your lunge ends, so it waits to show until you get there. Trample's don't:
+ * the room hits each monster as you reach it along the run, so each shows as it comes (CodeRabbit on #867).
+ */
+export const landsAtLungeEnd = (skill: CastSkill | undefined) => skill !== undefined && skill !== "trample" && LUNGES.includes(skill);
 
 export const firstHitMs = (skill: CastSkill): number | null => {
   if (skill === "heavy") return HEAVY_HIT_MS;

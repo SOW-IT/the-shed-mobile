@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FieldEvent } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
-import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, LEAD_MARGIN_MS, leadFor, leadOf, leadTrip, splitEarly, splitLandings } from "./earlyHits";
+import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, LEAD_MARGIN_MS, leadFor, leadOf, leadTrip, splitEarly, splitLandings } from "./earlyHits";
 
 const hit = (monster: number, by = "me", skill?: "heavy" | "pierce" | "fanofknives" | "cleave"): FieldEvent => ({ kind: "hit", monster, by, damage: 7, x: 0, z: 1, at: 1000, ...(skill ? { skill } : {}) });
 const kill = (monster: number): FieldEvent => ({ kind: "kill", monster, monsterKind: "green-snail", x: 0, z: 1, exp: { me: 2 } });
@@ -234,6 +234,11 @@ describe("which hits flash their snail", () => {
   test("someone else's held arrow flashes its snail when it lands", () => {
     expect(flashedBy([hit(2, "them"), hit(1)], "me", true)).toEqual([2, 1]);
   });
+});
+
+test("your lunges' hits wait for the lunge's end, but Trample's show as the run reaches each monster (CodeRabbit on #867)", () => {
+  expect((["pierce", "twinstab", "triplestab", "rush", "stunningcharge"] as const).map(landsAtLungeEnd)).toEqual([true, true, true, true, true]);
+  expect([landsAtLungeEnd("trample"), landsAtLungeEnd("cleave"), landsAtLungeEnd(undefined)]).toEqual([false, false, false]);
 });
 
 describe("a frame that lets held hits go", () => {

@@ -1613,6 +1613,26 @@ test("a late report of a bump during Pierce's lunge does no damage either, thoug
   expect(lateReport(true)).toEqual([]);
 });
 
+test("a late report of a bump during Trample's run does no damage, even once its cast is over, though the same report outside one does (CodeRabbit on #867)", () => {
+  const lateReport = (trampled: boolean) => {
+    const field = newField("plains1", T0, 7);
+    addFighter(field, newFighter("me", { level: 1, exp: 0 }, { x: 0, z: 0 }, T0));
+    const me = field.fighters.me;
+    me.reportsTouch = true;
+    const snail = only(field, { x: 0, z: 0.3 }, { hp: 999 });
+    // A run longer than its cast's 500 ms, so every moment the report could mean falls in it.
+    const trampleRun = { at: field.now, moveMs: 700, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, heading: 0, level: 1, hit: [snail.id], done: true };
+    Object.assign(me, { hp: 50, guardUntil: field.now + 10_000, push: null, trample: trampled ? trampleRun : null });
+    // The cast is over (Trample's lasts 500 ms) when the report comes, for a bump during the run.
+    run(field, 560);
+    expect(me.cast).toBeNull();
+    Object.assign(me, { x: 5, z: 5, guardUntil: field.now, reported: snail.id, rewind: 0 });
+    return ofKind(run(field, STEP_MS), "hurt");
+  };
+  expect(lateReport(false).length).toBeGreaterThan(0);
+  expect(lateReport(true)).toEqual([]);
+});
+
 describe("locked facing holds through the swing after a kill", () => {
   test("a locked sword swing keeps facing where the dead monster was while stick is held the other way, then turns and walks once the swing ends", () => {
     const field = newField("plains1", T0, 7);

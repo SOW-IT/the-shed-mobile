@@ -1,6 +1,6 @@
 import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs, ultimateHaste } from "../../../shared/plains";
 import { GALE, RAGE, type UltimateId } from "../../../shared/plainsUltimates";
-import { chargeGrowth, isJobSkillId, isLungeStab, isRollSkill, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { chargeGrowth, isHeldSwing, isJobSkillId, isLungeStab, isRollSkill, isRushSkill, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -169,7 +169,7 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
   if (!isJobSkillId(skill) || age >= castLasts(skill)) return null;
   const row = jobSkillRow(skill);
   const hits = row.hitsAtMs ?? [];
-  if (skill === "cleave") return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
+  if (isHeldSwing(skill)) return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
   if (skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
   if (isRollSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
   if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
@@ -180,7 +180,7 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
   }
   // Backstab's one stab from behind, and Dagger Volley's throw: a thrust at the hit.
   if (skill === "backstab" || skill === "daggervolley") return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, hits, () => stabKeys(row.lastsMs, hits))) };
-  if (skill === "rush") return { kind: "pose", pose: keyed(age, keysOf("rush", row.lastsMs, [Math.round(moveMs)], () => rushKeys(row.lastsMs, Math.round(moveMs)))) };
+  if (isRushSkill(skill)) return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, [Math.round(moveMs)], () => rushKeys(row.lastsMs, Math.round(moveMs)))) };
   return null;
 };
 

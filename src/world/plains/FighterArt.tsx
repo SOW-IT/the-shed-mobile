@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
-import { cleaveArea, healCircle, isJobSkillId, isLungeStab, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
+import { healCircle, heldSwing, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -15,6 +15,7 @@ import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { ShieldBubble } from "./MageFx";
 import { PrimedGlow } from "./RogueFx";
+import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
@@ -44,6 +45,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.charged === b.fighter.charged &&
   a.fighter.chargedRank === b.fighter.chargedRank &&
   a.fighter.wallUntil === b.fighter.wallUntil &&
+  a.fighter.steady === b.fighter.steady &&
   a.fighter.shieldUntil === b.fighter.shieldUntil &&
   a.fighter.primedUntil === b.fighter.primedUntil &&
   a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
@@ -113,16 +115,18 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const squash = stomp ? stompSquash(stomp.age, stomp.hitMs) : 0;
   const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : squash > 0 ? [{ scaleX: 1 + STOMP_WIDEN * squash }, { scaleY: 1 - STOMP_SQUASH * squash }] : NO_TRANSFORM;
   const hpLeft = !bare && name ? fighterHpShare(fighter) : null;
-  const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
+  const rushing = !fighter.dead && fighter.cast !== undefined && fighter.cast !== null && isRushSkill(fighter.cast.skill) ? fighter.cast : null;
+  const rush = rushing && now < rushing.at + castLasts(rushing.skill) ? (now - rushing.at) / castLasts(rushing.skill) : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6) * (ultimate === "shadowveil" ? VEIL_FADE : 1), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
       {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
       {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
-      {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={cleaveArea(rank, heldFor).reach} /> : null}
+      {charging !== null && (charged === "cleave" || charged === "crushingblow") ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={heldSwing(charged, rank, heldFor).reach} /> : null}
+      {charging !== null && charged === "whirlwind" ? <WhirlCharge cam={cam} at={HERE} reach={heldSwing(charged, rank, heldFor).reach} /> : null}
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
       {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} length={pierceAimLength(heldFor)} /> : null}
       {!name && charging !== null && isLungeStab(charged) ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds(charged), jobDistance(charged, rank), jobDistance(charged, rank))} /> : null}
-      {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
+      {walled ? fighter.steady ? <FortressGlow cam={cam} at={HERE} now={now} /> : <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {shielded !== null ? <ShieldBubble cam={cam} at={HERE} now={now} left={shielded} /> : null}
       {ultimate === "rage" ? <RageAura cam={cam} now={now} behind /> : null}
       {ultimate === "shadowveil" ? <VeilSmoke cam={cam} now={now} age={now - (fighter.ultimate?.at ?? now)} /> : null}
