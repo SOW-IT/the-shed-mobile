@@ -106,7 +106,7 @@ import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
 import { ClassNotice } from "./plains/ClassNotice";
 import { classNoticeDue } from "@shared/plainsClassNotice";
-import { classNpcMark, jobOf, jobPointsLeft, classLearnedOf } from "@shared/plainsJobs";
+import { classNpcMark, jobOf, jobSkillsWaiting, classLearnedOf } from "@shared/plainsJobs";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -405,7 +405,7 @@ export const WorldScreen = ({
   const skillsWaiting = !fieldsProgress
     ? 0
     : fieldsJob
-      ? jobPointsLeft(settledProgress(fieldsProgress).level, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob))
+      ? jobSkillsWaiting(settledProgress(fieldsProgress).level, fieldsJob, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob))
       : allMaxed(fieldsLearned)
         ? 0
         : pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned);

@@ -244,17 +244,19 @@ fields or the Garden.
 _Avoid_: travel (in copy)
 
 **Level**:
-How far a person has come in the fields, from 1 to 30. The EXP to the next
+How far a person has come in the fields, from 1 to 50 (30 until 8 Dec 2026). The EXP to the next
 level (the bar) is 92 at level 1 and grows 1.29 times a level, and 1.71 times
 on the first level of a new map (3, 6 and 9), to 2,130 at level 10; then 1.12
-times a level. Hunting on the right map, each level takes a bit longer than
-the last, except level 20, about 10% quicker than 19 because of its new class
+times a level to 176,963 at level 49. Hunting on the right map, each level takes a bit longer than
+the last, except level 20, about 6% quicker than 19 because of its new class
 weapon (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
 Never an area.
 
 **Monster level**:
-The level shown over a monster. Monsters above your level take less damage
-from you and hit you harder. A monster's EXP comes from its level alone
+The level shown over a monster. Monsters above your level take 5% less damage
+from you for each level they are above you (never under 40%) and hit you 8%
+harder a level (`dealtMultiplier`, `takenMultiplier`; 10% and 15%, floor 20%,
+until 8 Dec 2026). Being above a monster gives no bonus. A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above. Your own level never changes it. Your hits knock a monster

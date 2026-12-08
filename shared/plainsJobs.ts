@@ -375,6 +375,7 @@ export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: L
   const state = upgradeState(learned, id);
   return state === null || state === "open" || state === "taken";
 };
+export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? jobPointsLeft(level, learned) : 0);
 export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
 /** The class skills in the order learned, each with the upgrade taken from it in its place. */
