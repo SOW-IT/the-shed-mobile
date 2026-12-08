@@ -691,7 +691,7 @@ _Status:_ ✅ **Yes, plus** (round 6): "yes, snails can rarely drop a sword". Th
 
 ---
 
-❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 4 and body armour 1 / 2 / 4 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 6-8. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind. **5 Dec 2026** (Daniel: "where's the armour for higher lvls?"): three more tiers carry the curve on to the level cap (30), spaced to match the class weapons, sold on Wilfred's Armour tab. Mithril (Lv. 15): helmet 5 defence for 50 coins, plate 8 for 65. Gilded (Lv. 20): helmet 6 for 70, plate 10 for 90. Runed (Lv. 30): helmet 7 for 100, plate 12 for 130. Each has its own tier colour on the fighter (pale blue mithril, gold gilded, violet runed). No class armour yet. Older apps don't know these ids, so they draw no armour for them (`gearSeen`), while the room still applies the defence.
+❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 5 and body armour 2 / 3 / 5 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 5-7. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind. **5 Dec 2026** (Daniel: "where's the armour for higher lvls?"): three more tiers carry the curve on to the level cap (30), spaced to match the class weapons, sold on Wilfred's Armour tab. Mithril (Lv. 15): helmet 7 defence for 50 coins, plate 9 for 65. Gilded (Lv. 20): helmet 9 for 70, plate 11 for 90. Runed (Lv. 30): helmet 11 for 100, plate 13 for 130. Each has its own tier colour on the fighter (pale blue mithril, gold gilded, violet runed). No class armour yet. Older apps don't know these ids, so they draw no armour for them (`gearSeen`), while the room still applies the defence. **8 Dec 2026** (Daniel: "update armour to not just increase 1 or 2, but a bit more as mobs deal more damage"): Defence follows the monsters' damage, so a full set cuts a steady share of an on-level monster's average touch: 33% at Lv. 1 and 39% to 42% from Lv. 3 to 30 (the Lv. 30 set against the Lv. 26 bull), where it was 31% to 38% and fell behind as monsters grew. Set totals 3 / 5 / 8 / 11 / 16 / 20 / 24 (was 2 / 4 / 7 / 10 / 13 / 16 / 19). Was helmet 1 / 2 / 3 / 4 / 5 / 6 / 7 and body 1 / 2 / 4 / 6 / 8 / 10 / 12. No set brings a move (throw, lunge, dive, charge, stomp) down to 1 at its own level: the closest is the Runed set against the monkey's throw, 30 down to 6.
 
 ➡️ Yes, tuned on staging.
 
@@ -786,10 +786,10 @@ Build from this; the statuses above say why.
 
 | Lv. | Sword (damage, price) | Helmet (Defence, price) | Body armour (Defence, price) |
 | --- | --- | --- | --- |
-| 1 | Starter sword, 6-9, free | Leather cap, 1, 10 | Padded tunic, 1, 15 |
-| 3 | Bronze sword, 9-12, 20 | Bronze helmet, 2, 15 | Bronze mail, 2, 20 |
-| 6 | Iron sword, 13-17, 40 | Iron helmet, 3, 25 | Iron mail, 4, 30 |
-| 9 | Steel sword, 18-23, 60 | Steel helmet, 4, 35 | Steel plate, 6, 45 |
+| 1 | Starter sword, 6-9, free | Leather cap, 1, 10 | Padded tunic, 2, 15 |
+| 3 | Bronze sword, 9-12, 20 | Bronze helmet, 2, 15 | Bronze mail, 3, 20 |
+| 6 | Iron sword, 13-17, 40 | Iron helmet, 3, 25 | Iron mail, 5, 30 |
+| 9 | Steel sword, 18-23, 60 | Steel helmet, 5, 35 | Steel plate, 6, 45 |
 
 - **Stats**: sword damage plus 1 a level, as now. Every sword swings in 0.8 s with reach 1.5. Defence comes off each hit taken, never below 1.
 - **Buying and equipping**: buy anything any time; Equip only at the piece's level ("Lv. 6 to equip"). The Starter sword is always owned, can't be sold, and the sword slot is never empty; helmet and body armour may be empty. Gear is changed from the Bag anywhere except inside a map, and is never lost.
@@ -1638,6 +1638,15 @@ Daniel, 7 Dec: "make quests not give as much coins as it is now" (a third), and 
 
 - **Coins**: every quest in `QUESTS` pays a third of what it did, rounded, at least 1. The Plains 1: 1, 3, 6. The Forest 1: 7, 8, 10. The Beach 1: 8, 10, 12; The Beach 2: 10, 12, 13. The Highlands 1: 12, 13, 15; 2: 13, 15, 17; 3: 15, 17, 18. Each follow-up still pays more than the quest before it. The class quest (`CLASS_QUEST_COINS`, 25) is unchanged.
 - **EXP** (`questBarShare`): a first quest pays `20% + 40% / (1 + (L - 1) / 6)` of the bar at the map's middle level L: 60% at Lv. 1, 50% at Lv. 3, about 38% at Lv. 8, 30% at Lv. 19, 28% at Lv. 25 and 22% at Lv. 100, never under 20%. It replaces 30% to Lv. 10 easing to 20% at Lv. 25. Follow-ups still pay 20% more each. First quests: The Plains 1 65 (was 36), The Forest 1 767 (639), The Forest 2 997 (838), The Highlands 1 1,772 (1,418), 2 2,397 (1,826), 3 3,265 (2,332). Snail trouble now levels a Lv. 1 player on its own.
+
+## The Bag count moves on each pickup (8 Dec 2026, `fix/plains-bag-count-live`)
+
+Daniel, 8 Dec: "the bag number doesn't increase when the spoil/equipment is picked up straight away, but it takes a while or going out and in for it to increase on the bottom left, fix it".
+
+- **Why it lagged**: the HUD's Bag count was the room's `bag`, the spoils Convex had saved. A spoil waits for the next batched save (up to a minute), so the number moved then, or on the next welcome. Gear was never in it.
+- **The count is now spoils plus gear you own** (the Starter sword left out, so a new player shows 0). Convex returns the profile's `gear` from `joinFor`, `admitFor` and each milestone save beside `spoils` (no new reads or writes: it is the row those already read), and the room counts both (`bagCount` in `shared/plainsRoom.ts`) for the welcome and each `saved`.
+- **The phone adds what the room has given you but not saved yet**: the same unsaved tally the Bag card uses (`unsavedLoot.ts`), kept beside `bag` in the draw loop so both change in the same frame. A `saved` brings the new saved count and takes that batch's drops off the tally in one message, so a pickup counts once (`bagShown`). A refused save takes its drops back off. The tally clears on each welcome (a portal trip, a rejoin, an app restart), whose count already includes everything saved.
+- **Older apps** show the room's count, which now includes gear, with no live part. An older room (before this worker deploys) counts spoils only.
 
 ## Twin Claw hits harder, level with the Archer (8 Dec 2026, `feat/plains-twin-claw-damage`)
 
