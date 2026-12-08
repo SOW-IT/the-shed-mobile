@@ -120,7 +120,8 @@ _Avoid_: garden (that's the shared place), farm (alone, in copy)
 
 **Bag**:
 Where someone's seeds, feed and harvest are kept, and, on its Fields tab,
-their spoils, potions and gear.
+their spoils, potions and gear. In a map, the Bag button's count is their
+spoils and gear (not the Starter sword), drops not saved yet included.
 _Avoid_: inventory
 
 **Shop**:
@@ -271,6 +272,7 @@ Each monster has its own small chance of leaving one. It goes into the Bag
 of whoever did the most damage, and of each of their party members on the
 same copy of the map. Wilfred buys each spoil for 2 SOW coins:
 the Green, Blue and Red snail shells and the stump's Tree branch.
+Rarer than a spoil, a kill can also drop a piece of **Gear** (see Gear).
 _Avoid_: loot, drop (in copy)
 
 **Party**:
@@ -285,7 +287,13 @@ _Avoid_: group, team (in copy)
 **Gear**:
 The weapons and armour someone owns for the fields: a sword, a helmet and
 body armour. Bought from Wilfred Teh for SOW coins, kept in the Bag, never
-lost.
+lost. A monster kill also drops a piece 1 time in 200 (the Giant Snail instead
+drops a Steel helmet or Steel plate 1 time in 10): one of Wilfred's pieces within 3 levels of the monster's
+level (the nearest level when none is that close), with weapons only for the
+killer's class (a beginner's are the Bronze, Iron and Steel swords). It goes
+to whoever landed the killing hit, and to each of their party members on the
+same copy of the map, each a piece for their own class. It flies to the Bag
+with "Dropped: Steel helmet" across the top.
 _Avoid_: equipment, items (in copy)
 
 **Equip** / **Equipped**:

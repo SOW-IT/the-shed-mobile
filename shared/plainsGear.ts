@@ -27,17 +27,17 @@ export const GEAR = {
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
-  "steel-helmet": { slot: "helmet", name: "Steel helmet", level: 9, price: 35, tier: 3, defence: 4 },
-  "mithril-helmet": { slot: "helmet", name: "Mithril helmet", level: 15, price: 50, tier: 4, defence: 5 },
-  "gilded-helmet": { slot: "helmet", name: "Gilded helmet", level: 20, price: 70, tier: 5, defence: 6 },
-  "runed-helmet": { slot: "helmet", name: "Runed helmet", level: 30, price: 100, tier: 6, defence: 7 },
-  "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 1 },
-  "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 2 },
-  "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 4 },
+  "steel-helmet": { slot: "helmet", name: "Steel helmet", level: 9, price: 35, tier: 3, defence: 5 },
+  "mithril-helmet": { slot: "helmet", name: "Mithril helmet", level: 15, price: 50, tier: 4, defence: 7 },
+  "gilded-helmet": { slot: "helmet", name: "Gilded helmet", level: 20, price: 70, tier: 5, defence: 9 },
+  "runed-helmet": { slot: "helmet", name: "Runed helmet", level: 30, price: 100, tier: 6, defence: 11 },
+  "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 2 },
+  "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 3 },
+  "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 5 },
   "steel-plate": { slot: "body", name: "Steel plate", level: 9, price: 45, tier: 3, defence: 6 },
-  "mithril-plate": { slot: "body", name: "Mithril plate", level: 15, price: 65, tier: 4, defence: 8 },
-  "gilded-plate": { slot: "body", name: "Gilded plate", level: 20, price: 90, tier: 5, defence: 10 },
-  "runed-plate": { slot: "body", name: "Runed plate", level: 30, price: 130, tier: 6, defence: 12 },
+  "mithril-plate": { slot: "body", name: "Mithril plate", level: 15, price: 65, tier: 4, defence: 9 },
+  "gilded-plate": { slot: "body", name: "Gilded plate", level: 20, price: 90, tier: 5, defence: 11 },
+  "runed-plate": { slot: "body", name: "Runed plate", level: 30, price: 130, tier: 6, defence: 13 },
 } as const satisfies Record<string, GearSpec>;
 
 export type GearId = keyof typeof GEAR;
@@ -151,4 +151,26 @@ const strength = (id: GearId | null) => {
 export const compareToWorn = (id: GearId, worn: Equipped): "up" | "down" | "same" => {
   const diff = strength(id) - strength(worn[GEAR[id].slot]);
   return diff > 0 ? "up" : diff < 0 ? "down" : "same";
+};
+
+export const GEAR_DROP_CHANCE = 1 / 200;
+const GEAR_DROP_WINDOW = 3;
+
+const droppable = (id: GearId, job: Job | undefined) => {
+  const spec: GearSpec = GEAR[id];
+  if (spec.price === 0) return false;
+  return spec.slot !== "sword" || spec.job === job;
+};
+
+export const gearDropsAt = (monsterLevel: number, job: Job | undefined): GearId[] => {
+  const pool = GEAR_IDS.filter((id) => droppable(id, job));
+  const gap = (id: GearId) => Math.abs(GEAR[id].level - monsterLevel);
+  const nearest = Math.min(...pool.map(gap));
+  const reach = Math.max(GEAR_DROP_WINDOW, nearest);
+  return pool.filter((id) => gap(id) <= reach);
+};
+
+export const gearDropAt = (monsterLevel: number, job: Job | undefined, roll: number): GearId => {
+  const drops = gearDropsAt(monsterLevel, job);
+  return drops[Math.min(drops.length - 1, Math.floor(roll * drops.length))];
 };

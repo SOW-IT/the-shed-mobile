@@ -112,7 +112,7 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
     expect(tooLowFor(17, "highlands1")).toBe(true);
     expect(tooLowFor(18, "highlands1")).toBe(false);
     expect(HIGHLANDS.map((map) => PLAINS[map].title)).toEqual(["The Highlands 1", "The Highlands 2", "The Highlands 3"]);
-    for (const map of HIGHLANDS) expect(PLAINS[map]).toMatchObject({ maxKillsPerMinute: 20, gearDrop: null, signpost: { quests: map } });
+    for (const map of HIGHLANDS) expect(PLAINS[map]).toMatchObject({ maxKillsPerMinute: 20, signpost: { quests: map } });
   });
 
   test("two of the easier monster spawn for each harder one: deer and boars, boars and hawks, hawks and bulls", () => {

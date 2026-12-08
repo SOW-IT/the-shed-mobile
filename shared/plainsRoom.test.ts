@@ -141,6 +141,12 @@ describe("the map room", () => {
     expect(state?.t === "state" && state.monsters.length).toBeGreaterThan(0);
   });
 
+  test("the welcome's bag counts spoils and owned gear, but not the Starter sword everyone has", async () => {
+    const { join, to } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 1, exp: 0, batch: 0, spoils: { "green-snail-shell": 2 }, gear: { "starter-sword": 1, "bronze-helmet": 2 } }) });
+    await join("a");
+    expect(to("a")[0]).toMatchObject({ t: "welcome", bag: 4 });
+  });
+
   test("an empty room stops ticking and forgets its field, so the Durable Object can sleep", async () => {
     const { room, join, step, timers, sent } = setup();
     await join("a");
@@ -250,7 +256,7 @@ describe("the map room", () => {
     expect(field().fighters.b.gear).toEqual({ sword: "starter-sword", helmet: null, body: null });
   });
 
-  test("a dropped sword goes in the claim, and the phone hears it was saved", async () => {
+  test("dropped gear goes in the claim at once, and the phone hears it was saved", async () => {
     const { room, join, step, field, saves, to } = setup();
     await join("a");
     const f = field();
@@ -258,21 +264,24 @@ describe("the map room", () => {
     f.monsters = [{ ...f.monsters[0], x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
     me.heading = 0;
     let seed = 0;
+    let item = "";
     for (let tries = 1; tries < 40_000; tries++) {
       const copy = structuredClone(f);
       copy.seed = tries;
       copy.fighters.a.input.attack = true;
-      if (advance(copy, copy.now + 400).some((e) => e.kind === "gear")) {
+      const drop = advance(copy, copy.now + 400).find((e) => e.kind === "gear");
+      if (drop) {
         seed = tries;
+        item = drop.item;
         break;
       }
     }
     f.seed = seed;
     await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
-    step(60_000 / STEP_MS + 20);
+    step(1_000 / STEP_MS);
     await room.settled;
-    expect(saves[0].claim.gear).toEqual({ "bronze-sword": 1 });
-    expect(to("a").find((m) => m.t === "saved")).toMatchObject({ batchGear: { "bronze-sword": 1 }, batchSpoils: saves[0].claim.spoils });
+    expect(saves[0].claim.gear).toEqual({ [item]: 1 });
+    expect(to("a").find((m) => m.t === "saved")).toMatchObject({ batchGear: { [item]: 1 }, batchSpoils: saves[0].claim.spoils });
   });
 
   test("the potions Convex says you hold can be drunk, and leaving saves how many", async () => {

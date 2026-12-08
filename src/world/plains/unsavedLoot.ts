@@ -1,4 +1,5 @@
 import type { FieldEvent } from "../../../shared/plains";
+import { bagCount } from "../../../shared/plainsRoom";
 
 type Counts = Readonly<Partial<Record<string, number>>>;
 export type Loot = { spoils: Counts; gear: Counts };
@@ -36,3 +37,5 @@ export const withLoot = (saved: Counts | undefined, extra: Counts): Record<strin
   for (const [item, count] of [...Object.entries(saved ?? {}), ...Object.entries(extra)]) all[item] = (all[item] ?? 0) + (count ?? 0);
   return all;
 };
+
+export const bagShown = (saved: number, loot: Loot) => saved + bagCount(loot.spoils, loot.gear);
