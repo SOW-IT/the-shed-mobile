@@ -24,6 +24,8 @@ const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // How far the keys walk the ring before letting go: about half Sanctuary's 4.5-unit reach.
 const WALKED_UNITS = 2;
+// Walking for as long as that takes would carry the Mage well over a unit; a snail's bump is less.
+const STAYED_UNITS = 0.5;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -109,20 +111,21 @@ try {
   const key = await ringKey(mage, "Sanctuary");
   await mage.keyboard.down(key);
   await mage.getByTestId("plains-sanctuary-aim").waitFor({ state: "attached" });
-  const rested = await mage.waitForFunction(() => window.seen.charging !== null && window.seen.aim, undefined, { timeout: 5000 }).then((aim) => aim.jsonValue(), () => null);
-  await expect(mage, `held with no key down, the ring starts on the Mage (${rested ? gap(rested, stood).toFixed(2) : "no"} units off)`, rested !== null && gap(rested, stood) < 0.3);
+  // The ring and the Mage from the same frame, so a bump between frames can't move one and not the other.
+  const rested = await mage.waitForFunction(() => (window.seen.charging !== null && window.seen.aim ? { aim: { ...window.seen.aim }, me: { ...window.seen.me } } : null), undefined, { timeout: 5000 }).then((both) => both.jsonValue(), () => null);
+  await expect(mage, `held with no key down, the ring starts on the Mage (${rested ? gap(rested.aim, rested.me).toFixed(2) : "no"} units off)`, rested !== null && gap(rested.aim, rested.me) < 0.3);
   await mage.screenshot({ path: `${OUT}/plains-key-aim-1-held.png` });
 
   await mage.keyboard.down("ArrowRight");
   const walkedRing = await mage
-    .waitForFunction(({ from, far }) => window.seen.aim && window.seen.aim.x - from.x >= far, { from: rested ?? stood, far: WALKED_UNITS }, { timeout: 5000 })
+    .waitForFunction((far) => window.seen.aim && window.seen.aim.x - window.seen.me.x >= far, WALKED_UNITS, { timeout: 5000 })
     .then(() => true, () => false);
   await mage.keyboard.up("ArrowRight");
   const aimed = await mage.evaluate(() => (window.seen.aim ? { ...window.seen.aim } : null));
   const stayed = await mage.evaluate(() => ({ ...window.seen.me }));
   await mage.screenshot({ path: `${OUT}/plains-key-aim-2-walked-ring.png` });
-  await expect(mage, `the right arrow walks the ring ${WALKED_UNITS} units east (ring at ${JSON.stringify(aimed)}, Mage at ${JSON.stringify(stood)})`, walkedRing);
-  await expect(mage, `the Mage stays put while the keys aim (moved ${gap(stayed, stood).toFixed(2)} units)`, gap(stayed, stood) < 0.05);
+  await expect(mage, `the right arrow walks the ring ${WALKED_UNITS} units east of the Mage (ring at ${JSON.stringify(aimed)}, Mage at ${JSON.stringify(stayed)})`, walkedRing);
+  await expect(mage, `the Mage stays put while the keys aim (moved ${gap(stayed, stood).toFixed(2)} units)`, gap(stayed, stood) < STAYED_UNITS);
 
   await mage.keyboard.up(key);
   const circle = await zoneOf(mage, "sanctuary");
