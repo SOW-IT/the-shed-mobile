@@ -1094,3 +1094,32 @@ export const tiles = {
   track: "rgba(0, 0, 0, 0.28)",
   hp: "#E0514F",
 } as const;
+
+/** The four Ultimates and their button: Arcane Beam, Gale Arrow, Rage and Shadow Veil. */
+export const ultimates = {
+  meter: "#FFD43B",
+  meterTrack: "rgba(20, 16, 34, 0.55)",
+  meterGlow: "rgba(255, 212, 59, 0.55)",
+  face: "#2C2342",
+  faceFull: "#4A2E12",
+  meterOn: "#7FE3FF",
+  beamCore: "#FDF6FF",
+  beam: "#C79BFF",
+  beamGlow: "rgba(181, 124, 255, 0.35)",
+  beamGround: "rgba(181, 124, 255, 0.22)",
+  beamSpark: "#E9D6FF",
+  galeLane: "rgba(198, 240, 255, 0.2)",
+  galeEdge: "rgba(198, 240, 255, 0.75)",
+  wind: "rgba(220, 248, 255, 0.85)",
+  windSoft: "rgba(220, 248, 255, 0.35)",
+  galeShaft: "#E7F7FF",
+  galeHead: "#8FD8F5",
+  galeTrail: "rgba(143, 216, 245, 0.45)",
+  rage: "rgba(230, 52, 38, 0.45)",
+  rageEdge: "rgba(255, 92, 60, 0.9)",
+  rageCore: "rgba(255, 140, 70, 0.5)",
+  ember: "#FF8A3D",
+  veilSmoke: "rgba(52, 28, 96, 0.5)",
+  veilWisp: "rgba(214, 204, 255, 0.85)",
+  veilEdge: "rgba(150, 110, 210, 0.7)",
+} as const;

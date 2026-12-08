@@ -22,6 +22,10 @@ export const SKILL_TAGLINES: Record<CastSkill, string> = {
   cleave: "Hold to widen a great swing.",
   rush: "Rush in and knock them back.",
   ironwall: "Brace and take less damage.",
+  arcanebeam: "A burning beam straight ahead.",
+  galearrow: "Hold to aim, loose the gale.",
+  rage: "Faster, tougher, unstoppable.",
+  shadowveil: "Vanish from every monster.",
 };
 
 export const BASIC_TAGLINES: Record<Job, string> = {

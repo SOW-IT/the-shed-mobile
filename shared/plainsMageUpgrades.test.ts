@@ -164,7 +164,7 @@ describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
   test("Sanctuary is aimed by the stick alone, and lands on you with the stick at rest", () => {
     expect(isGroundAimed("sanctuary")).toBe(true);
     expect(isGroundAimed("guardianlight")).toBe(false);
-    expect(groundAimOf("sanctuary", 1)).toEqual({ reach: 4.5, lockWins: false, rest: "here" });
+    expect(groundAimOf("sanctuary", 1)).toEqual({ reach: 4.5, lockWins: false, bearingOnly: false, rest: "here" });
     expect(groundAimOf("arrowrain", 1)).toMatchObject({ lockWins: true, rest: "ahead" });
     expect(stickGroundAim(null, 0, 4.5, "here")).toEqual({ offset: { x: 0, z: 0 }, source: "default" });
     // A stick that has barely moved is at rest too.

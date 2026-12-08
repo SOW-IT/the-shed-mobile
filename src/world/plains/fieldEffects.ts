@@ -2,6 +2,7 @@ import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
 import { isBlinkSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { GALE } from "../../../shared/plainsUltimates";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 
@@ -26,7 +27,9 @@ const droppedNotice = (item: GearId) => `Dropped: ${GEAR[item].name}`;
 
 export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" || skill === "warp" || skill === "sanctuary" ? lasts + ZONE_FADE_MS : lasts);
 
-export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : otherwise);
+const GALE_KEEP_MS = GALE.gatherMs + 2000;
+
+export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : otherwise);
 
 /** How long a Fireball is in the air before it bursts on what it hit. */
 export const FIREBALL_FLIGHT_MS = 220;
@@ -112,6 +115,7 @@ export const effectsOf = (
       const lasts = event.lasts ?? (event.skill === "novastep" ? NOVA_MS : ZONE_MS);
       return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at }];
     }
+    if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind }];
     if (trail.length > 0) return trail;
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
     if (event.kind === "stomp" || event.kind === "landed") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];

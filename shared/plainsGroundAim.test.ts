@@ -59,7 +59,7 @@ describe("stick-aimed ground targets", () => {
   });
 
   test("Arrow Rain is the one ground-aimed skill: the Archer's reach, and the lock wins", () => {
-    expect(groundAimOf("arrowrain", 1)).toEqual({ reach: JOB_BASICS.archer.reach, lockWins: true, rest: "ahead" });
+    expect(groundAimOf("arrowrain", 1)).toEqual({ reach: JOB_BASICS.archer.reach, lockWins: true, bearingOnly: false, rest: "ahead" });
     expect(isGroundAimed("arrowrain")).toBe(true);
     for (const skill of ["doubleshot", "rollshot", "cleave", "groupheal", "pierce", "dash"] as const) {
       expect(isGroundAimed(skill)).toBe(false);

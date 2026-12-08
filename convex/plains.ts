@@ -19,7 +19,7 @@ import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 import { plainsHudValidator } from "./plainsHudData";
 import { plainsCombatValidator } from "./plainsCombatData";
-import { combatOf, laterCooldowns, runningCooldowns } from "../shared/plainsCombat";
+import { combatOf, laterCooldowns, runningCooldowns, withoutMeter } from "../shared/plainsCombat";
 import { partyOfUser, partyViewValidator } from "./plainsParty";
 
 
@@ -220,7 +220,8 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(after.level, jobOf(saved.job)));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
   const kept = stale ? {} : claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
-  const combat = claim.combat === undefined || stale ? {} : { combat: { ...(saved.combat ?? {}), readyAt: laterCooldowns(runningCooldowns(saved.combat?.readyAt, now), runningCooldowns(claim.combat.readyAt, now)) } };
+  const ult = claim.combat?.ult ?? (claim.died ? 0 : undefined);
+  const combat = stale || (claim.combat === undefined && ult === undefined) ? {} : { combat: { ...(saved.combat ?? {}), readyAt: laterCooldowns(runningCooldowns(saved.combat?.readyAt, now), runningCooldowns(claim.combat?.readyAt, now)), ...(ult === undefined ? {} : { ult }) } };
   const next = {
     level: after.level,
     exp: after.exp,
@@ -345,7 +346,7 @@ const joinedFields = {
 
 const combatFieldOf = (stored: Doc<"plainsProfiles">["combat"], now: number) => {
   const combat = combatOf(stored, now);
-  return combat.readyAt ? { combat } : {};
+  return Object.keys(combat).length > 0 ? { combat } : {};
 };
 
 const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
@@ -733,6 +734,7 @@ export const chooseClass = mutation({
         exp: after.exp,
         gear,
         classQuest,
+        ...(row.combat?.ult === undefined ? {} : { combat: withoutMeter(row.combat) }),
         ...hpPatch,
         savedAt: now,
       });
@@ -745,6 +747,7 @@ export const chooseClass = mutation({
       jobSkills: [],
       jobUpgrades: undefined,
       jobSince: now,
+      ...(row.combat?.ult === undefined ? {} : { combat: withoutMeter(row.combat) }),
       ...hpPatch,
       savedAt: now,
     });
@@ -775,6 +778,7 @@ export const resetJob = mutation({
       jobUpgrades: undefined,
       jobSince: undefined,
       ...(nextEquipped === undefined ? {} : { equipped: nextEquipped }),
+      ...(row.combat?.ult === undefined ? {} : { combat: withoutMeter(row.combat) }),
       ...hpPatch,
     });
     await syncMemberJob(ctx, me.email, undefined);

@@ -23,4 +23,8 @@ export const SKILL_ICONS: Record<CastSkill, keyof typeof Ionicons.glyphMap> = {
   cleave: "flame",
   rush: "footsteps",
   ironwall: "shield",
+  arcanebeam: "flashlight",
+  galearrow: "thunderstorm",
+  rage: "flame-sharp",
+  shadowveil: "moon",
 };

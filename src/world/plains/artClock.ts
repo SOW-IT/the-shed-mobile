@@ -11,6 +11,7 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
   const shielded = fighter.shieldUntil !== undefined && now < fighter.shieldUntil;
   const travelling = fighter.portalSince !== null;
-  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling) return now;
+  const empowered = fighter.ultimate !== undefined && now < fighter.ultimate.until;
+  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered) return now;
   return now < fighter.guardUntil ? Math.floor(now / BLINK_MS) * BLINK_MS : SETTLED;
 };

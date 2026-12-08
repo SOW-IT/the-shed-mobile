@@ -216,6 +216,8 @@ describe("another player is drawn behind the room, their swing and casts include
     expect(still).toMatchObject({ swingAt: null, cast: null, charging: null, portalSince: null });
     expect(still).not.toHaveProperty("wallUntil");
     expect(still).not.toHaveProperty("shieldUntil");
+    expect(still).not.toHaveProperty("ultimate");
+    expect(drawnLater({ ...archer, ultimate: { skill: "shadowveil", at: 2000, until: 12000 } }, 150).ultimate).toEqual({ skill: "shadowveil", at: 2150, until: 12150 });
   });
 
   test("the delay moves in steps, so a gliding playout doesn't redraw everyone each frame", () => {

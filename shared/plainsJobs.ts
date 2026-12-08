@@ -1,5 +1,6 @@
 import { compareVersions, isAppVersion } from "./appLinks";
 import { cooldownOf, isSkillId, longerCooldown, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
+import { BEAM, GALE, isUltimateId, ULTIMATE_OF, ULTIMATES, type UltimateId } from "./plainsUltimates";
 
 export type WeaponKind = "bow" | "dagger" | "greatsword" | "staff";
 
@@ -232,14 +233,14 @@ export const cleaveArea = (rank: number, heldMs: number) => {
   return { reach: between(row.smallest, atRank(row.reach, rank), grown), share: between(most * row.weakest, most, grown) };
 };
 
-export type CastSkill = SkillId | JobSkillId;
-export const isCastSkill = (id: unknown): id is CastSkill => isSkillId(id) || isJobSkillId(id);
-export const castCooldownOf = (skill: CastSkill, level: number) => (isJobSkillId(skill) ? jobCooldownOf(skill, level) : cooldownOf(skill, level));
+export type CastSkill = SkillId | JobSkillId | UltimateId;
+export const isCastSkill = (id: unknown): id is CastSkill => isSkillId(id) || isJobSkillId(id) || isUltimateId(id);
+export const castCooldownOf = (skill: CastSkill, level: number) => (isUltimateId(skill) ? 0 : isJobSkillId(skill) ? jobCooldownOf(skill, level) : cooldownOf(skill, level));
 export const basicShareOf = (job?: Job) => (job ? JOB_BASICS[job].share : 1);
 const basicOf = (job: Job): BasicSpec => JOB_BASICS[job];
 export const basicKnockbackOf = (job: Job) => basicOf(job).knockback;
 export const hitStunOf = (job: Job | undefined, skill: CastSkill | undefined) => {
-  if (skill !== undefined) return isJobSkillId(skill) ? jobSkillRow(skill).stunMs : undefined;
+  if (skill !== undefined) return isJobSkillId(skill) ? jobSkillRow(skill).stunMs : skill === "galearrow" ? GALE.stunMs : skill === "arcanebeam" ? BEAM.stunMs : undefined;
   return job ? basicOf(job).stunMs : undefined;
 };
 
@@ -278,10 +279,11 @@ export const sustainedDps = (job: Job, rank: number, taken?: { id: JobSkillId; r
   return (fromBasic + fromSkills) * (1 + spec.critChance * (spec.critMultiplier - 1));
 };
 
-export const castName = (skill: CastSkill) => (isJobSkillId(skill) ? JOB_SKILL_TABLE[skill].name : SKILLS[skill].name);
-export const isChargeSkill = (id: CastSkill) => id === "pierce" || (isJobSkillId(id) && jobSkillRow(id).charge);
+export const castName = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[skill].name : isJobSkillId(skill) ? JOB_SKILL_TABLE[skill].name : SKILLS[skill].name);
+export const isChargeSkill = (id: CastSkill) => id === "pierce" || (isJobSkillId(id) && jobSkillRow(id).charge) || (isUltimateId(id) && ULTIMATES[id].charge);
 
 export const castLevelOf = (f: { job?: Job; skills: Learned; jobSkills?: LearnedJobSkills }, skill: CastSkill) => {
+  if (isUltimateId(skill)) return f.job && ULTIMATE_OF[f.job] === skill ? 1 : 0;
   if (isJobSkillId(skill)) return f.job && JOB_SKILL_TABLE[skill].job === f.job ? jobSkillLevel(f.jobSkills ?? [], skill) : 0;
   return f.job ? 0 : skillLevel(f.skills, skill);
 };
