@@ -747,9 +747,9 @@ describe("Highlands quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [12, 13, 15],
-      [13, 15, 17],
-      [15, 17, 18],
+      [16, 17, 20],
+      [17, 20, 22],
+      [20, 22, 23],
     ]);
     expect(questExp("oh-deer")).toBeGreaterThan(questExp("monkey-business"));
     expect(questExp("boar-hunt")).toBeGreaterThan(questExp("oh-deer"));

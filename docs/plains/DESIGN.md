@@ -1904,6 +1904,32 @@ Daniel, 8 Dec: "the scaling of attack doesn't match the level of the monsters, t
 | The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Hawk Lv. 23, 430 HP | 8 | 7 | 7 | 3.5 / 4.3 / 5.3 / 5.3 |
 | The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Bull Lv. 26, 820 -> 880 HP | 14 | 15 | 15 | 7.2 / 8.9 / 10.8 / 10.9 |
 
+## Quests pay about 30% more (8 Dec 2026, `balance/quest-rewards`)
+
+Daniel, 8 Dec: "quests should give a bit more than current overall".
+
+- **Coins**: every quest in `QUESTS` pays about 30% more, rounded, at least 1 more. All 33 together pay 433 coins (was 330, +31%). Each follow-up still pays more than the one before it. The Plains 1's three are 14 coins, under the Lv. 3 Bronze sword (20); a whole map's quests still buy about one piece of its gear, so hunting and selling spoils stays the main income for gear. Over the same kills, spoils and the odd gear drop sold to Wilfred bring 1 to 15 coins, so a quest pays 1.5 to 5 times what its kills sell for (first quests the most).
+- **EXP** (`questBarShare`): `26% + 52% / (1 + (L - 1) / 6)` of the bar at the map's middle level L (was 20% + 40%): 78% at Lv. 1, 65% at Lv. 3, 50% at Lv. 8, 39% at Lv. 19, never under 26%. Follow-ups still pay 20% more each, and every quest's EXP is now rounded to the nearest 5.
+- **At most 39 kills' worth** (`QUEST_MOST_KILLS`): a first quest pays no more than 39 of its map's average kill (`questKillExp`), so it stays under the 40 kills' worth from Daniel's 7 Dec "around 40x overall". The flat 30% took four maps past 40 (The Forest 1 44, The Forest 2 40, The Highlands 2 41, The Highlands 3 44), so these four get less than 30% more: The Forest 1 +15%, The Forest 2 +26%, The Highlands 2 +24%, The Highlands 3 +14%. All quests together pay 59,520 EXP (was 48,068, +24%).
+- **Not changed**: the class quest (`CLASS_QUEST_COINS` 25 and `classQuestExp`, half a Lv. 10 bar), and the levelling pace in `shared/plainsPace.test.ts`, which models hunting only.
+- **Older apps** show the old amounts on the Quest card; Convex pays the new ones and the claim's "+EXP" and "+coins" show what was paid.
+
+| Map (middle level) | Coins before | Coins after | EXP before | EXP after | Share of the bar after | Kills | Kill coins |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The Plains 1 (2) | 1 / 3 / 6 | 2 / 4 / 8 | 65 / 78 / 93 | 85 / 100 / 120 | 71% / 84% / 101% | 12 / 24 / 40 | 1 / 2 / 3 |
+| The Plains 2 (4) | 1 / 4 / 8 | 2 / 5 / 10 | 123 / 147 / 177 | 160 / 190 / 230 | 61% / 72% / 87% | 12 / 30 / 50 | 1 / 2 / 4 |
+| The Plains 3 (7) | 2 / 5 / 10 | 3 / 7 / 13 | 300 / 360 / 431 | 390 / 465 / 560 | 52% / 62% / 75% | 10 / 30 / 45 | 1 / 4 / 5 |
+| The Forest 1 (10) | 7 / 8 / 10 | 9 / 10 / 13 | 767 / 920 / 1,104 | 885 / 1,060 / 1,275 | 42% / 50% / 60% | 15 / 30 / 48 | 2 / 5 / 7 |
+| The Forest 2 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 997 / 1,197 / 1,436 | 1,260 / 1,515 / 1,815 | 42% / 51% / 61% | 15 / 30 / 48 | 3 / 5 / 9 |
+| The Forest 3 (16) | 10 / 12 / 13 | 13 / 16 / 17 | 1,321 / 1,586 / 1,903 | 1,720 / 2,060 / 2,475 | 41% / 49% / 59% | 15 / 30 / 48 | 3 / 6 / 10 |
+| The Beach 1 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 997 / 1,197 / 1,436 | 1,295 / 1,555 / 1,865 | 43% / 52% / 62% | 15 / 30 / 48 | 3 / 6 / 10 |
+| The Beach 2 (15) | 10 / 12 / 13 | 13 / 16 / 17 | 1,201 / 1,442 / 1,730 | 1,560 / 1,875 / 2,250 | 42% / 50% / 60% | 15 / 30 / 48 | 3 / 6 / 9 |
+| The Highlands 1 (19) | 12 / 13 / 15 | 16 / 17 / 20 | 1,772 / 2,127 / 2,552 | 2,305 / 2,765 / 3,315 | 39% / 47% / 56% | 15 / 30 / 48 | 4 / 8 / 14 |
+| The Highlands 2 (22) | 13 / 15 / 17 | 17 / 20 / 22 | 2,397 / 2,877 / 3,452 | 2,965 / 3,555 / 4,270 | 36% / 43% / 51% | 15 / 30 / 48 | 4 / 8 / 14 |
+| The Highlands 3 (25) | 15 / 17 / 18 | 20 / 22 / 23 | 3,265 / 3,917 / 4,701 | 3,730 / 4,475 / 5,375 | 32% / 38% / 46% | 15 / 30 / 48 | 5 / 10 / 15 |
+
+"Kill coins" is what the quest's own kills bring on average: spoils at 2 coins each by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
