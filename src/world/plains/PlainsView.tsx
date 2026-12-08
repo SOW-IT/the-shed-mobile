@@ -18,6 +18,7 @@ import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TI
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
+import { keysAimNow } from "./groundAim";
 import { Birds, birdsFlying, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard, QuestsTab } from "./QuestCard";
@@ -355,15 +356,23 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const held = new Set<string>();
     const heldSkills = new Map<string, string>();
+    const pressedAt = new Map<string, number>();
     const keyOf = (event: KeyboardEvent) => keyName(event.key);
     const slotIdOf = (key: string) => {
       if (key === currentBindings().ultimate) return ULTIMATE_KEY;
       return SKILL_KEYS[skillSlotOf(key)] ?? null;
     };
     const skillIn = (slotId: string) => (slotId === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(slotId)]);
-    const chargingCircle = () => {
-      const skills = frames.get()?.skills;
-      return !!skills && skills.charging !== null && skills.charged !== null && aimsCircle(skills.charged);
+    // Whether the movement keys walk the held skill's ring instead of you (keysAimNow in groundAim.ts has the rules).
+    const keysAim = () => {
+      const view = frames.get();
+      if (!view) return false;
+      const charging = view.skills.charging === null ? null : (view.skills.charged ?? "pierce");
+      const presses = [...heldSkills.entries()].flatMap(([key, slotId]) => {
+        const skill = skillIn(slotId);
+        return skill ? [{ skill, at: pressedAt.get(key) ?? 0, cooling: coolingLeft(view, skill) > 0 }] : [];
+      });
+      return keysAimNow(charging, presses, view.skills.aimLocked, Date.now());
     };
     let wasAiming = false;
     const apply = () => {
@@ -378,12 +387,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       const length = Math.hypot(x, z);
       const dir = length > 0 ? { x: x / length, z: z / length } : null;
-      // Holding a skill that lays a circle (Arrow Rain, Sanctuary), by its key or its button, the movement keys walk its spot instead of you.
-      // A held key counts before its charge shows (so the spot doesn't jump to the keys first), but not while it cools down.
-      const aiming = chargingCircle() || [...heldSkills.values()].some((slotId) => {
-        const skill = skillIn(slotId);
-        return !!skill && aimsCircle(skill) && coolingLeft(frames.get(), skill) <= 0;
-      });
+      const aiming = keysAim();
+      wasAiming = aiming;
       setAimKeys(aiming ? dir : null);
       setStick(aiming ? null : dir);
       setAttack(held.has(currentBindings().attack));
@@ -424,6 +429,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         event.stopPropagation();
         if (event.repeat) return;
         heldSkills.set(key, slotId);
+        pressedAt.set(key, Date.now());
         setSkillHeld(slotId);
         const skill = skillIn(slotId);
         if (skill) pressSkill(skill);
@@ -442,6 +448,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       if (slotId !== undefined) {
         event.preventDefault();
         heldSkills.delete(key);
+        pressedAt.delete(key);
         setSkillHeld((was) => (was === slotId ? null : was));
         const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, editingRef.current);
@@ -460,14 +467,17 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         if (skill) releaseSkill(skill, true);
       }
       heldSkills.clear();
+      pressedAt.clear();
       setSkillHeld(null);
     };
-    // A charge that starts or ends between key presses (a skill button, a dropped charge) moves the keys between you and the spot.
+    // What happens between key presses moves the keys between you and the ring: a charge from a skill button, a charge
+    // the room ends while its key is still down, a lock gained or lost mid-hold, a pressed key whose charge never came.
     const unhear = frames.subscribe(() => {
-      const aiming = chargingCircle();
+      const aiming = keysAim();
       if (aiming === wasAiming) return;
-      wasAiming = aiming;
+      // With no key down there's nothing to move, and a touch stick on the web mustn't be let go of.
       if (held.size > 0) apply();
+      else wasAiming = aiming;
     });
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up);

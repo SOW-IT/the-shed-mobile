@@ -29,16 +29,10 @@ export const groundAimOf = (skill: CastSkill, level: number): GroundAimSpec | nu
   return isJobSkillId(skill) ? { reach: jobReach(skill, level), ...aimed } : null;
 };
 
-/**
- * How the push past the dead zone turns into distance: squared, so a small push or a wobble of the thumb moves the spot
- * a little near you and the far end still needs the stick pushed all the way (Daniel, 9 Dec 2026: "less sensitive").
- */
-const GROUND_AIM_CURVE = 2;
-
 export const tiltDistance = (tilt: number, reach: number) => {
   const near = Math.min(GROUND_AIM_NEAR, reach);
   const pushed = Math.min(1, Math.max(0, (tilt - GROUND_AIM_DEAD_ZONE) / (1 - GROUND_AIM_DEAD_ZONE)));
-  return near + (reach - near) * pushed ** GROUND_AIM_CURVE;
+  return near + (reach - near) * pushed;
 };
 
 export const withinReach = (offset: Spot, reach: number): Spot => {

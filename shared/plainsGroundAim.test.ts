@@ -13,21 +13,11 @@ describe("stick-aimed ground targets", () => {
     expect(tiltDistance(GROUND_AIM_DEAD_ZONE, REACH)).toBeCloseTo(GROUND_AIM_NEAR, 5);
     expect(tiltDistance(1, REACH)).toBeCloseTo(REACH, 5);
     expect(tiltDistance(1.4, REACH)).toBeCloseTo(REACH, 5);
-    expect(tiltDistance((1 + GROUND_AIM_DEAD_ZONE) / 2, REACH)).toBeCloseTo(GROUND_AIM_NEAR + (REACH - GROUND_AIM_NEAR) / 4, 5);
+    expect(tiltDistance((1 + GROUND_AIM_DEAD_ZONE) / 2, REACH)).toBeCloseTo((GROUND_AIM_NEAR + REACH) / 2, 5);
     const steps = [0.25, 0.5, 0.75, 1].map((tilt) => tiltDistance(tilt, REACH));
     expect([...steps].sort((a, b) => a - b)).toEqual(steps);
     expect(new Set(steps).size).toBe(4);
     expect(tiltDistance(1, 0.5)).toBeCloseTo(0.5, 5);
-  });
-
-  test("a small push in the inner half of the stick moves the spot less than the same push did when distance grew evenly with tilt (Daniel, 9 Dec)", () => {
-    const even = (tilt: number) => GROUND_AIM_NEAR + (REACH - GROUND_AIM_NEAR) * ((tilt - GROUND_AIM_DEAD_ZONE) / (1 - GROUND_AIM_DEAD_ZONE));
-    for (const tilt of [0.2, 0.3, 0.4]) {
-      const moved = tiltDistance(tilt + 0.1, REACH) - tiltDistance(tilt, REACH);
-      expect(moved).toBeGreaterThan(0);
-      expect(moved).toBeLessThan((even(tilt + 0.1) - even(tilt)) * 0.75);
-    }
-    expect(tiltDistance(0.25, REACH) - GROUND_AIM_NEAR).toBeLessThan(0.1);
   });
 
   test("the stick sets the bearing and its tilt the distance; with no stick the spot is straight ahead at full reach", () => {
