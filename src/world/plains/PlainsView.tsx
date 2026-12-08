@@ -67,7 +67,7 @@ import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
-import { BODY_REACH, bodyGap, fieldTap, onBody, OWN_CARD_KEY, toggledOwnCard } from "./fieldTap";
+import { BODY_REACH, bodyGap, fieldTap, onBody, opensOwnCard, toggledOwnCard } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
@@ -320,7 +320,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         }
         return;
       }
-      if (key === OWN_CARD_KEY) {
+      if (opensOwnCard(key, event)) {
         if (!event.repeat) setFighterOpen((open) => toggledOwnCard(open, frames.get()?.me.id ?? null));
         return;
       }

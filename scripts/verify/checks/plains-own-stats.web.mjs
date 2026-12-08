@@ -70,10 +70,13 @@ const closeCard = async (page) => {
 
 const lockAMonster = async (page) => {
   for (let tries = 1; tries <= TRIES; tries += 1) {
-    const monster = page.getByTestId("plains-monster").first();
-    await monster.waitFor({ state: "attached" });
-    const foot = await monster.boundingBox();
+    await page.getByTestId("plains-monster").first().waitFor({ state: "attached" });
+    const feet = (await Promise.all((await page.getByTestId("plains-monster").all()).map((monster) => monster.boundingBox()))).filter((foot) => foot && foot.x > 40 && foot.x < VIEWPORT.width - 40 && foot.y > 120 && foot.y < VIEWPORT.height - 160);
+    const middle = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
+    const foot = feet.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y))[0];
+    console.log(`tap ${tries}: ${feet.length} monster(s) well inside the screen`);
     if (foot) await page.mouse.click(foot.x, foot.y - 10);
+    else await page.waitForTimeout(1000);
     const locked = await page.waitForFunction(() => window.ownSeen?.lockedOn !== null && window.ownSeen?.lockedOn !== undefined, null, { timeout: 3000 }).then(() => true, () => false);
     if (locked) return (await seen(page)).lockedOn;
     console.log(`tap ${tries} on a monster locked nothing`);

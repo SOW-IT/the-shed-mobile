@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fieldTap, onBody, toggledOwnCard } from "./fieldTap";
+import { fieldTap, onBody, opensOwnCard, toggledOwnCard } from "./fieldTap";
 import { fixedCamera } from "./plainsCamera";
 
 const nothing = { sign: null, fighter: null, monster: null, me: false, onStickSide: false, locked: true };
@@ -41,4 +41,13 @@ test("C opens your own card, closes it when it is open, and swaps another player
   expect(toggledOwnCard("me", "me")).toBeNull();
   expect(toggledOwnCard("them", "me")).toBe("me");
   expect(toggledOwnCard(null, null)).toBeNull();
+});
+
+test("C on its own opens your card, but Cmd, Ctrl or Alt with C is left to the browser", () => {
+  const bare = { metaKey: false, ctrlKey: false, altKey: false };
+  expect(opensOwnCard("c", bare)).toBe(true);
+  expect(opensOwnCard("x", bare)).toBe(false);
+  expect(opensOwnCard("c", { ...bare, metaKey: true })).toBe(false);
+  expect(opensOwnCard("c", { ...bare, ctrlKey: true })).toBe(false);
+  expect(opensOwnCard("c", { ...bare, altKey: true })).toBe(false);
 });
