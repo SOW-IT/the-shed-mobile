@@ -83,11 +83,19 @@ describe("Wilfred's catalogue", () => {
       ["champion-greatsword", 30, 180],
       ["archmage-staff", 30, 180],
     ]);
-    expect(statOf("hunter-bow")).toBe("Damage 30-37");
-    expect(statOf("archmage-staff")).toBe("Damage 38-46");
+    expect(statOf("hunter-bow")).toBe("Damage 33-40");
+    expect(statOf("archmage-staff")).toBe("Damage 44-52");
     expect(canEquip("ranger-bow", 30, "archer")).toBe(true);
     expect(canEquip("ranger-bow", 30, "mage")).toBe(false);
     expect(canEquip("sage-staff", 15, "mage")).toBe(false);
+  });
+
+  test("each class weapon tier is one wider than the last and starts one further past its top (Daniel, 8 Dec: \"6 at lvl 10, 7 at lvl 20 ... 3 between lvl 10 and 20, 4 between lvl 20 and 30\")", () => {
+    const tiers = (["apprentice-greatsword", "knight-greatsword", "champion-greatsword"] as const).map((id) => GEAR[id].damage);
+    expect(tiers.map(({ min, max }) => max - min)).toEqual([6, 7, 8]);
+    expect(tiers.slice(1).map(({ min }, n) => min - tiers[n].max)).toEqual([3, 4]);
+    const sameTier = (level: number) => new Set(GEAR_IDS.filter((id) => "job" in GEAR[id] && GEAR[id].level === level).map((id) => statOf(id)));
+    for (const level of [10, 20, 30]) expect(sameTier(level).size).toBe(1);
   });
 
   test("a weapon is drawn by its class's weapon kind, never by its id", () => {
