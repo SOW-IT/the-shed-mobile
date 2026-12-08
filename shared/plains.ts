@@ -32,6 +32,7 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
+import { castAs, jobSplashShare } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
@@ -451,7 +452,8 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   },
 };
 
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat";
+/** `upgrades` has no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -900,7 +902,7 @@ export type Monster = {
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number }
@@ -1052,7 +1054,12 @@ export const jobSkillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, mon
   weaponHit(fighter, monster, `${skill}:${hit}`, skill === "arrowrain" ? rainVolley(level, 0).share : jobDamageShare(skill, level)).damage;
 
 export const castLasts = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillRow(skill).lastsMs : skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || skill === "twinclaw" || skill === "doubleshot" || skill === "cleave";
+/** Skills aimed at one monster in reach, by the lock or the closest: the claws, the Fireball and the Archer's shots. */
+const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "doubleshot", "rollshot"];
+/** The Mage's aimed skills: with no monster in reach there is nothing to cast at. */
+const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball"];
+export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "cleave";
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || (isJobSkillId(skill) && skill !== "blink" && skill !== "dodge" && skill !== "ironwall");
 export const castKnockback = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
 export const chargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
@@ -1181,7 +1188,7 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
   const moveMs = row.moveMs ?? 0;
   const full = jobDistance(skill, level);
   if (skill === "blink" || skill === "dodge") return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
-  if (skill === "twinclaw" || skill === "doubleshot" || skill === "rollshot") {
+  if (AIMED_SHOTS.includes(skill)) {
     const target = rangedTarget(now, from, monsters, jobReach(skill, level));
     const heading = target ? headingTo(from, target, aimed) : aimed;
     return { heading, push: skill === "rollshot" ? skillPush(heading + Math.PI, full, moveMs) : null, target, moveMs };
@@ -1439,8 +1446,9 @@ export const askDrink = (field: Field, id: string, potion: PotionId) => {
 export const askCast = (field: Field, id: string, skill: CastSkill, phase: CastPhase, aim: Spot | null, steered = false, heldMs?: number, spot?: Spot | null) => {
   const f = field.fighters[id];
   const held = heldMs !== undefined && Number.isFinite(heldMs) ? { heldMs } : {};
+  // An app from before upgrades presses the skill it knows: that casts the upgrade taken from it.
   const aimed = spot ? { spot } : {};
-  if (f && !f.dead) f.asks = [...f.asks, { skill, phase, aim, steered, ...held, ...aimed, at: field.now }].slice(-CAST_ASKS);
+  if (f && !f.dead) f.asks = [...f.asks, { skill: castAs(f, skill), phase, aim, steered, ...held, ...aimed, at: field.now }].slice(-CAST_ASKS);
 };
 
 export const setSkills = (field: Field, id: string, skills: Learned) => {
@@ -1970,7 +1978,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const aim = groundAimOf(skill, level);
   const aimed = aim && ask.spot ? aimedGroundSpot(from, ask.spot, aim.lockWins ? locked : undefined, aim.reach) : null;
   const motion = jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, skill === "dodge" ? f.heading + Math.PI / 2 : f.heading), at, seen);
-  if (skill === "twinclaw" && !motion.target) return false;
+  if (NEEDS_TARGET.includes(skill) && !motion.target) return false;
   const heading = motion.heading;
   f.charging = null;
   f.charged = null;
@@ -2053,7 +2061,7 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
   followHits(field, f, [hit.real]);
 };
 
-const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "doubleshot" | "twinstab"): Monster | undefined => {
+const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "twinstab"): Monster | undefined => {
   if (cast.target === undefined || cast.target === null) return undefined;
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
   const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : { x: f.x, z: f.z };
@@ -2067,13 +2075,36 @@ const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" 
   return next.real;
 };
 
+/** The Fireball's burst: every other monster around the one it hit takes the smaller share, pushed away from the burst. */
+/**
+ * The smaller hits of a burst (Fireball): every monster within its radius of the one it landed on, pushed away
+ * from that one. `seen` is the monsters where the caster saw them, the burst's centre among them, so the centre
+ * and the monsters around it are measured at the same moment (CodeRabbit on #854). Returns the monsters it struck.
+ */
+const burstAround = (field: Field, f: Fighter, cast: Cast, hit: Monster, at: Spot, seen: readonly (Monster & { real: Monster })[], prefix: string, events: FieldEvent[]): Monster[] => {
+  if (!isJobSkillId(cast.skill)) return [];
+  const share = jobSplashShare(cast.skill, cast.level);
+  const centre = seen.find((m) => m.real === hit) ?? at;
+  const struck: Monster[] = [];
+  for (const near of ringTargets(field.now, centre, seen, jobRadius(cast.skill, cast.level))) {
+    if (near.real === hit || !field.monsters.includes(near.real)) continue;
+    const { damage, crit } = weaponHit(f, near.real, `${prefix}:burst`, share);
+    strike(field, f, near.real, damage, knockFor(centre, near, cast.heading, castKnockback(cast.skill), HIT_STOP_MS), events, cast.skill, crit, undefined, field.now - ledRewind(f));
+    // The phone predicts its own skill's push from the caster: this one is from the burst's middle.
+    const landed = events.findLast((event) => event.kind === "hit" && event.monster === near.real.id);
+    if (landed?.kind === "hit") landed.pushedFrom = { x: at.x, z: at.z };
+    struck.push(near.real);
+  }
+  return struck;
+};
+
 const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: FieldEvent[]) => {
   if (!isJobSkillId(cast.skill)) return;
   const skill = cast.skill;
   const row = jobSkillRow(skill);
   const prefix = `${skill}:${n + 1}`;
   const knock = row.knockback ?? HIT_KNOCKBACK;
-  if (skill === "twinclaw" || skill === "doubleshot" || skill === "rollshot" || skill === "twinstab") {
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "doubleshot" || skill === "rollshot" || skill === "twinstab") {
     if ((skill === "doubleshot" || skill === "rollshot") && (cast.target ?? null) === null) {
       landLineShot(field, f, cast, skill, prefix, events);
       return;
@@ -2083,7 +2114,17 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
+    const burstAt = { x: target.x, z: target.z };
+    // Where the caster saw every monster, read before the hit moves the target.
+    const burstSeen = skill === "fireball" ? seenBy(field, f, ledRewind(f)) : [];
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f, field.now - ledRewind(f));
+    if (skill === "fireball") {
+      const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
+      if (landed?.kind === "hit") landed.burst = jobRadius(skill, cast.level);
+      // A burst that kills its target leaves the lock on a monster it also hit, as any hit on several does.
+      followHits(field, f, [target, ...burstAround(field, f, cast, target, burstAt, burstSeen, prefix, events)]);
+      return;
+    }
     followHits(field, f, [target]);
     return;
   }
@@ -2746,40 +2787,40 @@ export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 
 export const QUESTS = {
-  "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 1 },
-  "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 3, after: "snail-trouble" },
-  "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 1 },
-  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 4, after: "feeling-blue" },
-  stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 2 },
-  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 5, after: "stumped" },
-  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 7 },
-  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 8, after: "into-the-woods" },
+  "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 2 },
+  "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 4, after: "snail-trouble" },
+  "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 2 },
+  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 5, after: "feeling-blue" },
+  stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 3 },
+  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 7, after: "stumped" },
+  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 9 },
+  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 10, after: "into-the-woods" },
   // A third on every signpost (Daniel, 5 Dec: "have 3 quests per sign post"), after the second, about twice its size.
-  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 6, after: "more-snail-trouble" },
-  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 8, after: "still-feeling-blue" },
-  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 10, after: "still-stumped" },
-  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 10, after: "deeper-into-the-woods" },
-  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 8 },
-  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 10, after: "horns-and-goo" },
-  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 12, after: "more-horns-and-goo" },
-  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 10 },
-  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 12, after: "monkey-business" },
-  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 13, after: "snakes-in-the-grass" },
-  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 8 },
-  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 10, after: "pinch-and-oink" },
-  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 12, after: "snip-snap" },
-  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 10 },
-  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 12, after: "pretty-in-pink" },
-  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 13, after: "lobster-pot" },
-  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 12 },
-  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 13, after: "oh-deer" },
-  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 15, after: "tusks-and-antlers" },
-  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 13 },
-  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 15, after: "boar-hunt" },
-  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 17, after: "hawkeye" },
-  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 15 },
-  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 17, after: "seeing-red" },
-  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 18, after: "by-the-horns" },
+  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 8, after: "more-snail-trouble" },
+  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 10, after: "still-feeling-blue" },
+  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 13, after: "still-stumped" },
+  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 13, after: "deeper-into-the-woods" },
+  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 10 },
+  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 13, after: "horns-and-goo" },
+  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 16, after: "more-horns-and-goo" },
+  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 13 },
+  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 16, after: "monkey-business" },
+  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 17, after: "snakes-in-the-grass" },
+  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 10 },
+  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 13, after: "pinch-and-oink" },
+  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 16, after: "snip-snap" },
+  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 13 },
+  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 16, after: "pretty-in-pink" },
+  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 17, after: "lobster-pot" },
+  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 16 },
+  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 17, after: "oh-deer" },
+  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 20, after: "tusks-and-antlers" },
+  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 17 },
+  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 20, after: "boar-hunt" },
+  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 22, after: "hawkeye" },
+  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 20 },
+  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 22, after: "seeing-red" },
+  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 23, after: "by-the-horns" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
@@ -2800,8 +2841,8 @@ export const questLevel = (map: PlainsMap) => {
   const [low, high] = PLAINS[map].recommended;
   return Math.floor((low + (high ?? low)) / 2);
 };
-const QUEST_SHARE_FLOOR = 0.2;
-const QUEST_SHARE_TOP = 0.4;
+const QUEST_SHARE_FLOOR = 0.26;
+const QUEST_SHARE_TOP = 0.52;
 const QUEST_SHARE_HALVES_AFTER = 6;
 export const questBarShare = (level: number) => QUEST_SHARE_FLOOR + QUEST_SHARE_TOP / (1 + (Math.max(1, level) - 1) / QUEST_SHARE_HALVES_AFTER);
 const NEXT_QUEST = 1.2;
@@ -2809,11 +2850,14 @@ const questStep = (id: QuestId): number => {
   const before = questBefore(id);
   return before ? 1 + questStep(before) : 0;
 };
+const QUEST_MOST_KILLS = 39;
+export const questKillExp = (map: PlainsMap) => PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length;
 const firstQuestOf = (map: PlainsMap) => {
   const level = questLevel(map);
-  return PLAINS[map].firstQuestExp ?? expToNext(level) * questBarShare(level);
+  return PLAINS[map].firstQuestExp ?? Math.min(expToNext(level) * questBarShare(level), QUEST_MOST_KILLS * questKillExp(map));
 };
-export const questExp = (id: QuestId) => Math.round(firstQuestOf(QUESTS[id].map) * NEXT_QUEST ** questStep(id));
+const QUEST_EXP_STEP = 5;
+export const questExp = (id: QuestId) => Math.round((firstQuestOf(QUESTS[id].map) * NEXT_QUEST ** questStep(id)) / QUEST_EXP_STEP) * QUEST_EXP_STEP;
 
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 

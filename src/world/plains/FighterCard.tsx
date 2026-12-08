@@ -6,7 +6,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { expToNext, MAX_LEVEL, maxHp } from "@shared/plains";
 import { BARE, type Equipped } from "@shared/plainsGear";
 import { learnedOf, SKILLS } from "@shared/plainsSkills";
-import { isJobSkillId, jobOf, JOBS, jobSkillRow, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
+import { classLearnedOf, jobOf, JOBS, jobSkillLevel, jobSkillRow, jobSlotsOf, type CastSkill } from "@shared/plainsJobs";
 import type { SeenFighter } from "@shared/plainsRoom";
 import { garden, hud, plains as plainsColours } from "../palette";
 import { FighterGearRows } from "./FighterGear";
@@ -38,8 +38,10 @@ export const FighterCard = ({ fighter, mine = false, party, onProfile, onClose }
   const topLevel = fighter.level >= MAX_LEVEL;
   // A classed fighter fights with class skills, so those are the ones listed (CodeRabbit on #776).
   const job = jobOf(card?.job);
+  // An upgrade stands in for the skill it came from, as it does in the skill slots.
+  const classLearned = classLearnedOf(card?.jobSkills, card?.jobUpgrades, job);
   const skills: { id: CastSkill; name: string; level: number }[] = job
-    ? learnedJobSkillsOf(card?.jobSkills, job).flatMap((s) => (isJobSkillId(s.id) ? [{ id: s.id, name: jobSkillRow(s.id).name, level: s.level }] : []))
+    ? jobSlotsOf(classLearned).map((id) => ({ id, name: jobSkillRow(id).name, level: jobSkillLevel(classLearned, id) }))
     : learnedOf(card?.skills).map((s) => ({ id: s.id, name: SKILLS[s.id].name, level: s.level }));
   // A phone on its side is about 390 tall: gear on the left, the rest on the right, so nothing is cut off.
   const short = useWindowDimensions().height < 520;

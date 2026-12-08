@@ -354,9 +354,9 @@ and portals.
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
 claimed, asking for more kills for better coins and EXP. A first quest pays a
-share of the EXP bar at the map's middle level (60% at Lv. 1, 50% at Lv. 3,
-tapering toward 20%), the same rule on every map unless a map sets its own, and each
-follow-up 20% more. Reaching the kill goal
+share of the EXP bar at the map's middle level (78% at Lv. 1, 65% at Lv. 3,
+tapering toward 26%) but never more than 39 of that map's kills, the same rule on
+every map unless a map sets its own, and each follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.
 _Avoid_: mission, task (in copy)
@@ -480,6 +480,30 @@ One of a job's three skills, each with ranks 1 to 10 bought with class points
 Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
 Pierce no longer work.
+
+**Rank**:
+One step of a **Class skill** or an **Upgrade**, from 1 to 10. Rank 10 is the
+top rank.
+_Avoid_: level, skill level (a level is yours or a monster's; beginner skills
+keep "skill level", 1 to 3)
+
+**Upgrade**:
+One of the two stronger skills a **Class skill** opens at **Rank** 10, such as
+Triple Claw or Fireball from Twin Claw. You choose one for good and the other
+stays locked; the one you choose takes the place of the skill it came from in
+its **Skill slot**. Rank 1 of an upgrade does more than rank 10 of the skill
+it came from, in one use and over a fight.
+_Avoid_: evolution, advanced skill, tier 2, second job
+
+**Path**:
+The **Upgrade** you chose from a pair. Only a class reset undoes it.
+_Avoid_: branch, build, spec
+
+**Skill tree**:
+The board in the Skills window: the basic attack on top, your class skills
+under it, and under each of those its two **Upgrades**, shown even while
+locked.
+_Avoid_: skill board, talent tree
 
 **Arrow Rain aim**:
 Where an Archer's Arrow Rain lands. While it's held the joystick aims the

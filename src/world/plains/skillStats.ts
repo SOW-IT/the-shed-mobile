@@ -12,6 +12,7 @@ import {
   jobDamageShare,
   jobDistance,
   jobRadius,
+  jobSplashShare,
   jobReach,
   JOBS,
   jobSkillRow,
@@ -21,7 +22,7 @@ import {
   type JobSkillId,
 } from "../../../shared/plainsJobs";
 
-export type StatKind = "hp" | "damage" | "heal" | "healOthers" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -30,6 +31,7 @@ export type StatChange = { kind: StatKind; now: string | null; next: string | nu
 export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   hp: "heart",
   damage: "flash",
+  splash: "flame",
   heal: "medkit",
   healOthers: "people",
   guard: "shield-half",
@@ -45,6 +47,7 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
 export const STAT_TAGS: Record<StatKind, string> = {
   hp: "HP",
   damage: "Dmg",
+  splash: "Nearby",
   heal: "Heal you",
   healOthers: "Others",
   guard: "Guard",
@@ -60,6 +63,7 @@ export const STAT_TAGS: Record<StatKind, string> = {
 export const STAT_NAMES: Record<StatKind, string> = {
   hp: "max HP",
   damage: "damage",
+  splash: "damage to monsters nearby",
   heal: "heals you",
   healOthers: "heals others",
   guard: "less damage taken",
@@ -100,6 +104,8 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
     return [{ kind: "guard", value: `-${percent(wall.cut)} ${seconds(wall.ms)}` }, cooldown];
   }
   if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
+  if (id === "tripleclaw") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
+  if (id === "fireball") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "splash", value: percent(jobSplashShare(id, rank)) }, { kind: "area", value: units(jobRadius(id, rank)) }, ...reach, cooldown];
   if (id === "arrowrain") {
     const volley = rainVolley(rank, Infinity);
     return [{ kind: "damage", value: `${volley.ticks}×${percent(volley.share)}` }, { kind: "area", value: units(volley.radius) }, ...reach, cooldown];
@@ -131,6 +137,12 @@ export const statChanges = (id: CastSkill, at: number, max: number): StatChange[
   const next = at < max ? statsOf(id, at + 1) : [];
   const kinds = [...(next.length > 0 ? next : now)].map((stat) => stat.kind);
   return kinds.map((kind) => ({ kind, now: now.find((stat) => stat.kind === kind)?.value ?? null, next: next.find((stat) => stat.kind === kind)?.value ?? null }));
+};
+
+/** An upgrade's rank-1 numbers beside the top-rank numbers of the skill it comes from. */
+export const upgradeChanges = (from: JobSkillId, id: JobSkillId, max: number): StatChange[] => {
+  const was = statsOf(from, max);
+  return statsOf(id, 1).map((stat) => ({ kind: stat.kind, now: was.find((old) => old.kind === stat.kind)?.value ?? null, next: stat.value }));
 };
 
 export const statLabel = ({ kind, value }: Stat) => `${STAT_NAMES[kind]} ${value}`;
