@@ -294,3 +294,17 @@ test("Arrow Storm's circle rains for as long as the room says; Falling Star's ma
   expect(zoneLasts("fallingstar", 800)).toBe(800 + STAR_BURST_MS);
   expect((["arrowstorm", "fallingstar"] as const).map(isGroundZone)).toEqual([false, false]);
 });
+
+test("Blade Storm's spin moves with the Rogue who cast it; Dagger Volley and Smoke Bomb stay where they were cast", () => {
+  const [storm, volley, smoke] = shown([
+    // (Smoke Bomb's sidestep also draws its trail.)
+    { kind: "cast", fighter: "you", skill: "bladestorm", at: 900, x: 1, z: 2, heading: 0, size: 3.1, lasts: 700 },
+    { kind: "cast", fighter: "you", skill: "daggervolley", at: 900, x: 1, z: 2, heading: 0, size: 4.5, lasts: 450 },
+    { kind: "cast", fighter: "you", skill: "smokebomb", at: 900, x: 1, z: 2, heading: 0, to: { x: 3, z: 2 }, spot: { x: 1, z: 2 }, size: 1.6, lasts: 1500 },
+  ]).filter((effect) => effect.kind === "zone");
+  expect(storm).toMatchObject({ kind: "zone", skill: "bladestorm", x: 1, z: 2, by: "you" });
+  expect(volley).toMatchObject({ kind: "zone", skill: "daggervolley" });
+  expect(volley).not.toHaveProperty("by");
+  expect(smoke).toMatchObject({ kind: "zone", skill: "smokebomb", x: 1, z: 2 });
+  expect(smoke).not.toHaveProperty("by");
+});

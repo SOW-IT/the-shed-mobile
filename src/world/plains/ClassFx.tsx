@@ -7,6 +7,7 @@ import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, z
 import { GroundRing, Streak } from "./fxParts";
 import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
+import { BladeStormFx, DaggerVolleyFx, SmokeBombFx } from "./RogueFx";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
@@ -258,6 +259,9 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "guardianlight") return <GuardianLightFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "arrowstorm") return <ArrowStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "fallingstar") return <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "daggervolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.daggervolley.halfAngle} size={size} lasts={lasts} age={age} />;
+  if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "cleave")
     return (
       <>

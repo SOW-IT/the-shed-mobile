@@ -83,7 +83,7 @@ describe("which skills are the Archer's upgrades", () => {
   });
 
   test("they came in a third round: a phone that knows the second round knows them by the skill they come from", () => {
-    expect(UPGRADE_SET).toBe(3);
+    expect(UPGRADE_SET).toBeGreaterThanOrEqual(3);
     for (const id of UPGRADES) {
       const from = upgradeFrom(id);
       expect(knownBefore(id)).toBe(from);

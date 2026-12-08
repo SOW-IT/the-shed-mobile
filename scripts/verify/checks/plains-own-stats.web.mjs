@@ -122,9 +122,13 @@ const lockAMonster = async (page) => {
   throw new Error(`${2 * TRIES} tries locked no monster`);
 };
 
+// What else takes a tap near you: each monster's body, and the map's signpost, whose board opens its quests when
+// tapped within 0.9 k (SIGN_TAP in PlainsView.tsx; #865's CI run tapped it five times over). Both page functions
+// below run in the page, so each finds them itself.
 const clearestBodySpot = ({ k }) => {
   const me = document.querySelector('[data-testid="plains-me"]').getBoundingClientRect();
-  const monsters = [...document.querySelectorAll('[data-testid^="plains-monster"]')].map((node) => node.getBoundingClientRect()).map((foot) => ({ x: foot.left, y: foot.top - 0.4 * k }));
+  const board = document.querySelector('[data-testid^="plains-signpost-"]')?.children[2]?.getBoundingClientRect();
+  const monsters = [...document.querySelectorAll('[data-testid^="plains-monster"]')].map((node) => node.getBoundingClientRect()).map((foot) => ({ x: foot.left, y: foot.top - 0.4 * k })).concat(board ? [{ x: board.left + board.width / 2, y: board.top + board.height / 2 }] : []);
   const centre = { x: me.left, y: me.top - 0.75 * k };
   const spots = [centre, ...Array.from({ length: 8 }, (_, i) => ({ x: centre.x + 0.55 * k * Math.cos((i * Math.PI) / 4), y: centre.y + 0.55 * k * Math.sin((i * Math.PI) / 4) }))];
   const room = (spot) => Math.min(Infinity, ...monsters.map((monster) => Math.hypot(monster.x - spot.x, monster.y - spot.y)));
@@ -134,7 +138,9 @@ const clearestBodySpot = ({ k }) => {
 const nearestMonsterGap = ({ k }) => {
   const me = document.querySelector('[data-testid="plains-me"]').getBoundingClientRect();
   const centre = { x: me.left, y: me.top - 0.75 * k };
-  const gaps = [...document.querySelectorAll('[data-testid^="plains-monster"]')].map((node) => node.getBoundingClientRect()).map((foot) => ({ dx: foot.left - centre.x, dy: foot.top - 0.4 * k - centre.y })).map((at) => ({ ...at, gap: Math.hypot(at.dx, at.dy) / k }));
+  const board = document.querySelector('[data-testid^="plains-signpost-"]')?.children[2]?.getBoundingClientRect();
+  const sign = board ? [{ dx: board.left + board.width / 2 - centre.x, dy: board.top + board.height / 2 - centre.y }] : [];
+  const gaps = [...document.querySelectorAll('[data-testid^="plains-monster"]')].map((node) => node.getBoundingClientRect()).map((foot) => ({ dx: foot.left - centre.x, dy: foot.top - 0.4 * k - centre.y })).concat(sign).map((at) => ({ ...at, gap: Math.hypot(at.dx, at.dy) / k }));
   return gaps.sort((a, b) => a.gap - b.gap)[0] ?? { dx: 0, dy: 0, gap: Infinity };
 };
 
@@ -149,7 +155,11 @@ const tapMe = async (page) => {
     if (opened) return before;
     const away = await page.evaluate(nearestMonsterGap, { k });
     const keys = [away.dx > 0 ? "ArrowLeft" : "ArrowRight", away.dy > 0 ? "ArrowUp" : "ArrowDown"];
-    console.log(`tap ${tries} on yourself opened no card (lock ${before} to ${(await seen(page)).lockedOn}): a monster ${away.gap.toFixed(1)} k away takes the tap, stepping ${keys.join("+")}`);
+    console.log(`tap ${tries} on yourself opened no card (lock ${before} to ${(await seen(page)).lockedOn}${(await page.getByTestId("quest-card").isVisible()) ? ", the signpost's quests opened" : ""}): a monster or the signpost ${away.gap.toFixed(1)} k away takes the tap, stepping ${keys.join("+")}`);
+    if (await page.getByTestId("quest-card").isVisible()) {
+      await page.getByTestId("quest-card-close").click();
+      await page.getByTestId("quest-card").waitFor({ state: "detached" });
+    }
     for (const key of keys) await page.keyboard.down(key);
     await page.waitForFunction(`(${nearestMonsterGap})({ k: ${k} }).gap > 1.8`, null, { timeout: 1500 }).catch(() => {});
     for (const key of keys) await page.keyboard.up(key);

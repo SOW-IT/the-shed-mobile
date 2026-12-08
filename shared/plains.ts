@@ -8,7 +8,6 @@ import {
   cleaveArea,
   critChanceOf,
   critMultiplierOf,
-  dodgeSafeMs,
   fallingStar,
   guardianLight,
   healCircle,
@@ -41,7 +40,7 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { castAs, jobSplashShare } from "./plainsJobs";
+import { backstabCritOf, castAs, isDodgeSkill, isLungeStab, isTeleportSkill, jobSplashShare, shadowStepOf, smokeMsOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -879,6 +878,8 @@ export type Fighter = {
   volley: Volley | null;
   /** The Sanctuary this Mage laid, while it heals. */
   haven?: Haven | null;
+  /** Shadow Step: until when the Rogue's next stab is a sure critical hit, and what it adds to the critical multiplier. */
+  primed?: { until: number; bonus: number } | null;
   /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
   lungedAt: number | null;
   asks: CastAsk[];
@@ -898,7 +899,7 @@ export const raging = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | nul
 
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
-export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number; /** Where Nova Step landed: its burst is there, wherever the Mage has walked since. */ spot?: Spot };
+export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number; /** Where Nova Step landed, or Dagger Volley was thrown from: its burst or fan is there, wherever the caster has been moved since. */ spot?: Spot };
 type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; heldMs?: number; spot?: Spot; at: number };
 /** Pulses on a spot: Arrow Rain's volleys, or (`skill: "warp"`) a wormhole, whose pulses drag `pull` units toward its middle. */
 export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number; skill?: JobSkillId; pull?: number };
@@ -936,6 +937,8 @@ export type Monster = {
   pinnedUntil?: number;
   /** When the pin it is under began, so the phone draws it arriving once, not again with each later hit. */
   pinnedAt?: number;
+  /** Smoke Bomb: the fighter it lost, and until when. It chases them again then, or at once if they hit it. */
+  lost?: { fighter: string; until: number };
 };
 
 export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
@@ -1051,14 +1054,16 @@ const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pic
   return Math.max(1, Math.round(roll * share * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
 };
 
-export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job; ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "hp">, prefix: string, now = -Infinity) => {
-  const chance = fighter.ultimate?.skill === "shadowveil" && now < fighter.ultimate.until ? VEIL.crit : critChanceOf(fighter.job);
+/** `own`: a skill's own chance (Backstab), in place of the class's; Shadow Veil's is higher still. */
+export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job; ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "hp">, prefix: string, now = -Infinity, own?: number) => {
+  const veil = fighter.ultimate?.skill === "shadowveil" && now < fighter.ultimate.until;
+  const chance = veil ? Math.max(VEIL.crit, own ?? 0) : (own ?? critChanceOf(fighter.job));
   return chance > 0 && hashShare(`crit:${prefix}:${fighter.id}:${monster.id}:${monster.hp}`) < chance;
 };
 
-const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed & { ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number, now?: number) => {
+const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed & { ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number, now?: number, critChance?: number) => {
   const base = weaponRoll(fighter, monster, prefix, share);
-  const crit = isCrit(fighter, monster, prefix, now);
+  const crit = isCrit(fighter, monster, prefix, now, critChance);
   return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit };
 };
 
@@ -1098,11 +1103,11 @@ export const jobSkillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, mon
 export const castLasts = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[skill].castMs : isJobSkillId(skill) ? jobSkillRow(skill).lastsMs : skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
 /** Skills aimed at one monster in reach, by the lock or the closest: the claws, the Fireball, and the Archer's shots and their upgrades. */
 const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot"];
-/** The Mage's aimed skills: with no monster in reach there is nothing to cast at. */
-const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball"];
+/** The Mage's aimed skills, and Backstab: with no monster in reach there is nothing to cast at. */
+const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "backstab"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "cleave" || skill === "galearrow";
-const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && skill !== "dodge" && skill !== "ironwall");
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "daggervolley" || skill === "cleave" || skill === "galearrow";
+const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && skill !== "ironwall");
 const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
 export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
 export const chargeNeeds = (skill: CastSkill) => (isUltimateId(skill) ? 0 : isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
@@ -1128,7 +1133,7 @@ export const stickPushed = (stick: Spot | null): stick is Spot => stick !== null
 
 export const skillAim = (skill: CastSkill, stick: Spot | null, me: Spot & { heading: number }, locked: Spot | undefined): Spot => {
   if (stickPushed(stick)) return stick;
-  if (skill === "dodge") return facing(me.heading + Math.PI / 2);
+  if (isDodgeSkill(skill)) return facing(me.heading + Math.PI / 2);
   const toLock = locked && skill !== "dash" && !isBlinkSkill(skill) ? { x: locked.x - me.x, z: locked.z - me.z } : null;
   if (toLock && Math.hypot(toLock.x, toLock.z) > 1e-6 && Math.hypot(toLock.x, toLock.z) <= LOCK_RANGE) return toLock;
   return facing(me.heading);
@@ -1214,15 +1219,15 @@ const lineTargets = <M extends Targetable>(now: number, from: Spot, heading: num
     .map(({ m }) => m);
 };
 
-/** Every monster within `reach` and no more than `SCATTER_HALF` either side of `heading`, the closest first. */
-const fanTargets = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[], reach: number): M[] => {
+/** Every monster within `reach` and no more than `half` either side of `heading` (Scatter Shot's fan unless told), the closest first. */
+const fanTargets = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[], reach: number, half = SCATTER_HALF): M[] => {
   const dir = facing(heading);
   return monsters
     .flatMap((m) => {
       const dx = m.x - from.x;
       const dz = m.z - from.z;
       const distance = Math.hypot(dx, dz);
-      return spawning({ now }, m) || distance > reach || (distance > 0.3 && (dx * dir.x + dz * dir.z) / distance < Math.cos(SCATTER_HALF)) ? [] : [{ m, distance }];
+      return spawning({ now }, m) || distance > reach || (distance > 0.3 && (dx * dir.x + dz * dir.z) / distance < Math.cos(half)) ? [] : [{ m, distance }];
     })
     .sort((a, b) => a.distance - b.distance)
     .map(({ m }) => m);
@@ -1259,17 +1264,28 @@ const headingTo = (from: Spot, to: Spot, fallback: number) => (Math.hypot(to.x -
 
 type JobMotion<M> = { heading: number; push: Push | null; target: M | null; moveMs: number };
 
+/** Backstab: vanish and reappear just behind `target`, on the far side from `from`, facing it. */
+const behind = (from: Spot, target: Spot, aimed: number, moveMs: number) => {
+  const toward = headingTo(from, target, aimed);
+  const spot = { x: target.x + Math.sin(toward) * BACKSTAB_BEHIND, z: target.z + Math.cos(toward) * BACKSTAB_BEHIND };
+  return { heading: toward + Math.PI, push: skillPush(toward, Math.hypot(spot.x - from.x, spot.z - from.z), moveMs) };
+};
+
 export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number, from: Spot & { lockedOn: number | null }, aimed: number, now: number, monsters: readonly M[]): JobMotion<M> => {
   const row = jobSkillRow(skill);
   const moveMs = row.moveMs ?? 0;
   const full = jobDistance(skill, level);
-  if (isBlinkSkill(skill) || skill === "dodge") return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
+  if (isBlinkSkill(skill) || isDodgeSkill(skill)) return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
+  if (skill === "backstab") {
+    const target = rangedTarget(now, from, monsters, jobReach(skill, level));
+    return target ? { ...behind(from, target, aimed, moveMs), target, moveMs } : { heading: aimed, push: null, target: null, moveMs };
+  }
   if (AIMED_SHOTS.includes(skill)) {
     const target = rangedTarget(now, from, monsters, jobReach(skill, level));
     const heading = target ? headingTo(from, target, aimed) : aimed;
     return { heading, push: isRollSkill(skill) ? skillPush(heading + Math.PI, full, moveMs) : null, target, moveMs };
   }
-  if (skill === "twinstab" || skill === "rush") {
+  if (isLungeStab(skill) || skill === "rush") {
     const { target, distance } = pierceTarget(now, from, aimed, monsters, full);
     return { heading: aimed, push: skillPush(aimed, full, moveMs, distance), target, moveMs: full > 0 ? (distance / full) * moveMs : 0 };
   }
@@ -1695,7 +1711,7 @@ export const scaledPush = (push: Push, by: number): Push => ({ ...push, speed: p
 
 export const hitPush = (aimed: Push, fighterLevel: number, kind: MonsterKind, damage: number, skill?: CastSkill) => {
   const scale = knockScale(fighterLevel, kind, damage);
-  return scaledPush(aimed, skill === "twinstab" ? Math.min(1, scale) : scale);
+  return scaledPush(aimed, isLungeStab(skill) ? Math.min(1, scale) : scale);
 };
 
 export const slideStep = (at: Spot, push: Push, dt: number, map: PlainsMap): { at: Spot; push: Push | null } => {
@@ -1891,6 +1907,8 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
     if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now)) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
+  // Hit by the Rogue it lost in the smoke: it has found them again.
+  if (target.lost?.fighter === f.id) delete target.lost;
   if (!veiled(f, field.now)) {
     target.chasing = f.id;
     target.farSince = null;
@@ -1970,11 +1988,23 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   const struck: Monster[] = [];
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
-    const { damage, crit } = weaponHit(f, hit.real, "sword", basic.share, field.now);
+    const { damage, crit } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now);
+    // The stab that lands spends the priming, primed or not by now.
+    if (f.primed) f.primed = null;
     struck.push(hit.real);
     strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
   followHits(field, f, struck);
+};
+
+/**
+ * The stab a Shadow Step primed: a sure critical hit, with its bonus on top of the critical multiplier (1.5 + 0.5
+ * at rank 1). Null when nothing is primed: the stab rolls as any does.
+ */
+const primedStab = (f: Fighter, monster: Monster, share: number, now: number) => {
+  if (!f.job || !f.primed || now >= f.primed.until) return null;
+  const base = weaponRoll(f, monster, "sword", share);
+  return { damage: Math.max(1, Math.round(base * (critMultiplierOf(f.job) + f.primed.bonus))), crit: true };
 };
 
 const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
@@ -2066,6 +2096,10 @@ const castOk = (f: Fighter, ask: CastAsk, now: number) => {
 };
 
 const TWIN_STAB_REACH = 1.5;
+/** How far behind its monster a Backstab puts the Rogue. */
+const BACKSTAB_BEHIND = 0.9;
+/** How wide Smoke Bomb's cloud is drawn, in units: it hides you from every monster chasing you, wherever they are. */
+const SMOKE_RADIUS = 1.6;
 const RANGED_SLACK = 1.5;
 
 const castEvent = (f: Fighter, cast: Cast, from: Spot, extra: Partial<Extract<FieldEvent, { kind: "cast" }>> = {}): FieldEvent => ({ kind: "cast", fighter: f.id, skill: cast.skill, at: cast.at, x: from.x, z: from.z, heading: cast.heading, ...extra });
@@ -2088,6 +2122,19 @@ const shieldAround = (field: Field, at: Spot, light: { radius: number; shield: n
   }
 };
 
+/**
+ * Backstab picks its monster where this phone saw it (rewound), within its reach, but its stab looks for that monster
+ * where it is now: land behind it there, so a chasing monster isn't already out of the stab's reach, even if it has
+ * since walked past the reach (the pick was fair; the reach isn't asked again). If it has gone, the rewound landing
+ * stands.
+ */
+const landBehindNow = <M extends Targetable>(field: Field, skill: JobSkillId, from: Spot, motion: JobMotion<M>): JobMotion<M> => {
+  if (skill !== "backstab" || !motion.target) return motion;
+  const picked = motion.target;
+  const live = field.monsters.find((m) => m.id === picked.id);
+  return live ? { ...motion, ...behind(from, live, motion.heading + Math.PI, motion.moveMs) } : motion;
+};
+
 const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId, level: number, held: number, events: FieldEvent[]) => {
   const at = field.now;
   const row = jobSkillRow(skill);
@@ -2096,7 +2143,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const locked = seen.find((m) => m.id === f.lockedOn && !spawning(field, m));
   const aim = groundAimOf(skill, level);
   const aimed = aim && ask.spot ? aimedGroundSpot(from, ask.spot, aim.lockWins ? locked : undefined, aim.reach) : null;
-  const motion = jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, skill === "dodge" ? f.heading + Math.PI / 2 : f.heading), at, seen);
+  const motion = landBehindNow(field, skill, from, jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, isDodgeSkill(skill) ? f.heading + Math.PI / 2 : f.heading), at, seen));
   if (NEEDS_TARGET.includes(skill) && !motion.target) return false;
   const heading = motion.heading;
   f.charging = null;
@@ -2109,13 +2156,24 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
   const to = motion.push ? { to: pushEnd(from, motion.push, field.map) } : {};
-  if (isBlinkSkill(skill) && motion.push) {
+  if (isTeleportSkill(skill) && motion.push) {
     const landed = pushEnd(from, motion.push, field.map);
     f.x = landed.x;
     f.z = landed.z;
     f.push = null;
   } else if (motion.push) f.push = motion.push;
-  if (skill === "dodge") f.safe = { from: at, until: at + dodgeSafeMs(level) };
+  // Dodge's sidesteps, and Backstab for its stab: it lands touching the monster, which mustn't bump it off first.
+  if (isDodgeSkill(skill) || skill === "backstab") f.safe = { from: at, until: at + jobSafeMs(skill, level) };
+  if (skill === "shadowstep") {
+    const step = shadowStepOf(level);
+    f.primed = { until: at + step.ms, bonus: step.bonus };
+  }
+  if (skill === "smokebomb") {
+    const lostMs = smokeMsOf(level);
+    loseChasers(field, f, at + lostMs);
+    events.push(castEvent(f, cast, from, { ...to, spot: from, size: SMOKE_RADIUS, lasts: lostMs }));
+    return true;
+  }
   if (skill === "novastep") {
     f.safe = { from: at, until: at + jobSafeMs(skill, level) };
     cast.spot = { x: f.x, z: f.z };
@@ -2177,12 +2235,14 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     events.push(castEvent(f, cast, from, { size: area.reach }));
     return true;
   }
-  const size = skill === "fanofknives" ? { size: jobRadius(skill, level) } : {};
-  events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || skill === "twinstab" || skill === "rush" || isRollSkill(skill) ? { target: motion.target?.id ?? null } : {}) }));
-  if (skill === "twinstab" || skill === "rush") {
+  if (skill === "daggervolley") cast.spot = { ...from };
+  // Blade Storm's spin and Dagger Volley's throw are drawn for as long as their cast lasts.
+  const size = skill === "fanofknives" ? { size: jobRadius(skill, level) } : skill === "bladestorm" ? { size: jobRadius(skill, level), lasts: row.lastsMs } : skill === "daggervolley" ? { size: jobReach(skill, level), lasts: row.lastsMs } : {};
+  events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || isLungeStab(skill) || skill === "rush" || isRollSkill(skill) ? { target: motion.target?.id ?? null } : {}) }));
+  if (isLungeStab(skill) || skill === "rush") {
     cast.moveMs = motion.moveMs;
-    f.lungedAt = skill === "twinstab" ? at : f.lungedAt;
-    if (skill === "twinstab") cast.hitsAt = (row.hitsAtMs ?? []).map((ms) => at + motion.moveMs + ms);
+    f.lungedAt = isLungeStab(skill) ? at : f.lungedAt;
+    if (isLungeStab(skill)) cast.hitsAt = (row.hitsAtMs ?? []).map((ms) => at + motion.moveMs + ms);
     const target = motion.target;
     if (!target) {
       cast.hitsAt = [];
@@ -2276,14 +2336,42 @@ const landScatterShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId
   followHits(field, f, struck);
 };
 
-const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "tripleshot" | "twinstab"): Monster | undefined => {
+/** Dagger Volley: one dagger each at every monster in a fan in front, as far as its reach. */
+const landDaggerVolley = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, prefix: string, events: FieldEvent[]) => {
+  const seen = seenBy(field, f, ledRewind(f));
+  const struck: Monster[] = [];
+  // From where it was thrown, as the fan is drawn: a knockback during the throw doesn't move it.
+  const origin = cast.spot ?? f;
+  for (const hit of fanTargets(field.now, origin, cast.heading, seen, jobReach(skill, cast.level), jobSkillRow(skill).halfAngle)) {
+    if (!field.monsters.includes(hit.real)) continue;
+    const { damage, crit } = weaponHit(f, hit.real, prefix, jobDamageShare(skill, cast.level), field.now);
+    struck.push(hit.real);
+    strike(field, f, hit.real, damage, knockFor(origin, hit, cast.heading, castKnockback(skill), HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
+  }
+  followHits(field, f, struck);
+};
+
+/**
+ * Smoke Bomb: every monster chasing the Rogue stops and loses them until `until`, when it takes up the chase again
+ * if it has no one else to chase. Hitting it before then ends that at once (`strike`). A boss is never fooled.
+ */
+const loseChasers = (field: Field, f: Fighter, until: number) => {
+  for (const m of field.monsters) {
+    if (m.chasing !== f.id || isBossKind(m.kind)) continue;
+    stopChasing(m);
+    m.lost = { fighter: f.id, until };
+  }
+};
+
+const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "tripleshot" | "twinstab" | "triplestab"): Monster | undefined => {
   if (cast.target === undefined || cast.target === null) return undefined;
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
-  const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : { x: f.x, z: f.z };
-  const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level);
-  const lands = skill === "twinstab" ? TWIN_STAB_REACH : reach + RANGED_SLACK;
+  const stab = isLungeStab(skill);
+  const from = stab ? pushEnd(f, f.push, field.map) : { x: f.x, z: f.z };
+  const reach = stab ? TWIN_STAB_REACH : jobReach(skill, cast.level);
+  const lands = stab ? TWIN_STAB_REACH : reach + RANGED_SLACK;
   const landable = seen.filter((m) => Math.hypot(m.real.x - from.x, m.real.z - from.z) <= lands);
-  const nearby = skill === "twinstab" ? arcTargets(field.now, { ...from, heading: cast.heading }, landable, reach) : landable;
+  const nearby = stab ? arcTargets(field.now, { ...from, heading: cast.heading }, landable, reach) : landable;
   const next = rangedTarget(field.now, { ...from, lockedOn: f.lockedOn }, nearby, reach);
   if (!next) return undefined;
   cast.target = next.id;
@@ -2327,22 +2415,27 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     landScatterShot(field, f, cast, skill, prefix, events);
     return;
   }
-  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot" || skill === "twinstab") {
+  if (skill === "daggervolley") {
+    landDaggerVolley(field, f, cast, skill, prefix, events);
+    return;
+  }
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot" || isLungeStab(skill) || skill === "backstab") {
     const arrow = skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot";
     if (arrow && (cast.target ?? null) === null) {
       landLineShot(field, f, cast, skill, prefix, events);
       return;
     }
-    const target = field.monsters.find((m) => m.id === cast.target) ?? (skill === "rollshot" || skill === "pinningshot" ? undefined : followUpTarget(field, f, cast, skill));
-    const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
-    const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
+    const target = field.monsters.find((m) => m.id === cast.target) ?? (skill === "rollshot" || skill === "pinningshot" || skill === "backstab" ? undefined : followUpTarget(field, f, cast, skill));
+    const stab = isLungeStab(skill) || skill === "backstab";
+    const reach = stab ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
+    const from = isLungeStab(skill) ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
-    const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level), field.now);
+    const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level), field.now, skill === "backstab" ? backstabCritOf(cast.level) : undefined);
     const burstAt = { x: target.x, z: target.z };
     // Where the caster saw every monster, read before the hit moves the target.
     const burstSeen = skill === "fireball" ? seenBy(field, f, ledRewind(f)) : [];
     pin(field, cast, target);
-    strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f, field.now - ledRewind(f));
+    strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, stab ? undefined : f, field.now - ledRewind(f));
     if (skill === "fireball") {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
       if (landed?.kind === "hit") landed.burst = jobRadius(skill, cast.level);
@@ -2355,7 +2448,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   }
   const seen = seenBy(field, f, ledRewind(f));
   const middle = { x: cast.spot?.x ?? f.x, z: cast.spot?.z ?? f.z };
-  const hits = skill === "fanofknives" || skill === "novastep" ? ringTargets(field.now, middle, seen, jobRadius(skill, cast.level)) : skill === "cleave" ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0) : [];
+  const hits = skill === "fanofknives" || skill === "bladestorm" || skill === "novastep" ? ringTargets(field.now, middle, seen, jobRadius(skill, cast.level)) : skill === "cleave" ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0) : [];
   const share = skill === "cleave" ? (cast.share ?? 0) : jobDamageShare(skill, cast.level);
   const struck: Monster[] = [];
   for (const hit of hits) {
@@ -2426,7 +2519,8 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     const total = isJobSkillId(cast.skill) ? (jobSkillRow(cast.skill).hitsAtMs ?? []).length : 0;
     while (cast.hitsAt.length > 0 && field.now >= cast.hitsAt[0] - f.lead) {
       cast.hitsAt = cast.hitsAt.slice(1);
-      landJobHit(field, f, cast, cast.skill === "twinstab" ? 1 : total - cast.hitsAt.length - 1, events);
+      // A lunge's stabs come after the hit the lunge itself lands (hit 0).
+      landJobHit(field, f, cast, isLungeStab(cast.skill) ? total - cast.hitsAt.length : total - cast.hitsAt.length - 1, events);
     }
   }
   rain(field, f, events);
@@ -2700,7 +2794,7 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
  * take any damage if your player collides with a mob during that Pierce"). Only contact damage is skipped, and only
  * for the lunge: the charge can be held as long as you like, so it would make you untouchable.
  */
-const piercing = (field: Field, f: Fighter) => f.cast !== null && (f.cast.skill === "pierce" || f.cast.skill === "twinstab") && field.now < f.cast.at + castLasts("pierce");
+const piercing = (field: Field, f: Fighter) => f.cast !== null && (f.cast.skill === "pierce" || isLungeStab(f.cast.skill)) && field.now < f.cast.at + castLasts("pierce");
 const lungingAt = (f: Fighter, at: number) => f.lungedAt !== null && at >= f.lungedAt && at < f.lungedAt + PIERCE_MS;
 
 const touchedLately = (field: Field, f: Fighter, m: Monster) => {
@@ -2931,6 +3025,17 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (m.pinnedUntil !== undefined && field.now >= m.pinnedUntil) {
     delete m.pinnedUntil;
     delete m.pinnedAt;
+  }
+  if (m.lost !== undefined && field.now >= m.lost.until) {
+    // The smoke has cleared: it goes back after the Rogue it lost, unless it has someone else to chase by now or the
+    // Rogue is under Shadow Veil, which no monster follows.
+    const found = field.fighters[m.lost.fighter];
+    delete m.lost;
+    if (m.chasing === null && found && !found.dead && !found.away && !veiled(found, field.now)) {
+      m.chasing = found.id;
+      m.farSince = null;
+      m.wanderTo = null;
+    }
   }
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);

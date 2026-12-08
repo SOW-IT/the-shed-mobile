@@ -1,24 +1,27 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
-import { isBlinkSkill, isRollSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isDodgeSkill, isLungeStab, isRollSkill, isTeleportSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { GALE } from "../../../shared/plainsUltimates";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
-const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "cleave", "warp", "sanctuary"];
+const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "bladestorm", "daggervolley", "smokebomb", "cleave", "warp", "sanctuary"];
+/** Zones drawn round their caster as they move: the room centres each of Blade Storm's hits on the Rogue where they are then. */
+const MOVING_ZONES: readonly CastSkill[] = ["bladestorm"];
 /** How long a Falling Star's strike shows after the arrow lands. */
 export const STAR_BURST_MS = 450;
 /** Zones that fade out after the room's time for them is up, rather than within it. */
-const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "warp", "sanctuary"];
+const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "smokebomb", "warp", "sanctuary"];
 /** How long Nova Step's burst shows where the Mage lands. */
 export const NOVA_MS = 450;
 const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill);
-/** The trail a cast leaves: Blink's for its upgrades too, and Roll Shot's for its own. */
-export const trailOf = (skill: CastSkill): TrailSkill | null => (isBlinkSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isTrail(skill) ? skill : null);
+/** The trail a cast leaves: Blink's for its upgrades and Backstab, Roll Shot's, Dodge's and Twin Stab's for theirs. */
+export const trailOf = (skill: CastSkill): TrailSkill | null =>
+  isTeleportSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isDodgeSkill(skill) ? "dodge" : isLungeStab(skill) ? "twinstab" : isTrail(skill) ? skill : null;
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 /** Zones drawn on the ground, under everyone standing on them. */
 const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight"];
@@ -124,7 +127,7 @@ export const effectsOf = (
       // Nova Step bursts where the Mage lands; a wormhole, a rain or a Sanctuary where the room put it; the rest around the caster.
       const spot = event.skill === "novastep" ? (event.to ?? { x: event.x, z: event.z }) : (event.spot ?? { x: event.x, z: event.z });
       const lasts = event.lasts ?? (event.skill === "novastep" ? NOVA_MS : ZONE_MS);
-      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at }];
+      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at, ...(MOVING_ZONES.includes(event.skill) ? { by: event.fighter } : {}) }];
     }
     if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind }];
     if (trail.length > 0) return trail;
