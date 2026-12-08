@@ -22,13 +22,23 @@ const GALE_KEEP_MS = GALE.gatherMs + 2000;
 
 export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : otherwise);
 
-export const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | null => {
-  if (skill === "twinclaw" || (skill === undefined && job === "mage")) return "claw";
+/** How long a Fireball is in the air before it bursts on what it hit. */
+export const FIREBALL_FLIGHT_MS = 220;
+/** How long its burst shows after that. */
+export const FIREBALL_BURST_MS = 420;
+
+export const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | "fireball" | null => {
+  if (skill === "fireball") return "fireball";
+  if (skill === "twinclaw" || skill === "tripleclaw" || (skill === undefined && job === "mage")) return "claw";
   if (skill === "doubleshot" || skill === "rollshot" || (skill === undefined && job === "archer")) return "arrow";
   return null;
 };
 
-export const fliesAsArrow = (event: Extract<FieldEvent, { kind: "hit" }>, job: Job | undefined) => event.from !== undefined && shotOf(event.skill, job) === "arrow";
+/** How long a hit's shot is in the air before it lands: an arrow or a Fireball. A claw strikes where it is. */
+export const flightMs = (event: Extract<FieldEvent, { kind: "hit" }>, job: Job | undefined) => {
+  const shot = event.from === undefined ? null : shotOf(event.skill, job);
+  return shot === "arrow" ? ARROW_FLIGHT_MS : shot === "fireball" ? FIREBALL_FLIGHT_MS : 0;
+};
 
 /**
  * What the room's events show. Damage numbers, HP and deaths come only from
@@ -64,7 +74,7 @@ export const effectsOf = (
     if (event.kind === "hit") {
       const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false, ...(event.crit ? { crit: true } : {}) };
       const shot = event.from ? shotOf(event.skill, where(event.by)?.job) : null;
-      return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by) }, damage] : [damage];
+      return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [damage];
     }
     if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
     if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];

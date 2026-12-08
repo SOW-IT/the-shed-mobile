@@ -21,6 +21,7 @@ import {
   HIT_STOP_MS,
   headingToLock,
   jobMotion,
+  needsTarget,
   outOfReach,
   KNOCKBACK,
   knockFor,
@@ -65,7 +66,7 @@ import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoo
 import { aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
-import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
+import { effectsOf, flightMs, keptFor } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
@@ -101,7 +102,7 @@ export type Effect =
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
-  | { id: number; kind: "shot"; shot: "claw" | "arrow"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true }
+  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; burst?: number }
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number }
   | { id: number; kind: "banner"; text: string; at: number }
   | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number }
@@ -340,7 +341,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || event.skill === "twinstab" || event.skill === "rush";
           if (!target || !aimFrom) land(event.monster, event.damage, undefined, event.skill);
-          else land(event.monster, event.damage, knockFor(aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS), event.skill);
+          else land(event.monster, event.damage, knockFor(event.pushedFrom ?? aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS), event.skill);
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
@@ -404,7 +405,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
       const lungeLeft = lungeUntil - effectAt;
       const lunging = (hit: Extract<FieldEvent, { kind: "hit" }>) => lungeLeft > 0 && hit.by === me && (hit.skill === "pierce" || hit.skill === "twinstab" || hit.skill === "rush");
-      const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (lunging(hit) ? lungeLeft : (shotTimes.get(hit)?.wait ?? 0) + (fliesAsArrow(hit, jobOf(hit.by)) ? ARROW_FLIGHT_MS : 0));
+      const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (lunging(hit) ? lungeLeft : (shotTimes.get(hit)?.wait ?? 0) + flightMs(hit, jobOf(hit.by)));
       const { shown, landing } = splitLandings(events, me, landsIn);
       for (const { wait, events: held } of landing) {
         hold(held, local + wait, shown);
@@ -624,7 +625,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           continue;
         }
         const motion = isJobSkillId(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
-        if (skill === "twinclaw" && !motion?.target) continue;
+        if (needsTarget(skill) && !motion?.target) continue;
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
@@ -700,7 +701,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), delta: true, party: true, ultimates: true });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, delta: true, party: true, ultimates: true });
         }
       };
       ws.onmessage = (event) => {
@@ -720,7 +721,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           bag = message.bag;
           heldRef.current = message.potions ?? {};
           learned = message.skills ?? [];
-          jobLearned = message.jobSkills ?? [];
+          jobLearned = [...(message.jobSkills ?? []), ...(message.jobUpgrades ?? [])];
           readyAt = message.readyAt ?? {};
           drinkRef.current = null;
           unsavedExp = 0;
@@ -741,7 +742,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           setStatus("denied");
         } else if (message.t === "skills") {
           learned = message.skills;
-          jobLearned = message.jobSkills ?? [];
+          jobLearned = [...(message.jobSkills ?? []), ...(message.jobUpgrades ?? [])];
         } else if (message.t === "claimed") {
           const answer = claimAnswers.current.get(message.quest);
           claimAnswers.current.delete(message.quest);

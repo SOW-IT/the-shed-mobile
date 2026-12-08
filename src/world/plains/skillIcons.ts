@@ -6,6 +6,8 @@ export const SKILL_ICONS: Record<CastSkill, keyof typeof Ionicons.glyphMap> = {
   dash: "play-forward",
   pierce: "arrow-forward",
   twinclaw: "paw",
+  tripleclaw: "paw-sharp",
+  fireball: "bonfire",
   blink: "flash",
   groupheal: "medkit",
   doubleshot: "play-skip-forward",

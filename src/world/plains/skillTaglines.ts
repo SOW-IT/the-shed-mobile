@@ -5,6 +5,8 @@ export const SKILL_TAGLINES: Record<CastSkill, string> = {
   dash: "Burst forward the way you go.",
   pierce: "Hold, then lunge through.",
   twinclaw: "Two quick claw swipes.",
+  tripleclaw: "Three claws on one monster.",
+  fireball: "Burns a monster and those near it.",
   blink: "Vanish and reappear nearby.",
   groupheal: "Hold to grow a healing circle.",
   doubleshot: "Two arrows, one after another.",
