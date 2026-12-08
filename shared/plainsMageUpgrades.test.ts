@@ -19,7 +19,6 @@ import {
   jobSafeMs,
   jobSkillNumbers,
   jobSkillRow,
-  JOB_SKILL_IDS,
   knownBefore,
   safeSeconds,
   sanctuaryCircle,

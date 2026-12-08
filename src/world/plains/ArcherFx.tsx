@@ -45,7 +45,7 @@ export const ArrowStormFx = ({ cam, at, size, lasts, age }: Zone) => {
         return <GroundRing key={phase} cam={cam} at={at} radius={Math.max(0.1, size * (0.2 + 0.8 * out))} fill="transparent" edge={colours.stormEdge} opacity={raining ? 0.55 * Math.sin(Math.PI * out) : 0} width={1.4} />;
       })}
       {raining
-        ? STORM_DROPS.map(({ angle, far, phase }, n) => {
+        ? STORM_DROPS.map(({ angle, far, phase }) => {
             const fall = wrap(age / STORM_FALL_MS + phase);
             const land = { x: at.x + Math.sin(angle) * size * far, z: at.z + Math.cos(angle) * size * far };
             const high = STORM_HIGH * (1 - fall);
@@ -56,7 +56,7 @@ export const ArrowStormFx = ({ cam, at, size, lasts, age }: Zone) => {
             const struck = clamp01((fall - 0.86) / 0.14);
             const puff = 0.34 * cam.k * (0.4 + 0.6 * struck);
             return (
-              <View key={n}>
+              <View key={angle}>
                 {struck > 0 ? <Disc at={foot} size={puff} colour={colours.dust} opacity={0.6 * (1 - struck)} squash={TILT} /> : null}
                 <Streak a={tail} b={head} thick={Math.max(2.5, 0.09 * cam.k)} colour={colours.arrowGlow} opacity={0.4} />
                 <Streak a={tail} b={head} thick={Math.max(1.5, 0.045 * cam.k)} colour={colours.arrowShaft} opacity={0.95} />

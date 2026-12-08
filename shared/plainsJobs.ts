@@ -162,7 +162,7 @@ export const isBlinkSkill = (skill: CastSkill) => BLINKS.includes(skill);
 const ROLLS: readonly CastSkill[] = ["rollshot", "pinningshot", "scattershot"];
 export const isRollSkill = (skill: CastSkill) => ROLLS.includes(skill);
 /** Arrow Rain and Arrow Storm: volleys on a spot, more of them the longer the hold. */
-export type RainSkill = "arrowrain" | "arrowstorm";
+type RainSkill = "arrowrain" | "arrowstorm";
 export const isRainSkill = (skill: CastSkill): skill is RainSkill => skill === "arrowrain" || skill === "arrowstorm";
 /** One loose that can land on several monsters at once (Piercing Arrow, Scatter Shot): every hit of it is the same moment's. */
 export const loosesOnce = (skill: CastSkill) => skill === "piercingarrow" || skill === "scattershot";
