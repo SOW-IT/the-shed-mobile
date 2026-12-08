@@ -20,6 +20,7 @@ import {
   newField,
   newFighter,
   pushEnd,
+  aimedGroundSpot,
   rainSpot,
   setAway,
   skillAim,
@@ -487,6 +488,26 @@ describe("Archer skills", () => {
     expect(steered?.x).toBeCloseTo(0, 5);
     expect(steered?.z).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     expect(rainSpot({ x: 0, z: 0 }, 0, { x: 3, z: 1 }, 6.5, true).z).toBeCloseTo(6.5, 5);
+  });
+
+  test("an aimed Arrow Rain lands on the sent spot clamped to reach, and a lock in or out of reach overrides it", () => {
+    const cast = (spot: { x: number; z: number }, lockAt?: { x: number; z: number }) => {
+      const field = classed("archer", [{ id: "arrowrain", level: 1 }]);
+      if (lockAt) lockOn(field, "me", slimes(field, [lockAt])[0].id);
+      askCast(field, "me", "arrowrain", "charge", null);
+      run(field, 400);
+      askCast(field, "me", "arrowrain", "release", spot, true, undefined, spot);
+      return ofKind(run(field, STEP_MS), "cast")[0].spot;
+    };
+    expect(cast({ x: 0, z: 2 })).toEqual({ x: 0, z: 2 });
+    const pulled = cast({ x: 0, z: -40 });
+    expect(pulled?.x).toBeCloseTo(0, 5);
+    expect(pulled?.z).toBeCloseTo(-JOB_BASICS.archer.reach, 5);
+    expect(cast({ x: 0, z: 2 }, { x: 3, z: 0 })).toEqual({ x: 3, z: 0 });
+    const farLock = cast({ x: 0, z: 2 }, { x: 7.5, z: 0 });
+    expect(farLock?.x).toBeCloseTo(JOB_BASICS.archer.reach, 5);
+    expect(farLock?.z).toBeCloseTo(0, 5);
+    expect(aimedGroundSpot({ x: 0, z: 0 }, { x: 0, z: 2 }, undefined, 6.5)).toEqual({ x: 0, z: 2 });
   });
 
   test("Arrow Rain's spot is kept inside the map but never pushed out of a tree trunk past its reach", () => {

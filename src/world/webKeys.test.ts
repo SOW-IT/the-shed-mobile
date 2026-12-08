@@ -22,10 +22,11 @@ describe("shortcutOf", () => {
     expect(shortcutOf(press("H"), "world")).toBe("keys");
   });
 
-  test("leaves C unbound for the fighter card", () => {
-    expect(shortcutOf(press("c"), "plains")).toBeNull();
+  test("C is your fighter card, in the Plains only", () => {
+    expect(shortcutOf(press("c"), "plains")).toBe("card");
+    expect(shortcutOf(press("C"), "plains")).toBe("card");
     expect(shortcutOf(press("c"), "world")).toBeNull();
-    expect(WEB_KEYS.some((row) => row.keys.includes("c"))).toBe(false);
+    expect(shortcutOf(press("c", { metaKey: true }), "plains")).toBeNull();
   });
 
   test("ignores keys held with Ctrl, Cmd or Alt", () => {
@@ -97,6 +98,24 @@ describe("keyOutcome", () => {
 
   test("does nothing new while something else covers the screen", () => {
     expect(keyOutcome("map", null, true)).toBeNull();
+  });
+
+  test("C toggles your card and swaps another player's card for yours", () => {
+    expect(keyOutcome("card", null, false)).toEqual({ open: "card" });
+    expect(keyOutcome("card", "card", false)).toEqual({ close: "card" });
+    expect(keyOutcome("card", "fighter", false)).toEqual({ open: "card" });
+  });
+
+  test("C does nothing while another panel or overlay is open", () => {
+    for (const open of ["map", "bag", "skills", "quests", "settings", "keys"] as const) expect(keyOutcome("card", open, false)).toBeNull();
+    expect(keyOutcome("card", null, true)).toBeNull();
+    expect(keyOutcome("card", "fighter", true)).toBeNull();
+  });
+
+  test("other keys leave a player's card alone", () => {
+    expect(keyOutcome("map", "fighter", false)).toBeNull();
+    expect(keyOutcome("map", "card", false)).toBeNull();
+    expect(keyOutcome("chat", "card", false)).toBeNull();
   });
 });
 

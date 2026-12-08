@@ -248,8 +248,8 @@ How far a person has come in the fields, from 1 to 30. The EXP to the next
 level (the bar) is 92 at level 1 and grows 1.29 times a level, and 1.71 times
 on the first level of a new map (3, 6 and 9), to 2,130 at level 10; then 1.12
 times a level. Hunting on the right map, each level takes a bit longer than
-the last, except level 20, about 1% quicker than 19 because of its new class
-weapon (the levelling review, 6 Dec 2026).
+the last, except level 20, about 10% quicker than 19 because of its new class
+weapon (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
 Never an area.
 
 **Monster level**:
@@ -480,6 +480,15 @@ One of a job's three skills, each with ranks 1 to 10 bought with class points
 Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
 Pierce no longer work.
+
+**Arrow Rain aim**:
+Where an Archer's Arrow Rain lands. While it's held the joystick aims the
+ring instead of walking: the stick's direction is the bearing and its tilt the
+distance, from about 1 unit ahead at a slight tilt to the skill's full reach at
+full tilt. With the stick at rest it lands straight ahead at full reach. A lock
+wins over the stick: the ring sits on the locked monster and follows it, never
+farther than the reach. The room checks the spot the phone sends against the
+same rule. On the web the keys aim at full reach.
 
 **Basic attack**:
 What the attack button does: the sword swing for beginners, or your job's own

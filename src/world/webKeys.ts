@@ -1,8 +1,8 @@
 import { SKILL_RINGS } from "./plains/hudLayout";
 
 export type KeysPlace = "plains" | "world";
-export type Shortcut = "chat" | "map" | "bag" | "skills" | "quests" | "close" | "keys";
-export type KeyPanel = "map" | "bag" | "skills" | "quests" | "settings" | "keys";
+export type Shortcut = "chat" | "map" | "bag" | "skills" | "quests" | "card" | "close" | "keys";
+export type KeyPanel = "map" | "bag" | "skills" | "quests" | "settings" | "keys" | "card" | "fighter";
 
 type KeyRow = { keys: readonly string[]; shown: string; does: string; where: readonly KeysPlace[]; shortcut?: Shortcut };
 
@@ -29,6 +29,7 @@ export const WEB_KEYS: readonly KeyRow[] = [
   { keys: ["b"], shown: "B", does: "Bag", where: BOTH, shortcut: "bag" },
   { keys: ["k"], shown: "K", does: "Skills", where: BOTH, shortcut: "skills" },
   { keys: ["j"], shown: "J", does: "Quests", where: BOTH, shortcut: "quests" },
+  { keys: ["c"], shown: "C", does: "Your fighter card", where: PLAINS_ONLY, shortcut: "card" },
   { keys: ["Escape"], shown: "Esc", does: "Close what's open, or Settings when nothing is", where: BOTH, shortcut: "close" },
   { keys: ["?", "h"], shown: "? or H", does: "These keys", where: BOTH, shortcut: "keys" },
 ];
@@ -61,6 +62,7 @@ export const keyOutcome = (shortcut: Exclude<Shortcut, "close">, open: KeyPanel 
   if (open === shortcut) return { close: shortcut };
   if (busy) return null;
   if (open === null) return { open: shortcut };
+  if (shortcut === "card" && open === "fighter") return { open: shortcut };
   return MENU_TABS.includes(shortcut) && MENU_TABS.includes(open) ? { open: shortcut } : null;
 };
 
