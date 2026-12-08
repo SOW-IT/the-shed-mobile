@@ -64,11 +64,15 @@ type JobSkillRow = {
   job: Job;
   name: string;
   blurb: string;
+  /** An upgrade names the class skill it comes from: learned once that skill is at its top rank, in its place (docs/adr/0026). */
+  from?: string;
   charge: boolean;
   cooldownMs: Scale;
   lastsMs: number;
   hitsAtMs?: readonly number[];
   damage?: Scale;
+  /** What monsters around the target take (Fireball): less than the target, and it grows each rank. */
+  splash?: Scale;
   heal?: Scale;
   radius?: Scale;
   reach?: Scale;
@@ -90,6 +94,9 @@ const RAIN_STUN_MS = 200;
 
 export const JOB_SKILL_TABLE = {
   twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [1, 0.05], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  // Cooldowns are stored before `longerCooldown`'s 1.3: 4615.4 falling 76.92 a rank shows 6 s at rank 1 and 0.1 s less each rank, 5.1 s at rank 10; 4200 shows 5.5 s.
+  tripleclaw: { job: "mage", name: "Triple Claw", blurb: "Three quick claw swipes at your locked or closest monster in reach.", from: "twinclaw", charge: false, cooldownMs: [4615.4, -76.92], lastsMs: 800, hitsAtMs: [200, 420, 640], damage: [1.1, 0.05], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  fireball: { job: "mage", name: "Fireball", blurb: "A ball of fire at your locked or closest monster in reach. It bursts on the monster it hits, and the monsters around that one take a smaller hit.", from: "twinclaw", charge: false, cooldownMs: [4200, 0], lastsMs: 800, hitsAtMs: [550], damage: [3.1, 0.1111], splash: [1.2, 0.1556], radius: [1.5, 0.0556], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
@@ -107,7 +114,17 @@ export type JobSkillId = keyof typeof JOB_SKILL_TABLE;
 export const JOB_SKILL_IDS = Object.keys(JOB_SKILL_TABLE) as JobSkillId[];
 export const isJobSkillId = (id: unknown): id is JobSkillId => typeof id === "string" && Object.hasOwn(JOB_SKILL_TABLE, id);
 export const jobSkillRow = (id: JobSkillId): JobSkillRow => JOB_SKILL_TABLE[id];
-export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job);
+
+/** The class skill an upgrade comes from, or undefined for a class skill itself. */
+export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
+  const from = jobSkillRow(id).from;
+  return from !== undefined && isJobSkillId(from) ? from : undefined;
+};
+const isUpgrade = (id: JobSkillId) => upgradeFrom(id) !== undefined;
+/** A job's three class skills, without their upgrades. */
+export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job && !isUpgrade(id));
+/** The two upgrades a class skill opens at its top rank; none for a skill that has no pair yet. */
+export const upgradesOf = (id: JobSkillId) => JOB_SKILL_IDS.filter((upgrade) => upgradeFrom(upgrade) === id);
 
 const rankOf = (rank: number) => Math.min(JOB_SKILL_MAX, Math.max(1, Math.floor(rank)));
 export const atRank = (scale: Scale | undefined, rank: number) => (scale ? Math.round((scale[0] + scale[1] * (rankOf(rank) - 1)) * 10000) / 10000 : 0);
@@ -117,6 +134,7 @@ export const jobDamageShare = (id: JobSkillId, rank: number) => atRank(jobSkillR
 export const jobDistance = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).distance, rank);
 export const jobReach = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).reach, rank);
 export const jobRadius = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).radius, rank);
+export const jobSplashShare = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).splash, rank);
 export const dodgeSafeMs = (rank: number) => atRank(JOB_SKILL_TABLE.dodge.safeMs, rank);
 export const ironWallOf = (rank: number) => ({ cut: atRank(JOB_SKILL_TABLE.ironwall.cut, rank), ms: atRank(JOB_SKILL_TABLE.ironwall.wallMs, rank) });
 
@@ -182,17 +200,25 @@ const hitsOnOne = (id: JobSkillId, rank: number) => {
 
 const fullShare = (id: JobSkillId, rank: number) => (id === "cleave" ? cleaveArea(rank, Infinity).share : jobDamageShare(id, rank));
 
-export const sustainedDps = (job: Job, rank: number) => {
+/**
+ * Damage a second on one monster, in weapon hits, with every class skill at
+ * `rank`. `taken` puts one upgrade, at its own rank, in place of the skill it
+ * comes from.
+ */
+export const sustainedDps = (job: Job, rank: number, taken?: { id: JobSkillId; rank: number }) => {
   const spec = JOBS[job];
   const basic = JOB_BASICS[job];
   let fromSkills = 0;
   let busyShare = 0;
-  for (const id of skillsOfJob(job)) {
+  for (const skill of skillsOfJob(job)) {
+    const swapped = taken !== undefined && upgradeFrom(taken.id) === skill;
+    const id = swapped ? taken.id : skill;
+    const at = swapped ? taken.rank : rank;
     const row = jobSkillRow(id);
     if (!row.damage) continue;
     const hold = row.charge ? (row.fullMs ?? 0) : 0;
-    const everyMs = jobCooldownOf(id, rank) + hold;
-    fromSkills += (fullShare(id, rank) * hitsOnOne(id, rank) * 1000) / everyMs;
+    const everyMs = jobCooldownOf(id, at) + hold;
+    fromSkills += (fullShare(id, at) * hitsOnOne(id, at) * 1000) / everyMs;
     busyShare += (hold + row.lastsMs) / everyMs;
   }
   const fromBasic = (basic.share * (1 - busyShare) * 1000 * spec.swingSpeed) / basic.ms;
@@ -207,8 +233,18 @@ export const castLevelOf = (f: { job?: Job; skills: Learned; jobSkills?: Learned
   return f.job ? 0 : skillLevel(f.skills, skill);
 };
 
+/**
+ * The skill a press of `skill` casts: the upgrade you took from it, when you
+ * took one. An app from before upgrades still presses the skill it knows.
+ */
+export const castAs = (f: { jobSkills?: LearnedJobSkills }, skill: CastSkill): CastSkill => (isJobSkillId(skill) ? (upgradeTaken(f.jobSkills ?? [], skill) ?? skill) : skill);
+/** The name an app from before upgrades knows a skill by: an upgrade goes by the skill it comes from. */
+export const knownBefore = (skill: CastSkill): CastSkill => (isJobSkillId(skill) ? (upgradeFrom(skill) ?? skill) : skill);
+
 export type JobSkillSpec = { job: Job; maxLevel: number };
-const JOB_SKILLS: Readonly<Record<string, JobSkillSpec>> = Object.fromEntries(JOB_SKILL_IDS.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel: JOB_SKILL_MAX }]));
+const catalogueOf = (ids: readonly JobSkillId[]): Readonly<Record<string, JobSkillSpec>> => Object.fromEntries(ids.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel: JOB_SKILL_MAX }]));
+const JOB_SKILLS = catalogueOf(JOB_SKILL_IDS.filter((id) => !isUpgrade(id)));
+const JOB_UPGRADES = catalogueOf(JOB_SKILL_IDS.filter(isUpgrade));
 export type LearnedJobSkills = { id: string; level: number }[];
 
 export const learnedJobSkillsOf = (
@@ -228,6 +264,28 @@ export const learnedJobSkillsOf = (
   }
   return out;
 };
+
+/**
+ * Everything a class has learned, as one list: its class skills (`jobSkills`)
+ * and then the upgrades taken from them (`jobUpgrades`, saved beside them:
+ * docs/adr/0026). An upgrade counts only while the skill it comes from is at
+ * its top rank, and one for each skill: the first saved wins.
+ */
+export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined): LearnedJobSkills => {
+  const skills = learnedJobSkillsOf(rawSkills, job);
+  const upgrades: LearnedJobSkills = [];
+  for (const entry of learnedJobSkillsOf(rawUpgrades, job, JOB_UPGRADES)) {
+    const from = isJobSkillId(entry.id) ? upgradeFrom(entry.id) : undefined;
+    if (from === undefined || jobSkillLevel(skills, from) < JOB_SKILL_MAX) continue;
+    if (upgrades.some((kept) => isJobSkillId(kept.id) && upgradeFrom(kept.id) === from)) continue;
+    upgrades.push(entry);
+  }
+  return [...skills, ...upgrades];
+};
+
+const isUpgradeEntry = (entry: { id: string }) => isJobSkillId(entry.id) && isUpgrade(entry.id);
+/** A learned list back into the two fields it is saved in. */
+export const savedLearned = (learned: LearnedJobSkills) => ({ jobSkills: learned.filter((entry) => !isUpgradeEntry(entry)), jobUpgrades: learned.filter(isUpgradeEntry) });
 
 export const jobPointsSpent = (learned: LearnedJobSkills) => learned.reduce((sum, s) => sum + s.level, 0);
 export const jobPointsLeft = (level: number, learned: LearnedJobSkills) => Math.max(0, jobPoints(level) - jobPointsSpent(learned));
@@ -291,11 +349,40 @@ export const classNpcMark = (
 export const jobArticle = (job: Job) => (job === "archer" ? `an ${JOBS[job].name}` : `a ${JOBS[job].name}`);
 
 export const jobSkillLevel = (learned: LearnedJobSkills, id: JobSkillId) => learned.find((s) => s.id === id)?.level ?? 0;
-export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: JobSkillId) =>
-  job !== undefined && JOB_SKILL_TABLE[id].job === job && jobSkillLevel(learned, id) < JOB_SKILL_MAX && jobPointsLeft(level, learned) > 0;
+/** The upgrade taken from a class skill, if one was. */
+function upgradeTaken(learned: LearnedJobSkills, from: JobSkillId): JobSkillId | undefined {
+  return upgradesOf(from).find((upgrade) => jobSkillLevel(learned, upgrade) > 0);
+}
+
+/**
+ * Where an upgrade stands: `locked` until the skill it comes from is at its
+ * top rank, then `open` to choose, `taken` once chosen, and `closed` for good
+ * when the other of the pair was chosen instead.
+ */
+export type UpgradeState = "locked" | "open" | "taken" | "closed";
+export const upgradeState = (learned: LearnedJobSkills, id: JobSkillId): UpgradeState | null => {
+  const from = upgradeFrom(id);
+  if (from === undefined) return null;
+  const taken = upgradeTaken(learned, from);
+  if (taken !== undefined) return taken === id ? "taken" : "closed";
+  return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
+};
+
+export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: JobSkillId) => {
+  if (job === undefined || JOB_SKILL_TABLE[id].job !== job || jobSkillLevel(learned, id) >= JOB_SKILL_MAX || jobPointsLeft(level, learned) < 1) return false;
+  const state = upgradeState(learned, id);
+  return state === null || state === "open" || state === "taken";
+};
 export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
-export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] => learned.map((s) => s.id).filter(isJobSkillId).slice(0, JOB_SKILL_SLOTS);
+/** The class skills in the order learned, each with the upgrade taken from it in its place. */
+export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] =>
+  learned
+    .map((s) => s.id)
+    .filter(isJobSkillId)
+    .filter((id) => !isUpgrade(id))
+    .map((id) => upgradeTaken(learned, id) ?? id)
+    .slice(0, JOB_SKILL_SLOTS);
 
 export const JOB_BASIC_BLURBS: Record<Job, string> = {
   mage: "A claw of arcane light at your locked or closest monster in reach.",
@@ -327,6 +414,8 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;
   if (id === "twinclaw" || id === "doubleshot" || id === "twinstab") return `2 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
+  if (id === "tripleclaw") return `3 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
+  if (id === "fireball") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to others within ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
   if (id === "arrowrain") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity).ticks}${reach}, ${cooldown}`;
   if (id === "cleave") return `Up to ${percent(cleaveArea(rank, Infinity).share)} damage, ${cooldown}`;
   if (id === "fanofknives") return `${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units, ${cooldown}`;

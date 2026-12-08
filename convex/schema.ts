@@ -627,6 +627,8 @@ export default defineSchema({
     skills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
     job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
     jobSkills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    /** The upgrades taken from class skills at their top rank, saved beside `jobSkills` so older apps still read that list (docs/adr/0026). */
+    jobUpgrades: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
     jobSince: v.optional(v.number()),
     classQuest: v.optional(
       v.object({

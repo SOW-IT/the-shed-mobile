@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { effectsOf, fliesAsArrow, keptFor, zoneLasts } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, keptFor, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -129,14 +129,26 @@ test("an arrow loosed with nothing hit still flies to full reach; a plain miss d
   expect(shown([{ kind: "miss", fighter: "a" }])).toEqual([]);
 });
 
-test("only an archer's arrows fly: a claw lands where it's cast, and a hit with no start is a sword's", () => {
-  const hit = (skill?: "doubleshot" | "rollshot" | "twinclaw", from: { x: number; z: number } | null = { x: 0, z: 0 }): Extract<FieldEvent, { kind: "hit" }> => ({ kind: "hit", monster: 1, by: "a", damage: 3, x: 3, z: 0, at: 900, ...(from ? { from } : {}), ...(skill ? { skill } : {}) });
-  expect(fliesAsArrow(hit(), "archer")).toBe(true);
-  expect(fliesAsArrow(hit("doubleshot"), undefined)).toBe(true);
-  expect(fliesAsArrow(hit("rollshot"), "archer")).toBe(true);
-  expect(fliesAsArrow(hit(), "mage")).toBe(false);
-  expect(fliesAsArrow(hit("twinclaw"), "mage")).toBe(false);
-  expect(fliesAsArrow(hit(undefined, null), "archer")).toBe(false);
+test("an archer's arrows and the Fireball fly before they land: a claw lands where it's cast, and a hit with no start is a sword's", () => {
+  const hit = (skill?: "doubleshot" | "rollshot" | "twinclaw" | "tripleclaw" | "fireball", from: { x: number; z: number } | null = { x: 0, z: 0 }): Extract<FieldEvent, { kind: "hit" }> => ({ kind: "hit", monster: 1, by: "a", damage: 3, x: 3, z: 0, at: 900, ...(skill ? { skill } : {}), ...(from ? { from } : {}) });
+  expect(flightMs(hit(), "archer")).toBe(ARROW_FLIGHT_MS);
+  expect(flightMs(hit("doubleshot"), undefined)).toBe(ARROW_FLIGHT_MS);
+  expect(flightMs(hit("rollshot"), "archer")).toBe(ARROW_FLIGHT_MS);
+  expect(flightMs(hit(), "mage")).toBe(0);
+  expect(flightMs(hit("twinclaw"), "mage")).toBe(0);
+  expect(flightMs(hit("tripleclaw"), "mage")).toBe(0);
+  expect(flightMs(hit("fireball"), "mage")).toBe(FIREBALL_FLIGHT_MS);
+  expect(flightMs(hit("fireball", null), "mage")).toBe(0);
+  expect(flightMs(hit(undefined, null), "archer")).toBe(0);
+});
+
+test("a Fireball's hit shows as a ball that bursts as wide as the room says, and Triple Claw's hits as claws", () => {
+  const fire = shown([{ kind: "hit", monster: 1, by: "a", damage: 30, x: 3, z: 0, at: 900, skill: "fireball", from: { x: 0, z: 0 }, burst: 1.5 }]);
+  expect(fire).toEqual([expect.objectContaining({ kind: "shot", shot: "fireball", burst: 1.5, to: { x: 3, z: 0 } }), expect.objectContaining({ kind: "damage", text: "30" })]);
+  // The smaller hits around it carry no start: a number each and no second ball.
+  expect(shown([{ kind: "hit", monster: 2, by: "a", damage: 9, x: 4, z: 0, at: 900, skill: "fireball" }]).map((e) => e.kind)).toEqual(["damage"]);
+  const claw = shown([{ kind: "hit", monster: 1, by: "a", damage: 12, x: 3, z: 0, at: 900, skill: "tripleclaw", from: { x: 0, z: 0 } }]);
+  expect(claw[0]).toEqual(expect.objectContaining({ kind: "shot", shot: "claw" }));
 });
 
 test("another player's trail and zone play on the clock their fighter is drawn with, yours on your own", () => {

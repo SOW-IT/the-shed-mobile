@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -2092,3 +2092,100 @@ describe("chat over fighters", () => {
     expect(supports(undefined, "chat")).toBe(false);
   });
 });
+
+describe("upgrades in the room (docs/adr/0026)", () => {
+  type State = Extract<WholeServerMessage, { t: "state" }>;
+  const MAGE: Joined = { name: "Mage A", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }], jobSince: 900_000 };
+  const WATCHER: Joined = { name: "Watcher", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {} };
+  const statesOf = (messages: WholeServerMessage[]) => messages.filter((m): m is State => m.t === "state");
+  const slime = (id: number, x: number): Monster => ({ id, kind: "slime", x, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity });
+  // A phone that knows upgrades says so in its hello; one from before them doesn't.
+  const hello = async (room: PlainsRoom<Conn>, conn: Conn, upgrades: boolean) => {
+    room.open(conn);
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...(upgrades ? { upgrades: true } : {}) }));
+  };
+  const seated = async () => {
+    const made = setup({ map: "forest1", joined: (id) => (id === "a" || id === "old" ? MAGE : WATCHER) });
+    await hello(made.room, "a", true);
+    await hello(made.room, "new", true);
+    await hello(made.room, "before", false);
+    const field = made.field();
+    for (const id of ["a", "new", "before"]) Object.assign(field.fighters[id], { x: 0, z: id === "a" ? 0 : 6, hp: 9999 });
+    field.monsters = [slime(900, 4)];
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    return made;
+  };
+
+  test("the welcome sends the class skills every app knows, and the upgrades beside them", async () => {
+    const { room, to } = setup({ joined: () => MAGE });
+    await hello(room, "a", true);
+    const welcome = to("a").find((m) => m.t === "welcome");
+    expect(welcome).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }] });
+  });
+
+  test("a class with no upgrade is sent no upgrades field", async () => {
+    const { room, to } = setup({ joined: () => ({ ...MAGE, jobUpgrades: undefined }) });
+    await hello(room, "a", true);
+    const welcome = to("a").find((m) => m.t === "welcome");
+    expect(welcome).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }] });
+    expect(welcome && "jobUpgrades" in welcome).toBe(false);
+  });
+
+  test("a Triple Claw cast reaches a phone that knows upgrades by its name, and one from before them as Twin Claw, with every hit", async () => {
+    const { room, step, to } = await seated();
+    await room.message("a", JSON.stringify({ t: "skill", skill: "tripleclaw", phase: "cast" }));
+    step(20);
+    const seenBy = (conn: Conn) => {
+      const events = statesOf(to(conn)).flatMap((state) => state.events);
+      const casting = statesOf(to(conn)).flatMap((state) => state.fighters.filter((f) => f.id === "a" && f.cast).map((f) => f.cast?.skill));
+      return { casts: events.filter((e) => e.kind === "cast").map((e) => e.skill), hits: events.filter((e) => e.kind === "hit").map((e) => e.skill), casting: [...new Set(casting)] };
+    };
+    expect(seenBy("new")).toEqual({ casts: ["tripleclaw"], hits: ["tripleclaw", "tripleclaw", "tripleclaw"], casting: ["tripleclaw"] });
+    expect(seenBy("before")).toEqual({ casts: ["twinclaw"], hits: ["twinclaw", "twinclaw", "twinclaw"], casting: ["twinclaw"] });
+    // The caster's own phone is told the upgrade's name.
+    expect(seenBy("a").casts).toEqual(["tripleclaw"]);
+  });
+
+  test("a phone from before upgrades presses Twin Claw and casts the Triple Claw taken on another device", async () => {
+    const made = setup({ map: "forest1", joined: () => MAGE });
+    await hello(made.room, "old", false);
+    const field = made.field();
+    Object.assign(field.fighters.old, { x: 0, z: 0, hp: 9999 });
+    field.monsters = [slime(900, 4)];
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    // Its welcome still lists Twin Claw at rank 10, so its slot stays.
+    expect(made.to("old").find((m) => m.t === "welcome")).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }] });
+    // Nothing it is sent names an upgrade, in any message.
+    expect(made.sent.filter((s) => s.conn === "old").some((s) => /tripleclaw|fireball|jobUpgrades/.test(JSON.stringify(s.message)))).toBe(false);
+    await made.room.message("old", JSON.stringify({ t: "skill", skill: "twinclaw", phase: "cast" }));
+    made.step(20);
+    const events = statesOf(made.to("old")).flatMap((state) => state.events);
+    expect(events.filter((e) => e.kind === "cast").map((e) => e.skill)).toEqual(["twinclaw"]);
+    expect(events.filter((e) => e.kind === "hit")).toHaveLength(3);
+    expect(field.fighters.old.readyAt.tripleclaw).toBeGreaterThan(0);
+    expect(made.sent.filter((s) => s.conn === "old").some((s) => /tripleclaw|fireball|jobUpgrades/.test(JSON.stringify(s.message)))).toBe(false);
+  });
+
+  test("filterStateFor renames an upgrade for a phone that can't draw it, in events and on the fighter, and leaves the rest alone", () => {
+    const fighter = { id: "a", x: 0, z: 0, heading: 0, walking: false, level: 20, exp: 0, hp: 100, swingAt: null, guardUntil: 0, lockedOn: null, portalSince: null, dead: false, cast: { skill: "fireball" as const, at: 1, heading: 0 }, charging: null };
+    const events: FieldEvent[] = [
+      { kind: "cast", fighter: "a", skill: "fireball", at: 1, x: 0, z: 0, heading: 0, target: 7 },
+      { kind: "hit", monster: 7, by: "a", damage: 30, x: 3, z: 0, at: 2, skill: "fireball", from: { x: 0, z: 0 }, burst: 1.5 },
+      { kind: "hit", monster: 8, by: "a", damage: 9, x: 4, z: 0, at: 2, skill: "fireball" },
+      { kind: "fizzle", fighter: "a", skill: "tripleclaw" },
+      { kind: "hit", monster: 7, by: "b", damage: 5, x: 3, z: 0, at: 2, skill: "doubleshot", from: { x: 0, z: 0 } },
+      { kind: "hit", monster: 7, by: "b", damage: 5, x: 3, z: 0, at: 2 },
+    ];
+    const state: State = { t: "state", now: 3, fighters: [fighter], monsters: [], events };
+    const knows = filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), (version, capability) => capability === "upgrades" || supports(version, capability));
+    expect(knows.events).toEqual(events);
+    expect(knows.fighters[0].cast?.skill).toBe("fireball");
+    const before = filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), (version, capability) => capability !== "upgrades" && supports(version, capability));
+    expect(before.events.map((e) => ("skill" in e ? e.skill : undefined))).toEqual(["twinclaw", "twinclaw", "twinclaw", "twinclaw", "doubleshot", undefined]);
+    expect(before.events[1]).toMatchObject({ kind: "hit", damage: 30, from: { x: 0, z: 0 } });
+    expect(before.fighters[0].cast).toEqual({ skill: "twinclaw", at: 1, heading: 0 });
+    // The state the room keeps isn't changed by what one phone is sent.
+    expect(events[0]).toMatchObject({ skill: "fireball" });
+  });
+});
+

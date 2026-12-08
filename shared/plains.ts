@@ -32,6 +32,7 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
+import { castAs, jobSplashShare } from "./plainsJobs";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
 import type { Combat } from "./plainsCombat";
@@ -450,7 +451,8 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   },
 };
 
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat";
+/** `upgrades` has no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -899,7 +901,7 @@ export type Monster = {
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number }
@@ -1051,7 +1053,12 @@ export const jobSkillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, mon
   weaponHit(fighter, monster, `${skill}:${hit}`, skill === "arrowrain" ? rainVolley(level, 0).share : jobDamageShare(skill, level)).damage;
 
 export const castLasts = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillRow(skill).lastsMs : skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || skill === "twinclaw" || skill === "doubleshot" || skill === "cleave";
+/** Skills aimed at one monster in reach, by the lock or the closest: the claws, the Fireball and the Archer's shots. */
+const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "doubleshot", "rollshot"];
+/** The Mage's aimed skills: with no monster in reach there is nothing to cast at. */
+const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball"];
+export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "cleave";
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || (isJobSkillId(skill) && skill !== "blink" && skill !== "dodge" && skill !== "ironwall");
 export const castKnockback = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
 export const chargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
@@ -1178,7 +1185,7 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
   const moveMs = row.moveMs ?? 0;
   const full = jobDistance(skill, level);
   if (skill === "blink" || skill === "dodge") return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
-  if (skill === "twinclaw" || skill === "doubleshot" || skill === "rollshot") {
+  if (AIMED_SHOTS.includes(skill)) {
     const target = rangedTarget(now, from, monsters, jobReach(skill, level));
     const heading = target ? headingTo(from, target, aimed) : aimed;
     return { heading, push: skill === "rollshot" ? skillPush(heading + Math.PI, full, moveMs) : null, target, moveMs };
@@ -1436,7 +1443,8 @@ export const askDrink = (field: Field, id: string, potion: PotionId) => {
 export const askCast = (field: Field, id: string, skill: CastSkill, phase: CastPhase, aim: Spot | null, steered = false, heldMs?: number) => {
   const f = field.fighters[id];
   const held = heldMs !== undefined && Number.isFinite(heldMs) ? { heldMs } : {};
-  if (f && !f.dead) f.asks = [...f.asks, { skill, phase, aim, steered, ...held, at: field.now }].slice(-CAST_ASKS);
+  // An app from before upgrades presses the skill it knows: that casts the upgrade taken from it.
+  if (f && !f.dead) f.asks = [...f.asks, { skill: castAs(f, skill), phase, aim, steered, ...held, at: field.now }].slice(-CAST_ASKS);
 };
 
 export const setSkills = (field: Field, id: string, skills: Learned) => {
@@ -1963,7 +1971,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const from = { x: f.x, z: f.z };
   const seen = seenBy(field, f);
   const motion = jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, skill === "dodge" ? f.heading + Math.PI / 2 : f.heading), at, seen);
-  if (skill === "twinclaw" && !motion.target) return false;
+  if (NEEDS_TARGET.includes(skill) && !motion.target) return false;
   const heading = motion.heading;
   f.charging = null;
   f.charged = null;
@@ -2047,7 +2055,7 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
   followHits(field, f, [hit.real]);
 };
 
-const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "doubleshot" | "twinstab"): Monster | undefined => {
+const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "twinstab"): Monster | undefined => {
   if (cast.target === undefined || cast.target === null) return undefined;
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
   const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : { x: f.x, z: f.z };
@@ -2061,13 +2069,25 @@ const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" 
   return next.real;
 };
 
+/** The Fireball's burst: every other monster around the one it hit takes the smaller share, pushed away from the burst. */
+const burstAround = (field: Field, f: Fighter, cast: Cast, hit: Monster, at: Spot, prefix: string, events: FieldEvent[]) => {
+  if (!isJobSkillId(cast.skill)) return;
+  const share = jobSplashShare(cast.skill, cast.level);
+  const around = ringTargets(field.now, at, seenBy(field, f, ledRewind(f)), jobRadius(cast.skill, cast.level));
+  for (const near of around) {
+    if (near.real === hit || !field.monsters.includes(near.real)) continue;
+    const { damage, crit } = weaponHit(f, near.real, `${prefix}:burst`, share);
+    strike(field, f, near.real, damage, knockFor(at, near, cast.heading, castKnockback(cast.skill), HIT_STOP_MS), events, cast.skill, crit, undefined, field.now - ledRewind(f));
+  }
+};
+
 const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: FieldEvent[]) => {
   if (!isJobSkillId(cast.skill)) return;
   const skill = cast.skill;
   const row = jobSkillRow(skill);
   const prefix = `${skill}:${n + 1}`;
   const knock = row.knockback ?? HIT_KNOCKBACK;
-  if (skill === "twinclaw" || skill === "doubleshot" || skill === "rollshot" || skill === "twinstab") {
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "doubleshot" || skill === "rollshot" || skill === "twinstab") {
     if ((skill === "doubleshot" || skill === "rollshot") && (cast.target ?? null) === null) {
       landLineShot(field, f, cast, skill, prefix, events);
       return;
@@ -2077,7 +2097,13 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
+    const burstAt = { x: target.x, z: target.z };
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f, field.now - ledRewind(f));
+    if (skill === "fireball") {
+      const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
+      if (landed?.kind === "hit") landed.burst = jobRadius(skill, cast.level);
+      burstAround(field, f, cast, target, burstAt, prefix, events);
+    }
     followHits(field, f, [target]);
     return;
   }
