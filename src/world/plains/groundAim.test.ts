@@ -175,4 +175,24 @@ describe("the phone's ground aim", () => {
     expect(groundAim("doubleshot", 1, { x: 1, z: 0 }, me, undefined, T0)).toBeNull();
     expect(groundAim("cleave", 3, null, me, undefined, T0)).toBeNull();
   });
+
+  test("the Gale Arrow flies along the stick near a wall, whatever the tilt, and the phone's line agrees with the room", () => {
+    const wall = { x: 10.5, z: 0, heading: Math.PI };
+    for (const tilt of [0.3, 0.6, 1]) {
+      const stick = { x: tilt * Math.SQRT1_2, z: tilt * Math.SQRT1_2 };
+      const aim = groundAim("galearrow", 1, stick, wall, undefined, T0);
+      expect(aim?.heading).toBeCloseTo(Math.PI / 4, 3);
+      const field = newField("forest1", T0, 11);
+      addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: wall.x, z: wall.z }, T0, undefined, {}, [], "archer", []));
+      field.fighters.me.heading = wall.heading;
+      field.fighters.me.ult = 1;
+      field.monsters = [];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      askCast(field, "me", "galearrow", "charge", null);
+      advance(field, field.now + 100);
+      askCast(field, "me", "galearrow", "release", aim?.offset ?? null, true, 100, aim?.offset);
+      advance(field, field.now + 50);
+      expect(field.fighters.me.heading).toBeCloseTo(aim?.heading ?? NaN, 3);
+    }
+  });
 });

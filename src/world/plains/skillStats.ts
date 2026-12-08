@@ -21,8 +21,9 @@ import {
   type Job,
   type JobSkillId,
 } from "../../../shared/plainsJobs";
+import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "lasts";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -42,6 +43,7 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   distance: "arrow-forward",
   speed: "speedometer",
   cooldown: "time",
+  lasts: "hourglass",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -58,6 +60,7 @@ export const STAT_TAGS: Record<StatKind, string> = {
   distance: "Move",
   speed: "Every",
   cooldown: "CD",
+  lasts: "Lasts",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -74,6 +77,7 @@ export const STAT_NAMES: Record<StatKind, string> = {
   distance: "distance",
   speed: "attack speed",
   cooldown: "cooldown",
+  lasts: "lasts",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -116,7 +120,14 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, ...reach, cooldown];
 };
 
-export const statsOf = (id: CastSkill, rank: number): Stat[] => (isJobSkillId(id) ? jobSkillStats(id, rank) : beginnerStats(id, rank));
+const ultimateStats = (id: UltimateId): Stat[] => {
+  if (id === "arcanebeam") return [{ kind: "damage", value: `${BEAM_TICKS}×${percent(beamShare(JOB_BASICS.mage.share, JOB_BASICS.mage.ms))}` }, { kind: "reach", value: units(BEAM.reach) }, { kind: "lasts", value: seconds(BEAM.lastsMs) }];
+  if (id === "galearrow") return [{ kind: "damage", value: percent(galeShare(JOB_BASICS.archer.share)) }, { kind: "area", value: units(GALE.width) }];
+  if (id === "rage") return [{ kind: "guard", value: `-${percent(RAGE.cut)}` }, { kind: "speed", value: `×${RAGE.swing}` }, { kind: "lasts", value: seconds(RAGE.lastsMs) }];
+  return [{ kind: "safe", value: seconds(VEIL.lastsMs) }, { kind: "crit", value: percent(VEIL.crit) }, { kind: "lasts", value: seconds(VEIL.lastsMs) }];
+};
+
+export const statsOf = (id: CastSkill, rank: number): Stat[] => (isUltimateId(id) ? ultimateStats(id) : isJobSkillId(id) ? jobSkillStats(id, rank) : beginnerStats(id, rank));
 
 export const basicStats = (job: Job): Stat[] => {
   const basic = JOB_BASICS[job];

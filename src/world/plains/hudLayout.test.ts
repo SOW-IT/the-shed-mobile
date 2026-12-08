@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -124,14 +124,16 @@ describe("the HUD editor's layout", () => {
 
   test("the default layout has the attack button 12 pt in from the edge (Daniel, 8 Dec), on narrow and wide phones, and nothing in it overlaps", () => {
     expect(defaultSpots(narrow)).toEqual({
-      skills: [{ right: 124, bottom: 40 }, { right: 112, bottom: 94 }, { right: 76, bottom: 142 }, { right: 18, bottom: 152 }],
+      skills: [{ right: 124, bottom: 40 }, { right: 112, bottom: 94 }, { right: 104, bottom: 160 }, { right: 44, bottom: 182 }],
       potion: { right: 172, bottom: 86 },
       attack: { right: 36, bottom: 26 },
+      ultimate: { right: 47, bottom: 114 },
     });
     expect(defaultSpots(wide)).toEqual({
-      skills: [{ right: 141.5, bottom: 61 }, { right: 129.5, bottom: 115 }, { right: 93.5, bottom: 163 }, { right: 35.5, bottom: 173 }],
+      skills: [{ right: 141.5, bottom: 61 }, { right: 129.5, bottom: 115 }, { right: 121.5, bottom: 181 }, { right: 61.5, bottom: 203 }],
       potion: { right: 189.5, bottom: 43 },
       attack: { right: 53.5, bottom: 47 },
+      ultimate: { right: 64.5, bottom: 135 },
     });
     for (const screen of [narrow, wide]) {
       const spots = defaultSpots(screen);
@@ -140,11 +142,46 @@ describe("the HUD editor's layout", () => {
     }
   });
 
+  test("the Ultimate button sits just above the attack button, centred on it, and a layout saved before it existed keeps every other piece where it was saved and puts the button above the attack button", () => {
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      expect(spots.ultimate.right + ULTIMATE_SIZE / 2).toBe(spots.attack.right + ATTACK_SIZE / 2);
+      const gap = spots.ultimate.bottom - (spots.attack.bottom + ATTACK_SIZE);
+      expect(gap).toBeGreaterThan(0);
+      expect(gap).toBeLessThan(12);
+      const { ultimate, ...older } = spots;
+      const fitted = fitSpots(older, screen);
+      expect(fitted.skills).toEqual(fitSpots({ ...older, ultimate: { right: 400, bottom: 240 } }, screen).skills);
+      expect(fitted.attack).toEqual(snapSpot("attack", older.attack, screen));
+      expect(fitted.ultimate.bottom).toBeGreaterThanOrEqual(fitted.attack.bottom + ATTACK_SIZE);
+      valid(fitted, screen);
+      const crowded = { ...older, skills: [older.skills[0], older.skills[1], ultimate, older.skills[3]] };
+      const pushed = fitSpots(crowded, screen);
+      expect(clashes("ultimate", pushed.ultimate, [{ piece: 2, spot: pushed.skills[2] }], screen)).toBe(false);
+      valid(pushed, screen);
+      const kept = fitSpots({ ...older, ultimate: { right: 200, bottom: 200 } }, screen);
+      expect(kept.ultimate).toEqual(snapSpot("ultimate", { right: 200, bottom: 200 }, screen));
+    }
+  });
+
   test("a dropped slot snaps to the 16 pt grid", () => {
     expect(snapSpot("potion", { right: 203, bottom: 150 }, wide)).toEqual({ right: 208, bottom: 144 });
     const moved = placeSpot(defaultSpots(wide), "potion", { right: 203, bottom: 150 }, wide);
     expect(moved.potion).toEqual({ right: 208, bottom: 144 });
     expect(moved.skills).toEqual(defaultSpots(wide).skills);
+  });
+
+  test("a hidden Ultimate button takes no room in the editor and isn't saved", () => {
+    const shown = HUD_PIECES.filter((piece) => piece !== "ultimate");
+    for (const screen of [narrow, wide]) {
+      const at = defaultSpots(screen).skills[0];
+      const landed = placeSpot(defaultSpots(screen), 0, at, screen, shown).skills[0];
+      const hiddenThere = { ...defaultSpots(screen), ultimate: landed };
+      expect(placeSpot(hiddenThere, 0, at, screen, shown).skills[0]).toEqual(landed);
+      expect(placeSpot(hiddenThere, 0, at, screen).skills[0]).not.toEqual(landed);
+    }
+    expect(shownSpots(defaultSpots(wide), false)).not.toHaveProperty("ultimate");
+    expect(shownSpots(defaultSpots(wide), true).ultimate).toEqual(defaultSpots(wide).ultimate);
   });
 
   test("slots stay in the right half, below the top buttons and inside the safe area", () => {
@@ -223,6 +260,7 @@ describe("the HUD editor's layout", () => {
     spots = placeSpot(spots, 2, { right: 240, bottom: 96 }, wide);
     spots = placeSpot(spots, 3, { right: 160, bottom: 192 }, wide);
     spots = placeSpot(spots, "attack", { right: 64, bottom: 48 }, wide);
+    spots = placeSpot(spots, "ultimate", { right: 64, bottom: 144 }, wide);
     valid(spots, wide);
     expect(fitSpots(spots, wide)).toEqual(spots);
     const onNarrow = fitSpots(spots, narrow);

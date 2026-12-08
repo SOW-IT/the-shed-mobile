@@ -91,6 +91,14 @@ describe("which motion a fighter is in", () => {
     expect(motionOf({ swingAt: null }, at)).toBeNull();
   });
 
+  test("an Ultimate seen only as running still poses the body: the Rage stomp, the beam's staff, the Gale Arrow's bow", () => {
+    expect(motionOf({ job: "warrior", swingAt: null, cast: null, ultimate: { skill: "rage", at, until: at + 12_000 } }, at + 100)).toMatchObject({ kind: "swing", big: true, stomp: true });
+    expect(motionOf({ job: "warrior", swingAt: null, cast: null, ultimate: { skill: "rage", at, until: at + 12_000 } }, at + 1000)).toBeNull();
+    expect(motionOf({ job: "mage", swingAt: null, cast: null, ultimate: { skill: "arcanebeam", at, until: at + 8000 } }, at + 4000)?.kind).toBe("pose");
+    expect(motionOf({ job: "archer", swingAt: null, cast: null, ultimate: { skill: "galearrow", at, until: at + 2000 } }, at + 400)?.kind).toBe("bow");
+    expect(motionOf({ job: "rogue", swingAt: null, cast: null, ultimate: { skill: "shadowveil", at, until: at + 10_000 } }, at + 100)).toBeNull();
+  });
+
   test("class skills pose the body for their whole cast", () => {
     const cast = (skill: "cleave" | "doubleshot" | "rollshot" | "twinclaw" | "twinstab" | "rush" | "heavy" | "dodge" | "pierce") => motionOf({ swingAt: null, cast: { skill, at } }, at + 100);
     expect(cast("cleave")).toMatchObject({ kind: "swing", big: true, stomp: true, hitShare: 0.3 });
