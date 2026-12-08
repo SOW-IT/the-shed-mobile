@@ -840,7 +840,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         retry = setTimeout(connect, retryWait(tries));
         tries += 1;
       };
-      ws.onclose = (event) => lost(event.reason);
+      ws.onclose = (event) => inbound(() => lost(event.reason));
       // Gives up on this socket at once. On a dead link the close itself can take a long time to come back, and
       // until it did the field stayed frozen with no way to rejoin.
       dropNow = () => {
@@ -1020,7 +1020,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (!ws || ws.readyState !== WebSocket.OPEN) return resolve("offline");
         const timer = setTimeout(() => {
           teleportAnswer.current = null;
-          resolve(false);
+          resolve("failed");
         }, LEAVE_WAIT_MS);
         teleportAnswer.current = (ok, why) => {
           clearTimeout(timer);
