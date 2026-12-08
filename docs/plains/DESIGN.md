@@ -1749,7 +1749,7 @@ A plan, not built yet. Daniel, 8 Dec: "show skill tree that the next part is unl
 
 - **Each class skill opens two upgrades at rank 10.** You choose one; the other stays locked for good. Only a class reset (200 coins at Wilfred, which already wipes every rank) undoes it.
 - **The upgrade replaces its parent** in the skill slot. The parent stays on the tree as MAX.
-- **Cost:** 1 class point to take an upgrade (that is rank 1), then 1 point a rank, 10 ranks. No coins, level or quest. Rank 10 of a skill needs Lv. 17, so the first upgrade comes at Lv. 18 and is maxed at Lv. 27 (20 points). The Lv. 30 cap and its 23 points stay until the Ruins open, so nobody maxes two upgrades.
+- **Cost:** 1 class point to take an upgrade (that is rank 1), then 1 point a rank, 10 ranks. No coins, level or quest. Rank 10 of a skill needs Lv. 17, so the first upgrade comes at Lv. 18 and is maxed at Lv. 27 (20 points). At today's Lv. 30 cap (23 points) nobody maxes two upgrades. This work leaves the cap and the points alone: another PR raises the cap (Daniel, 8 Dec: "don't worry about the level cap as that will be increased by another pr"), and nothing here depends on it staying at 30.
 - **Rank 1 of an upgrade beats rank 10 of its parent**, in one cast and over a fight (the class's damage a second with it, lost basic attacks counted). For a skill that does no damage it does more of what the skill is for, or adds something: Blink's upgrades go only a little further. Daniel accepted one tie: Triple Claw at rank 1 equals Twin Claw rank 10 over a fight.
 - **No MP.** Cooldown is the only price.
 - **Bosses** take the damage of any upgrade but are never pinned, stunned or dragged, and Smoke Bomb doesn't fool them. War Cry does turn a boss on the Warrior.
