@@ -1800,7 +1800,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   const boss = isBossKind(target.kind);
   const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target);
-  fillMeter(field, f, Math.min(damage, Math.max(0, target.hp)));
+  if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, Math.min(damage, Math.max(0, target.hp)));
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {

@@ -152,6 +152,7 @@ describe("Arcane Beam", () => {
     expect(hits.filter((hit) => hit.monster === 100)).toHaveLength(BEAM_TICKS);
     expect(hits.filter((hit) => hit.monster === 101)).toHaveLength(BEAM_TICKS);
     expect(hits.filter((hit) => hit.monster === 102 || hit.monster === 103)).toHaveLength(0);
+    expect(field.fighters.me.ult).toBe(0);
   });
 
   test("walks at 70%, blocks the basic attack and other skills, and follows the lock", () => {
@@ -189,6 +190,7 @@ describe("Gale Arrow", () => {
     expect(hits.some((hit) => hit.monster === off.id)).toBe(false);
     expect(near.z).toBeGreaterThan(-2);
     expect(galeLength({ x: 0, z: -6 }, 0)).toBeCloseTo(15.3, 6);
+    expect(field.fighters.me.ult).toBe(0);
   });
 
   test("letting go off the button keeps the meter", () => {

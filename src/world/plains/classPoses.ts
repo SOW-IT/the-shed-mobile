@@ -187,7 +187,7 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
     const cast = castMotion(fighter.cast.skill, fighter.cast.at, now, fighter.cast.moveMs);
     if (cast) return cast;
   }
-  if ((fighter.ultimate?.skill === "arcanebeam" || fighter.ultimate?.skill === "galearrow") && now < fighter.ultimate.until) {
+  if (fighter.ultimate && now < fighter.ultimate.until) {
     const held = castMotion(fighter.ultimate.skill, fighter.ultimate.at, now, undefined);
     if (held) return held;
   }

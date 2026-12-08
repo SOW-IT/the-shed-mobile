@@ -61,7 +61,7 @@ import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPoti
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
 import { combatOf, cooldownsMoved, laterCooldowns, runningCooldowns, type ReadyAt } from "./plainsCombat";
-import { isUltimateId, keptMeter, type UltimateId } from "./plainsUltimates";
+import { isUltimateId, keptMeter, meterFull, type UltimateId } from "./plainsUltimates";
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
@@ -790,13 +790,8 @@ export class PlainsRoom<Conn> {
       // The position sent is at field.now; the phone's own walk at the same
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
-      const filtered = filterStateFor(
-        to.appVersion,
-        { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) },
-        monsterKinds,
-        (version, capability) => (capability === "upgrades" ? to.upgrades : supports(version, capability)),
-      );
-      const state = to.ultimates ? filtered : withoutUltimates(filtered);
+      const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) };
+      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => (capability === "upgrades" ? to.upgrades : supports(version, capability)));
       this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
     this.events = [];
@@ -826,7 +821,7 @@ export class PlainsRoom<Conn> {
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
-        ...(f.job ? { ult: Math.floor(f.ult * 100) / 100 } : {}),
+        ...(f.job ? { ult: meterFull(f.ult) ? 1 : Math.floor(f.ult * 100) / 100 } : {}),
         ...(f.ultimate && f.ultimate.until > field.now ? { ultimate: { skill: f.ultimate.skill, at: f.ultimate.at, until: Math.round(f.ultimate.until) } } : {}),
       };
       const partyable = player.partyable;
@@ -875,6 +870,7 @@ export class PlainsRoom<Conn> {
     };
     if (cooling) player.readySaved = cooling;
     if (metered !== undefined) player.ultSaved = metered;
+    else if (claim.died) player.ultSaved = 0;
     if (hp !== undefined && !claim.died) player.hpSaved = hp;
     this.hpAsOf.set(sent, player.refills ?? 0);
     player.unsavedExp += sent.exp;

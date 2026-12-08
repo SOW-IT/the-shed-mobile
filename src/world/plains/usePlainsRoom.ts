@@ -531,7 +531,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (lockHeading !== null && !sentStick.current && !seenMe.dead) own = { ...own, heading: lockHeading };
       // A class cast (Cleave and the rest) holds the heading it was released at, as the room does, until it ends.
       const classNow = localCast !== null && isJobSkillId(localCast.skill) && now < localCast.at + castLasts(localCast.skill) ? localCast : null;
-      const facingCast = castNow ?? classNow;
+      const galeNow = localCast !== null && localCast.skill === "galearrow" && now < localCast.at + castLasts(localCast.skill) ? localCast : null;
+      const facingCast = castNow ?? classNow ?? galeNow;
       const activeAttack = seenMe.dead
         ? null
         : facingCast
@@ -851,6 +852,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         readyAt = {};
         rejoins += 1;
         localCast = null;
+        localUlt = null;
         safeUntil = 0;
         charge(null, null);
         attackFacing = null;

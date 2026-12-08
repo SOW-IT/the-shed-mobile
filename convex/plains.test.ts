@@ -221,6 +221,17 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ combat: { ult: 0.25 } });
   });
 
+  test("dying empties the saved Ultimate meter, unless the same save carries the meter filled again since", async () => {
+    const { t, save } = await inThePlains();
+    const now = Date.now();
+    await save({ ...claim(1, { exp: 0, kills: 0 }), combat: { readyAt: { dash: now + 4000 }, ult: 0.6 } });
+    await save(claim(2, { died: true }));
+    expect((await profileRow(t))?.combat).toEqual({ readyAt: { dash: now + 4000 }, ult: 0 });
+    await save({ ...claim(3, { exp: 0, kills: 0 }), combat: { ult: 0.6 } });
+    await save({ ...claim(4, { died: true }), combat: { ult: 0.1 } });
+    expect((await profileRow(t))?.combat?.ult).toBe(0.1);
+  });
+
   test("a leaving save from another room copy keeps a later cooldown already saved for another skill or the same one", async () => {
     const { t, save } = await inThePlains();
     const now = Date.now();

@@ -3,10 +3,10 @@ import { GALE } from "./plainsUltimates";
 
 type Spot = { x: number; z: number };
 
-type GroundAimSpec = { reach: number; lockWins: boolean };
+type GroundAimSpec = { reach: number; lockWins: boolean; bearingOnly: boolean };
 export type GroundAimSource = "stick" | "default";
 
-const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean }>> = { arrowrain: { lockWins: true }, galearrow: { lockWins: false } };
+const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean; bearingOnly: boolean }>> = { arrowrain: { lockWins: true, bearingOnly: false }, galearrow: { lockWins: false, bearingOnly: true } };
 
 export const GROUND_AIM_NEAR = 1;
 export const GROUND_AIM_DEAD_ZONE = 0.15;
@@ -16,8 +16,8 @@ export const isGroundAimed = (skill: CastSkill) => GROUND_AIMED[skill] !== undef
 export const groundAimOf = (skill: CastSkill, level: number): GroundAimSpec | null => {
   const aimed = GROUND_AIMED[skill];
   if (!aimed) return null;
-  if (skill === "galearrow") return { reach: GALE.aimReach, lockWins: aimed.lockWins };
-  return isJobSkillId(skill) ? { reach: jobReach(skill, level), lockWins: aimed.lockWins } : null;
+  if (skill === "galearrow") return { reach: GALE.aimReach, ...aimed };
+  return isJobSkillId(skill) ? { reach: jobReach(skill, level), ...aimed } : null;
 };
 
 export const tiltDistance = (tilt: number, reach: number) => {
@@ -42,4 +42,9 @@ export const stickGroundAim = (stick: Spot | null, heading: number, reach: numbe
 export const groundAimSpot = (from: Spot, offset: Spot, locked: Spot | undefined, reach: number): Spot => {
   const toward = withinReach(locked ? { x: locked.x - from.x, z: locked.z - from.z } : offset, reach);
   return { x: from.x + toward.x, z: from.z + toward.z };
+};
+
+export const bearingAim = (offset: Spot, heading: number, reach: number): Spot => {
+  const length = Math.hypot(offset.x, offset.z);
+  return length > 1e-6 ? { x: (offset.x / length) * reach, z: (offset.z / length) * reach } : { x: Math.sin(heading) * reach, z: Math.cos(heading) * reach };
 };

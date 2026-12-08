@@ -220,7 +220,8 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(after.level, jobOf(saved.job)));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
   const kept = stale ? {} : claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
-  const combat = claim.combat === undefined || stale ? {} : { combat: { ...(saved.combat ?? {}), readyAt: laterCooldowns(runningCooldowns(saved.combat?.readyAt, now), runningCooldowns(claim.combat.readyAt, now)), ...(claim.combat.ult === undefined ? {} : { ult: claim.combat.ult }) } };
+  const ult = claim.combat?.ult ?? (claim.died ? 0 : undefined);
+  const combat = stale || (claim.combat === undefined && ult === undefined) ? {} : { combat: { ...(saved.combat ?? {}), readyAt: laterCooldowns(runningCooldowns(saved.combat?.readyAt, now), runningCooldowns(claim.combat?.readyAt, now)), ...(ult === undefined ? {} : { ult }) } };
   const next = {
     level: after.level,
     exp: after.exp,
